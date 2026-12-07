@@ -1,6 +1,7 @@
 # Raw Escape — MVP Implementation Checklist
 
 ## Phase 0: Repository & Setup
+
 - [x] Finalize 7 UI screens and design system in Google Stitch
 - [x] Add `AGENTS.md` to `main` branch
 - [ ] Link `CLAUDE.md` and `GEMINI.md` to `AGENTS.md`
@@ -12,9 +13,11 @@
 ---
 
 ## Phase 1: Backend API & Database
+
 **Branch:** `feat/fastapi-backend`
 
 ### Foundation
+
 - [ ] Initialize FastAPI project structure
 - [ ] Configure application settings and environment validation
 - [ ] Implement `/health` and `/metrics`
@@ -23,6 +26,7 @@
 - [ ] Add centralized exception handling and structured logging
 
 ### Database
+
 - [ ] Create `Settings` model
 - [ ] Create `Categories` and `Trips` models
 - [ ] Create `Batches` model
@@ -33,6 +37,7 @@
 - [ ] Add audit history for important admin and financial operations
 
 ### Authentication and Authorization
+
 - [ ] Implement secure admin login
 - [ ] Implement JWT authentication
 - [ ] Implement backend-enforced role-based access control
@@ -40,6 +45,7 @@
 - [ ] Add login rate limiting
 
 ### Core APIs
+
 - [ ] Implement public site settings API
 - [ ] Implement categories and destinations APIs
 - [ ] Implement trip details and itinerary APIs
@@ -48,6 +54,7 @@
 - [ ] Implement S3 presigned upload URL endpoint
 
 ### Booking and Payments
+
 - [ ] Implement atomic seat reservation using database transactions and `SELECT ... FOR UPDATE`
 - [ ] Implement reservation expiration and automatic seat release
 - [ ] Implement Razorpay payment order creation
@@ -58,6 +65,7 @@
 - [ ] Implement booking status history
 
 ### System
+
 - [ ] Implement restricted DevOps telemetry endpoint
 - [ ] Implement notification service interfaces
 - [ ] Add backend unit and integration tests
@@ -66,9 +74,11 @@
 ---
 
 ## Phase 2: Frontend UI & Admin CMS
+
 **Branch:** `feat/frontend-ui`
 
 ### Foundation
+
 - [ ] Setup React + Vite + TypeScript
 - [ ] Configure Tailwind CSS and Framer Motion
 - [ ] Implement Raw Escape design system
@@ -76,6 +86,7 @@
 - [ ] Implement loading, empty, validation, and error states
 
 ### Customer Website
+
 - [ ] Build Landing Page (`/`)
 - [ ] Dynamic hero and announcement bar
 - [ ] Category filters and upcoming batch cards
@@ -91,6 +102,7 @@
 - [ ] Add PDF and calendar downloads after core flow works
 
 ### Admin CMS
+
 - [ ] Build protected Admin Login (`/admin/login`)
 - [ ] Build Admin Dashboard (`/admin/dashboard`)
 - [ ] Global site settings management
@@ -104,6 +116,7 @@
 - [ ] Role-based admin navigation
 
 ### Integration (Early Milestone Checkpoint)
+
 - [ ] **Milestone 1:** Connect Homepage & Destinations to real APIs (End-to-End Trek Discovery Flow)
 - [ ] Test complete customer booking and payment journey
 - [ ] Test admin CRUD workflows
@@ -112,9 +125,11 @@
 ---
 
 ## Phase 3: Docker, AWS Terraform & CI/CD
+
 **Branches:** `infra/terraform-aws`, `ci/github-actions`
 
 ### Containerization
+
 - [ ] Create multi-stage frontend `Dockerfile` (Nginx)
 - [ ] Create multi-stage backend `Dockerfile` (Uvicorn)
 - [ ] Configure Nginx reverse proxy & caching
@@ -123,6 +138,7 @@
 - [ ] Add container health checks
 
 ### AWS Infrastructure
+
 - [ ] Configure Terraform backend and state security
 - [ ] Provision VPC and networking
 - [ ] Provision EC2
@@ -134,6 +150,7 @@
 - [ ] Configure billing alerts and resource tags
 
 ### CI/CD
+
 - [ ] Create GitHub Actions CI workflow
 - [ ] Run frontend and backend tests
 - [ ] Run linting and formatting checks
@@ -147,6 +164,7 @@
 - [ ] Require approval for production deployment
 
 ### Monitoring
+
 - [ ] Configure Prometheus
 - [ ] Configure Grafana
 - [ ] Create application metrics dashboard
@@ -157,6 +175,7 @@
 ---
 
 ## Phase 4: Production Readiness & Launch
+
 - [ ] Test payment success and failure scenarios
 - [ ] Test concurrent seat reservations
 - [ ] Test reservation expiration
@@ -174,3 +193,5 @@
 - [ ] Add website link to Instagram profile
 - [ ] Monitor first real bookings
 - [ ] Document architecture and deployment for portfolio
+
+# SEO missed to add into list
