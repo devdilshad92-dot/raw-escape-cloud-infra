@@ -309,4 +309,31 @@ describe('TrekDetailPage', () => {
     expect(await screen.findByRole('heading', { name: 'Netravathi Peak Trek' })).toBeInTheDocument();
     expect(screen.queryByTestId('trip-max-altitude')).not.toBeInTheDocument();
   });
+
+  it('shows CMS FAQs on the trek page', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.endsWith('/api/public/faqs')) {
+        return new Response(
+          JSON.stringify([
+            { id: 'f1', question: 'Is it safe?', answer: 'Yes.', category: 'Safety' },
+          ]),
+          { status: 200 },
+        );
+      }
+      if (url.includes('/api/public/trips/netravathi-peak')) {
+        return new Response(JSON.stringify(MOCK_TRIP_DETAIL), { status: 200 });
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    renderTrekDetail();
+
+    const question = await screen.findByRole('button', { name: 'Is it safe?' });
+    fireEvent.click(question);
+    expect(screen.getByRole('region', { name: 'Is it safe?' })).toHaveTextContent('Yes.');
+  });
 });
