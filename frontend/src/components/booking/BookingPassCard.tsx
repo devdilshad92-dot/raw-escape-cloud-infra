@@ -1,0 +1,157 @@
+import { useState } from 'react';
+import type { BookingReservation } from '../../types/booking';
+import { CheckIcon } from '../common/Icons';
+import { QrCodeBadge } from './QrCodeBadge';
+
+interface BookingPassCardProps {
+  booking: BookingReservation;
+  siteTitle?: string | null;
+}
+
+function formatDateRange(startDate: string, endDate: string): string {
+  const start = new Date(`${startDate}T00:00:00`);
+  const end = new Date(`${endDate}T00:00:00`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return `${startDate} – ${endDate}`;
+  }
+  const formatter = new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  return `${formatter.format(start)} – ${formatter.format(end)}`;
+}
+
+const STATUS_BADGE_CLASS: Record<string, string> = {
+  CONFIRMED: 'bg-success/15 text-success',
+  PAYMENT_PENDING: 'bg-secondary-container text-on-secondary-container',
+  RESERVED: 'bg-secondary-container text-on-secondary-container',
+  CANCELLED: 'bg-error-container text-on-error-container',
+  EXPIRED: 'bg-error-container text-on-error-container',
+  PAYMENT_FAILED: 'bg-error-container text-on-error-container',
+};
+
+/**
+ * Digital adventure pass displaying confirmed expedition details and boarding QR pass.
+ */
+export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
+  const [copied, setCopied] = useState(false);
+
+  const qrPayload = JSON.stringify({
+    ref: booking.publicReference,
+    batch: booking.batch.batchCode,
+    seats: booking.seatCount,
+    status: booking.status,
+  });
+
+  const handleCopyReference = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(booking.publicReference);
+      }
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  const badgeClass =
+    STATUS_BADGE_CLASS[booking.status] ?? 'bg-surface-container text-on-surface-variant';
+
+  return (
+    <article
+      aria-label="Digital Adventure Pass"
+      className="rounded-xl overflow-hidden border border-outline-variant bg-surface-container-low shadow-sm"
+    >
+      <div className="bg-primary text-on-primary p-gutter-lg md:p-gutter-xl flex items-start justify-between gap-gutter-md">
+        <div className="flex flex-col gap-gutter-xs">
+          <span className="font-mono text-mono-sm text-secondary-container uppercase tracking-wider">
+            {siteTitle ? `${siteTitle} • Digital Pass` : 'Digital Adventure Pass'}
+          </span>
+          <h1 className="font-headline text-headline-md text-on-primary">
+            {booking.batch.tripTitle}
+          </h1>
+          <p className="font-body text-body-md text-on-primary/90">
+            {booking.batch.batchCode} • {booking.batch.locationSummary}
+          </p>
+          <p className="font-mono text-mono-sm text-on-primary/80 tabular-nums">
+            {formatDateRange(booking.batch.startDate, booking.batch.endDate)}
+          </p>
+        </div>
+
+        <QrCodeBadge
+          value={qrPayload}
+          label={`Boarding QR Code for ${booking.publicReference}`}
+        />
+      </div>
+
+      <div className="px-gutter-lg md:px-gutter-xl py-gutter-md bg-surface border-b border-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+        <div className="flex flex-col">
+          <span className="font-label text-label-sm text-on-surface-variant">Booking ID</span>
+          <span className="font-mono text-title-md text-primary tabular-nums">
+            {booking.publicReference}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-gutter-sm">
+          <span className={`px-gutter-sm py-gutter-xs rounded-full font-mono text-mono-sm ${badgeClass}`}>
+            {booking.status}
+          </span>
+          <button
+            type="button"
+            onClick={handleCopyReference}
+            className="inline-flex items-center gap-gutter-xs px-gutter-md min-h-[36px] rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface hover:bg-surface-container transition-colors"
+          >
+            {copied && <CheckIcon className="w-3.5 h-3.5 text-success" />}
+            <span>{copied ? 'Copied' : 'Copy ID'}</span>
+          </button>
+        </div>
+      </div>
+
+      <dl className="p-gutter-lg md:p-gutter-xl grid grid-cols-1 sm:grid-cols-2 gap-gutter-lg">
+        <div className="flex flex-col gap-gutter-xs">
+          <dt className="font-label text-label-sm text-on-surface-variant">Lead Traveler</dt>
+          <dd className="font-headline text-title-md text-on-surface">{booking.leadName}</dd>
+        </div>
+        <div className="flex flex-col gap-gutter-xs">
+          <dt className="font-label text-label-sm text-on-surface-variant">Seats Reserved</dt>
+          <dd className="font-mono text-title-md text-on-surface tabular-nums">
+            {booking.seatCount} {booking.seatCount === 1 ? 'Trekker' : 'Trekkers'}
+          </dd>
+        </div>
+        <div className="flex flex-col gap-gutter-xs">
+          <dt className="font-label text-label-sm text-on-surface-variant">Pickup Point</dt>
+          <dd className="font-body text-body-md text-on-surface">
+            {booking.pickupPoint || 'Coordinated by trip captain'}
+          </dd>
+        </div>
+        <div className="flex flex-col gap-gutter-xs">
+          <dt className="font-label text-label-sm text-on-surface-variant">
+            {booking.status === 'CONFIRMED' ? 'Amount Paid' : 'Total Amount'}
+          </dt>
+          <dd
+            className={
+              booking.status === 'CONFIRMED'
+                ? 'font-mono text-title-md text-success tabular-nums'
+                : 'font-mono text-title-md text-primary tabular-nums'
+            }
+          >
+            {booking.totalFormatted}
+          </dd>
+        </div>
+        {booking.travelers.length > 0 && (
+          <div className="sm:col-span-2 flex flex-col gap-gutter-xs pt-gutter-sm border-t border-outline-variant">
+            <dt className="font-label text-label-sm text-on-surface-variant">
+              Manifest Participants
+            </dt>
+            <dd className="font-body text-body-md text-on-surface">
+              {booking.travelers.map((t) => t.fullName).join(', ')}
+            </dd>
+          </div>
+        )}
+      </dl>
+    </article>
+  );
+}
+

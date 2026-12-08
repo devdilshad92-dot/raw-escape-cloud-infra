@@ -1,0 +1,360 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { BookingPassCard } from '../components/booking/BookingPassCard';
+import { ArrowBackIcon, RefreshIcon } from '../components/common/Icons';
+import { Footer } from '../components/landing/Footer';
+import { Navbar } from '../components/landing/Navbar';
+import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
+import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
+import { fetchBookingByReference } from '../services/bookingApi';
+import { fetchPublicServiceStatus, fetchPublicSettings } from '../services/landingApi';
+import type { BookingReservation } from '../types/booking';
+import type { PublicServiceStatus, SiteSettings } from '../types/landing';
+
+interface BookingLocationState {
+  booking?: BookingReservation;
+}
+
+const INITIAL_STATUS: PublicServiceStatus = {
+  state: 'checking',
+  summary: 'Checking service availability...',
+  lastCheckedAt: null,
+};
+
+/**
+ * Booking Confirmation (/booking/:bookingId) & Authorized Digital Pass lookup view.
+ */
+export function BookingConfirmationPage() {
+  const { bookingId = '' } = useParams<{ bookingId?: string }>();
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const stateBooking = (location.state as BookingLocationState | null)?.booking ?? null;
+  const queryToken = searchParams.get('token');
+  const queryEmail = searchParams.get('email');
+
+  const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
+  const [serviceStatus, setServiceStatus] = useState<PublicServiceStatus>(INITIAL_STATUS);
+  const [booking, setBooking] = useState<BookingReservation | null>(() => {
+    if (stateBooking && (!bookingId || stateBooking.publicReference === bookingId.toUpperCase())) {
+      return stateBooking;
+    }
+    return null;
+  });
+
+  const [authEmail, setAuthEmail] = useState<string>(
+    queryEmail || stateBooking?.leadEmail || '',
+  );
+  const [lookupRef, setLookupRef] = useState<string>(bookingId.toUpperCase());
+  const [lookupEmail, setLookupEmail] = useState<string>(queryEmail || '');
+  const [lookupError, setLookupError] = useState<string | null>(null);
+
+  const [isLoading, setIsLoading] = useState<boolean>(
+    Boolean(bookingId && (queryToken || queryEmail) && !stateBooking),
+  );
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isStatusDrawerOpen, setIsStatusDrawerOpen] = useState<boolean>(false);
+
+  const refreshStatus = useCallback(async () => {
+    setServiceStatus({
+      state: 'checking',
+      summary: 'Checking service availability...',
+      lastCheckedAt: null,
+    });
+    const next = await fetchPublicServiceStatus();
+    setServiceStatus(next);
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadShell() {
+      try {
+        const [settingsData, statusData] = await Promise.all([
+          fetchPublicSettings(controller.signal),
+          fetchPublicServiceStatus(controller.signal),
+        ]);
+        setSiteSettings(settingsData);
+        setServiceStatus(statusData);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+        // Shell load failures shouldn't hide a verified booking pass already in state.
+      }
+    }
+
+    void loadShell();
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    setLookupRef(bookingId.toUpperCase());
+  }, [bookingId]);
+
+  useEffect(() => {
+    if (!bookingId || (!queryToken && !queryEmail)) {
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    if (!booking) {
+      setIsLoading(true);
+    }
+    setError(null);
+
+    async function fetchAuthorizedBooking() {
+      try {
+        const fetched = await fetchBookingByReference(
+          bookingId,
+          { token: queryToken, email: queryEmail ?? undefined },
+          controller.signal,
+        );
+        setBooking(fetched);
+        setAuthEmail(fetched.leadEmail);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+        if (!booking) {
+          setError(err instanceof Error ? err.message : 'Unable to verify booking pass.');
+        }
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    void fetchAuthorizedBooking();
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookingId, queryToken, queryEmail]);
+
+  const handleRefreshBooking = async () => {
+    if (!booking) {
+      return;
+    }
+    setIsRefreshing(true);
+    setError(null);
+    try {
+      const latest = await fetchBookingByReference(booking.publicReference, {
+        token: queryToken ?? booking.lookupToken,
+        email: authEmail || booking.leadEmail,
+      });
+      setBooking(latest);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to refresh booking status.');
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  const handleAuthorizedLookup = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const cleanedRef = lookupRef.trim().toUpperCase();
+    const cleanedEmail = lookupEmail.trim().toLowerCase();
+
+    if (cleanedRef.length < 4) {
+      setLookupError('Enter your booking reference (for example RE-XXXXXXXXXX).');
+      return;
+    }
+    if (!cleanedEmail.includes('@') || !cleanedEmail.includes('.')) {
+      setLookupError('Enter the email address used during booking.');
+      return;
+    }
+
+    setLookupError(null);
+    setError(null);
+    setIsLoading(true);
+
+    try {
+      const found = await fetchBookingByReference(cleanedRef, { email: cleanedEmail });
+      setBooking(found);
+      setAuthEmail(found.leadEmail);
+      navigate(`/booking/${found.publicReference}`, {
+        replace: true,
+        state: { booking: found },
+      });
+    } catch (err) {
+      setLookupError(
+        err instanceof Error
+          ? err.message
+          : 'No matching booking found for that reference and email.',
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-surface text-on-surface">
+      <Navbar
+        siteSettings={siteSettings}
+        serviceStatus={serviceStatus}
+        onOpenStatusDrawer={() => setIsStatusDrawerOpen(true)}
+      />
+
+      <main className="flex-1 w-full max-w-3xl mx-auto px-page-margin md:px-gutter-xl py-gutter-xl flex flex-col gap-gutter-xl">
+        <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <Link
+            to="/destinations"
+            className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container transition-colors font-label text-label-md"
+          >
+            <ArrowBackIcon className="w-4 h-4" />
+            <span>Explore Destinations</span>
+          </Link>
+
+          <span className="font-mono text-mono-sm text-on-surface-variant">
+            Digital Adventure Pass
+          </span>
+        </div>
+
+        {isLoading ? (
+          <div
+            aria-busy="true"
+            aria-label="Loading booking pass"
+            className="h-80 rounded-xl bg-surface-container-low border border-outline-variant animate-pulse"
+          />
+        ) : booking ? (
+          <>
+            <BookingPassCard booking={booking} siteTitle={siteSettings?.siteTitle} />
+
+            {error && (
+              <p role="alert" className="font-body text-body-md text-error">
+                {error}
+              </p>
+            )}
+
+            <section
+              aria-label="Pass actions"
+              className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm"
+            >
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="min-h-[48px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 transition-colors"
+              >
+                Print Pass
+              </button>
+
+              <button
+                type="button"
+                disabled={isRefreshing}
+                onClick={handleRefreshBooking}
+                className="min-h-[48px] px-gutter-lg rounded-md border border-outline bg-surface text-on-surface font-label text-label-lg hover:bg-surface-container transition-colors inline-flex items-center justify-center gap-gutter-xs disabled:opacity-60"
+              >
+                <RefreshIcon className="w-4 h-4" />
+                <span>{isRefreshing ? 'Refreshing...' : 'Refresh Status'}</span>
+              </button>
+
+              {booking.status === 'RESERVED' || booking.status === 'PAYMENT_FAILED' ? (
+                <Link
+                  to={`/book/${booking.batch.id}`}
+                  className="min-h-[48px] px-gutter-lg rounded-md bg-secondary-container text-on-secondary-container font-label text-label-lg inline-flex items-center justify-center"
+                >
+                  Complete Payment
+                </Link>
+              ) : (
+                <Link
+                  to="/destinations"
+                  className="min-h-[48px] px-gutter-lg rounded-md border border-outline bg-surface-container-low text-on-surface font-label text-label-lg hover:bg-surface-container transition-colors inline-flex items-center justify-center"
+                >
+                  Browse More Treks
+                </Link>
+              )}
+            </section>
+          </>
+        ) : (
+          error && (
+            <div
+              role="alert"
+              className="rounded-xl border border-error/30 bg-error-container/40 p-gutter-lg flex flex-col gap-gutter-xs"
+            >
+              <h1 className="font-headline text-title-lg text-on-surface">
+                Unable to load booking pass
+              </h1>
+              <p className="font-body text-body-md text-on-surface-variant">{error}</p>
+            </div>
+          )
+        )}
+
+        <section
+          aria-labelledby="lookup-pass-heading"
+          className="p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-md"
+        >
+          <div>
+            <h2 id="lookup-pass-heading" className="font-headline text-title-md text-on-surface">
+              {booking ? 'Lookup Another Booking Pass' : 'Verify & View Your Booking Pass'}
+            </h2>
+            <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+              For privacy protection, enter both your booking reference and the email address used
+              at checkout.
+            </p>
+          </div>
+
+          <form
+            onSubmit={handleAuthorizedLookup}
+            noValidate
+            className="grid grid-cols-1 sm:grid-cols-12 gap-gutter-sm items-end"
+          >
+            <label className="sm:col-span-5 flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-sm text-on-surface-variant">
+                Booking Reference
+              </span>
+              <input
+                type="text"
+                value={lookupRef}
+                onChange={(e) => setLookupRef(e.target.value)}
+                placeholder="e.g. RE-8K2P9Q4W7Z"
+                className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-body-md text-on-surface uppercase"
+              />
+            </label>
+
+            <label className="sm:col-span-5 flex flex-col gap-gutter-xs">
+              <span className="font-label text-label-sm text-on-surface-variant">
+                Email Address
+              </span>
+              <input
+                type="email"
+                value={lookupEmail}
+                onChange={(e) => setLookupEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+              />
+            </label>
+
+            <button
+              type="submit"
+              className="sm:col-span-2 min-h-[44px] px-gutter-md rounded-md bg-secondary text-on-secondary font-label text-label-lg hover:bg-primary transition-colors"
+            >
+              View Pass
+            </button>
+          </form>
+
+          {lookupError && (
+            <p role="alert" className="font-body text-body-sm text-error">
+              {lookupError}
+            </p>
+          )}
+        </section>
+      </main>
+
+      <Footer
+        siteSettings={siteSettings}
+        serviceStatus={serviceStatus}
+        onOpenStatusDrawer={() => setIsStatusDrawerOpen(true)}
+      />
+
+      <ServiceStatusDrawer
+        isOpen={isStatusDrawerOpen}
+        serviceStatus={serviceStatus}
+        onClose={() => setIsStatusDrawerOpen(false)}
+        onRefresh={refreshStatus}
+      />
+
+      <WhatsAppFloat whatsappUrl={siteSettings?.whatsappUrl ?? null} />
+    </div>
+  );
+}
+

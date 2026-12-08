@@ -97,8 +97,8 @@
 - [x] Build batch availability and seat selection
 - [x] Build Reservation and Checkout (`/book/:batchId`)
 - [x] Integrate Razorpay checkout
-- [ ] Build Booking Confirmation (`/booking/:bookingId`)
-- [ ] Implement QR booking pass
+- [x] Build Booking Confirmation (`/booking/:bookingId`)
+- [x] Implement QR booking pass
 - [ ] Add PDF and calendar downloads after core flow works
 
 ### Admin CMS

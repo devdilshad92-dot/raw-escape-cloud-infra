@@ -1,6 +1,7 @@
 import { MotionConfig } from 'framer-motion';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { useLandingData } from './hooks/useLandingData';
+import { BookingConfirmationPage } from './pages/BookingConfirmationPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { DestinationsPage } from './pages/DestinationsPage';
 import { LandingPage } from './pages/LandingPage';
@@ -31,6 +32,8 @@ export function AppRoutes() {
       <Route path="/destinations" element={<DestinationsPage />} />
       <Route path="/destinations/:slug" element={<TrekDetailPage />} />
       <Route path="/book/:batchId" element={<CheckoutPage />} />
+      <Route path="/booking/:bookingId" element={<BookingConfirmationPage />} />
+      <Route path="/booking" element={<BookingConfirmationPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
