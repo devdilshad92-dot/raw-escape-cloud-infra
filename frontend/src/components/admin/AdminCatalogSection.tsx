@@ -101,6 +101,10 @@ export function AdminCatalogSection({
   const [tripDraft, setTripDraft] = useState<TripDraftState>(EMPTY_TRIP_DRAFT);
 
   const [busyAction, setBusyAction] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{
+    kind: 'category' | 'trip';
+    id: string;
+  } | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -161,6 +165,7 @@ export function AdminCatalogSection({
       setError(err instanceof Error ? err.message : 'Unable to delete category.');
     } finally {
       setBusyAction(false);
+      setPendingDelete(null);
     }
   };
 
@@ -324,6 +329,7 @@ export function AdminCatalogSection({
       setError(err instanceof Error ? err.message : 'Unable to delete destination.');
     } finally {
       setBusyAction(false);
+      setPendingDelete(null);
     }
   };
 
@@ -377,14 +383,37 @@ export function AdminCatalogSection({
                   >
                     Edit
                   </button>
-                  <button
-                    type="button"
-                    disabled={busyAction}
-                    onClick={() => handleDeleteCategory(cat)}
-                    className="font-mono text-mono-sm text-error hover:underline"
-                  >
-                    Delete
-                  </button>
+                  {pendingDelete?.kind === 'category' && pendingDelete.id === cat.id ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={busyAction}
+                        onClick={() => void handleDeleteCategory(cat)}
+                        aria-label={`Confirm delete category "${cat.label}"`}
+                        className="font-mono text-mono-sm text-error font-semibold hover:underline"
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyAction}
+                        onClick={() => setPendingDelete(null)}
+                        className="font-mono text-mono-sm text-on-surface-variant hover:underline"
+                      >
+                        Keep
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busyAction}
+                      onClick={() => setPendingDelete({ kind: 'category', id: cat.id })}
+                      aria-label={`Delete category "${cat.label}"`}
+                      className="font-mono text-mono-sm text-error hover:underline"
+                    >
+                      Delete
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -510,14 +539,37 @@ export function AdminCatalogSection({
                         >
                           Edit
                         </button>
-                        <button
-                          type="button"
-                          disabled={busyAction}
-                          onClick={() => handleDeleteTrip(trip)}
-                          className="px-gutter-sm py-1 rounded bg-error-container text-on-error-container font-label text-label-sm"
-                        >
-                          Delete
-                        </button>
+                        {pendingDelete?.kind === 'trip' && pendingDelete.id === trip.id ? (
+                          <>
+                            <button
+                              type="button"
+                              disabled={busyAction}
+                              onClick={() => void handleDeleteTrip(trip)}
+                              aria-label={`Confirm delete destination "${trip.title}"`}
+                              className="px-gutter-sm py-1 rounded bg-error text-on-error font-label text-label-sm"
+                            >
+                              Confirm
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyAction}
+                              onClick={() => setPendingDelete(null)}
+                              className="px-gutter-sm py-1 rounded border border-outline-variant font-label text-label-sm"
+                            >
+                              Keep
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busyAction}
+                            onClick={() => setPendingDelete({ kind: 'trip', id: trip.id })}
+                            aria-label={`Delete destination "${trip.title}"`}
+                            className="px-gutter-sm py-1 rounded bg-error-container text-on-error-container font-label text-label-sm"
+                          >
+                            Delete
+                          </button>
+                        )}
                       </div>
                     </td>
                   )}
