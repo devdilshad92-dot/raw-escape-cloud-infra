@@ -15,6 +15,9 @@ import type {
   AdminPromoCodeCreateInput,
   AdminPromoCodeUpdateInput,
   AdminRefundResponse,
+  AdminFaq,
+  AdminFaqCreateInput,
+  AdminFaqUpdateInput,
   AdminReview,
   AdminReviewCreateInput,
   AdminReviewUpdateInput,
@@ -189,6 +192,42 @@ export function deleteAdminReview(token: string, reviewId: string): Promise<void
     token,
     { method: 'DELETE' },
     'Unable to delete review',
+  );
+}
+
+/** FAQs */
+export function fetchAdminFaqs(token: string, signal?: AbortSignal): Promise<AdminFaq[]> {
+  return adminFetch<AdminFaq[]>('/api/admin/faqs', token, { signal }, 'Unable to load FAQs');
+}
+
+export function createAdminFaq(token: string, payload: AdminFaqCreateInput): Promise<AdminFaq> {
+  return adminFetch<AdminFaq>(
+    '/api/admin/faqs',
+    token,
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Unable to add FAQ',
+  );
+}
+
+export function updateAdminFaq(
+  token: string,
+  faqId: string,
+  payload: AdminFaqUpdateInput,
+): Promise<AdminFaq> {
+  return adminFetch<AdminFaq>(
+    `/api/admin/faqs/${encodeURIComponent(faqId)}`,
+    token,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    'Unable to update FAQ',
+  );
+}
+
+export function deleteAdminFaq(token: string, faqId: string): Promise<void> {
+  return adminFetch<void>(
+    `/api/admin/faqs/${encodeURIComponent(faqId)}`,
+    token,
+    { method: 'DELETE' },
+    'Unable to delete FAQ',
   );
 }
 

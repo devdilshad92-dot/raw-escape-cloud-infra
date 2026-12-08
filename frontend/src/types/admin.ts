@@ -1,4 +1,5 @@
 import type {
+  BeginnerGuide,
   GalleryImage,
   ItineraryDay,
   LandingSectionConfig,
@@ -59,6 +60,8 @@ export interface AdminSettingsPayload {
   socialGallery: SocialGalleryHeader | null;
   /** Ordered trust labels; the PUT replaces the whole list. */
   trustBadges: string[];
+  /** "New to trekking?" guide; `null` hides it. Omitting it from the PUT also clears it. */
+  beginnerGuide?: BeginnerGuide | null;
 }
 
 export interface AdminSettingsRecord extends AdminSettingsPayload {
@@ -117,6 +120,28 @@ export interface AdminReviewCreateInput {
 }
 
 export type AdminReviewUpdateInput = Partial<AdminReviewCreateInput>;
+
+export interface AdminFaq {
+  id: string;
+  question: string;
+  answer: string;
+  category: string;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** `question` 3–300, `answer` 1–3000 and `category` 1–60 characters (enforced by the backend). */
+export interface AdminFaqCreateInput {
+  question: string;
+  answer: string;
+  category?: string;
+  sortOrder?: number;
+  isActive?: boolean;
+}
+
+export type AdminFaqUpdateInput = Partial<AdminFaqCreateInput>;
 
 export interface AdminCategory {
   id: string;
