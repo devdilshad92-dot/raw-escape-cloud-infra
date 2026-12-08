@@ -252,6 +252,15 @@ export function AdminBookingsSection({
                   </td>
                   <td className="px-gutter-md py-gutter-sm font-mono tabular-nums">
                     ₹{booking.totalAmountInr.toLocaleString('en-IN')}
+                    {(booking.groupDiscountInr ?? 0) + (booking.promoDiscountInr ?? 0) > 0 && (
+                      <div className="text-mono-sm text-on-surface-variant">
+                        −₹
+                        {(
+                          (booking.groupDiscountInr ?? 0) + (booking.promoDiscountInr ?? 0)
+                        ).toLocaleString('en-IN')}
+                        {booking.promoCode ? ` (${booking.promoCode})` : ' (group)'}
+                      </div>
+                    )}
                   </td>
                   <td className="px-gutter-md py-gutter-sm font-mono">{booking.status}</td>
                   {(canUpdateStatus || canInitiateRefund) && (
