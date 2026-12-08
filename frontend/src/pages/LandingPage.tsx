@@ -5,6 +5,7 @@ import { Footer } from '../components/landing/Footer';
 import { HeroSection } from '../components/landing/HeroSection';
 import { Navbar } from '../components/landing/Navbar';
 import { QuickReserveModal } from '../components/landing/QuickReserveModal';
+import { ReviewsSection } from '../components/landing/ReviewsSection';
 import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
 import { SocialGallerySection } from '../components/landing/SocialGallerySection';
 import { UpcomingBatchesSection } from '../components/landing/UpcomingBatchesSection';
@@ -31,6 +32,7 @@ const DEFAULT_SECTIONS: LandingSectionConfig[] = [
   { key: 'hero', visible: true, order: 1 },
   { key: 'upcoming_batches', visible: true, order: 2 },
   { key: 'social_gallery', visible: true, order: 3 },
+  { key: 'reviews', visible: true, order: 4 },
 ];
 
 /**
@@ -97,6 +99,8 @@ export function LandingPage({
             isLoading={isLoading}
           />
         );
+      case 'reviews':
+        return <ReviewsSection key={key} reviews={data?.reviews} />;
     }
   };
 

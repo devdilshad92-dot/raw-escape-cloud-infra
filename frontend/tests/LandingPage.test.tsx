@@ -273,4 +273,37 @@ describe('LandingPage', () => {
 
     expect(screen.queryByRole('region', { name: 'Why travel with us' })).toBeNull();
   });
+
+  it('renders CMS reviews in the reviews section and respects its visibility toggle', () => {
+    const reviews = [
+      {
+        id: 'r1',
+        authorName: 'Anjali R.',
+        tripTitle: 'Netravathi Peak Trek',
+        rating: 5,
+        comment: 'Well-paced climb.',
+        isVerified: true,
+      },
+    ];
+    const withReviews = {
+      ...FIXTURE_DATA,
+      reviews,
+      sections: [...FIXTURE_DATA.sections, { key: 'reviews' as const, visible: true, order: 4 }],
+    };
+    const { unmount } = renderPage({ data: withReviews });
+
+    expect(screen.getByRole('heading', { name: 'Traveller Stories' })).toBeInTheDocument();
+    expect(screen.getByText('Well-paced climb.')).toBeInTheDocument();
+    unmount();
+
+    renderPage({
+      data: {
+        ...withReviews,
+        sections: withReviews.sections.map((section) =>
+          section.key === 'reviews' ? { ...section, visible: false } : section,
+        ),
+      },
+    });
+    expect(screen.queryByRole('heading', { name: 'Traveller Stories' })).toBeNull();
+  });
 });
