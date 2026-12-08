@@ -17,6 +17,7 @@ import type {
 import type { ItineraryDay, PickupPoint } from '../../types/landing';
 import { parseGroupDiscount } from '../../utils/groupDiscount';
 import { packingListToText, parsePackingListText } from '../../utils/packingList';
+import { parseMaxAltitude } from '../../utils/altitude';
 import { parseReferencePrice } from '../../utils/referencePrice';
 import { BrochureStudioModal } from './BrochureStudioModal';
 import { S3UploadField } from './S3UploadField';
@@ -39,6 +40,7 @@ interface TripDraftState {
   locationSummary: string;
   durationLabel: string;
   difficulty: string;
+  maxAltitudeM: string;
   basePriceInr: string;
   originalPriceInr: string;
   groupDiscountMinSeats: string;
@@ -65,6 +67,7 @@ const EMPTY_TRIP_DRAFT: TripDraftState = {
   locationSummary: '',
   durationLabel: '2D/1N',
   difficulty: 'Moderate',
+  maxAltitudeM: '',
   basePriceInr: '2500',
   originalPriceInr: '',
   groupDiscountMinSeats: '',
@@ -201,6 +204,7 @@ export function AdminCatalogSection({
       locationSummary: trip.locationSummary,
       durationLabel: trip.durationLabel,
       difficulty: trip.difficulty,
+      maxAltitudeM: trip.maxAltitudeM != null ? String(trip.maxAltitudeM) : '',
       basePriceInr: String(trip.basePriceInr),
       originalPriceInr: trip.originalPriceInr != null ? String(trip.originalPriceInr) : '',
       groupDiscountMinSeats:
@@ -276,6 +280,11 @@ export function AdminCatalogSection({
       setError(packing.error);
       return;
     }
+    const altitude = parseMaxAltitude(tripDraft.maxAltitudeM);
+    if (!altitude.ok) {
+      setError(altitude.error);
+      return;
+    }
 
     setError(null);
     setStatusMessage(null);
@@ -306,6 +315,7 @@ export function AdminCatalogSection({
           locationSummary: tripDraft.locationSummary.trim(),
           durationLabel: tripDraft.durationLabel.trim(),
           difficulty: tripDraft.difficulty.trim(),
+          maxAltitudeM: altitude.value,
           basePriceInr: activePrice,
           originalPriceInr: reference.value,
           groupDiscountMinSeats: groupDiscount.minSeats,
@@ -335,6 +345,7 @@ export function AdminCatalogSection({
           locationSummary: tripDraft.locationSummary.trim(),
           durationLabel: tripDraft.durationLabel.trim(),
           difficulty: tripDraft.difficulty.trim(),
+          maxAltitudeM: altitude.value,
           basePriceInr: activePrice,
           originalPriceInr: reference.value,
           groupDiscountMinSeats: groupDiscount.minSeats,
@@ -720,6 +731,19 @@ export function AdminCatalogSection({
                     value={tripDraft.difficulty}
                     onChange={(e) => setTripDraft((p) => ({ ...p, difficulty: e.target.value }))}
                     className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Max Altitude (m, optional)
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={tripDraft.maxAltitudeM}
+                    onChange={(e) => setTripDraft((p) => ({ ...p, maxAltitudeM: e.target.value }))}
+                    placeholder="e.g. 3810"
+                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
                   />
                 </label>
                 <label className="flex flex-col gap-1">

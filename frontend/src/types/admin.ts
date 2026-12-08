@@ -151,6 +151,7 @@ export interface AdminTrip {
   locationSummary: string;
   durationLabel: string;
   difficulty: string;
+  maxAltitudeM?: number | null;
   shortDescription: string | null;
   description: string | null;
   basePriceInr: number;
@@ -172,6 +173,8 @@ export interface AdminTripCreateInput {
   locationSummary: string;
   durationLabel: string;
   difficulty: string;
+  /** Highest point in metres (1–9000), printed on completion certificates; null clears. */
+  maxAltitudeM?: number | null;
   shortDescription?: string | null;
   description?: string | null;
   basePriceInr: number;

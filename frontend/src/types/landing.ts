@@ -196,6 +196,7 @@ export interface PickupPoint {
 
 export interface TripDetail extends TripSummary {
   description: string | null;
+  maxAltitudeM?: number | null;
   /** Automatic discount for bookings with at least this many seats, when configured. */
   groupDiscountMinSeats?: number | null;
   groupDiscountPercent?: number | null;

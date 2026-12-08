@@ -34,6 +34,7 @@ import type {
 import { Seo } from '../components/seo/Seo';
 import { getPublicSiteUrl } from '../utils/seo';
 import { buildTouristTripJsonLd } from '../utils/structuredData';
+import { formatAltitude } from '../utils/altitude';
 import { ApiError } from '../services/apiError';
 
 const INITIAL_STATUS: PublicServiceStatus = {
@@ -387,7 +388,10 @@ export function TrekDetailPage() {
                 </section>
               )}
 
-              <section aria-label="Quick trek specs" className="grid grid-cols-2 md:grid-cols-4 gap-gutter-md">
+              <section
+                aria-label="Quick trek specs"
+                className={`grid grid-cols-2 gap-gutter-md ${trip.maxAltitudeM ? 'md:grid-cols-3 lg:grid-cols-5' : 'md:grid-cols-4'}`}
+              >
                 <div className="p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant">
                   <p className="font-mono text-mono-sm text-on-surface-variant">Duration</p>
                   <p className="font-headline text-title-md text-on-surface mt-1">
@@ -400,6 +404,17 @@ export function TrekDetailPage() {
                     {trip.difficulty}
                   </p>
                 </div>
+                {trip.maxAltitudeM ? (
+                  <div className="p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant">
+                    <p className="font-mono text-mono-sm text-on-surface-variant">Max Altitude</p>
+                    <p
+                      data-testid="trip-max-altitude"
+                      className="font-headline text-title-md text-on-surface mt-1"
+                    >
+                      {formatAltitude(trip.maxAltitudeM)}
+                    </p>
+                  </div>
+                ) : null}
                 <div className="p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant">
                   <p className="font-mono text-mono-sm text-on-surface-variant">Region</p>
                   <p className="font-headline text-title-md text-on-surface mt-1">
