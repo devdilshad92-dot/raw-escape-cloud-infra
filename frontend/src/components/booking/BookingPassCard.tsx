@@ -34,8 +34,22 @@ const STATUS_BADGE_CLASS: Record<string, string> = {
 /**
  * Digital adventure pass displaying confirmed expedition details and boarding QR pass.
  */
+function describeDiscounts(booking: BookingReservation): string | null {
+  const parts: string[] = [];
+  const inr = (amount: number) => `₹${amount.toLocaleString('en-IN')}`;
+  if (booking.groupDiscountInr) {
+    const percent = booking.groupDiscountPercent ? ` (${booking.groupDiscountPercent}%)` : '';
+    parts.push(`${inr(booking.groupDiscountInr)} group discount${percent}`);
+  }
+  if (booking.promoDiscountInr) {
+    parts.push(`${inr(booking.promoDiscountInr)} off with ${booking.promoCode ?? 'promo code'}`);
+  }
+  return parts.length > 0 ? `Includes ${parts.join(' and ')}.` : null;
+}
+
 export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
   const [copied, setCopied] = useState(false);
+  const discountSummary = describeDiscounts(booking);
 
   const qrPayload = JSON.stringify({
     ref: booking.publicReference,
@@ -139,6 +153,14 @@ export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
           >
             {booking.totalFormatted}
           </dd>
+          {discountSummary && (
+            <dd
+              data-testid="booking-discount-summary"
+              className="font-body text-body-sm text-on-surface-variant"
+            >
+              {discountSummary}
+            </dd>
+          )}
         </div>
         {booking.travelers.length > 0 && (
           <div className="sm:col-span-2 flex flex-col gap-gutter-xs pt-gutter-sm border-t border-outline-variant">
