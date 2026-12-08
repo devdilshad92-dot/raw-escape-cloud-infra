@@ -17,6 +17,7 @@ import { PriceTag } from '../components/common/PriceTag';
 import { TrustBadges } from '../components/common/TrustBadges';
 import { BrochureDownload } from '../components/destinations/BrochureDownload';
 import { WaitlistForm } from '../components/destinations/WaitlistForm';
+import { buildTripEnquiryMessage, buildWhatsAppPrefillUrl } from '../utils/whatsappPrefill';
 import {
   fetchPublicServiceStatus,
   fetchPublicSettings,
@@ -67,6 +68,7 @@ export function TrekDetailPage() {
 
   const [selectedImageIdx, setSelectedImageIdx] = useState<number>(0);
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
+  const [travellers, setTravellers] = useState<number>(1);
   const [expandedDays, setExpandedDays] = useState<number[]>([1]);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
 
@@ -152,6 +154,25 @@ export function TrekDetailPage() {
     }
     return trip.batches.find((batch) => batch.id === selectedBatchId) ?? trip.batches[0];
   }, [trip, selectedBatchId]);
+
+  // WhatsApp link pre-filled with this trip, the chosen departure, and the group size;
+  // non click-to-chat links fall back to the configured URL unchanged.
+  const whatsappHref = useMemo<string | null>(() => {
+    const base = siteSettings?.whatsappUrl;
+    if (!base || !trip) return base ?? null;
+    return buildWhatsAppPrefillUrl(
+      base,
+      buildTripEnquiryMessage({
+        siteTitle: siteSettings?.siteTitle,
+        tripTitle: trip.title,
+        batchDates: selectedBatch
+          ? formatDateRange(selectedBatch.startDate, selectedBatch.endDate)
+          : null,
+        batchCode: selectedBatch?.batchCode ?? null,
+        travellers,
+      }),
+    );
+  }, [siteSettings, trip, selectedBatch, travellers]);
 
   const toggleItineraryDay = (dayNumber: number) => {
     setExpandedDays((current) =>
@@ -498,6 +519,52 @@ export function TrekDetailPage() {
                   </div>
                 )}
 
+                {whatsappHref && (
+                  <div
+                    aria-label="Ask about this trip on WhatsApp"
+                    role="group"
+                    className="p-gutter-md rounded-lg border border-outline-variant bg-surface flex flex-wrap items-center justify-between gap-gutter-md"
+                  >
+                    <div className="flex items-center gap-gutter-sm">
+                      <span className="font-label text-label-md text-on-surface-variant">
+                        Travellers
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Fewer travellers"
+                        disabled={travellers <= 1}
+                        onClick={() => setTravellers((n) => Math.max(1, n - 1))}
+                        className="w-9 h-9 rounded-md border border-outline-variant bg-surface-container-low disabled:opacity-40"
+                      >
+                        −
+                      </button>
+                      <span
+                        data-testid="enquiry-travellers"
+                        className="w-6 text-center font-mono text-title-sm tabular-nums"
+                      >
+                        {travellers}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="More travellers"
+                        disabled={travellers >= 20}
+                        onClick={() => setTravellers((n) => Math.min(20, n + 1))}
+                        className="w-9 h-9 rounded-md border border-outline-variant bg-surface-container-low disabled:opacity-40"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <a
+                      href={whatsappHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[44px] px-gutter-lg rounded-md bg-success text-on-success font-label text-label-lg inline-flex items-center justify-center"
+                    >
+                      Ask on WhatsApp
+                    </a>
+                  </div>
+                )}
+
                 {selectedBatch && selectedBatch.seatsLeft <= 0 && (
                   <div id="batch-waitlist" className="scroll-mt-24">
                     <WaitlistForm
@@ -716,7 +783,7 @@ export function TrekDetailPage() {
         onRefresh={refreshStatus}
       />
 
-      <WhatsAppFloat whatsappUrl={siteSettings?.whatsappUrl ?? null} />
+      <WhatsAppFloat whatsappUrl={whatsappHref} />
     </div>
   );
 }
