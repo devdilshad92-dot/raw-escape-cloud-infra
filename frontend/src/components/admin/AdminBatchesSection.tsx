@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createAdminBatch, updateAdminBatch } from '../../services/adminCmsApi';
 import type { AdminBatch, AdminTrip, BatchStatus } from '../../types/admin';
-import { parseReferencePrice } from '../../utils/referencePrice';
+import { parseAdvanceDeposit, parseReferencePrice } from '../../utils/referencePrice';
 
 interface AdminBatchesSectionProps {
   batches: AdminBatch[];
@@ -30,11 +30,13 @@ export function AdminBatchesSection({
   const [priceInr, setPriceInr] = useState<string>('2599');
   const [totalSeats, setTotalSeats] = useState<string>('20');
   const [originalPriceInr, setOriginalPriceInr] = useState<string>('');
+  const [advanceAmountInr, setAdvanceAmountInr] = useState<string>('');
 
   const [editingBatchId, setEditingBatchId] = useState<string | null>(null);
   const [editPriceInr, setEditPriceInr] = useState<string>('');
   const [editTotalSeats, setEditTotalSeats] = useState<string>('');
   const [editOriginalPriceInr, setEditOriginalPriceInr] = useState<string>('');
+  const [editAdvanceAmountInr, setEditAdvanceAmountInr] = useState<string>('');
   const [editStatus, setEditStatus] = useState<BatchStatus>('OPEN');
 
   const [isBusy, setIsBusy] = useState<boolean>(false);
@@ -56,6 +58,11 @@ export function AdminBatchesSection({
       setError(reference.error);
       return;
     }
+    const advance = parseAdvanceDeposit(advanceAmountInr, activePrice);
+    if (!advance.ok) {
+      setError(advance.error);
+      return;
+    }
 
     setError(null);
     setStatusMessage(null);
@@ -72,6 +79,7 @@ export function AdminBatchesSection({
         endDate,
         priceInr: activePrice,
         originalPriceInr: reference.value,
+        advanceAmountInr: advance.value,
         totalSeats: Number(totalSeats) || 1,
         status: 'OPEN',
         isPublished: true,
@@ -80,6 +88,7 @@ export function AdminBatchesSection({
       onBatchesChange([...batches, created]);
       setBatchCode('');
       setOriginalPriceInr('');
+      setAdvanceAmountInr('');
       setStatusMessage(`Created ${created.batchCode}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create batch.');
@@ -97,6 +106,11 @@ export function AdminBatchesSection({
       setError(reference.error);
       return;
     }
+    const advance = parseAdvanceDeposit(editAdvanceAmountInr, Number(editPriceInr));
+    if (!advance.ok) {
+      setError(advance.error);
+      return;
+    }
 
     setError(null);
     setStatusMessage(null);
@@ -110,6 +124,8 @@ export function AdminBatchesSection({
         priceInr: Number(editPriceInr),
         // Always sent so a blank field clears the reference price.
         originalPriceInr: reference.value,
+        // Always sent so a blank field stops offering a deposit.
+        advanceAmountInr: advance.value,
         totalSeats: Number(editTotalSeats),
         status: editStatus,
       });
@@ -234,6 +250,20 @@ export function AdminBatchesSection({
                 className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
               />
             </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface-variant">
+                Advance deposit per seat ₹ — optional
+              </span>
+              <input
+                type="number"
+                min={1}
+                inputMode="numeric"
+                value={advanceAmountInr}
+                onChange={(e) => setAdvanceAmountInr(e.target.value)}
+                placeholder="Leave blank for full payment only"
+                className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+              />
+            </label>
             <button
               type="submit"
               disabled={isBusy || trips.length === 0}
@@ -290,6 +320,11 @@ export function AdminBatchesSection({
                     </s>
                   )}
                   ₹{batch.priceInr.toLocaleString('en-IN')}
+                  {batch.advanceAmountInr != null && (
+                    <span className="block text-on-surface-variant">
+                      ₹{batch.advanceAmountInr.toLocaleString('en-IN')} advance
+                    </span>
+                  )}
                 </td>
                 <td className="px-gutter-md py-gutter-sm font-mono tabular-nums">
                   {batch.bookedSeats} booked • {batch.reservedSeats} held / {batch.totalSeats}
@@ -305,6 +340,9 @@ export function AdminBatchesSection({
                         setEditTotalSeats(String(batch.totalSeats));
                         setEditOriginalPriceInr(
                           batch.originalPriceInr != null ? String(batch.originalPriceInr) : '',
+                        );
+                        setEditAdvanceAmountInr(
+                          batch.advanceAmountInr != null ? String(batch.advanceAmountInr) : '',
                         );
                         setEditStatus((batch.status as BatchStatus) || 'OPEN');
                       }}
@@ -323,7 +361,7 @@ export function AdminBatchesSection({
       {editingBatchId && canManageBatches && (
         <form
           onSubmit={handleSaveBatchEdit}
-          className="p-gutter-md rounded-lg border border-primary/40 bg-surface grid grid-cols-1 sm:grid-cols-5 gap-gutter-sm items-end"
+          className="p-gutter-md rounded-lg border border-primary/40 bg-surface grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-gutter-sm items-end"
         >
           <label className="flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">Price (INR)</span>
@@ -345,6 +383,19 @@ export function AdminBatchesSection({
               inputMode="numeric"
               value={editOriginalPriceInr}
               onChange={(e) => setEditOriginalPriceInr(e.target.value)}
+              className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-sm text-on-surface-variant">
+              Advance per seat — blank clears
+            </span>
+            <input
+              type="number"
+              min={1}
+              inputMode="numeric"
+              value={editAdvanceAmountInr}
+              onChange={(e) => setEditAdvanceAmountInr(e.target.value)}
               className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
             />
           </label>
