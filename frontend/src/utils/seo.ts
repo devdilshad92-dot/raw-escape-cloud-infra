@@ -8,10 +8,17 @@ export function getPublicSiteUrl(): string | null {
   return /^https?:\/\/\S+$/.test(raw) ? raw : null;
 }
 
-export function buildPageTitle(title?: string | null, siteTitle?: string | null): string | null {
+/** "Page | Site" by default; "Site | Page" when `siteTitleFirst` (homepage). */
+export function buildPageTitle(
+  title?: string | null,
+  siteTitle?: string | null,
+  siteTitleFirst = false,
+): string | null {
   const page = title?.trim();
   const site = siteTitle?.trim();
-  if (page && site && page !== site) return `${page} | ${site}`;
+  if (page && site && page !== site) {
+    return siteTitleFirst ? `${site} | ${page}` : `${page} | ${site}`;
+  }
   return page || site || null;
 }
 

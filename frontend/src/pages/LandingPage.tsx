@@ -15,6 +15,7 @@ import type {
   PublicServiceStatus,
   TripBatchCardData,
 } from '../types/landing';
+import { Seo } from '../components/seo/Seo';
 
 interface LandingPageProps {
   data: LandingPageData | null;
@@ -98,6 +99,15 @@ export function LandingPage({
 
   return (
     <div id="top" className="min-h-screen flex flex-col bg-surface text-on-surface font-body">
+      <Seo
+        title={data?.siteSettings.tagline}
+        siteTitle={data?.siteSettings.siteTitle}
+        siteTitleFirst
+        description={data?.hero?.subheadline || data?.siteSettings.footerSummary}
+        path="/"
+        image={data?.hero?.imageUrl}
+        imageAlt={data?.hero?.imageAlt}
+      />
       <AnnouncementBar announcement={data?.announcement ?? null} />
 
       <Navbar

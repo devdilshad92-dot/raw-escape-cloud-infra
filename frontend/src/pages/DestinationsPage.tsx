@@ -25,6 +25,7 @@ import type {
   SiteSettings,
   TripSummary,
 } from '../types/landing';
+import { Seo } from '../components/seo/Seo';
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'batches-most';
 
@@ -236,6 +237,16 @@ export function DestinationsPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface">
+    <Seo
+      title="Explore Destinations"
+      siteTitle={siteSettings?.siteTitle}
+      description={
+        siteSettings
+          ? `Browse upcoming treks, expeditions, and departure dates with ${siteSettings.siteTitle}.`
+          : null
+      }
+      path="/destinations"
+    />
       <Navbar
         siteSettings={siteSettings}
         categories={categories}

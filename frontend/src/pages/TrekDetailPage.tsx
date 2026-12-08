@@ -26,6 +26,7 @@ import type {
   SiteSettings,
   TripDetail,
 } from '../types/landing';
+import { Seo } from '../components/seo/Seo';
 
 const INITIAL_STATUS: PublicServiceStatus = {
   state: 'checking',
@@ -162,6 +163,16 @@ export function TrekDetailPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface">
+    <Seo
+      title={trip?.title}
+      siteTitle={siteSettings?.siteTitle}
+      description={trip?.shortDescription || trip?.description}
+      path={trip ? `/destinations/${trip.slug}` : undefined}
+      image={trip?.coverImageUrl}
+      imageAlt={trip?.coverImageAlt}
+      type="article"
+      noindex={Boolean(error) && !trip}
+    />
       <Navbar
         siteSettings={siteSettings}
         serviceStatus={serviceStatus}

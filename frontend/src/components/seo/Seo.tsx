@@ -12,6 +12,8 @@ export interface SeoProps {
   title?: string | null;
   /** CMS-managed site title (`SiteSettings.siteTitle`). */
   siteTitle?: string | null;
+  /** Put the site title first, e.g. "Raw Escape | Tours & Expeditions" on the homepage. */
+  siteTitleFirst?: boolean;
   description?: string | null;
   /** Path for canonical and `og:url`, e.g. `/destinations/netravathi-peak`. */
   path?: string;
@@ -31,6 +33,7 @@ export interface SeoProps {
 export function Seo({
   title,
   siteTitle,
+  siteTitleFirst = false,
   description,
   path,
   image,
@@ -39,7 +42,7 @@ export function Seo({
   noindex = false,
   jsonLd,
 }: SeoProps) {
-  const fullTitle = buildPageTitle(title, siteTitle);
+  const fullTitle = buildPageTitle(title, siteTitle, siteTitleFirst);
   const metaDescription = truncateDescription(description);
   const origin = getPublicSiteUrl();
   const canonicalUrl = !noindex && origin && path ? `${origin}${path}` : null;
