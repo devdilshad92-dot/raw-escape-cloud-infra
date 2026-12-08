@@ -83,7 +83,33 @@ export interface SocialGalleryConfig extends SocialGalleryHeader {
   moments: SocialMoment[];
 }
 
-export type LandingSectionKey = 'hero' | 'upcoming_batches' | 'social_gallery' | 'reviews';
+export type LandingSectionKey =
+  | 'hero'
+  | 'upcoming_batches'
+  | 'social_gallery'
+  | 'reviews'
+  | 'beginner_guide'
+  | 'faqs';
+
+/** Public FAQ (`FaqSchema`). */
+export interface Faq {
+  id: string;
+  question: string;
+  answer: string;
+  category: string;
+}
+
+export interface BeginnerGuideStep {
+  title: string;
+  description: string;
+}
+
+/** CMS-managed "New to trekking?" guide (1–3 steps). */
+export interface BeginnerGuide {
+  heading: string;
+  subtitle: string;
+  steps: BeginnerGuideStep[];
+}
 
 /** Public traveller review (`ReviewSchema`). */
 export interface Review {
@@ -110,6 +136,8 @@ export interface LandingPageData {
   socialGallery: SocialGalleryConfig | null;
   /** Active reviews in admin order; older API responses may omit it. */
   reviews?: Review[];
+  beginnerGuide?: BeginnerGuide | null;
+  faqs?: Faq[];
   sections: LandingSectionConfig[];
 }
 

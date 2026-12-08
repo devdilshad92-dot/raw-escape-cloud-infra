@@ -1,5 +1,6 @@
 import type {
   CategoryDetail,
+  Faq,
   LandingPageData,
   PublicServiceStatus,
   SiteSettings,
@@ -41,6 +42,13 @@ export function fetchLandingPageData(signal?: AbortSignal): Promise<LandingPageD
  */
 export function fetchPublicSettings(signal?: AbortSignal): Promise<SiteSettings> {
   return fetchJson<SiteSettings>('/api/public/settings', 'Unable to load site settings', signal);
+}
+
+/**
+ * Fetch active FAQs in admin-defined order.
+ */
+export function fetchPublicFaqs(signal?: AbortSignal): Promise<Faq[]> {
+  return fetchJson<Faq[]>('/api/public/faqs', 'Unable to load FAQs', signal);
 }
 
 /**
