@@ -134,9 +134,13 @@ describe('TrekDetailPage', () => {
     const reserveLink = screen.getByRole('link', { name: 'Reserve Seat' });
     expect(reserveLink).toHaveAttribute('href', '/book/batch-open');
 
-    // Switch to sold-out batch updates sticky bar CTA to disabled
+    // Switching to the sold-out batch points the sticky CTA at the waitlist form
     fireEvent.click(screen.getByRole('button', { name: /batch #37/i }));
-    expect(screen.getByRole('button', { name: 'Batch Full' })).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'Batch Full · Join Waitlist' })).toHaveAttribute(
+      'href',
+      '#batch-waitlist',
+    );
+    expect(screen.getByRole('button', { name: 'Join Waitlist' })).toBeInTheDocument();
 
     // Switch back to open batch
     fireEvent.click(screen.getByRole('button', { name: /batch #38/i }));

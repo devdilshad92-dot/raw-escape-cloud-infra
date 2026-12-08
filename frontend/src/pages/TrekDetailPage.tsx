@@ -16,6 +16,7 @@ import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
 import { PriceTag } from '../components/common/PriceTag';
 import { TrustBadges } from '../components/common/TrustBadges';
 import { BrochureDownload } from '../components/destinations/BrochureDownload';
+import { WaitlistForm } from '../components/destinations/WaitlistForm';
 import {
   fetchPublicServiceStatus,
   fetchPublicSettings,
@@ -496,6 +497,16 @@ export function TrekDetailPage() {
                     })}
                   </div>
                 )}
+
+                {selectedBatch && selectedBatch.seatsLeft <= 0 && (
+                  <div id="batch-waitlist" className="scroll-mt-24">
+                    <WaitlistForm
+                      key={selectedBatch.id}
+                      batch={selectedBatch}
+                      batchLabel={selectedBatch.batchCode}
+                    />
+                  </div>
+                )}
               </section>
 
               <section aria-labelledby="itinerary-heading" className="flex flex-col gap-gutter-md">
@@ -672,13 +683,12 @@ export function TrekDetailPage() {
                     Reserve Seat
                   </Link>
                 ) : selectedBatch ? (
-                  <button
-                    type="button"
-                    disabled
-                    className="min-h-[48px] px-gutter-xl rounded-md bg-surface-container text-on-surface-variant font-label text-label-lg cursor-not-allowed"
+                  <a
+                    href="#batch-waitlist"
+                    className="min-h-[48px] px-gutter-xl rounded-md border border-primary bg-surface text-primary font-label text-label-lg inline-flex items-center justify-center"
                   >
-                    Batch Full
-                  </button>
+                    Batch Full · Join Waitlist
+                  </a>
                 ) : (
                   <Link
                     to="/destinations"
