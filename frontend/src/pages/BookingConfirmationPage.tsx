@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BookingPassCard } from '../components/booking/BookingPassCard';
 import { PackingChecklist } from '../components/booking/PackingChecklist';
+import { CertificateDownload } from '../components/certificates/CertificateDownload';
 import { ArrowBackIcon, RefreshIcon } from '../components/common/Icons';
 import { Footer } from '../components/landing/Footer';
 import { Navbar } from '../components/landing/Navbar';
@@ -306,7 +307,18 @@ export function BookingConfirmationPage() {
               )}
             </section>
 
-            {booking.packingList && booking.packingList.length > 0 && (
+            {booking.status === 'COMPLETED' && (
+              <CertificateDownload
+                publicReference={booking.publicReference}
+                tripTitle={booking.batch.tripTitle}
+                auth={{
+                  token: queryToken ?? booking.lookupToken,
+                  email: authEmail || booking.leadEmail,
+                }}
+              />
+            )}
+
+            {booking.status !== 'COMPLETED' && booking.packingList && booking.packingList.length > 0 && (
               <PackingChecklist
                 key={booking.publicReference}
                 bookingReference={booking.publicReference}

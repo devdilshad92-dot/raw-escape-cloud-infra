@@ -24,6 +24,7 @@ function formatDateRange(startDate: string, endDate: string): string {
 
 const STATUS_BADGE_CLASS: Record<string, string> = {
   CONFIRMED: 'bg-success/15 text-success',
+  COMPLETED: 'bg-success/15 text-success',
   PAYMENT_PENDING: 'bg-secondary-container text-on-secondary-container',
   RESERVED: 'bg-secondary-container text-on-secondary-container',
   CANCELLED: 'bg-error-container text-on-error-container',
@@ -50,7 +51,8 @@ function describeDiscounts(booking: BookingReservation): string | null {
 export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
   const [copied, setCopied] = useState(false);
   const discountSummary = describeDiscounts(booking);
-  const isConfirmed = booking.status === 'CONFIRMED';
+  // Completed treks were confirmed first, so they show the same paid details.
+  const isConfirmed = booking.status === 'CONFIRMED' || booking.status === 'COMPLETED';
   const isAdvance = booking.paymentOption === 'ADVANCE';
   const balanceDueInr = booking.balanceDueInr ?? 0;
   // A confirmed deposit booking has paid the upfront amount plus any recorded balance.
