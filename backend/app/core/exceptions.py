@@ -15,11 +15,13 @@ class AppError(Exception):
         message: str,
         status_code: int = status.HTTP_400_BAD_REQUEST,
         code: str = "app_error",
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(message)
         self.message = message
         self.status_code = status_code
         self.code = code
+        self.headers = headers
 
 
 class NotFoundError(AppError):
@@ -27,6 +29,45 @@ class NotFoundError(AppError):
 
     def __init__(self, message: str = "Resource not found.") -> None:
         super().__init__(message=message, status_code=status.HTTP_404_NOT_FOUND, code="not_found")
+
+
+class UnauthorizedError(AppError):
+    """Raised when authentication credentials or tokens are missing, expired, or invalid."""
+
+    def __init__(self, message: str = "Authentication required.") -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            code="unauthorized",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
+class ForbiddenError(AppError):
+    """Raised when an authenticated user lacks required RBAC permissions."""
+
+    def __init__(self, message: str = "Insufficient permissions for this action.") -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="forbidden",
+        )
+
+
+class RateLimitExceededError(AppError):
+    """Raised when an abuse-sensitive endpoint exceeds its configured rate limit."""
+
+    def __init__(
+        self,
+        retry_after: int,
+        message: str = "Too many attempts. Try again later.",
+    ) -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            code="rate_limit_exceeded",
+            headers={"Retry-After": str(retry_after)},
+        )
 
 
 def register_exception_handlers(app: FastAPI) -> None:
@@ -37,6 +78,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=exc.status_code,
             content={"error": {"code": exc.code, "message": exc.message}},
+            headers=exc.headers,
         )
 
     @app.exception_handler(RequestValidationError)
@@ -66,4 +108,3 @@ def register_exception_handlers(app: FastAPI) -> None:
                 }
             },
         )
-

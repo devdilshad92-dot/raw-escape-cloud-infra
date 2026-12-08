@@ -5,8 +5,15 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.database import get_db
+from app.core.rate_limit import login_rate_limiter
 from app.main import app
 from app.models.base import Base
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limiter() -> None:
+    """Keep sliding-window login rate limits isolated per test."""
+    login_rate_limiter.reset()
 
 
 @pytest.fixture
