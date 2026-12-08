@@ -69,6 +69,7 @@ describe('buildBrochureRequest', () => {
         showItinerary: true,
         showInclusions: true,
         showPickupPoints: true,
+        showPackingList: true,
         showBatches: true,
         showReviews: true,
         showTrustBadges: true,

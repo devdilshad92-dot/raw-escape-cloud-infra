@@ -57,6 +57,7 @@ export interface AdminBrochureRequest {
   showItinerary: boolean;
   showInclusions: boolean;
   showPickupPoints: boolean;
+  showPackingList: boolean;
   showBatches: boolean;
   showReviews: boolean;
   showTrustBadges: boolean;
@@ -67,6 +68,7 @@ export type BrochureSectionToggle =
   | 'showItinerary'
   | 'showInclusions'
   | 'showPickupPoints'
+  | 'showPackingList'
   | 'showBatches'
   | 'showReviews'
   | 'showTrustBadges'
