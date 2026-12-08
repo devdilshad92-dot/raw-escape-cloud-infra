@@ -35,6 +35,7 @@ import {
   getRoleCapabilities,
   type AdminTabKey,
 } from '../utils/adminRoles';
+import { Seo } from '../components/seo/Seo';
 
 const UPLOAD_CATEGORIES: Array<{ value: UploadCategory; label: string }> = [
   { value: 'hero_banner', label: 'Public: Hero Banner' },
@@ -172,6 +173,7 @@ export function AdminDashboardPage() {
 
   return (
     <div className="min-h-screen flex bg-surface text-on-surface">
+      <Seo title="Admin Dashboard" siteTitle={settings?.siteTitle} noindex />
       <AdminSidebar
         admin={admin}
         siteTitle={settings?.siteTitle}

@@ -15,6 +15,7 @@ import {
   downloadBookingPassPdf,
   downloadCalendarIcs,
 } from '../utils/passExports';
+import { Seo } from '../components/seo/Seo';
 
 interface BookingLocationState {
   booking?: BookingReservation;
@@ -194,6 +195,7 @@ export function BookingConfirmationPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface">
+      <Seo title="Booking Confirmation" siteTitle={siteSettings?.siteTitle} noindex />
       <Navbar
         siteSettings={siteSettings}
         serviceStatus={serviceStatus}

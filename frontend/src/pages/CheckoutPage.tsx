@@ -28,6 +28,7 @@ import type {
   SiteSettings,
   TripDetail,
 } from '../types/landing';
+import { Seo } from '../components/seo/Seo';
 
 type PaymentPhase =
   | 'idle'
@@ -463,6 +464,7 @@ export function CheckoutPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface">
+      <Seo title="Reserve Seats" siteTitle={siteSettings?.siteTitle} noindex />
       <Navbar
         siteSettings={siteSettings}
         serviceStatus={serviceStatus}

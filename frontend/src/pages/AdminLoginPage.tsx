@@ -4,6 +4,7 @@ import { EyeIcon, EyeOffIcon, LockIcon, RawEscapeMark } from '../components/comm
 import { useAdminAuth } from '../context/adminAuthStore';
 import { fetchPublicSettings } from '../services/landingApi';
 import type { SiteSettings } from '../types/landing';
+import { Seo } from '../components/seo/Seo';
 
 interface LoginRedirectState {
   from?: {
@@ -79,6 +80,7 @@ export function AdminLoginPage() {
 
   return (
     <div className="relative min-h-screen flex flex-col items-center justify-center px-page-margin py-gutter-xl overflow-hidden bg-primary text-on-surface">
+      <Seo title="Admin Sign In" siteTitle={siteSettings?.siteTitle} noindex />
       <div
         className="absolute inset-0 bg-gradient-to-br from-primary via-primary/90 to-secondary/75"
         aria-hidden="true"
