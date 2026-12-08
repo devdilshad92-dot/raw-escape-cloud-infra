@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import type { TripBatchCardData } from '../../types/landing';
 import { CloseIcon } from '../common/Icons';
+import { PriceTag } from '../common/PriceTag';
 import { SURFACE_ENTER_TRANSITION, SURFACE_EXIT_TRANSITION } from '../../styles/motion';
 
 interface QuickReserveModalProps {
@@ -61,9 +62,12 @@ export function QuickReserveModal({ batch, onClose }: QuickReserveModalProps) {
                   {batch.batchCode} • {batch.seatsLeft} seats left
                 </span>
               </div>
-              <span className="font-mono text-title-md text-primary tabular-nums shrink-0">
-                {batch.priceFormatted}
-              </span>
+              <PriceTag
+                price={batch.priceFormatted}
+                originalPrice={batch.originalPriceFormatted}
+                className="inline-flex flex-col items-end shrink-0"
+                priceClassName="font-mono text-title-md text-primary tabular-nums shrink-0"
+              />
             </div>
 
             <p className="font-body text-body-md text-on-surface-variant">

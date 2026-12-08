@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { SURFACE_ENTER_TRANSITION } from '../../styles/motion';
+import { PriceTag } from '../common/PriceTag';
 import type { TripSummary } from '../../types/landing';
 
 interface CatalogTripCardProps {
@@ -69,9 +70,12 @@ export function CatalogTripCard({ trip }: CatalogTripCardProps) {
                 {trip.locationSummary} • {trip.durationLabel}
               </p>
             </div>
-            <span className="font-mono text-title-md text-primary tabular-nums shrink-0">
-              {trip.priceFormatted}
-            </span>
+            <PriceTag
+              price={trip.priceFormatted}
+              originalPrice={trip.originalPriceFormatted}
+              className="inline-flex flex-col items-end shrink-0"
+              priceClassName="font-mono text-title-md text-primary tabular-nums shrink-0"
+            />
           </header>
 
           {trip.shortDescription && (

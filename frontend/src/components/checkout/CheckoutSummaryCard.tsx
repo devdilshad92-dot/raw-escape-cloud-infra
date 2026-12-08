@@ -40,6 +40,11 @@ export function CheckoutSummaryCard({
     ? reservation.totalAmountInr
     : batch.priceInr * activeSeatCount;
   const totalFormatted = reservation ? reservation.totalFormatted : formatInr(totalAmountInr);
+  // Display-only comparison; the payable total always comes from the active price.
+  const savingsInr =
+    batch.originalPriceInr && batch.originalPriceInr > batch.priceInr
+      ? (batch.originalPriceInr - batch.priceInr) * activeSeatCount
+      : 0;
 
   return (
     <aside
@@ -83,10 +88,28 @@ export function CheckoutSummaryCard({
       <div className="flex flex-col gap-gutter-sm font-body text-body-md">
         <div className="flex items-center justify-between gap-gutter-sm">
           <span className="text-on-surface-variant">
-            Expedition Fare ({activeSeatCount} × {batch.priceFormatted})
+            Expedition Fare ({activeSeatCount} ×{' '}
+            {savingsInr > 0 && batch.originalPriceFormatted && (
+              <>
+                <s className="tabular-nums">
+                  <span className="sr-only">Original price </span>
+                  {batch.originalPriceFormatted}
+                </s>{' '}
+              </>
+            )}
+            {batch.priceFormatted})
           </span>
           <span className="font-mono text-on-surface tabular-nums">{totalFormatted}</span>
         </div>
+
+        {savingsInr > 0 && (
+          <p
+            data-testid="checkout-savings"
+            className="font-mono text-mono-sm text-success tabular-nums"
+          >
+            You save {formatInr(savingsInr)} on this booking
+          </p>
+        )}
 
         <div className="border-t border-outline-variant pt-gutter-sm flex items-center justify-between gap-gutter-sm">
           <span className="font-headline text-title-md text-on-surface">Total Payable</span>

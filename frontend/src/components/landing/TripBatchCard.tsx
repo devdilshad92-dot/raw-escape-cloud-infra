@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import type { TripBatchCardData } from '../../types/landing';
 import { SURFACE_ENTER_TRANSITION } from '../../styles/motion';
+import { PriceTag } from '../common/PriceTag';
 
 interface TripBatchCardProps {
   batch: TripBatchCardData;
@@ -53,9 +54,12 @@ export function TripBatchCard({ batch, onReserve }: TripBatchCardProps) {
                 {batch.locationSummary} • {batch.durationLabel}
               </p>
             </div>
-            <span className="font-mono text-title-md text-primary tabular-nums shrink-0">
-              {batch.priceFormatted}
-            </span>
+            <PriceTag
+              price={batch.priceFormatted}
+              originalPrice={batch.originalPriceFormatted}
+              className="inline-flex flex-col items-end shrink-0"
+              priceClassName="font-mono text-title-md text-primary tabular-nums shrink-0"
+            />
           </header>
 
           <div className="flex flex-col gap-gutter-xs">

@@ -13,6 +13,7 @@ import { Footer } from '../components/landing/Footer';
 import { Navbar } from '../components/landing/Navbar';
 import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
 import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
+import { PriceTag } from '../components/common/PriceTag';
 import {
   fetchPublicServiceStatus,
   fetchPublicSettings,
@@ -383,9 +384,13 @@ export function TrekDetailPage() {
                 </div>
                 <div className="p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant">
                   <p className="font-mono text-mono-sm text-on-surface-variant">Starting From</p>
-                  <p className="font-mono text-title-md text-primary tabular-nums mt-1">
-                    {trip.priceFormatted}
-                  </p>
+                  <div className="mt-1">
+                    <PriceTag
+                      price={trip.priceFormatted}
+                      originalPrice={trip.originalPriceFormatted}
+                      className="flex flex-col items-start"
+                    />
+                  </div>
                 </div>
               </section>
 
@@ -443,9 +448,10 @@ export function TrekDetailPage() {
                             <span className="px-gutter-sm py-0.5 rounded bg-primary text-on-primary font-mono text-mono-sm">
                               {batch.batchCode}
                             </span>
-                            <span className="font-mono text-title-md text-primary tabular-nums">
-                              {batch.priceFormatted}
-                            </span>
+                            <PriceTag
+                              price={batch.priceFormatted}
+                              originalPrice={batch.originalPriceFormatted}
+                            />
                           </div>
                           <p className="font-headline text-title-md text-on-surface">
                             {formatDateRange(batch.startDate, batch.endDate)}
@@ -631,9 +637,15 @@ export function TrekDetailPage() {
                         }`
                       : 'Starting price'}
                   </span>
-                  <span className="font-mono text-headline-sm text-primary tabular-nums">
-                    {selectedBatch ? selectedBatch.priceFormatted : trip.priceFormatted}
-                  </span>
+                  <PriceTag
+                    price={selectedBatch ? selectedBatch.priceFormatted : trip.priceFormatted}
+                    originalPrice={
+                      selectedBatch
+                        ? selectedBatch.originalPriceFormatted
+                        : trip.originalPriceFormatted
+                    }
+                    priceClassName="font-mono text-headline-sm text-primary tabular-nums"
+                  />
                 </div>
 
                 {selectedBatch && selectedBatch.seatsLeft > 0 ? (
