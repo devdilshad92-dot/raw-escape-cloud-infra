@@ -6,6 +6,7 @@ from pydantic import Field, field_validator, model_validator
 
 from app.core.url_safety import validate_link
 from app.schemas.public import (
+    BeginnerGuideSchema,
     CamelModel,
     GalleryImageSchema,
     ItineraryDaySchema,
@@ -61,6 +62,8 @@ class _AdminSettingsFields(CamelModel):
     sections_config: list[LandingSectionConfigSchema] = Field(default_factory=list)
     social_gallery: SocialGalleryHeaderSchema | None = None
     trust_badges: list[str] = Field(default_factory=list)
+    # Send null to hide the guide.
+    beginner_guide: BeginnerGuideSchema | None = None
 
 
 MAX_TRUST_BADGES = 8
