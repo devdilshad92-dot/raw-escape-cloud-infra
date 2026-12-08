@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { CheckoutSummaryCard } from '../components/checkout/CheckoutSummaryCard';
+import { PromoCodeField } from '../components/checkout/PromoCodeField';
 import { ReservationHoldTimer } from '../components/checkout/ReservationHoldTimer';
 import { ArrowBackIcon } from '../components/common/Icons';
 import { Footer } from '../components/landing/Footer';
@@ -29,6 +30,7 @@ import type {
   TripDetail,
 } from '../types/landing';
 import { Seo } from '../components/seo/Seo';
+import { usePriceQuote } from '../hooks/usePriceQuote';
 
 type PaymentPhase =
   | 'idle'
@@ -91,6 +93,7 @@ export function CheckoutPage() {
   const [coTravelers, setCoTravelers] = useState<CoTravelerDraft[]>([]);
   const [whatsappOptIn, setWhatsappOptIn] = useState<boolean>(false);
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => generateIdempotencyKey());
+  const [appliedPromo, setAppliedPromo] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   /** Input id of the field that failed validation, for aria-invalid and focus. */
   const [invalidFieldId, setInvalidFieldId] = useState<string | null>(null);
@@ -161,6 +164,25 @@ export function CheckoutPage() {
     void loadBatchContext();
     return () => controller.abort();
   }, [batchId, reloadNonce]);
+
+  const { quote, isLoading: isQuoteLoading } = usePriceQuote({
+    batchId: batch?.id ?? null,
+    seatCount,
+    promoCode: appliedPromo,
+    enabled: Boolean(batch) && !reservation,
+  });
+  const promoError = appliedPromo && quote?.promoError ? quote.promoError : null;
+
+  const handleApplyPromo = (code: string) => {
+    setAppliedPromo(code);
+    // The server ties an idempotency key to the exact request, promo code included.
+    setIdempotencyKey(generateIdempotencyKey());
+  };
+
+  const handleRemovePromo = () => {
+    setAppliedPromo(null);
+    setIdempotencyKey(generateIdempotencyKey());
+  };
 
   const maxReservableSeats = useMemo(() => {
     if (!batch) {
@@ -272,6 +294,8 @@ export function CheckoutPage() {
           whatsappOptIn,
           travelers,
           idempotencyKey,
+          // Skip a code the live quote already rejected; the server re-checks any code sent.
+          promoCode: appliedPromo && !promoError ? appliedPromo : null,
         },
         idempotencyKey,
       );
@@ -690,6 +714,20 @@ export function CheckoutPage() {
                           </div>
                         </div>
 
+                        <PromoCodeField
+                          appliedCode={appliedPromo}
+                          discountFormatted={
+                            quote && quote.promoDiscountInr > 0
+                              ? `₹${quote.promoDiscountInr.toLocaleString('en-IN')}`
+                              : null
+                          }
+                          error={promoError}
+                          isChecking={isQuoteLoading}
+                          disabled={isReserving}
+                          onApply={handleApplyPromo}
+                          onRemove={handleRemovePromo}
+                        />
+
                         {trip.pickupPoints.length > 0 && (
                           <label className="flex flex-col gap-gutter-xs">
                             <span className="font-label text-label-sm text-on-surface-variant">
@@ -948,6 +986,7 @@ export function CheckoutPage() {
                     batch={batch}
                     seatCount={seatCount}
                     reservation={reservation}
+                    quote={quote}
                   />
                 </div>
               </div>

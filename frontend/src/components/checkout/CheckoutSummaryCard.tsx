@@ -1,4 +1,4 @@
-import type { BookingReservation } from '../../types/booking';
+import type { BookingReservation, PriceQuote } from '../../types/booking';
 import type { BatchAvailability, TripDetail } from '../../types/landing';
 
 interface CheckoutSummaryCardProps {
@@ -6,6 +6,28 @@ interface CheckoutSummaryCardProps {
   batch: BatchAvailability;
   seatCount: number;
   reservation: BookingReservation | null;
+  /** Live server quote for the current selection, when available. */
+  quote?: PriceQuote | null;
+}
+
+interface Breakdown {
+  subtotalInr: number;
+  groupDiscountPercent: number | null;
+  groupDiscountInr: number;
+  promoCode: string | null;
+  promoDiscountInr: number;
+  totalInr: number;
+}
+
+function reservationBreakdown(reservation: BookingReservation): Breakdown {
+  return {
+    subtotalInr: reservation.subtotalInr ?? reservation.totalAmountInr,
+    groupDiscountPercent: reservation.groupDiscountPercent ?? null,
+    groupDiscountInr: reservation.groupDiscountInr ?? 0,
+    promoCode: reservation.promoCode ?? null,
+    promoDiscountInr: reservation.promoDiscountInr ?? 0,
+    totalInr: reservation.totalAmountInr,
+  };
 }
 
 function formatInr(amountInr: number): string {
@@ -34,12 +56,34 @@ export function CheckoutSummaryCard({
   batch,
   seatCount,
   reservation,
+  quote = null,
 }: CheckoutSummaryCardProps) {
   const activeSeatCount = reservation ? reservation.seatCount : seatCount;
-  const totalAmountInr = reservation
-    ? reservation.totalAmountInr
-    : batch.priceInr * activeSeatCount;
-  const totalFormatted = reservation ? reservation.totalFormatted : formatInr(totalAmountInr);
+  // Reservation figures are authoritative; before that, the live quote; else a plain estimate.
+  const breakdown: Breakdown = reservation
+    ? reservationBreakdown(reservation)
+    : quote
+      ? {
+          subtotalInr: quote.subtotalInr,
+          groupDiscountPercent: quote.groupDiscountPercent,
+          groupDiscountInr: quote.groupDiscountInr,
+          promoCode: quote.promoCode,
+          promoDiscountInr: quote.promoDiscountInr,
+          totalInr: quote.totalInr,
+        }
+      : {
+          subtotalInr: batch.priceInr * activeSeatCount,
+          groupDiscountPercent: null,
+          groupDiscountInr: 0,
+          promoCode: null,
+          promoDiscountInr: 0,
+          totalInr: batch.priceInr * activeSeatCount,
+        };
+  const totalFormatted = reservation ? reservation.totalFormatted : formatInr(breakdown.totalInr);
+  const groupMinSeats = trip.groupDiscountMinSeats ?? null;
+  const groupPercent = trip.groupDiscountPercent ?? null;
+  const showGroupHint =
+    !reservation && groupMinSeats !== null && groupPercent !== null && seatCount < groupMinSeats;
   // Display-only comparison; the payable total always comes from the active price.
   const savingsInr =
     batch.originalPriceInr && batch.originalPriceInr > batch.priceInr
@@ -99,8 +143,44 @@ export function CheckoutSummaryCard({
             )}
             {batch.priceFormatted})
           </span>
-          <span className="font-mono text-on-surface tabular-nums">{totalFormatted}</span>
+          <span className="font-mono text-on-surface tabular-nums">
+            {formatInr(breakdown.subtotalInr)}
+          </span>
         </div>
+
+        {breakdown.groupDiscountInr > 0 && (
+          <div
+            data-testid="checkout-group-discount"
+            className="flex items-center justify-between gap-gutter-sm"
+          >
+            <span className="text-on-surface-variant">
+              Group discount{breakdown.groupDiscountPercent ? ` (${breakdown.groupDiscountPercent}%)` : ''}
+            </span>
+            <span className="font-mono text-success tabular-nums">
+              −{formatInr(breakdown.groupDiscountInr)}
+            </span>
+          </div>
+        )}
+
+        {breakdown.promoDiscountInr > 0 && (
+          <div
+            data-testid="checkout-promo-discount"
+            className="flex items-center justify-between gap-gutter-sm"
+          >
+            <span className="text-on-surface-variant">
+              Promo <span className="font-mono">{breakdown.promoCode}</span>
+            </span>
+            <span className="font-mono text-success tabular-nums">
+              −{formatInr(breakdown.promoDiscountInr)}
+            </span>
+          </div>
+        )}
+
+        {showGroupHint && (
+          <p data-testid="checkout-group-hint" className="font-body text-body-sm text-secondary">
+            Book {groupMinSeats} or more seats to save {groupPercent}% automatically.
+          </p>
+        )}
 
         {savingsInr > 0 && (
           <p
