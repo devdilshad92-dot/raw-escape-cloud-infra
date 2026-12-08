@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../src/App';
 import type {
   AdminCategory,
+  AdminFaq,
   AdminReview,
   AdminSettingsRecord,
   AdminTokenPayload,
@@ -398,5 +399,73 @@ describe('admin workflows (integration)', () => {
 
     expect(await screen.findByText('Invalid email or password.')).toBeInTheDocument();
     expect(api.callsTo('GET', '/api/admin/settings')).toHaveLength(0);
+  });
+
+  it('approves a pending traveller story and publishes a FAQ as a content manager', async () => {
+    const { api, state } = createAdminBackend({ role: 'content_manager', startSignedIn: true });
+    state.reviews.push({
+      id: 'story-1',
+      authorName: 'Asha Menon',
+      tripTitle: 'Kedarkantha',
+      rating: 5,
+      comment: 'Snow, sunrise and the kindest trek leaders we have met.',
+      isVerified: false,
+      isActive: false,
+      sortOrder: 1000,
+      source: 'CUSTOMER',
+      approvedAt: null,
+      contactEmail: 'asha@example.com',
+      createdAt: '2026-12-09T10:00:00Z',
+      updatedAt: '2026-12-09T10:00:00Z',
+    });
+    // Approval stamps approvedAt server-side, like the real backend.
+    api.on(
+      'PATCH',
+      /^\/api\/admin\/reviews\/[^/]+$/,
+      (req) => {
+        const review = state.reviews[0];
+        Object.assign(review, req.body as object);
+        if (review.isActive && !review.approvedAt) review.approvedAt = '2026-12-09T11:00:00Z';
+        return json(review);
+      },
+    );
+    const faqs: AdminFaq[] = [];
+    api
+      .on('GET', '/api/admin/faqs', () => json(faqs))
+      .on('POST', '/api/admin/faqs', (req) => {
+        const body = req.body as AdminFaq;
+        const created: AdminFaq = {
+          ...body,
+          id: `faq-${faqs.length + 1}`,
+          createdAt: '2026-12-09T10:00:00Z',
+          updatedAt: '2026-12-09T10:00:00Z',
+        };
+        faqs.push(created);
+        return json(created, 201);
+      });
+    api.install();
+
+    renderApp('/admin/dashboard');
+    await screen.findByRole('heading', { name: /global site settings & landing builder/i });
+
+    openTab('Traveller Reviews');
+    expect(await screen.findByText('Pending Approval')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve and publish story by Asha Menon' }));
+    expect(await screen.findByText('Approved the story from Asha Menon.')).toBeInTheDocument();
+    expect(state.reviews[0]).toMatchObject({ isActive: true, approvedAt: '2026-12-09T11:00:00Z' });
+    expect(
+      screen.queryByRole('button', { name: 'Approve and publish story by Asha Menon' }),
+    ).not.toBeInTheDocument();
+    // The filter no longer reports pending stories.
+    expect(screen.getByRole('button', { name: 'Pending Approval' })).toBeInTheDocument();
+
+    openTab('FAQs');
+    await screen.findByText(/No FAQs yet/);
+    fireEvent.click(screen.getByRole('button', { name: 'Add FAQ' }));
+    fireEvent.change(screen.getByLabelText('Question'), { target: { value: 'Is it safe?' } });
+    fireEvent.change(screen.getByLabelText('Answer'), { target: { value: 'Certified leaders.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add FAQ' }));
+    expect(await screen.findByText('FAQ added.')).toBeInTheDocument();
+    expect(faqs).toEqual([expect.objectContaining({ question: 'Is it safe?', category: 'General' })]);
   });
 });
