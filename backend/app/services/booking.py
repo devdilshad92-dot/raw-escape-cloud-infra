@@ -59,6 +59,7 @@ ALLOWED_BOOKING_TRANSITIONS: dict[BookingStatus, set[BookingStatus]] = {
         BookingStatus.CANCELLED,
     },
     BookingStatus.CONFIRMED: {
+        BookingStatus.COMPLETED,
         BookingStatus.CANCELLED,
         BookingStatus.REFUND_PENDING,
         BookingStatus.REFUNDED,
@@ -77,6 +78,7 @@ ALLOWED_BOOKING_TRANSITIONS: dict[BookingStatus, set[BookingStatus]] = {
         BookingStatus.REFUND_PENDING,
         BookingStatus.REFUNDED,
     },
+    BookingStatus.COMPLETED: set(),
     BookingStatus.EXPIRED: set(),
     BookingStatus.CANCELLED: set(),
     BookingStatus.REFUNDED: set(),

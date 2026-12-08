@@ -439,7 +439,8 @@ class AdminBookingSummaryResponse(CamelModel):
 
 
 class AdminBookingStatusUpdateRequest(CamelModel):
-    status: Literal["CONFIRMED", "CANCELLED"]
+    # COMPLETED is allowed once the batch has ended and issues completion certificates.
+    status: Literal["CONFIRMED", "CANCELLED", "COMPLETED"]
     reason: str = Field(min_length=3, max_length=255)
 
 
