@@ -10,6 +10,7 @@ import { AdminSocialGallerySection } from '../components/admin/AdminSocialGaller
 import { AdminTelemetryDrawer } from '../components/admin/AdminTelemetryDrawer';
 import { S3UploadField } from '../components/admin/S3UploadField';
 import { useAdminAuth } from '../context/adminAuthStore';
+import { ApiError } from '../services/apiError';
 import {
   fetchAdminBatches,
   fetchAdminBookings,
@@ -100,7 +101,18 @@ export function AdminDashboardPage() {
       const tasks: Array<Promise<void>> = [];
 
       if (capabilities.canManageSettings) {
-        tasks.push(fetchAdminSettings(token).then((res) => setSettings(res)));
+        tasks.push(
+          fetchAdminSettings(token)
+            .then((res) => setSettings(res))
+            .catch((err: unknown) => {
+              // A fresh database has no settings row yet; the settings form creates it.
+              if (err instanceof ApiError && err.status === 404) {
+                setSettings(null);
+                return;
+              }
+              throw err;
+            }),
+        );
       }
       if (capabilities.canViewCategories) {
         tasks.push(fetchAdminCategories(token).then((res) => setCategories(res)));

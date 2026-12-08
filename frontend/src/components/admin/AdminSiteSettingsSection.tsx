@@ -207,6 +207,16 @@ export function AdminSiteSettingsSection({
         </div>
       </div>
 
+      {!settings && (
+        <p
+          role="note"
+          className="p-gutter-md rounded-md border border-outline-variant bg-surface font-body text-body-md text-on-surface"
+        >
+          Site settings haven&apos;t been set up yet. Fill in the details below and publish to
+          create them; the public website needs them before it can load.
+        </p>
+      )}
+
       <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-xl">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
           <label className="flex flex-col gap-1">

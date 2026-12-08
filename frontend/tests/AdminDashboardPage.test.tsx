@@ -343,5 +343,61 @@ describe('AdminDashboardPage', () => {
       fetchSpy.mock.calls.some(([url]) => String(url).includes('/api/admin/bookings')),
     ).toBe(false);
   });
+  it('lets content managers create settings on a fresh database without a workspace error', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/admin/auth/refresh')) {
+        return new Response(
+          JSON.stringify(makeRefreshPayload('content_manager', 'Content Editor')),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith('/api/admin/settings')) {
+        return new Response(
+          JSON.stringify({
+            error: { code: 'not_found', message: 'Site settings have not been initialized yet.' },
+          }),
+          { status: 404 },
+        );
+      }
+      if (url.endsWith('/api/admin/categories') || url.endsWith('/api/admin/trips')) {
+        return new Response('[]', { status: 200 });
+      }
+      return new Response('{}', { status: 200 });
+    });
+
+    renderDashboard();
+
+    expect(
+      await screen.findByRole('heading', { name: /global site settings & landing builder/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent(/haven't been set up yet/);
+    expect(screen.queryByText(/have not been initialized/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+
+  it('still reports other settings failures with a retry banner', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/admin/auth/refresh')) {
+        return new Response(
+          JSON.stringify(makeRefreshPayload('content_manager', 'Content Editor')),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith('/api/admin/settings')) {
+        return new Response(
+          JSON.stringify({ error: { code: 'internal_error', message: 'Unexpected error.' } }),
+          { status: 500 },
+        );
+      }
+      return new Response('[]', { status: 200 });
+    });
+
+    renderDashboard();
+
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByText('Unexpected error.')).toBeInTheDocument();
+  });
 });
 
