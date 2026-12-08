@@ -1,0 +1,78 @@
+import type { AdminBrochureRequest, BrochureTemplateKey } from '../types/brochure';
+import { filenameFromContentDisposition } from '../utils/download';
+import { adminRequest } from './adminCmsApi';
+import { ApiError, apiFetch, readErrorEnvelope } from './apiError';
+
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
+
+export interface BrochureFile {
+  blob: Blob;
+  filename: string;
+}
+
+/**
+ * Download the live brochure for a published trip. Customers see friendly copy, with a
+ * specific message when the per-visitor render limit is reached.
+ */
+export async function fetchPublicBrochure(
+  slug: string,
+  template: BrochureTemplateKey,
+): Promise<BrochureFile> {
+  const query = new URLSearchParams({ template });
+  const response = await apiFetch(
+    `${API_BASE_URL}/api/public/trips/${encodeURIComponent(slug)}/brochure.pdf?${query}`,
+    { headers: { Accept: 'application/pdf' } },
+  );
+  if (!response.ok) {
+    const { code } = await readErrorEnvelope(response);
+    const message =
+      response.status === 429
+        ? 'You have downloaded several brochures in a short time. Please try again in a minute.'
+        : 'We could not prepare the brochure right now. Please try again shortly.';
+    throw new ApiError(message, response.status, code);
+  }
+  return {
+    blob: await response.blob(),
+    filename: filenameFromContentDisposition(
+      response.headers.get('Content-Disposition'),
+      `${slug}-brochure.pdf`,
+    ),
+  };
+}
+
+/** Render the studio preview as standalone HTML for a sandboxed iframe. */
+export async function fetchAdminBrochurePreview(
+  token: string,
+  tripId: string,
+  options: AdminBrochureRequest,
+  signal?: AbortSignal,
+): Promise<string> {
+  const response = await adminRequest(
+    `/api/admin/trips/${encodeURIComponent(tripId)}/brochure/preview`,
+    token,
+    { method: 'POST', body: JSON.stringify(options), signal, headers: { Accept: 'text/html' } },
+    'Unable to render the brochure preview',
+  );
+  return response.text();
+}
+
+/** Render the customized brochure PDF. */
+export async function downloadAdminBrochure(
+  token: string,
+  tripId: string,
+  options: AdminBrochureRequest,
+): Promise<BrochureFile> {
+  const response = await adminRequest(
+    `/api/admin/trips/${encodeURIComponent(tripId)}/brochure.pdf`,
+    token,
+    { method: 'POST', body: JSON.stringify(options), headers: { Accept: 'application/pdf' } },
+    'Unable to generate the brochure PDF',
+  );
+  return {
+    blob: await response.blob(),
+    filename: filenameFromContentDisposition(
+      response.headers.get('Content-Disposition'),
+      'brochure.pdf',
+    ),
+  };
+}
