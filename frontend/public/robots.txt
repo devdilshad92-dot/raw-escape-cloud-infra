@@ -1,0 +1,10 @@
+# Raw Escape — crawler rules
+# Booking, checkout, and admin pages are private or user-specific.
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /book/
+Disallow: /booking
+Disallow: /api/
+
+Sitemap: https://rawescape.in/sitemap.xml
