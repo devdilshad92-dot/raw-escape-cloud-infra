@@ -117,6 +117,7 @@ def _to_trip_response(trip: Trip) -> AdminTripResponse:
         location_summary=trip.location_summary,
         duration_label=trip.duration_label,
         difficulty=trip.difficulty,
+        max_altitude_m=trip.max_altitude_m,
         short_description=trip.short_description,
         description=trip.description,
         base_price_inr=trip.base_price_inr,
