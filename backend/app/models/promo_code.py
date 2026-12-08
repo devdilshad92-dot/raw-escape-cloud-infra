@@ -1,3 +1,4 @@
+import re
 import uuid
 from datetime import datetime
 from enum import StrEnum
@@ -28,6 +29,8 @@ class PromoDiscountType(StrEnum):
 
 
 MAX_PROMO_PERCENT = 90
+# Codes are stored upper-case: 3–32 letters, digits, hyphens or underscores.
+PROMO_CODE_PATTERN = re.compile(r"^[A-Z0-9][A-Z0-9_-]{2,31}$")
 
 promo_code_trips = Table(
     "promo_code_trips",
