@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import NotFoundError
-from app.models import Batch, Category, SiteSettings, Trip
+from app.models import Batch, Category, SiteSettings, SocialGalleryItem, Trip
 from app.schemas.public import (
     AnnouncementBannerSchema,
     BatchAvailabilitySchema,
@@ -17,6 +17,7 @@ from app.schemas.public import (
     SiteSettingsSchema,
     SocialGalleryConfigSchema,
     SocialLinkSchema,
+    SocialMomentSchema,
     TripBatchCardSchema,
     TripDetailSchema,
     TripSummarySchema,
@@ -157,6 +158,25 @@ async def list_upcoming_batches(
     return [_map_batch_card(batch) for batch in batches]
 
 
+async def list_public_social_moments(db: AsyncSession) -> list[SocialMomentSchema]:
+    """Return active social gallery photos in admin-defined display order."""
+    result = await db.execute(
+        select(SocialGalleryItem)
+        .where(SocialGalleryItem.is_active.is_(True))
+        .order_by(SocialGalleryItem.display_order.asc(), SocialGalleryItem.created_at.asc())
+    )
+    return [
+        SocialMomentSchema(
+            id=str(item.id),
+            caption=item.caption,
+            image_url=item.image_url,
+            image_alt=item.image_alt,
+            post_url=item.post_url,
+        )
+        for item in result.scalars().all()
+    ]
+
+
 async def get_landing_page_data(db: AsyncSession) -> LandingPageResponse:
     """Assemble the full CMS-driven payload expected by `/frontend` LandingPage."""
     settings_row = await _fetch_settings_row(db)
@@ -184,11 +204,14 @@ async def get_landing_page_data(db: AsyncSession) -> LandingPageResponse:
             cta_href=settings_row.hero_cta_href or "#upcoming-treks-heading",
         )
 
-    social_gallery = (
-        SocialGalleryConfigSchema.model_validate(settings_row.social_gallery)
-        if settings_row.social_gallery
-        else None
-    )
+    # Section copy comes from site settings; photos come from `social_gallery_items`.
+    # Any legacy `moments` key left in the settings JSON is ignored.
+    social_gallery = None
+    if settings_row.social_gallery:
+        header = {k: v for k, v in settings_row.social_gallery.items() if k != "moments"}
+        social_gallery = SocialGalleryConfigSchema.model_validate(
+            {**header, "moments": await list_public_social_moments(db)}
+        )
 
     sections = [
         LandingSectionConfigSchema.model_validate(item)

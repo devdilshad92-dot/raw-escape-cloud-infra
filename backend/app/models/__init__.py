@@ -8,6 +8,7 @@ from app.models.booking import Booking, BookingStatus, BookingStatusHistory, Tra
 from app.models.category import Category
 from app.models.payment import Payment, Refund, WebhookEvent
 from app.models.settings import SiteSettings
+from app.models.social_gallery import SocialGalleryItem
 from app.models.trip import Trip, trip_categories
 
 __all__ = [
@@ -24,6 +25,7 @@ __all__ = [
     "Payment",
     "Refund",
     "SiteSettings",
+    "SocialGalleryItem",
     "TimestampMixin",
     "Traveler",
     "Trip",

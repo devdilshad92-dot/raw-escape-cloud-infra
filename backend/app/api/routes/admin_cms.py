@@ -18,6 +18,9 @@ from app.schemas.admin_cms import (
     AdminCategoryUpdateRequest,
     AdminSettingsResponse,
     AdminSettingsUpdateRequest,
+    AdminSocialGalleryItemCreateRequest,
+    AdminSocialGalleryItemResponse,
+    AdminSocialGalleryItemUpdateRequest,
     AdminTripCreateRequest,
     AdminTripResponse,
     AdminTripUpdateRequest,
@@ -26,18 +29,22 @@ from app.schemas.admin_cms import (
 from app.services.admin_cms import (
     create_admin_batch,
     create_admin_category,
+    create_admin_social_gallery_item,
     create_admin_trip,
     delete_admin_category,
+    delete_admin_social_gallery_item,
     delete_admin_trip,
     get_admin_settings,
     list_admin_batches,
     list_admin_bookings,
     list_admin_categories,
+    list_admin_social_gallery_items,
     list_admin_trips,
     list_audit_logs,
     update_admin_batch,
     update_admin_booking_status,
     update_admin_category,
+    update_admin_social_gallery_item,
     update_admin_trip,
     upsert_admin_settings,
 )
@@ -70,6 +77,53 @@ async def admin_update_settings(
     admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
 ) -> AdminSettingsResponse:
     return await upsert_admin_settings(db, payload, admin=admin)
+
+
+@admin_cms_router.get(
+    "/social-gallery", response_model=list[AdminSocialGalleryItemResponse]
+)
+async def admin_list_social_gallery_items(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
+) -> list[AdminSocialGalleryItemResponse]:
+    return await list_admin_social_gallery_items(db)
+
+
+@admin_cms_router.post(
+    "/social-gallery",
+    response_model=AdminSocialGalleryItemResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_create_social_gallery_item(
+    payload: AdminSocialGalleryItemCreateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
+) -> AdminSocialGalleryItemResponse:
+    return await create_admin_social_gallery_item(db, payload, admin=admin)
+
+
+@admin_cms_router.patch(
+    "/social-gallery/{item_id}", response_model=AdminSocialGalleryItemResponse
+)
+async def admin_patch_social_gallery_item(
+    item_id: uuid.UUID,
+    payload: AdminSocialGalleryItemUpdateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
+) -> AdminSocialGalleryItemResponse:
+    return await update_admin_social_gallery_item(db, item_id, payload, admin=admin)
+
+
+@admin_cms_router.delete(
+    "/social-gallery/{item_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def admin_delete_social_gallery_item(
+    item_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
+) -> None:
+    await delete_admin_social_gallery_item(db, item_id, admin=admin)
 
 
 @admin_cms_router.get("/categories", response_model=list[AdminCategoryResponse])

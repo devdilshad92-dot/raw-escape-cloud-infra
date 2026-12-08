@@ -4,7 +4,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Batch, Category, SiteSettings, Trip
+from app.models import Batch, Category, SiteSettings, SocialGalleryItem, Trip
 
 
 async def _seed_sample_catalog(db: AsyncSession) -> None:
@@ -38,15 +38,6 @@ async def _seed_sample_catalog(db: AsyncSession) -> None:
             "subtitle": "Trail dispatches",
             "ctaLabel": "Follow",
             "ctaUrl": "https://instagram.com/rawescape.in",
-            "moments": [
-                {
-                    "id": "m-1",
-                    "caption": "Ridge Walk",
-                    "imageUrl": "https://example.com/m1.jpg",
-                    "imageAlt": "Ridge Walk",
-                    "postUrl": "https://instagram.com/p/1",
-                }
-            ],
         },
     )
     weekend = Category(slug="weekend", label="Weekend Treks", display_order=1, is_active=True)
@@ -148,9 +139,19 @@ async def _seed_sample_catalog(db: AsyncSession) -> None:
         is_published=True,
     )
 
+    ridge_walk = SocialGalleryItem(
+        caption="Ridge Walk",
+        image_url="https://example.com/m1.jpg",
+        image_alt="Ridge Walk",
+        post_url="https://instagram.com/p/1",
+        display_order=1,
+        is_active=True,
+    )
+
     db.add_all(
         [
             settings,
+            ridge_walk,
             weekend,
             himalayan,
             archived,
