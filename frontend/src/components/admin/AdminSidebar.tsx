@@ -16,6 +16,7 @@ const TAB_LABELS: Record<AdminTabKey, string> = {
   overview: 'Overview & Health',
   cms: 'Site & Hero CMS',
   gallery: 'Social Gallery',
+  reviews: 'Traveller Reviews',
   catalog: 'Categories & Trips',
   batches: 'Batches & Capacity',
   bookings: 'Bookings & Refunds',
