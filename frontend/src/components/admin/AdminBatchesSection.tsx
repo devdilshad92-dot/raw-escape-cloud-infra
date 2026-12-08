@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createAdminBatch, updateAdminBatch } from '../../services/adminCmsApi';
 import type { AdminBatch, AdminTrip, BatchStatus } from '../../types/admin';
+import { parseReferencePrice } from '../../utils/referencePrice';
 
 interface AdminBatchesSectionProps {
   batches: AdminBatch[];
@@ -28,10 +29,12 @@ export function AdminBatchesSection({
   const [endDate, setEndDate] = useState<string>('');
   const [priceInr, setPriceInr] = useState<string>('2599');
   const [totalSeats, setTotalSeats] = useState<string>('20');
+  const [originalPriceInr, setOriginalPriceInr] = useState<string>('');
 
   const [editingBatchId, setEditingBatchId] = useState<string | null>(null);
   const [editPriceInr, setEditPriceInr] = useState<string>('');
   const [editTotalSeats, setEditTotalSeats] = useState<string>('');
+  const [editOriginalPriceInr, setEditOriginalPriceInr] = useState<string>('');
   const [editStatus, setEditStatus] = useState<BatchStatus>('OPEN');
 
   const [isBusy, setIsBusy] = useState<boolean>(false);
@@ -45,6 +48,12 @@ export function AdminBatchesSection({
     const resolvedTripId = tripId || trips[0]?.id || '';
     if (!resolvedTripId || !batchCode.trim() || !startDate || !endDate) {
       setError('Trip, batch code, start date, and end date are required.');
+      return;
+    }
+    const activePrice = Number(priceInr) || 0;
+    const reference = parseReferencePrice(originalPriceInr, activePrice);
+    if (!reference.ok) {
+      setError(reference.error);
       return;
     }
 
@@ -61,7 +70,8 @@ export function AdminBatchesSection({
         batchCode: batchCode.trim(),
         startDate,
         endDate,
-        priceInr: Number(priceInr) || 0,
+        priceInr: activePrice,
+        originalPriceInr: reference.value,
         totalSeats: Number(totalSeats) || 1,
         status: 'OPEN',
         isPublished: true,
@@ -69,6 +79,7 @@ export function AdminBatchesSection({
 
       onBatchesChange([...batches, created]);
       setBatchCode('');
+      setOriginalPriceInr('');
       setStatusMessage(`Created ${created.batchCode}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create batch.');
@@ -81,6 +92,12 @@ export function AdminBatchesSection({
     event.preventDefault();
     if (!editingBatchId) return;
 
+    const reference = parseReferencePrice(editOriginalPriceInr, Number(editPriceInr));
+    if (!reference.ok) {
+      setError(reference.error);
+      return;
+    }
+
     setError(null);
     setStatusMessage(null);
     setIsBusy(true);
@@ -91,6 +108,8 @@ export function AdminBatchesSection({
 
       const updated = await updateAdminBatch(token, editingBatchId, {
         priceInr: Number(editPriceInr),
+        // Always sent so a blank field clears the reference price.
+        originalPriceInr: reference.value,
         totalSeats: Number(editTotalSeats),
         status: editStatus,
       });
@@ -200,7 +219,21 @@ export function AdminBatchesSection({
               />
             </label>
           </div>
-          <div className="md:col-span-6 flex justify-end">
+          <div className="md:col-span-6 flex flex-wrap items-end justify-between gap-gutter-sm">
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface-variant">
+                Reference (was) price ₹ — optional
+              </span>
+              <input
+                type="number"
+                min={1}
+                inputMode="numeric"
+                value={originalPriceInr}
+                onChange={(e) => setOriginalPriceInr(e.target.value)}
+                placeholder="Leave blank for none"
+                className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+              />
+            </label>
             <button
               type="submit"
               disabled={isBusy || trips.length === 0}
@@ -250,6 +283,12 @@ export function AdminBatchesSection({
                   {batch.startDate} → {batch.endDate}
                 </td>
                 <td className="px-gutter-md py-gutter-sm font-mono tabular-nums">
+                  {batch.originalPriceInr != null && (
+                    <s className="block text-on-surface-variant">
+                      <span className="sr-only">Reference price </span>₹
+                      {batch.originalPriceInr.toLocaleString('en-IN')}
+                    </s>
+                  )}
                   ₹{batch.priceInr.toLocaleString('en-IN')}
                 </td>
                 <td className="px-gutter-md py-gutter-sm font-mono tabular-nums">
@@ -264,6 +303,9 @@ export function AdminBatchesSection({
                         setEditingBatchId(batch.id);
                         setEditPriceInr(String(batch.priceInr));
                         setEditTotalSeats(String(batch.totalSeats));
+                        setEditOriginalPriceInr(
+                          batch.originalPriceInr != null ? String(batch.originalPriceInr) : '',
+                        );
                         setEditStatus((batch.status as BatchStatus) || 'OPEN');
                       }}
                       className="px-gutter-sm py-1 rounded border border-outline-variant bg-surface-container-low font-label text-label-sm"
@@ -281,7 +323,7 @@ export function AdminBatchesSection({
       {editingBatchId && canManageBatches && (
         <form
           onSubmit={handleSaveBatchEdit}
-          className="p-gutter-md rounded-lg border border-primary/40 bg-surface grid grid-cols-1 sm:grid-cols-4 gap-gutter-sm items-end"
+          className="p-gutter-md rounded-lg border border-primary/40 bg-surface grid grid-cols-1 sm:grid-cols-5 gap-gutter-sm items-end"
         >
           <label className="flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">Price (INR)</span>
@@ -290,6 +332,19 @@ export function AdminBatchesSection({
               min={0}
               value={editPriceInr}
               onChange={(e) => setEditPriceInr(e.target.value)}
+              className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-sm text-on-surface-variant">
+              Reference (was) price — blank clears
+            </span>
+            <input
+              type="number"
+              min={1}
+              inputMode="numeric"
+              value={editOriginalPriceInr}
+              onChange={(e) => setEditOriginalPriceInr(e.target.value)}
               className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
             />
           </label>

@@ -15,6 +15,7 @@ import type {
   AdminTripUpdateInput,
 } from '../../types/admin';
 import type { ItineraryDay, PickupPoint } from '../../types/landing';
+import { parseReferencePrice } from '../../utils/referencePrice';
 import { S3UploadField } from './S3UploadField';
 
 interface AdminCatalogSectionProps {
@@ -35,6 +36,7 @@ interface TripDraftState {
   durationLabel: string;
   difficulty: string;
   basePriceInr: string;
+  originalPriceInr: string;
   coverImageUrl: string;
   coverImageAlt: string;
   shortDescription: string;
@@ -57,6 +59,7 @@ const EMPTY_TRIP_DRAFT: TripDraftState = {
   durationLabel: '2D/1N',
   difficulty: 'Moderate',
   basePriceInr: '2500',
+  originalPriceInr: '',
   coverImageUrl: '',
   coverImageAlt: '',
   shortDescription: '',
@@ -187,6 +190,7 @@ export function AdminCatalogSection({
       durationLabel: trip.durationLabel,
       difficulty: trip.difficulty,
       basePriceInr: String(trip.basePriceInr),
+      originalPriceInr: trip.originalPriceInr != null ? String(trip.originalPriceInr) : '',
       coverImageUrl: trip.coverImageUrl,
       coverImageAlt: trip.coverImageAlt,
       shortDescription: trip.shortDescription ?? '',
@@ -235,6 +239,12 @@ export function AdminCatalogSection({
       setError('Trip URL slug is required.');
       return;
     }
+    const activePrice = Number(tripDraft.basePriceInr) || 0;
+    const reference = parseReferencePrice(tripDraft.originalPriceInr, activePrice);
+    if (!reference.ok) {
+      setError(reference.error);
+      return;
+    }
 
     setError(null);
     setStatusMessage(null);
@@ -265,7 +275,8 @@ export function AdminCatalogSection({
           locationSummary: tripDraft.locationSummary.trim(),
           durationLabel: tripDraft.durationLabel.trim(),
           difficulty: tripDraft.difficulty.trim(),
-          basePriceInr: Number(tripDraft.basePriceInr) || 0,
+          basePriceInr: activePrice,
+          originalPriceInr: reference.value,
           coverImageUrl: tripDraft.coverImageUrl.trim(),
           coverImageAlt: tripDraft.coverImageAlt.trim() || tripDraft.title.trim(),
           shortDescription: tripDraft.shortDescription.trim() || null,
@@ -290,7 +301,8 @@ export function AdminCatalogSection({
           locationSummary: tripDraft.locationSummary.trim(),
           durationLabel: tripDraft.durationLabel.trim(),
           difficulty: tripDraft.difficulty.trim(),
-          basePriceInr: Number(tripDraft.basePriceInr) || 0,
+          basePriceInr: activePrice,
+          originalPriceInr: reference.value,
           coverImageUrl: tripDraft.coverImageUrl.trim(),
           coverImageAlt: tripDraft.coverImageAlt.trim() || tripDraft.title.trim(),
           shortDescription: tripDraft.shortDescription.trim() || null,
@@ -524,6 +536,12 @@ export function AdminCatalogSection({
                     {trip.durationLabel}
                   </td>
                   <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums">
+                    {trip.originalPriceInr != null && (
+                      <s className="block text-on-surface-variant">
+                        <span className="sr-only">Reference price </span>₹
+                        {trip.originalPriceInr.toLocaleString('en-IN')}
+                      </s>
+                    )}
                     ₹{trip.basePriceInr.toLocaleString('en-IN')}
                   </td>
                   <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm">
@@ -632,7 +650,7 @@ export function AdminCatalogSection({
                 />
               </label>
 
-              <div className="grid grid-cols-3 gap-gutter-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-xs">
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-label-sm text-on-surface-variant">Duration</span>
                   <input
@@ -668,6 +686,22 @@ export function AdminCatalogSection({
                     value={tripDraft.basePriceInr}
                     onChange={(e) =>
                       setTripDraft((p) => ({ ...p, basePriceInr: e.target.value }))
+                    }
+                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Was Price (optional)
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    inputMode="numeric"
+                    value={tripDraft.originalPriceInr}
+                    placeholder="Blank = none"
+                    onChange={(e) =>
+                      setTripDraft((p) => ({ ...p, originalPriceInr: e.target.value }))
                     }
                     className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
                   />
