@@ -29,6 +29,7 @@ endpoint.
 | GET | `/api/public/social-gallery` | — | 200 | `SocialMomentSchema[]` |
 | GET | `/api/public/reviews` | — | 200 | `ReviewSchema[]` |
 | GET | `/api/public/faqs` | `category` (case-insensitive) | 200 | `FaqSchema[]` |
+| POST | `/api/public/reviews/submit` | — | 202 / 422 / 429 | `ReviewSubmitResponse` |
 
 Only active, published content is returned. `/landing` embeds the social gallery as
 `socialGallery`: section copy from site settings plus the active photos from
@@ -212,7 +213,7 @@ booking not payable/refundable, `502 payment_gateway_error`,
 | POST | `/api/admin/social-gallery` | `content_manager` | 201 | `AdminSocialGalleryItemResponse` |
 | PATCH | `/api/admin/social-gallery/{itemId}` | `content_manager` | 200 | `AdminSocialGalleryItemResponse` |
 | DELETE | `/api/admin/social-gallery/{itemId}` | `content_manager` | 204 | — |
-| GET | `/api/admin/reviews` | `content_manager` | 200 | `AdminReviewResponse[]` |
+| GET | `/api/admin/reviews?pending=` | `content_manager` | 200 | `AdminReviewResponse[]` |
 | POST | `/api/admin/reviews` | `content_manager` | 201 | `AdminReviewResponse` |
 | PATCH | `/api/admin/reviews/{reviewId}` | `content_manager` | 200 | `AdminReviewResponse` |
 | DELETE | `/api/admin/reviews/{reviewId}` | `content_manager` | 204 | — |
@@ -281,6 +282,29 @@ credentials, and whitespace are always rejected.
 - Blanks and case-insensitive duplicates return `422 validation_error`.
 - Like every settings field, omitting `trustBadges` from the `PUT` clears the list.
 - Public clients read the list as `trustBadges` from `/api/public/settings` and from `siteSettings` in `/api/public/landing`.
+
+### Share Your Story (customer review submissions)
+
+`POST /api/public/reviews/submit` takes `{ "authorName" (2–120), "tripTitle"? (≤200),
+"rating" (1–5), "comment" (20–1000), "email"? , "website"? }`.
+
+- Submissions are saved as reviews with `source: "CUSTOMER"`, `isActive: false` and
+  `isVerified: false`. They are not public until approved.
+- `email` is optional and private. It is shown only to admins (`contactEmail`) so they can
+  check the author travelled with Raw Escape.
+- `website` is a honeypot that the real form leaves empty. A filled value returns the same
+  `202` response, but nothing is saved.
+- Rate limit: `REVIEW_SUBMIT_RATE_LIMIT_MAX_ATTEMPTS` (default 3) per
+  `REVIEW_SUBMIT_RATE_LIMIT_WINDOW_SECONDS` (default 3600). Honeypot hits count too.
+
+Moderation (`content_manager`):
+
+- Admin review responses include `source`, `approvedAt` and `contactEmail`.
+- A customer story is **pending approval** while `approvedAt` is `null`. List only those
+  with `GET /api/admin/reviews?pending=true`.
+- The first `PATCH` that leaves a customer story active approves it: it sets `approvedAt`
+  and is audited as `review.approved`. Hiding it later does not make it pending again.
+- Reject a story by deleting it.
 
 ### FAQs and the beginner guide
 

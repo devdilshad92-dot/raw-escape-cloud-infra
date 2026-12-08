@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -14,6 +14,7 @@ from app.schemas.public import (
     TripDetailSchema,
     TripSummarySchema,
 )
+from app.schemas.review_submission import ReviewSubmitRequest, ReviewSubmitResponse
 from app.services.public_catalog import (
     get_landing_page_data,
     get_public_settings,
@@ -24,6 +25,7 @@ from app.services.public_catalog import (
     list_public_trips,
     list_upcoming_batches,
 )
+from app.services.review_submissions import submit_review
 
 public_router = APIRouter(prefix="/public", tags=["public"])
 
@@ -98,6 +100,22 @@ async def read_social_gallery(
 ) -> list[SocialMomentSchema]:
     """Return active landing page social gallery photos in display order."""
     return await list_public_social_moments(db)
+
+
+@public_router.post(
+    "/reviews/submit",
+    response_model=ReviewSubmitResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def submit_traveller_story(
+    payload: ReviewSubmitRequest,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> ReviewSubmitResponse:
+    """Accept a traveller story for moderation (rate-limited, honeypot-protected)."""
+    return await submit_review(
+        db, payload, client_ip=request.client.host if request.client else None
+    )
 
 
 @public_router.get("/reviews", response_model=list[ReviewSchema])
