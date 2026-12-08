@@ -7,17 +7,19 @@ import type {
   TripDetail,
   TripSummary,
 } from '../types/landing';
+import { apiFetch, toApiError } from './apiError';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
 async function fetchJson<T>(path: string, errorMessage: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await apiFetch(`${API_BASE_URL}${path}`, {
     headers: { Accept: 'application/json' },
     signal,
   });
 
   if (!response.ok) {
-    throw new Error(`${errorMessage} (HTTP ${response.status}).`);
+    // Customers see friendly copy; status and code remain available for page logic.
+    throw await toApiError(response, errorMessage, { useServerMessage: false });
   }
 
   return (await response.json()) as T;

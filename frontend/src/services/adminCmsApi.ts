@@ -1,4 +1,5 @@
 import { AdminAuthError } from './adminAuthApi';
+import { apiFetch, toApiError } from './apiError';
 import type {
   AdminBatch,
   AdminBatchCreateInput,
@@ -32,7 +33,7 @@ async function adminFetch<T>(
   init: RequestInit = {},
   fallbackError = 'Admin request failed',
 ): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await apiFetch(`${API_BASE_URL}${path}`, {
     ...init,
     credentials: 'include',
     headers: {
@@ -44,17 +45,8 @@ async function adminFetch<T>(
   });
 
   if (!response.ok) {
-    let detail = '';
-    try {
-      const parsed = (await response.json()) as { detail?: string; message?: string };
-      detail = parsed.detail || parsed.message || '';
-    } catch {
-      detail = '';
-    }
-    throw new AdminAuthError(
-      detail || `${fallbackError} (HTTP ${response.status}).`,
-      response.status,
-    );
+    const error = await toApiError(response, fallbackError);
+    throw new AdminAuthError(error.message, error.status, error.code);
   }
 
   if (response.status === 204) {
@@ -311,7 +303,7 @@ export async function uploadFileToS3PresignedUrl(
   uploadUrl: string,
   file: File,
 ): Promise<void> {
-  const response = await fetch(uploadUrl, {
+  const response = await apiFetch(uploadUrl, {
     method: 'PUT',
     headers: {
       'Content-Type': file.type || 'application/octet-stream',

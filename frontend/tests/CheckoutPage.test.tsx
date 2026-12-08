@@ -355,5 +355,48 @@ describe('CheckoutPage', () => {
       expect(screen.queryByRole('button', { name: /pay ₹/i })).not.toBeInTheDocument();
     });
   });
+  it('shows the backend reason when seats can no longer be reserved', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/batches')) {
+        return new Response(JSON.stringify(MOCK_BATCH_CARDS), { status: 200 });
+      }
+      if (url.includes('/api/public/trips/netravathi-peak')) {
+        return new Response(JSON.stringify(MOCK_TRIP_DETAIL), { status: 200 });
+      }
+      if (url.endsWith('/api/public/bookings') && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            error: { code: 'conflict', message: 'Only 1 seat is left in this batch.' },
+          }),
+          { status: 409 },
+        );
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    renderCheckout();
+    expect(await screen.findByText('Netravathi Peak Trek')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText('As on government ID'), {
+      target: { value: 'Aarav Menon' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('you@example.com'), {
+      target: { value: 'aarav@example.com' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('+91 98450 00000'), {
+      target: { value: '+919845000001' },
+    });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: /reserve seats & continue to payment/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Only 1 seat is left in this batch.',
+    );
+    expect(screen.queryByText(/HTTP 409/)).not.toBeInTheDocument();
+  });
 });
 

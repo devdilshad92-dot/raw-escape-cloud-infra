@@ -1,24 +1,19 @@
 import type { AdminProfile, AdminTokenPayload } from '../types/admin';
+import { ApiError, apiFetch, toApiError } from './apiError';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
-export class AdminAuthError extends Error {
-  status: number;
-
-  constructor(message: string, status: number) {
-    super(message);
+/** Admin API failure; extends ApiError so callers can read `status` and `code`. */
+export class AdminAuthError extends ApiError {
+  constructor(message: string, status: number, code: string | null = null) {
+    super(message, status, code);
     this.name = 'AdminAuthError';
-    this.status = status;
   }
 }
 
-async function parseErrorDetail(response: Response, fallback: string): Promise<string> {
-  try {
-    const body = (await response.json()) as { detail?: string; message?: string };
-    return body.detail || body.message || `${fallback} (HTTP ${response.status}).`;
-  } catch {
-    return `${fallback} (HTTP ${response.status}).`;
-  }
+async function toAdminAuthError(response: Response, fallback: string): Promise<AdminAuthError> {
+  const error = await toApiError(response, fallback);
+  return new AdminAuthError(error.message, error.status, error.code);
 }
 
 /**
@@ -26,7 +21,7 @@ async function parseErrorDetail(response: Response, fallback: string): Promise<s
  * while the refresh token is set by the backend inside an HttpOnly cookie.
  */
 export async function loginAdmin(email: string, password: string): Promise<AdminTokenPayload> {
-  const response = await fetch(`${API_BASE_URL}/api/admin/auth/login`, {
+  const response = await apiFetch(`${API_BASE_URL}/api/admin/auth/login`, {
     method: 'POST',
     credentials: 'include',
     headers: {
@@ -41,7 +36,7 @@ export async function loginAdmin(email: string, password: string): Promise<Admin
       response.status === 429
         ? 'Too many login attempts. Please wait and try again.'
         : 'Invalid email or password.';
-    throw new AdminAuthError(await parseErrorDetail(response, fallback), response.status);
+    throw await toAdminAuthError(response, fallback);
   }
 
   return (await response.json()) as AdminTokenPayload;
@@ -51,7 +46,7 @@ export async function loginAdmin(email: string, password: string): Promise<Admin
  * Refresh the short-lived access token using the HttpOnly refresh cookie.
  */
 export async function refreshAdminSession(signal?: AbortSignal): Promise<AdminTokenPayload | null> {
-  const response = await fetch(`${API_BASE_URL}/api/admin/auth/refresh`, {
+  const response = await apiFetch(`${API_BASE_URL}/api/admin/auth/refresh`, {
     method: 'POST',
     credentials: 'include',
     headers: {
@@ -65,10 +60,7 @@ export async function refreshAdminSession(signal?: AbortSignal): Promise<AdminTo
   }
 
   if (!response.ok) {
-    throw new AdminAuthError(
-      await parseErrorDetail(response, 'Unable to restore admin session'),
-      response.status,
-    );
+    throw await toAdminAuthError(response, 'Unable to restore admin session');
   }
 
   return (await response.json()) as AdminTokenPayload;
@@ -81,7 +73,7 @@ export async function fetchCurrentAdmin(
   accessToken: string,
   signal?: AbortSignal,
 ): Promise<AdminProfile> {
-  const response = await fetch(`${API_BASE_URL}/api/admin/auth/me`, {
+  const response = await apiFetch(`${API_BASE_URL}/api/admin/auth/me`, {
     credentials: 'include',
     headers: {
       Accept: 'application/json',
@@ -91,10 +83,7 @@ export async function fetchCurrentAdmin(
   });
 
   if (!response.ok) {
-    throw new AdminAuthError(
-      await parseErrorDetail(response, 'Administrator session expired'),
-      response.status,
-    );
+    throw await toAdminAuthError(response, 'Administrator session expired');
   }
 
   return (await response.json()) as AdminProfile;
@@ -104,7 +93,7 @@ export async function fetchCurrentAdmin(
  * Clear the HttpOnly refresh cookie on the server.
  */
 export async function logoutAdmin(): Promise<void> {
-  await fetch(`${API_BASE_URL}/api/admin/auth/logout`, {
+  await apiFetch(`${API_BASE_URL}/api/admin/auth/logout`, {
     method: 'POST',
     credentials: 'include',
     headers: {

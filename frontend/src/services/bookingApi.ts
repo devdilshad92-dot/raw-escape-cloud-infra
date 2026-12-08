@@ -5,20 +5,14 @@ import type {
   PaymentVerifyInput,
   PaymentVerifyResult,
 } from '../types/booking';
+import { apiFetch, toApiError } from './apiError';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
 async function requestJson<T>(url: string, init: RequestInit, fallbackError: string): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${url}`, init);
+  const response = await apiFetch(`${API_BASE_URL}${url}`, init);
   if (!response.ok) {
-    let detail = '';
-    try {
-      const parsed = (await response.json()) as { detail?: string; message?: string };
-      detail = parsed.detail || parsed.message || '';
-    } catch {
-      detail = '';
-    }
-    throw new Error(detail || `${fallbackError} (HTTP ${response.status}).`);
+    throw await toApiError(response, fallbackError);
   }
   return (await response.json()) as T;
 }
