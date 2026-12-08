@@ -87,6 +87,9 @@ class Trip(TimestampMixin, Base):
     pickup_points: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
     # Packing checklist grouped by category: [{"category": str, "items": [str, ...]}, ...].
     packing_list: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    # Travel notes keyed by mode: {"bus"?, "train"?, "air"?, "road"?}; null when unset.
+    how_to_reach: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    cancellation_policy: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     is_featured: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
