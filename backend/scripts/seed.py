@@ -1,0 +1,470 @@
+"""Idempotent database seed script for local Raw Escape Trek Discovery development.
+
+Usage (from `/backend`):
+    .venv/bin/python -m scripts.seed
+"""
+
+import asyncio
+from datetime import date, timedelta
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.database import AsyncSessionLocal
+from app.models import Batch, Category, SiteSettings, Trip
+
+CATEGORY_SEEDS: list[dict[str, Any]] = [
+    {
+        "slug": "weekend",
+        "label": "Weekend Treks",
+        "description": "Quick 1–3 day escapes from Bengaluru and Kerala.",
+        "display_order": 1,
+    },
+    {
+        "slug": "himalayan",
+        "label": "Himalayan",
+        "description": "Multi-day high-altitude snow and ridge expeditions.",
+        "display_order": 2,
+    },
+    {
+        "slug": "camping",
+        "label": "Camping",
+        "description": "Tented basecamps under mountain and coastal skies.",
+        "display_order": 3,
+    },
+    {
+        "slug": "coastal",
+        "label": "Coastal & Offbeat",
+        "description": "Ridge walks overlooking Arabian Sea coves and trails.",
+        "display_order": 4,
+    },
+]
+
+
+def _build_trip_seeds(today: date) -> list[dict[str, Any]]:
+    return [
+        {
+            "slug": "netravathi-peak",
+            "title": "Netravathi Peak Trek",
+            "location_summary": "Chikmagalur, Western Ghats",
+            "duration_label": "2D/1N",
+            "difficulty": "Moderate",
+            "short_description": (
+                "Emerald shola forests, misty grassland ridges, and a sunrise summit in Kudremukh."
+            ),
+            "description": (
+                "A guided small-batch Western Ghats expedition starting from Bengaluru, "
+                "combining forest stream crossings, Samse homestay hospitality, and the "
+                "panoramic Netravathi summit climb."
+            ),
+            "base_price_inr": 2599,
+            "cover_image_url": "https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&w=1200&q=80",
+            "cover_image_alt": "Trekkers ascending emerald mountain grasslands",
+            "gallery_images": [
+                {
+                    "url": "https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&w=1200&q=80",
+                    "alt": "Misty green ridge trail",
+                    "caption": "Morning ridge ascent",
+                }
+            ],
+            "itinerary": [
+                {
+                    "day": 1,
+                    "title": "Bengaluru Departure & Basecamp",
+                    "description": "Overnight non-AC pushback transit to Samse homestay.",
+                },
+                {
+                    "day": 2,
+                    "title": "Netravathi Summit & Return",
+                    "description": "Guided 12 km ridge trek, packed trail lunch, evening return.",
+                },
+            ],
+            "inclusions": [
+                "Round-trip non-AC transport from Bengaluru",
+                "Forest entry permits & trek leader",
+                "2 breakfasts, 1 packed lunch, 1 dinner",
+                "Shared homestay accommodation",
+            ],
+            "exclusions": [
+                "Personal trekking shoes and rain gear",
+                "Meals during highway transit",
+            ],
+            "pickup_points": [
+                {"name": "Indiranagar Metro Station", "time": "21:30", "location": "Bengaluru"},
+                {"name": "Majestic", "time": "22:15", "location": "Bengaluru"},
+                {"name": "Yeshwanthpur", "time": "22:45", "location": "Bengaluru"},
+            ],
+            "is_featured": True,
+            "categories": ["weekend", "camping"],
+            "batches": [
+                {
+                    "batch_code": "Batch #38",
+                    "start_date": today + timedelta(days=5),
+                    "end_date": today + timedelta(days=6),
+                    "price_inr": 2599,
+                    "total_seats": 20,
+                    "booked_seats": 14,
+                    "reserved_seats": 2,
+                    "status": "OPEN",
+                }
+            ],
+        },
+        {
+            "slug": "kedarkantha",
+            "title": "Kedarkantha Trek",
+            "location_summary": "Sankri, Uttarakhand",
+            "duration_label": "5D/4N",
+            "difficulty": "Moderate",
+            "short_description": (
+                "Classic Himalayan winter summit trek through snow-laden pine forests."
+            ),
+            "description": (
+                "Climb to 12,500 ft above Sankri village with certified mountaineering guides, "
+                "Juda Ka Talab high-altitude camp, and 360-degree Himalayan peak views."
+            ),
+            "base_price_inr": 4999,
+            "cover_image_url": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80",
+            "cover_image_alt": "Snow-dusted Himalayan ridge at sunrise",
+            "gallery_images": [],
+            "itinerary": [
+                {
+                    "day": 1,
+                    "title": "Dehradun to Sankri",
+                    "description": "Scenic mountain drive along the Tons river valley.",
+                },
+                {
+                    "day": 2,
+                    "title": "Sankri to Juda Ka Talab",
+                    "description": "Pine and oak forest climb to alpine lake campsite.",
+                },
+                {
+                    "day": 3,
+                    "title": "Kedarkantha Basecamp",
+                    "description": "Short acclimatization trek above tree line.",
+                },
+                {
+                    "day": 4,
+                    "title": "Summit Push & Hargaon",
+                    "description": "Pre-dawn summit climb and descent through snow ridges.",
+                },
+                {
+                    "day": 5,
+                    "title": "Return to Dehradun",
+                    "description": "Descend to Sankri and drive back by evening.",
+                },
+            ],
+            "inclusions": [
+                "All camp meals and nutritious trail snacks",
+                "Alpine tents, sleeping bags, microspikes & gaiters",
+                "Certified trek leader and local support crew",
+            ],
+            "exclusions": [
+                "Travel to and from Dehradun",
+                "Personal winter layering and backpack offloading",
+            ],
+            "pickup_points": [
+                {"name": "Dehradun Railway Station", "time": "06:30", "location": "Dehradun"},
+            ],
+            "is_featured": True,
+            "categories": ["himalayan", "camping"],
+            "batches": [
+                {
+                    "batch_code": "Batch #14",
+                    "start_date": today + timedelta(days=12),
+                    "end_date": today + timedelta(days=16),
+                    "price_inr": 4999,
+                    "total_seats": 20,
+                    "booked_seats": 13,
+                    "reserved_seats": 0,
+                    "status": "OPEN",
+                }
+            ],
+        },
+        {
+            "slug": "kodikuthimala",
+            "title": "Kodikuthimala Sunrise Trek",
+            "location_summary": "Malappuram, Kerala",
+            "duration_label": "1D",
+            "difficulty": "Easy",
+            "short_description": (
+                "Known as the Ooty of Malappuram — rolling mist-covered meadows and ridge trails."
+            ),
+            "description": (
+                "Beginner-friendly one-day ridge trek through Amminikkadan hills featuring "
+                "panoramic Western Ghats views and group trail breakfast."
+            ),
+            "base_price_inr": 1299,
+            "cover_image_url": "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1200&q=80",
+            "cover_image_alt": "Misty green valley hills in Kerala",
+            "gallery_images": [],
+            "itinerary": [
+                {
+                    "day": 1,
+                    "title": "Sunrise Ridge Walk & Watchtower",
+                    "description": "Early morning ascent, meadow walk, and local Kerala breakfast.",
+                }
+            ],
+            "inclusions": [
+                "Local trek coordinators & entry fees",
+                "Traditional Kerala breakfast & refreshments",
+            ],
+            "exclusions": ["Personal travel to Perinthalmanna meetup point"],
+            "pickup_points": [
+                {"name": "Perinthalmanna Town", "time": "05:30", "location": "Malappuram"},
+            ],
+            "is_featured": False,
+            "categories": ["weekend"],
+            "batches": [
+                {
+                    "batch_code": "Batch #22",
+                    "start_date": today + timedelta(days=9),
+                    "end_date": today + timedelta(days=9),
+                    "price_inr": 1299,
+                    "total_seats": 25,
+                    "booked_seats": 18,
+                    "reserved_seats": 1,
+                    "status": "OPEN",
+                }
+            ],
+        },
+        {
+            "slug": "wayanad",
+            "title": "Wayanad Shola & Camp Trail",
+            "location_summary": "Wayanad, Kerala",
+            "duration_label": "2D/1N",
+            "difficulty": "Moderate",
+            "short_description": (
+                "Tea estate trails, misty ridge viewpoints, and hillside tented camping."
+            ),
+            "description": (
+                "Weekend community expedition in the Wayanad highlands with guided forest trails, "
+                "waterfall stops, and campfire storytelling."
+            ),
+            "base_price_inr": 2899,
+            "cover_image_url": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1200&q=80",
+            "cover_image_alt": "Wayanad forest valley and mist",
+            "gallery_images": [],
+            "itinerary": [
+                {
+                    "day": 1,
+                    "title": "Basecamp Check-in & Sunset Ridge",
+                    "description": "Arrive in Meppadi, short hike, and campfire dinner.",
+                },
+                {
+                    "day": 2,
+                    "title": "Shola Forest Trail & Return",
+                    "description": "Guided morning hike through tea estates and waterfalls.",
+                },
+            ],
+            "inclusions": [
+                "Tented accommodation & sleeping gear",
+                "Dinner and breakfast",
+                "Guided trail permits",
+            ],
+            "exclusions": ["Transit to Meppadi basecamp"],
+            "pickup_points": [
+                {"name": "Kalpetta Bus Stand", "time": "08:00", "location": "Wayanad"},
+            ],
+            "is_featured": False,
+            "categories": ["weekend", "camping"],
+            "batches": [
+                {
+                    "batch_code": "Batch #19",
+                    "start_date": today + timedelta(days=19),
+                    "end_date": today + timedelta(days=20),
+                    "price_inr": 2899,
+                    "total_seats": 18,
+                    "booked_seats": 10,
+                    "reserved_seats": 2,
+                    "status": "OPEN",
+                }
+            ],
+        },
+        {
+            "slug": "goa",
+            "title": "South Goa Coastal Ridge & Camp",
+            "location_summary": "Canacona, South Goa",
+            "duration_label": "3D/2N",
+            "difficulty": "Easy",
+            "short_description": (
+                "Cliffside coastal hikes, hidden coves, and beachside camp evenings."
+            ),
+            "description": (
+                "Explore Goa beyond tourist beaches via guided coastal headland hikes, "
+                "kayaking sessions, and community camp nights in South Goa."
+            ),
+            "base_price_inr": 4499,
+            "cover_image_url": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80",
+            "cover_image_alt": "South Goa coastal trail and ocean cove",
+            "gallery_images": [],
+            "itinerary": [
+                {
+                    "day": 1,
+                    "title": "Campsite Arrival & Sunset Cove",
+                    "description": "Check in near Agonda and hike to hidden headland.",
+                },
+                {
+                    "day": 2,
+                    "title": "Coastal Cliff Traverse",
+                    "description": "Guided trek across Cabo de Rama ridge and secret coves.",
+                },
+                {
+                    "day": 3,
+                    "title": "Morning Kayaking & Departure",
+                    "description": "Calm backwater paddle and trip wrap-up.",
+                },
+            ],
+            "inclusions": [
+                "2 nights coastal camp stay",
+                "Guided headland treks & kayaking session",
+                "Breakfasts and camp dinner",
+            ],
+            "exclusions": ["Intercity train/bus tickets to Margao"],
+            "pickup_points": [
+                {"name": "Madgaon Railway Station", "time": "09:30", "location": "Goa"},
+            ],
+            "is_featured": False,
+            "categories": ["weekend", "coastal", "camping"],
+            "batches": [
+                {
+                    "batch_code": "Batch #09",
+                    "start_date": today + timedelta(days=26),
+                    "end_date": today + timedelta(days=28),
+                    "price_inr": 4499,
+                    "total_seats": 22,
+                    "booked_seats": 15,
+                    "reserved_seats": 0,
+                    "status": "OPEN",
+                }
+            ],
+        },
+    ]
+
+
+async def seed_database(session: AsyncSession) -> None:
+    """Idempotently populate SiteSettings, Categories, Trips, and Batches."""
+    settings_result = await session.execute(select(SiteSettings).limit(1))
+    settings = settings_result.scalar_one_or_none()
+    if settings is None:
+        settings = SiteSettings(
+            site_title="Raw Escape",
+            tagline="Tours & Expeditions",
+            logo_url="/raw-escape-logo-badge.svg",
+            footer_summary="Raw Escape Tours & Expeditions • Kerala, Bengaluru & Himalayas",
+            whatsapp_url="https://wa.me/919249007332",
+            contact_email="hello@rawescape.in",
+            contact_phone="+91 92490 07332",
+            social_links=[
+                {
+                    "id": "instagram",
+                    "platform": "instagram",
+                    "label": "Instagram",
+                    "url": "https://instagram.com/rawescape.in",
+                },
+                {
+                    "id": "youtube",
+                    "platform": "youtube",
+                    "label": "YouTube",
+                    "url": "https://youtube.com/@rawescape",
+                },
+            ],
+            announcement_message="Netravathi Batch #38: 4 seats left • Bengaluru pickup",
+            announcement_cta_label="View",
+            announcement_cta_href="#upcoming-treks-heading",
+            announcement_visible=True,
+            hero_headline="Let's escape | Raw world | Real peoples",
+            hero_subheadline=(
+                "Unfiltered small-batch treks across the Western Ghats, Kerala, and Himalayas."
+            ),
+            hero_image_url="https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&w=1600&q=80",
+            hero_image_alt="Group of trekkers hiking along a misty green mountain ridge",
+            hero_cta_label="View Live Batches",
+            hero_cta_href="#upcoming-treks-heading",
+            social_gallery={
+                "heading": "Moments from Raw Escape (@rawescape.in)",
+                "subtitle": "Unfiltered trail dispatches from recent batches across India.",
+                "ctaLabel": "Follow @rawescape.in",
+                "ctaUrl": "https://instagram.com/rawescape.in",
+                "moments": [
+                    {
+                        "id": "moment-netravathi",
+                        "caption": "Netravathi #38",
+                        "imageUrl": "https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&w=800&q=80",
+                        "imageAlt": "Netravathi Peak ridge walk",
+                        "postUrl": "https://instagram.com/rawescape.in",
+                    },
+                    {
+                        "id": "moment-kedarkantha",
+                        "caption": "Kedarkantha",
+                        "imageUrl": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80",
+                        "imageAlt": "Kedarkantha snow ridge",
+                        "postUrl": "https://instagram.com/rawescape.in",
+                    },
+                    {
+                        "id": "moment-kodikuthimala",
+                        "caption": "Kodikuthimala",
+                        "imageUrl": "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=800&q=80",
+                        "imageAlt": "Kodikuthimala misty valley",
+                        "postUrl": "https://instagram.com/rawescape.in",
+                    },
+                    {
+                        "id": "moment-goa",
+                        "caption": "Goa Coast",
+                        "imageUrl": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80",
+                        "imageAlt": "South Goa coastal trail",
+                        "postUrl": "https://instagram.com/rawescape.in",
+                    },
+                ],
+            },
+        )
+        session.add(settings)
+
+    category_map: dict[str, Category] = {}
+    for cat_data in CATEGORY_SEEDS:
+        res = await session.execute(select(Category).where(Category.slug == cat_data["slug"]))
+        category = res.scalar_one_or_none()
+        if category is None:
+            category = Category(**cat_data, is_active=True)
+            session.add(category)
+        category_map[cat_data["slug"]] = category
+
+    await session.flush()
+
+    today = date.today()
+    for trip_data in _build_trip_seeds(today):
+        batches_data = trip_data.pop("batches")
+        category_slugs = trip_data.pop("categories")
+
+        res = await session.execute(select(Trip).where(Trip.slug == trip_data["slug"]))
+        trip = res.scalar_one_or_none()
+        if trip is None:
+            trip = Trip(
+                **trip_data,
+                is_published=True,
+                categories=[category_map[slug] for slug in category_slugs],
+            )
+            session.add(trip)
+            await session.flush()
+
+        for batch_data in batches_data:
+            batch_res = await session.execute(
+                select(Batch).where(
+                    Batch.trip_id == trip.id,
+                    Batch.batch_code == batch_data["batch_code"],
+                )
+            )
+            if batch_res.scalar_one_or_none() is None:
+                session.add(Batch(trip_id=trip.id, is_published=True, **batch_data))
+
+    await session.commit()
+
+
+async def main() -> None:
+    async with AsyncSessionLocal() as session:
+        await seed_database(session)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+
