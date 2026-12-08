@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'react';
 import { updateAdminSettings } from '../../services/adminCmsApi';
 import type { AdminSettingsPayload, AdminSettingsRecord } from '../../types/admin';
-import type { LandingSectionConfig, SocialGalleryHeader } from '../../types/landing';
+import type {
+  BeginnerGuide,
+  BeginnerGuideStep,
+  LandingSectionConfig,
+  SocialGalleryHeader,
+} from '../../types/landing';
+import {
+  BEGINNER_GUIDE_LIMITS,
+  normalizeBeginnerGuide,
+  toGuideDraft,
+} from '../../utils/beginnerGuide';
 import {
   MAX_TRUST_BADGE_LENGTH,
   MAX_TRUST_BADGES,
@@ -21,7 +31,18 @@ const DEFAULT_SECTIONS: LandingSectionConfig[] = [
   { key: 'upcoming_batches', visible: true, order: 2 },
   { key: 'social_gallery', visible: true, order: 3 },
   { key: 'reviews', visible: true, order: 4 },
+  { key: 'beginner_guide', visible: true, order: 5 },
+  { key: 'faqs', visible: true, order: 6 },
 ];
+
+const SECTION_LABELS: Record<LandingSectionConfig['key'], string> = {
+  hero: 'Hero',
+  upcoming_batches: 'Upcoming Batches',
+  social_gallery: 'Social Gallery',
+  reviews: 'Traveller Stories',
+  beginner_guide: 'New to Trekking? Guide',
+  faqs: 'FAQs',
+};
 
 const EMPTY_GALLERY_HEADER: SocialGalleryHeader = {
   heading: '',
@@ -86,6 +107,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
       sectionsConfig: DEFAULT_SECTIONS,
       socialGallery: null,
       trustBadges: [],
+      beginnerGuide: null,
     };
   }
 
@@ -114,6 +136,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
         : DEFAULT_SECTIONS,
     socialGallery: record.socialGallery ?? null,
     trustBadges: record.trustBadges ?? [],
+    beginnerGuide: record.beginnerGuide ?? null,
   };
 }
 
@@ -141,6 +164,38 @@ export function AdminSiteSettingsSection({
         item.key === key ? { ...item, visible: !item.visible } : item,
       ),
     }));
+  };
+
+  /** Swap a section with its neighbour; `order` is renumbered 1..n to match the list. */
+  const moveSection = (index: number, direction: -1 | 1) => {
+    setDraft((prev) => {
+      const sorted = [...prev.sectionsConfig].sort((a, b) => a.order - b.order);
+      const target = index + direction;
+      if (target < 0 || target >= sorted.length) return prev;
+      [sorted[index], sorted[target]] = [sorted[target], sorted[index]];
+      return { ...prev, sectionsConfig: sorted.map((item, i) => ({ ...item, order: i + 1 })) };
+    });
+  };
+
+  const orderedSections = [...draft.sectionsConfig].sort((a, b) => a.order - b.order);
+
+  const guideDraft = toGuideDraft(draft.beginnerGuide);
+
+  const updateGuide = (patch: Partial<Omit<BeginnerGuide, 'steps'>>) => {
+    setDraft((prev) => ({ ...prev, beginnerGuide: { ...toGuideDraft(prev.beginnerGuide), ...patch } }));
+  };
+
+  const updateGuideStep = (index: number, field: keyof BeginnerGuideStep, value: string) => {
+    setDraft((prev) => {
+      const guide = toGuideDraft(prev.beginnerGuide);
+      return {
+        ...prev,
+        beginnerGuide: {
+          ...guide,
+          steps: guide.steps.map((step, i) => (i === index ? { ...step, [field]: value } : step)),
+        },
+      };
+    });
   };
 
   const galleryHeader = draft.socialGallery ?? EMPTY_GALLERY_HEADER;
@@ -190,6 +245,11 @@ export function AdminSiteSettingsSection({
       setError(badges.error);
       return;
     }
+    const guide = normalizeBeginnerGuide(draft.beginnerGuide ?? null);
+    if (guide.error) {
+      setError(guide.error);
+      return;
+    }
 
     setError(null);
     setStatusMessage(null);
@@ -219,6 +279,7 @@ export function AdminSiteSettingsSection({
         heroCtaHref: draft.heroCtaHref?.trim() || null,
         socialGallery: gallery.value,
         trustBadges: badges.value,
+        beginnerGuide: guide.value,
       };
 
       const saved = await updateAdminSettings(token, payload);
@@ -425,21 +486,46 @@ export function AdminSiteSettingsSection({
               />
             </div>
 
-            <fieldset className="flex flex-wrap gap-gutter-md">
+            <fieldset className="flex flex-col gap-gutter-xs">
               <legend className="font-label text-label-sm text-on-surface-variant mb-1">
-                Homepage Section Visibility
+                Homepage Sections (visibility and order)
               </legend>
-              {draft.sectionsConfig.map((section) => (
-                <label key={section.key} className="inline-flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={section.visible}
-                    onChange={() => toggleSectionVisibility(section.key)}
-                    className="w-4 h-4 accent-primary"
-                  />
-                  <span className="font-mono text-mono-sm text-on-surface">{section.key}</span>
-                </label>
-              ))}
+              <ol className="flex flex-col gap-gutter-xs">
+                {orderedSections.map((section, index) => {
+                  const label = SECTION_LABELS[section.key] ?? section.key;
+                  return (
+                    <li key={section.key} className="flex items-center gap-gutter-sm">
+                      <label className="flex-1 inline-flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={section.visible}
+                          onChange={() => toggleSectionVisibility(section.key)}
+                          className="w-4 h-4 accent-primary"
+                        />
+                        <span className="font-mono text-mono-sm text-on-surface">{label}</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => moveSection(index, -1)}
+                        disabled={index === 0}
+                        aria-label={`Move ${label} up`}
+                        className="min-w-[36px] min-h-[36px] rounded-md border border-outline-variant font-label text-label-md disabled:opacity-40"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveSection(index, 1)}
+                        disabled={index === orderedSections.length - 1}
+                        aria-label={`Move ${label} down`}
+                        className="min-w-[36px] min-h-[36px] rounded-md border border-outline-variant font-label text-label-md disabled:opacity-40"
+                      >
+                        ↓
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
             </fieldset>
           </div>
         </div>
@@ -493,6 +579,69 @@ export function AdminSiteSettingsSection({
               />
             </label>
           </div>
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+          <legend className="font-label text-label-lg text-on-surface">
+            New to Trekking? Guide
+          </legend>
+          <p className="font-body text-body-sm text-on-surface-variant">
+            Up to {BEGINNER_GUIDE_LIMITS.steps} steps for first-time trekkers on the homepage. Leave
+            everything empty to hide the guide; blank steps are skipped.
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface-variant">Guide Heading</span>
+              <input
+                type="text"
+                maxLength={BEGINNER_GUIDE_LIMITS.heading}
+                value={guideDraft.heading}
+                placeholder="e.g. New to trekking?"
+                onChange={(e) => updateGuide({ heading: e.target.value })}
+                className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface-variant">Guide Subtitle</span>
+              <input
+                type="text"
+                maxLength={BEGINNER_GUIDE_LIMITS.subtitle}
+                value={guideDraft.subtitle}
+                onChange={(e) => updateGuide({ subtitle: e.target.value })}
+                className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+              />
+            </label>
+          </div>
+          <ol className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+            {guideDraft.steps.map((step, index) => (
+              <li key={index} className="flex flex-col gap-gutter-xs">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Step {index + 1} Title
+                  </span>
+                  <input
+                    type="text"
+                    maxLength={BEGINNER_GUIDE_LIMITS.title}
+                    value={step.title}
+                    onChange={(e) => updateGuideStep(index, 'title', e.target.value)}
+                    className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Step {index + 1} Description
+                  </span>
+                  <textarea
+                    rows={3}
+                    maxLength={BEGINNER_GUIDE_LIMITS.description}
+                    value={step.description}
+                    onChange={(e) => updateGuideStep(index, 'description', e.target.value)}
+                    className="w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-sm font-body text-body-md text-on-surface"
+                  />
+                </label>
+              </li>
+            ))}
+          </ol>
         </fieldset>
 
         <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
