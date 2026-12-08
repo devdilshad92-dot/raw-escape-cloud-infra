@@ -1,6 +1,7 @@
 import type {
   BeginnerGuide,
   GalleryImage,
+  HowToReach,
   ItineraryDay,
   LandingSectionConfig,
   PackingCategory,
@@ -182,6 +183,8 @@ export interface AdminTrip {
   durationLabel: string;
   difficulty: string;
   maxAltitudeM?: number | null;
+  howToReach?: HowToReach | null;
+  cancellationPolicy?: string | null;
   shortDescription: string | null;
   description: string | null;
   basePriceInr: number;
@@ -205,6 +208,10 @@ export interface AdminTripCreateInput {
   difficulty: string;
   /** Highest point in metres (1–9000), printed on completion certificates; null clears. */
   maxAltitudeM?: number | null;
+  /** Blank notes are dropped; all blank (or null) clears it. */
+  howToReach?: HowToReach | null;
+  /** Up to 4000 characters; blank or null clears it. */
+  cancellationPolicy?: string | null;
   shortDescription?: string | null;
   description?: string | null;
   basePriceInr: number;

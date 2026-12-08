@@ -227,6 +227,10 @@ export interface ItineraryDay {
 }
 
 /** One group of a trip's packing checklist, e.g. "Clothing" with its items. */
+export type TravelMode = 'bus' | 'train' | 'air' | 'road';
+
+export type HowToReach = Partial<Record<TravelMode, string | null>>;
+
 export interface PackingCategory {
   category: string;
   items: string[];
@@ -241,6 +245,9 @@ export interface PickupPoint {
 export interface TripDetail extends TripSummary {
   description: string | null;
   maxAltitudeM?: number | null;
+  /** Travel notes per mode; modes without a note are null. */
+  howToReach?: HowToReach | null;
+  cancellationPolicy?: string | null;
   /** Automatic discount for bookings with at least this many seats, when configured. */
   groupDiscountMinSeats?: number | null;
   groupDiscountPercent?: number | null;
