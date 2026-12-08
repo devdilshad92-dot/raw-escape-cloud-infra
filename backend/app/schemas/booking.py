@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
 
-from app.schemas.public import CamelModel
+from app.schemas.public import CamelModel, PackingCategorySchema
 
 
 class TravelerCreateSchema(CamelModel):
@@ -135,6 +135,8 @@ class BookingReservationResponse(CamelModel):
     confirmed_at: datetime | None = None
     cancelled_at: datetime | None = None
     batch: BookingBatchSummarySchema
+    # The trip's packing checklist, for the traveller's readiness list.
+    packing_list: list[PackingCategorySchema] = Field(default_factory=list)
     travelers: list[TravelerResponseSchema]
     status_history: list[BookingStatusHistorySchema]
 

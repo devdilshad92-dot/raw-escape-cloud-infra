@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic.alias_generators import to_camel
 
 
@@ -171,6 +171,32 @@ class ItineraryDaySchema(CamelModel):
     description: str
 
 
+class PackingCategorySchema(CamelModel):
+    """One group of a trip's packing checklist, e.g. "Clothing" with its items."""
+
+    category: str = Field(min_length=1, max_length=60)
+    items: list[str] = Field(min_length=1, max_length=40)
+
+    @field_validator("category", mode="before")
+    @classmethod
+    def strip_category(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("items", mode="before")
+    @classmethod
+    def clean_items(cls, value: object) -> object:
+        if isinstance(value, list):
+            return [v.strip() for v in value if isinstance(v, str) and v.strip()]
+        return value
+
+    @field_validator("items")
+    @classmethod
+    def limit_item_length(cls, value: list[str]) -> list[str]:
+        if any(len(item) > 120 for item in value):
+            raise ValueError("Packing items must be 120 characters or fewer.")
+        return value
+
+
 class PickupPointSchema(CamelModel):
     name: str
     time: str
@@ -187,5 +213,6 @@ class TripDetailSchema(TripSummarySchema):
     inclusions: list[str]
     exclusions: list[str]
     pickup_points: list[PickupPointSchema]
+    packing_list: list[PackingCategorySchema] = Field(default_factory=list)
     batches: list[BatchAvailabilitySchema]
 

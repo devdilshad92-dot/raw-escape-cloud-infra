@@ -104,6 +104,7 @@ def _fake_trip(**overrides: object) -> SimpleNamespace:
         "inclusions": [],
         "exclusions": [],
         "pickup_points": [],
+        "packing_list": [],
     }
     values.update(overrides)
     return SimpleNamespace(**values)

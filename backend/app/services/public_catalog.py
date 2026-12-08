@@ -109,6 +109,23 @@ def _map_batch_card(batch: Batch) -> TripBatchCardSchema:
     )
 
 
+def clean_packing_list(raw: Any) -> list[dict[str, Any]]:
+    """Keep only well-formed packing groups from stored JSON (never fail a page on bad data)."""
+    groups: list[dict[str, Any]] = []
+    for group in raw or []:
+        if not isinstance(group, dict):
+            continue
+        category = str(group.get("category") or "").strip()[:60]
+        items = [
+            item.strip()[:120]
+            for item in (group.get("items") or [])
+            if isinstance(item, str) and item.strip()
+        ][:40]
+        if category and items:
+            groups.append({"category": category, "items": items})
+    return groups
+
+
 def _map_batch_availability(batch: Batch) -> BatchAvailabilitySchema:
     return BatchAvailabilitySchema(
         id=str(batch.id),
@@ -406,6 +423,7 @@ async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSche
         inclusions=trip.inclusions or [],
         exclusions=trip.exclusions or [],
         pickup_points=trip.pickup_points or [],
+        packing_list=clean_packing_list(trip.packing_list),
         batches=[_map_batch_availability(b) for b in active_batches],
     )
 

@@ -9,7 +9,7 @@ from typing import Any
 
 from app.models import Batch, Review, SiteSettings, Trip
 from app.schemas.brochure import AdminBrochureRequest, BrochureBatchDate
-from app.services.public_catalog import format_inr
+from app.services.public_catalog import clean_packing_list, format_inr
 
 MAX_BROCHURE_REVIEWS = 3
 MAX_GALLERY_IMAGES = 2
@@ -258,6 +258,7 @@ def build_brochure_context(
                 for p in (trip.pickup_points or [])
                 if isinstance(p, dict)
             ],
+            "packing_list": clean_packing_list(trip.packing_list),
         },
         "price": {
             "amount": format_inr(active_price),
@@ -281,6 +282,7 @@ def build_brochure_context(
             "itinerary": options.show_itinerary,
             "inclusions": options.show_inclusions,
             "pickup_points": options.show_pickup_points,
+            "packing_list": options.show_packing_list,
             "batches": options.show_batches,
             "reviews": options.show_reviews,
             "trust_badges": options.show_trust_badges,
