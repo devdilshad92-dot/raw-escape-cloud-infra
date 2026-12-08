@@ -1,0 +1,247 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MotionConfig } from 'framer-motion';
+import { vi } from 'vitest';
+import { LandingPage } from '../src/pages/LandingPage';
+import type { LandingPageData, PublicServiceStatus } from '../src/types/landing';
+
+const FIXTURE_DATA: LandingPageData = {
+  siteSettings: {
+    siteTitle: 'Raw Escape',
+    tagline: 'Tours & Expeditions',
+    footerSummary: 'Raw Escape Tours & Expeditions • Bengaluru & Dehradun',
+    whatsappUrl: 'https://wa.me/910000000000',
+    socialLinks: [
+      { id: 'ig', platform: 'instagram', label: 'Instagram', url: 'https://instagram.com/test' },
+      { id: 'yt', platform: 'youtube', label: 'YouTube', url: 'https://youtube.com/test' },
+    ],
+  },
+  announcement: {
+    id: 'ann-1',
+    message: 'Batch #38: 4 seats left',
+    ctaLabel: 'View',
+    ctaHref: '#upcoming-treks-heading',
+    isVisible: true,
+  },
+  hero: {
+    headline: "Let's escape | Raw world | Real peoples",
+    subheadline: 'Small-batch guided treks.',
+    imageUrl: 'https://example.com/hero.jpg',
+    imageAlt: 'Trekkers walking on ridge',
+    ctaLabel: 'View Live Batches',
+    ctaHref: '#upcoming-treks-heading',
+  },
+  categories: [
+    { id: 'cat-1', slug: 'weekend', label: 'Weekend Treks' },
+    { id: 'cat-2', slug: 'himalayan', label: 'Himalayan' },
+  ],
+  upcomingBatches: [
+    {
+      id: 'batch-1',
+      tripSlug: 'netravathi-peak',
+      batchCode: 'Batch #38',
+      title: 'Netravathi Peak Trek',
+      locationSummary: 'Chikmagalur, Western Ghats',
+      durationLabel: '2D/1N',
+      priceFormatted: '₹2,599',
+      seatsLeft: 4,
+      seatsFilled: 16,
+      totalSeats: 20,
+      imageUrl: 'https://example.com/netravathi.jpg',
+      imageAlt: 'Netravathi Peak',
+      categorySlugs: ['weekend'],
+    },
+    {
+      id: 'batch-2',
+      tripSlug: 'kedarkantha',
+      batchCode: 'Batch #14',
+      title: 'Kedarkantha Trek',
+      locationSummary: 'Sankri, Uttarakhand',
+      durationLabel: '5D/4N',
+      priceFormatted: '₹4,999',
+      seatsLeft: 0,
+      seatsFilled: 20,
+      totalSeats: 20,
+      imageUrl: 'https://example.com/kedarkantha.jpg',
+      imageAlt: 'Kedarkantha',
+      categorySlugs: ['himalayan'],
+    },
+  ],
+  socialGallery: {
+    heading: 'Trail Moments',
+    subtitle: 'Recent dispatches',
+    ctaLabel: 'Follow',
+    ctaUrl: 'https://instagram.com/test',
+    moments: [
+      {
+        id: 'm-1',
+        caption: 'Ridge Walk',
+        imageUrl: 'https://example.com/m1.jpg',
+        imageAlt: 'Ridge Walk photo',
+        postUrl: 'https://instagram.com/p/1',
+      },
+    ],
+  },
+  sections: [
+    { key: 'hero', visible: true, order: 1 },
+    { key: 'upcoming_batches', visible: true, order: 2 },
+    { key: 'social_gallery', visible: true, order: 3 },
+  ],
+};
+
+const OPERATIONAL_STATUS: PublicServiceStatus = {
+  state: 'operational',
+  summary: 'Booking API and public storefront are reachable.',
+  lastCheckedAt: '2026-12-08T10:00:00.000Z',
+};
+
+function renderPage(overrides: Partial<Parameters<typeof LandingPage>[0]> = {}) {
+  return render(
+    <MotionConfig reducedMotion="user">
+      <LandingPage
+        data={FIXTURE_DATA}
+        isLoading={false}
+        error={null}
+        serviceStatus={OPERATIONAL_STATUS}
+        onRetry={vi.fn()}
+        onRefreshStatus={vi.fn()}
+        {...overrides}
+      />
+    </MotionConfig>,
+  );
+}
+
+describe('LandingPage', () => {
+  it('renders CMS sections, batch cards, seat progressbars, gallery, and WhatsApp link', () => {
+    renderPage();
+
+    expect(screen.getByText('Batch #38: 4 seats left')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /let's escape \| raw world \| real peoples/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Netravathi Peak Trek')).toBeInTheDocument();
+    expect(screen.getByText('Kedarkantha Trek')).toBeInTheDocument();
+    expect(screen.getByText('2 active treks')).toBeInTheDocument();
+
+    const progressBars = screen.getAllByRole('progressbar');
+    expect(progressBars[0]).toHaveAttribute('aria-valuenow', '80');
+    expect(progressBars[1]).toHaveAttribute('aria-valuenow', '100');
+
+    expect(screen.getByRole('button', { name: 'Batch Full' })).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'Chat on WhatsApp' })).toHaveAttribute(
+      'href',
+      'https://wa.me/910000000000',
+    );
+    expect(screen.getByText('Trail Moments')).toBeInTheDocument();
+  });
+
+  it('renders CMS logo image in the navbar when logoUrl is provided', () => {
+    renderPage({
+      data: {
+        ...FIXTURE_DATA,
+        siteSettings: {
+          ...FIXTURE_DATA.siteSettings,
+          logoUrl: 'https://example.com/logo.svg',
+        },
+      },
+    });
+
+    expect(screen.getByAltText('Raw Escape logo')).toHaveAttribute(
+      'src',
+      'https://example.com/logo.svg',
+    );
+  });
+
+  it('filters upcoming batches by category pill', async () => {
+    renderPage();
+
+    const weekendBtn = screen.getByRole('button', { name: 'Weekend Treks' });
+    fireEvent.click(weekendBtn);
+
+    expect(weekendBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('1 active trek')).toBeInTheDocument();
+    expect(screen.getByText('Netravathi Peak Trek')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText('Kedarkantha Trek')).not.toBeInTheDocument();
+    });
+  });
+
+  it('opens and closes the reservation modal when clicking Reserve Seat', async () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reserve Seat' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Reserve Batch Seat' });
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Continue to Trekker Info' })).toHaveAttribute(
+      'href',
+      '/book/batch-1',
+    );
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Reserve Batch Seat' })).not.toBeInTheDocument();
+    });
+  });
+
+  it('opens the public service status drawer without exposing private infrastructure telemetry', () => {
+    const onRefreshStatus = vi.fn();
+    renderPage({ onRefreshStatus });
+
+    fireEvent.click(screen.getByRole('button', { name: /service status: operational/i }));
+
+    const drawer = screen.getByRole('dialog', { name: 'Service Status' });
+    expect(drawer).toBeInTheDocument();
+    expect(drawer).toHaveTextContent('Booking API and public storefront are reachable.');
+    expect(drawer).toHaveTextContent(/restricted to authorized administrators/i);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(onRefreshStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows loading, empty, and error retry states clearly', () => {
+    const { rerender } = render(
+      <MotionConfig reducedMotion="user">
+        <LandingPage
+          data={null}
+          isLoading={true}
+          error={null}
+          serviceStatus={OPERATIONAL_STATUS}
+          onRetry={vi.fn()}
+          onRefreshStatus={vi.fn()}
+        />
+      </MotionConfig>,
+    );
+    expect(screen.getByLabelText('Loading upcoming batches')).toBeInTheDocument();
+
+    const onRetry = vi.fn();
+    rerender(
+      <MotionConfig reducedMotion="user">
+        <LandingPage
+          data={null}
+          isLoading={false}
+          error="Network timeout"
+          serviceStatus={OPERATIONAL_STATUS}
+          onRetry={onRetry}
+          onRefreshStatus={vi.fn()}
+        />
+      </MotionConfig>,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Network timeout');
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <MotionConfig reducedMotion="user">
+        <LandingPage
+          data={{ ...FIXTURE_DATA, upcomingBatches: [] }}
+          isLoading={false}
+          error={null}
+          serviceStatus={OPERATIONAL_STATUS}
+          onRetry={vi.fn()}
+          onRefreshStatus={vi.fn()}
+        />
+      </MotionConfig>,
+    );
+    expect(screen.getByText('No batches match this filter right now.')).toBeInTheDocument();
+  });
+});

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 96" fill="none">
+  <g transform="translate(12, 12) scale(3)">
+    <line
+      x1="13.2"
+      y1="6.4"
+      x2="6.8"
+      y2="17.3"
+      stroke="#1A3B32"
+      stroke-width="4.2"
+      stroke-linecap="round"
+    />
+    <circle cx="16.8" cy="17.2" r="2.4" fill="#1A3B32" />
+  </g>
+  <text
+    x="90"
+    y="46"
+    fill="#1A3B32"
+    font-family="'Mulish', 'Instrument Sans', 'Inter', system-ui, -apple-system, sans-serif"
+    font-size="35"
+    font-weight="800"
+    letter-spacing="1.5"
+  >RAW</text>
+  <text
+    x="90"
+    y="74"
+    fill="#1A3B32"
+    font-family="'Mulish', 'Instrument Sans', 'Inter', system-ui, -apple-system, sans-serif"
+    font-size="23"
+    font-weight="600"
+    letter-spacing="2.2"
+  >ESCAPE</text>
+</svg>

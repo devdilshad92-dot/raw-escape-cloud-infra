@@ -1,0 +1,134 @@
+import { useMemo, useState } from 'react';
+import { AnnouncementBar } from '../components/landing/AnnouncementBar';
+import { Footer } from '../components/landing/Footer';
+import { HeroSection } from '../components/landing/HeroSection';
+import { Navbar } from '../components/landing/Navbar';
+import { QuickReserveModal } from '../components/landing/QuickReserveModal';
+import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
+import { SocialGallerySection } from '../components/landing/SocialGallerySection';
+import { UpcomingBatchesSection } from '../components/landing/UpcomingBatchesSection';
+import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
+import type {
+  LandingPageData,
+  LandingSectionConfig,
+  LandingSectionKey,
+  PublicServiceStatus,
+  TripBatchCardData,
+} from '../types/landing';
+
+interface LandingPageProps {
+  data: LandingPageData | null;
+  isLoading: boolean;
+  error: string | null;
+  serviceStatus: PublicServiceStatus;
+  onRetry: () => void;
+  onRefreshStatus: () => void;
+}
+
+const DEFAULT_SECTIONS: LandingSectionConfig[] = [
+  { key: 'hero', visible: true, order: 1 },
+  { key: 'upcoming_batches', visible: true, order: 2 },
+  { key: 'social_gallery', visible: true, order: 3 },
+];
+
+/**
+ * Home / Landing Page (`/`) assembled from modular components and driven by CMS configuration.
+ */
+export function LandingPage({
+  data,
+  isLoading,
+  error,
+  serviceStatus,
+  onRetry,
+  onRefreshStatus,
+}: LandingPageProps) {
+  const [activeCategory, setActiveCategory] = useState<string>('all');
+  const [isStatusDrawerOpen, setIsStatusDrawerOpen] = useState<boolean>(false);
+  const [selectedBatch, setSelectedBatch] = useState<TripBatchCardData | null>(null);
+
+  const categories = data?.categories ?? [];
+
+  const filteredBatches = useMemo(() => {
+    const batches = data?.upcomingBatches ?? [];
+    if (activeCategory === 'all') {
+      return batches;
+    }
+    return batches.filter((batch) => batch.categorySlugs.includes(activeCategory));
+  }, [data?.upcomingBatches, activeCategory]);
+
+  const orderedSections = useMemo(() => {
+    const source = data?.sections?.length ? data.sections : DEFAULT_SECTIONS;
+    return [...source].filter((section) => section.visible).sort((a, b) => a.order - b.order);
+  }, [data?.sections]);
+
+  const renderSection = (key: LandingSectionKey) => {
+    switch (key) {
+      case 'hero':
+        return (
+          <HeroSection
+            key={key}
+            hero={data?.hero ?? null}
+            categories={categories}
+            activeCategory={activeCategory}
+            isLoading={isLoading}
+            onSelectCategory={setActiveCategory}
+          />
+        );
+      case 'upcoming_batches':
+        return (
+          <UpcomingBatchesSection
+            key={key}
+            batches={filteredBatches}
+            isLoading={isLoading}
+            error={error}
+            onRetry={onRetry}
+            onReserve={setSelectedBatch}
+          />
+        );
+      case 'social_gallery':
+        return (
+          <SocialGallerySection
+            key={key}
+            gallery={data?.socialGallery ?? null}
+            isLoading={isLoading}
+          />
+        );
+    }
+  };
+
+  return (
+    <div id="top" className="min-h-screen flex flex-col bg-surface text-on-surface font-body">
+      <AnnouncementBar announcement={data?.announcement ?? null} />
+
+      <Navbar
+        siteSettings={data?.siteSettings ?? null}
+        categories={categories}
+        serviceStatus={serviceStatus}
+        onSelectCategory={setActiveCategory}
+        onOpenStatusDrawer={() => setIsStatusDrawerOpen(true)}
+      />
+
+      <main className="flex-1 w-full max-w-6xl mx-auto flex flex-col gap-section px-page-margin md:px-gutter-xl py-gutter-lg md:py-gutter-xl">
+        {orderedSections.map((section) => renderSection(section.key))}
+      </main>
+
+      <Footer
+        siteSettings={data?.siteSettings ?? null}
+        serviceStatus={serviceStatus}
+        onOpenStatusDrawer={() => setIsStatusDrawerOpen(true)}
+      />
+
+      <WhatsAppFloat whatsappUrl={data?.siteSettings.whatsappUrl ?? null} />
+
+      <ServiceStatusDrawer
+        isOpen={isStatusDrawerOpen}
+        serviceStatus={serviceStatus}
+        onClose={() => setIsStatusDrawerOpen(false)}
+        onRefresh={onRefreshStatus}
+      />
+
+      <QuickReserveModal batch={selectedBatch} onClose={() => setSelectedBatch(null)} />
+    </div>
+  );
+}
+
