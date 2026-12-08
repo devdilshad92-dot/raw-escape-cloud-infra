@@ -336,4 +336,37 @@ describe('TrekDetailPage', () => {
     fireEvent.click(question);
     expect(screen.getByRole('region', { name: 'Is it safe?' })).toHaveTextContent('Yes.');
   });
+
+  it('shows How to Reach notes and the cancellation policy when configured', async () => {
+    let detail: TripDetail = {
+      ...MOCK_TRIP_DETAIL,
+      howToReach: { bus: 'KSRTC to Kottigehara', train: null, air: 'Mangaluru airport', road: null },
+      cancellationPolicy: 'Full refund up to 15 days before.\nNo refund after 7 days.',
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/trips/netravathi-peak')) {
+        return new Response(JSON.stringify(detail), { status: 200 });
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    const { unmount } = renderTrekDetail();
+    expect(await screen.findByRole('heading', { name: 'How to Reach' })).toBeInTheDocument();
+    expect(screen.getByTestId('how-to-reach-bus')).toHaveTextContent('By BusKSRTC to Kottigehara');
+    expect(screen.getByTestId('how-to-reach-air')).toHaveTextContent('Mangaluru airport');
+    expect(screen.queryByTestId('how-to-reach-train')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Cancellation Policy' })).toBeInTheDocument();
+    expect(screen.getByText(/No refund after 7 days/)).toBeInTheDocument();
+    unmount();
+
+    detail = MOCK_TRIP_DETAIL;
+    renderTrekDetail();
+    expect(await screen.findByRole('heading', { name: 'Netravathi Peak Trek' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'How to Reach' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Cancellation Policy' })).not.toBeInTheDocument();
+  });
 });
