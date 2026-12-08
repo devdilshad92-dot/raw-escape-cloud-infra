@@ -1,5 +1,9 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { loginAdmin, logoutAdmin, refreshAdminSession } from '../services/adminAuthApi';
+import {
+  ACCESS_TOKEN_REFRESH_MARGIN_MS,
+  ADMIN_SESSION_INVALID_EVENT,
+} from '../services/adminSession';
 import type { AdminProfile } from '../types/admin';
 import { AdminAuthContext } from './adminAuthStore';
 
@@ -14,14 +18,19 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   const [isInitializing, setIsInitializing] = useState<boolean>(false);
 
   const tokenRef = useRef<string | null>(null);
+  const tokenExpiresAtRef = useRef<number>(0);
   const initPromiseRef = useRef<Promise<void> | null>(null);
   const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
 
-  const applySession = useCallback((nextToken: string | null, nextAdmin: AdminProfile | null) => {
-    tokenRef.current = nextToken;
-    setAccessToken(nextToken);
-    setAdmin(nextAdmin);
-  }, []);
+  const applySession = useCallback(
+    (nextToken: string | null, nextAdmin: AdminProfile | null, expiresInSeconds = 0) => {
+      tokenRef.current = nextToken;
+      tokenExpiresAtRef.current = nextToken ? Date.now() + expiresInSeconds * 1000 : 0;
+      setAccessToken(nextToken);
+      setAdmin(nextAdmin);
+    },
+    [],
+  );
 
   const refreshIntoMemory = useCallback(async (): Promise<string | null> => {
     if (refreshPromiseRef.current) {
@@ -35,7 +44,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
           applySession(null, null);
           return null;
         }
-        applySession(refreshed.accessToken, refreshed.admin);
+        applySession(refreshed.accessToken, refreshed.admin, refreshed.expiresIn);
         return refreshed.accessToken;
       } catch {
         applySession(null, null);
@@ -75,7 +84,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(
     async (email: string, password: string): Promise<AdminProfile> => {
       const result = await loginAdmin(email, password);
-      applySession(result.accessToken, result.admin);
+      applySession(result.accessToken, result.admin, result.expiresIn);
       setIsInitialized(true);
       setIsInitializing(false);
       return result.admin;
@@ -93,10 +102,24 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   }, [applySession]);
 
   const getValidAccessToken = useCallback(async () => {
-    if (tokenRef.current) {
+    const isFresh = tokenExpiresAtRef.current - Date.now() > ACCESS_TOKEN_REFRESH_MARGIN_MS;
+    if (tokenRef.current && isFresh) {
       return tokenRef.current;
     }
+    // Expired or about to expire: rotate via the HttpOnly refresh cookie. A failed refresh
+    // clears the session so RequireAdmin redirects to the login page.
     return refreshIntoMemory();
+  }, [refreshIntoMemory]);
+
+  useEffect(() => {
+    const handleInvalidSession = () => {
+      if (!tokenRef.current) return;
+      tokenRef.current = null;
+      tokenExpiresAtRef.current = 0;
+      void refreshIntoMemory();
+    };
+    window.addEventListener(ADMIN_SESSION_INVALID_EVENT, handleInvalidSession);
+    return () => window.removeEventListener(ADMIN_SESSION_INVALID_EVENT, handleInvalidSession);
   }, [refreshIntoMemory]);
 
   const value = useMemo(

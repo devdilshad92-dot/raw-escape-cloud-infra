@@ -27,6 +27,7 @@ import type {
   PresignedUploadResponse,
   RefundCreateInput,
 } from '../types/admin';
+import { notifyAdminSessionInvalid } from './adminSession';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
@@ -48,6 +49,10 @@ async function adminFetch<T>(
   });
 
   if (!response.ok) {
+    if (response.status === 401) {
+      // Expired or revoked access token: let the auth provider refresh or end the session.
+      notifyAdminSessionInvalid();
+    }
     const error = await toApiError(response, fallbackError);
     throw new AdminAuthError(error.message, error.status, error.code);
   }
