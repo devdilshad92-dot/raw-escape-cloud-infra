@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { updateAdminSettings } from '../../services/adminCmsApi';
 import type { AdminSettingsPayload, AdminSettingsRecord } from '../../types/admin';
-import type { LandingSectionConfig } from '../../types/landing';
+import type { LandingSectionConfig, SocialGalleryHeader } from '../../types/landing';
 import { S3UploadField } from './S3UploadField';
 
 interface AdminSiteSettingsSectionProps {
@@ -15,6 +15,42 @@ const DEFAULT_SECTIONS: LandingSectionConfig[] = [
   { key: 'upcoming_batches', visible: true, order: 2 },
   { key: 'social_gallery', visible: true, order: 3 },
 ];
+
+const EMPTY_GALLERY_HEADER: SocialGalleryHeader = {
+  heading: '',
+  subtitle: '',
+  ctaLabel: '',
+  ctaUrl: '',
+};
+
+/**
+ * Normalize the gallery header for saving: all-empty becomes `null` (section copy unset).
+ * Returns an error message when the copy is incomplete or the CTA URL is unsafe.
+ */
+function normalizeGalleryHeader(
+  header: SocialGalleryHeader | null,
+): { value: SocialGalleryHeader | null; error: string | null } {
+  if (!header) return { value: null, error: null };
+  const value: SocialGalleryHeader = {
+    heading: header.heading.trim(),
+    subtitle: header.subtitle.trim(),
+    ctaLabel: header.ctaLabel.trim(),
+    ctaUrl: header.ctaUrl.trim(),
+  };
+  if (!value.heading && !value.subtitle && !value.ctaLabel && !value.ctaUrl) {
+    return { value: null, error: null };
+  }
+  if (!value.heading) {
+    return { value, error: 'Social gallery heading is required when gallery copy is set.' };
+  }
+  if (Boolean(value.ctaLabel) !== Boolean(value.ctaUrl)) {
+    return { value, error: 'Social gallery CTA needs both a label and a URL.' };
+  }
+  if (value.ctaUrl && !/^https:\/\/\S+$/.test(value.ctaUrl)) {
+    return { value, error: 'Social gallery CTA URL must start with https://.' };
+  }
+  return { value, error: null };
+}
 
 function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayload {
   if (!record) {
@@ -95,10 +131,24 @@ export function AdminSiteSettingsSection({
     }));
   };
 
+  const galleryHeader = draft.socialGallery ?? EMPTY_GALLERY_HEADER;
+
+  const updateGalleryHeader = (field: keyof SocialGalleryHeader, value: string) => {
+    setDraft((prev) => ({
+      ...prev,
+      socialGallery: { ...(prev.socialGallery ?? EMPTY_GALLERY_HEADER), [field]: value },
+    }));
+  };
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!draft.siteTitle.trim()) {
       setError('Site title is required.');
+      return;
+    }
+    const gallery = normalizeGalleryHeader(draft.socialGallery);
+    if (gallery.error) {
+      setError(gallery.error);
       return;
     }
 
@@ -128,6 +178,7 @@ export function AdminSiteSettingsSection({
         heroImageAlt: draft.heroImageAlt?.trim() || null,
         heroCtaLabel: draft.heroCtaLabel?.trim() || null,
         heroCtaHref: draft.heroCtaHref?.trim() || null,
+        socialGallery: gallery.value,
       };
 
       const saved = await updateAdminSettings(token, payload);
@@ -342,6 +393,54 @@ export function AdminSiteSettingsSection({
             </fieldset>
           </div>
         </div>
+
+        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+          <legend className="font-label text-label-lg text-on-surface">
+            Social Gallery Section
+          </legend>
+          <p className="font-body text-body-sm text-on-surface-variant">
+            Heading and call to action shown above the homepage photo gallery. Manage the photos
+            themselves in the Social Gallery tab.
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface-variant">Gallery Heading</span>
+              <input
+                type="text"
+                value={galleryHeader.heading}
+                onChange={(e) => updateGalleryHeader('heading', e.target.value)}
+                className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface-variant">Gallery Subtitle</span>
+              <input
+                type="text"
+                value={galleryHeader.subtitle}
+                onChange={(e) => updateGalleryHeader('subtitle', e.target.value)}
+                className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface-variant">Gallery CTA Label</span>
+              <input
+                type="text"
+                value={galleryHeader.ctaLabel}
+                onChange={(e) => updateGalleryHeader('ctaLabel', e.target.value)}
+                className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface-variant">Gallery CTA URL (https://)</span>
+              <input
+                type="url"
+                value={galleryHeader.ctaUrl}
+                onChange={(e) => updateGalleryHeader('ctaUrl', e.target.value)}
+                className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm text-on-surface"
+              />
+            </label>
+          </div>
+        </fieldset>
 
         {statusMessage && (
           <p role="status" className="font-body text-body-md text-success">
