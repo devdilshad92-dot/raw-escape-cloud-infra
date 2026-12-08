@@ -9,6 +9,7 @@ from app.core.rate_limit import (
     booking_rate_limiter,
     brochure_rate_limiter,
     login_rate_limiter,
+    pricing_quote_rate_limiter,
 )
 from app.main import app
 from app.models.base import Base
@@ -20,6 +21,7 @@ def reset_rate_limiter() -> None:
     login_rate_limiter.reset()
     booking_rate_limiter.reset()
     brochure_rate_limiter.reset()
+    pricing_quote_rate_limiter.reset()
 
 
 @pytest.fixture

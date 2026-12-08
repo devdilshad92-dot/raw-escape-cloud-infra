@@ -38,3 +38,4 @@ class SlidingWindowRateLimiter:
 login_rate_limiter = SlidingWindowRateLimiter()
 booking_rate_limiter = SlidingWindowRateLimiter()
 brochure_rate_limiter = SlidingWindowRateLimiter()
+pricing_quote_rate_limiter = SlidingWindowRateLimiter()

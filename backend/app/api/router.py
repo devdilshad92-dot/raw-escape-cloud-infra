@@ -2,7 +2,7 @@ from fastapi import APIRouter
 
 from app.api.routes.admin_auth import admin_auth_router
 from app.api.routes.admin_cms import admin_cms_router
-from app.api.routes.bookings import bookings_router
+from app.api.routes.bookings import bookings_router, pricing_router
 from app.api.routes.brochures import admin_brochure_router, public_brochure_router
 from app.api.routes.media import media_router
 from app.api.routes.payments import (
@@ -19,6 +19,7 @@ api_router.include_router(admin_cms_router)
 api_router.include_router(admin_brochure_router)
 api_router.include_router(admin_payments_router)
 api_router.include_router(bookings_router)
+api_router.include_router(pricing_router)
 api_router.include_router(media_router)
 api_router.include_router(public_payments_router)
 api_router.include_router(public_router)

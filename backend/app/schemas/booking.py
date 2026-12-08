@@ -31,6 +31,14 @@ class BookingCreateRequest(CamelModel):
     travelers: list[TravelerCreateSchema] = Field(default_factory=list)
     notes: str | None = Field(default=None, max_length=500)
     idempotency_key: str | None = Field(default=None, min_length=8, max_length=128)
+    promo_code: str | None = Field(default=None, max_length=32)
+
+    @field_validator("promo_code", mode="before")
+    @classmethod
+    def blank_promo_is_none(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().upper() or None
+        return value
 
     @field_validator("lead_email")
     @classmethod
@@ -52,9 +60,7 @@ class BookingCreateRequest(CamelModel):
     @model_validator(mode="after")
     def validate_traveler_count(self) -> "BookingCreateRequest":
         if self.travelers and len(self.travelers) != self.seat_count:
-            raise ValueError(
-                "When traveler details are supplied, count must match seatCount."
-            )
+            raise ValueError("When traveler details are supplied, count must match seatCount.")
         return self
 
 
@@ -102,6 +108,11 @@ class BookingReservationResponse(CamelModel):
     status: str
     seat_count: int
     unit_price_inr: int
+    subtotal_inr: int
+    group_discount_percent: int | None = None
+    group_discount_inr: int
+    promo_code: str | None = None
+    promo_discount_inr: int
     total_amount_inr: int
     total_formatted: str
     currency: str
@@ -117,3 +128,34 @@ class BookingReservationResponse(CamelModel):
     travelers: list[TravelerResponseSchema]
     status_history: list[BookingStatusHistorySchema]
 
+
+class PriceQuoteRequest(CamelModel):
+    """Live checkout price breakdown request; nothing is reserved."""
+
+    batch_id: uuid.UUID
+    seat_count: int = Field(ge=1, le=20)
+    promo_code: str | None = Field(default=None, max_length=32)
+
+    @field_validator("promo_code", mode="before")
+    @classmethod
+    def blank_promo_is_none(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().upper() or None
+        return value
+
+
+class PriceQuoteResponse(CamelModel):
+    """Price breakdown in whole rupees. `promoError` explains a code that does not apply."""
+
+    batch_id: str
+    seat_count: int
+    unit_price_inr: int
+    subtotal_inr: int
+    group_discount_percent: int | None = None
+    group_discount_inr: int
+    group_discount_min_seats: int | None = None
+    promo_code: str | None = None
+    promo_discount_inr: int
+    promo_error: str | None = None
+    total_inr: int
+    total_formatted: str

@@ -8,11 +8,14 @@ from app.schemas.booking import (
     BookingCancelRequest,
     BookingCreateRequest,
     BookingReservationResponse,
+    PriceQuoteRequest,
+    PriceQuoteResponse,
 )
 from app.services.booking import (
     cancel_booking_reservation,
     create_seat_reservation,
     get_booking_by_reference,
+    quote_booking_price,
 )
 
 bookings_router = APIRouter(prefix="/public/bookings", tags=["bookings"])
@@ -79,3 +82,16 @@ async def cancel_reservation(
         reason=body.reason if body else None,
     )
 
+
+pricing_router = APIRouter(prefix="/public/pricing", tags=["bookings"])
+
+
+@pricing_router.post("/quote", response_model=PriceQuoteResponse)
+async def quote_price(
+    payload: PriceQuoteRequest,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> PriceQuoteResponse:
+    """Live checkout breakdown: subtotal, group discount, promo discount, and total."""
+    client_ip = request.client.host if request.client else None
+    return await quote_booking_price(db, payload, client_ip=client_ip)
