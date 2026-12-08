@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import AsyncSessionLocal
-from app.models import Batch, Category, SiteSettings, Trip
+from app.models import Batch, Category, SiteSettings, SocialGalleryItem, Trip
 
 CATEGORY_SEEDS: list[dict[str, Any]] = [
     {
@@ -37,6 +37,38 @@ CATEGORY_SEEDS: list[dict[str, Any]] = [
         "slug": "coastal",
         "label": "Coastal & Offbeat",
         "description": "Ridge walks overlooking Arabian Sea coves and trails.",
+        "display_order": 4,
+    },
+]
+
+
+SOCIAL_GALLERY_SEEDS: list[dict[str, Any]] = [
+    {
+        "caption": "Netravathi #38",
+        "image_url": "https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&w=800&q=80",
+        "image_alt": "Netravathi Peak ridge walk",
+        "post_url": "https://instagram.com/rawescape.in",
+        "display_order": 1,
+    },
+    {
+        "caption": "Kedarkantha",
+        "image_url": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80",
+        "image_alt": "Kedarkantha snow ridge",
+        "post_url": "https://instagram.com/rawescape.in",
+        "display_order": 2,
+    },
+    {
+        "caption": "Kodikuthimala",
+        "image_url": "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=800&q=80",
+        "image_alt": "Kodikuthimala misty valley",
+        "post_url": "https://instagram.com/rawescape.in",
+        "display_order": 3,
+    },
+    {
+        "caption": "Goa Coast",
+        "image_url": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80",
+        "image_alt": "South Goa coastal trail",
+        "post_url": "https://instagram.com/rawescape.in",
         "display_order": 4,
     },
 ]
@@ -343,7 +375,7 @@ def _build_trip_seeds(today: date) -> list[dict[str, Any]]:
 
 
 async def seed_database(session: AsyncSession) -> None:
-    """Idempotently populate SiteSettings, Categories, Trips, and Batches."""
+    """Idempotently populate SiteSettings, Categories, Trips, Batches, and gallery photos."""
     settings_result = await session.execute(select(SiteSettings).limit(1))
     settings = settings_result.scalar_one_or_none()
     if settings is None:
@@ -386,39 +418,15 @@ async def seed_database(session: AsyncSession) -> None:
                 "subtitle": "Unfiltered trail dispatches from recent batches across India.",
                 "ctaLabel": "Follow @rawescape.in",
                 "ctaUrl": "https://instagram.com/rawescape.in",
-                "moments": [
-                    {
-                        "id": "moment-netravathi",
-                        "caption": "Netravathi #38",
-                        "imageUrl": "https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&w=800&q=80",
-                        "imageAlt": "Netravathi Peak ridge walk",
-                        "postUrl": "https://instagram.com/rawescape.in",
-                    },
-                    {
-                        "id": "moment-kedarkantha",
-                        "caption": "Kedarkantha",
-                        "imageUrl": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=800&q=80",
-                        "imageAlt": "Kedarkantha snow ridge",
-                        "postUrl": "https://instagram.com/rawescape.in",
-                    },
-                    {
-                        "id": "moment-kodikuthimala",
-                        "caption": "Kodikuthimala",
-                        "imageUrl": "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=800&q=80",
-                        "imageAlt": "Kodikuthimala misty valley",
-                        "postUrl": "https://instagram.com/rawescape.in",
-                    },
-                    {
-                        "id": "moment-goa",
-                        "caption": "Goa Coast",
-                        "imageUrl": "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80",
-                        "imageAlt": "South Goa coastal trail",
-                        "postUrl": "https://instagram.com/rawescape.in",
-                    },
-                ],
             },
         )
         session.add(settings)
+
+    has_gallery_items = await session.scalar(select(SocialGalleryItem.id).limit(1))
+    if has_gallery_items is None:
+        session.add_all(
+            [SocialGalleryItem(**item, is_active=True) for item in SOCIAL_GALLERY_SEEDS]
+        )
 
     category_map: dict[str, Category] = {}
     for cat_data in CATEGORY_SEEDS:

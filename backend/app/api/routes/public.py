@@ -8,6 +8,7 @@ from app.schemas.public import (
     CategoryDetailSchema,
     LandingPageResponse,
     SiteSettingsSchema,
+    SocialMomentSchema,
     TripBatchCardSchema,
     TripDetailSchema,
     TripSummarySchema,
@@ -17,6 +18,7 @@ from app.services.public_catalog import (
     get_public_settings,
     get_public_trip_by_slug,
     list_public_categories,
+    list_public_social_moments,
     list_public_trips,
     list_upcoming_batches,
 )
@@ -86,3 +88,11 @@ async def read_batches(
     """Return upcoming published batches with real-time seat availability."""
     return await list_upcoming_batches(db, trip_slug=trip, category_slug=category)
 
+
+
+@public_router.get("/social-gallery", response_model=list[SocialMomentSchema])
+async def read_social_gallery(
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> list[SocialMomentSchema]:
+    """Return active landing page social gallery photos in display order."""
+    return await list_public_social_moments(db)

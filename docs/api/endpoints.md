@@ -25,8 +25,11 @@ endpoint.
 | GET | `/api/public/trips` | `category`, `difficulty`, `search`, `min_price`, `max_price` | 200 | `TripSummarySchema[]` |
 | GET | `/api/public/trips/{slug}` | — | 200 / 404 | `TripDetailSchema` |
 | GET | `/api/public/batches` | `trip` (slug), `category` (slug) | 200 | `TripBatchCardSchema[]` |
+| GET | `/api/public/social-gallery` | — | 200 | `SocialMomentSchema[]` |
 
-Only active, published content is returned.
+Only active, published content is returned. `/landing` embeds the social gallery as
+`socialGallery`: section copy from site settings plus the active photos from
+`/social-gallery`, ordered by `displayOrder`.
 
 ## Public bookings
 
