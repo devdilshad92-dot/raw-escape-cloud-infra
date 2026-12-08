@@ -25,6 +25,7 @@ export interface AdminRoleCapabilities {
   canViewBookings: boolean;
   canUpdateBookingStatus: boolean;
   canInitiateRefund: boolean;
+  canRecordBalancePayments: boolean;
   canManagePromoCodes: boolean;
   canUploadMedia: boolean;
   canViewAuditLogs: boolean;
@@ -55,6 +56,7 @@ export function getRoleCapabilities(role: string): AdminRoleCapabilities {
     canViewBookings: isSuper || isOps || isFinance,
     canUpdateBookingStatus: isSuper || isOps,
     canInitiateRefund: isSuper || isFinance,
+    canRecordBalancePayments: isSuper || isOps || isFinance,
     canManagePromoCodes: isSuper || isOps || isFinance,
     canUploadMedia: isSuper || isOps || isContent || isFinance,
     canViewAuditLogs: isSuper,

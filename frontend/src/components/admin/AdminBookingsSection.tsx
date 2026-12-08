@@ -2,14 +2,17 @@ import { useState } from 'react';
 import {
   fetchAdminBookings,
   initiateAdminRefund,
+  recordAdminBalancePayment,
   updateAdminBookingStatus,
 } from '../../services/adminCmsApi';
-import type { AdminBookingSummary } from '../../types/admin';
+import type { AdminBookingSummary, BalancePaymentMethod } from '../../types/admin';
 
 interface AdminBookingsSectionProps {
   bookings: AdminBookingSummary[];
   canUpdateStatus: boolean;
   canInitiateRefund: boolean;
+  /** Record an advance booking's balance collected offline. */
+  canRecordBalance?: boolean;
   getToken: () => Promise<string | null>;
   onBookingsChange: (next: AdminBookingSummary[]) => void;
 }
@@ -34,6 +37,7 @@ export function AdminBookingsSection({
   bookings,
   canUpdateStatus,
   canInitiateRefund,
+  canRecordBalance = false,
   getToken,
   onBookingsChange,
 }: AdminBookingsSectionProps) {
@@ -47,6 +51,10 @@ export function AdminBookingsSection({
   const [refundTarget, setRefundTarget] = useState<AdminBookingSummary | null>(null);
   const [refundAmountInr, setRefundAmountInr] = useState('');
   const [refundReason, setRefundReason] = useState('');
+
+  const [balanceTarget, setBalanceTarget] = useState<AdminBookingSummary | null>(null);
+  const [balanceMethod, setBalanceMethod] = useState<BalancePaymentMethod>('UPI');
+  const [balanceReference, setBalanceReference] = useState('');
 
   const [isBusy, setIsBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -109,6 +117,32 @@ export function AdminBookingsSection({
       setFeedback(`Updated booking ${updated.publicReference} to ${updated.status}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update booking status.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleBalanceSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!balanceTarget || !balanceTarget.balanceDueInr) return;
+
+    setError(null);
+    setFeedback(null);
+    setIsBusy(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Administrator session expired.');
+      const updated = await recordAdminBalancePayment(token, balanceTarget.id, {
+        method: balanceMethod,
+        amountInr: balanceTarget.balanceDueInr,
+        reference: balanceReference.trim() || null,
+      });
+      onBookingsChange(bookings.map((b) => (b.id === updated.id ? updated : b)));
+      setBalanceTarget(null);
+      setBalanceReference('');
+      setFeedback(`Recorded the balance for ${updated.publicReference}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to record the balance payment.');
     } finally {
       setIsBusy(false);
     }
@@ -223,7 +257,7 @@ export function AdminBookingsSection({
               <th className="px-gutter-md py-gutter-sm">Seats</th>
               <th className="px-gutter-md py-gutter-sm">Amount</th>
               <th className="px-gutter-md py-gutter-sm">Status</th>
-              {(canUpdateStatus || canInitiateRefund) && (
+              {(canUpdateStatus || canInitiateRefund || canRecordBalance) && (
                 <th className="px-gutter-md py-gutter-sm text-right">Actions</th>
               )}
             </tr>
@@ -261,9 +295,23 @@ export function AdminBookingsSection({
                         {booking.promoCode ? ` (${booking.promoCode})` : ' (group)'}
                       </div>
                     )}
+                    {booking.paymentOption === 'ADVANCE' && (
+                      <div
+                        data-testid={`booking-balance-${booking.publicReference}`}
+                        className={
+                          booking.balanceDueInr
+                            ? 'text-mono-sm text-error font-semibold'
+                            : 'text-mono-sm text-success'
+                        }
+                      >
+                        {booking.balanceDueInr
+                          ? `Balance due ₹${booking.balanceDueInr.toLocaleString('en-IN')}`
+                          : 'Balance paid'}
+                      </div>
+                    )}
                   </td>
                   <td className="px-gutter-md py-gutter-sm font-mono">{booking.status}</td>
-                  {(canUpdateStatus || canInitiateRefund) && (
+                  {(canUpdateStatus || canInitiateRefund || canRecordBalance) && (
                     <td className="px-gutter-md py-gutter-sm text-right">
                       <div className="inline-flex items-center gap-gutter-xs">
                         {canUpdateStatus && booking.status !== 'CONFIRMED' && (
@@ -292,6 +340,21 @@ export function AdminBookingsSection({
                             Cancel
                           </button>
                         )}
+                        {canRecordBalance &&
+                          booking.status === 'CONFIRMED' &&
+                          (booking.balanceDueInr ?? 0) > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setBalanceTarget(booking);
+                                setStatusTarget(null);
+                                setRefundTarget(null);
+                              }}
+                              className="px-2 py-1 rounded border border-primary text-primary font-label text-label-sm"
+                            >
+                              Record Balance
+                            </button>
+                          )}
                         {canInitiateRefund && booking.status === 'CONFIRMED' && (
                           <button
                             type="button"
@@ -350,14 +413,73 @@ export function AdminBookingsSection({
         </form>
       )}
 
+      {balanceTarget && (
+        <form
+          aria-label={`Record balance for ${balanceTarget.publicReference}`}
+          onSubmit={handleBalanceSubmit}
+          className="p-gutter-md rounded-lg border border-primary/40 bg-surface flex flex-col gap-gutter-sm"
+        >
+          <h3 className="font-headline text-title-md text-on-surface">
+            Record ₹{(balanceTarget.balanceDueInr ?? 0).toLocaleString('en-IN')} balance for{' '}
+            {balanceTarget.publicReference}
+          </h3>
+          <p className="font-body text-body-sm text-on-surface-variant">
+            Use this once the traveller has paid the remaining balance by cash, UPI, or bank
+            transfer. It is saved as a separate payment record for finance.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface-variant">Method</span>
+              <select
+                value={balanceMethod}
+                onChange={(e) => setBalanceMethod(e.target.value as BalancePaymentMethod)}
+                className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md"
+              >
+                <option value="UPI">UPI</option>
+                <option value="CASH">Cash</option>
+                <option value="BANK_TRANSFER">Bank transfer</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface-variant">
+                Transaction reference (optional)
+              </span>
+              <input
+                type="text"
+                maxLength={120}
+                value={balanceReference}
+                onChange={(e) => setBalanceReference(e.target.value)}
+                className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm"
+              />
+            </label>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={isBusy}
+              className="min-h-[40px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-md"
+            >
+              Record Payment
+            </button>
+            <button
+              type="button"
+              onClick={() => setBalanceTarget(null)}
+              className="min-h-[40px] px-gutter-md rounded-md border border-outline-variant font-label text-label-md"
+            >
+              Close
+            </button>
+          </div>
+        </form>
+      )}
+
       {refundTarget && (
         <form
           onSubmit={handleRefundSubmit}
           className="p-gutter-md rounded-lg border border-primary/40 bg-surface flex flex-col gap-gutter-sm"
         >
           <h3 className="font-headline text-title-md text-on-surface">
-            Initiate Refund for {refundTarget.publicReference} (Paid ₹
-            {refundTarget.totalAmountInr.toLocaleString('en-IN')})
+            Initiate Refund for {refundTarget.publicReference} (Paid online ₹
+            {(refundTarget.upfrontAmountInr ?? refundTarget.totalAmountInr).toLocaleString('en-IN')})
           </h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
             <label className="flex flex-col gap-1">
@@ -369,7 +491,7 @@ export function AdminBookingsSection({
                 min={1}
                 value={refundAmountInr}
                 onChange={(e) => setRefundAmountInr(e.target.value)}
-                placeholder={String(refundTarget.totalAmountInr)}
+                placeholder={String(refundTarget.upfrontAmountInr ?? refundTarget.totalAmountInr)}
                 className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm"
               />
             </label>

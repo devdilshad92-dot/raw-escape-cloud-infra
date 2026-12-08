@@ -318,6 +318,7 @@ export function AdminDashboardPage() {
                   bookings={bookings}
                   canUpdateStatus={capabilities.canUpdateBookingStatus}
                   canInitiateRefund={capabilities.canInitiateRefund}
+                  canRecordBalance={capabilities.canRecordBalancePayments}
                   getToken={getValidAccessToken}
                   onBookingsChange={setBookings}
                 />
