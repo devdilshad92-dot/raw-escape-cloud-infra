@@ -1,0 +1,27 @@
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Test, lint & coverage
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local environment & SQLite test databases
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite3
+
