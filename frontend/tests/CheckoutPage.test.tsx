@@ -568,3 +568,113 @@ describe('CheckoutPage promo codes and group discounts', () => {
     expect(screen.getByTestId('checkout-total-payable')).toHaveTextContent('₹2,599');
   });
 });
+
+describe('CheckoutPage advance deposit', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const DEPOSIT_TRIP: TripDetail = {
+    ...MOCK_TRIP_DETAIL,
+    batches: [{ ...MOCK_TRIP_DETAIL.batches[0], advanceAmountInr: 1000 }],
+  };
+
+  function mockDepositApi(depositAvailable = true) {
+    return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/batches')) {
+        return new Response(JSON.stringify(MOCK_BATCH_CARDS), { status: 200 });
+      }
+      if (url.includes('/api/public/trips/netravathi-peak')) {
+        return new Response(JSON.stringify(DEPOSIT_TRIP), { status: 200 });
+      }
+      if (url.endsWith('/api/public/pricing/quote')) {
+        const body = JSON.parse(String(init?.body)) as { batchId: string; seatCount: number };
+        const total = 2599 * body.seatCount;
+        const advance = depositAvailable ? 1000 * body.seatCount : null;
+        return new Response(
+          JSON.stringify({
+            batchId: body.batchId,
+            seatCount: body.seatCount,
+            unitPriceInr: 2599,
+            subtotalInr: total,
+            groupDiscountPercent: null,
+            groupDiscountInr: 0,
+            groupDiscountMinSeats: null,
+            promoCode: null,
+            promoDiscountInr: 0,
+            promoError: null,
+            totalInr: total,
+            totalFormatted: `₹${total.toLocaleString('en-IN')}`,
+            advanceAmountInr: 1000,
+            advanceTotalInr: advance,
+            balanceAfterAdvanceInr: advance === null ? null : total - advance,
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith('/api/public/bookings') && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify(
+            makeReservation({
+              seatCount: 1,
+              totalAmountInr: 2599,
+              totalFormatted: '₹2,599',
+              paymentOption: 'ADVANCE',
+              upfrontAmountInr: 1000,
+              upfrontFormatted: '₹1,000',
+              balanceDueInr: 1599,
+              travelers: [makeReservation().travelers[0]],
+            }),
+          ),
+          { status: 201 },
+        );
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+  }
+
+  it('lets the traveller pay a deposit and charges only the upfront amount', async () => {
+    const fetchSpy = mockDepositApi();
+    renderCheckout();
+
+    expect(await screen.findByText('Pay Advance Deposit')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Pay Full Amount/)).toBeChecked();
+    expect(screen.queryByTestId('checkout-due-now')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText(/Pay Advance Deposit/));
+    expect(await screen.findByText(/₹1,000 now, ₹1,599 balance before departure/)).toBeInTheDocument();
+    expect(screen.getByTestId('checkout-due-now')).toHaveTextContent('₹1,000');
+    expect(screen.getByTestId('checkout-balance-later')).toHaveTextContent('₹1,599');
+
+    fireEvent.change(screen.getByPlaceholderText('As on government ID'), {
+      target: { value: 'Aarav Menon' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('you@example.com'), {
+      target: { value: 'aarav@example.com' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('+91 98450 00000'), {
+      target: { value: '+919845000001' },
+    });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: /reserve seats & continue to payment/i }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Pay ₹1,000 with Razorpay' }),
+    ).toBeInTheDocument();
+    const reserveCall = fetchSpy.mock.calls.find(
+      ([url, init]) => String(url).endsWith('/api/public/bookings') && init?.method === 'POST',
+    );
+    expect(JSON.parse(String(reserveCall?.[1]?.body))).toMatchObject({ paymentOption: 'ADVANCE' });
+  });
+
+  it('hides the deposit option when the quote says it is not below the total', async () => {
+    mockDepositApi(false);
+    renderCheckout();
+    await screen.findByText('Netravathi Peak Trek');
+    await waitFor(() => expect(screen.queryByText('Pay Advance Deposit')).not.toBeInTheDocument());
+  });
+});

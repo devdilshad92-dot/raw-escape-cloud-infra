@@ -280,5 +280,35 @@ describe('BookingConfirmationPage', () => {
       'Includes ₹519 group discount (10%) and ₹200 off with SAVE200.',
     );
   });
+
+  it('shows the outstanding balance for a confirmed deposit booking', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/bookings/RE-CONFIRM99')) {
+        return new Response(
+          JSON.stringify({
+            ...CONFIRMED_BOOKING,
+            paymentOption: 'ADVANCE',
+            upfrontAmountInr: 2000,
+            upfrontFormatted: '₹2,000',
+            balanceDueInr: 3198,
+            balancePaidAt: null,
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    renderConfirmation('/booking/RE-CONFIRM99?token=signed-tok');
+
+    expect(await screen.findByTestId('booking-balance-due')).toHaveTextContent(
+      'Balance due before departure: ₹3,198 (of ₹5,198 total).',
+    );
+    expect(screen.getByText('₹2,000')).toBeInTheDocument();
+  });
 });
 
