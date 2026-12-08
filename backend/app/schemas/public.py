@@ -67,6 +67,7 @@ class TripBatchCardSchema(CamelModel):
     location_summary: str
     duration_label: str
     price_formatted: str
+    original_price_formatted: str | None = None
     seats_left: int
     seats_filled: int
     total_seats: int
@@ -115,6 +116,8 @@ class BatchAvailabilitySchema(CamelModel):
     end_date: date
     price_inr: int
     price_formatted: str
+    original_price_inr: int | None = None
+    original_price_formatted: str | None = None
     total_seats: int
     booked_seats: int
     reserved_seats: int
@@ -133,6 +136,8 @@ class TripSummarySchema(CamelModel):
     short_description: str | None = None
     base_price_inr: int
     price_formatted: str
+    original_price_inr: int | None = None
+    original_price_formatted: str | None = None
     cover_image_url: str
     cover_image_alt: str
     is_featured: bool
