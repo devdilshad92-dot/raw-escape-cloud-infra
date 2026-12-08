@@ -1,0 +1,499 @@
+import secrets
+import uuid
+from datetime import UTC, date, datetime, timedelta
+
+from sqlalchemy import case, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.core.config import get_settings
+from app.core.exceptions import ConflictError, NotFoundError
+from app.core.rate_limit import booking_rate_limiter
+from app.core.security import create_booking_lookup_token, verify_booking_lookup_token
+from app.models import Batch, Booking, BookingStatus, BookingStatusHistory, Traveler
+from app.schemas.booking import (
+    BookingBatchSummarySchema,
+    BookingCreateRequest,
+    BookingReservationResponse,
+    BookingStatusHistorySchema,
+    TravelerResponseSchema,
+)
+from app.services.public_catalog import format_inr
+
+_REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+_EXPIRABLE_STATUSES = (BookingStatus.RESERVED.value, BookingStatus.PAYMENT_PENDING.value)
+_CANCELLABLE_UNPAID_STATUSES = {
+    BookingStatus.PENDING.value,
+    BookingStatus.RESERVED.value,
+    BookingStatus.PAYMENT_PENDING.value,
+    BookingStatus.PAYMENT_FAILED.value,
+}
+
+ALLOWED_BOOKING_TRANSITIONS: dict[BookingStatus, set[BookingStatus]] = {
+    BookingStatus.PENDING: {
+        BookingStatus.RESERVED,
+        BookingStatus.PAYMENT_PENDING,
+        BookingStatus.CANCELLED,
+        BookingStatus.EXPIRED,
+    },
+    BookingStatus.RESERVED: {
+        BookingStatus.PAYMENT_PENDING,
+        BookingStatus.CONFIRMED,
+        BookingStatus.PAYMENT_FAILED,
+        BookingStatus.EXPIRED,
+        BookingStatus.CANCELLED,
+    },
+    BookingStatus.PAYMENT_PENDING: {
+        BookingStatus.CONFIRMED,
+        BookingStatus.PAYMENT_FAILED,
+        BookingStatus.EXPIRED,
+        BookingStatus.CANCELLED,
+    },
+    BookingStatus.CONFIRMED: {
+        BookingStatus.CANCELLED,
+        BookingStatus.REFUND_PENDING,
+        BookingStatus.REFUNDED,
+        BookingStatus.PARTIALLY_REFUNDED,
+    },
+    BookingStatus.PAYMENT_FAILED: {
+        BookingStatus.PAYMENT_PENDING,
+        BookingStatus.EXPIRED,
+        BookingStatus.CANCELLED,
+    },
+    BookingStatus.REFUND_PENDING: {
+        BookingStatus.REFUNDED,
+        BookingStatus.PARTIALLY_REFUNDED,
+    },
+    BookingStatus.PARTIALLY_REFUNDED: {
+        BookingStatus.REFUND_PENDING,
+        BookingStatus.REFUNDED,
+    },
+    BookingStatus.EXPIRED: set(),
+    BookingStatus.CANCELLED: set(),
+    BookingStatus.REFUNDED: set(),
+}
+
+
+def _as_utc(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value
+
+
+async def _release_batch_reserved_seats(
+    db: AsyncSession,
+    *,
+    batch_id: uuid.UUID,
+    seat_count: int,
+) -> None:
+    """Atomically decrement reserved_seats and reopen FULL batches if seats become available."""
+    decremented = case(
+        (Batch.reserved_seats >= seat_count, Batch.reserved_seats - seat_count),
+        else_=0,
+    )
+    await db.execute(
+        update(Batch)
+        .where(Batch.id == batch_id)
+        .values(
+            reserved_seats=decremented,
+            status=case(
+                (
+                    (Batch.status == "FULL")
+                    & (Batch.booked_seats + decremented < Batch.total_seats),
+                    "OPEN",
+                ),
+                else_=Batch.status,
+            ),
+        )
+    )
+
+
+def _generate_public_reference() -> str:
+    code = "".join(secrets.choice(_REFERENCE_ALPHABET) for _ in range(10))
+    return f"RE-{code}"
+
+
+def transition_booking_status(
+    booking: Booking,
+    target_status: BookingStatus,
+    *,
+    reason: str,
+    actor_type: str = "system",
+    actor_id: str | None = None,
+) -> None:
+    """Validate and record a booking status transition in booking_status_history."""
+    current = BookingStatus(booking.status)
+    if target_status not in ALLOWED_BOOKING_TRANSITIONS[current]:
+        raise ConflictError(
+            f"Cannot transition booking from {current.value} to {target_status.value}."
+        )
+
+    booking.status = target_status.value
+    booking.status_history.append(
+        BookingStatusHistory(
+            from_status=current.value,
+            to_status=target_status.value,
+            reason=reason,
+            actor_type=actor_type,
+            actor_id=actor_id,
+        )
+    )
+
+
+def _map_booking_response(
+    booking: Booking,
+    *,
+    include_lookup_token: bool = False,
+) -> BookingReservationResponse:
+    batch = booking.batch
+    trip = batch.trip
+    ordered_history = sorted(
+        booking.status_history,
+        key=lambda item: _as_utc(item.created_at) or datetime.min.replace(tzinfo=UTC),
+    )
+    return BookingReservationResponse(
+        id=str(booking.id),
+        public_reference=booking.public_reference,
+        lookup_token=(
+            create_booking_lookup_token(booking.public_reference)
+            if include_lookup_token
+            else None
+        ),
+        status=booking.status,
+        seat_count=booking.seat_count,
+        unit_price_inr=booking.unit_price_inr,
+        total_amount_inr=booking.total_amount_inr,
+        total_formatted=format_inr(booking.total_amount_inr),
+        currency=booking.currency,
+        lead_name=booking.lead_name,
+        lead_email=booking.lead_email,
+        lead_phone=booking.lead_phone,
+        pickup_point=booking.pickup_point,
+        whatsapp_opt_in=booking.whatsapp_opt_in,
+        reserved_until=_as_utc(booking.reserved_until),
+        confirmed_at=_as_utc(booking.confirmed_at),
+        cancelled_at=_as_utc(booking.cancelled_at),
+        batch=BookingBatchSummarySchema(
+            id=str(batch.id),
+            trip_slug=trip.slug,
+            trip_title=trip.title,
+            batch_code=batch.batch_code,
+            start_date=batch.start_date,
+            end_date=batch.end_date,
+            location_summary=trip.location_summary,
+            duration_label=trip.duration_label,
+        ),
+        travelers=[
+            TravelerResponseSchema(
+                id=str(traveler.id),
+                full_name=traveler.full_name,
+                age=traveler.age,
+                gender=traveler.gender,
+                phone=traveler.phone,
+                emergency_contact_name=traveler.emergency_contact_name,
+                emergency_contact_phone=traveler.emergency_contact_phone,
+            )
+            for traveler in booking.travelers
+        ],
+        status_history=[
+            BookingStatusHistorySchema(
+                from_status=item.from_status,
+                to_status=item.to_status,
+                reason=item.reason,
+                actor_type=item.actor_type,
+                created_at=_as_utc(item.created_at) or datetime.now(UTC),
+            )
+            for item in ordered_history
+        ],
+    )
+
+
+async def _load_booking_with_relations(
+    db: AsyncSession,
+    *,
+    booking_id: uuid.UUID | None = None,
+    public_reference: str | None = None,
+    idempotency_key: str | None = None,
+    for_update: bool = False,
+) -> Booking | None:
+    stmt = select(Booking).options(
+        selectinload(Booking.batch).selectinload(Batch.trip),
+        selectinload(Booking.travelers),
+        selectinload(Booking.status_history),
+    )
+    if booking_id is not None:
+        stmt = stmt.where(Booking.id == booking_id)
+    if public_reference is not None:
+        stmt = stmt.where(Booking.public_reference == public_reference)
+    if idempotency_key is not None:
+        stmt = stmt.where(Booking.idempotency_key == idempotency_key)
+    if for_update:
+        stmt = stmt.with_for_update()
+
+    result = await db.execute(stmt)
+    return result.scalar_one_or_none()
+
+
+async def release_expired_reservations(
+    db: AsyncSession,
+    *,
+    now: datetime | None = None,
+    batch_id: uuid.UUID | None = None,
+    auto_commit: bool = True,
+) -> int:
+    """
+    Idempotently expire stale unpaid reservations and release their held seats.
+    Returns the number of bookings transitioned to EXPIRED.
+    """
+    current_time = now or datetime.now(UTC)
+    stmt = (
+        select(Booking)
+        .options(selectinload(Booking.status_history))
+        .where(
+            Booking.status.in_(_EXPIRABLE_STATUSES),
+            Booking.reserved_until.is_not(None),
+            Booking.reserved_until <= current_time,
+        )
+        .with_for_update()
+    )
+    if batch_id is not None:
+        stmt = stmt.where(Booking.batch_id == batch_id)
+
+    result = await db.execute(stmt)
+    stale_bookings = result.scalars().all()
+    if not stale_bookings:
+        return 0
+
+    batch_ids = sorted({b.batch_id for b in stale_bookings}, key=str)
+    batches_res = await db.execute(
+        select(Batch).where(Batch.id.in_(batch_ids)).with_for_update()
+    )
+    batches_by_id = {b.id: b for b in batches_res.scalars().all()}
+
+    expired_count = 0
+    for booking in stale_bookings:
+        if booking.status not in _EXPIRABLE_STATUSES:
+            continue
+
+        if booking.batch_id in batches_by_id:
+            await _release_batch_reserved_seats(
+                db,
+                batch_id=booking.batch_id,
+                seat_count=booking.seat_count,
+            )
+
+        transition_booking_status(
+            booking,
+            BookingStatus.EXPIRED,
+            reason="Temporary seat reservation expired before payment completion.",
+            actor_type="system",
+        )
+        expired_count += 1
+
+    if auto_commit:
+        await db.commit()
+    else:
+        await db.flush()
+    return expired_count
+
+
+async def create_seat_reservation(
+    db: AsyncSession,
+    payload: BookingCreateRequest,
+    *,
+    idempotency_key: str | None = None,
+    client_ip: str | None = None,
+) -> tuple[BookingReservationResponse, bool]:
+    """
+    Atomically reserve seats on a batch using row-level locking (SELECT ... FOR UPDATE).
+    Returns `(response, created)` where `created=False` indicates idempotent replay.
+    """
+    settings = get_settings()
+    rate_key = f"booking:{client_ip or 'unknown'}"
+    booking_rate_limiter.check(
+        rate_key,
+        max_attempts=settings.booking_rate_limit_max_attempts,
+        window_seconds=settings.booking_rate_limit_window_seconds,
+    )
+
+    effective_key = idempotency_key or payload.idempotency_key
+    if effective_key:
+        existing = await _load_booking_with_relations(db, idempotency_key=effective_key)
+        if existing is not None:
+            if existing.batch_id != payload.batch_id or existing.seat_count != payload.seat_count:
+                raise ConflictError("Idempotency key already used for a different reservation.")
+            return _map_booking_response(existing, include_lookup_token=True), False
+
+    batch_res = await db.execute(
+        select(Batch)
+        .options(selectinload(Batch.trip))
+        .where(Batch.id == payload.batch_id)
+        .with_for_update()
+    )
+    batch = batch_res.scalar_one_or_none()
+    if batch is None or not batch.is_published or not batch.trip.is_published:
+        raise NotFoundError("Departure batch was not found.")
+
+    if batch.end_date < date.today():
+        raise ConflictError("This departure batch has already ended.")
+    if batch.status not in {"OPEN", "FULL"}:
+        raise ConflictError(f"Batch is currently {batch.status} and not accepting bookings.")
+
+    # Release any expired holds on this batch inside the same locked transaction.
+    await release_expired_reservations(db, batch_id=batch.id, auto_commit=False)
+
+    # Atomic conditional UPDATE prevents lost updates even on dialects without FOR UPDATE.
+    update_res = await db.execute(
+        update(Batch)
+        .where(
+            Batch.id == batch.id,
+            Batch.booked_seats + Batch.reserved_seats + payload.seat_count <= Batch.total_seats,
+        )
+        .values(
+            reserved_seats=Batch.reserved_seats + payload.seat_count,
+            status=case(
+                (
+                    Batch.booked_seats + Batch.reserved_seats + payload.seat_count
+                    >= Batch.total_seats,
+                    "FULL",
+                ),
+                else_=Batch.status,
+            ),
+        )
+        .returning(Batch.reserved_seats)
+    )
+    if update_res.first() is None:
+        await db.refresh(batch)
+        raise ConflictError(
+            f"Only {batch.seats_left} seat(s) remaining for {batch.batch_code}."
+        )
+
+    now = datetime.now(UTC)
+    hold_until = now + timedelta(minutes=settings.reservation_hold_minutes)
+    total_amount = batch.price_inr * payload.seat_count
+
+    booking = Booking(
+        public_reference=_generate_public_reference(),
+        batch_id=batch.id,
+        idempotency_key=effective_key,
+        status=BookingStatus.RESERVED.value,
+        seat_count=payload.seat_count,
+        unit_price_inr=batch.price_inr,
+        total_amount_inr=total_amount,
+        currency="INR",
+        lead_name=payload.lead_name,
+        lead_email=payload.lead_email,
+        lead_phone=payload.lead_phone,
+        pickup_point=payload.pickup_point,
+        whatsapp_opt_in=payload.whatsapp_opt_in,
+        reserved_until=hold_until,
+        notes=payload.notes,
+    )
+
+    for traveler in payload.travelers:
+        booking.travelers.append(
+            Traveler(
+                full_name=traveler.full_name,
+                age=traveler.age,
+                gender=traveler.gender,
+                phone=traveler.phone,
+                emergency_contact_name=traveler.emergency_contact_name,
+                emergency_contact_phone=traveler.emergency_contact_phone,
+                medical_notes=traveler.medical_notes,
+            )
+        )
+
+    booking.status_history.append(
+        BookingStatusHistory(
+            from_status=None,
+            to_status=BookingStatus.RESERVED.value,
+            reason=f"Reserved {payload.seat_count} seat(s) for checkout.",
+            actor_type="customer",
+        )
+    )
+
+    db.add(booking)
+    await db.commit()
+
+    loaded = await _load_booking_with_relations(db, booking_id=booking.id)
+    assert loaded is not None
+    return _map_booking_response(loaded, include_lookup_token=True), True
+
+
+def _is_authorized_for_booking(
+    booking: Booking,
+    *,
+    email: str | None,
+    lookup_token: str | None,
+) -> bool:
+    if lookup_token and verify_booking_lookup_token(lookup_token, booking.public_reference):
+        return True
+    return bool(email and email.strip().lower() == booking.lead_email.lower())
+
+
+async def get_booking_by_reference(
+    db: AsyncSession,
+    public_reference: str,
+    *,
+    email: str | None = None,
+    lookup_token: str | None = None,
+) -> BookingReservationResponse:
+    """Lookup booking details only after verifying ownership via email or lookup token."""
+    booking = await _load_booking_with_relations(db, public_reference=public_reference)
+    if booking is None or not _is_authorized_for_booking(
+        booking, email=email, lookup_token=lookup_token
+    ):
+        raise NotFoundError("Booking was not found.")
+    return _map_booking_response(booking, include_lookup_token=False)
+
+
+async def cancel_booking_reservation(
+    db: AsyncSession,
+    public_reference: str,
+    *,
+    email: str | None = None,
+    lookup_token: str | None = None,
+    reason: str | None = None,
+) -> BookingReservationResponse:
+    """Cancel an unpaid reservation and release its held seats back to the batch."""
+    booking = await _load_booking_with_relations(
+        db, public_reference=public_reference, for_update=True
+    )
+    if booking is None or not _is_authorized_for_booking(
+        booking, email=email, lookup_token=lookup_token
+    ):
+        raise NotFoundError("Booking was not found.")
+
+    if booking.status not in _CANCELLABLE_UNPAID_STATUSES:
+        raise ConflictError(
+            f"Booking in status {booking.status} cannot be cancelled via public reservation cancel."
+        )
+
+    batch_res = await db.execute(
+        select(Batch).where(Batch.id == booking.batch_id).with_for_update()
+    )
+    batch = batch_res.scalar_one_or_none()
+    if batch is not None and booking.status in {
+        BookingStatus.RESERVED.value,
+        BookingStatus.PAYMENT_PENDING.value,
+    }:
+        await _release_batch_reserved_seats(
+            db,
+            batch_id=batch.id,
+            seat_count=booking.seat_count,
+        )
+
+    booking.cancelled_at = datetime.now(UTC)
+    transition_booking_status(
+        booking,
+        BookingStatus.CANCELLED,
+        reason=reason or "Cancelled by customer before payment.",
+        actor_type="customer",
+    )
+    await db.commit()
+
+    refreshed = await _load_booking_with_relations(db, booking_id=booking.id)
+    assert refreshed is not None
+    return _map_booking_response(refreshed, include_lookup_token=False)

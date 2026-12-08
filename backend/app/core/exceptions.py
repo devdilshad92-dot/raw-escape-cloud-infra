@@ -31,6 +31,13 @@ class NotFoundError(AppError):
         super().__init__(message=message, status_code=status.HTTP_404_NOT_FOUND, code="not_found")
 
 
+class ConflictError(AppError):
+    """Raised on seat capacity exhaustion, invalid state transitions, or key conflicts."""
+
+    def __init__(self, message: str = "Request conflicts with current resource state.") -> None:
+        super().__init__(message=message, status_code=status.HTTP_409_CONFLICT, code="conflict")
+
+
 class UnauthorizedError(AppError):
     """Raised when authentication credentials or tokens are missing, expired, or invalid."""
 

@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     login_rate_limit_max_attempts: int = Field(default=5, ge=1)
     login_rate_limit_window_seconds: int = Field(default=60, ge=1)
 
+    reservation_hold_minutes: int = Field(default=15, ge=1, le=60)
+    booking_rate_limit_max_attempts: int = Field(default=10, ge=1)
+    booking_rate_limit_window_seconds: int = Field(default=60, ge=1)
+
     @model_validator(mode="after")
     def validate_non_local_secrets(self) -> "Settings":
         """Prevent staging or production startup with weak or placeholder JWT secrets."""

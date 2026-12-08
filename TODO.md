@@ -5,10 +5,10 @@
 - [x] Finalize 7 UI screens and design system in Google Stitch
 - [x] Add `AGENTS.md` to `main` branch
 - [ ] Link `CLAUDE.md` and `GEMINI.md` to `AGENTS.md`
-- [ ] Add `.gitignore`, `.env.example`, and `README.md`
-- [ ] Configure frontend and backend environment variables
+- [x] Add `.gitignore`, `.env.example`, and `README.md`
+- [x] Configure frontend and backend environment variables
 - [ ] Define API contracts and common response/error formats
-- [ ] Create feature branches and establish Git workflow
+- [x] Create feature branches and establish Git workflow
 
 ---
 
@@ -18,57 +18,57 @@
 
 ### Foundation
 
-- [ ] Initialize FastAPI project structure
-- [ ] Configure application settings and environment validation
-- [ ] Implement `/health` and `/metrics`
-- [ ] Configure PostgreSQL and async SQLAlchemy
-- [ ] Configure Alembic migrations
-- [ ] Add centralized exception handling and structured logging
+- [x] Initialize FastAPI project structure
+- [x] Configure application settings and environment validation
+- [x] Implement `/health` and `/metrics`
+- [x] Configure PostgreSQL and async SQLAlchemy
+- [x] Configure Alembic migrations
+- [x] Add centralized exception handling and structured logging
 
 ### Database
 
-- [ ] Create `Settings` model
-- [ ] Create `Categories` and `Trips` models
-- [ ] Create `Batches` model
-- [ ] Create `Bookings` and `Travelers` models
-- [ ] Create `Payments` and `Refunds` models
+- [x] Create `Settings` model
+- [x] Create `Categories` and `Trips` models
+- [x] Create `Batches` model
+- [x] Create `Bookings` and `Travelers` models
+- [x] Create `Payments` and `Refunds` models
 - [ ] Create `SocialGallery` model
-- [ ] Create `AdminUsers` and `Roles` models
-- [ ] Add audit history for important admin and financial operations
+- [x] Create `AdminUsers` and `Roles` models
+- [x] Add audit history for important admin and financial operations
 
 ### Authentication and Authorization
 
-- [ ] Implement secure admin login
-- [ ] Implement JWT authentication
-- [ ] Implement backend-enforced role-based access control
+- [x] Implement secure admin login
+- [x] Implement JWT authentication
+- [x] Implement backend-enforced role-based access control
 - [ ] Protect admin endpoints
-- [ ] Add login rate limiting
+- [x] Add login rate limiting
 
 ### Core APIs
 
-- [ ] Implement public site settings API
-- [ ] Implement categories and destinations APIs
-- [ ] Implement trip details and itinerary APIs
-- [ ] Implement batch availability API
+- [x] Implement public site settings API
+- [x] Implement categories and destinations APIs
+- [x] Implement trip details and itinerary APIs
+- [x] Implement batch availability API
 - [ ] Implement admin CRUD APIs
 - [ ] Implement S3 presigned upload URL endpoint
 
 ### Booking and Payments
 
-- [ ] Implement atomic seat reservation using database transactions and `SELECT ... FOR UPDATE`
-- [ ] Implement reservation expiration and automatic seat release
+- [x] Implement atomic seat reservation using database transactions and `SELECT ... FOR UPDATE`
+- [x] Implement reservation expiration and automatic seat release
 - [ ] Implement Razorpay payment order creation
 - [ ] Implement webhook signature verification
 - [ ] Implement idempotent webhook processing
 - [ ] Implement booking confirmation after verified payment
 - [ ] Implement payment failure and refund handling
-- [ ] Implement booking status history
+- [x] Implement booking status history
 
 ### System
 
 - [ ] Implement restricted DevOps telemetry endpoint
 - [ ] Implement notification service interfaces
-- [ ] Add backend unit and integration tests
+- [x] Add backend unit and integration tests
 - [ ] Add booking concurrency and payment webhook tests
 
 ---
@@ -79,18 +79,18 @@
 
 ### Foundation
 
-- [ ] Setup React + Vite + TypeScript
-- [ ] Configure Tailwind CSS and Framer Motion
-- [ ] Implement Raw Escape design system
-- [ ] Configure API client and environment settings
+- [x] Setup React + Vite + TypeScript
+- [x] Configure Tailwind CSS and Framer Motion
+- [x] Implement Raw Escape design system
+- [x] Configure API client and environment settings
 - [ ] Implement loading, empty, validation, and error states
 
 ### Customer Website
 
-- [ ] Build Landing Page (`/`)
-- [ ] Dynamic hero and announcement bar
-- [ ] Category filters and upcoming batch cards
-- [ ] Instagram/social gallery & floating WhatsApp button
+- [x] Build Landing Page (`/`)
+- [x] Dynamic hero and announcement bar
+- [x] Category filters and upcoming batch cards
+- [x] Instagram/social gallery & floating WhatsApp button
 - [ ] Build Explore Destinations (`/destinations`)
 - [ ] Build Trek Details (`/destinations/:slug`)
 - [ ] Build itinerary, inclusions, exclusions, and pickup points

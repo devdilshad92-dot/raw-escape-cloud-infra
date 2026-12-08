@@ -69,7 +69,9 @@ def create_refresh_token(subject: str) -> str:
     return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
 
-def decode_token(token: str, expected_type: Literal["access", "refresh"]) -> dict[str, Any]:
+def decode_token(
+    token: str, expected_type: Literal["access", "refresh", "booking_lookup"]
+) -> dict[str, Any]:
     """Decode and validate JWT signature, expiration, and expected token type."""
     settings = get_settings()
     try:
@@ -85,4 +87,26 @@ def decode_token(token: str, expected_type: Literal["access", "refresh"]) -> dic
     if payload.get("type") != expected_type:
         raise UnauthorizedError("Invalid token type.")
     return payload
+
+
+def create_booking_lookup_token(public_reference: str) -> str:
+    """Create a scoped signed token allowing a customer to view their own booking."""
+    settings = get_settings()
+    now = datetime.now(UTC)
+    payload: dict[str, Any] = {
+        "sub": public_reference,
+        "type": "booking_lookup",
+        "iat": now,
+        "exp": now + timedelta(days=30),
+    }
+    return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+
+
+def verify_booking_lookup_token(token: str, public_reference: str) -> bool:
+    """Validate a booking lookup token against the requested public reference."""
+    try:
+        payload = decode_token(token, expected_type="booking_lookup")
+    except UnauthorizedError:
+        return False
+    return payload.get("sub") == public_reference
 
