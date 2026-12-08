@@ -1,0 +1,564 @@
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import case, or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.core.exceptions import ConflictError, NotFoundError
+from app.models import (
+    AdminUser,
+    AuditLog,
+    Batch,
+    Booking,
+    BookingStatus,
+    Category,
+    SiteSettings,
+    Trip,
+)
+from app.schemas.admin_cms import (
+    AdminBatchCreateRequest,
+    AdminBatchResponse,
+    AdminBatchUpdateRequest,
+    AdminBookingStatusUpdateRequest,
+    AdminBookingSummaryResponse,
+    AdminCategoryCreateRequest,
+    AdminCategoryResponse,
+    AdminCategoryUpdateRequest,
+    AdminSettingsResponse,
+    AdminSettingsUpdateRequest,
+    AdminTripCreateRequest,
+    AdminTripResponse,
+    AdminTripUpdateRequest,
+    AuditLogResponse,
+)
+from app.services.booking import _as_utc, transition_booking_status
+
+
+def _record_audit(
+    db: AsyncSession,
+    *,
+    admin: AdminUser,
+    action: str,
+    resource_type: str,
+    resource_id: str | None = None,
+    details: dict[str, Any] | None = None,
+) -> None:
+    db.add(
+        AuditLog(
+            actor_admin_id=admin.id,
+            action=action,
+            resource_type=resource_type,
+            resource_id=resource_id,
+            details=details or {},
+        )
+    )
+
+
+def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
+    return AdminSettingsResponse(
+        id=row.id,
+        site_title=row.site_title,
+        tagline=row.tagline,
+        logo_url=row.logo_url,
+        footer_summary=row.footer_summary,
+        whatsapp_url=row.whatsapp_url,
+        contact_email=row.contact_email,
+        contact_phone=row.contact_phone,
+        social_links=row.social_links or [],
+        announcement_message=row.announcement_message,
+        announcement_cta_label=row.announcement_cta_label,
+        announcement_cta_href=row.announcement_cta_href,
+        announcement_visible=row.announcement_visible,
+        hero_headline=row.hero_headline,
+        hero_subheadline=row.hero_subheadline,
+        hero_image_url=row.hero_image_url,
+        hero_image_alt=row.hero_image_alt,
+        hero_cta_label=row.hero_cta_label,
+        hero_cta_href=row.hero_cta_href,
+        sections_config=row.sections_config or [],
+        social_gallery=row.social_gallery,
+        updated_at=_as_utc(row.updated_at) or datetime.now(UTC),
+    )
+
+
+def _to_trip_response(trip: Trip) -> AdminTripResponse:
+    return AdminTripResponse(
+        id=trip.id,
+        slug=trip.slug,
+        title=trip.title,
+        location_summary=trip.location_summary,
+        duration_label=trip.duration_label,
+        difficulty=trip.difficulty,
+        short_description=trip.short_description,
+        description=trip.description,
+        base_price_inr=trip.base_price_inr,
+        cover_image_url=trip.cover_image_url,
+        cover_image_alt=trip.cover_image_alt,
+        category_ids=[c.id for c in trip.categories],
+        is_featured=trip.is_featured,
+        is_published=trip.is_published,
+        created_at=_as_utc(trip.created_at) or datetime.now(UTC),
+        updated_at=_as_utc(trip.updated_at) or datetime.now(UTC),
+    )
+
+
+def _to_batch_response(batch: Batch) -> AdminBatchResponse:
+    return AdminBatchResponse(
+        id=batch.id,
+        trip_id=batch.trip_id,
+        batch_code=batch.batch_code,
+        start_date=batch.start_date,
+        end_date=batch.end_date,
+        price_inr=batch.price_inr,
+        total_seats=batch.total_seats,
+        booked_seats=batch.booked_seats,
+        reserved_seats=batch.reserved_seats,
+        seats_left=batch.seats_left,
+        status=batch.status,
+        is_published=batch.is_published,
+        created_at=_as_utc(batch.created_at) or datetime.now(UTC),
+        updated_at=_as_utc(batch.updated_at) or datetime.now(UTC),
+    )
+
+
+async def get_admin_settings(db: AsyncSession) -> AdminSettingsResponse:
+    row = await db.scalar(select(SiteSettings).order_by(SiteSettings.id.asc()).limit(1))
+    if row is None:
+        raise NotFoundError("Site settings have not been initialized yet.")
+    return _to_settings_response(row)
+
+
+async def upsert_admin_settings(
+    db: AsyncSession,
+    payload: AdminSettingsUpdateRequest,
+    *,
+    admin: AdminUser,
+) -> AdminSettingsResponse:
+    row = await db.scalar(select(SiteSettings).order_by(SiteSettings.id.asc()).limit(1))
+    data = payload.model_dump(mode="json")
+    if row is None:
+        row = SiteSettings(**data)
+        db.add(row)
+        await db.flush()
+        action = "settings.created"
+    else:
+        for field, value in data.items():
+            setattr(row, field, value)
+        action = "settings.updated"
+
+    _record_audit(
+        db,
+        admin=admin,
+        action=action,
+        resource_type="site_settings",
+        resource_id=str(row.id),
+        details={"site_title": row.site_title},
+    )
+    await db.commit()
+    await db.refresh(row)
+    return _to_settings_response(row)
+
+
+async def list_admin_categories(db: AsyncSession) -> list[AdminCategoryResponse]:
+    result = await db.execute(
+        select(Category).order_by(Category.display_order.asc(), Category.label.asc())
+    )
+    return [AdminCategoryResponse.model_validate(c) for c in result.scalars().all()]
+
+
+async def create_admin_category(
+    db: AsyncSession,
+    payload: AdminCategoryCreateRequest,
+    *,
+    admin: AdminUser,
+) -> AdminCategoryResponse:
+    existing = await db.scalar(select(Category).where(Category.slug == payload.slug))
+    if existing is not None:
+        raise ConflictError(f"Category slug '{payload.slug}' already exists.")
+
+    category = Category(**payload.model_dump())
+    db.add(category)
+    await db.flush()
+    _record_audit(
+        db,
+        admin=admin,
+        action="category.created",
+        resource_type="category",
+        resource_id=str(category.id),
+        details={"slug": category.slug},
+    )
+    await db.commit()
+    await db.refresh(category)
+    return AdminCategoryResponse.model_validate(category)
+
+
+async def update_admin_category(
+    db: AsyncSession,
+    category_id: uuid.UUID,
+    payload: AdminCategoryUpdateRequest,
+    *,
+    admin: AdminUser,
+) -> AdminCategoryResponse:
+    category = await db.get(Category, category_id)
+    if category is None:
+        raise NotFoundError("Category was not found.")
+
+    changes = payload.model_dump(exclude_unset=True)
+    for field, value in changes.items():
+        setattr(category, field, value)
+
+    _record_audit(
+        db,
+        admin=admin,
+        action="category.updated",
+        resource_type="category",
+        resource_id=str(category.id),
+        details={"fields": sorted(changes.keys())},
+    )
+    await db.commit()
+    await db.refresh(category)
+    return AdminCategoryResponse.model_validate(category)
+
+
+async def delete_admin_category(
+    db: AsyncSession,
+    category_id: uuid.UUID,
+    *,
+    admin: AdminUser,
+) -> None:
+    category = await db.get(Category, category_id)
+    if category is None:
+        raise NotFoundError("Category was not found.")
+
+    slug = category.slug
+    await db.delete(category)
+    _record_audit(
+        db,
+        admin=admin,
+        action="category.deleted",
+        resource_type="category",
+        resource_id=str(category_id),
+        details={"slug": slug},
+    )
+    await db.commit()
+
+
+async def _resolve_categories(
+    db: AsyncSession,
+    category_ids: list[uuid.UUID],
+) -> list[Category]:
+    if not category_ids:
+        return []
+    result = await db.execute(select(Category).where(Category.id.in_(category_ids)))
+    found = list(result.scalars().all())
+    if len(found) != len(set(category_ids)):
+        raise NotFoundError("One or more specified categoryIds do not exist.")
+    return found
+
+
+async def list_admin_trips(db: AsyncSession) -> list[AdminTripResponse]:
+    result = await db.execute(
+        select(Trip).options(selectinload(Trip.categories)).order_by(Trip.title.asc())
+    )
+    return [_to_trip_response(t) for t in result.scalars().all()]
+
+
+async def create_admin_trip(
+    db: AsyncSession,
+    payload: AdminTripCreateRequest,
+    *,
+    admin: AdminUser,
+) -> AdminTripResponse:
+    existing = await db.scalar(select(Trip).where(Trip.slug == payload.slug))
+    if existing is not None:
+        raise ConflictError(f"Trip slug '{payload.slug}' already exists.")
+
+    categories = await _resolve_categories(db, payload.category_ids)
+    data = payload.model_dump(mode="json", exclude={"category_ids"})
+    trip = Trip(**data, categories=categories)
+    db.add(trip)
+    await db.flush()
+
+    _record_audit(
+        db,
+        admin=admin,
+        action="trip.created",
+        resource_type="trip",
+        resource_id=str(trip.id),
+        details={"slug": trip.slug},
+    )
+    await db.commit()
+
+    loaded = await db.scalar(
+        select(Trip).options(selectinload(Trip.categories)).where(Trip.id == trip.id)
+    )
+    assert loaded is not None
+    return _to_trip_response(loaded)
+
+
+async def update_admin_trip(
+    db: AsyncSession,
+    trip_id: uuid.UUID,
+    payload: AdminTripUpdateRequest,
+    *,
+    admin: AdminUser,
+) -> AdminTripResponse:
+    trip = await db.scalar(
+        select(Trip).options(selectinload(Trip.categories)).where(Trip.id == trip_id)
+    )
+    if trip is None:
+        raise NotFoundError("Trip was not found.")
+
+    changes = payload.model_dump(mode="json", exclude_unset=True)
+    if "category_ids" in changes:
+        trip.categories = await _resolve_categories(db, payload.category_ids or [])
+        changes.pop("category_ids")
+
+    for field, value in changes.items():
+        setattr(trip, field, value)
+
+    _record_audit(
+        db,
+        admin=admin,
+        action="trip.updated",
+        resource_type="trip",
+        resource_id=str(trip.id),
+        details={"slug": trip.slug},
+    )
+    await db.commit()
+
+    loaded = await db.scalar(
+        select(Trip)
+        .options(selectinload(Trip.categories))
+        .where(Trip.id == trip.id)
+        .execution_options(populate_existing=True)
+    )
+    assert loaded is not None
+    return _to_trip_response(loaded)
+
+
+async def delete_admin_trip(
+    db: AsyncSession,
+    trip_id: uuid.UUID,
+    *,
+    admin: AdminUser,
+) -> None:
+    trip = await db.get(Trip, trip_id)
+    if trip is None:
+        raise NotFoundError("Trip was not found.")
+
+    slug = trip.slug
+    await db.delete(trip)
+    _record_audit(
+        db,
+        admin=admin,
+        action="trip.deleted",
+        resource_type="trip",
+        resource_id=str(trip_id),
+        details={"slug": slug},
+    )
+    await db.commit()
+
+
+async def list_admin_batches(
+    db: AsyncSession,
+    *,
+    trip_id: uuid.UUID | None = None,
+) -> list[AdminBatchResponse]:
+    stmt = select(Batch).order_by(Batch.start_date.asc(), Batch.batch_code.asc())
+    if trip_id is not None:
+        stmt = stmt.where(Batch.trip_id == trip_id)
+    result = await db.execute(stmt)
+    return [_to_batch_response(b) for b in result.scalars().all()]
+
+
+async def create_admin_batch(
+    db: AsyncSession,
+    payload: AdminBatchCreateRequest,
+    *,
+    admin: AdminUser,
+) -> AdminBatchResponse:
+    trip = await db.get(Trip, payload.trip_id)
+    if trip is None:
+        raise NotFoundError("Associated trip was not found.")
+
+    dup = await db.scalar(
+        select(Batch).where(
+            Batch.trip_id == payload.trip_id,
+            Batch.batch_code == payload.batch_code,
+        )
+    )
+    if dup is not None:
+        raise ConflictError(
+            f"Batch code '{payload.batch_code}' already exists for trip '{trip.slug}'."
+        )
+
+    batch = Batch(**payload.model_dump())
+    db.add(batch)
+    await db.flush()
+    _record_audit(
+        db,
+        admin=admin,
+        action="batch.created",
+        resource_type="batch",
+        resource_id=str(batch.id),
+        details={"trip_id": str(batch.trip_id), "batch_code": batch.batch_code},
+    )
+    await db.commit()
+    await db.refresh(batch)
+    return _to_batch_response(batch)
+
+
+async def update_admin_batch(
+    db: AsyncSession,
+    batch_id: uuid.UUID,
+    payload: AdminBatchUpdateRequest,
+    *,
+    admin: AdminUser,
+) -> AdminBatchResponse:
+    batch_res = await db.execute(
+        select(Batch).where(Batch.id == batch_id).with_for_update()
+    )
+    batch = batch_res.scalar_one_or_none()
+    if batch is None:
+        raise NotFoundError("Batch was not found.")
+
+    changes = payload.model_dump(exclude_unset=True)
+    next_start = changes.get("start_date", batch.start_date)
+    next_end = changes.get("end_date", batch.end_date)
+    if next_end < next_start:
+        raise ConflictError("endDate must be on or after startDate.")
+
+    if "total_seats" in changes and changes["total_seats"] < batch.seats_filled:
+        raise ConflictError(
+            f"Cannot lower totalSeats below already allocated seats ({batch.seats_filled})."
+        )
+
+    for field, value in changes.items():
+        setattr(batch, field, value)
+
+    if batch.status == "OPEN" and batch.seats_left == 0:
+        batch.status = "FULL"
+    elif batch.status == "FULL" and batch.seats_left > 0:
+        batch.status = "OPEN"
+
+    _record_audit(
+        db,
+        admin=admin,
+        action="batch.updated",
+        resource_type="batch",
+        resource_id=str(batch.id),
+        details={"fields": sorted(changes.keys())},
+    )
+    await db.commit()
+    await db.refresh(batch)
+    return _to_batch_response(batch)
+
+
+async def list_admin_bookings(
+    db: AsyncSession,
+    *,
+    status_filter: str | None = None,
+    search: str | None = None,
+) -> list[AdminBookingSummaryResponse]:
+    stmt = select(Booking).order_by(Booking.created_at.desc())
+    if status_filter:
+        stmt = stmt.where(Booking.status == status_filter.strip().upper())
+    if search:
+        pattern = f"%{search.strip()}%"
+        stmt = stmt.where(
+            or_(
+                Booking.public_reference.ilike(pattern),
+                Booking.lead_name.ilike(pattern),
+                Booking.lead_email.ilike(pattern),
+            )
+        )
+    result = await db.execute(stmt)
+    return [AdminBookingSummaryResponse.model_validate(b) for b in result.scalars().all()]
+
+
+async def update_admin_booking_status(
+    db: AsyncSession,
+    booking_id: uuid.UUID,
+    payload: AdminBookingStatusUpdateRequest,
+    *,
+    admin: AdminUser,
+) -> AdminBookingSummaryResponse:
+    booking_res = await db.execute(
+        select(Booking)
+        .options(selectinload(Booking.status_history))
+        .where(Booking.id == booking_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    booking = booking_res.scalar_one_or_none()
+    if booking is None:
+        raise NotFoundError("Booking was not found.")
+
+    target = BookingStatus(payload.status)
+    previous = booking.status
+
+    if target == BookingStatus.CANCELLED and previous in {
+        BookingStatus.RESERVED.value,
+        BookingStatus.PAYMENT_PENDING.value,
+    }:
+        await db.execute(
+            update(Batch)
+            .where(Batch.id == booking.batch_id)
+            .values(
+                reserved_seats=case(
+                    (
+                        Batch.reserved_seats >= booking.seat_count,
+                        Batch.reserved_seats - booking.seat_count,
+                    ),
+                    else_=0,
+                ),
+                status=case((Batch.status == "FULL", "OPEN"), else_=Batch.status),
+            )
+        )
+        booking.cancelled_at = datetime.now(UTC)
+    elif target == BookingStatus.CANCELLED and previous == BookingStatus.CONFIRMED.value:
+        await db.execute(
+            update(Batch)
+            .where(Batch.id == booking.batch_id)
+            .values(
+                booked_seats=case(
+                    (
+                        Batch.booked_seats >= booking.seat_count,
+                        Batch.booked_seats - booking.seat_count,
+                    ),
+                    else_=0,
+                ),
+                status=case((Batch.status == "FULL", "OPEN"), else_=Batch.status),
+            )
+        )
+        booking.cancelled_at = datetime.now(UTC)
+
+    transition_booking_status(
+        booking,
+        target,
+        reason=payload.reason,
+        actor_type="admin",
+        actor_id=str(admin.id),
+    )
+    _record_audit(
+        db,
+        admin=admin,
+        action="booking.status_updated",
+        resource_type="booking",
+        resource_id=str(booking.id),
+        details={"from": previous, "to": target.value, "reason": payload.reason},
+    )
+    await db.commit()
+    await db.refresh(booking)
+    return AdminBookingSummaryResponse.model_validate(booking)
+
+
+async def list_audit_logs(db: AsyncSession, *, limit: int = 100) -> list[AuditLogResponse]:
+    result = await db.execute(
+        select(AuditLog).order_by(AuditLog.created_at.desc()).limit(limit)
+    )
+    return [AuditLogResponse.model_validate(item) for item in result.scalars().all()]
+

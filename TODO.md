@@ -41,7 +41,7 @@
 - [x] Implement secure admin login
 - [x] Implement JWT authentication
 - [x] Implement backend-enforced role-based access control
-- [ ] Protect admin endpoints
+- [x] Protect admin endpoints
 - [x] Add login rate limiting
 
 ### Core APIs
@@ -50,7 +50,7 @@
 - [x] Implement categories and destinations APIs
 - [x] Implement trip details and itinerary APIs
 - [x] Implement batch availability API
-- [ ] Implement admin CRUD APIs
+- [x] Implement admin CRUD APIs
 - [ ] Implement S3 presigned upload URL endpoint
 
 ### Booking and Payments

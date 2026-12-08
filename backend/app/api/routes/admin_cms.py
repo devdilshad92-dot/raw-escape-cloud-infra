@@ -1,0 +1,220 @@
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.deps.auth import require_roles
+from app.core.database import get_db
+from app.models import AdminRoleSlug, AdminUser
+from app.schemas.admin_cms import (
+    AdminBatchCreateRequest,
+    AdminBatchResponse,
+    AdminBatchUpdateRequest,
+    AdminBookingStatusUpdateRequest,
+    AdminBookingSummaryResponse,
+    AdminCategoryCreateRequest,
+    AdminCategoryResponse,
+    AdminCategoryUpdateRequest,
+    AdminSettingsResponse,
+    AdminSettingsUpdateRequest,
+    AdminTripCreateRequest,
+    AdminTripResponse,
+    AdminTripUpdateRequest,
+    AuditLogResponse,
+)
+from app.services.admin_cms import (
+    create_admin_batch,
+    create_admin_category,
+    create_admin_trip,
+    delete_admin_category,
+    delete_admin_trip,
+    get_admin_settings,
+    list_admin_batches,
+    list_admin_bookings,
+    list_admin_categories,
+    list_admin_trips,
+    list_audit_logs,
+    update_admin_batch,
+    update_admin_booking_status,
+    update_admin_category,
+    update_admin_trip,
+    upsert_admin_settings,
+)
+
+admin_cms_router = APIRouter(prefix="/admin", tags=["admin-cms"])
+
+_CONTENT_GUARD = require_roles(AdminRoleSlug.CONTENT_MANAGER)
+_CONTENT_OR_OPS_GUARD = require_roles(
+    AdminRoleSlug.CONTENT_MANAGER, AdminRoleSlug.OPERATIONS_MANAGER
+)
+_OPS_GUARD = require_roles(AdminRoleSlug.OPERATIONS_MANAGER)
+_OPS_OR_FINANCE_GUARD = require_roles(
+    AdminRoleSlug.OPERATIONS_MANAGER, AdminRoleSlug.FINANCE_MANAGER
+)
+_SUPER_ADMIN_GUARD = require_roles(AdminRoleSlug.SUPER_ADMIN)
+
+
+@admin_cms_router.get("/settings", response_model=AdminSettingsResponse)
+async def admin_get_settings(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
+) -> AdminSettingsResponse:
+    return await get_admin_settings(db)
+
+
+@admin_cms_router.put("/settings", response_model=AdminSettingsResponse)
+async def admin_update_settings(
+    payload: AdminSettingsUpdateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
+) -> AdminSettingsResponse:
+    return await upsert_admin_settings(db, payload, admin=admin)
+
+
+@admin_cms_router.get("/categories", response_model=list[AdminCategoryResponse])
+async def admin_list_categories(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_CONTENT_OR_OPS_GUARD)],
+) -> list[AdminCategoryResponse]:
+    return await list_admin_categories(db)
+
+
+@admin_cms_router.post(
+    "/categories",
+    response_model=AdminCategoryResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_create_category(
+    payload: AdminCategoryCreateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
+) -> AdminCategoryResponse:
+    return await create_admin_category(db, payload, admin=admin)
+
+
+@admin_cms_router.patch("/categories/{category_id}", response_model=AdminCategoryResponse)
+async def admin_patch_category(
+    category_id: uuid.UUID,
+    payload: AdminCategoryUpdateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
+) -> AdminCategoryResponse:
+    return await update_admin_category(db, category_id, payload, admin=admin)
+
+
+@admin_cms_router.delete(
+    "/categories/{category_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def admin_delete_category(
+    category_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
+) -> None:
+    await delete_admin_category(db, category_id, admin=admin)
+
+
+@admin_cms_router.get("/trips", response_model=list[AdminTripResponse])
+async def admin_list_trips(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_CONTENT_OR_OPS_GUARD)],
+) -> list[AdminTripResponse]:
+    return await list_admin_trips(db)
+
+
+@admin_cms_router.post(
+    "/trips",
+    response_model=AdminTripResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_create_trip(
+    payload: AdminTripCreateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_CONTENT_OR_OPS_GUARD)],
+) -> AdminTripResponse:
+    return await create_admin_trip(db, payload, admin=admin)
+
+
+@admin_cms_router.patch("/trips/{trip_id}", response_model=AdminTripResponse)
+async def admin_patch_trip(
+    trip_id: uuid.UUID,
+    payload: AdminTripUpdateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_CONTENT_OR_OPS_GUARD)],
+) -> AdminTripResponse:
+    return await update_admin_trip(db, trip_id, payload, admin=admin)
+
+
+@admin_cms_router.delete("/trips/{trip_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def admin_delete_trip(
+    trip_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_CONTENT_OR_OPS_GUARD)],
+) -> None:
+    await delete_admin_trip(db, trip_id, admin=admin)
+
+
+@admin_cms_router.get("/batches", response_model=list[AdminBatchResponse])
+async def admin_list_batches(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+    trip_id: Annotated[uuid.UUID | None, Query()] = None,
+) -> list[AdminBatchResponse]:
+    return await list_admin_batches(db, trip_id=trip_id)
+
+
+@admin_cms_router.post(
+    "/batches",
+    response_model=AdminBatchResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_create_batch(
+    payload: AdminBatchCreateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+) -> AdminBatchResponse:
+    return await create_admin_batch(db, payload, admin=admin)
+
+
+@admin_cms_router.patch("/batches/{batch_id}", response_model=AdminBatchResponse)
+async def admin_patch_batch(
+    batch_id: uuid.UUID,
+    payload: AdminBatchUpdateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+) -> AdminBatchResponse:
+    return await update_admin_batch(db, batch_id, payload, admin=admin)
+
+
+@admin_cms_router.get("/bookings", response_model=list[AdminBookingSummaryResponse])
+async def admin_list_bookings(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+    status_filter: Annotated[str | None, Query(alias="status", max_length=30)] = None,
+    search: Annotated[str | None, Query(max_length=120)] = None,
+) -> list[AdminBookingSummaryResponse]:
+    return await list_admin_bookings(db, status_filter=status_filter, search=search)
+
+
+@admin_cms_router.patch(
+    "/bookings/{booking_id}/status",
+    response_model=AdminBookingSummaryResponse,
+)
+async def admin_update_booking_status(
+    booking_id: uuid.UUID,
+    payload: AdminBookingStatusUpdateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+) -> AdminBookingSummaryResponse:
+    return await update_admin_booking_status(db, booking_id, payload, admin=admin)
+
+
+@admin_cms_router.get("/audit-logs", response_model=list[AuditLogResponse])
+async def admin_list_audit_logs(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_SUPER_ADMIN_GUARD)],
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+) -> list[AuditLogResponse]:
+    return await list_audit_logs(db, limit=limit)
+

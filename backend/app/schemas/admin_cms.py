@@ -1,0 +1,209 @@
+import uuid
+from datetime import date, datetime
+from typing import Any, Literal
+
+from pydantic import Field, model_validator
+
+from app.schemas.public import (
+    CamelModel,
+    GalleryImageSchema,
+    ItineraryDaySchema,
+    LandingSectionConfigSchema,
+    PickupPointSchema,
+    SocialGalleryConfigSchema,
+    SocialLinkSchema,
+)
+
+
+class AdminSettingsUpdateRequest(CamelModel):
+    """Update payload for global site settings, hero, announcement, and landing layout."""
+
+    site_title: str = Field(min_length=1, max_length=120)
+    tagline: str = Field(default="", max_length=200)
+    logo_url: str | None = Field(default=None, max_length=500)
+    footer_summary: str = Field(default="", max_length=1000)
+    whatsapp_url: str | None = Field(default=None, max_length=500)
+    contact_email: str | None = Field(default=None, max_length=255)
+    contact_phone: str | None = Field(default=None, max_length=40)
+    social_links: list[SocialLinkSchema] = Field(default_factory=list)
+
+    announcement_message: str | None = Field(default=None, max_length=300)
+    announcement_cta_label: str | None = Field(default=None, max_length=80)
+    announcement_cta_href: str | None = Field(default=None, max_length=300)
+    announcement_visible: bool = False
+
+    hero_headline: str | None = Field(default=None, max_length=240)
+    hero_subheadline: str | None = Field(default=None, max_length=1000)
+    hero_image_url: str | None = Field(default=None, max_length=500)
+    hero_image_alt: str | None = Field(default=None, max_length=300)
+    hero_cta_label: str | None = Field(default=None, max_length=80)
+    hero_cta_href: str | None = Field(default=None, max_length=300)
+
+    sections_config: list[LandingSectionConfigSchema] = Field(default_factory=list)
+    social_gallery: SocialGalleryConfigSchema | None = None
+
+
+class AdminSettingsResponse(AdminSettingsUpdateRequest):
+    id: int
+    updated_at: datetime
+
+
+class AdminCategoryCreateRequest(CamelModel):
+    slug: str = Field(min_length=2, max_length=80, pattern=r"^[a-z0-9-]+$")
+    label: str = Field(min_length=2, max_length=120)
+    description: str | None = Field(default=None, max_length=500)
+    display_order: int = Field(default=0, ge=0)
+    is_active: bool = True
+
+
+class AdminCategoryUpdateRequest(CamelModel):
+    label: str | None = Field(default=None, min_length=2, max_length=120)
+    description: str | None = Field(default=None, max_length=500)
+    display_order: int | None = Field(default=None, ge=0)
+    is_active: bool | None = None
+
+
+class AdminCategoryResponse(CamelModel):
+    id: uuid.UUID
+    slug: str
+    label: str
+    description: str | None = None
+    display_order: int
+    is_active: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class AdminTripCreateRequest(CamelModel):
+    slug: str = Field(min_length=2, max_length=120, pattern=r"^[a-z0-9-]+$")
+    title: str = Field(min_length=2, max_length=200)
+    location_summary: str = Field(min_length=2, max_length=200)
+    duration_label: str = Field(min_length=1, max_length=60)
+    difficulty: str = Field(default="Moderate", min_length=2, max_length=40)
+    short_description: str | None = Field(default=None, max_length=1000)
+    description: str | None = None
+    base_price_inr: int = Field(ge=0)
+    cover_image_url: str = Field(min_length=1, max_length=500)
+    cover_image_alt: str = Field(min_length=1, max_length=300)
+    gallery_images: list[GalleryImageSchema] = Field(default_factory=list)
+    itinerary: list[ItineraryDaySchema] = Field(default_factory=list)
+    inclusions: list[str] = Field(default_factory=list)
+    exclusions: list[str] = Field(default_factory=list)
+    pickup_points: list[PickupPointSchema] = Field(default_factory=list)
+    category_ids: list[uuid.UUID] = Field(default_factory=list)
+    is_featured: bool = False
+    is_published: bool = True
+
+
+class AdminTripUpdateRequest(CamelModel):
+    title: str | None = Field(default=None, min_length=2, max_length=200)
+    location_summary: str | None = Field(default=None, min_length=2, max_length=200)
+    duration_label: str | None = Field(default=None, min_length=1, max_length=60)
+    difficulty: str | None = Field(default=None, min_length=2, max_length=40)
+    short_description: str | None = Field(default=None, max_length=1000)
+    description: str | None = None
+    base_price_inr: int | None = Field(default=None, ge=0)
+    cover_image_url: str | None = Field(default=None, min_length=1, max_length=500)
+    cover_image_alt: str | None = Field(default=None, min_length=1, max_length=300)
+    gallery_images: list[GalleryImageSchema] | None = None
+    itinerary: list[ItineraryDaySchema] | None = None
+    inclusions: list[str] | None = None
+    exclusions: list[str] | None = None
+    pickup_points: list[PickupPointSchema] | None = None
+    category_ids: list[uuid.UUID] | None = None
+    is_featured: bool | None = None
+    is_published: bool | None = None
+
+
+class AdminTripResponse(CamelModel):
+    id: uuid.UUID
+    slug: str
+    title: str
+    location_summary: str
+    duration_label: str
+    difficulty: str
+    short_description: str | None = None
+    description: str | None = None
+    base_price_inr: int
+    cover_image_url: str
+    cover_image_alt: str
+    category_ids: list[uuid.UUID]
+    is_featured: bool
+    is_published: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class AdminBatchCreateRequest(CamelModel):
+    trip_id: uuid.UUID
+    batch_code: str = Field(min_length=2, max_length=60)
+    start_date: date
+    end_date: date
+    price_inr: int = Field(ge=0)
+    total_seats: int = Field(gt=0, le=500)
+    status: Literal["OPEN", "FULL", "CLOSED", "CANCELLED"] = "OPEN"
+    is_published: bool = True
+
+    @model_validator(mode="after")
+    def validate_dates(self) -> "AdminBatchCreateRequest":
+        if self.end_date < self.start_date:
+            raise ValueError("endDate must be on or after startDate.")
+        return self
+
+
+class AdminBatchUpdateRequest(CamelModel):
+    start_date: date | None = None
+    end_date: date | None = None
+    price_inr: int | None = Field(default=None, ge=0)
+    total_seats: int | None = Field(default=None, gt=0, le=500)
+    status: Literal["OPEN", "FULL", "CLOSED", "CANCELLED"] | None = None
+    is_published: bool | None = None
+
+
+class AdminBatchResponse(CamelModel):
+    id: uuid.UUID
+    trip_id: uuid.UUID
+    batch_code: str
+    start_date: date
+    end_date: date
+    price_inr: int
+    total_seats: int
+    booked_seats: int
+    reserved_seats: int
+    seats_left: int
+    status: str
+    is_published: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class AdminBookingSummaryResponse(CamelModel):
+    id: uuid.UUID
+    public_reference: str
+    batch_id: uuid.UUID
+    status: str
+    seat_count: int
+    total_amount_inr: int
+    lead_name: str
+    lead_email: str
+    lead_phone: str
+    pickup_point: str | None = None
+    reserved_until: datetime | None = None
+    confirmed_at: datetime | None = None
+    created_at: datetime
+
+
+class AdminBookingStatusUpdateRequest(CamelModel):
+    status: Literal["CONFIRMED", "CANCELLED"]
+    reason: str = Field(min_length=3, max_length=255)
+
+
+class AuditLogResponse(CamelModel):
+    id: uuid.UUID
+    actor_admin_id: uuid.UUID | None = None
+    action: str
+    resource_type: str
+    resource_id: str | None = None
+    details: dict[str, Any]
+    created_at: datetime
+
