@@ -47,4 +47,6 @@ class SiteSettings(TimestampMixin, Base):
         default=lambda: [dict(item) for item in DEFAULT_SECTIONS_CONFIG],
     )
     social_gallery: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Short trust/USP labels shown on landing and trek detail pages, in display order.
+    trust_badges: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
 
