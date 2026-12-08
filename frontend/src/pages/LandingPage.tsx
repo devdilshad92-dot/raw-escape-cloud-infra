@@ -5,6 +5,8 @@ import { Footer } from '../components/landing/Footer';
 import { HeroSection } from '../components/landing/HeroSection';
 import { Navbar } from '../components/landing/Navbar';
 import { QuickReserveModal } from '../components/landing/QuickReserveModal';
+import { BeginnerGuideSection } from '../components/landing/BeginnerGuideSection';
+import { FaqAccordion } from '../components/landing/FaqAccordion';
 import { ReviewsSection } from '../components/landing/ReviewsSection';
 import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
 import { SocialGallerySection } from '../components/landing/SocialGallerySection';
@@ -33,6 +35,8 @@ const DEFAULT_SECTIONS: LandingSectionConfig[] = [
   { key: 'upcoming_batches', visible: true, order: 2 },
   { key: 'social_gallery', visible: true, order: 3 },
   { key: 'reviews', visible: true, order: 4 },
+  { key: 'beginner_guide', visible: true, order: 5 },
+  { key: 'faqs', visible: true, order: 6 },
 ];
 
 /**
@@ -101,6 +105,10 @@ export function LandingPage({
         );
       case 'reviews':
         return <ReviewsSection key={key} reviews={data?.reviews} />;
+      case 'beginner_guide':
+        return <BeginnerGuideSection key={key} guide={data?.beginnerGuide} />;
+      case 'faqs':
+        return <FaqAccordion key={key} faqs={data?.faqs} idPrefix="landing-faq" />;
     }
   };
 
