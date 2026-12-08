@@ -102,8 +102,45 @@ class ReviewSchema(CamelModel):
     is_verified: bool
 
 
+class FaqSchema(CamelModel):
+    id: str
+    question: str
+    answer: str
+    category: str
+
+
+MAX_BEGINNER_GUIDE_STEPS = 3
+
+
+class BeginnerGuideStepSchema(CamelModel):
+    title: str = Field(min_length=1, max_length=80)
+    description: str = Field(min_length=1, max_length=300)
+
+    @field_validator("title", "description", mode="before")
+    @classmethod
+    def strip_text(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class BeginnerGuideSchema(CamelModel):
+    """Configurable "New to trekking?" guide shown on the landing page."""
+
+    heading: str = Field(min_length=1, max_length=160)
+    subtitle: str = Field(default="", max_length=300)
+    steps: list[BeginnerGuideStepSchema] = Field(
+        min_length=1, max_length=MAX_BEGINNER_GUIDE_STEPS
+    )
+
+    @field_validator("heading", "subtitle", mode="before")
+    @classmethod
+    def strip_text(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
 class LandingSectionConfigSchema(CamelModel):
-    key: Literal["hero", "upcoming_batches", "social_gallery", "reviews"]
+    key: Literal[
+        "hero", "upcoming_batches", "social_gallery", "reviews", "beginner_guide", "faqs"
+    ]
     visible: bool
     order: int
 
@@ -116,6 +153,8 @@ class LandingPageResponse(CamelModel):
     upcoming_batches: list[TripBatchCardSchema]
     social_gallery: SocialGalleryConfigSchema | None = None
     reviews: list[ReviewSchema] = []
+    beginner_guide: BeginnerGuideSchema | None = None
+    faqs: list[FaqSchema] = []
     sections: list[LandingSectionConfigSchema]
 
 

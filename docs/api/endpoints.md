@@ -28,6 +28,7 @@ endpoint.
 | GET | `/api/public/batches` | `trip` (slug), `category` (slug) | 200 | `TripBatchCardSchema[]` |
 | GET | `/api/public/social-gallery` | — | 200 | `SocialMomentSchema[]` |
 | GET | `/api/public/reviews` | — | 200 | `ReviewSchema[]` |
+| GET | `/api/public/faqs` | `category` (case-insensitive) | 200 | `FaqSchema[]` |
 
 Only active, published content is returned. `/landing` embeds the social gallery as
 `socialGallery`: section copy from site settings plus the active photos from
@@ -37,8 +38,11 @@ Only active, published content is returned. `/landing` embeds the social gallery
 newest first. Each public review has these fields only: `id`, `authorName`, `tripTitle`,
 `rating`, `comment` and `isVerified`.
 
+`/landing` also includes `faqs` (active FAQs ordered by `sortOrder`, each with `id`,
+`question`, `answer` and `category`) and `beginnerGuide` (`null` until configured).
+
 `sections` always lists every known section (`hero`, `upcoming_batches`,
-`social_gallery`, `reviews`). If a saved layout predates a section, that section is
+`social_gallery`, `reviews`, `beginner_guide`, `faqs`). If a saved layout predates a section, that section is
 appended as visible after the stored ones.
 
 ## Public bookings
@@ -212,6 +216,10 @@ booking not payable/refundable, `502 payment_gateway_error`,
 | POST | `/api/admin/reviews` | `content_manager` | 201 | `AdminReviewResponse` |
 | PATCH | `/api/admin/reviews/{reviewId}` | `content_manager` | 200 | `AdminReviewResponse` |
 | DELETE | `/api/admin/reviews/{reviewId}` | `content_manager` | 204 | — |
+| GET | `/api/admin/faqs` | `content_manager` | 200 | `AdminFaqResponse[]` |
+| POST | `/api/admin/faqs` | `content_manager` | 201 | `AdminFaqResponse` |
+| PATCH | `/api/admin/faqs/{faqId}` | `content_manager` | 200 | `AdminFaqResponse` |
+| DELETE | `/api/admin/faqs/{faqId}` | `content_manager` | 204 | — |
 | GET | `/api/admin/categories` | `content_manager`, `operations_manager` | 200 | `AdminCategoryResponse[]` |
 | POST | `/api/admin/categories` | `content_manager` | 201 | `AdminCategoryResponse` |
 | PATCH | `/api/admin/categories/{categoryId}` | `content_manager` | 200 | `AdminCategoryResponse` |
@@ -273,6 +281,17 @@ credentials, and whitespace are always rejected.
 - Blanks and case-insensitive duplicates return `422 validation_error`.
 - Like every settings field, omitting `trustBadges` from the `PUT` clears the list.
 - Public clients read the list as `trustBadges` from `/api/public/settings` and from `siteSettings` in `/api/public/landing`.
+
+### FAQs and the beginner guide
+
+FAQs are created with `{ "question" (3–300), "answer" (1–3000), "category"? (1–60, default
+"General"), "sortOrder"?, "isActive"? }`. Text is trimmed, `PATCH` rejects explicit
+`null`, and every change is audited (`faq.created`, `faq.updated`, `faq.deleted`).
+
+`beginnerGuide` in `PUT /api/admin/settings` configures the landing page's "New to
+trekking?" guide: `{ "heading" (1–160), "subtitle"? (≤300), "steps": [{ "title" (1–80),
+"description" (1–300) }] }` with 1–3 steps. Send `null` (or omit it) to hide the guide. Its
+position and visibility come from the `beginner_guide` entry in `sectionsConfig`.
 
 ### Promo codes and group discounts
 
