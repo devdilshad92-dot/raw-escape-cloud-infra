@@ -166,6 +166,8 @@ def test_with_default_sections_appends_missing_and_drops_unknown_keys() -> None:
         "hero",
         "social_gallery",
         "reviews",
+        "beginner_guide",
+        "faqs",
     ]
-    assert [item["order"] for item in merged[2:]] == [3, 4]
-    assert with_default_sections(None)[-1] == {"key": "reviews", "visible": True, "order": 4}
+    assert [item["order"] for item in merged[2:]] == [3, 4, 5, 6]
+    assert with_default_sections(None)[-1] == {"key": "faqs", "visible": True, "order": 6}

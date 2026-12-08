@@ -103,7 +103,9 @@ class ReviewSchema(CamelModel):
 
 
 class LandingSectionConfigSchema(CamelModel):
-    key: Literal["hero", "upcoming_batches", "social_gallery", "reviews"]
+    key: Literal[
+        "hero", "upcoming_batches", "social_gallery", "reviews", "beginner_guide", "faqs"
+    ]
     visible: bool
     order: int
 

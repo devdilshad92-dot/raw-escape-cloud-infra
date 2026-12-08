@@ -10,6 +10,8 @@ DEFAULT_SECTIONS_CONFIG: list[dict[str, Any]] = [
     {"key": "upcoming_batches", "visible": True, "order": 2},
     {"key": "social_gallery", "visible": True, "order": 3},
     {"key": "reviews", "visible": True, "order": 4},
+    {"key": "beginner_guide", "visible": True, "order": 5},
+    {"key": "faqs", "visible": True, "order": 6},
 ]
 
 
@@ -66,4 +68,6 @@ class SiteSettings(TimestampMixin, Base):
     social_gallery: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     # Short trust/USP labels shown on landing and trek detail pages, in display order.
     trust_badges: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    # "New to trekking?" guide: {"heading", "subtitle", "steps": [{"title", "description"}]}.
+    beginner_guide: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
