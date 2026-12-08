@@ -15,6 +15,7 @@ from app.models import (
     BookingStatus,
     Category,
     SiteSettings,
+    SocialGalleryItem,
     Trip,
 )
 from app.schemas.admin_cms import (
@@ -28,6 +29,9 @@ from app.schemas.admin_cms import (
     AdminCategoryUpdateRequest,
     AdminSettingsResponse,
     AdminSettingsUpdateRequest,
+    AdminSocialGalleryItemCreateRequest,
+    AdminSocialGalleryItemResponse,
+    AdminSocialGalleryItemUpdateRequest,
     AdminTripCreateRequest,
     AdminTripResponse,
     AdminTripUpdateRequest,
@@ -78,7 +82,11 @@ def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
         hero_cta_label=row.hero_cta_label,
         hero_cta_href=row.hero_cta_href,
         sections_config=row.sections_config or [],
-        social_gallery=row.social_gallery,
+        social_gallery=(
+            {k: v for k, v in row.social_gallery.items() if k != "moments"}
+            if row.social_gallery
+            else None
+        ),
         updated_at=_as_utc(row.updated_at) or datetime.now(UTC),
     )
 
@@ -159,6 +167,90 @@ async def upsert_admin_settings(
     await db.commit()
     await db.refresh(row)
     return _to_settings_response(row)
+
+
+async def list_admin_social_gallery_items(
+    db: AsyncSession,
+) -> list[AdminSocialGalleryItemResponse]:
+    result = await db.execute(
+        select(SocialGalleryItem).order_by(
+            SocialGalleryItem.display_order.asc(), SocialGalleryItem.created_at.asc()
+        )
+    )
+    return [AdminSocialGalleryItemResponse.model_validate(i) for i in result.scalars().all()]
+
+
+async def create_admin_social_gallery_item(
+    db: AsyncSession,
+    payload: AdminSocialGalleryItemCreateRequest,
+    *,
+    admin: AdminUser,
+) -> AdminSocialGalleryItemResponse:
+    item = SocialGalleryItem(**payload.model_dump())
+    db.add(item)
+    await db.flush()
+    _record_audit(
+        db,
+        admin=admin,
+        action="social_gallery_item.created",
+        resource_type="social_gallery_item",
+        resource_id=str(item.id),
+        details={"caption": item.caption},
+    )
+    await db.commit()
+    await db.refresh(item)
+    return AdminSocialGalleryItemResponse.model_validate(item)
+
+
+async def update_admin_social_gallery_item(
+    db: AsyncSession,
+    item_id: uuid.UUID,
+    payload: AdminSocialGalleryItemUpdateRequest,
+    *,
+    admin: AdminUser,
+) -> AdminSocialGalleryItemResponse:
+    item = await db.get(SocialGalleryItem, item_id)
+    if item is None:
+        raise NotFoundError("Social gallery item was not found.")
+
+    changes = payload.model_dump(exclude_unset=True)
+    for field, value in changes.items():
+        setattr(item, field, value)
+
+    _record_audit(
+        db,
+        admin=admin,
+        action="social_gallery_item.updated",
+        resource_type="social_gallery_item",
+        resource_id=str(item.id),
+        details={"fields": sorted(changes.keys())},
+    )
+    await db.commit()
+    await db.refresh(item)
+    return AdminSocialGalleryItemResponse.model_validate(item)
+
+
+async def delete_admin_social_gallery_item(
+    db: AsyncSession,
+    item_id: uuid.UUID,
+    *,
+    admin: AdminUser,
+) -> None:
+    item = await db.get(SocialGalleryItem, item_id)
+    if item is None:
+        raise NotFoundError("Social gallery item was not found.")
+
+    caption = item.caption
+    await db.delete(item)
+    _record_audit(
+        db,
+        admin=admin,
+        action="social_gallery_item.deleted",
+        resource_type="social_gallery_item",
+        resource_id=str(item_id),
+        details={"caption": caption},
+    )
+    await db.commit()
 
 
 async def list_admin_categories(db: AsyncSession) -> list[AdminCategoryResponse]:

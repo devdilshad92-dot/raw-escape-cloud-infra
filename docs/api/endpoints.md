@@ -87,6 +87,10 @@ booking not payable/refundable, `502 payment_gateway_error`,
 | --- | --- | --- | --- | --- |
 | GET | `/api/admin/settings` | `content_manager` | 200 | `AdminSettingsResponse` |
 | PUT | `/api/admin/settings` | `content_manager` | 200 | `AdminSettingsResponse` |
+| GET | `/api/admin/social-gallery` | `content_manager` | 200 | `AdminSocialGalleryItemResponse[]` |
+| POST | `/api/admin/social-gallery` | `content_manager` | 201 | `AdminSocialGalleryItemResponse` |
+| PATCH | `/api/admin/social-gallery/{itemId}` | `content_manager` | 200 | `AdminSocialGalleryItemResponse` |
+| DELETE | `/api/admin/social-gallery/{itemId}` | `content_manager` | 204 | — |
 | GET | `/api/admin/categories` | `content_manager`, `operations_manager` | 200 | `AdminCategoryResponse[]` |
 | POST | `/api/admin/categories` | `content_manager` | 201 | `AdminCategoryResponse` |
 | PATCH | `/api/admin/categories/{categoryId}` | `content_manager` | 200 | `AdminCategoryResponse` |
@@ -101,6 +105,12 @@ booking not payable/refundable, `502 payment_gateway_error`,
 | GET | `/api/admin/bookings?status=&search=` | `operations_manager`, `finance_manager` | 200 | `AdminBookingSummaryResponse[]` |
 | PATCH | `/api/admin/bookings/{bookingId}/status` | `operations_manager` | 200 | `AdminBookingSummaryResponse` |
 | GET | `/api/admin/audit-logs?limit=` | `super_admin` only | 200 | `AuditLogResponse[]` |
+
+Social gallery photos are created with `{ "imageUrl", "imageAlt", "caption"?, "postUrl",
+"displayOrder"?, "isActive"? }`. `imageUrl` and `postUrl` must be `https://` URLs; upload
+images first through `/api/admin/upload-url` with category `social_moment`. The gallery
+heading, subtitle, and CTA are part of site settings (`socialGallery` in
+`PUT /api/admin/settings`); any `moments` sent there are ignored.
 
 Status changes are validated against the booking state machine in
 `app/services/booking.py`; an invalid transition returns `409 conflict`. Admin writes are

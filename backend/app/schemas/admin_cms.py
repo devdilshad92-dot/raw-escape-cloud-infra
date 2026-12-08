@@ -10,9 +10,19 @@ from app.schemas.public import (
     ItineraryDaySchema,
     LandingSectionConfigSchema,
     PickupPointSchema,
-    SocialGalleryConfigSchema,
     SocialLinkSchema,
 )
+
+_HTTPS_URL_PATTERN = r"^https://\S+$"
+
+
+class SocialGalleryHeaderSchema(CamelModel):
+    """Section copy for the landing page social gallery; photos are managed separately."""
+
+    heading: str = Field(min_length=1, max_length=160)
+    subtitle: str = Field(default="", max_length=300)
+    cta_label: str = Field(default="", max_length=80)
+    cta_url: str = Field(default="", max_length=500)
 
 
 class AdminSettingsUpdateRequest(CamelModel):
@@ -40,11 +50,52 @@ class AdminSettingsUpdateRequest(CamelModel):
     hero_cta_href: str | None = Field(default=None, max_length=300)
 
     sections_config: list[LandingSectionConfigSchema] = Field(default_factory=list)
-    social_gallery: SocialGalleryConfigSchema | None = None
+    social_gallery: SocialGalleryHeaderSchema | None = None
 
 
 class AdminSettingsResponse(AdminSettingsUpdateRequest):
     id: int
+    updated_at: datetime
+
+
+class AdminSocialGalleryItemCreateRequest(CamelModel):
+    image_url: str = Field(min_length=9, max_length=500, pattern=_HTTPS_URL_PATTERN)
+    image_alt: str = Field(min_length=1, max_length=300)
+    caption: str = Field(default="", max_length=300)
+    post_url: str = Field(min_length=9, max_length=500, pattern=_HTTPS_URL_PATTERN)
+    display_order: int = Field(default=0, ge=0)
+    is_active: bool = True
+
+
+class AdminSocialGalleryItemUpdateRequest(CamelModel):
+    image_url: str | None = Field(
+        default=None, min_length=9, max_length=500, pattern=_HTTPS_URL_PATTERN
+    )
+    image_alt: str | None = Field(default=None, min_length=1, max_length=300)
+    caption: str | None = Field(default=None, max_length=300)
+    post_url: str | None = Field(
+        default=None, min_length=9, max_length=500, pattern=_HTTPS_URL_PATTERN
+    )
+    display_order: int | None = Field(default=None, ge=0)
+    is_active: bool | None = None
+
+    @model_validator(mode="after")
+    def reject_explicit_nulls(self) -> "AdminSocialGalleryItemUpdateRequest":
+        for field in self.model_fields_set:
+            if getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null.")
+        return self
+
+
+class AdminSocialGalleryItemResponse(CamelModel):
+    id: uuid.UUID
+    image_url: str
+    image_alt: str
+    caption: str
+    post_url: str
+    display_order: int
+    is_active: bool
+    created_at: datetime
     updated_at: datetime
 
 
