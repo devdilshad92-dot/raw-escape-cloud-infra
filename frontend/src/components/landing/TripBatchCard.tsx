@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import type { TripBatchCardData } from '../../types/landing';
 import { SURFACE_ENTER_TRANSITION } from '../../styles/motion';
 
@@ -41,12 +42,12 @@ export function TripBatchCard({ batch, onReserve }: TripBatchCardProps) {
           <header className="flex items-start justify-between gap-gutter-sm">
             <div className="flex flex-col gap-gutter-xs">
               <h3 className="font-headline text-title-lg text-on-surface">
-                <a
-                  href={`/destinations/${batch.tripSlug}`}
+                <Link
+                  to={`/destinations/${batch.tripSlug}`}
                   className="hover:text-secondary transition-colors duration-state-change ease-state-change"
                 >
                   {batch.title}
-                </a>
+                </Link>
               </h3>
               <p className="font-body text-body-md text-on-surface-variant">
                 {batch.locationSummary} • {batch.durationLabel}

@@ -91,10 +91,10 @@
 - [x] Dynamic hero and announcement bar
 - [x] Category filters and upcoming batch cards
 - [x] Instagram/social gallery & floating WhatsApp button
-- [ ] Build Explore Destinations (`/destinations`)
-- [ ] Build Trek Details (`/destinations/:slug`)
-- [ ] Build itinerary, inclusions, exclusions, and pickup points
-- [ ] Build batch availability and seat selection
+- [x] Build Explore Destinations (`/destinations`)
+- [x] Build Trek Details (`/destinations/:slug`)
+- [x] Build itinerary, inclusions, exclusions, and pickup points
+- [x] Build batch availability and seat selection
 - [ ] Build Reservation and Checkout (`/book/:batchId`)
 - [ ] Integrate Razorpay checkout
 - [ ] Build Booking Confirmation (`/booking/:bookingId`)
@@ -117,7 +117,7 @@
 
 ### Integration (Early Milestone Checkpoint)
 
-- [ ] **Milestone 1:** Connect Homepage & Destinations to real APIs (End-to-End Trek Discovery Flow)
+- [x] **Milestone 1:** Connect Homepage & Destinations to real APIs (End-to-End Trek Discovery Flow)
 - [ ] Test complete customer booking and payment journey
 - [ ] Test admin CRUD workflows
 - [ ] Test authorization and error handling

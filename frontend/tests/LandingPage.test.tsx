@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MotionConfig } from 'framer-motion';
+import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import { LandingPage } from '../src/pages/LandingPage';
 import type { LandingPageData, PublicServiceStatus } from '../src/types/landing';
@@ -97,15 +98,17 @@ const OPERATIONAL_STATUS: PublicServiceStatus = {
 function renderPage(overrides: Partial<Parameters<typeof LandingPage>[0]> = {}) {
   return render(
     <MotionConfig reducedMotion="user">
-      <LandingPage
-        data={FIXTURE_DATA}
-        isLoading={false}
-        error={null}
-        serviceStatus={OPERATIONAL_STATUS}
-        onRetry={vi.fn()}
-        onRefreshStatus={vi.fn()}
-        {...overrides}
-      />
+      <MemoryRouter>
+        <LandingPage
+          data={FIXTURE_DATA}
+          isLoading={false}
+          error={null}
+          serviceStatus={OPERATIONAL_STATUS}
+          onRetry={vi.fn()}
+          onRefreshStatus={vi.fn()}
+          {...overrides}
+        />
+      </MemoryRouter>
     </MotionConfig>,
   );
 }
@@ -199,49 +202,32 @@ describe('LandingPage', () => {
   });
 
   it('shows loading, empty, and error retry states clearly', () => {
-    const { rerender } = render(
+    const wrap = (overrides: Partial<Parameters<typeof LandingPage>[0]>) => (
       <MotionConfig reducedMotion="user">
-        <LandingPage
-          data={null}
-          isLoading={true}
-          error={null}
-          serviceStatus={OPERATIONAL_STATUS}
-          onRetry={vi.fn()}
-          onRefreshStatus={vi.fn()}
-        />
-      </MotionConfig>,
+        <MemoryRouter>
+          <LandingPage
+            data={null}
+            isLoading={false}
+            error={null}
+            serviceStatus={OPERATIONAL_STATUS}
+            onRetry={vi.fn()}
+            onRefreshStatus={vi.fn()}
+            {...overrides}
+          />
+        </MemoryRouter>
+      </MotionConfig>
     );
+
+    const { rerender } = render(wrap({ isLoading: true }));
     expect(screen.getByLabelText('Loading upcoming batches')).toBeInTheDocument();
 
     const onRetry = vi.fn();
-    rerender(
-      <MotionConfig reducedMotion="user">
-        <LandingPage
-          data={null}
-          isLoading={false}
-          error="Network timeout"
-          serviceStatus={OPERATIONAL_STATUS}
-          onRetry={onRetry}
-          onRefreshStatus={vi.fn()}
-        />
-      </MotionConfig>,
-    );
+    rerender(wrap({ error: 'Network timeout', onRetry }));
     expect(screen.getByRole('alert')).toHaveTextContent('Network timeout');
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
 
-    rerender(
-      <MotionConfig reducedMotion="user">
-        <LandingPage
-          data={{ ...FIXTURE_DATA, upcomingBatches: [] }}
-          isLoading={false}
-          error={null}
-          serviceStatus={OPERATIONAL_STATUS}
-          onRetry={vi.fn()}
-          onRefreshStatus={vi.fn()}
-        />
-      </MotionConfig>,
-    );
+    rerender(wrap({ data: { ...FIXTURE_DATA, upcomingBatches: [] } }));
     expect(screen.getByText('No batches match this filter right now.')).toBeInTheDocument();
   });
 });

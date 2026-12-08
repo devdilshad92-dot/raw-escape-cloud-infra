@@ -1,23 +1,48 @@
 import { MotionConfig } from 'framer-motion';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { useLandingData } from './hooks/useLandingData';
+import { DestinationsPage } from './pages/DestinationsPage';
 import { LandingPage } from './pages/LandingPage';
+import { TrekDetailPage } from './pages/TrekDetailPage';
 
-/**
- * Root application shell with reduced-motion-respecting Framer Motion provider.
- */
-export function App() {
+function LandingPageRoute() {
   const { data, isLoading, error, serviceStatus, reload, refreshStatus } = useLandingData();
 
   return (
+    <LandingPage
+      data={data}
+      isLoading={isLoading}
+      error={error}
+      serviceStatus={serviceStatus}
+      onRetry={reload}
+      onRefreshStatus={refreshStatus}
+    />
+  );
+}
+
+/**
+ * Route definitions shared across browser rendering and memory-routed tests.
+ */
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<LandingPageRoute />} />
+      <Route path="/destinations" element={<DestinationsPage />} />
+      <Route path="/destinations/:slug" element={<TrekDetailPage />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+/**
+ * Root application shell with reduced-motion-respecting Framer Motion provider and router.
+ */
+export function App() {
+  return (
     <MotionConfig reducedMotion="user">
-      <LandingPage
-        data={data}
-        isLoading={isLoading}
-        error={error}
-        serviceStatus={serviceStatus}
-        onRetry={reload}
-        onRefreshStatus={refreshStatus}
-      />
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
     </MotionConfig>
   );
 }

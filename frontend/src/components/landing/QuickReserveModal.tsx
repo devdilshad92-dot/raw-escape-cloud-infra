@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import type { TripBatchCardData } from '../../types/landing';
 import { CloseIcon } from '../common/Icons';
@@ -69,12 +70,12 @@ export function QuickReserveModal({ batch, onClose }: QuickReserveModalProps) {
               Continue to seat reservation and trekker details to lock your spot for this batch.
             </p>
 
-            <a
-              href={`/book/${batch.id}`}
+            <Link
+              to={`/book/${batch.id}`}
               className="w-full inline-flex items-center justify-center min-h-[48px] px-gutter-xl bg-primary text-on-primary rounded-md font-label text-label-lg hover:bg-secondary transition-colors duration-state-change ease-state-change"
             >
               Continue to Trekker Info
-            </a>
+            </Link>
           </motion.div>
         </div>
       ) : null}

@@ -1,0 +1,191 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MotionConfig } from 'framer-motion';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { vi } from 'vitest';
+import { TrekDetailPage } from '../src/pages/TrekDetailPage';
+import type { SiteSettings, TripDetail } from '../src/types/landing';
+
+const MOCK_SETTINGS: SiteSettings = {
+  siteTitle: 'Raw Escape',
+  tagline: 'Tours & Expeditions',
+  footerSummary: 'Raw Escape Tours & Expeditions • Bengaluru',
+  whatsappUrl: 'https://wa.me/910000000000',
+  socialLinks: [],
+};
+
+const MOCK_TRIP_DETAIL: TripDetail = {
+  id: 'trip-1',
+  slug: 'netravathi-peak',
+  title: 'Netravathi Peak Trek',
+  locationSummary: 'Chikmagalur, Karnataka',
+  durationLabel: '2D/1N',
+  difficulty: 'Moderate',
+  shortDescription: 'Mist-laden shola forest climb.',
+  description: 'A guided Western Ghats ascent through shola forests and misty grasslands.',
+  basePriceInr: 2599,
+  priceFormatted: '₹2,599',
+  coverImageUrl: 'https://example.com/netravathi-1.jpg',
+  coverImageAlt: 'Netravathi mist ridge',
+  isFeatured: true,
+  categories: [{ id: 'cat-1', slug: 'weekend', label: 'Weekend Treks' }],
+  upcomingBatchesCount: 2,
+  nextBatchDate: '2026-12-19',
+  galleryImages: [
+    {
+      url: 'https://example.com/netravathi-1.jpg',
+      alt: 'Morning fog on Netravathi trail',
+      caption: 'Dawn ascent through shola forest',
+    },
+    {
+      url: 'https://example.com/netravathi-2.jpg',
+      alt: 'Summit grassy ridge',
+      caption: 'Kudremukh valley view',
+    },
+  ],
+  itinerary: [
+    {
+      day: 1,
+      title: 'Overnight Departure & Forest Climb',
+      description: 'Reach Kalasa homestay, breakfast, and 6km guided trek to summit.',
+    },
+    {
+      day: 2,
+      title: 'Sunrise Point & Return',
+      description: 'Explore nearby tea estates before boarding return coach.',
+    },
+  ],
+  inclusions: ['Non-AC pushback transport from Bengaluru', 'Forest entry permits'],
+  exclusions: ['Personal trekking gear', 'Meals during highway transit'],
+  pickupPoints: [
+    { name: 'Indiranagar', time: '09:30 PM', location: '100ft Road Metro Station' },
+    { name: 'Yeshwanthpur', time: '10:30 PM', location: 'Govardhan Theatre' },
+  ],
+  batches: [
+    {
+      id: 'batch-full',
+      tripId: 'trip-1',
+      batchCode: 'Batch #37',
+      startDate: '2026-12-12',
+      endDate: '2026-12-13',
+      priceInr: 2599,
+      priceFormatted: '₹2,599',
+      totalSeats: 20,
+      bookedSeats: 20,
+      reservedSeats: 0,
+      seatsFilled: 20,
+      seatsLeft: 0,
+      status: 'OPEN',
+    },
+    {
+      id: 'batch-open',
+      tripId: 'trip-1',
+      batchCode: 'Batch #38',
+      startDate: '2026-12-19',
+      endDate: '2026-12-20',
+      priceInr: 2799,
+      priceFormatted: '₹2,799',
+      totalSeats: 20,
+      bookedSeats: 14,
+      reservedSeats: 2,
+      seatsFilled: 16,
+      seatsLeft: 4,
+      status: 'OPEN',
+    },
+  ],
+};
+
+function renderTrekDetail(slug = 'netravathi-peak') {
+  return render(
+    <MotionConfig reducedMotion="user">
+      <MemoryRouter initialEntries={[`/destinations/${slug}`]}>
+        <Routes>
+          <Route path="/destinations/:slug" element={<TrekDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    </MotionConfig>,
+  );
+}
+
+describe('TrekDetailPage', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('renders gallery, itinerary accordion, inclusions, exclusions, pickup points, and batch selector', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/trips/netravathi-peak')) {
+        return new Response(JSON.stringify(MOCK_TRIP_DETAIL), { status: 200 });
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    renderTrekDetail();
+
+    expect(await screen.findByRole('heading', { name: 'Netravathi Peak Trek' })).toBeInTheDocument();
+    expect(screen.getByText('Forest entry permits')).toBeInTheDocument();
+    expect(screen.getByText('Personal trekking gear')).toBeInTheDocument();
+    expect(screen.getByText('Indiranagar')).toBeInTheDocument();
+
+    // First available batch (#38) is selected by default
+    const reserveLink = screen.getByRole('link', { name: 'Reserve Seat' });
+    expect(reserveLink).toHaveAttribute('href', '/book/batch-open');
+
+    // Switch to sold-out batch updates sticky bar CTA to disabled
+    fireEvent.click(screen.getByRole('button', { name: /batch #37/i }));
+    expect(screen.getByRole('button', { name: 'Batch Full' })).toBeDisabled();
+
+    // Switch back to open batch
+    fireEvent.click(screen.getByRole('button', { name: /batch #38/i }));
+    expect(screen.getByRole('link', { name: 'Reserve Seat' })).toHaveAttribute(
+      'href',
+      '/book/batch-open',
+    );
+
+    // Gallery thumbnail switcher
+    const secondThumb = screen.getByRole('button', { name: /view gallery image 2/i });
+    fireEvent.click(secondThumb);
+    expect(secondThumb).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Kudremukh valley view')).toBeInTheDocument();
+
+    // Accordion day 2 expands
+    fireEvent.click(screen.getByRole('button', { name: /day 2/i }));
+    expect(
+      await screen.findByText('Explore nearby tea estates before boarding return coach.'),
+    ).toBeInTheDocument();
+
+    // Share button displays status feedback
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Share this trek' }));
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent(/copied to clipboard/i);
+    });
+  });
+
+  it('shows an error alert with navigation back to destinations when trip lookup fails', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/trips/')) {
+        return new Response('Not found', { status: 404 });
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    renderTrekDetail('missing-trek');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/HTTP 404/i);
+    expect(screen.getByRole('link', { name: 'Back to Destinations' })).toHaveAttribute(
+      'href',
+      '/destinations',
+    );
+  });
+});
+

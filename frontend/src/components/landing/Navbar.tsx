@@ -1,11 +1,12 @@
+import { Link } from 'react-router-dom';
 import type { CategoryFilter, PublicServiceStatus, SiteSettings } from '../../types/landing';
 import { MenuIcon, RawEscapeMark } from '../common/Icons';
 
 interface NavbarProps {
   siteSettings: SiteSettings | null;
-  categories: CategoryFilter[];
+  categories?: CategoryFilter[];
   serviceStatus: PublicServiceStatus;
-  onSelectCategory: (slug: string) => void;
+  onSelectCategory?: (slug: string) => void;
   onOpenStatusDrawer: () => void;
 }
 
@@ -17,11 +18,11 @@ const STATUS_DOT_COLOR: Record<PublicServiceStatus['state'], string> = {
 };
 
 /**
- * Sticky glassmorphism navigation bar modeled after the Stitch landing screen.
+ * Sticky glassmorphism navigation bar shared across public discovery views.
  */
 export function Navbar({
   siteSettings,
-  categories,
+  categories = [],
   serviceStatus,
   onSelectCategory,
   onOpenStatusDrawer,
@@ -31,7 +32,7 @@ export function Navbar({
   return (
     <div className="sticky top-3 z-40 px-page-margin md:px-gutter-xl pt-gutter-md">
       <header className="max-w-6xl mx-auto px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-lg rounded-xl bg-surface/80 backdrop-blur-md border border-outline-variant shadow-sm">
-        <a href="#top" className="flex items-center gap-gutter-sm shrink-0">
+        <Link to="/" className="flex items-center gap-gutter-sm shrink-0">
           <div className="w-9 h-9 rounded-md bg-[#1A3B32] text-[#CAEAD5] flex items-center justify-center shrink-0 overflow-hidden">
             {siteSettings?.logoUrl ? (
               <img
@@ -53,25 +54,27 @@ export function Navbar({
               </span>
             ) : null}
           </div>
-        </a>
+        </Link>
 
         <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-gutter-xl">
-          <a
-            href="#upcoming-treks-heading"
+          <Link
+            to="/destinations"
             className="font-label text-label-lg text-on-surface hover:text-secondary transition-colors duration-state-change ease-state-change"
           >
-            Upcoming Batches
-          </a>
-          {navCategories.map((category) => (
-            <a
-              key={category.id}
-              href="#upcoming-treks-heading"
-              onClick={() => onSelectCategory(category.slug)}
-              className="font-label text-label-lg text-on-surface-variant hover:text-primary transition-colors duration-state-change ease-state-change"
-            >
-              {category.label}
-            </a>
-          ))}
+            Destinations
+          </Link>
+          {onSelectCategory
+            ? navCategories.map((category) => (
+                <a
+                  key={category.id}
+                  href="#upcoming-treks-heading"
+                  onClick={() => onSelectCategory(category.slug)}
+                  className="font-label text-label-lg text-on-surface-variant hover:text-primary transition-colors duration-state-change ease-state-change"
+                >
+                  {category.label}
+                </a>
+              ))
+            : null}
           <button
             type="button"
             onClick={onOpenStatusDrawer}
@@ -86,12 +89,12 @@ export function Navbar({
         </nav>
 
         <div className="flex items-center gap-gutter-sm">
-          <a
-            href="#upcoming-treks-heading"
+          <Link
+            to="/destinations"
             className="hidden md:inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-secondary transition-colors duration-state-change ease-state-change"
           >
             Explore Treks
-          </a>
+          </Link>
           <button
             type="button"
             aria-label="Open service status menu"
@@ -105,4 +108,3 @@ export function Navbar({
     </div>
   );
 }
-

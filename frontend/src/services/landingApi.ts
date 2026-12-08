@@ -1,21 +1,114 @@
-import type { LandingPageData, PublicServiceStatus } from '../types/landing';
+import type {
+  CategoryDetail,
+  LandingPageData,
+  PublicServiceStatus,
+  SiteSettings,
+  TripBatchCardData,
+  TripDetail,
+  TripSummary,
+} from '../types/landing';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
-/**
- * Fetch CMS-managed landing page configuration and upcoming batches.
- */
-export async function fetchLandingPageData(signal?: AbortSignal): Promise<LandingPageData> {
-  const response = await fetch(`${API_BASE_URL}/api/public/landing`, {
+async function fetchJson<T>(path: string, errorMessage: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
     headers: { Accept: 'application/json' },
     signal,
   });
 
   if (!response.ok) {
-    throw new Error(`Unable to load landing content (HTTP ${response.status}).`);
+    throw new Error(`${errorMessage} (HTTP ${response.status}).`);
   }
 
-  return (await response.json()) as LandingPageData;
+  return (await response.json()) as T;
+}
+
+/**
+ * Fetch CMS-managed landing page configuration and upcoming batches.
+ */
+export function fetchLandingPageData(signal?: AbortSignal): Promise<LandingPageData> {
+  return fetchJson<LandingPageData>(
+    '/api/public/landing',
+    'Unable to load landing content',
+    signal,
+  );
+}
+
+/**
+ * Fetch global CMS-managed site settings.
+ */
+export function fetchPublicSettings(signal?: AbortSignal): Promise<SiteSettings> {
+  return fetchJson<SiteSettings>('/api/public/settings', 'Unable to load site settings', signal);
+}
+
+/**
+ * Fetch active trip categories ordered for display.
+ */
+export function fetchPublicCategories(signal?: AbortSignal): Promise<CategoryDetail[]> {
+  return fetchJson<CategoryDetail[]>(
+    '/api/public/categories',
+    'Unable to load categories',
+    signal,
+  );
+}
+
+export interface TripQueryParams {
+  category?: string;
+  difficulty?: string;
+  search?: string;
+  minPrice?: number;
+  maxPrice?: number;
+}
+
+/**
+ * Fetch published trips with optional server-side discovery filters.
+ */
+export function fetchPublicTrips(
+  params: TripQueryParams = {},
+  signal?: AbortSignal,
+): Promise<TripSummary[]> {
+  const query = new URLSearchParams();
+  if (params.category && params.category !== 'all') query.set('category', params.category);
+  if (params.difficulty && params.difficulty !== 'all') query.set('difficulty', params.difficulty);
+  if (params.search?.trim()) query.set('search', params.search.trim());
+  if (params.minPrice !== undefined) query.set('min_price', String(params.minPrice));
+  if (params.maxPrice !== undefined) query.set('max_price', String(params.maxPrice));
+
+  const qs = query.toString();
+  return fetchJson<TripSummary[]>(
+    `/api/public/trips${qs ? `?${qs}` : ''}`,
+    'Unable to load destinations',
+    signal,
+  );
+}
+
+/**
+ * Fetch full trip detail, itinerary, inclusions/exclusions, pickup points, and open batches.
+ */
+export function fetchPublicTripDetail(slug: string, signal?: AbortSignal): Promise<TripDetail> {
+  return fetchJson<TripDetail>(
+    `/api/public/trips/${encodeURIComponent(slug)}`,
+    'Unable to load trek details',
+    signal,
+  );
+}
+
+/**
+ * Fetch upcoming published batches with real-time seat counts.
+ */
+export function fetchPublicBatches(
+  params: { trip?: string; category?: string } = {},
+  signal?: AbortSignal,
+): Promise<TripBatchCardData[]> {
+  const query = new URLSearchParams();
+  if (params.trip) query.set('trip', params.trip);
+  if (params.category && params.category !== 'all') query.set('category', params.category);
+  const qs = query.toString();
+  return fetchJson<TripBatchCardData[]>(
+    `/api/public/batches${qs ? `?${qs}` : ''}`,
+    'Unable to load batches',
+    signal,
+  );
 }
 
 /**
@@ -56,4 +149,3 @@ export async function fetchPublicServiceStatus(
     };
   }
 }
-

@@ -104,3 +104,70 @@ export interface PublicServiceStatus {
   lastCheckedAt: string | null;
 }
 
+export interface CategoryDetail extends CategoryFilter {
+  description: string | null;
+  displayOrder: number;
+}
+
+export interface BatchAvailability {
+  id: string;
+  tripId: string;
+  batchCode: string;
+  startDate: string;
+  endDate: string;
+  priceInr: number;
+  priceFormatted: string;
+  totalSeats: number;
+  bookedSeats: number;
+  reservedSeats: number;
+  seatsFilled: number;
+  seatsLeft: number;
+  status: string;
+}
+
+export interface TripSummary {
+  id: string;
+  slug: string;
+  title: string;
+  locationSummary: string;
+  durationLabel: string;
+  difficulty: string;
+  shortDescription: string | null;
+  basePriceInr: number;
+  priceFormatted: string;
+  coverImageUrl: string;
+  coverImageAlt: string;
+  isFeatured: boolean;
+  categories: CategoryFilter[];
+  upcomingBatchesCount: number;
+  nextBatchDate: string | null;
+}
+
+export interface GalleryImage {
+  url: string;
+  alt: string;
+  caption?: string | null;
+}
+
+export interface ItineraryDay {
+  day: number;
+  title: string;
+  description: string;
+}
+
+export interface PickupPoint {
+  name: string;
+  time: string;
+  location?: string | null;
+}
+
+export interface TripDetail extends TripSummary {
+  description: string | null;
+  galleryImages: GalleryImage[];
+  itinerary: ItineraryDay[];
+  inclusions: string[];
+  exclusions: string[];
+  pickupPoints: PickupPoint[];
+  batches: BatchAvailability[];
+}
+
