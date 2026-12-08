@@ -246,6 +246,17 @@ class AdminCategoryResponse(CamelModel):
     updated_at: datetime
 
 
+GROUP_DISCOUNT_PAIR_MESSAGE = (
+    "Set both groupDiscountMinSeats and groupDiscountPercent, or leave both empty."
+)
+
+
+def check_group_discount_pair(min_seats: int | None, percent: int | None) -> None:
+    """Group discounts need both a seat threshold and a percentage."""
+    if (min_seats is None) != (percent is None):
+        raise ValueError(GROUP_DISCOUNT_PAIR_MESSAGE)
+
+
 def _check_original_price(original: int | None, active: int, active_label: str) -> None:
     """Reject reference prices that would not represent a genuine discount."""
     if original is not None and original <= active:
@@ -263,6 +274,9 @@ class AdminTripCreateRequest(CamelModel):
     base_price_inr: int = Field(ge=0)
     # Optional genuine pre-discount reference price; must exceed the active price.
     original_price_inr: int | None = Field(default=None, gt=0)
+    # Optional automatic group discount; both or neither.
+    group_discount_min_seats: int | None = Field(default=None, ge=2, le=20)
+    group_discount_percent: int | None = Field(default=None, ge=1, le=50)
     cover_image_url: str = Field(min_length=1, max_length=500)
     cover_image_alt: str = Field(min_length=1, max_length=300)
     gallery_images: list[GalleryImageSchema] = Field(default_factory=list)
@@ -277,6 +291,7 @@ class AdminTripCreateRequest(CamelModel):
     @model_validator(mode="after")
     def validate_original_price(self) -> "AdminTripCreateRequest":
         _check_original_price(self.original_price_inr, self.base_price_inr, "basePriceInr")
+        check_group_discount_pair(self.group_discount_min_seats, self.group_discount_percent)
         return self
 
 
@@ -290,6 +305,9 @@ class AdminTripUpdateRequest(CamelModel):
     base_price_inr: int | None = Field(default=None, ge=0)
     # Send null to clear the reference price.
     original_price_inr: int | None = Field(default=None, gt=0)
+    # Send both as null to remove the group discount.
+    group_discount_min_seats: int | None = Field(default=None, ge=2, le=20)
+    group_discount_percent: int | None = Field(default=None, ge=1, le=50)
     cover_image_url: str | None = Field(default=None, min_length=1, max_length=500)
     cover_image_alt: str | None = Field(default=None, min_length=1, max_length=300)
     gallery_images: list[GalleryImageSchema] | None = None
@@ -313,6 +331,8 @@ class AdminTripResponse(CamelModel):
     description: str | None = None
     base_price_inr: int
     original_price_inr: int | None = None
+    group_discount_min_seats: int | None = None
+    group_discount_percent: int | None = None
     cover_image_url: str
     cover_image_alt: str
     category_ids: list[uuid.UUID]
@@ -377,6 +397,10 @@ class AdminBookingSummaryResponse(CamelModel):
     batch_id: uuid.UUID
     status: str
     seat_count: int
+    subtotal_inr: int
+    group_discount_inr: int = 0
+    promo_code: str | None = None
+    promo_discount_inr: int = 0
     total_amount_inr: int
     lead_name: str
     lead_email: str
