@@ -181,11 +181,32 @@ describe('TrekDetailPage', () => {
 
     renderTrekDetail('missing-trek');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/HTTP 404/i);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent("This trek isn't available");
+    expect(alert).not.toHaveTextContent(/HTTP 404/i);
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to Destinations' })).toHaveAttribute(
       'href',
       '/destinations',
     );
+  });
+
+  it('offers retry when the trek fails to load for other reasons', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/trips/')) {
+        return new Response('Server error', { status: 500 });
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    renderTrekDetail();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Trek details unavailable');
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 });
 

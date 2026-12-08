@@ -29,6 +29,7 @@ import type {
 import { Seo } from '../components/seo/Seo';
 import { getPublicSiteUrl } from '../utils/seo';
 import { buildTouristTripJsonLd } from '../utils/structuredData';
+import { ApiError } from '../services/apiError';
 
 const INITIAL_STATUS: PublicServiceStatus = {
   state: 'checking',
@@ -67,6 +68,7 @@ export function TrekDetailPage() {
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [isNotFound, setIsNotFound] = useState<boolean>(false);
   const [isStatusDrawerOpen, setIsStatusDrawerOpen] = useState<boolean>(false);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
 
@@ -84,13 +86,19 @@ export function TrekDetailPage() {
     const controller = new AbortController();
     setIsLoading(true);
     setError(null);
+    setIsNotFound(false);
     setSelectedImageIdx(0);
 
     async function loadTrek() {
       try {
         const [settingsData, tripData, statusData] = await Promise.all([
           fetchPublicSettings(controller.signal),
-          fetchPublicTripDetail(slug, controller.signal),
+          fetchPublicTripDetail(slug, controller.signal).catch((err: unknown) => {
+            if (err instanceof ApiError && err.status === 404) {
+              setIsNotFound(true);
+            }
+            throw err;
+          }),
           fetchPublicServiceStatus(controller.signal),
         ]);
         setSiteSettings(settingsData);
@@ -214,19 +222,23 @@ export function TrekDetailPage() {
               className="rounded-xl border border-error/30 bg-error-container/40 p-gutter-xl text-center flex flex-col items-center gap-gutter-md"
             >
               <h1 className="font-headline text-headline-md text-on-surface">
-                Trek details unavailable
+                {isNotFound ? "This trek isn't available" : 'Trek details unavailable'}
               </h1>
               <p className="font-body text-body-md text-on-surface-variant">
-                {error ?? 'This expedition could not be found.'}
+                {isNotFound
+                  ? 'It may have been removed or the link may be incorrect. Browse our other destinations instead.'
+                  : (error ?? 'This expedition could not be found.')}
               </p>
               <div className="flex flex-wrap items-center justify-center gap-gutter-sm">
-                <button
-                  type="button"
-                  onClick={() => setReloadNonce((value) => value + 1)}
-                  className="min-h-[44px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg"
-                >
-                  Retry
-                </button>
+                {!isNotFound && (
+                  <button
+                    type="button"
+                    onClick={() => setReloadNonce((value) => value + 1)}
+                    className="min-h-[44px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg"
+                  >
+                    Retry
+                  </button>
+                )}
                 <Link
                   to="/destinations"
                   className="min-h-[44px] px-gutter-lg rounded-md border border-outline bg-surface text-on-surface font-label text-label-lg inline-flex items-center"
