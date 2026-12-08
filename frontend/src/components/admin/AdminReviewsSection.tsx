@@ -6,6 +6,12 @@ import {
   updateAdminReview,
 } from '../../services/adminCmsApi';
 import type { AdminReview, AdminReviewCreateInput } from '../../types/admin';
+import {
+  REVIEW_FILTERS,
+  isPendingApproval,
+  matchesReviewFilter,
+  type ReviewFilter,
+} from '../../utils/reviewModeration';
 
 interface AdminReviewsSectionProps {
   getToken: () => Promise<string | null>;
@@ -78,6 +84,10 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<ReviewFilter>('all');
+
+  const pendingCount = items.filter(isPendingApproval).length;
+  const visibleItems = items.filter((item) => matchesReviewFilter(item, filter));
 
   const loadItems = useCallback(async () => {
     setIsLoading(true);
@@ -178,7 +188,13 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
       if (!token) throw new Error('Administrator session expired. Please sign in again.');
       const updated = await updateAdminReview(token, item.id, { isActive: !item.isActive });
       setItems((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
-      setStatusMessage(updated.isActive ? 'Review is now visible.' : 'Review is now hidden.');
+      setStatusMessage(
+        isPendingApproval(item) && updated.isActive
+          ? `Approved the story from ${updated.authorName}.`
+          : updated.isActive
+            ? 'Review is now visible.'
+            : 'Review is now hidden.',
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update review.');
     } finally {
@@ -216,7 +232,8 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
           </h2>
           <p className="font-body text-body-md text-on-surface-variant">
             Reviews shown on the homepage, in sort order. Only publish genuine feedback, and
-            mark a review verified only when the author travelled with you.
+            mark a review verified only when the author travelled with you. Stories sent through
+            the site wait here as Pending Approval until you publish or delete them.
           </p>
         </div>
         {!isFormOpen && (
@@ -372,12 +389,37 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
         </div>
       ) : items.length === 0 ? (
         <p className="font-body text-body-md text-on-surface-variant">
-          No reviews yet. The homepage reviews section stays hidden until you add one.
+          No reviews yet. Add one here, or approve stories travellers share from the homepage.
         </p>
       ) : (
+        <>
+        <div role="group" aria-label="Filter reviews" className="flex flex-wrap gap-gutter-xs">
+          {REVIEW_FILTERS.map((option) => (
+            <button
+              key={option.key}
+              type="button"
+              aria-pressed={filter === option.key}
+              onClick={() => setFilter(option.key)}
+              className={`min-h-[40px] px-gutter-md rounded-full border font-label text-label-sm ${
+                filter === option.key
+                  ? 'border-primary bg-primary text-on-primary'
+                  : 'border-outline-variant bg-surface text-on-surface'
+              }`}
+            >
+              {option.label}
+              {option.key === 'pending' && pendingCount > 0 ? ` (${pendingCount})` : ''}
+            </button>
+          ))}
+        </div>
+        {visibleItems.length === 0 ? (
+          <p className="font-body text-body-md text-on-surface-variant">
+            No reviews match this filter.
+          </p>
+        ) : (
         <ul className="flex flex-col gap-gutter-sm" aria-label="Reviews">
-          {items.map((item) => {
+          {visibleItems.map((item) => {
             const isBusy = busyId === item.id;
+            const isPending = isPendingApproval(item);
             return (
               <li
                 key={item.id}
@@ -395,7 +437,17 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
                         Verified
                       </span>
                     )}
+                    {isPending && (
+                      <span className="ml-gutter-xs px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-mono text-mono-sm">
+                        Pending Approval
+                      </span>
+                    )}
                   </span>
+                  {item.contactEmail && (
+                    <span className="font-mono text-mono-sm text-on-surface-variant">
+                      Submitted by {item.contactEmail}
+                    </span>
+                  )}
                   <span className="font-mono text-mono-sm text-on-surface-variant">
                     {item.rating}/5 • Order {item.sortOrder}
                     {item.tripTitle ? ` • ${item.tripTitle}` : ''}
@@ -404,6 +456,17 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
                     {item.comment}
                   </span>
                 </div>
+                {isPending ? (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => void handleToggleActive(item)}
+                    aria-label={`Approve and publish story by ${item.authorName}`}
+                    className="min-h-[40px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
+                  >
+                    Approve
+                  </button>
+                ) : (
                 <button
                   type="button"
                   role="switch"
@@ -419,6 +482,7 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
                 >
                   {item.isActive ? 'Visible' : 'Hidden'}
                 </button>
+                )}
                 <div className="flex gap-gutter-xs">
                   <button
                     type="button"
@@ -465,6 +529,8 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
             );
           })}
         </ul>
+        )}
+        </>
       )}
     </section>
   );

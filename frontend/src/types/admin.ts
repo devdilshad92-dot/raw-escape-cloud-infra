@@ -104,6 +104,11 @@ export interface AdminReview {
   isVerified: boolean;
   isActive: boolean;
   sortOrder: number;
+  /** CUSTOMER stories are pending approval until first published (`approvedAt` set). */
+  source?: 'ADMIN' | 'CUSTOMER';
+  approvedAt?: string | null;
+  /** Private submitter email for moderation; never shown publicly. */
+  contactEmail?: string | null;
   createdAt: string;
   updatedAt: string;
 }
