@@ -1,0 +1,359 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MotionConfig } from 'framer-motion';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { vi } from 'vitest';
+import { CheckoutPage } from '../src/pages/CheckoutPage';
+import type { BookingReservation, PaymentOrder, PaymentVerifyResult } from '../src/types/booking';
+import type { SiteSettings, TripBatchCardData, TripDetail } from '../src/types/landing';
+
+const MOCK_SETTINGS: SiteSettings = {
+  siteTitle: 'Raw Escape',
+  tagline: 'Tours & Expeditions',
+  footerSummary: 'Raw Escape Tours & Expeditions • Bengaluru',
+  whatsappUrl: 'https://wa.me/910000000000',
+  socialLinks: [],
+};
+
+const MOCK_BATCH_CARDS: TripBatchCardData[] = [
+  {
+    id: 'batch-uuid-38',
+    tripSlug: 'netravathi-peak',
+    batchCode: 'Batch #38',
+    title: 'Netravathi Peak Trek',
+    locationSummary: 'Chikmagalur, Karnataka',
+    durationLabel: '2D/1N',
+    priceFormatted: '₹2,599',
+    seatsLeft: 4,
+    seatsFilled: 16,
+    totalSeats: 20,
+    imageUrl: 'https://example.com/netravathi.jpg',
+    imageAlt: 'Netravathi Peak',
+    categorySlugs: ['weekend'],
+  },
+];
+
+const MOCK_TRIP_DETAIL: TripDetail = {
+  id: 'trip-1',
+  slug: 'netravathi-peak',
+  title: 'Netravathi Peak Trek',
+  locationSummary: 'Chikmagalur, Karnataka',
+  durationLabel: '2D/1N',
+  difficulty: 'Moderate',
+  shortDescription: 'Shola forest trek.',
+  description: null,
+  basePriceInr: 2599,
+  priceFormatted: '₹2,599',
+  coverImageUrl: 'https://example.com/netravathi.jpg',
+  coverImageAlt: 'Netravathi Peak',
+  isFeatured: true,
+  categories: [{ id: 'cat-1', slug: 'weekend', label: 'Weekend Treks' }],
+  upcomingBatchesCount: 1,
+  nextBatchDate: '2026-12-19',
+  galleryImages: [],
+  itinerary: [],
+  inclusions: [],
+  exclusions: [],
+  pickupPoints: [
+    { name: 'Indiranagar', time: '09:30 PM', location: 'Metro Station' },
+    { name: 'Yeshwanthpur', time: '10:30 PM', location: 'Govardhan' },
+  ],
+  batches: [
+    {
+      id: 'batch-uuid-38',
+      tripId: 'trip-1',
+      batchCode: 'Batch #38',
+      startDate: '2026-12-19',
+      endDate: '2026-12-20',
+      priceInr: 2599,
+      priceFormatted: '₹2,599',
+      totalSeats: 20,
+      bookedSeats: 14,
+      reservedSeats: 2,
+      seatsFilled: 16,
+      seatsLeft: 4,
+      status: 'OPEN',
+    },
+  ],
+};
+
+function makeReservation(overrides: Partial<BookingReservation> = {}): BookingReservation {
+  return {
+    id: 'bk-1',
+    publicReference: 'RE-TEST12345',
+    lookupToken: 'signed-token-abc',
+    status: 'RESERVED',
+    seatCount: 2,
+    unitPriceInr: 2599,
+    totalAmountInr: 5198,
+    totalFormatted: '₹5,198',
+    currency: 'INR',
+    leadName: 'Aarav Menon',
+    leadEmail: 'aarav@example.com',
+    leadPhone: '+919845000001',
+    pickupPoint: 'Indiranagar • 09:30 PM',
+    whatsappOptIn: true,
+    reservedUntil: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+    confirmedAt: null,
+    cancelledAt: null,
+    batch: {
+      id: 'batch-uuid-38',
+      tripSlug: 'netravathi-peak',
+      tripTitle: 'Netravathi Peak Trek',
+      batchCode: 'Batch #38',
+      startDate: '2026-12-19',
+      endDate: '2026-12-20',
+      locationSummary: 'Chikmagalur, Karnataka',
+      durationLabel: '2D/1N',
+    },
+    travelers: [
+      {
+        id: 't-1',
+        fullName: 'Aarav Menon',
+        age: null,
+        gender: null,
+        phone: '+919845000001',
+        emergencyContactName: null,
+        emergencyContactPhone: null,
+      },
+      {
+        id: 't-2',
+        fullName: 'Meera Nair',
+        age: 26,
+        gender: null,
+        phone: null,
+        emergencyContactName: null,
+        emergencyContactPhone: null,
+      },
+    ],
+    statusHistory: [],
+    ...overrides,
+  };
+}
+
+function renderCheckout(batchId = 'batch-uuid-38') {
+  return render(
+    <MotionConfig reducedMotion="user">
+      <MemoryRouter initialEntries={[`/book/${batchId}`]}>
+        <Routes>
+          <Route path="/book/:batchId" element={<CheckoutPage />} />
+          <Route
+            path="/booking/:bookingId"
+            element={<div data-testid="booking-confirmed-route">Confirmation Route Reached</div>}
+          />
+        </Routes>
+      </MemoryRouter>
+    </MotionConfig>,
+  );
+}
+
+describe('CheckoutPage', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete window.Razorpay;
+  });
+
+  it('validates form fields, reserves seats, opens Razorpay checkout, and confirms on verified backend signature', async () => {
+    const orderPayload: PaymentOrder = {
+      paymentId: 'pay-1',
+      bookingReference: 'RE-TEST12345',
+      provider: 'razorpay',
+      orderId: 'order_rzp_123',
+      amountPaise: 519800,
+      currency: 'INR',
+      keyId: 'rzp_test_key',
+    };
+    const verifyPayload: PaymentVerifyResult = {
+      bookingReference: 'RE-TEST12345',
+      bookingStatus: 'CONFIRMED',
+      paymentStatus: 'CAPTURED',
+      signatureVerified: true,
+    };
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/batches')) {
+        return new Response(JSON.stringify(MOCK_BATCH_CARDS), { status: 200 });
+      }
+      if (url.includes('/api/public/trips/netravathi-peak')) {
+        return new Response(JSON.stringify(MOCK_TRIP_DETAIL), { status: 200 });
+      }
+      if (url.endsWith('/api/public/bookings') && init?.method === 'POST') {
+        return new Response(JSON.stringify(makeReservation()), { status: 201 });
+      }
+      if (url.includes('/api/public/payments/order')) {
+        return new Response(JSON.stringify(orderPayload), { status: 201 });
+      }
+      if (url.includes('/api/public/payments/verify')) {
+        return new Response(JSON.stringify(verifyPayload), { status: 200 });
+      }
+      if (url.includes('/api/public/bookings/RE-TEST12345')) {
+        return new Response(JSON.stringify(makeReservation({ status: 'CONFIRMED' })), {
+          status: 200,
+        });
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    window.Razorpay = class MockRazorpay {
+      private options;
+      constructor(options: ConstructorParameters<NonNullable<typeof window.Razorpay>>[0]) {
+        this.options = options;
+      }
+      on() {
+        // noop in happy path
+      }
+      open() {
+        this.options.handler({
+          razorpay_order_id: 'order_rzp_123',
+          razorpay_payment_id: 'pay_rzp_456',
+          razorpay_signature: 'verified_hmac_signature',
+        });
+      }
+    };
+
+    renderCheckout();
+
+    expect(await screen.findByText('Netravathi Peak Trek')).toBeInTheDocument();
+    expect(screen.getByTestId('checkout-total-payable')).toHaveTextContent('₹2,599');
+
+    // Submit empty form validates lead name
+    fireEvent.click(screen.getByRole('button', { name: /reserve seats & continue to payment/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/lead traveler full name/i);
+
+    // Fill lead details and bump seat count to 2
+    fireEvent.change(screen.getByPlaceholderText('As on government ID'), {
+      target: { value: 'Aarav Menon' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('you@example.com'), {
+      target: { value: 'aarav@example.com' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('+91 98450 00000'), {
+      target: { value: '+919845000001' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Increase group size' }));
+    expect(screen.getByTestId('group-size-display')).toHaveTextContent('2');
+    expect(screen.getByTestId('checkout-total-payable')).toHaveTextContent('₹5,198');
+
+    fireEvent.change(screen.getByPlaceholderText('Participant 2 name'), {
+      target: { value: 'Meera Nair' },
+    });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: /reserve seats & continue to payment/i }));
+
+    expect(await screen.findByText('Complete Payment for RE-TEST12345')).toBeInTheDocument();
+
+    // Ensure Idempotency-Key header was sent
+    const postBookingCall = fetchSpy.mock.calls.find(([url]) =>
+      String(url).endsWith('/api/public/bookings'),
+    );
+    expect(postBookingCall?.[1]?.headers).toEqual(
+      expect.objectContaining({
+        'Idempotency-Key': expect.any(String),
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /pay ₹5,198 with razorpay/i }));
+
+    expect(await screen.findByTestId('booking-confirmed-route')).toBeInTheDocument();
+  });
+
+  it('supports cancelling an active seat hold and restarting safely', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/batches')) {
+        return new Response(JSON.stringify(MOCK_BATCH_CARDS), { status: 200 });
+      }
+      if (url.includes('/api/public/trips/netravathi-peak')) {
+        return new Response(JSON.stringify(MOCK_TRIP_DETAIL), { status: 200 });
+      }
+      if (url.endsWith('/api/public/bookings') && init?.method === 'POST') {
+        return new Response(JSON.stringify(makeReservation({ seatCount: 1, totalAmountInr: 2599, totalFormatted: '₹2,599' })), { status: 201 });
+      }
+      if (url.includes('/api/public/bookings/RE-TEST12345/cancel')) {
+        return new Response(
+          JSON.stringify(makeReservation({ status: 'CANCELLED', seatCount: 1 })),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    renderCheckout();
+
+    await screen.findByText('Netravathi Peak Trek');
+    fireEvent.change(screen.getByPlaceholderText('As on government ID'), {
+      target: { value: 'Aarav Menon' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('you@example.com'), {
+      target: { value: 'aarav@example.com' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('+91 98450 00000'), {
+      target: { value: '+919845000001' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /reserve seats & continue to payment/i }));
+
+    expect(await screen.findByText('Complete Payment for RE-TEST12345')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /cancel hold & edit details/i }));
+
+    expect(
+      await screen.findByRole('button', { name: /reserve seats & continue to payment/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('handles expired seat holds cleanly without allowing payment', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/batches')) {
+        return new Response(JSON.stringify(MOCK_BATCH_CARDS), { status: 200 });
+      }
+      if (url.includes('/api/public/trips/netravathi-peak')) {
+        return new Response(JSON.stringify(MOCK_TRIP_DETAIL), { status: 200 });
+      }
+      if (url.endsWith('/api/public/bookings') && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify(
+            makeReservation({
+              seatCount: 1,
+              reservedUntil: new Date(Date.now() - 5000).toISOString(),
+            }),
+          ),
+          { status: 201 },
+        );
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    renderCheckout();
+
+    await screen.findByText('Netravathi Peak Trek');
+    fireEvent.change(screen.getByPlaceholderText('As on government ID'), {
+      target: { value: 'Aarav Menon' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('you@example.com'), {
+      target: { value: 'aarav@example.com' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('+91 98450 00000'), {
+      target: { value: '+919845000001' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /reserve seats & continue to payment/i }));
+
+    expect(await screen.findByText('Hold Expired')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start New Reservation' })).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /pay ₹/i })).not.toBeInTheDocument();
+    });
+  });
+});
+

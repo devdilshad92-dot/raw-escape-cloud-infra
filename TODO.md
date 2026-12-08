@@ -95,8 +95,8 @@
 - [x] Build Trek Details (`/destinations/:slug`)
 - [x] Build itinerary, inclusions, exclusions, and pickup points
 - [x] Build batch availability and seat selection
-- [ ] Build Reservation and Checkout (`/book/:batchId`)
-- [ ] Integrate Razorpay checkout
+- [x] Build Reservation and Checkout (`/book/:batchId`)
+- [x] Integrate Razorpay checkout
 - [ ] Build Booking Confirmation (`/booking/:bookingId`)
 - [ ] Implement QR booking pass
 - [ ] Add PDF and calendar downloads after core flow works
