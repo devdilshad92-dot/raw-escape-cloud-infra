@@ -1,0 +1,65 @@
+export type AdminTabKey =
+  | 'overview'
+  | 'cms'
+  | 'catalog'
+  | 'batches'
+  | 'bookings'
+  | 'media'
+  | 'audit';
+
+export interface AdminRoleCapabilities {
+  canViewTelemetry: boolean;
+  canManageSettings: boolean;
+  canViewCategories: boolean;
+  canManageCategories: boolean;
+  canViewTrips: boolean;
+  canManageTrips: boolean;
+  canViewBatches: boolean;
+  canManageBatches: boolean;
+  canViewBookings: boolean;
+  canUpdateBookingStatus: boolean;
+  canInitiateRefund: boolean;
+  canUploadMedia: boolean;
+  canViewAuditLogs: boolean;
+}
+
+/**
+ * Derive UI capabilities matching FastAPI `require_roles(...)` guards.
+ * Backend authorization remains authoritative for every operation.
+ */
+export function getRoleCapabilities(role: string): AdminRoleCapabilities {
+  const isSuper = role === 'super_admin';
+  const isOps = role === 'operations_manager';
+  const isContent = role === 'content_manager';
+  const isFinance = role === 'finance_manager';
+
+  return {
+    canViewTelemetry: isSuper || isOps,
+    canManageSettings: isSuper || isContent,
+    canViewCategories: isSuper || isContent || isOps,
+    canManageCategories: isSuper || isContent,
+    canViewTrips: isSuper || isContent || isOps,
+    canManageTrips: isSuper || isContent || isOps,
+    canViewBatches: isSuper || isOps || isFinance,
+    canManageBatches: isSuper || isOps,
+    canViewBookings: isSuper || isOps || isFinance,
+    canUpdateBookingStatus: isSuper || isOps,
+    canInitiateRefund: isSuper || isFinance,
+    canUploadMedia: isSuper || isOps || isContent || isFinance,
+    canViewAuditLogs: isSuper,
+  };
+}
+
+export function getAllowedTabs(role: string): AdminTabKey[] {
+  const caps = getRoleCapabilities(role);
+  const tabs: AdminTabKey[] = [];
+  if (caps.canViewTelemetry) tabs.push('overview');
+  if (caps.canManageSettings) tabs.push('cms');
+  if (caps.canViewTrips || caps.canViewCategories) tabs.push('catalog');
+  if (caps.canViewBatches) tabs.push('batches');
+  if (caps.canViewBookings) tabs.push('bookings');
+  if (caps.canUploadMedia) tabs.push('media');
+  if (caps.canViewAuditLogs) tabs.push('audit');
+  return tabs;
+}
+

@@ -108,6 +108,31 @@ describe('AdminLoginPage & RequireAdmin', () => {
       if (url.endsWith('/api/admin/auth/logout')) {
         return new Response(null, { status: 204 });
       }
+      if (url.includes('/api/system/telemetry')) {
+        return new Response(
+          JSON.stringify({
+            appEnv: 'test',
+            version: '0.1.0',
+            uptimeSeconds: 42,
+            databaseStatus: 'connected',
+            dbLatencyMs: 2.1,
+            s3PublicConfigured: true,
+            s3PrivateConfigured: true,
+            activeReservationsCount: 0,
+            confirmedBookingsCount: 0,
+            checkedAt: '2026-12-08T12:00:00Z',
+          }),
+          { status: 200 },
+        );
+      }
+      if (
+        url.includes('/api/admin/categories') ||
+        url.includes('/api/admin/trips') ||
+        url.includes('/api/admin/batches') ||
+        url.includes('/api/admin/bookings')
+      ) {
+        return new Response('[]', { status: 200 });
+      }
       return new Response('{}', { status: 200 });
     });
 
@@ -122,7 +147,7 @@ describe('AdminLoginPage & RequireAdmin', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign In to CMS' }));
 
     expect(
-      await screen.findByRole('heading', { name: 'Admin Operations Workspace' }),
+      await screen.findByRole('heading', { name: 'Operations & CMS Console' }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Ops Lead \(operations_manager\)/)).toBeInTheDocument();
 
@@ -135,7 +160,8 @@ describe('AdminLoginPage & RequireAdmin', () => {
     expect(window.sessionStorage.length).toBe(0);
 
     // Sign out clears session and returns to login screen
-    fireEvent.click(screen.getByRole('button', { name: 'Sign Out' }));
+    const signOutButtons = screen.getAllByRole('button', { name: 'Sign Out' });
+    fireEvent.click(signOutButtons[0]);
     expect(await screen.findByRole('heading', { name: 'Raw Escape CMS' })).toBeInTheDocument();
   });
 

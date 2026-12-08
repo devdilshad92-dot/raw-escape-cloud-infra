@@ -1,0 +1,329 @@
+import { useState } from 'react';
+import { createAdminBatch, updateAdminBatch } from '../../services/adminCmsApi';
+import type { AdminBatch, AdminTrip, BatchStatus } from '../../types/admin';
+
+interface AdminBatchesSectionProps {
+  batches: AdminBatch[];
+  trips: AdminTrip[];
+  canManageBatches: boolean;
+  getToken: () => Promise<string | null>;
+  onBatchesChange: (next: AdminBatch[]) => void;
+}
+
+const BATCH_STATUSES: BatchStatus[] = ['OPEN', 'FULL', 'CLOSED', 'CANCELLED'];
+
+/**
+ * Batch dates, pricing, and seat capacity management panel.
+ */
+export function AdminBatchesSection({
+  batches,
+  trips,
+  canManageBatches,
+  getToken,
+  onBatchesChange,
+}: AdminBatchesSectionProps) {
+  const [tripId, setTripId] = useState<string>(trips[0]?.id ?? '');
+  const [batchCode, setBatchCode] = useState<string>('');
+  const [startDate, setStartDate] = useState<string>('');
+  const [endDate, setEndDate] = useState<string>('');
+  const [priceInr, setPriceInr] = useState<string>('2599');
+  const [totalSeats, setTotalSeats] = useState<string>('20');
+
+  const [editingBatchId, setEditingBatchId] = useState<string | null>(null);
+  const [editPriceInr, setEditPriceInr] = useState<string>('');
+  const [editTotalSeats, setEditTotalSeats] = useState<string>('');
+  const [editStatus, setEditStatus] = useState<BatchStatus>('OPEN');
+
+  const [isBusy, setIsBusy] = useState<boolean>(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const tripTitleMap = new Map(trips.map((t) => [t.id, t.title]));
+
+  const handleCreateBatch = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const resolvedTripId = tripId || trips[0]?.id || '';
+    if (!resolvedTripId || !batchCode.trim() || !startDate || !endDate) {
+      setError('Trip, batch code, start date, and end date are required.');
+      return;
+    }
+
+    setError(null);
+    setStatusMessage(null);
+    setIsBusy(true);
+
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Administrator session expired.');
+
+      const created = await createAdminBatch(token, {
+        tripId: resolvedTripId,
+        batchCode: batchCode.trim(),
+        startDate,
+        endDate,
+        priceInr: Number(priceInr) || 0,
+        totalSeats: Number(totalSeats) || 1,
+        status: 'OPEN',
+        isPublished: true,
+      });
+
+      onBatchesChange([...batches, created]);
+      setBatchCode('');
+      setStatusMessage(`Created ${created.batchCode}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to create batch.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleSaveBatchEdit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!editingBatchId) return;
+
+    setError(null);
+    setStatusMessage(null);
+    setIsBusy(true);
+
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Administrator session expired.');
+
+      const updated = await updateAdminBatch(token, editingBatchId, {
+        priceInr: Number(editPriceInr),
+        totalSeats: Number(editTotalSeats),
+        status: editStatus,
+      });
+
+      onBatchesChange(batches.map((b) => (b.id === updated.id ? updated : b)));
+      setEditingBatchId(null);
+      setStatusMessage(`Updated ${updated.batchCode}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update batch.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  return (
+    <section
+      aria-labelledby="batches-mgr-heading"
+      className="p-gutter-lg md:p-gutter-xl rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-lg"
+    >
+      <div>
+        <h2 id="batches-mgr-heading" className="font-headline text-headline-md text-on-surface">
+          Batch &amp; Seat Capacity Management
+        </h2>
+        <p className="font-body text-body-md text-on-surface-variant">
+          Schedule departure batches, adjust capacity limits, and monitor live booked/reserved
+          seats.
+        </p>
+      </div>
+
+      {statusMessage && (
+        <p role="status" className="font-body text-body-md text-success">
+          {statusMessage}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="font-body text-body-md text-error">
+          {error}
+        </p>
+      )}
+
+      {canManageBatches && (
+        <form
+          onSubmit={handleCreateBatch}
+          className="p-gutter-md rounded-lg border border-outline-variant bg-surface grid grid-cols-1 md:grid-cols-6 gap-gutter-sm items-end"
+        >
+          <label className="md:col-span-2 flex flex-col gap-1">
+            <span className="font-label text-label-sm text-on-surface-variant">Trip</span>
+            <select
+              value={tripId || trips[0]?.id || ''}
+              onChange={(e) => setTripId(e.target.value)}
+              className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
+            >
+              {trips.map((trip) => (
+                <option key={trip.id} value={trip.id}>
+                  {trip.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-sm text-on-surface-variant">Batch Code</span>
+            <input
+              type="text"
+              value={batchCode}
+              onChange={(e) => setBatchCode(e.target.value)}
+              placeholder="Batch #40"
+              className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-sm text-on-surface-variant">Start Date</span>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-sm text-on-surface-variant">End Date</span>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-1">
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface-variant">Price ₹</span>
+              <input
+                type="number"
+                min={0}
+                value={priceInr}
+                onChange={(e) => setPriceInr(e.target.value)}
+                className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface-variant">Seats</span>
+              <input
+                type="number"
+                min={1}
+                value={totalSeats}
+                onChange={(e) => setTotalSeats(e.target.value)}
+                className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+              />
+            </label>
+          </div>
+          <div className="md:col-span-6 flex justify-end">
+            <button
+              type="submit"
+              disabled={isBusy || trips.length === 0}
+              className="min-h-[40px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
+            >
+              Add Batch
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="overflow-x-auto rounded-md border border-outline-variant bg-surface">
+        <table className="w-full text-left border-collapse">
+          <thead>
+            <tr className="border-b border-outline-variant bg-surface-container-low font-label text-label-sm text-on-surface-variant">
+              <th className="px-gutter-md py-gutter-sm">Trip</th>
+              <th className="px-gutter-md py-gutter-sm">Code</th>
+              <th className="px-gutter-md py-gutter-sm">Dates</th>
+              <th className="px-gutter-md py-gutter-sm">Price</th>
+              <th className="px-gutter-md py-gutter-sm">Booked / Held / Cap</th>
+              <th className="px-gutter-md py-gutter-sm">Status</th>
+              {canManageBatches && <th className="px-gutter-md py-gutter-sm text-right">Edit</th>}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-outline-variant font-body text-body-sm">
+            {batches.map((batch) => (
+              <tr key={batch.id}>
+                <td className="px-gutter-md py-gutter-sm font-medium text-on-surface">
+                  {tripTitleMap.get(batch.tripId) ?? batch.tripId}
+                </td>
+                <td className="px-gutter-md py-gutter-sm font-mono text-primary">
+                  {batch.batchCode}
+                </td>
+                <td className="px-gutter-md py-gutter-sm font-mono text-on-surface-variant">
+                  {batch.startDate} → {batch.endDate}
+                </td>
+                <td className="px-gutter-md py-gutter-sm font-mono tabular-nums">
+                  ₹{batch.priceInr.toLocaleString('en-IN')}
+                </td>
+                <td className="px-gutter-md py-gutter-sm font-mono tabular-nums">
+                  {batch.bookedSeats} booked • {batch.reservedSeats} held / {batch.totalSeats}
+                </td>
+                <td className="px-gutter-md py-gutter-sm font-mono">{batch.status}</td>
+                {canManageBatches && (
+                  <td className="px-gutter-md py-gutter-sm text-right">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingBatchId(batch.id);
+                        setEditPriceInr(String(batch.priceInr));
+                        setEditTotalSeats(String(batch.totalSeats));
+                        setEditStatus((batch.status as BatchStatus) || 'OPEN');
+                      }}
+                      className="px-gutter-sm py-1 rounded border border-outline-variant bg-surface-container-low font-label text-label-sm"
+                    >
+                      Edit
+                    </button>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {editingBatchId && canManageBatches && (
+        <form
+          onSubmit={handleSaveBatchEdit}
+          className="p-gutter-md rounded-lg border border-primary/40 bg-surface grid grid-cols-1 sm:grid-cols-4 gap-gutter-sm items-end"
+        >
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-sm text-on-surface-variant">Price (INR)</span>
+            <input
+              type="number"
+              min={0}
+              value={editPriceInr}
+              onChange={(e) => setEditPriceInr(e.target.value)}
+              className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-sm text-on-surface-variant">Total Seats</span>
+            <input
+              type="number"
+              min={1}
+              value={editTotalSeats}
+              onChange={(e) => setEditTotalSeats(e.target.value)}
+              className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-sm text-on-surface-variant">Status</span>
+            <select
+              value={editStatus}
+              onChange={(e) => setEditStatus(e.target.value as BatchStatus)}
+              className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+            >
+              {BATCH_STATUSES.map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={isBusy}
+              className="flex-1 min-h-[40px] rounded-md bg-primary text-on-primary font-label text-label-md"
+            >
+              Save
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditingBatchId(null)}
+              className="min-h-[40px] px-3 rounded-md border border-outline-variant font-label text-label-md"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
+

@@ -1,0 +1,299 @@
+import { AdminAuthError } from './adminAuthApi';
+import type {
+  AdminBatch,
+  AdminBatchCreateInput,
+  AdminBatchUpdateInput,
+  AdminBookingStatusUpdateInput,
+  AdminBookingSummary,
+  AdminCategory,
+  AdminCategoryCreateInput,
+  AdminCategoryUpdateInput,
+  AdminRefundResponse,
+  AdminSettingsPayload,
+  AdminSettingsRecord,
+  AdminTelemetry,
+  AdminTrip,
+  AdminTripCreateInput,
+  AdminTripUpdateInput,
+  AuditLogEntry,
+  PresignedUploadInput,
+  PresignedUploadResponse,
+  RefundCreateInput,
+} from '../types/admin';
+
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
+
+async function adminFetch<T>(
+  path: string,
+  accessToken: string,
+  init: RequestInit = {},
+  fallbackError = 'Admin request failed',
+): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(init.headers ?? {}),
+    },
+  });
+
+  if (!response.ok) {
+    let detail = '';
+    try {
+      const parsed = (await response.json()) as { detail?: string; message?: string };
+      detail = parsed.detail || parsed.message || '';
+    } catch {
+      detail = '';
+    }
+    throw new AdminAuthError(
+      detail || `${fallbackError} (HTTP ${response.status}).`,
+      response.status,
+    );
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  return (await response.json()) as T;
+}
+
+/** Site Settings & Landing Page Builder */
+export function fetchAdminSettings(token: string, signal?: AbortSignal): Promise<AdminSettingsRecord> {
+  return adminFetch<AdminSettingsRecord>(
+    '/api/admin/settings',
+    token,
+    { signal },
+    'Unable to load site settings',
+  );
+}
+
+export function updateAdminSettings(
+  token: string,
+  payload: AdminSettingsPayload,
+): Promise<AdminSettingsRecord> {
+  return adminFetch<AdminSettingsRecord>(
+    '/api/admin/settings',
+    token,
+    { method: 'PUT', body: JSON.stringify(payload) },
+    'Unable to update site settings',
+  );
+}
+
+/** Categories */
+export function fetchAdminCategories(token: string, signal?: AbortSignal): Promise<AdminCategory[]> {
+  return adminFetch<AdminCategory[]>(
+    '/api/admin/categories',
+    token,
+    { signal },
+    'Unable to load categories',
+  );
+}
+
+export function createAdminCategory(
+  token: string,
+  payload: AdminCategoryCreateInput,
+): Promise<AdminCategory> {
+  return adminFetch<AdminCategory>(
+    '/api/admin/categories',
+    token,
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Unable to create category',
+  );
+}
+
+export function updateAdminCategory(
+  token: string,
+  categoryId: string,
+  payload: AdminCategoryUpdateInput,
+): Promise<AdminCategory> {
+  return adminFetch<AdminCategory>(
+    `/api/admin/categories/${encodeURIComponent(categoryId)}`,
+    token,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    'Unable to update category',
+  );
+}
+
+export function deleteAdminCategory(token: string, categoryId: string): Promise<void> {
+  return adminFetch<void>(
+    `/api/admin/categories/${encodeURIComponent(categoryId)}`,
+    token,
+    { method: 'DELETE' },
+    'Unable to delete category',
+  );
+}
+
+/** Trips */
+export function fetchAdminTrips(token: string, signal?: AbortSignal): Promise<AdminTrip[]> {
+  return adminFetch<AdminTrip[]>('/api/admin/trips', token, { signal }, 'Unable to load trips');
+}
+
+export function createAdminTrip(token: string, payload: AdminTripCreateInput): Promise<AdminTrip> {
+  return adminFetch<AdminTrip>(
+    '/api/admin/trips',
+    token,
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Unable to create trip',
+  );
+}
+
+export function updateAdminTrip(
+  token: string,
+  tripId: string,
+  payload: AdminTripUpdateInput,
+): Promise<AdminTrip> {
+  return adminFetch<AdminTrip>(
+    `/api/admin/trips/${encodeURIComponent(tripId)}`,
+    token,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    'Unable to update trip',
+  );
+}
+
+export function deleteAdminTrip(token: string, tripId: string): Promise<void> {
+  return adminFetch<void>(
+    `/api/admin/trips/${encodeURIComponent(tripId)}`,
+    token,
+    { method: 'DELETE' },
+    'Unable to delete trip',
+  );
+}
+
+/** Batches */
+export function fetchAdminBatches(
+  token: string,
+  tripId?: string,
+  signal?: AbortSignal,
+): Promise<AdminBatch[]> {
+  const qs = tripId ? `?trip_id=${encodeURIComponent(tripId)}` : '';
+  return adminFetch<AdminBatch[]>(
+    `/api/admin/batches${qs}`,
+    token,
+    { signal },
+    'Unable to load batches',
+  );
+}
+
+export function createAdminBatch(token: string, payload: AdminBatchCreateInput): Promise<AdminBatch> {
+  return adminFetch<AdminBatch>(
+    '/api/admin/batches',
+    token,
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Unable to create batch',
+  );
+}
+
+export function updateAdminBatch(
+  token: string,
+  batchId: string,
+  payload: AdminBatchUpdateInput,
+): Promise<AdminBatch> {
+  return adminFetch<AdminBatch>(
+    `/api/admin/batches/${encodeURIComponent(batchId)}`,
+    token,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    'Unable to update batch',
+  );
+}
+
+/** Bookings & Refunds */
+export function fetchAdminBookings(
+  token: string,
+  params: { status?: string; search?: string } = {},
+  signal?: AbortSignal,
+): Promise<AdminBookingSummary[]> {
+  const query = new URLSearchParams();
+  if (params.status && params.status !== 'ALL') query.set('status', params.status);
+  if (params.search?.trim()) query.set('search', params.search.trim());
+  const qs = query.toString();
+  return adminFetch<AdminBookingSummary[]>(
+    `/api/admin/bookings${qs ? `?${qs}` : ''}`,
+    token,
+    { signal },
+    'Unable to load bookings',
+  );
+}
+
+export function updateAdminBookingStatus(
+  token: string,
+  bookingId: string,
+  payload: AdminBookingStatusUpdateInput,
+): Promise<AdminBookingSummary> {
+  return adminFetch<AdminBookingSummary>(
+    `/api/admin/bookings/${encodeURIComponent(bookingId)}/status`,
+    token,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    'Unable to update booking status',
+  );
+}
+
+export function initiateAdminRefund(
+  token: string,
+  bookingId: string,
+  payload: RefundCreateInput,
+): Promise<AdminRefundResponse> {
+  return adminFetch<AdminRefundResponse>(
+    `/api/admin/bookings/${encodeURIComponent(bookingId)}/refund`,
+    token,
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Unable to initiate refund',
+  );
+}
+
+/** S3 Presigned Upload Pipeline */
+export function requestPresignedUploadUrl(
+  token: string,
+  payload: PresignedUploadInput,
+): Promise<PresignedUploadResponse> {
+  return adminFetch<PresignedUploadResponse>(
+    '/api/admin/upload-url',
+    token,
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Unable to authorize media upload',
+  );
+}
+
+export async function uploadFileToS3PresignedUrl(
+  uploadUrl: string,
+  file: File,
+): Promise<void> {
+  const response = await fetch(uploadUrl, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': file.type || 'application/octet-stream',
+    },
+    body: file,
+  });
+
+  if (!response.ok) {
+    throw new Error(`Direct S3 upload failed (HTTP ${response.status}).`);
+  }
+}
+
+/** Admin Telemetry & Audit Logs */
+export function fetchAdminTelemetry(token: string, signal?: AbortSignal): Promise<AdminTelemetry> {
+  return adminFetch<AdminTelemetry>(
+    '/api/system/telemetry',
+    token,
+    { signal },
+    'Unable to load system telemetry',
+  );
+}
+
+export function fetchAuditLogs(
+  token: string,
+  limit = 50,
+  signal?: AbortSignal,
+): Promise<AuditLogEntry[]> {
+  return adminFetch<AuditLogEntry[]>(
+    `/api/admin/audit-logs?limit=${limit}`,
+    token,
+    { signal },
+    'Unable to load audit logs',
+  );
+}
+

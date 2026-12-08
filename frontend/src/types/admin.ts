@@ -1,6 +1,15 @@
+import type {
+  GalleryImage,
+  ItineraryDay,
+  LandingSectionConfig,
+  PickupPoint,
+  SocialGalleryConfig,
+  SocialLink,
+} from './landing';
+
 /**
  * Administrator authentication and role-based access control contracts
- * aligned with FastAPI `AdminProfileSchema` and `AdminTokenResponse`.
+ * aligned with FastAPI `AdminProfileSchema`, `AdminTokenResponse`, and CMS schemas.
  */
 
 export type AdminRoleSlug =
@@ -25,3 +34,222 @@ export interface AdminTokenPayload {
   admin: AdminProfile;
 }
 
+export interface AdminSettingsPayload {
+  siteTitle: string;
+  tagline: string;
+  logoUrl: string | null;
+  footerSummary: string;
+  whatsappUrl: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  socialLinks: SocialLink[];
+  announcementMessage: string | null;
+  announcementCtaLabel: string | null;
+  announcementCtaHref: string | null;
+  announcementVisible: boolean;
+  heroHeadline: string | null;
+  heroSubheadline: string | null;
+  heroImageUrl: string | null;
+  heroImageAlt: string | null;
+  heroCtaLabel: string | null;
+  heroCtaHref: string | null;
+  sectionsConfig: LandingSectionConfig[];
+  socialGallery: SocialGalleryConfig | null;
+}
+
+export interface AdminSettingsRecord extends AdminSettingsPayload {
+  id: number;
+  updatedAt: string;
+}
+
+export interface AdminCategory {
+  id: string;
+  slug: string;
+  label: string;
+  description: string | null;
+  displayOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminCategoryCreateInput {
+  slug: string;
+  label: string;
+  description?: string | null;
+  displayOrder?: number;
+  isActive?: boolean;
+}
+
+export interface AdminCategoryUpdateInput {
+  label?: string;
+  description?: string | null;
+  displayOrder?: number;
+  isActive?: boolean;
+}
+
+export interface AdminTrip {
+  id: string;
+  slug: string;
+  title: string;
+  locationSummary: string;
+  durationLabel: string;
+  difficulty: string;
+  shortDescription: string | null;
+  description: string | null;
+  basePriceInr: number;
+  coverImageUrl: string;
+  coverImageAlt: string;
+  categoryIds: string[];
+  isFeatured: boolean;
+  isPublished: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminTripCreateInput {
+  slug: string;
+  title: string;
+  locationSummary: string;
+  durationLabel: string;
+  difficulty: string;
+  shortDescription?: string | null;
+  description?: string | null;
+  basePriceInr: number;
+  coverImageUrl: string;
+  coverImageAlt: string;
+  galleryImages?: GalleryImage[];
+  itinerary?: ItineraryDay[];
+  inclusions?: string[];
+  exclusions?: string[];
+  pickupPoints?: PickupPoint[];
+  categoryIds?: string[];
+  isFeatured?: boolean;
+  isPublished?: boolean;
+}
+
+export type AdminTripUpdateInput = Partial<Omit<AdminTripCreateInput, 'slug'>>;
+
+export type BatchStatus = 'OPEN' | 'FULL' | 'CLOSED' | 'CANCELLED';
+
+export interface AdminBatch {
+  id: string;
+  tripId: string;
+  batchCode: string;
+  startDate: string;
+  endDate: string;
+  priceInr: number;
+  totalSeats: number;
+  bookedSeats: number;
+  reservedSeats: number;
+  seatsLeft: number;
+  status: string;
+  isPublished: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminBatchCreateInput {
+  tripId: string;
+  batchCode: string;
+  startDate: string;
+  endDate: string;
+  priceInr: number;
+  totalSeats: number;
+  status?: BatchStatus;
+  isPublished?: boolean;
+}
+
+export interface AdminBatchUpdateInput {
+  startDate?: string;
+  endDate?: string;
+  priceInr?: number;
+  totalSeats?: number;
+  status?: BatchStatus;
+  isPublished?: boolean;
+}
+
+export interface AdminBookingSummary {
+  id: string;
+  publicReference: string;
+  batchId: string;
+  status: string;
+  seatCount: number;
+  totalAmountInr: number;
+  leadName: string;
+  leadEmail: string;
+  leadPhone: string;
+  pickupPoint: string | null;
+  reservedUntil: string | null;
+  confirmedAt: string | null;
+  createdAt: string;
+}
+
+export interface AdminBookingStatusUpdateInput {
+  status: 'CONFIRMED' | 'CANCELLED';
+  reason: string;
+}
+
+export interface RefundCreateInput {
+  amountPaise?: number | null;
+  reason: string;
+}
+
+export interface AdminRefundResponse {
+  id: string;
+  bookingId: string;
+  paymentId: string;
+  providerRefundId: string | null;
+  amountPaise: number;
+  status: string;
+  reason: string | null;
+  processedAt: string | null;
+}
+
+export type UploadCategory =
+  | 'site_logo'
+  | 'hero_banner'
+  | 'trip_cover'
+  | 'trip_gallery'
+  | 'social_moment'
+  | 'expense_receipt'
+  | 'invoice'
+  | 'customer_document';
+
+export interface PresignedUploadInput {
+  category: UploadCategory;
+  filename: string;
+  contentType: string;
+  fileSize: number;
+}
+
+export interface PresignedUploadResponse {
+  uploadUrl: string;
+  objectKey: string;
+  expiresInSeconds: number;
+  visibility: 'public' | 'private';
+  publicUrl: string | null;
+}
+
+export interface AdminTelemetry {
+  appEnv: string;
+  version: string;
+  uptimeSeconds: number;
+  databaseStatus: 'connected' | 'unavailable';
+  dbLatencyMs: number | null;
+  s3PublicConfigured: boolean;
+  s3PrivateConfigured: boolean;
+  activeReservationsCount: number;
+  confirmedBookingsCount: number;
+  checkedAt: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  actorAdminId: string | null;
+  action: string;
+  resourceType: string;
+  resourceId: string | null;
+  details: Record<string, unknown>;
+  createdAt: string;
+}

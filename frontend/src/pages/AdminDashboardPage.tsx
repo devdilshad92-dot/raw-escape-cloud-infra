@@ -1,59 +1,421 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AdminBatchesSection } from '../components/admin/AdminBatchesSection';
+import { AdminBookingsSection } from '../components/admin/AdminBookingsSection';
+import { AdminCatalogSection } from '../components/admin/AdminCatalogSection';
+import { AdminOverviewSection } from '../components/admin/AdminOverviewSection';
+import { AdminSidebar } from '../components/admin/AdminSidebar';
+import { AdminSiteSettingsSection } from '../components/admin/AdminSiteSettingsSection';
+import { AdminTelemetryDrawer } from '../components/admin/AdminTelemetryDrawer';
+import { S3UploadField } from '../components/admin/S3UploadField';
 import { useAdminAuth } from '../context/adminAuthStore';
+import {
+  fetchAdminBatches,
+  fetchAdminBookings,
+  fetchAdminCategories,
+  fetchAdminSettings,
+  fetchAdminTelemetry,
+  fetchAdminTrips,
+  fetchAuditLogs,
+} from '../services/adminCmsApi';
+import type {
+  AdminBatch,
+  AdminBookingSummary,
+  AdminCategory,
+  AdminSettingsRecord,
+  AdminTelemetry,
+  AdminTrip,
+  AuditLogEntry,
+  PresignedUploadResponse,
+  UploadCategory,
+} from '../types/admin';
+import {
+  getAllowedTabs,
+  getRoleCapabilities,
+  type AdminTabKey,
+} from '../utils/adminRoles';
+
+const UPLOAD_CATEGORIES: Array<{ value: UploadCategory; label: string }> = [
+  { value: 'hero_banner', label: 'Public: Hero Banner' },
+  { value: 'site_logo', label: 'Public: Site Logo' },
+  { value: 'trip_cover', label: 'Public: Trip Cover' },
+  { value: 'trip_gallery', label: 'Public: Trip Gallery' },
+  { value: 'social_moment', label: 'Public: Social Moment' },
+  { value: 'expense_receipt', label: 'Private: Expense Receipt' },
+  { value: 'invoice', label: 'Private: Invoice' },
+  { value: 'customer_document', label: 'Private: Customer Document' },
+];
 
 /**
- * Authenticated administrator workspace shell (expanded with CMS modules next).
+ * Role-protected Admin Dashboard & Dynamic CMS (`/admin/dashboard`).
  */
 export function AdminDashboardPage() {
   const navigate = useNavigate();
-  const { admin, signOut } = useAdminAuth();
+  const { admin, signOut, getValidAccessToken } = useAdminAuth();
+
+  const capabilities = useMemo(
+    () => getRoleCapabilities(admin?.role ?? ''),
+    [admin?.role],
+  );
+  const allowedTabs = useMemo(() => getAllowedTabs(admin?.role ?? ''), [admin?.role]);
+
+  const [activeTab, setActiveTab] = useState<AdminTabKey>(
+    () => allowedTabs[0] ?? 'media',
+  );
+
+  const [settings, setSettings] = useState<AdminSettingsRecord | null>(null);
+  const [categories, setCategories] = useState<AdminCategory[]>([]);
+  const [trips, setTrips] = useState<AdminTrip[]>([]);
+  const [batches, setBatches] = useState<AdminBatch[]>([]);
+  const [bookings, setBookings] = useState<AdminBookingSummary[]>([]);
+  const [telemetry, setTelemetry] = useState<AdminTelemetry | null>(null);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [telemetryError, setTelemetryError] = useState<string | null>(null);
+  const [isTelemetryLoading, setIsTelemetryLoading] = useState<boolean>(false);
+  const [isTelemetryDrawerOpen, setIsTelemetryDrawerOpen] = useState<boolean>(false);
+
+  const [mediaCategory, setMediaCategory] = useState<UploadCategory>('trip_cover');
+  const [uploadedAssets, setUploadedAssets] = useState<PresignedUploadResponse[]>([]);
+
+  useEffect(() => {
+    if (allowedTabs.length > 0 && !allowedTabs.includes(activeTab)) {
+      setActiveTab(allowedTabs[0]);
+    }
+  }, [allowedTabs, activeTab]);
+
+  const loadWorkspaceData = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const token = await getValidAccessToken();
+      if (!token) {
+        return;
+      }
+
+      const tasks: Array<Promise<void>> = [];
+
+      if (capabilities.canManageSettings) {
+        tasks.push(fetchAdminSettings(token).then((res) => setSettings(res)));
+      }
+      if (capabilities.canViewCategories) {
+        tasks.push(fetchAdminCategories(token).then((res) => setCategories(res)));
+      }
+      if (capabilities.canViewTrips) {
+        tasks.push(fetchAdminTrips(token).then((res) => setTrips(res)));
+      }
+      if (capabilities.canViewBatches) {
+        tasks.push(fetchAdminBatches(token).then((res) => setBatches(res)));
+      }
+      if (capabilities.canViewBookings) {
+        tasks.push(fetchAdminBookings(token).then((res) => setBookings(res)));
+      }
+      if (capabilities.canViewTelemetry) {
+        tasks.push(
+          fetchAdminTelemetry(token)
+            .then((res) => {
+              setTelemetry(res);
+              setTelemetryError(null);
+            })
+            .catch((err) => {
+              setTelemetryError(
+                err instanceof Error ? err.message : 'Unable to fetch telemetry.',
+              );
+            }),
+        );
+      }
+      if (capabilities.canViewAuditLogs) {
+        tasks.push(fetchAuditLogs(token, 50).then((res) => setAuditLogs(res)));
+      }
+
+      await Promise.all(tasks);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Unable to load admin workspace.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [capabilities, getValidAccessToken]);
+
+  useEffect(() => {
+    if (admin) {
+      void loadWorkspaceData();
+    }
+  }, [admin, loadWorkspaceData]);
+
+  const handleRefreshTelemetry = async () => {
+    if (!capabilities.canViewTelemetry) return;
+    setIsTelemetryLoading(true);
+    setTelemetryError(null);
+    try {
+      const token = await getValidAccessToken();
+      if (!token) return;
+      const snapshot = await fetchAdminTelemetry(token);
+      setTelemetry(snapshot);
+    } catch (err) {
+      setTelemetryError(err instanceof Error ? err.message : 'Unable to load telemetry.');
+    } finally {
+      setIsTelemetryLoading(false);
+    }
+  };
 
   const handleSignOut = async () => {
     await signOut();
     navigate('/admin/login', { replace: true });
   };
 
+  if (!admin) {
+    return null;
+  }
+
   return (
-    <div className="min-h-screen bg-surface text-on-surface">
-      <header className="border-b border-outline-variant bg-surface-container-low">
-        <div className="max-w-6xl mx-auto px-page-margin md:px-gutter-xl py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+    <div className="min-h-screen flex bg-surface text-on-surface">
+      <AdminSidebar
+        admin={admin}
+        siteTitle={settings?.siteTitle}
+        allowedTabs={allowedTabs}
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        onSignOut={handleSignOut}
+      />
+
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="sticky top-0 z-30 bg-surface/90 backdrop-blur-md border-b border-outline-variant px-page-margin md:px-gutter-xl py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
           <div>
             <h1 className="font-headline text-title-lg text-on-surface">
-              Admin Operations Workspace
+              Operations &amp; CMS Console
             </h1>
             <p className="font-body text-body-sm text-on-surface-variant">
-              Signed in as {admin?.fullName} ({admin?.role})
+              Signed in as {admin.fullName} ({admin.role})
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleSignOut}
-            className="min-h-[40px] px-gutter-md rounded-md border border-outline bg-surface text-on-surface font-label text-label-md hover:bg-surface-container transition-colors"
-          >
-            Sign Out
-          </button>
-        </div>
-      </header>
 
-      <main className="max-w-6xl mx-auto px-page-margin md:px-gutter-xl py-gutter-xl">
-        <section className="p-gutter-lg rounded-xl border border-outline-variant bg-surface-container-low flex flex-col gap-gutter-sm">
-          <h2 className="font-headline text-title-md text-on-surface">Active Session Role</h2>
-          <p className="font-mono text-mono-sm text-secondary">{admin?.role}</p>
-          {admin?.permissions && admin.permissions.length > 0 && (
-            <div className="flex flex-wrap gap-gutter-xs pt-1">
-              {admin.permissions.map((perm) => (
+          <div className="flex items-center gap-gutter-sm">
+            {capabilities.canViewTelemetry && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsTelemetryDrawerOpen(true);
+                  void handleRefreshTelemetry();
+                }}
+                className="inline-flex items-center gap-gutter-xs px-gutter-md min-h-[40px] rounded-full bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-on-surface hover:bg-surface-container transition-colors"
+              >
                 <span
-                  key={perm}
-                  className="px-gutter-sm py-0.5 rounded-full bg-surface-container font-mono text-mono-sm text-on-surface-variant"
-                >
-                  {perm}
-                </span>
-              ))}
+                  className={`w-2 h-2 rounded-full ${
+                    telemetry?.databaseStatus === 'connected' ? 'bg-success' : 'bg-outline'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>Admin Telemetry</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="lg:hidden min-h-[40px] px-gutter-md rounded-md border border-outline bg-surface font-label text-label-md"
+            >
+              Sign Out
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 px-page-margin md:px-gutter-xl py-gutter-xl max-w-6xl w-full mx-auto flex flex-col gap-gutter-xl">
+          {loadError && (
+            <div
+              role="alert"
+              className="p-gutter-md rounded-lg border border-error/40 bg-error-container/40 flex items-center justify-between gap-gutter-md"
+            >
+              <span className="font-body text-body-md text-error">{loadError}</span>
+              <button
+                type="button"
+                onClick={() => void loadWorkspaceData()}
+                className="px-gutter-md py-1 rounded-md bg-primary text-on-primary font-label text-label-sm"
+              >
+                Retry
+              </button>
             </div>
           )}
-        </section>
-      </main>
+
+          {isLoading ? (
+            <div
+              aria-busy="true"
+              aria-label="Loading admin workspace"
+              className="h-64 rounded-xl bg-surface-container-low border border-outline-variant animate-pulse"
+            />
+          ) : (
+            <>
+              {activeTab === 'overview' && capabilities.canViewTelemetry && (
+                <AdminOverviewSection
+                  trips={trips}
+                  batches={batches}
+                  bookings={bookings}
+                  telemetry={telemetry}
+                  onOpenTelemetry={() => setIsTelemetryDrawerOpen(true)}
+                />
+              )}
+
+              {activeTab === 'cms' && capabilities.canManageSettings && (
+                <AdminSiteSettingsSection
+                  settings={settings}
+                  getToken={getValidAccessToken}
+                  onSaved={(updated) => setSettings(updated)}
+                />
+              )}
+
+              {activeTab === 'catalog' &&
+                (capabilities.canViewTrips || capabilities.canViewCategories) && (
+                  <AdminCatalogSection
+                    categories={categories}
+                    trips={trips}
+                    canManageCategories={capabilities.canManageCategories}
+                    canManageTrips={capabilities.canManageTrips}
+                    getToken={getValidAccessToken}
+                    onCategoriesChange={setCategories}
+                    onTripsChange={setTrips}
+                  />
+                )}
+
+              {activeTab === 'batches' && capabilities.canViewBatches && (
+                <AdminBatchesSection
+                  batches={batches}
+                  trips={trips}
+                  canManageBatches={capabilities.canManageBatches}
+                  getToken={getValidAccessToken}
+                  onBatchesChange={setBatches}
+                />
+              )}
+
+              {activeTab === 'bookings' && capabilities.canViewBookings && (
+                <AdminBookingsSection
+                  bookings={bookings}
+                  canUpdateStatus={capabilities.canUpdateBookingStatus}
+                  canInitiateRefund={capabilities.canInitiateRefund}
+                  getToken={getValidAccessToken}
+                  onBookingsChange={setBookings}
+                />
+              )}
+
+              {activeTab === 'media' && capabilities.canUploadMedia && (
+                <section
+                  aria-labelledby="s3-media-heading"
+                  className="p-gutter-lg md:p-gutter-xl rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-lg"
+                >
+                  <div>
+                    <h2 id="s3-media-heading" className="font-headline text-headline-md text-on-surface">
+                      AWS S3 Media &amp; Private Document Upload
+                    </h2>
+                    <p className="font-body text-body-md text-on-surface-variant">
+                      Upload public storefront images or private operational receipts and customer
+                      documents via short-lived presigned PUT URLs.
+                    </p>
+                  </div>
+
+                  <label className="flex flex-col gap-1 max-w-sm">
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      Upload Category
+                    </span>
+                    <select
+                      value={mediaCategory}
+                      onChange={(e) => setMediaCategory(e.target.value as UploadCategory)}
+                      className="min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md"
+                    >
+                      {UPLOAD_CATEGORIES.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <S3UploadField
+                    category={mediaCategory}
+                    label="Select File for Direct S3 Upload"
+                    accept="image/*,application/pdf"
+                    getToken={getValidAccessToken}
+                    onUploaded={(res) => setUploadedAssets((prev) => [res, ...prev])}
+                  />
+
+                  {uploadedAssets.length > 0 && (
+                    <div className="flex flex-col gap-gutter-xs">
+                      <h3 className="font-label text-label-md text-on-surface">
+                        Uploaded Object Keys (Session)
+                      </h3>
+                      <ul className="flex flex-col gap-gutter-xs">
+                        {uploadedAssets.map((item) => (
+                          <li
+                            key={item.objectKey}
+                            className="p-gutter-sm rounded-md bg-surface border border-outline-variant font-mono text-mono-sm flex flex-wrap items-center justify-between gap-2"
+                          >
+                            <span>
+                              [{item.visibility}] {item.objectKey}
+                            </span>
+                            {item.publicUrl && (
+                              <a
+                                href={item.publicUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-primary underline"
+                              >
+                                Public URL
+                              </a>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {activeTab === 'audit' && capabilities.canViewAuditLogs && (
+                <section
+                  aria-labelledby="audit-logs-heading"
+                  className="p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-md"
+                >
+                  <h2 id="audit-logs-heading" className="font-headline text-headline-md text-on-surface">
+                    Administrative Audit Log
+                  </h2>
+                  {auditLogs.length === 0 ? (
+                    <p className="font-body text-body-md text-on-surface-variant">
+                      No audit events recorded yet.
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-outline-variant rounded-md border border-outline-variant bg-surface">
+                      {auditLogs.map((entry) => (
+                        <li
+                          key={entry.id}
+                          className="p-gutter-md flex flex-wrap items-center justify-between gap-2 font-mono text-mono-sm"
+                        >
+                          <span>
+                            {entry.action} ({entry.resourceType}
+                            {entry.resourceId ? `:${entry.resourceId}` : ''})
+                          </span>
+                          <span className="text-on-surface-variant">
+                            {new Date(entry.createdAt).toLocaleString('en-IN')}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              )}
+            </>
+          )}
+        </main>
+      </div>
+
+      {capabilities.canViewTelemetry && (
+        <AdminTelemetryDrawer
+          isOpen={isTelemetryDrawerOpen}
+          telemetry={telemetry}
+          error={telemetryError}
+          isLoading={isTelemetryLoading}
+          onRefresh={() => void handleRefreshTelemetry()}
+          onClose={() => setIsTelemetryDrawerOpen(false)}
+        />
+      )}
     </div>
   );
 }
-

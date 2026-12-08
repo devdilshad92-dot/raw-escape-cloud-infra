@@ -104,16 +104,16 @@
 ### Admin CMS
 
 - [x] Build protected Admin Login (`/admin/login`)
-- [ ] Build Admin Dashboard (`/admin/dashboard`)
-- [ ] Global site settings management
-- [ ] Homepage content management
-- [ ] Category and destination management
-- [ ] Trip and itinerary management
-- [ ] Batch and seat capacity management
-- [ ] Booking management
-- [ ] Payment and refund visibility
-- [ ] S3 media upload interface
-- [ ] Role-based admin navigation
+- [x] Build Admin Dashboard (`/admin/dashboard`)
+- [x] Global site settings management
+- [x] Homepage content management
+- [x] Category and destination management
+- [x] Trip and itinerary management
+- [x] Batch and seat capacity management
+- [x] Booking management
+- [x] Payment and refund visibility
+- [x] S3 media upload interface
+- [x] Role-based admin navigation
 
 ### Integration (Early Milestone Checkpoint)
 
