@@ -24,6 +24,7 @@ const TRIP: AdminTrip = {
   shortDescription: null,
   description: null,
   basePriceInr: 2599,
+  originalPriceInr: null,
   coverImageUrl: 'https://cdn.example.com/cover.jpg',
   coverImageAlt: 'Cover',
   categoryIds: ['cat-1'],

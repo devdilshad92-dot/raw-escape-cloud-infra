@@ -124,6 +124,7 @@ export interface AdminTrip {
   shortDescription: string | null;
   description: string | null;
   basePriceInr: number;
+  originalPriceInr: number | null;
   coverImageUrl: string;
   coverImageAlt: string;
   categoryIds: string[];
@@ -142,6 +143,8 @@ export interface AdminTripCreateInput {
   shortDescription?: string | null;
   description?: string | null;
   basePriceInr: number;
+  /** Genuine pre-discount reference price; null clears it on update. */
+  originalPriceInr?: number | null;
   coverImageUrl: string;
   coverImageAlt: string;
   galleryImages?: GalleryImage[];
@@ -165,6 +168,7 @@ export interface AdminBatch {
   startDate: string;
   endDate: string;
   priceInr: number;
+  originalPriceInr: number | null;
   totalSeats: number;
   bookedSeats: number;
   reservedSeats: number;
@@ -181,6 +185,7 @@ export interface AdminBatchCreateInput {
   startDate: string;
   endDate: string;
   priceInr: number;
+  originalPriceInr?: number | null;
   totalSeats: number;
   status?: BatchStatus;
   isPublished?: boolean;
@@ -190,6 +195,8 @@ export interface AdminBatchUpdateInput {
   startDate?: string;
   endDate?: string;
   priceInr?: number;
+  /** Send null to clear the reference price. */
+  originalPriceInr?: number | null;
   totalSeats?: number;
   status?: BatchStatus;
   isPublished?: boolean;

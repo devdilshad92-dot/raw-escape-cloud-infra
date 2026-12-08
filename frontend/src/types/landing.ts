@@ -50,6 +50,8 @@ export interface TripBatchCardData {
   locationSummary: string;
   durationLabel: string;
   priceFormatted: string;
+  /** Struck-through reference price; present only when it exceeds the active price. */
+  originalPriceFormatted?: string | null;
   seatsLeft: number;
   seatsFilled: number;
   totalSeats: number;
@@ -122,6 +124,8 @@ export interface BatchAvailability {
   endDate: string;
   priceInr: number;
   priceFormatted: string;
+  originalPriceInr?: number | null;
+  originalPriceFormatted?: string | null;
   totalSeats: number;
   bookedSeats: number;
   reservedSeats: number;
@@ -140,6 +144,8 @@ export interface TripSummary {
   shortDescription: string | null;
   basePriceInr: number;
   priceFormatted: string;
+  originalPriceInr?: number | null;
+  originalPriceFormatted?: string | null;
   coverImageUrl: string;
   coverImageAlt: string;
   isFeatured: boolean;
