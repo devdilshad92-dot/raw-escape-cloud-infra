@@ -17,6 +17,14 @@ import type {
 import type { ItineraryDay, PickupPoint } from '../../types/landing';
 import { parseGroupDiscount } from '../../utils/groupDiscount';
 import { packingListToText, parsePackingListText } from '../../utils/packingList';
+import {
+  MAX_CANCELLATION_POLICY_LENGTH,
+  MAX_TRAVEL_NOTE_LENGTH,
+  TRAVEL_MODES,
+  toHowToReachPayload,
+  toTravelNotesDraft,
+  type TravelNotesDraft,
+} from '../../utils/travelInfo';
 import { parseMaxAltitude } from '../../utils/altitude';
 import { parseReferencePrice } from '../../utils/referencePrice';
 import { BrochureStudioModal } from './BrochureStudioModal';
@@ -41,6 +49,8 @@ interface TripDraftState {
   durationLabel: string;
   difficulty: string;
   maxAltitudeM: string;
+  travelNotes: TravelNotesDraft;
+  cancellationPolicy: string;
   basePriceInr: string;
   originalPriceInr: string;
   groupDiscountMinSeats: string;
@@ -68,6 +78,8 @@ const EMPTY_TRIP_DRAFT: TripDraftState = {
   durationLabel: '2D/1N',
   difficulty: 'Moderate',
   maxAltitudeM: '',
+  travelNotes: toTravelNotesDraft(null),
+  cancellationPolicy: '',
   basePriceInr: '2500',
   originalPriceInr: '',
   groupDiscountMinSeats: '',
@@ -205,6 +217,8 @@ export function AdminCatalogSection({
       durationLabel: trip.durationLabel,
       difficulty: trip.difficulty,
       maxAltitudeM: trip.maxAltitudeM != null ? String(trip.maxAltitudeM) : '',
+      travelNotes: toTravelNotesDraft(trip.howToReach),
+      cancellationPolicy: trip.cancellationPolicy ?? '',
       basePriceInr: String(trip.basePriceInr),
       originalPriceInr: trip.originalPriceInr != null ? String(trip.originalPriceInr) : '',
       groupDiscountMinSeats:
@@ -285,6 +299,14 @@ export function AdminCatalogSection({
       setError(altitude.error);
       return;
     }
+    if (Object.values(tripDraft.travelNotes).some((note) => note.trim().length > MAX_TRAVEL_NOTE_LENGTH)) {
+      setError(`Each How to Reach note must be at most ${MAX_TRAVEL_NOTE_LENGTH} characters.`);
+      return;
+    }
+    if (tripDraft.cancellationPolicy.trim().length > MAX_CANCELLATION_POLICY_LENGTH) {
+      setError(`The cancellation policy must be at most ${MAX_CANCELLATION_POLICY_LENGTH} characters.`);
+      return;
+    }
 
     setError(null);
     setStatusMessage(null);
@@ -316,6 +338,8 @@ export function AdminCatalogSection({
           durationLabel: tripDraft.durationLabel.trim(),
           difficulty: tripDraft.difficulty.trim(),
           maxAltitudeM: altitude.value,
+          howToReach: toHowToReachPayload(tripDraft.travelNotes),
+          cancellationPolicy: tripDraft.cancellationPolicy.trim() || null,
           basePriceInr: activePrice,
           originalPriceInr: reference.value,
           groupDiscountMinSeats: groupDiscount.minSeats,
@@ -346,6 +370,8 @@ export function AdminCatalogSection({
           durationLabel: tripDraft.durationLabel.trim(),
           difficulty: tripDraft.difficulty.trim(),
           maxAltitudeM: altitude.value,
+          howToReach: toHowToReachPayload(tripDraft.travelNotes),
+          cancellationPolicy: tripDraft.cancellationPolicy.trim() || null,
           basePriceInr: activePrice,
           originalPriceInr: reference.value,
           groupDiscountMinSeats: groupDiscount.minSeats,
@@ -934,6 +960,44 @@ export function AdminCatalogSection({
                     }))
                   }
                   className="rounded-md border border-outline-variant bg-surface p-2 font-mono text-mono-sm"
+                />
+              </label>
+
+              <fieldset className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
+                <legend className="font-label text-label-sm text-on-surface-variant mb-1">
+                  How to Reach (optional; leave a mode blank to hide it)
+                </legend>
+                {TRAVEL_MODES.map((mode) => (
+                  <label key={mode.key} className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      {mode.label}
+                    </span>
+                    <textarea
+                      rows={2}
+                      maxLength={MAX_TRAVEL_NOTE_LENGTH}
+                      value={tripDraft.travelNotes[mode.key]}
+                      onChange={(e) =>
+                        setTripDraft((p) => ({
+                          ...p,
+                          travelNotes: { ...p.travelNotes, [mode.key]: e.target.value },
+                        }))
+                      }
+                      className="rounded-md border border-outline-variant bg-surface p-2 font-body text-body-sm"
+                    />
+                  </label>
+                ))}
+              </fieldset>
+
+              <label className="flex flex-col gap-1 md:col-span-2">
+                <span className="font-label text-label-sm text-on-surface-variant">
+                  Cancellation Policy (optional)
+                </span>
+                <textarea
+                  rows={4}
+                  maxLength={MAX_CANCELLATION_POLICY_LENGTH}
+                  value={tripDraft.cancellationPolicy}
+                  onChange={(e) => setTripDraft((p) => ({ ...p, cancellationPolicy: e.target.value }))}
+                  className="rounded-md border border-outline-variant bg-surface p-2 font-body text-body-sm"
                 />
               </label>
             </div>
