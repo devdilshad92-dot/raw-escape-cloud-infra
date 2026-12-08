@@ -23,6 +23,8 @@ export interface BookingCreateInput {
   travelers: TravelerInput[];
   notes?: string | null;
   idempotencyKey?: string | null;
+  /** Re-validated on the server; an inapplicable code fails with `invalid_promo_code`. */
+  promoCode?: string | null;
 }
 
 export interface TravelerRecord {
@@ -61,6 +63,12 @@ export interface BookingReservation {
   status: string;
   seatCount: number;
   unitPriceInr: number;
+  /** Price breakdown fixed at reservation time: total = subtotal − discounts. */
+  subtotalInr?: number;
+  groupDiscountPercent?: number | null;
+  groupDiscountInr?: number;
+  promoCode?: string | null;
+  promoDiscountInr?: number;
   totalAmountInr: number;
   totalFormatted: string;
   currency: string;
@@ -101,3 +109,25 @@ export interface PaymentVerifyResult {
   signatureVerified: boolean;
 }
 
+export interface PriceQuoteInput {
+  batchId: string;
+  seatCount: number;
+  promoCode?: string | null;
+}
+
+/** `POST /api/public/pricing/quote`: live breakdown in whole rupees; nothing is reserved. */
+export interface PriceQuote {
+  batchId: string;
+  seatCount: number;
+  unitPriceInr: number;
+  subtotalInr: number;
+  groupDiscountPercent: number | null;
+  groupDiscountInr: number;
+  groupDiscountMinSeats: number | null;
+  promoCode: string | null;
+  promoDiscountInr: number;
+  /** Why the requested promo code was not applied, when it was not. */
+  promoError: string | null;
+  totalInr: number;
+  totalFormatted: string;
+}

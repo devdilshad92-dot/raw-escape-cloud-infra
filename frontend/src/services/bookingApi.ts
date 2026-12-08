@@ -4,6 +4,8 @@ import type {
   PaymentOrder,
   PaymentVerifyInput,
   PaymentVerifyResult,
+  PriceQuote,
+  PriceQuoteInput,
 } from '../types/booking';
 import { apiFetch, toApiError } from './apiError';
 
@@ -136,3 +138,19 @@ export function verifyRazorpayPayment(
   );
 }
 
+/**
+ * Live checkout price breakdown (group discount and promo code). Nothing is reserved; the
+ * reservation re-checks everything on the server.
+ */
+export function fetchPriceQuote(input: PriceQuoteInput, signal?: AbortSignal): Promise<PriceQuote> {
+  return requestJson<PriceQuote>(
+    '/api/public/pricing/quote',
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+      signal,
+    },
+    'Unable to calculate the price',
+  );
+}

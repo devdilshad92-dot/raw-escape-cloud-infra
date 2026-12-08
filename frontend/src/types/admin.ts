@@ -154,6 +154,8 @@ export interface AdminTrip {
   description: string | null;
   basePriceInr: number;
   originalPriceInr: number | null;
+  groupDiscountMinSeats?: number | null;
+  groupDiscountPercent?: number | null;
   coverImageUrl: string;
   coverImageAlt: string;
   categoryIds: string[];
@@ -174,6 +176,9 @@ export interface AdminTripCreateInput {
   basePriceInr: number;
   /** Genuine pre-discount reference price; null clears it on update. */
   originalPriceInr?: number | null;
+  /** Set both or neither; null clears them on update. */
+  groupDiscountMinSeats?: number | null;
+  groupDiscountPercent?: number | null;
   coverImageUrl: string;
   coverImageAlt: string;
   galleryImages?: GalleryImage[];
@@ -237,6 +242,10 @@ export interface AdminBookingSummary {
   batchId: string;
   status: string;
   seatCount: number;
+  subtotalInr?: number;
+  groupDiscountInr?: number;
+  promoCode?: string | null;
+  promoDiscountInr?: number;
   totalAmountInr: number;
   leadName: string;
   leadEmail: string;
@@ -315,3 +324,45 @@ export interface AuditLogEntry {
   details: Record<string, unknown>;
   createdAt: string;
 }
+
+export type PromoDiscountType = 'PERCENT' | 'FLAT';
+
+export interface AdminPromoCode {
+  id: string;
+  code: string;
+  description: string | null;
+  discountType: PromoDiscountType;
+  discountValue: number;
+  maxDiscountInr: number | null;
+  minSeats: number;
+  minSubtotalInr: number | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  maxUses: number | null;
+  maxUsesPerEmail: number | null;
+  isActive: boolean;
+  /** Empty means every trip. */
+  tripIds: string[];
+  /** Live holds plus confirmed bookings using this code. */
+  uses: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminPromoCodeCreateInput {
+  code: string;
+  description?: string | null;
+  discountType: PromoDiscountType;
+  discountValue: number;
+  maxDiscountInr?: number | null;
+  minSeats?: number;
+  minSubtotalInr?: number | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  maxUses?: number | null;
+  maxUsesPerEmail?: number | null;
+  isActive?: boolean;
+  tripIds?: string[];
+}
+
+export type AdminPromoCodeUpdateInput = Partial<Omit<AdminPromoCodeCreateInput, 'code'>>;

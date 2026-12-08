@@ -9,6 +9,9 @@ import type {
   AdminCategory,
   AdminCategoryCreateInput,
   AdminCategoryUpdateInput,
+  AdminPromoCode,
+  AdminPromoCodeCreateInput,
+  AdminPromoCodeUpdateInput,
   AdminRefundResponse,
   AdminReview,
   AdminReviewCreateInput,
@@ -401,3 +404,46 @@ export function fetchAuditLogs(
   );
 }
 
+/** Promo codes (operations and finance) */
+export function fetchAdminPromoCodes(token: string, signal?: AbortSignal): Promise<AdminPromoCode[]> {
+  return adminFetch<AdminPromoCode[]>(
+    '/api/admin/promo-codes',
+    token,
+    { signal },
+    'Unable to load promo codes',
+  );
+}
+
+export function createAdminPromoCode(
+  token: string,
+  payload: AdminPromoCodeCreateInput,
+): Promise<AdminPromoCode> {
+  return adminFetch<AdminPromoCode>(
+    '/api/admin/promo-codes',
+    token,
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Unable to create promo code',
+  );
+}
+
+export function updateAdminPromoCode(
+  token: string,
+  promoId: string,
+  payload: AdminPromoCodeUpdateInput,
+): Promise<AdminPromoCode> {
+  return adminFetch<AdminPromoCode>(
+    `/api/admin/promo-codes/${encodeURIComponent(promoId)}`,
+    token,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    'Unable to update promo code',
+  );
+}
+
+export function deleteAdminPromoCode(token: string, promoId: string): Promise<void> {
+  return adminFetch<void>(
+    `/api/admin/promo-codes/${encodeURIComponent(promoId)}`,
+    token,
+    { method: 'DELETE' },
+    'Unable to delete promo code',
+  );
+}
