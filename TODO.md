@@ -51,7 +51,7 @@
 - [x] Implement trip details and itinerary APIs
 - [x] Implement batch availability API
 - [x] Implement admin CRUD APIs
-- [ ] Implement S3 presigned upload URL endpoint
+- [x] Implement S3 presigned upload URL endpoint
 
 ### Booking and Payments
 
@@ -66,8 +66,8 @@
 
 ### System
 
-- [ ] Implement restricted DevOps telemetry endpoint
-- [ ] Implement notification service interfaces
+- [x] Implement restricted DevOps telemetry endpoint
+- [x] Implement notification service interfaces
 - [x] Add backend unit and integration tests
 - [x] Add booking concurrency and payment webhook tests
 

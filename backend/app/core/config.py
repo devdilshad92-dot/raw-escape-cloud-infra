@@ -52,6 +52,16 @@ class Settings(BaseSettings):
     razorpay_key_secret: str = Field(default="", description="Razorpay API Key Secret.")
     razorpay_webhook_secret: str = Field(default="", description="Razorpay Webhook Secret.")
 
+    aws_region: str = Field(default="ap-south-1", description="AWS region for S3 operations.")
+    s3_public_bucket: str = Field(default="", description="S3 bucket for public media.")
+    s3_private_bucket: str = Field(default="", description="S3 bucket for private documents.")
+    s3_public_cdn_base_url: str = Field(default="", description="Optional public CDN base URL.")
+    s3_presigned_expire_seconds: int = Field(default=300, ge=60, le=900)
+    s3_max_upload_bytes: int = Field(default=10 * 1024 * 1024, ge=1024)
+
+    whatsapp_phone_number_id: str = Field(default="", description="Meta WhatsApp Phone Number ID.")
+    whatsapp_access_token: str = Field(default="", description="Meta WhatsApp Cloud API token.")
+
     @model_validator(mode="after")
     def validate_non_local_secrets(self) -> "Settings":
         """Prevent staging or production startup with weak or placeholder JWT secrets."""
