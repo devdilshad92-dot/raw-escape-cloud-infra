@@ -210,6 +210,43 @@ class ItineraryDaySchema(CamelModel):
     description: str
 
 
+TRAVEL_MODES = ("bus", "train", "air", "road")
+MAX_TRAVEL_NOTE_LENGTH = 1000
+MAX_CANCELLATION_POLICY_LENGTH = 4000
+
+
+class HowToReachSchema(CamelModel):
+    """Per-mode travel notes for reaching the trek start; blank modes are omitted."""
+
+    bus: str | None = Field(default=None, max_length=MAX_TRAVEL_NOTE_LENGTH)
+    train: str | None = Field(default=None, max_length=MAX_TRAVEL_NOTE_LENGTH)
+    air: str | None = Field(default=None, max_length=MAX_TRAVEL_NOTE_LENGTH)
+    road: str | None = Field(default=None, max_length=MAX_TRAVEL_NOTE_LENGTH)
+
+    @field_validator(*TRAVEL_MODES, mode="before")
+    @classmethod
+    def blank_to_none(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+
+def compact_how_to_reach(raw: object) -> dict[str, str] | None:
+    """Keep only non-empty, known travel notes; `None` when nothing is left."""
+    if not isinstance(raw, dict):
+        return None
+    notes = {
+        mode: raw[mode].strip()[:MAX_TRAVEL_NOTE_LENGTH]
+        for mode in TRAVEL_MODES
+        if isinstance(raw.get(mode), str) and raw[mode].strip()
+    }
+    return notes or None
+
+
+def clean_cancellation_policy(value: object) -> object:
+    return (value.strip() or None) if isinstance(value, str) else value
+
+
 class PackingCategorySchema(CamelModel):
     """One group of a trip's packing checklist, e.g. "Clothing" with its items."""
 
@@ -254,5 +291,7 @@ class TripDetailSchema(TripSummarySchema):
     exclusions: list[str]
     pickup_points: list[PickupPointSchema]
     packing_list: list[PackingCategorySchema] = Field(default_factory=list)
+    how_to_reach: HowToReachSchema | None = None
+    cancellation_policy: str | None = None
     batches: list[BatchAvailabilitySchema]
 
