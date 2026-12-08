@@ -279,10 +279,13 @@ async def delete_admin_social_gallery_item(
     await db.commit()
 
 
-async def list_admin_reviews(db: AsyncSession) -> list[AdminReviewResponse]:
-    result = await db.execute(
-        select(Review).order_by(Review.sort_order.asc(), Review.created_at.desc())
-    )
+async def list_admin_reviews(
+    db: AsyncSession, *, pending_only: bool = False
+) -> list[AdminReviewResponse]:
+    stmt = select(Review).order_by(Review.sort_order.asc(), Review.created_at.desc())
+    if pending_only:
+        stmt = stmt.where(Review.source == "CUSTOMER", Review.approved_at.is_(None))
+    result = await db.execute(stmt)
     return [AdminReviewResponse.model_validate(r) for r in result.scalars().all()]
 
 
@@ -323,10 +326,17 @@ async def update_admin_review(
     for field, value in changes.items():
         setattr(review, field, value)
 
+    # Publishing a customer story for the first time approves it.
+    approving = (
+        review.source == "CUSTOMER" and review.approved_at is None and review.is_active
+    )
+    if approving:
+        review.approved_at = datetime.now(UTC)
+
     _record_audit(
         db,
         admin=admin,
-        action="review.updated",
+        action="review.approved" if approving else "review.updated",
         resource_type="review",
         resource_id=str(review.id),
         details={"fields": sorted(changes.keys())},

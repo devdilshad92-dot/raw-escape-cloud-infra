@@ -220,6 +220,10 @@ class AdminReviewResponse(CamelModel):
     is_verified: bool
     is_active: bool
     sort_order: int
+    # CUSTOMER stories are "pending approval" until first published (approved_at set).
+    source: Literal["ADMIN", "CUSTOMER"] = "ADMIN"
+    approved_at: datetime | None = None
+    contact_email: str | None = None
     created_at: datetime
     updated_at: datetime
 

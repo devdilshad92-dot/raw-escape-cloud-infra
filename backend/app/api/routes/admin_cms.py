@@ -141,8 +141,10 @@ async def admin_delete_social_gallery_item(
 async def admin_list_reviews(
     db: Annotated[AsyncSession, Depends(get_db)],
     _admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
+    pending: Annotated[bool, Query()] = False,
 ) -> list[AdminReviewResponse]:
-    return await list_admin_reviews(db)
+    """All reviews, or only customer stories awaiting approval with `?pending=true`."""
+    return await list_admin_reviews(db, pending_only=pending)
 
 
 @admin_cms_router.post(
