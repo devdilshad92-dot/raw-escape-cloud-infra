@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BookingPassCard } from '../components/booking/BookingPassCard';
+import { PackingChecklist } from '../components/booking/PackingChecklist';
 import { ArrowBackIcon, RefreshIcon } from '../components/common/Icons';
 import { Footer } from '../components/landing/Footer';
 import { Navbar } from '../components/landing/Navbar';
@@ -304,6 +305,14 @@ export function BookingConfirmationPage() {
                 </Link>
               )}
             </section>
+
+            {booking.packingList && booking.packingList.length > 0 && (
+              <PackingChecklist
+                key={booking.publicReference}
+                bookingReference={booking.publicReference}
+                groups={booking.packingList}
+              />
+            )}
           </>
         ) : (
           error && (
