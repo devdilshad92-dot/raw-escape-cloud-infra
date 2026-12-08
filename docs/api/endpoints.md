@@ -324,6 +324,15 @@ Batches accept `advanceAmountInr` (send `null` to stop offering a deposit). On c
 deposit that is not below `priceInr` returns `422`. On `PATCH`, the merged values are
 checked and a violation returns `409`.
 
+### Packing lists
+
+Trips accept `packingList`, a list of up to 12 groups shaped
+`{ "category": string (1–60), "items": string[] (1–40 items, each ≤ 120) }`. Text is
+trimmed and blank items are dropped. `TripDetailSchema` and booking responses
+(`BookingReservationResponse.packingList`) expose the list, which feeds the traveller's
+readiness checklist on `/booking/:bookingId`. Brochures render it as "What to Pack" unless
+`showPackingList` is `false`.
+
 ### Reference (strikethrough) prices
 
 Trips and batches accept an optional `originalPriceInr`. It is a genuine earlier or
@@ -395,7 +404,7 @@ of quote overrides. Every field is optional, and nothing is saved.
 | `customBatchDates` | Up to 12 `{ "startDate", "endDate", "label"? }`; replaces live batches |
 | `groupSize` | 1–500; adds a quote table with the group total |
 | `customNote` | At most 1500 characters; blank lines start new paragraphs |
-| `showItinerary`, `showInclusions`, `showPickupPoints`, `showBatches`, `showReviews`, `showTrustBadges`, `showBookingQr` | Booleans, default `true` |
+| `showItinerary`, `showInclusions`, `showPickupPoints`, `showPackingList`, `showBatches`, `showReviews`, `showTrustBadges`, `showBookingQr` | Booleans, default `true` |
 
 The preview returns the same document as the PDF, with these differences:
 
