@@ -268,7 +268,8 @@ export interface AdminBookingSummary {
 }
 
 export interface AdminBookingStatusUpdateInput {
-  status: 'CONFIRMED' | 'CANCELLED';
+  /** COMPLETED is accepted only after the batch has ended; it issues certificates. */
+  status: 'CONFIRMED' | 'CANCELLED' | 'COMPLETED';
   reason: string;
 }
 

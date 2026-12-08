@@ -5,7 +5,11 @@ import {
   recordAdminBalancePayment,
   updateAdminBookingStatus,
 } from '../../services/adminCmsApi';
-import type { AdminBookingSummary, BalancePaymentMethod } from '../../types/admin';
+import type {
+  AdminBookingStatusUpdateInput,
+  AdminBookingSummary,
+  BalancePaymentMethod,
+} from '../../types/admin';
 
 interface AdminBookingsSectionProps {
   bookings: AdminBookingSummary[];
@@ -20,6 +24,7 @@ interface AdminBookingsSectionProps {
 const BOOKING_STATUS_FILTERS = [
   'ALL',
   'CONFIRMED',
+  'COMPLETED',
   'RESERVED',
   'PAYMENT_PENDING',
   'PAYMENT_FAILED',
@@ -45,7 +50,7 @@ export function AdminBookingsSection({
   const [statusFilter, setStatusFilter] = useState('ALL');
 
   const [statusTarget, setStatusTarget] = useState<AdminBookingSummary | null>(null);
-  const [nextStatus, setNextStatus] = useState<'CONFIRMED' | 'CANCELLED'>('CANCELLED');
+  const [nextStatus, setNextStatus] = useState<AdminBookingStatusUpdateInput['status']>('CANCELLED');
   const [statusReason, setStatusReason] = useState('');
 
   const [refundTarget, setRefundTarget] = useState<AdminBookingSummary | null>(null);
@@ -314,7 +319,22 @@ export function AdminBookingsSection({
                   {(canUpdateStatus || canInitiateRefund || canRecordBalance) && (
                     <td className="px-gutter-md py-gutter-sm text-right">
                       <div className="inline-flex items-center gap-gutter-xs">
-                        {canUpdateStatus && booking.status !== 'CONFIRMED' && (
+                        {canUpdateStatus && booking.status === 'CONFIRMED' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStatusTarget(booking);
+                              setNextStatus('COMPLETED');
+                              setRefundTarget(null);
+                            }}
+                            className="px-2 py-1 rounded border border-success text-success font-label text-label-sm"
+                          >
+                            Mark Completed
+                          </button>
+                        )}
+                        {canUpdateStatus &&
+                          booking.status !== 'CONFIRMED' &&
+                          booking.status !== 'COMPLETED' && (
                           <button
                             type="button"
                             onClick={() => {
@@ -327,7 +347,9 @@ export function AdminBookingsSection({
                             Confirm
                           </button>
                         )}
-                        {canUpdateStatus && booking.status !== 'CANCELLED' && (
+                        {canUpdateStatus &&
+                          booking.status !== 'CANCELLED' &&
+                          booking.status !== 'COMPLETED' && (
                           <button
                             type="button"
                             onClick={() => {
