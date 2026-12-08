@@ -398,6 +398,16 @@ export function TrekDetailPage() {
 
               <TrustBadges badges={siteSettings?.trustBadges} />
 
+              {trip.groupDiscountMinSeats && trip.groupDiscountPercent ? (
+                <p
+                  data-testid="group-discount-note"
+                  className="px-gutter-md py-gutter-sm rounded-md bg-primary-container text-on-primary-container font-body text-body-md"
+                >
+                  Travelling as a group? Book {trip.groupDiscountMinSeats} or more seats together
+                  and save {trip.groupDiscountPercent}% automatically at checkout.
+                </p>
+              ) : null}
+
               {(trip.description || trip.shortDescription) && (
                 <section aria-labelledby="overview-heading" className="flex flex-col gap-gutter-sm">
                   <h2 id="overview-heading" className="font-headline text-headline-md text-on-surface">
