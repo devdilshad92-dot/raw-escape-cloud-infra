@@ -37,6 +37,7 @@ import type {
 import { Seo } from '../components/seo/Seo';
 import { getPublicSiteUrl } from '../utils/seo';
 import { buildTouristTripJsonLd } from '../utils/structuredData';
+import { travelNotesToShow } from '../utils/travelInfo';
 import { formatAltitude } from '../utils/altitude';
 import { ApiError } from '../services/apiError';
 
@@ -162,6 +163,7 @@ export function TrekDetailPage() {
     return [{ url: trip.coverImageUrl, alt: trip.coverImageAlt }];
   }, [trip]);
 
+  const travelNotes = travelNotesToShow(trip?.howToReach);
   const selectedBatch = useMemo<BatchAvailability | null>(() => {
     if (!trip || trip.batches.length === 0) {
       return null;
@@ -741,6 +743,50 @@ export function TrekDetailPage() {
                       </div>
                     ))}
                   </div>
+                </section>
+              )}
+
+              {travelNotes.length > 0 && (
+                <section aria-labelledby="how-to-reach-heading" className="flex flex-col gap-gutter-md">
+                  <h2
+                    id="how-to-reach-heading"
+                    className="font-headline text-headline-md text-on-surface"
+                  >
+                    How to Reach
+                  </h2>
+                  <dl className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                    {travelNotes.map((item) => (
+                      <div
+                        key={item.key}
+                        data-testid={`how-to-reach-${item.key}`}
+                        className="p-gutter-md rounded-lg border border-outline-variant bg-surface-container-low flex flex-col gap-gutter-xs"
+                      >
+                        <dt className="font-headline text-title-sm text-on-surface">
+                          {item.label}
+                        </dt>
+                        <dd className="font-body text-body-md text-on-surface-variant whitespace-pre-line">
+                          {item.note}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              )}
+
+              {trip.cancellationPolicy && (
+                <section
+                  aria-labelledby="cancellation-policy-heading"
+                  className="flex flex-col gap-gutter-sm p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low"
+                >
+                  <h2
+                    id="cancellation-policy-heading"
+                    className="font-headline text-headline-sm text-on-surface"
+                  >
+                    Cancellation Policy
+                  </h2>
+                  <p className="font-body text-body-md text-on-surface-variant whitespace-pre-line">
+                    {trip.cancellationPolicy}
+                  </p>
                 </section>
               )}
 
