@@ -1,4 +1,5 @@
 import logging
+from typing import Any
 
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -89,6 +90,18 @@ _HTTP_ERROR_CODES: dict[int, tuple[str, str]] = {
 }
 
 
+def _safe_validation_details(exc: RequestValidationError) -> list[dict[str, Any]]:
+    """Return JSON-safe validation errors without echoing submitted values.
+
+    Pydantic error dicts may contain raw exception objects in `ctx` (not JSON-serializable)
+    and the submitted `input` (which can include passwords or personal data).
+    """
+    return [
+        {"type": error.get("type"), "loc": list(error.get("loc", ())), "msg": error.get("msg")}
+        for error in exc.errors()
+    ]
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """Register centralized exception handlers avoiding internal stack/config leakage."""
 
@@ -123,7 +136,7 @@ def register_exception_handlers(app: FastAPI) -> None:
                 "error": {
                     "code": "validation_error",
                     "message": "Request validation failed.",
-                    "details": exc.errors(),
+                    "details": _safe_validation_details(exc),
                 }
             },
         )

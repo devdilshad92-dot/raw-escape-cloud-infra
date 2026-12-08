@@ -120,7 +120,9 @@ Every handled error uses the same envelope:
   `message`.
 - `message` is safe to show to users and never contains stack traces, SQL, secrets, or
   infrastructure details.
-- `details` is present only on validation errors.
+- `details` is present only on validation errors. Each entry has `type`, `loc`, and `msg`;
+  submitted values are never echoed back, so passwords and personal data stay out of
+  responses.
 
 Validation errors (`422`) include the field-level errors from Pydantic:
 
@@ -130,7 +132,7 @@ Validation errors (`422`) include the field-level errors from Pydantic:
     "code": "validation_error",
     "message": "Request validation failed.",
     "details": [
-      { "type": "greater_than_equal", "loc": ["body", "seatCount"], "msg": "Input should be greater than or equal to 1", "input": 0 }
+      { "type": "greater_than_equal", "loc": ["body", "seatCount"], "msg": "Input should be greater than or equal to 1" }
     ]
   }
 }
