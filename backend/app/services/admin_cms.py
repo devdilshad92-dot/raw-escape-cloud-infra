@@ -14,10 +14,12 @@ from app.models import (
     Booking,
     BookingStatus,
     Category,
+    Review,
     SiteSettings,
     SocialGalleryItem,
     Trip,
 )
+from app.models.settings import with_default_sections
 from app.schemas.admin_cms import (
     AdminBatchCreateRequest,
     AdminBatchResponse,
@@ -27,6 +29,9 @@ from app.schemas.admin_cms import (
     AdminCategoryCreateRequest,
     AdminCategoryResponse,
     AdminCategoryUpdateRequest,
+    AdminReviewCreateRequest,
+    AdminReviewResponse,
+    AdminReviewUpdateRequest,
     AdminSettingsResponse,
     AdminSettingsUpdateRequest,
     AdminSocialGalleryItemCreateRequest,
@@ -81,7 +86,7 @@ def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
         hero_image_alt=row.hero_image_alt,
         hero_cta_label=row.hero_cta_label,
         hero_cta_href=row.hero_cta_href,
-        sections_config=row.sections_config or [],
+        sections_config=with_default_sections(row.sections_config),
         trust_badges=row.trust_badges or [],
         social_gallery=(
             {k: v for k, v in row.social_gallery.items() if k != "moments"}
@@ -260,6 +265,86 @@ async def delete_admin_social_gallery_item(
         resource_type="social_gallery_item",
         resource_id=str(item_id),
         details={"caption": caption},
+    )
+    await db.commit()
+
+
+async def list_admin_reviews(db: AsyncSession) -> list[AdminReviewResponse]:
+    result = await db.execute(
+        select(Review).order_by(Review.sort_order.asc(), Review.created_at.desc())
+    )
+    return [AdminReviewResponse.model_validate(r) for r in result.scalars().all()]
+
+
+async def create_admin_review(
+    db: AsyncSession,
+    payload: AdminReviewCreateRequest,
+    *,
+    admin: AdminUser,
+) -> AdminReviewResponse:
+    review = Review(**payload.model_dump())
+    db.add(review)
+    await db.flush()
+    _record_audit(
+        db,
+        admin=admin,
+        action="review.created",
+        resource_type="review",
+        resource_id=str(review.id),
+        details={"author_name": review.author_name, "rating": review.rating},
+    )
+    await db.commit()
+    await db.refresh(review)
+    return AdminReviewResponse.model_validate(review)
+
+
+async def update_admin_review(
+    db: AsyncSession,
+    review_id: uuid.UUID,
+    payload: AdminReviewUpdateRequest,
+    *,
+    admin: AdminUser,
+) -> AdminReviewResponse:
+    review = await db.get(Review, review_id)
+    if review is None:
+        raise NotFoundError("Review was not found.")
+
+    changes = payload.model_dump(exclude_unset=True)
+    for field, value in changes.items():
+        setattr(review, field, value)
+
+    _record_audit(
+        db,
+        admin=admin,
+        action="review.updated",
+        resource_type="review",
+        resource_id=str(review.id),
+        details={"fields": sorted(changes.keys())},
+    )
+    await db.commit()
+    await db.refresh(review)
+    return AdminReviewResponse.model_validate(review)
+
+
+async def delete_admin_review(
+    db: AsyncSession,
+    review_id: uuid.UUID,
+    *,
+    admin: AdminUser,
+) -> None:
+    review = await db.get(Review, review_id)
+    if review is None:
+        raise NotFoundError("Review was not found.")
+
+    author_name = review.author_name
+    await db.delete(review)
+    _record_audit(
+        db,
+        admin=admin,
+        action="review.deleted",
+        resource_type="review",
+        resource_id=str(review_id),
+        details={"author_name": author_name},
     )
     await db.commit()
 

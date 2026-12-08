@@ -205,7 +205,10 @@ async def test_landing_payload_matches_frontend_contract(
     assert batches[1]["tripSlug"] == "kedarkantha"
 
     assert data["socialGallery"]["heading"] == "Moments from Raw Escape"
-    assert len(data["sections"]) == 3
+    # Layouts saved before the reviews section existed get it appended.
+    assert [s["key"] for s in data["sections"]][-1] == "reviews"
+    assert len(data["sections"]) == 4
+    assert data["reviews"] == []
 
 
 @pytest.mark.asyncio

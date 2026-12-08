@@ -27,10 +27,19 @@ endpoint.
 | GET | `/api/public/trips/{slug}` | — | 200 / 404 | `TripDetailSchema` |
 | GET | `/api/public/batches` | `trip` (slug), `category` (slug) | 200 | `TripBatchCardSchema[]` |
 | GET | `/api/public/social-gallery` | — | 200 | `SocialMomentSchema[]` |
+| GET | `/api/public/reviews` | — | 200 | `ReviewSchema[]` |
 
 Only active, published content is returned. `/landing` embeds the social gallery as
 `socialGallery`: section copy from site settings plus the active photos from
 `/social-gallery`, ordered by `displayOrder`.
+
+`/landing` also includes `reviews`: the active reviews, ordered by `sortOrder` and then
+newest first. Each public review has these fields only: `id`, `authorName`, `tripTitle`,
+`rating`, `comment` and `isVerified`.
+
+`sections` always lists every known section (`hero`, `upcoming_batches`,
+`social_gallery`, `reviews`). If a saved layout predates a section, that section is
+appended as visible after the stored ones.
 
 ## Public bookings
 
@@ -92,6 +101,10 @@ booking not payable/refundable, `502 payment_gateway_error`,
 | POST | `/api/admin/social-gallery` | `content_manager` | 201 | `AdminSocialGalleryItemResponse` |
 | PATCH | `/api/admin/social-gallery/{itemId}` | `content_manager` | 200 | `AdminSocialGalleryItemResponse` |
 | DELETE | `/api/admin/social-gallery/{itemId}` | `content_manager` | 204 | — |
+| GET | `/api/admin/reviews` | `content_manager` | 200 | `AdminReviewResponse[]` |
+| POST | `/api/admin/reviews` | `content_manager` | 201 | `AdminReviewResponse` |
+| PATCH | `/api/admin/reviews/{reviewId}` | `content_manager` | 200 | `AdminReviewResponse` |
+| DELETE | `/api/admin/reviews/{reviewId}` | `content_manager` | 204 | — |
 | GET | `/api/admin/categories` | `content_manager`, `operations_manager` | 200 | `AdminCategoryResponse[]` |
 | POST | `/api/admin/categories` | `content_manager` | 201 | `AdminCategoryResponse` |
 | PATCH | `/api/admin/categories/{categoryId}` | `content_manager` | 200 | `AdminCategoryResponse` |
@@ -112,6 +125,16 @@ Social gallery photos are created with `{ "imageUrl", "imageAlt", "caption"?, "p
 images first through `/api/admin/upload-url` with category `social_moment`. The gallery
 heading, subtitle, and CTA are part of site settings (`socialGallery` in
 `PUT /api/admin/settings`); any `moments` sent there are ignored.
+
+Reviews are created with `{ "authorName", "tripTitle"?, "rating", "comment",
+"isVerified"?, "isActive"?, "sortOrder"? }`. Rules:
+
+- `rating` must be 1–5; the database enforces this too.
+- `comment` is at most 1000 characters.
+- Text fields are trimmed. A blank `authorName` or `comment` returns `422`.
+- `PATCH` rejects explicit `null` values.
+- Only enter genuine customer feedback.
+- Set `isVerified` only when the author is confirmed to have travelled with Raw Escape.
 
 Link and image fields in `PUT /api/admin/settings` are allow-listed because the public site
 renders them as `href`/`src`. Anything else returns `422 validation_error`:

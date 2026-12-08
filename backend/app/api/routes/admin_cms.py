@@ -16,6 +16,9 @@ from app.schemas.admin_cms import (
     AdminCategoryCreateRequest,
     AdminCategoryResponse,
     AdminCategoryUpdateRequest,
+    AdminReviewCreateRequest,
+    AdminReviewResponse,
+    AdminReviewUpdateRequest,
     AdminSettingsResponse,
     AdminSettingsUpdateRequest,
     AdminSocialGalleryItemCreateRequest,
@@ -29,21 +32,25 @@ from app.schemas.admin_cms import (
 from app.services.admin_cms import (
     create_admin_batch,
     create_admin_category,
+    create_admin_review,
     create_admin_social_gallery_item,
     create_admin_trip,
     delete_admin_category,
+    delete_admin_review,
     delete_admin_social_gallery_item,
     delete_admin_trip,
     get_admin_settings,
     list_admin_batches,
     list_admin_bookings,
     list_admin_categories,
+    list_admin_reviews,
     list_admin_social_gallery_items,
     list_admin_trips,
     list_audit_logs,
     update_admin_batch,
     update_admin_booking_status,
     update_admin_category,
+    update_admin_review,
     update_admin_social_gallery_item,
     update_admin_trip,
     upsert_admin_settings,
@@ -124,6 +131,46 @@ async def admin_delete_social_gallery_item(
     admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
 ) -> None:
     await delete_admin_social_gallery_item(db, item_id, admin=admin)
+
+
+@admin_cms_router.get("/reviews", response_model=list[AdminReviewResponse])
+async def admin_list_reviews(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
+) -> list[AdminReviewResponse]:
+    return await list_admin_reviews(db)
+
+
+@admin_cms_router.post(
+    "/reviews",
+    response_model=AdminReviewResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_create_review(
+    payload: AdminReviewCreateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
+) -> AdminReviewResponse:
+    return await create_admin_review(db, payload, admin=admin)
+
+
+@admin_cms_router.patch("/reviews/{review_id}", response_model=AdminReviewResponse)
+async def admin_patch_review(
+    review_id: uuid.UUID,
+    payload: AdminReviewUpdateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
+) -> AdminReviewResponse:
+    return await update_admin_review(db, review_id, payload, admin=admin)
+
+
+@admin_cms_router.delete("/reviews/{review_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def admin_delete_review(
+    review_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
+) -> None:
+    await delete_admin_review(db, review_id, admin=admin)
 
 
 @admin_cms_router.get("/categories", response_model=list[AdminCategoryResponse])

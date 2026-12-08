@@ -93,8 +93,17 @@ class SocialGalleryConfigSchema(CamelModel):
     moments: list[SocialMomentSchema]
 
 
+class ReviewSchema(CamelModel):
+    id: str
+    author_name: str
+    trip_title: str
+    rating: int
+    comment: str
+    is_verified: bool
+
+
 class LandingSectionConfigSchema(CamelModel):
-    key: Literal["hero", "upcoming_batches", "social_gallery"]
+    key: Literal["hero", "upcoming_batches", "social_gallery", "reviews"]
     visible: bool
     order: int
 
@@ -106,6 +115,7 @@ class LandingPageResponse(CamelModel):
     categories: list[CategoryFilterSchema]
     upcoming_batches: list[TripBatchCardSchema]
     social_gallery: SocialGalleryConfigSchema | None = None
+    reviews: list[ReviewSchema] = []
     sections: list[LandingSectionConfigSchema]
 
 

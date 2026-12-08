@@ -169,6 +169,57 @@ class AdminSocialGalleryItemResponse(CamelModel):
     updated_at: datetime
 
 
+class AdminReviewCreateRequest(CamelModel):
+    author_name: str = Field(min_length=1, max_length=120)
+    trip_title: str = Field(default="", max_length=200)
+    rating: int = Field(ge=1, le=5)
+    comment: str = Field(min_length=1, max_length=1000)
+    is_verified: bool = False
+    is_active: bool = True
+    sort_order: int = Field(default=0, ge=0)
+
+    # Strip before length checks so whitespace-only values fail min_length.
+    @field_validator("author_name", "trip_title", "comment", mode="before")
+    @classmethod
+    def strip_text(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class AdminReviewUpdateRequest(CamelModel):
+    author_name: str | None = Field(default=None, min_length=1, max_length=120)
+    trip_title: str | None = Field(default=None, max_length=200)
+    rating: int | None = Field(default=None, ge=1, le=5)
+    comment: str | None = Field(default=None, min_length=1, max_length=1000)
+    is_verified: bool | None = None
+    is_active: bool | None = None
+    sort_order: int | None = Field(default=None, ge=0)
+
+    @field_validator("author_name", "trip_title", "comment", mode="before")
+    @classmethod
+    def strip_text(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def reject_explicit_nulls(self) -> "AdminReviewUpdateRequest":
+        for field in self.model_fields_set:
+            if getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null.")
+        return self
+
+
+class AdminReviewResponse(CamelModel):
+    id: uuid.UUID
+    author_name: str
+    trip_title: str
+    rating: int
+    comment: str
+    is_verified: bool
+    is_active: bool
+    sort_order: int
+    created_at: datetime
+    updated_at: datetime
+
+
 class AdminCategoryCreateRequest(CamelModel):
     slug: str = Field(min_length=2, max_length=80, pattern=r"^[a-z0-9-]+$")
     label: str = Field(min_length=2, max_length=120)
