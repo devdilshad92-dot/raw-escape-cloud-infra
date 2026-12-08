@@ -3,7 +3,7 @@ import type {
   ItineraryDay,
   LandingSectionConfig,
   PickupPoint,
-  SocialGalleryConfig,
+  SocialGalleryHeader,
   SocialLink,
 } from './landing';
 
@@ -54,13 +54,39 @@ export interface AdminSettingsPayload {
   heroCtaLabel: string | null;
   heroCtaHref: string | null;
   sectionsConfig: LandingSectionConfig[];
-  socialGallery: SocialGalleryConfig | null;
+  /** Section copy only; photos are managed through `/api/admin/social-gallery`. */
+  socialGallery: SocialGalleryHeader | null;
 }
 
 export interface AdminSettingsRecord extends AdminSettingsPayload {
   id: number;
   updatedAt: string;
 }
+
+/** Landing page social gallery photo (`AdminSocialGalleryItemResponse`). */
+export interface AdminSocialGalleryItem {
+  id: string;
+  imageUrl: string;
+  imageAlt: string;
+  caption: string;
+  postUrl: string;
+  displayOrder: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** `imageUrl` and `postUrl` must be https:// URLs (enforced by the backend). */
+export interface AdminSocialGalleryItemCreateInput {
+  imageUrl: string;
+  imageAlt: string;
+  caption?: string;
+  postUrl: string;
+  displayOrder?: number;
+  isActive?: boolean;
+}
+
+export type AdminSocialGalleryItemUpdateInput = Partial<AdminSocialGalleryItemCreateInput>;
 
 export interface AdminCategory {
   id: string;

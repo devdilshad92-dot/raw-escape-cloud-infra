@@ -66,11 +66,16 @@ export interface SocialMoment {
   postUrl: string;
 }
 
-export interface SocialGalleryConfig {
+/** Gallery section copy, stored in site settings and edited with the settings form. */
+export interface SocialGalleryHeader {
   heading: string;
   subtitle: string;
   ctaLabel: string;
   ctaUrl: string;
+}
+
+/** Landing payload: section copy plus active photos from `social_gallery_items`. */
+export interface SocialGalleryConfig extends SocialGalleryHeader {
   moments: SocialMoment[];
 }
 
