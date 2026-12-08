@@ -15,6 +15,7 @@ import type {
   AdminTripUpdateInput,
 } from '../../types/admin';
 import type { ItineraryDay, PickupPoint } from '../../types/landing';
+import { parseGroupDiscount } from '../../utils/groupDiscount';
 import { parseReferencePrice } from '../../utils/referencePrice';
 import { BrochureStudioModal } from './BrochureStudioModal';
 import { S3UploadField } from './S3UploadField';
@@ -39,6 +40,8 @@ interface TripDraftState {
   difficulty: string;
   basePriceInr: string;
   originalPriceInr: string;
+  groupDiscountMinSeats: string;
+  groupDiscountPercent: string;
   coverImageUrl: string;
   coverImageAlt: string;
   shortDescription: string;
@@ -62,6 +65,8 @@ const EMPTY_TRIP_DRAFT: TripDraftState = {
   difficulty: 'Moderate',
   basePriceInr: '2500',
   originalPriceInr: '',
+  groupDiscountMinSeats: '',
+  groupDiscountPercent: '',
   coverImageUrl: '',
   coverImageAlt: '',
   shortDescription: '',
@@ -195,6 +200,10 @@ export function AdminCatalogSection({
       difficulty: trip.difficulty,
       basePriceInr: String(trip.basePriceInr),
       originalPriceInr: trip.originalPriceInr != null ? String(trip.originalPriceInr) : '',
+      groupDiscountMinSeats:
+        trip.groupDiscountMinSeats != null ? String(trip.groupDiscountMinSeats) : '',
+      groupDiscountPercent:
+        trip.groupDiscountPercent != null ? String(trip.groupDiscountPercent) : '',
       coverImageUrl: trip.coverImageUrl,
       coverImageAlt: trip.coverImageAlt,
       shortDescription: trip.shortDescription ?? '',
@@ -249,6 +258,14 @@ export function AdminCatalogSection({
       setError(reference.error);
       return;
     }
+    const groupDiscount = parseGroupDiscount(
+      tripDraft.groupDiscountMinSeats,
+      tripDraft.groupDiscountPercent,
+    );
+    if (!groupDiscount.ok) {
+      setError(groupDiscount.error);
+      return;
+    }
 
     setError(null);
     setStatusMessage(null);
@@ -281,6 +298,8 @@ export function AdminCatalogSection({
           difficulty: tripDraft.difficulty.trim(),
           basePriceInr: activePrice,
           originalPriceInr: reference.value,
+          groupDiscountMinSeats: groupDiscount.minSeats,
+          groupDiscountPercent: groupDiscount.percent,
           coverImageUrl: tripDraft.coverImageUrl.trim(),
           coverImageAlt: tripDraft.coverImageAlt.trim() || tripDraft.title.trim(),
           shortDescription: tripDraft.shortDescription.trim() || null,
@@ -307,6 +326,8 @@ export function AdminCatalogSection({
           difficulty: tripDraft.difficulty.trim(),
           basePriceInr: activePrice,
           originalPriceInr: reference.value,
+          groupDiscountMinSeats: groupDiscount.minSeats,
+          groupDiscountPercent: groupDiscount.percent,
           coverImageUrl: tripDraft.coverImageUrl.trim(),
           coverImageAlt: tripDraft.coverImageAlt.trim() || tripDraft.title.trim(),
           shortDescription: tripDraft.shortDescription.trim() || null,
@@ -716,6 +737,40 @@ export function AdminCatalogSection({
                     placeholder="Blank = none"
                     onChange={(e) =>
                       setTripDraft((p) => ({ ...p, originalPriceInr: e.target.value }))
+                    }
+                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Group Discount: Min Seats
+                  </span>
+                  <input
+                    type="number"
+                    min={2}
+                    max={20}
+                    inputMode="numeric"
+                    value={tripDraft.groupDiscountMinSeats}
+                    placeholder="Blank = none"
+                    onChange={(e) =>
+                      setTripDraft((p) => ({ ...p, groupDiscountMinSeats: e.target.value }))
+                    }
+                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Group Discount %
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    inputMode="numeric"
+                    value={tripDraft.groupDiscountPercent}
+                    placeholder="Blank = none"
+                    onChange={(e) =>
+                      setTripDraft((p) => ({ ...p, groupDiscountPercent: e.target.value }))
                     }
                     className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
                   />
