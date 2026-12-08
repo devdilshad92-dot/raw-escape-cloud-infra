@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react';
 import { updateAdminSettings } from '../../services/adminCmsApi';
 import type { AdminSettingsPayload, AdminSettingsRecord } from '../../types/admin';
 import type { LandingSectionConfig, SocialGalleryHeader } from '../../types/landing';
+import {
+  MAX_TRUST_BADGE_LENGTH,
+  MAX_TRUST_BADGES,
+  normalizeTrustBadges,
+} from '../../utils/trustBadges';
 import { isSafeCtaLink } from '../../utils/urlSafety';
 import { S3UploadField } from './S3UploadField';
 
@@ -79,6 +84,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
       heroCtaHref: '/destinations',
       sectionsConfig: DEFAULT_SECTIONS,
       socialGallery: null,
+      trustBadges: [],
     };
   }
 
@@ -106,6 +112,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
         ? record.sectionsConfig
         : DEFAULT_SECTIONS,
     socialGallery: record.socialGallery ?? null,
+    trustBadges: record.trustBadges ?? [],
   };
 }
 
@@ -144,6 +151,28 @@ export function AdminSiteSettingsSection({
     }));
   };
 
+  const updateTrustBadge = (index: number, value: string) => {
+    setDraft((prev) => ({
+      ...prev,
+      trustBadges: prev.trustBadges.map((badge, i) => (i === index ? value : badge)),
+    }));
+  };
+
+  const removeTrustBadge = (index: number) => {
+    setDraft((prev) => ({
+      ...prev,
+      trustBadges: prev.trustBadges.filter((_, i) => i !== index),
+    }));
+  };
+
+  const addTrustBadge = () => {
+    setDraft((prev) =>
+      prev.trustBadges.length >= MAX_TRUST_BADGES
+        ? prev
+        : { ...prev, trustBadges: [...prev.trustBadges, ''] },
+    );
+  };
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!draft.siteTitle.trim()) {
@@ -153,6 +182,11 @@ export function AdminSiteSettingsSection({
     const gallery = normalizeGalleryHeader(draft.socialGallery);
     if (gallery.error) {
       setError(gallery.error);
+      return;
+    }
+    const badges = normalizeTrustBadges(draft.trustBadges);
+    if (badges.error) {
+      setError(badges.error);
       return;
     }
 
@@ -183,6 +217,7 @@ export function AdminSiteSettingsSection({
         heroCtaLabel: draft.heroCtaLabel?.trim() || null,
         heroCtaHref: draft.heroCtaHref?.trim() || null,
         socialGallery: gallery.value,
+        trustBadges: badges.value,
       };
 
       const saved = await updateAdminSettings(token, payload);
@@ -456,6 +491,54 @@ export function AdminSiteSettingsSection({
                 className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm text-on-surface"
               />
             </label>
+          </div>
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+          <legend className="font-label text-label-lg text-on-surface">Trust Badges</legend>
+          <p className="font-body text-body-sm text-on-surface-variant">
+            Short reasons to book with you, shown on the homepage and every trek page (up to{' '}
+            {MAX_TRUST_BADGES}, {MAX_TRUST_BADGE_LENGTH} characters each). Empty rows are ignored.
+          </p>
+          {draft.trustBadges.length === 0 && (
+            <p className="font-body text-body-sm text-on-surface-variant">
+              No trust badges yet. The badge strip is hidden until you add one.
+            </p>
+          )}
+          <ol className="flex flex-col gap-gutter-sm">
+            {draft.trustBadges.map((badge, index) => (
+              <li key={index} className="flex items-center gap-gutter-sm">
+                <label className="flex-1 flex flex-col gap-1">
+                  <span className="sr-only">Trust badge {index + 1}</span>
+                  <input
+                    type="text"
+                    value={badge}
+                    maxLength={MAX_TRUST_BADGE_LENGTH}
+                    placeholder="e.g. Malayalam-speaking trek leaders"
+                    onChange={(e) => updateTrustBadge(index, e.target.value)}
+                    className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => removeTrustBadge(index)}
+                  aria-label={`Remove trust badge ${index + 1}`}
+                  className="min-h-[44px] px-gutter-md rounded-md border border-outline-variant font-label text-label-md text-on-surface-variant hover:text-error"
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ol>
+          <div>
+            <button
+              type="button"
+              onClick={addTrustBadge}
+              disabled={draft.trustBadges.length >= MAX_TRUST_BADGES}
+              className="min-h-[40px] px-gutter-lg rounded-md border border-primary text-primary font-label text-label-md disabled:opacity-50"
+            >
+              Add Trust Badge
+            </button>
           </div>
         </fieldset>
 
