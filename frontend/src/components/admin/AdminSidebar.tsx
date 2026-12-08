@@ -20,6 +20,7 @@ const TAB_LABELS: Record<AdminTabKey, string> = {
   catalog: 'Categories & Trips',
   batches: 'Batches & Capacity',
   bookings: 'Bookings & Refunds',
+  promos: 'Promo Codes',
   media: 'S3 Media Upload',
   audit: 'Audit Logs',
 };

@@ -6,6 +6,7 @@ export type AdminTabKey =
   | 'catalog'
   | 'batches'
   | 'bookings'
+  | 'promos'
   | 'media'
   | 'audit';
 
@@ -24,6 +25,7 @@ export interface AdminRoleCapabilities {
   canViewBookings: boolean;
   canUpdateBookingStatus: boolean;
   canInitiateRefund: boolean;
+  canManagePromoCodes: boolean;
   canUploadMedia: boolean;
   canViewAuditLogs: boolean;
 }
@@ -53,6 +55,7 @@ export function getRoleCapabilities(role: string): AdminRoleCapabilities {
     canViewBookings: isSuper || isOps || isFinance,
     canUpdateBookingStatus: isSuper || isOps,
     canInitiateRefund: isSuper || isFinance,
+    canManagePromoCodes: isSuper || isOps || isFinance,
     canUploadMedia: isSuper || isOps || isContent || isFinance,
     canViewAuditLogs: isSuper,
   };
@@ -68,6 +71,7 @@ export function getAllowedTabs(role: string): AdminTabKey[] {
   if (caps.canViewTrips || caps.canViewCategories) tabs.push('catalog');
   if (caps.canViewBatches) tabs.push('batches');
   if (caps.canViewBookings) tabs.push('bookings');
+  if (caps.canManagePromoCodes) tabs.push('promos');
   if (caps.canUploadMedia) tabs.push('media');
   if (caps.canViewAuditLogs) tabs.push('audit');
   return tabs;
