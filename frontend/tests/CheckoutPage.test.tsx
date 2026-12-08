@@ -398,5 +398,36 @@ describe('CheckoutPage', () => {
     );
     expect(screen.queryByText(/HTTP 409/)).not.toBeInTheDocument();
   });
+  it('marks and focuses the invalid field so assistive tech can find it', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/batches')) {
+        return new Response(JSON.stringify(MOCK_BATCH_CARDS), { status: 200 });
+      }
+      if (url.includes('/api/public/trips/netravathi-peak')) {
+        return new Response(JSON.stringify(MOCK_TRIP_DETAIL), { status: 200 });
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    renderCheckout();
+    expect(await screen.findByText('Netravathi Peak Trek')).toBeInTheDocument();
+
+    const nameInput = screen.getByPlaceholderText('As on government ID');
+    const emailInput = screen.getByPlaceholderText('you@example.com');
+    fireEvent.change(nameInput, { target: { value: 'Aarav Menon' } });
+    fireEvent.change(emailInput, { target: { value: 'not-an-email' } });
+    fireEvent.click(screen.getByRole('button', { name: /reserve seats & continue to payment/i }));
+
+    const alert = await screen.findByRole('alert');
+    expect(emailInput).toHaveAttribute('aria-invalid', 'true');
+    expect(emailInput).toHaveAttribute('aria-describedby', alert.id);
+    expect(emailInput).toHaveFocus();
+    expect(nameInput).toHaveAttribute('aria-invalid', 'false');
+    expect(nameInput).not.toHaveAttribute('aria-describedby');
+  });
 });
 

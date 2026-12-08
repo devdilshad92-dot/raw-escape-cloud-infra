@@ -25,6 +25,7 @@ export function AdminLoginPage() {
   const [password, setPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [invalidField, setInvalidField] = useState<'email' | 'password' | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   const redirectTarget =
@@ -56,14 +57,19 @@ export function AdminLoginPage() {
 
     if (!cleanedEmail.includes('@') || !cleanedEmail.includes('.')) {
       setError('Enter a valid administrator email address.');
+      setInvalidField('email');
+      document.getElementById('admin-login-email')?.focus();
       return;
     }
     if (password.length < 8) {
       setError('Password must be at least 8 characters.');
+      setInvalidField('password');
+      document.getElementById('admin-login-password')?.focus();
       return;
     }
 
     setError(null);
+    setInvalidField(null);
     setIsSubmitting(true);
 
     try {
@@ -118,10 +124,13 @@ export function AdminLoginPage() {
                 type="email"
                 required
                 autoComplete="email"
+                id="admin-login-email"
+                aria-invalid={invalidField === 'email'}
+                aria-describedby={invalidField === 'email' ? 'admin-login-error' : undefined}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="admin@domain.in"
-                className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+                className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface focus:border-primary focus:outline-none aria-[invalid=true]:border-error"
               />
             </label>
 
@@ -132,10 +141,13 @@ export function AdminLoginPage() {
                   type={showPassword ? 'text' : 'password'}
                   required
                   autoComplete="current-password"
+                  id="admin-login-password"
+                  aria-invalid={invalidField === 'password'}
+                  aria-describedby={invalidField === 'password' ? 'admin-login-error' : undefined}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter password"
-                  className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface pl-gutter-md pr-12 font-mono text-body-md text-on-surface focus:border-primary focus:outline-none"
+                  className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface pl-gutter-md pr-12 font-mono text-body-md text-on-surface focus:border-primary focus:outline-none aria-[invalid=true]:border-error"
                 />
                 <button
                   type="button"
@@ -155,6 +167,7 @@ export function AdminLoginPage() {
 
             {error && (
               <div
+                id="admin-login-error"
                 role="alert"
                 className="p-gutter-sm rounded-md border border-error/40 bg-error-container/40 font-body text-body-sm text-error"
               >

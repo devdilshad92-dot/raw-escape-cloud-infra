@@ -225,5 +225,29 @@ describe('BookingConfirmationPage', () => {
     fireEvent.click(icsBtn);
     expect(icsSpy).toHaveBeenCalledWith(CONFIRMED_BOOKING, 'Raw Escape');
   });
+  it('marks and focuses the invalid booking lookup field', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    renderConfirmation('/booking/RE-CONFIRM99');
+    await screen.findByRole('heading', { name: 'Verify & View Your Booking Pass' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'View Pass' }));
+
+    await screen.findByRole('alert');
+    const emailInput = screen.getByPlaceholderText('you@example.com');
+    expect(emailInput).toHaveAttribute('aria-invalid', 'true');
+    expect(emailInput).toHaveAttribute('aria-describedby', 'booking-lookup-error');
+    expect(emailInput).toHaveFocus();
+    expect(screen.getByPlaceholderText('e.g. RE-8K2P9Q4W7Z')).toHaveAttribute(
+      'aria-invalid',
+      'false',
+    );
+  });
 });
 

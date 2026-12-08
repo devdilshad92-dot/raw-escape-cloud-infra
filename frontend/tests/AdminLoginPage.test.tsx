@@ -181,5 +181,33 @@ describe('AdminLoginPage & RequireAdmin', () => {
 
     expect(await screen.findByRole('heading', { name: 'Raw Escape CMS' })).toBeInTheDocument();
   });
+  it('marks and focuses the invalid login field', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.endsWith('/api/admin/auth/refresh')) {
+        return new Response('Unauthorized', { status: 401 });
+      }
+      return new Response('{}', { status: 200 });
+    });
+
+    renderAt('/admin/login');
+    await screen.findByRole('heading', { name: 'Raw Escape CMS' });
+
+    const emailInput = screen.getByLabelText('Admin Email');
+    const passwordInput = screen.getByPlaceholderText('Enter password');
+    fireEvent.change(emailInput, { target: { value: 'ops@rawescape.in' } });
+    fireEvent.change(passwordInput, { target: { value: 'short' } });
+    fireEvent.click(screen.getByRole('button', { name: /sign in/i }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(/at least 8 characters/);
+    expect(passwordInput).toHaveAttribute('aria-invalid', 'true');
+    expect(passwordInput).toHaveAttribute('aria-describedby', 'admin-login-error');
+    expect(passwordInput).toHaveFocus();
+    expect(emailInput).toHaveAttribute('aria-invalid', 'false');
+  });
 });
 

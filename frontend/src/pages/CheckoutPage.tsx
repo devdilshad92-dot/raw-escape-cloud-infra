@@ -92,6 +92,8 @@ export function CheckoutPage() {
   const [whatsappOptIn, setWhatsappOptIn] = useState<boolean>(false);
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => generateIdempotencyKey());
   const [formError, setFormError] = useState<string | null>(null);
+  /** Input id of the field that failed validation, for aria-invalid and focus. */
+  const [invalidFieldId, setInvalidFieldId] = useState<string | null>(null);
   const [isReserving, setIsReserving] = useState<boolean>(false);
 
   // Active reservation + payment state
@@ -202,22 +204,31 @@ export function CheckoutPage() {
     const trimmedEmail = leadEmail.trim().toLowerCase();
     const trimmedPhone = leadPhone.trim();
 
+    const failField = (fieldId: string, message: string) => {
+      setFormError(message);
+      setInvalidFieldId(fieldId);
+      document.getElementById(fieldId)?.focus();
+    };
+
     if (trimmedName.length < 2) {
-      setFormError('Please enter the lead traveler full name (at least 2 characters).');
+      failField(
+        'checkout-lead-name',
+        'Please enter the lead traveler full name (at least 2 characters).',
+      );
       return;
     }
     if (!trimmedEmail.includes('@') || !trimmedEmail.includes('.')) {
-      setFormError('Please enter a valid email address for booking confirmation.');
+      failField('checkout-lead-email', 'Please enter a valid email address for booking confirmation.');
       return;
     }
     if (trimmedPhone.length < 7) {
-      setFormError('Please enter a valid phone number.');
+      failField('checkout-lead-phone', 'Please enter a valid phone number.');
       return;
     }
 
     for (let i = 0; i < coTravelers.length; i += 1) {
       if (coTravelers[i].fullName.trim().length < 2) {
-        setFormError(`Please enter full name for Participant ${i + 2}.`);
+        failField(`checkout-participant-${i}`, `Please enter full name for Participant ${i + 2}.`);
         return;
       }
     }
@@ -239,6 +250,7 @@ export function CheckoutPage() {
     ];
 
     setFormError(null);
+    setInvalidFieldId(null);
     setIsReserving(true);
     setIsHoldExpired(false);
     setPaymentPhase('idle');
@@ -579,10 +591,13 @@ export function CheckoutPage() {
                           <input
                             type="text"
                             required
+                            id="checkout-lead-name"
+                            aria-invalid={invalidFieldId === 'checkout-lead-name'}
+                            aria-describedby={invalidFieldId === 'checkout-lead-name' ? 'checkout-form-error' : undefined}
                             value={leadName}
                             onChange={(e) => setLeadName(e.target.value)}
                             placeholder="As on government ID"
-                            className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+                            className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface aria-[invalid=true]:border-error"
                           />
                         </label>
 
@@ -594,10 +609,13 @@ export function CheckoutPage() {
                             <input
                               type="email"
                               required
+                              id="checkout-lead-email"
+                              aria-invalid={invalidFieldId === 'checkout-lead-email'}
+                              aria-describedby={invalidFieldId === 'checkout-lead-email' ? 'checkout-form-error' : undefined}
                               value={leadEmail}
                               onChange={(e) => setLeadEmail(e.target.value)}
                               placeholder="you@example.com"
-                              className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+                              className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface aria-[invalid=true]:border-error"
                             />
                           </label>
                           <label className="flex flex-col gap-gutter-xs">
@@ -607,10 +625,13 @@ export function CheckoutPage() {
                             <input
                               type="tel"
                               required
+                              id="checkout-lead-phone"
+                              aria-invalid={invalidFieldId === 'checkout-lead-phone'}
+                              aria-describedby={invalidFieldId === 'checkout-lead-phone' ? 'checkout-form-error' : undefined}
                               value={leadPhone}
                               onChange={(e) => setLeadPhone(e.target.value)}
                               placeholder="+91 98450 00000"
-                              className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-body-md text-on-surface tabular-nums"
+                              className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-body-md text-on-surface tabular-nums aria-[invalid=true]:border-error"
                             />
                           </label>
                         </div>
@@ -704,12 +725,15 @@ export function CheckoutPage() {
                                   <input
                                     type="text"
                                     required
+                                    id={`checkout-participant-${index}`}
+                                    aria-invalid={invalidFieldId === `checkout-participant-${index}`}
+                                    aria-describedby={invalidFieldId === `checkout-participant-${index}` ? 'checkout-form-error' : undefined}
                                     value={traveler.fullName}
                                     onChange={(e) =>
                                       handleCoTravelerChange(index, 'fullName', e.target.value)
                                     }
                                     placeholder={`Participant ${index + 2} name`}
-                                    className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+                                    className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface aria-[invalid=true]:border-error"
                                   />
                                 </label>
                                 <label className="flex flex-col gap-1">
@@ -783,6 +807,7 @@ export function CheckoutPage() {
 
                       {formError && (
                         <div
+                          id="checkout-form-error"
                           role="alert"
                           className="p-gutter-md rounded-md border border-error/40 bg-error-container/40 font-body text-body-md text-error"
                         >

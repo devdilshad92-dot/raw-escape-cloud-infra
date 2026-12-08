@@ -55,6 +55,9 @@ export function BookingConfirmationPage() {
   const [lookupRef, setLookupRef] = useState<string>(bookingId.toUpperCase());
   const [lookupEmail, setLookupEmail] = useState<string>(queryEmail || '');
   const [lookupError, setLookupError] = useState<string | null>(null);
+  const [lookupInvalidField, setLookupInvalidField] = useState<'reference' | 'email' | null>(
+    null,
+  );
 
   const [isLoading, setIsLoading] = useState<boolean>(
     Boolean(bookingId && (queryToken || queryEmail) && !stateBooking),
@@ -163,14 +166,19 @@ export function BookingConfirmationPage() {
 
     if (cleanedRef.length < 4) {
       setLookupError('Enter your booking reference (for example RE-XXXXXXXXXX).');
+      setLookupInvalidField('reference');
+      document.getElementById('booking-lookup-reference')?.focus();
       return;
     }
     if (!cleanedEmail.includes('@') || !cleanedEmail.includes('.')) {
       setLookupError('Enter the email address used during booking.');
+      setLookupInvalidField('email');
+      document.getElementById('booking-lookup-email')?.focus();
       return;
     }
 
     setLookupError(null);
+    setLookupInvalidField(null);
     setError(null);
     setIsLoading(true);
 
@@ -337,9 +345,12 @@ export function BookingConfirmationPage() {
               <input
                 type="text"
                 value={lookupRef}
+                id="booking-lookup-reference"
+                aria-invalid={lookupInvalidField === 'reference'}
+                aria-describedby={lookupInvalidField === 'reference' ? 'booking-lookup-error' : undefined}
                 onChange={(e) => setLookupRef(e.target.value)}
                 placeholder="e.g. RE-8K2P9Q4W7Z"
-                className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-body-md text-on-surface uppercase"
+                className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-body-md text-on-surface uppercase aria-[invalid=true]:border-error"
               />
             </label>
 
@@ -350,9 +361,12 @@ export function BookingConfirmationPage() {
               <input
                 type="email"
                 value={lookupEmail}
+                id="booking-lookup-email"
+                aria-invalid={lookupInvalidField === 'email'}
+                aria-describedby={lookupInvalidField === 'email' ? 'booking-lookup-error' : undefined}
                 onChange={(e) => setLookupEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+                className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface aria-[invalid=true]:border-error"
               />
             </label>
 
@@ -365,7 +379,7 @@ export function BookingConfirmationPage() {
           </form>
 
           {lookupError && (
-            <p role="alert" className="font-body text-body-sm text-error">
+            <p id="booking-lookup-error" role="alert" className="font-body text-body-sm text-error">
               {lookupError}
             </p>
           )}
