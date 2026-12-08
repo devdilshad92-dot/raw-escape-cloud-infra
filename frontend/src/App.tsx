@@ -11,6 +11,7 @@ import { CheckoutPage } from './pages/CheckoutPage';
 import { DestinationsPage } from './pages/DestinationsPage';
 import { LandingPage } from './pages/LandingPage';
 import { TrekDetailPage } from './pages/TrekDetailPage';
+import { VerifyCertificatePage } from './pages/VerifyCertificatePage';
 
 function LandingPageRoute() {
   const { data, isLoading, error, serviceStatus, reload, refreshStatus } = useLandingData();
@@ -40,6 +41,8 @@ export function AppRoutes() {
         <Route path="/book/:batchId" element={<CheckoutPage />} />
         <Route path="/booking/:bookingId" element={<BookingConfirmationPage />} />
         <Route path="/booking" element={<BookingConfirmationPage />} />
+        <Route path="/verify-certificate" element={<VerifyCertificatePage />} />
+        <Route path="/verify-certificate/:code" element={<VerifyCertificatePage />} />
         <Route path="/admin/login" element={<AdminLoginPage />} />
         <Route
           path="/admin/dashboard"
