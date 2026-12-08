@@ -6,7 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import NotFoundError
-from app.models import Batch, Category, SiteSettings, SocialGalleryItem, Trip
+from app.models import Batch, Category, Review, SiteSettings, SocialGalleryItem, Trip
+from app.models.settings import with_default_sections
 from app.schemas.public import (
     AnnouncementBannerSchema,
     BatchAvailabilitySchema,
@@ -15,6 +16,7 @@ from app.schemas.public import (
     HeroContentSchema,
     LandingPageResponse,
     LandingSectionConfigSchema,
+    ReviewSchema,
     SiteSettingsSchema,
     SocialGalleryConfigSchema,
     SocialLinkSchema,
@@ -202,6 +204,26 @@ async def list_public_social_moments(db: AsyncSession) -> list[SocialMomentSchem
     ]
 
 
+async def list_public_reviews(db: AsyncSession) -> list[ReviewSchema]:
+    """Return active traveller reviews in admin-defined order."""
+    result = await db.execute(
+        select(Review)
+        .where(Review.is_active.is_(True))
+        .order_by(Review.sort_order.asc(), Review.created_at.desc())
+    )
+    return [
+        ReviewSchema(
+            id=str(review.id),
+            author_name=review.author_name,
+            trip_title=review.trip_title,
+            rating=review.rating,
+            comment=review.comment,
+            is_verified=review.is_verified,
+        )
+        for review in result.scalars().all()
+    ]
+
+
 async def get_landing_page_data(db: AsyncSession) -> LandingPageResponse:
     """Assemble the full CMS-driven payload expected by `/frontend` LandingPage."""
     settings_row = await _fetch_settings_row(db)
@@ -240,7 +262,7 @@ async def get_landing_page_data(db: AsyncSession) -> LandingPageResponse:
 
     sections = [
         LandingSectionConfigSchema.model_validate(item)
-        for item in (settings_row.sections_config or [])
+        for item in with_default_sections(settings_row.sections_config)
     ]
 
     return LandingPageResponse(
@@ -252,6 +274,7 @@ async def get_landing_page_data(db: AsyncSession) -> LandingPageResponse:
         ],
         upcoming_batches=upcoming_batches,
         social_gallery=social_gallery,
+        reviews=await list_public_reviews(db),
         sections=sections,
     )
 

@@ -21,7 +21,7 @@ async def test_site_settings_defaults_and_persistence(db_session: AsyncSession) 
     await db_session.refresh(settings)
 
     assert settings.id == 1
-    assert len(settings.sections_config) == 3
+    assert len(settings.sections_config) == 4
     assert settings.announcement_visible is False
 
 

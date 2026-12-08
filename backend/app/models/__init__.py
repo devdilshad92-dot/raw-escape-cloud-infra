@@ -7,6 +7,7 @@ from app.models.batch import Batch
 from app.models.booking import Booking, BookingStatus, BookingStatusHistory, Traveler
 from app.models.category import Category
 from app.models.payment import Payment, Refund, WebhookEvent
+from app.models.review import Review
 from app.models.settings import SiteSettings
 from app.models.social_gallery import SocialGalleryItem
 from app.models.trip import Trip, trip_categories
@@ -24,6 +25,7 @@ __all__ = [
     "Category",
     "Payment",
     "Refund",
+    "Review",
     "SiteSettings",
     "SocialGalleryItem",
     "TimestampMixin",

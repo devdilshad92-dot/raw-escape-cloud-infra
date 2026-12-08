@@ -9,7 +9,24 @@ DEFAULT_SECTIONS_CONFIG: list[dict[str, Any]] = [
     {"key": "hero", "visible": True, "order": 1},
     {"key": "upcoming_batches", "visible": True, "order": 2},
     {"key": "social_gallery", "visible": True, "order": 3},
+    {"key": "reviews", "visible": True, "order": 4},
 ]
+
+
+def with_default_sections(config: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    """Append default sections missing from a stored layout (e.g. saved before they existed).
+
+    Unknown keys are dropped so a stale layout never fails response validation.
+    """
+    known = {item["key"] for item in DEFAULT_SECTIONS_CONFIG}
+    stored = [dict(item) for item in (config or []) if item.get("key") in known]
+    present = {item["key"] for item in stored}
+    next_order = max((int(item.get("order", 0)) for item in stored), default=0)
+    for default in DEFAULT_SECTIONS_CONFIG:
+        if default["key"] not in present:
+            next_order += 1
+            stored.append({**default, "order": next_order})
+    return stored
 
 
 class SiteSettings(TimestampMixin, Base):

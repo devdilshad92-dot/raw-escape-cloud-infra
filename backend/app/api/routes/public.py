@@ -7,6 +7,7 @@ from app.core.database import get_db
 from app.schemas.public import (
     CategoryDetailSchema,
     LandingPageResponse,
+    ReviewSchema,
     SiteSettingsSchema,
     SocialMomentSchema,
     TripBatchCardSchema,
@@ -18,6 +19,7 @@ from app.services.public_catalog import (
     get_public_settings,
     get_public_trip_by_slug,
     list_public_categories,
+    list_public_reviews,
     list_public_social_moments,
     list_public_trips,
     list_upcoming_batches,
@@ -96,3 +98,11 @@ async def read_social_gallery(
 ) -> list[SocialMomentSchema]:
     """Return active landing page social gallery photos in display order."""
     return await list_public_social_moments(db)
+
+
+@public_router.get("/reviews", response_model=list[ReviewSchema])
+async def read_reviews(
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> list[ReviewSchema]:
+    """Return active traveller reviews in admin-defined order."""
+    return await list_public_reviews(db)
