@@ -10,6 +10,7 @@ from app.schemas.public import (
     GalleryImageSchema,
     ItineraryDaySchema,
     LandingSectionConfigSchema,
+    PackingCategorySchema,
     PickupPointSchema,
     SocialLinkSchema,
 )
@@ -292,6 +293,7 @@ class AdminTripCreateRequest(CamelModel):
     inclusions: list[str] = Field(default_factory=list)
     exclusions: list[str] = Field(default_factory=list)
     pickup_points: list[PickupPointSchema] = Field(default_factory=list)
+    packing_list: list[PackingCategorySchema] = Field(default_factory=list, max_length=12)
     category_ids: list[uuid.UUID] = Field(default_factory=list)
     is_featured: bool = False
     is_published: bool = True
@@ -323,6 +325,7 @@ class AdminTripUpdateRequest(CamelModel):
     inclusions: list[str] | None = None
     exclusions: list[str] | None = None
     pickup_points: list[PickupPointSchema] | None = None
+    packing_list: list[PackingCategorySchema] | None = Field(default=None, max_length=12)
     category_ids: list[uuid.UUID] | None = None
     is_featured: bool | None = None
     is_published: bool | None = None

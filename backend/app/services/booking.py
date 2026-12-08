@@ -27,7 +27,7 @@ from app.services.pricing import (
     load_applicable_promo,
     payment_split,
 )
-from app.services.public_catalog import format_inr
+from app.services.public_catalog import clean_packing_list, format_inr
 
 _REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 _EXPIRABLE_STATUSES = (BookingStatus.RESERVED.value, BookingStatus.PAYMENT_PENDING.value)
@@ -204,6 +204,7 @@ def _map_booking_response(
             location_summary=trip.location_summary,
             duration_label=trip.duration_label,
         ),
+        packing_list=clean_packing_list(trip.packing_list),
         travelers=[
             TravelerResponseSchema(
                 id=str(traveler.id),
