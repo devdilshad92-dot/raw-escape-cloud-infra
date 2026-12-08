@@ -1,0 +1,47 @@
+/* Alpine Minimal: crisp white magazine grid, bold sans typography, generous imagery. */
+:root {
+  --ink: #0F1411;
+  --muted: #6A716C;
+  --paper: #FFFFFF;
+  --panel: #F3F4F2;
+  --rule: #E2E4E1;
+  --cover-fallback: #E9ECE9;
+  --cover-ink: #0F1411;
+  --cover-shade: none;
+  --display: "Mulish", sans-serif;
+}
+
+/* Cover: image occupies the top two thirds; type sits on white below it. */
+.cover { background: var(--paper); }
+.cover-image { height: 64%; }
+.cover-content { justify-content: flex-end; padding: 0 16mm 16mm; }
+.brand { position: absolute; top: 14mm; left: 16mm; background: var(--paper); padding: 2mm 4mm; }
+.cover-title-block { margin: 0 0 6mm; }
+.cover-title { font-size: 50pt; font-weight: 800; letter-spacing: -0.02em; text-transform: uppercase; }
+.eyebrow { color: var(--accent); font-weight: 700; }
+.cover-price { border-top: 0.8mm solid var(--ink); padding-top: 4mm; }
+.price-amount { font-weight: 800; color: var(--ink); }
+.prepared-for { border-color: var(--ink); }
+
+.section-title {
+  font-size: 9pt;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  border-bottom: 0.8mm solid var(--ink);
+  color: var(--accent);
+}
+.lede { font-family: var(--display); font-size: 17pt; font-weight: 700; line-height: 1.3; }
+.overview > p:not(.lede) { column-count: 2; column-gap: 8mm; }
+.facts div { background: transparent; border-top: 0.8mm solid var(--ink); padding-left: 0; }
+.facts dd { font-family: var(--display); font-size: 12pt; font-weight: 800; }
+.gallery img { height: 70mm; }
+.badges li { border: none; background: var(--panel); font-weight: 600; }
+.badge-mark { transform: none; border-radius: 50%; }
+.day { border-bottom: none; border-top: 0.3mm solid var(--rule); }
+.day-number { font-family: var(--display); font-weight: 800; font-size: 20pt; line-height: 1; color: var(--ink); width: 26mm; }
+.day-body h3 { font-weight: 800; }
+.review { background: transparent; border-left: 0.8mm solid var(--accent); }
+.review blockquote { font-family: var(--body); font-size: 10.5pt; }
+.contact-grid { background: transparent; border: 0.8mm solid var(--ink); }
+.booking-url { color: var(--ink); }

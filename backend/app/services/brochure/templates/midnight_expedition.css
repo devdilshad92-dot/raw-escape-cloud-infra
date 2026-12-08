@@ -1,0 +1,32 @@
+/* Midnight Expedition: obsidian and slate with emerald and gold highlights. */
+:root {
+  --ink: #ECEAE3;
+  --muted: #9AA3A0;
+  --paper: #111517;
+  --panel: #1A2023;
+  --rule: #2C3539;
+  --emerald: #2E8B6A;
+  --cover-fallback: #0B0E10;
+  --cover-shade: linear-gradient(180deg, rgba(11, 14, 16, 0.2) 0%, rgba(11, 14, 16, 0.95) 85%);
+  --display: "Cormorant Garamond", "Mulish", serif;
+}
+
+.cover-title { font-size: 52pt; font-weight: 600; }
+.cover-title-block { border-left: 0.8mm solid var(--emerald); padding-left: 6mm; }
+.eyebrow { color: var(--emerald); }
+.prepared-for { border-color: var(--emerald); color: var(--accent); }
+
+.section-title { color: var(--accent); border-bottom: 0.3mm solid var(--emerald); font-weight: 500; }
+.lede { color: var(--ink); font-family: var(--display); font-size: 14pt; }
+.facts div { border-top-color: var(--emerald); }
+.facts dd { color: var(--accent); }
+.badges li { background: var(--panel); border-color: var(--rule); }
+.badge-mark { background: var(--emerald); }
+.ticks li::before { background: var(--emerald); }
+.day-number { color: var(--emerald); }
+.data-table th { border-bottom-color: var(--accent); }
+.data-table .price-cell { color: var(--accent); }
+.quote-total td { color: var(--accent); }
+.review { border-top: 0.6mm solid var(--emerald); }
+.contact-grid { border: 0.3mm solid var(--accent); }
+.booking-url { color: var(--emerald); }
