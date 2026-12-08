@@ -15,17 +15,20 @@ import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
 import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
 import { PriceTag } from '../components/common/PriceTag';
 import { TrustBadges } from '../components/common/TrustBadges';
+import { FaqAccordion } from '../components/landing/FaqAccordion';
 import { BrochureDownload } from '../components/destinations/BrochureDownload';
 import { WaitlistForm } from '../components/destinations/WaitlistForm';
 import { buildTripEnquiryMessage, buildWhatsAppPrefillUrl } from '../utils/whatsappPrefill';
 import {
   fetchPublicServiceStatus,
+  fetchPublicFaqs,
   fetchPublicSettings,
   fetchPublicTripDetail,
 } from '../services/landingApi';
 import { SURFACE_ENTER_TRANSITION } from '../styles/motion';
 import type {
   BatchAvailability,
+  Faq,
   GalleryImage,
   PublicServiceStatus,
   SiteSettings,
@@ -64,6 +67,7 @@ export function TrekDetailPage() {
   const { slug = '' } = useParams<{ slug: string }>();
 
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
+  const [faqs, setFaqs] = useState<Faq[]>([]);
   const [trip, setTrip] = useState<TripDetail | null>(null);
   const [serviceStatus, setServiceStatus] = useState<PublicServiceStatus>(INITIAL_STATUS);
 
@@ -130,6 +134,15 @@ export function TrekDetailPage() {
     void loadTrek();
     return () => controller.abort();
   }, [slug, reloadNonce]);
+
+  // FAQs are supplementary: load them separately so a failure never blocks the trek page.
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchPublicFaqs(controller.signal)
+      .then((data) => setFaqs(Array.isArray(data) ? data : []))
+      .catch(() => setFaqs([]));
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     if (!shareFeedback) {
@@ -732,6 +745,8 @@ export function TrekDetailPage() {
               )}
 
               <BrochureDownload slug={trip.slug} tripTitle={trip.title} />
+
+              <FaqAccordion faqs={faqs} idPrefix="trek-faq" />
             </div>
 
             <div className="sticky bottom-0 z-30 border-t border-outline-variant bg-surface/95 backdrop-blur-md">
