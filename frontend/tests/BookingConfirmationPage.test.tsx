@@ -249,5 +249,36 @@ describe('BookingConfirmationPage', () => {
       'false',
     );
   });
+
+  it('summarises the group and promo discounts included in the total', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/bookings/RE-CONFIRM99')) {
+        return new Response(
+          JSON.stringify({
+            ...CONFIRMED_BOOKING,
+            subtotalInr: 5198,
+            groupDiscountPercent: 10,
+            groupDiscountInr: 519,
+            promoCode: 'SAVE200',
+            promoDiscountInr: 200,
+            totalAmountInr: 4479,
+            totalFormatted: '₹4,479',
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    renderConfirmation('/booking/RE-CONFIRM99?token=signed-tok');
+
+    expect(await screen.findByTestId('booking-discount-summary')).toHaveTextContent(
+      'Includes ₹519 group discount (10%) and ₹200 off with SAVE200.',
+    );
+  });
 });
 

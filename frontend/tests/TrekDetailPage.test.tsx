@@ -230,4 +230,26 @@ describe('TrekDetailPage', () => {
       'Group discounts available',
     );
   });
+
+  it('shows the automatic group discount note only when the trip configures one', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/trips/netravathi-peak')) {
+        return new Response(
+          JSON.stringify({ ...MOCK_TRIP_DETAIL, groupDiscountMinSeats: 4, groupDiscountPercent: 8 }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    renderTrekDetail();
+
+    expect(await screen.findByTestId('group-discount-note')).toHaveTextContent(
+      'Book 4 or more seats together and save 8% automatically',
+    );
+  });
 });

@@ -431,3 +431,140 @@ describe('CheckoutPage', () => {
   });
 });
 
+
+describe('CheckoutPage promo codes and group discounts', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const GROUP_TRIP: TripDetail = {
+    ...MOCK_TRIP_DETAIL,
+    groupDiscountMinSeats: 2,
+    groupDiscountPercent: 10,
+  };
+
+  /** Mirrors the backend pricing maths for the fake quote endpoint. */
+  function fakeQuote(body: { batchId: string; seatCount: number; promoCode?: string | null }) {
+    const unit = 2599;
+    const subtotal = unit * body.seatCount;
+    const groupPercent = body.seatCount >= 2 ? 10 : 0;
+    const groupDiscount = Math.floor((subtotal * groupPercent) / 100);
+    const valid = body.promoCode === 'SAVE200';
+    const promoDiscount = valid ? 200 : 0;
+    const total = subtotal - groupDiscount - promoDiscount;
+    return {
+      batchId: body.batchId,
+      seatCount: body.seatCount,
+      unitPriceInr: unit,
+      subtotalInr: subtotal,
+      groupDiscountPercent: groupPercent || null,
+      groupDiscountInr: groupDiscount,
+      groupDiscountMinSeats: 2,
+      promoCode: valid ? body.promoCode : null,
+      promoDiscountInr: promoDiscount,
+      promoError: body.promoCode && !valid ? 'This promo code is not valid for this booking.' : null,
+      totalInr: total,
+      totalFormatted: `₹${total.toLocaleString('en-IN')}`,
+    };
+  }
+
+  function mockApi() {
+    return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/batches')) {
+        return new Response(JSON.stringify(MOCK_BATCH_CARDS), { status: 200 });
+      }
+      if (url.includes('/api/public/trips/netravathi-peak')) {
+        return new Response(JSON.stringify(GROUP_TRIP), { status: 200 });
+      }
+      if (url.endsWith('/api/public/pricing/quote')) {
+        return new Response(JSON.stringify(fakeQuote(JSON.parse(String(init?.body)))), {
+          status: 200,
+        });
+      }
+      if (url.endsWith('/api/public/bookings') && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify(
+            makeReservation({
+              subtotalInr: 5198,
+              groupDiscountPercent: 10,
+              groupDiscountInr: 519,
+              promoCode: 'SAVE200',
+              promoDiscountInr: 200,
+              totalAmountInr: 4479,
+              totalFormatted: '₹4,479',
+            }),
+          ),
+          { status: 201 },
+        );
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+  }
+
+  it('shows the group hint, applies group and promo discounts, and sends the code on reserve', async () => {
+    const fetchSpy = mockApi();
+    renderCheckout();
+
+    expect(await screen.findByTestId('checkout-group-hint')).toHaveTextContent(
+      'Book 2 or more seats to save 10% automatically.',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Increase group size' }));
+    expect(await screen.findByTestId('checkout-group-discount')).toHaveTextContent('−₹519');
+    expect(screen.queryByTestId('checkout-group-hint')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Promo code (optional)'), {
+      target: { value: 'save200' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(await screen.findByText(/applied: you save ₹200/)).toBeInTheDocument();
+    expect(screen.getByTestId('checkout-promo-discount')).toHaveTextContent('−₹200');
+    expect(screen.getByTestId('checkout-total-payable')).toHaveTextContent('₹4,479');
+
+    fireEvent.change(screen.getByPlaceholderText('As on government ID'), {
+      target: { value: 'Aarav Menon' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('you@example.com'), {
+      target: { value: 'aarav@example.com' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('+91 98450 00000'), {
+      target: { value: '+919845000001' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('Participant 2 name'), {
+      target: { value: 'Meera Nair' },
+    });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: /reserve seats & continue to payment/i }));
+
+    expect(await screen.findByText('Complete Payment for RE-TEST12345')).toBeInTheDocument();
+    const reserveCall = fetchSpy.mock.calls.find(
+      ([url, init]) => String(url).endsWith('/api/public/bookings') && init?.method === 'POST',
+    );
+    expect(JSON.parse(String(reserveCall?.[1]?.body))).toMatchObject({ promoCode: 'SAVE200', seatCount: 2 });
+    // The reservation's own breakdown is now authoritative.
+    expect(screen.getByTestId('checkout-total-payable')).toHaveTextContent('₹4,479');
+  });
+
+  it('shows a rejected code and lets the traveller clear it', async () => {
+    mockApi();
+    renderCheckout();
+    await screen.findByText('Netravathi Peak Trek');
+
+    fireEvent.change(screen.getByLabelText('Promo code (optional)'), {
+      target: { value: 'BOGUS' },
+    });
+    fireEvent.keyDown(screen.getByLabelText('Promo code (optional)'), { key: 'Enter' });
+    expect(await screen.findByText(/not valid for this booking/)).toBeInTheDocument();
+    expect(screen.queryByTestId('checkout-promo-discount')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    await waitFor(() =>
+      expect(screen.queryByText(/not valid for this booking/)).not.toBeInTheDocument(),
+    );
+    expect(screen.getByTestId('checkout-total-payable')).toHaveTextContent('₹2,599');
+  });
+});
