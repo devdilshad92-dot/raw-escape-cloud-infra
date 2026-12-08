@@ -25,6 +25,7 @@ from app.schemas.public import (
     TripBatchCardSchema,
     TripDetailSchema,
     TripSummarySchema,
+    compact_how_to_reach,
 )
 from app.services.faqs import list_public_faqs
 
@@ -433,6 +434,8 @@ async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSche
         exclusions=trip.exclusions or [],
         pickup_points=trip.pickup_points or [],
         packing_list=clean_packing_list(trip.packing_list),
+        how_to_reach=compact_how_to_reach(trip.how_to_reach),
+        cancellation_policy=trip.cancellation_policy,
         batches=[_map_batch_availability(b) for b in active_batches],
     )
 
