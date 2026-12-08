@@ -42,6 +42,14 @@ CATEGORY_SEEDS: list[dict[str, Any]] = [
 ]
 
 
+TRUST_BADGE_SEEDS: list[str] = [
+    "Malayalam-speaking trek leaders",
+    "Kerala & Bengaluru departures",
+    "Small groups, fixed batches",
+    "Group discounts available",
+]
+
+
 SOCIAL_GALLERY_SEEDS: list[dict[str, Any]] = [
     {
         "caption": "Netravathi #38",
@@ -419,8 +427,12 @@ async def seed_database(session: AsyncSession) -> None:
                 "ctaLabel": "Follow @rawescape.in",
                 "ctaUrl": "https://instagram.com/rawescape.in",
             },
+            trust_badges=list(TRUST_BADGE_SEEDS),
         )
         session.add(settings)
+    elif not settings.trust_badges:
+        # Backfill databases seeded before trust badges existed; admins edit them in the CMS.
+        settings.trust_badges = list(TRUST_BADGE_SEEDS)
 
     has_gallery_items = await session.scalar(select(SocialGalleryItem.id).limit(1))
     if has_gallery_items is None:

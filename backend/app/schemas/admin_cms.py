@@ -59,6 +59,11 @@ class _AdminSettingsFields(CamelModel):
 
     sections_config: list[LandingSectionConfigSchema] = Field(default_factory=list)
     social_gallery: SocialGalleryHeaderSchema | None = None
+    trust_badges: list[str] = Field(default_factory=list)
+
+
+MAX_TRUST_BADGES = 8
+MAX_TRUST_BADGE_LENGTH = 80
 
 
 class AdminSettingsUpdateRequest(_AdminSettingsFields):
@@ -86,6 +91,27 @@ class AdminSettingsUpdateRequest(_AdminSettingsFields):
             validate_link(value, allow_relative=True, allow_anchor=True, field_label="CTA link")
             or None
         )
+
+    @field_validator("trust_badges")
+    @classmethod
+    def validate_trust_badges(cls, badges: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        seen: set[str] = set()
+        for raw in badges:
+            label = " ".join(raw.split())
+            if not label:
+                raise ValueError("Trust badges cannot be blank.")
+            if len(label) > MAX_TRUST_BADGE_LENGTH:
+                raise ValueError(
+                    f"Trust badges must be at most {MAX_TRUST_BADGE_LENGTH} characters."
+                )
+            if label.casefold() in seen:
+                raise ValueError(f"Duplicate trust badge: {label}.")
+            seen.add(label.casefold())
+            cleaned.append(label)
+        if len(cleaned) > MAX_TRUST_BADGES:
+            raise ValueError(f"At most {MAX_TRUST_BADGES} trust badges are allowed.")
+        return cleaned
 
     @field_validator("social_links")
     @classmethod

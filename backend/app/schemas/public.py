@@ -29,6 +29,7 @@ class SiteSettingsSchema(CamelModel):
     footer_summary: str
     whatsapp_url: str | None = None
     social_links: list[SocialLinkSchema]
+    trust_badges: list[str] = []
 
 
 class AnnouncementBannerSchema(CamelModel):

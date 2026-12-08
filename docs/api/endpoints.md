@@ -125,6 +125,15 @@ renders them as `href`/`src`. Anything else returns `422 validation_error`:
 `javascript:`, `data:`, `http://`, protocol-relative (`//host`, `/\host`), embedded
 credentials, and whitespace are always rejected.
 
+`trustBadges` in `PUT /api/admin/settings` is an ordered list of short labels, such as
+"Malayalam-speaking trek leaders". Rules:
+
+- At most 8 badges, each 1–80 characters.
+- Whitespace is collapsed before saving.
+- Blanks and case-insensitive duplicates return `422 validation_error`.
+- Like every settings field, omitting `trustBadges` from the `PUT` clears the list.
+- Public clients read the list as `trustBadges` from `/api/public/settings` and from `siteSettings` in `/api/public/landing`.
+
 ### Reference (strikethrough) prices
 
 Trips and batches accept an optional `originalPriceInr`. It is a genuine earlier or

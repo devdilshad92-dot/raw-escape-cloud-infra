@@ -82,6 +82,7 @@ def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
         hero_cta_label=row.hero_cta_label,
         hero_cta_href=row.hero_cta_href,
         sections_config=row.sections_config or [],
+        trust_badges=row.trust_badges or [],
         social_gallery=(
             {k: v for k, v in row.social_gallery.items() if k != "moments"}
             if row.social_gallery
