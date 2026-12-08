@@ -226,6 +226,18 @@ export function AdminBatchesSection({
             </tr>
           </thead>
           <tbody className="divide-y divide-outline-variant font-body text-body-sm">
+            {batches.length === 0 && (
+              <tr>
+                <td
+                  colSpan={canManageBatches ? 7 : 6}
+                  className="px-gutter-md py-gutter-lg text-center text-on-surface-variant"
+                >
+                  {trips.length === 0
+                    ? 'No departure batches yet. Add a destination first, then schedule its batches here.'
+                    : 'No departure batches scheduled yet.'}
+                </td>
+              </tr>
+            )}
             {batches.map((batch) => (
               <tr key={batch.id}>
                 <td className="px-gutter-md py-gutter-sm font-medium text-on-surface">

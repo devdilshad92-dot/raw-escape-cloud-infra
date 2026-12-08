@@ -349,6 +349,11 @@ export function AdminCatalogSection({
           Trip Categories
         </h2>
 
+        {categories.length === 0 && (
+          <p className="font-body text-body-md text-on-surface-variant">
+            No categories yet.{canManageCategories ? ' Add one below to group trips on the website.' : ''}
+          </p>
+        )}
         <div className="flex flex-wrap gap-gutter-xs">
           {categories.map((cat) => (
             <div
@@ -468,6 +473,16 @@ export function AdminCatalogSection({
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant font-body text-body-md">
+              {trips.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={canManageTrips ? 6 : 5}
+                    className="px-gutter-md py-gutter-lg text-center text-on-surface-variant"
+                  >
+                    No destinations yet.{canManageTrips ? ' Use Add Destination to create the first trip.' : ''}
+                  </td>
+                </tr>
+              )}
               {trips.map((trip) => (
                 <tr key={trip.id}>
                   <td className="px-gutter-md py-gutter-sm font-headline text-title-sm text-on-surface">
