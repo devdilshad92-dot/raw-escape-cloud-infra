@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { CheckoutSummaryCard } from '../components/checkout/CheckoutSummaryCard';
 import { ReservationHoldTimer } from '../components/checkout/ReservationHoldTimer';
@@ -95,6 +95,9 @@ export function CheckoutPage() {
   /** Input id of the field that failed validation, for aria-invalid and focus. */
   const [invalidFieldId, setInvalidFieldId] = useState<string | null>(null);
   const [isReserving, setIsReserving] = useState<boolean>(false);
+  // Synchronous guard: `disabled` only applies after re-render, so rapid repeat submits
+  // (double click, repeated Enter) could otherwise send duplicate reservation requests.
+  const reserveInFlightRef = useRef<boolean>(false);
 
   // Active reservation + payment state
   const [reservation, setReservation] = useState<BookingReservation | null>(null);
@@ -196,7 +199,7 @@ export function CheckoutPage() {
 
   const handleReserveSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!batch) {
+    if (!batch || reserveInFlightRef.current) {
       return;
     }
 
@@ -251,6 +254,7 @@ export function CheckoutPage() {
 
     setFormError(null);
     setInvalidFieldId(null);
+    reserveInFlightRef.current = true;
     setIsReserving(true);
     setIsHoldExpired(false);
     setPaymentPhase('idle');
@@ -281,6 +285,7 @@ export function CheckoutPage() {
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Unable to lock seats. Please retry.');
     } finally {
+      reserveInFlightRef.current = false;
       setIsReserving(false);
     }
   };
