@@ -14,6 +14,7 @@ import { Navbar } from '../components/landing/Navbar';
 import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
 import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
 import { PriceTag } from '../components/common/PriceTag';
+import { TrustBadges } from '../components/common/TrustBadges';
 import {
   fetchPublicServiceStatus,
   fetchPublicSettings,
@@ -393,6 +394,8 @@ export function TrekDetailPage() {
                   </div>
                 </div>
               </section>
+
+              <TrustBadges badges={siteSettings?.trustBadges} />
 
               {(trip.description || trip.shortDescription) && (
                 <section aria-labelledby="overview-heading" className="flex flex-col gap-gutter-sm">

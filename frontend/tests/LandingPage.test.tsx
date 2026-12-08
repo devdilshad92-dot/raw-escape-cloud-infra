@@ -230,4 +230,47 @@ describe('LandingPage', () => {
     rerender(wrap({ data: { ...FIXTURE_DATA, upcomingBatches: [] } }));
     expect(screen.getByText('No batches match this filter right now.')).toBeInTheDocument();
   });
+
+  it('renders CMS trust badges under the hero, and leads with them when the hero is hidden', () => {
+    const badges = ['Malayalam-speaking trek leaders', 'Kerala departures'];
+    const { rerender } = renderPage({
+      data: { ...FIXTURE_DATA, siteSettings: { ...FIXTURE_DATA.siteSettings, trustBadges: badges } },
+    });
+
+    const strip = screen.getByRole('region', { name: 'Why travel with us' });
+    expect(strip).toHaveTextContent('Malayalam-speaking trek leaders');
+    expect(strip).toHaveTextContent('Kerala departures');
+    const main = screen.getByRole('main');
+    expect(main.children[1]).toBe(strip);
+
+    rerender(
+      <MotionConfig reducedMotion="user">
+        <MemoryRouter>
+          <LandingPage
+            data={{
+              ...FIXTURE_DATA,
+              siteSettings: { ...FIXTURE_DATA.siteSettings, trustBadges: badges },
+              sections: FIXTURE_DATA.sections.map((section) =>
+                section.key === 'hero' ? { ...section, visible: false } : section,
+              ),
+            }}
+            isLoading={false}
+            error={null}
+            serviceStatus={OPERATIONAL_STATUS}
+            onRetry={vi.fn()}
+            onRefreshStatus={vi.fn()}
+          />
+        </MemoryRouter>
+      </MotionConfig>,
+    );
+    expect(screen.getByRole('main').firstElementChild).toBe(
+      screen.getByRole('region', { name: 'Why travel with us' }),
+    );
+  });
+
+  it('hides the trust badge strip when none are configured', () => {
+    renderPage();
+
+    expect(screen.queryByRole('region', { name: 'Why travel with us' })).toBeNull();
+  });
 });

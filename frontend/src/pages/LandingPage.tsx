@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
+import { TrustBadges } from '../components/common/TrustBadges';
 import { AnnouncementBar } from '../components/landing/AnnouncementBar';
 import { Footer } from '../components/landing/Footer';
 import { HeroSection } from '../components/landing/HeroSection';
@@ -62,6 +63,8 @@ export function LandingPage({
     return [...source].filter((section) => section.visible).sort((a, b) => a.order - b.order);
   }, [data?.sections]);
 
+  const trustStrip = <TrustBadges badges={data?.siteSettings.trustBadges} />;
+
   const renderSection = (key: LandingSectionKey) => {
     switch (key) {
       case 'hero':
@@ -119,7 +122,18 @@ export function LandingPage({
       />
 
       <main className="flex-1 w-full max-w-6xl mx-auto flex flex-col gap-section px-page-margin md:px-gutter-xl py-gutter-lg md:py-gutter-xl">
-        {orderedSections.map((section) => renderSection(section.key))}
+        {/* Trust badges sit directly under the hero, or lead the page when the hero is hidden. */}
+        {!orderedSections.some((section) => section.key === 'hero') && trustStrip}
+        {orderedSections.map((section) =>
+          section.key === 'hero' ? (
+            <Fragment key={section.key}>
+              {renderSection(section.key)}
+              {trustStrip}
+            </Fragment>
+          ) : (
+            renderSection(section.key)
+          ),
+        )}
       </main>
 
       <Footer

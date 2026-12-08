@@ -208,5 +208,26 @@ describe('TrekDetailPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Trek details unavailable');
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
-});
 
+  it('renders CMS trust badges from public settings', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(
+          JSON.stringify({ ...MOCK_SETTINGS, trustBadges: ['Group discounts available'] }),
+          { status: 200 },
+        );
+      }
+      if (url.includes('/api/public/trips/netravathi-peak')) {
+        return new Response(JSON.stringify(MOCK_TRIP_DETAIL), { status: 200 });
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    renderTrekDetail();
+
+    expect(await screen.findByRole('region', { name: 'Why travel with us' })).toHaveTextContent(
+      'Group discounts available',
+    );
+  });
+});
