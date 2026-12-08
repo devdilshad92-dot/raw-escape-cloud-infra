@@ -234,6 +234,9 @@ booking not payable/refundable, `502 payment_gateway_error`,
 | PATCH | `/api/admin/bookings/{bookingId}/status` | `operations_manager` | 200 | `AdminBookingSummaryResponse` |
 | GET | `/api/admin/audit-logs?limit=` | `super_admin` only | 200 | `AuditLogResponse[]` |
 
+Booking status updates take `{ "status": "CONFIRMED" | "CANCELLED" | "COMPLETED", "reason" }`.
+`COMPLETED` issues completion certificates (see "Trek completion certificates").
+
 Social gallery photos are created with `{ "imageUrl", "imageAlt", "caption"?, "postUrl",
 "displayOrder"?, "isActive"? }`. `imageUrl` and `postUrl` must be `https://` URLs; upload
 images first through `/api/admin/upload-url` with category `social_moment`. The gallery
@@ -323,6 +326,35 @@ Admin booking summaries include `subtotalInr`, `groupDiscountInr`, `promoCode`,
 Batches accept `advanceAmountInr` (send `null` to stop offering a deposit). On create, a
 deposit that is not below `priceInr` returns `422`. On `PATCH`, the merged values are
 checked and a violation returns `409`.
+
+### Trek completion certificates
+
+| Method | Path | Auth | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/public/bookings/{reference}/certificate.pdf?token=` or `?email=` | Booking holder | 200 / 404 / 409 / 429 | `application/pdf` | One landscape A4 page per traveller. `409` until the booking is `COMPLETED`. Shares the brochure render rate limit. `Cache-Control: private, no-store` |
+| GET | `/api/public/certificates/{code}` | None | 200 / 404 / 429 | `CertificateVerificationResponse` | Case-insensitive; dashes optional. Rate limited per IP |
+
+How certificates are issued:
+
+- An operations admin sends `PATCH /api/admin/bookings/{id}/status` with
+  `{ "status": "COMPLETED", "reason" }`. Only `CONFIRMED` bookings whose batch `endDate`
+  is today or earlier can be completed; otherwise the API returns `409`. `COMPLETED` is
+  terminal.
+- Completion creates one `trek_certificates` row per traveller, or one for the lead
+  traveller when no participants were entered. Each row snapshots the name, trip title,
+  batch code, dates, duration and the trip's `maxAltitudeM`, so later catalog edits do not
+  change issued certificates.
+- Codes look like `ABCD-EFGH-JKMN`: 12 characters from an unambiguous 32-letter alphabet
+  (about 60 bits), generated with `secrets`.
+- Each certificate carries a QR code and link to `{PUBLIC_SITE_URL}/verify-certificate/{code}`.
+- Verification returns only `code`, `travelerName`, `tripTitle`, `batchCode`, `startDate`,
+  `endDate`, `durationLabel`, `maxAltitudeM` and `issuedAt`. It never returns contact or
+  booking details.
+
+Rate limit: `CERTIFICATE_VERIFY_RATE_LIMIT_MAX_ATTEMPTS` (default 30) per
+`CERTIFICATE_VERIFY_RATE_LIMIT_WINDOW_SECONDS` (default 60).
+
+Trips accept an optional `maxAltitudeM` (1–9000, `null` clears). `TripDetailSchema` exposes it.
 
 ### Packing lists
 
