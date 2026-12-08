@@ -11,6 +11,9 @@ import type {
   AdminRefundResponse,
   AdminSettingsPayload,
   AdminSettingsRecord,
+  AdminSocialGalleryItem,
+  AdminSocialGalleryItemCreateInput,
+  AdminSocialGalleryItemUpdateInput,
   AdminTelemetry,
   AdminTrip,
   AdminTripCreateInput,
@@ -80,6 +83,53 @@ export function updateAdminSettings(
     token,
     { method: 'PUT', body: JSON.stringify(payload) },
     'Unable to update site settings',
+  );
+}
+
+/** Social Gallery photos */
+export function fetchAdminSocialGalleryItems(
+  token: string,
+  signal?: AbortSignal,
+): Promise<AdminSocialGalleryItem[]> {
+  return adminFetch<AdminSocialGalleryItem[]>(
+    '/api/admin/social-gallery',
+    token,
+    { signal },
+    'Unable to load gallery photos',
+  );
+}
+
+export function createAdminSocialGalleryItem(
+  token: string,
+  payload: AdminSocialGalleryItemCreateInput,
+): Promise<AdminSocialGalleryItem> {
+  return adminFetch<AdminSocialGalleryItem>(
+    '/api/admin/social-gallery',
+    token,
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Unable to add gallery photo',
+  );
+}
+
+export function updateAdminSocialGalleryItem(
+  token: string,
+  itemId: string,
+  payload: AdminSocialGalleryItemUpdateInput,
+): Promise<AdminSocialGalleryItem> {
+  return adminFetch<AdminSocialGalleryItem>(
+    `/api/admin/social-gallery/${encodeURIComponent(itemId)}`,
+    token,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    'Unable to update gallery photo',
+  );
+}
+
+export function deleteAdminSocialGalleryItem(token: string, itemId: string): Promise<void> {
+  return adminFetch<void>(
+    `/api/admin/social-gallery/${encodeURIComponent(itemId)}`,
+    token,
+    { method: 'DELETE' },
+    'Unable to delete gallery photo',
   );
 }
 
