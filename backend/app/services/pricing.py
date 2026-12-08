@@ -12,6 +12,9 @@ Rules (documented in `docs/api/endpoints.md`):
 * Promo usage is counted from bookings, never from a stored counter. A booking counts while
   its seat hold is live and permanently once it has been confirmed, so expired or
   cancelled unpaid reservations free the use automatically.
+* When a batch sets a per-seat advance deposit, checkout may collect
+  `advance × seats` instead of the total, provided that is less than the discounted total.
+  The rest is the booking's balance due.
 """
 
 import uuid
@@ -24,11 +27,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import AppError
-from app.models import Booking, BookingStatus, PromoCode, PromoDiscountType, Trip
+from app.models import (
+    Booking,
+    BookingStatus,
+    PaymentOption,
+    PromoCode,
+    PromoDiscountType,
+    Trip,
+)
 from app.models.promo_code import PROMO_CODE_PATTERN
 from app.services.public_catalog import format_inr
 
 PROMO_NOT_VALID_MESSAGE = "This promo code is not valid for this booking."
+ADVANCE_NOT_AVAILABLE_MESSAGE = (
+    "An advance deposit is not available for this booking. Please choose full payment."
+)
 
 _HOLDING_STATUSES = (
     BookingStatus.PENDING.value,
@@ -46,6 +59,40 @@ class PromoCodeError(AppError):
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             code="invalid_promo_code",
         )
+
+
+class AdvanceNotAvailableError(AppError):
+    """The customer asked to pay a deposit the batch does not offer for this booking."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            message=ADVANCE_NOT_AVAILABLE_MESSAGE,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            code="advance_not_available",
+        )
+
+
+def advance_total_for(
+    advance_amount_inr: int | None, seat_count: int, total_inr: int
+) -> int | None:
+    """The deposit for the whole booking, or None when the batch offers none or the deposit
+    would not be less than the (discounted) total."""
+    if advance_amount_inr is None:
+        return None
+    deposit = advance_amount_inr * seat_count
+    return deposit if 0 < deposit < total_inr else None
+
+
+def payment_split(
+    option: str, *, advance_amount_inr: int | None, seat_count: int, total_inr: int
+) -> tuple[int, int]:
+    """Return (charged online now, balance due later) for the chosen payment option."""
+    if option == PaymentOption.ADVANCE.value:
+        deposit = advance_total_for(advance_amount_inr, seat_count, total_inr)
+        if deposit is None:
+            raise AdvanceNotAvailableError()
+        return deposit, total_inr - deposit
+    return total_inr, 0
 
 
 @dataclass(frozen=True)

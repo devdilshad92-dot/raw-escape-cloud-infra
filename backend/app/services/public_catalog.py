@@ -119,6 +119,7 @@ def _map_batch_availability(batch: Batch) -> BatchAvailabilitySchema:
         price_inr=batch.price_inr,
         price_formatted=format_inr(batch.price_inr),
         **_reference_price_fields(batch.original_price_inr, batch.price_inr),
+        advance_amount_inr=batch.advance_amount_inr,
         total_seats=batch.total_seats,
         booked_seats=batch.booked_seats,
         reserved_seats=batch.reserved_seats,

@@ -1,5 +1,6 @@
 import uuid
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
 
@@ -32,6 +33,8 @@ class BookingCreateRequest(CamelModel):
     notes: str | None = Field(default=None, max_length=500)
     idempotency_key: str | None = Field(default=None, min_length=8, max_length=128)
     promo_code: str | None = Field(default=None, max_length=32)
+    # ADVANCE pays the batch's per-seat deposit now and the rest later, when offered.
+    payment_option: Literal["FULL", "ADVANCE"] = "FULL"
 
     @field_validator("promo_code", mode="before")
     @classmethod
@@ -115,6 +118,13 @@ class BookingReservationResponse(CamelModel):
     promo_discount_inr: int
     total_amount_inr: int
     total_formatted: str
+    payment_option: str = "FULL"
+    # Charged online at checkout; equals the total for full payments.
+    upfront_amount_inr: int
+    upfront_formatted: str
+    # Still owed after the online payment; zero once collected.
+    balance_due_inr: int = 0
+    balance_paid_at: datetime | None = None
     currency: str
     lead_name: str
     lead_email: str
@@ -159,3 +169,7 @@ class PriceQuoteResponse(CamelModel):
     promo_error: str | None = None
     total_inr: int
     total_formatted: str
+    # Deposit for this booking when the batch offers one and it is below the total.
+    advance_amount_inr: int | None = None
+    advance_total_inr: int | None = None
+    balance_after_advance_inr: int | None = None
