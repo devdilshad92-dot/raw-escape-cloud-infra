@@ -1,0 +1,29 @@
+# Environment & secrets (never commit real secrets)
+.env
+.env.*
+!.env.example
+
+# Python & virtual environments
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Node & frontend build
+node_modules/
+dist/
+dist-ssr/
+coverage/
+
+# Terraform state & backups
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfvars
+!*.tfvars.example
+
+# OS & editor files
+.DS_Store
+*.log
+
