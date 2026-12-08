@@ -50,6 +50,14 @@ function describeDiscounts(booking: BookingReservation): string | null {
 export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
   const [copied, setCopied] = useState(false);
   const discountSummary = describeDiscounts(booking);
+  const isConfirmed = booking.status === 'CONFIRMED';
+  const isAdvance = booking.paymentOption === 'ADVANCE';
+  const balanceDueInr = booking.balanceDueInr ?? 0;
+  // A confirmed deposit booking has paid the upfront amount plus any recorded balance.
+  const paidFormatted =
+    isConfirmed && isAdvance && balanceDueInr > 0
+      ? (booking.upfrontFormatted ?? booking.totalFormatted)
+      : booking.totalFormatted;
 
   const qrPayload = JSON.stringify({
     ref: booking.publicReference,
@@ -142,17 +150,31 @@ export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
         </div>
         <div className="flex flex-col gap-gutter-xs">
           <dt className="font-label text-label-sm text-on-surface-variant">
-            {booking.status === 'CONFIRMED' ? 'Amount Paid' : 'Total Amount'}
+            {isConfirmed ? 'Amount Paid' : 'Total Amount'}
           </dt>
           <dd
             className={
-              booking.status === 'CONFIRMED'
+              isConfirmed
                 ? 'font-mono text-title-md text-success tabular-nums'
                 : 'font-mono text-title-md text-primary tabular-nums'
             }
           >
-            {booking.totalFormatted}
+            {paidFormatted}
           </dd>
+          {isAdvance && (
+            <dd
+              data-testid="booking-balance-due"
+              className={
+                balanceDueInr > 0
+                  ? 'font-body text-body-sm text-on-surface font-semibold'
+                  : 'font-body text-body-sm text-success'
+              }
+            >
+              {balanceDueInr > 0
+                ? `Balance due before departure: ₹${balanceDueInr.toLocaleString('en-IN')} (of ${booking.totalFormatted} total).`
+                : `Balance paid. Total ${booking.totalFormatted} settled.`}
+            </dd>
+          )}
           {discountSummary && (
             <dd
               data-testid="booking-discount-summary"
