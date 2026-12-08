@@ -5,7 +5,7 @@ from typing import Protocol
 import httpx
 
 from app.core.config import get_settings
-from app.models import Booking, BookingStatus
+from app.models import BatchWaitlistEntry, Booking, BookingStatus
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +26,10 @@ class NotificationGateway(Protocol):
 
     async def send_booking_confirmation(self, booking: Booking) -> NotificationResult: ...
 
+    async def send_waitlist_seats_available(
+        self, entry: BatchWaitlistEntry, *, trip_title: str, batch_code: str, seats_left: int
+    ) -> NotificationResult: ...
+
 
 class WhatsAppCloudNotificationService:
     """
@@ -37,6 +41,7 @@ class WhatsAppCloudNotificationService:
         self._phone_number_id = phone_number_id
         self._access_token = access_token
         self._template_name = "booking_confirmation_v1"
+        self._waitlist_template_name = "waitlist_seats_available_v1"
 
     async def send_booking_confirmation(self, booking: Booking) -> NotificationResult:
         if booking.status != BookingStatus.CONFIRMED.value:
@@ -63,22 +68,54 @@ class WhatsAppCloudNotificationService:
                 skipped_reason="whatsapp_unconfigured",
             )
 
+        return await self._send_template(
+            to=booking.lead_phone,
+            template_name=self._template_name,
+            parameters=[booking.lead_name, booking.public_reference, str(booking.seat_count)],
+            log_ref=f"booking {booking.public_reference}",
+        )
+
+    async def send_waitlist_seats_available(
+        self, entry: BatchWaitlistEntry, *, trip_title: str, batch_code: str, seats_left: int
+    ) -> NotificationResult:
+        """Tell a waitlisted traveller that seats reopened (requires WhatsApp opt-in)."""
+        template = self._waitlist_template_name
+        if not entry.whatsapp_opt_in:
+            return NotificationResult(
+                sent=False,
+                channel="whatsapp",
+                template_name=template,
+                skipped_reason="whatsapp_opt_in_false",
+            )
+        if not self._phone_number_id or not self._access_token:
+            return NotificationResult(
+                sent=False,
+                channel="whatsapp",
+                template_name=template,
+                skipped_reason="whatsapp_unconfigured",
+            )
+        return await self._send_template(
+            to=entry.phone,
+            template_name=template,
+            parameters=[entry.name, trip_title, batch_code, str(seats_left)],
+            log_ref=f"waitlist entry {entry.id}",
+        )
+
+    async def _send_template(
+        self, *, to: str, template_name: str, parameters: list[str], log_ref: str
+    ) -> NotificationResult:
         url = f"https://graph.facebook.com/v21.0/{self._phone_number_id}/messages"
         payload = {
             "messaging_product": "whatsapp",
-            "to": booking.lead_phone,
+            "to": to,
             "type": "template",
             "template": {
-                "name": self._template_name,
+                "name": template_name,
                 "language": {"code": "en"},
                 "components": [
                     {
                         "type": "body",
-                        "parameters": [
-                            {"type": "text", "text": booking.lead_name},
-                            {"type": "text", "text": booking.public_reference},
-                            {"type": "text", "text": str(booking.seat_count)},
-                        ],
+                        "parameters": [{"type": "text", "text": value} for value in parameters],
                     }
                 ],
             },
@@ -92,14 +129,15 @@ class WhatsAppCloudNotificationService:
                 )
             if resp.status_code >= 400:
                 logger.warning(
-                    "WhatsApp confirmation failed for booking %s with HTTP %s",
-                    booking.public_reference,
+                    "WhatsApp %s failed for %s with HTTP %s",
+                    template_name,
+                    log_ref,
                     resp.status_code,
                 )
                 return NotificationResult(
                     sent=False,
                     channel="whatsapp",
-                    template_name=self._template_name,
+                    template_name=template_name,
                     skipped_reason=f"provider_http_{resp.status_code}",
                 )
             data = resp.json()
@@ -108,18 +146,15 @@ class WhatsAppCloudNotificationService:
             return NotificationResult(
                 sent=True,
                 channel="whatsapp",
-                template_name=self._template_name,
+                template_name=template_name,
                 provider_message_id=msg_id,
             )
         except Exception:
-            logger.exception(
-                "WhatsApp notification error for booking %s",
-                booking.public_reference,
-            )
+            logger.exception("WhatsApp %s error for %s", template_name, log_ref)
             return NotificationResult(
                 sent=False,
                 channel="whatsapp",
-                template_name=self._template_name,
+                template_name=template_name,
                 skipped_reason="transport_error",
             )
 

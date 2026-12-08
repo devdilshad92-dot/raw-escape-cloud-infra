@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps.auth import require_roles
 from app.core.database import get_db
+from app.integrations.whatsapp.client import NotificationGateway, get_notification_service
 from app.models import AdminRoleSlug, AdminUser
 from app.schemas.admin_cms import (
     AdminBalancePaymentRequest,
@@ -57,6 +58,7 @@ from app.services.admin_cms import (
     update_admin_trip,
     upsert_admin_settings,
 )
+from app.services.waitlist import trigger_waitlist_notifications
 
 admin_cms_router = APIRouter(prefix="/admin", tags=["admin-cms"])
 
@@ -286,8 +288,12 @@ async def admin_patch_batch(
     payload: AdminBatchUpdateRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
     admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+    notifier: Annotated[NotificationGateway, Depends(get_notification_service)],
 ) -> AdminBatchResponse:
-    return await update_admin_batch(db, batch_id, payload, admin=admin)
+    updated = await update_admin_batch(db, batch_id, payload, admin=admin)
+    # Added capacity or a reopened batch may let waitlisted travellers book.
+    await trigger_waitlist_notifications(db, batch_id, notifier=notifier)
+    return updated
 
 
 @admin_cms_router.get("/bookings", response_model=list[AdminBookingSummaryResponse])
@@ -309,8 +315,12 @@ async def admin_update_booking_status(
     payload: AdminBookingStatusUpdateRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
     admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+    notifier: Annotated[NotificationGateway, Depends(get_notification_service)],
 ) -> AdminBookingSummaryResponse:
-    return await update_admin_booking_status(db, booking_id, payload, admin=admin)
+    updated = await update_admin_booking_status(db, booking_id, payload, admin=admin)
+    if updated.status == "CANCELLED":
+        await trigger_waitlist_notifications(db, updated.batch_id, notifier=notifier)
+    return updated
 
 
 @admin_cms_router.post(

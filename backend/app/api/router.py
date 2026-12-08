@@ -13,12 +13,14 @@ from app.api.routes.payments import (
 )
 from app.api.routes.public import public_router
 from app.api.routes.system import status_router
+from app.api.routes.waitlist import admin_waitlist_router, public_waitlist_router
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(admin_auth_router)
 api_router.include_router(admin_cms_router)
 api_router.include_router(admin_brochure_router)
 api_router.include_router(admin_promo_codes_router)
+api_router.include_router(admin_waitlist_router)
 api_router.include_router(admin_payments_router)
 api_router.include_router(bookings_router)
 api_router.include_router(pricing_router)
@@ -26,5 +28,6 @@ api_router.include_router(media_router)
 api_router.include_router(public_payments_router)
 api_router.include_router(public_router)
 api_router.include_router(public_brochure_router)
+api_router.include_router(public_waitlist_router)
 api_router.include_router(status_router)
 api_router.include_router(webhooks_router)

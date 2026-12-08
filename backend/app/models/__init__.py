@@ -18,6 +18,7 @@ from app.models.review import Review
 from app.models.settings import SiteSettings
 from app.models.social_gallery import SocialGalleryItem
 from app.models.trip import Trip, trip_categories
+from app.models.waitlist import BatchWaitlistEntry
 
 __all__ = [
     "AdminRole",
@@ -26,6 +27,7 @@ __all__ = [
     "AuditLog",
     "Base",
     "Batch",
+    "BatchWaitlistEntry",
     "Booking",
     "BookingStatus",
     "BookingStatusHistory",

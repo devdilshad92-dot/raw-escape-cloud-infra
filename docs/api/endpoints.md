@@ -131,6 +131,48 @@ less than `priceInr`; the database enforces this with a check constraint.
 - The balance is collected offline (cash, UPI or bank transfer) and recorded by an admin,
   as described below.
 
+### Sold-out waitlist
+
+| Method | Path | Auth | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/public/batches/{batchId}/waitlist` | None | 201 / 404 / 409 / 422 / 429 | `WaitlistJoinResponse` | Body `{ "name", "email", "phone", "seatsRequested" (1–20), "whatsappOptIn" }`. Rate limited per IP |
+
+Sign-up rules:
+
+- The batch must be published, not ended, and `OPEN` or `FULL`.
+- The batch must not have enough free seats for `seatsRequested`. If it does, the API
+  returns `409` and the traveller should book directly. A group larger than the remaining
+  seats can still join.
+- Joining again with the same email updates the entry and re-arms its notification. The
+  response never reveals who else is waiting.
+
+Rate limit: `WAITLIST_RATE_LIMIT_MAX_ATTEMPTS` (default 5) per
+`WAITLIST_RATE_LIMIT_WINDOW_SECONDS` (default 600).
+
+**Seats-reopened notifications** (`app/services/waitlist.py`). These hooks run the
+notifier:
+
+- A customer cancels an unpaid reservation.
+- An admin cancels a booking.
+- An admin edits a batch, for example raising capacity.
+- The expiry worker (`app/workers/reservation_expiry.py`) runs a pass. Each pass sweeps
+  every batch with waiting entries, so it also covers seats freed by expired holds,
+  failed payments and refunds.
+
+Each run notifies waiting travellers in join order while their requested seats fit the
+free seats. Travellers notified within `WAITLIST_NOTIFY_GRACE_MINUTES` (default 120)
+keep priority. Each entry is claimed (`notifiedAt`) before the provider is called, so it
+is alerted at most once. The outcome goes into `notificationStatus`:
+
+- `sent:whatsapp`
+- `skipped:<reason>`, for example `skipped:whatsapp_unconfigured` or
+  `skipped:whatsapp_opt_in_false`
+- `failed`
+
+Staff can see the status in the admin and follow up manually. A notification does not
+hold seats. The WhatsApp template `waitlist_seats_available_v1` must be approved in Meta
+before messages can be sent.
+
 ## Payments (Razorpay)
 
 | Method | Path | Auth | Success | Response | Notes |
@@ -182,6 +224,8 @@ booking not payable/refundable, `502 payment_gateway_error`,
 | POST | `/api/admin/batches` | `operations_manager` | 201 | `AdminBatchResponse` |
 | PATCH | `/api/admin/batches/{batchId}` | `operations_manager` | 200 | `AdminBatchResponse` |
 | POST | `/api/admin/bookings/{bookingId}/balance-payment` | `operations_manager`, `finance_manager` | 200 | `AdminBookingSummaryResponse` |
+| GET | `/api/admin/waitlist?batch_id=` | `operations_manager` | 200 | `AdminWaitlistEntryResponse[]` |
+| DELETE | `/api/admin/waitlist/{entryId}` | `operations_manager` | 204 | — |
 | GET | `/api/admin/promo-codes` | `operations_manager`, `finance_manager` | 200 | `AdminPromoCodeResponse[]` |
 | POST | `/api/admin/promo-codes` | `operations_manager`, `finance_manager` | 201 | `AdminPromoCodeResponse` |
 | PATCH | `/api/admin/promo-codes/{promoId}` | `operations_manager`, `finance_manager` | 200 | `AdminPromoCodeResponse` |

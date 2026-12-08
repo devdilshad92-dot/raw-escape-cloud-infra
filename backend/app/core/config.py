@@ -53,6 +53,16 @@ class Settings(BaseSettings):
     )
     pricing_quote_rate_limit_window_seconds: int = Field(default=60, ge=1)
 
+    waitlist_rate_limit_max_attempts: int = Field(
+        default=5, ge=1, description="Sold-out waitlist sign-ups allowed per client per window."
+    )
+    waitlist_rate_limit_window_seconds: int = Field(default=600, ge=1)
+    waitlist_notify_grace_minutes: int = Field(
+        default=120,
+        ge=1,
+        description="How long notified waitlisters keep priority on reopened seats.",
+    )
+
     brochure_rate_limit_max_attempts: int = Field(
         default=10, ge=1, description="Brochure PDF renders allowed per client per window."
     )
