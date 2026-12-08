@@ -2,8 +2,9 @@ import uuid
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
+from app.core.url_safety import validate_link
 from app.schemas.public import (
     CamelModel,
     GalleryImageSchema,
@@ -24,9 +25,16 @@ class SocialGalleryHeaderSchema(CamelModel):
     cta_label: str = Field(default="", max_length=80)
     cta_url: str = Field(default="", max_length=500)
 
+    @field_validator("cta_url")
+    @classmethod
+    def validate_cta_url(cls, value: str) -> str:
+        return validate_link(
+            value, allow_relative=True, allow_anchor=True, field_label="Gallery CTA URL"
+        ) or ""
 
-class AdminSettingsUpdateRequest(CamelModel):
-    """Update payload for global site settings, hero, announcement, and landing layout."""
+
+class _AdminSettingsFields(CamelModel):
+    """Site settings fields shared by the update request and the response."""
 
     site_title: str = Field(min_length=1, max_length=120)
     tagline: str = Field(default="", max_length=200)
@@ -53,7 +61,43 @@ class AdminSettingsUpdateRequest(CamelModel):
     social_gallery: SocialGalleryHeaderSchema | None = None
 
 
-class AdminSettingsResponse(AdminSettingsUpdateRequest):
+class AdminSettingsUpdateRequest(_AdminSettingsFields):
+    """Update payload for global site settings, hero, announcement, and landing layout.
+
+    Link and image fields are allow-listed because they are rendered as `href`/`src` on the
+    public site. Validation applies to input only, so a legacy stored value never blocks
+    administrators from loading and fixing settings.
+    """
+
+    @field_validator("whatsapp_url")
+    @classmethod
+    def validate_whatsapp_url(cls, value: str | None) -> str | None:
+        return validate_link(value, field_label="WhatsApp URL") or None
+
+    @field_validator("logo_url", "hero_image_url")
+    @classmethod
+    def validate_image_url(cls, value: str | None) -> str | None:
+        return validate_link(value, allow_relative=True, field_label="Image URL") or None
+
+    @field_validator("announcement_cta_href", "hero_cta_href")
+    @classmethod
+    def validate_cta_href(cls, value: str | None) -> str | None:
+        return (
+            validate_link(value, allow_relative=True, allow_anchor=True, field_label="CTA link")
+            or None
+        )
+
+    @field_validator("social_links")
+    @classmethod
+    def validate_social_links(cls, links: list[SocialLinkSchema]) -> list[SocialLinkSchema]:
+        for link in links:
+            link.url = validate_link(link.url, field_label=f"{link.label} link") or ""
+            if not link.url:
+                raise ValueError(f"{link.label} link URL is required.")
+        return links
+
+
+class AdminSettingsResponse(_AdminSettingsFields):
     id: int
     updated_at: datetime
 

@@ -113,6 +113,18 @@ images first through `/api/admin/upload-url` with category `social_moment`. The 
 heading, subtitle, and CTA are part of site settings (`socialGallery` in
 `PUT /api/admin/settings`); any `moments` sent there are ignored.
 
+Link and image fields in `PUT /api/admin/settings` are allow-listed because the public site
+renders them as `href`/`src`. Anything else returns `422 validation_error`:
+
+| Fields | Allowed |
+| --- | --- |
+| `whatsappUrl`, `socialLinks[].url` | `https://` URLs |
+| `logoUrl`, `heroImageUrl` | `https://` URLs or `/relative` paths |
+| `heroCtaHref`, `announcementCtaHref`, `socialGallery.ctaUrl` | `https://` URLs, `/relative` paths, or `#anchors` |
+
+`javascript:`, `data:`, `http://`, protocol-relative (`//host`, `/\host`), embedded
+credentials, and whitespace are always rejected.
+
 Status changes are validated against the booking state machine in
 `app/services/booking.py`; an invalid transition returns `409 conflict`. Admin writes are
 recorded in the audit log.
