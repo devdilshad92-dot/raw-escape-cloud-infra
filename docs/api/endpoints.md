@@ -11,6 +11,7 @@ endpoint.
 | Method | Path | Auth | Success | Response | Notes |
 | --- | --- | --- | --- | --- | --- |
 | GET | `/health` | None | 200 | `HealthResponse` | `status` is `ok` or `degraded`; checks the database |
+| GET | `/sitemap.xml` | None | 200 | `application/xml` | `/`, `/destinations`, and each published trip at `/destinations/{slug}` (with `lastmod`). URLs use `PUBLIC_SITE_URL`. Cached 1 hour |
 | GET | `/metrics` | None (network-restricted) | 200 | Prometheus text | Excluded from OpenAPI |
 | GET | `/api/system/status` | None | 200 | `PublicServiceStatusResponse` | Footer status: `state`, `summary`, `lastCheckedAt` |
 | GET | `/api/system/telemetry` | Bearer: `operations_manager` | 200 | `AdminTelemetryResponse` | Never returns secrets, hosts, or connection strings |

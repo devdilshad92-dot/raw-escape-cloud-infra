@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.api.router import api_router
+from app.api.routes.seo import seo_router
 from app.api.routes.system import health_router
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
@@ -32,6 +33,7 @@ def create_app() -> FastAPI:
     register_exception_handlers(application)
 
     application.include_router(health_router)
+    application.include_router(seo_router)
     application.include_router(api_router)
 
     # /metrics should be network-restricted at reverse proxy / security group in production.

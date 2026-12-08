@@ -19,6 +19,7 @@ document must be updated.
 | Prefix | Audience | Authentication |
 | --- | --- | --- |
 | `/health` | Load balancers, uptime checks | None |
+| `/sitemap.xml` | Search engines | None |
 | `/metrics` | Prometheus | None in app; **must be network-restricted** at proxy/security group |
 | `/api/public/*` | Customer website | None (booking lookups require ownership proof) |
 | `/api/system/status` | Customer website footer | None |

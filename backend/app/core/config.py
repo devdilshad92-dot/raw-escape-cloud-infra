@@ -59,6 +59,11 @@ class Settings(BaseSettings):
     s3_presigned_expire_seconds: int = Field(default=300, ge=60, le=900)
     s3_max_upload_bytes: int = Field(default=10 * 1024 * 1024, ge=1024)
 
+    public_site_url: str = Field(
+        default="http://localhost:3000",
+        description="Public customer website origin used for absolute URLs such as the sitemap.",
+    )
+
     whatsapp_phone_number_id: str = Field(default="", description="Meta WhatsApp Phone Number ID.")
     whatsapp_access_token: str = Field(default="", description="Meta WhatsApp Cloud API token.")
 
@@ -71,6 +76,10 @@ class Settings(BaseSettings):
             raise ValueError(
                 "JWT_SECRET_KEY must be set to a strong >=32-char secret in staging/production."
             )
+        if self.app_env in {"staging", "production"} and not self.public_site_url.startswith(
+            "https://"
+        ):
+            raise ValueError("PUBLIC_SITE_URL must be an https:// origin in staging/production.")
         return self
 
 
