@@ -3,12 +3,14 @@ import type {
   Faq,
   LandingPageData,
   PublicServiceStatus,
+  ReviewSubmitInput,
+  ReviewSubmitResult,
   SiteSettings,
   TripBatchCardData,
   TripDetail,
   TripSummary,
 } from '../types/landing';
-import { apiFetch, toApiError } from './apiError';
+import { ApiError, apiFetch, toApiError } from './apiError';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
@@ -49,6 +51,28 @@ export function fetchPublicSettings(signal?: AbortSignal): Promise<SiteSettings>
  */
 export function fetchPublicFaqs(signal?: AbortSignal): Promise<Faq[]> {
   return fetchJson<Faq[]>('/api/public/faqs', 'Unable to load FAQs', signal);
+}
+
+/**
+ * Submit a traveller story for moderation. It stays hidden until an admin approves it.
+ */
+export async function submitReviewStory(input: ReviewSubmitInput): Promise<ReviewSubmitResult> {
+  const response = await apiFetch(`${API_BASE_URL}/api/public/reviews/submit`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (response.status === 429) {
+    throw new ApiError(
+      'You have shared several stories recently. Please try again a little later.',
+      429,
+      'rate_limited',
+    );
+  }
+  if (!response.ok) {
+    throw await toApiError(response, 'We could not send your story. Please try again');
+  }
+  return (await response.json()) as ReviewSubmitResult;
 }
 
 /**

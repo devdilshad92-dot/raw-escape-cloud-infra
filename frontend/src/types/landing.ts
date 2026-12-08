@@ -121,6 +121,22 @@ export interface Review {
   isVerified: boolean;
 }
 
+/** Public "Share Your Story" submission (`ReviewSubmitRequest`). */
+export interface ReviewSubmitInput {
+  authorName: string;
+  tripTitle?: string;
+  rating: number;
+  comment: string;
+  email?: string;
+  /** Honeypot: always sent empty by the real form. */
+  website?: string;
+}
+
+export interface ReviewSubmitResult {
+  status: 'PENDING_APPROVAL';
+  message: string;
+}
+
 export interface LandingSectionConfig {
   key: LandingSectionKey;
   visible: boolean;
