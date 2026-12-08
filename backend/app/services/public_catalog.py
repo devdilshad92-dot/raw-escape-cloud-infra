@@ -1,0 +1,335 @@
+from datetime import date
+
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.core.exceptions import NotFoundError
+from app.models import Batch, Category, SiteSettings, Trip
+from app.schemas.public import (
+    AnnouncementBannerSchema,
+    BatchAvailabilitySchema,
+    CategoryDetailSchema,
+    CategoryFilterSchema,
+    HeroContentSchema,
+    LandingPageResponse,
+    LandingSectionConfigSchema,
+    SiteSettingsSchema,
+    SocialGalleryConfigSchema,
+    SocialLinkSchema,
+    TripBatchCardSchema,
+    TripDetailSchema,
+    TripSummarySchema,
+)
+
+
+def format_inr(amount: int) -> str:
+    """Format an integer INR amount using standard Indian comma grouping (e.g. ₹2,599)."""
+    digits = str(abs(amount))
+    if len(digits) <= 3:
+        formatted = digits
+    else:
+        last_three = digits[-3:]
+        rest = digits[:-3]
+        groups: list[str] = []
+        while len(rest) > 2:
+            groups.append(rest[-2:])
+            rest = rest[:-2]
+        if rest:
+            groups.append(rest)
+        formatted = ",".join(reversed(groups)) + "," + last_three
+    prefix = "-₹" if amount < 0 else "₹"
+    return f"{prefix}{formatted}"
+
+
+async def _fetch_settings_row(db: AsyncSession) -> SiteSettings:
+    result = await db.execute(select(SiteSettings).order_by(SiteSettings.id.asc()).limit(1))
+    settings = result.scalar_one_or_none()
+    if settings is None:
+        raise NotFoundError("Site settings have not been configured in PostgreSQL yet.")
+    return settings
+
+
+def _map_site_settings(row: SiteSettings) -> SiteSettingsSchema:
+    links = [SocialLinkSchema.model_validate(item) for item in (row.social_links or [])]
+    return SiteSettingsSchema(
+        site_title=row.site_title,
+        tagline=row.tagline,
+        logo_url=row.logo_url,
+        footer_summary=row.footer_summary,
+        whatsapp_url=row.whatsapp_url,
+        social_links=links,
+    )
+
+
+def _map_batch_card(batch: Batch) -> TripBatchCardSchema:
+    trip = batch.trip
+    category_slugs = [cat.slug for cat in trip.categories if cat.is_active]
+    return TripBatchCardSchema(
+        id=str(batch.id),
+        trip_slug=trip.slug,
+        batch_code=batch.batch_code,
+        title=trip.title,
+        location_summary=trip.location_summary,
+        duration_label=trip.duration_label,
+        price_formatted=format_inr(batch.price_inr),
+        seats_left=batch.seats_left,
+        seats_filled=batch.seats_filled,
+        total_seats=batch.total_seats,
+        image_url=trip.cover_image_url,
+        image_alt=trip.cover_image_alt,
+        category_slugs=category_slugs,
+    )
+
+
+def _map_batch_availability(batch: Batch) -> BatchAvailabilitySchema:
+    return BatchAvailabilitySchema(
+        id=str(batch.id),
+        trip_id=str(batch.trip_id),
+        batch_code=batch.batch_code,
+        start_date=batch.start_date,
+        end_date=batch.end_date,
+        price_inr=batch.price_inr,
+        price_formatted=format_inr(batch.price_inr),
+        total_seats=batch.total_seats,
+        booked_seats=batch.booked_seats,
+        reserved_seats=batch.reserved_seats,
+        seats_filled=batch.seats_filled,
+        seats_left=batch.seats_left,
+        status=batch.status,
+    )
+
+
+async def get_public_settings(db: AsyncSession) -> SiteSettingsSchema:
+    """Return CMS-managed public site settings."""
+    row = await _fetch_settings_row(db)
+    return _map_site_settings(row)
+
+
+async def list_public_categories(db: AsyncSession) -> list[CategoryDetailSchema]:
+    """Return active trip discovery categories ordered by display_order."""
+    result = await db.execute(
+        select(Category)
+        .where(Category.is_active.is_(True))
+        .order_by(Category.display_order.asc(), Category.label.asc())
+    )
+    categories = result.scalars().all()
+    return [
+        CategoryDetailSchema(
+            id=str(cat.id),
+            slug=cat.slug,
+            label=cat.label,
+            description=cat.description,
+            display_order=cat.display_order,
+        )
+        for cat in categories
+    ]
+
+
+async def list_upcoming_batches(
+    db: AsyncSession,
+    *,
+    trip_slug: str | None = None,
+    category_slug: str | None = None,
+) -> list[TripBatchCardSchema]:
+    """Return upcoming published batches for published trips."""
+    today = date.today()
+    stmt = (
+        select(Batch)
+        .join(Batch.trip)
+        .options(selectinload(Batch.trip).selectinload(Trip.categories))
+        .where(
+            Batch.is_published.is_(True),
+            Trip.is_published.is_(True),
+            Batch.status.in_(["OPEN", "FULL"]),
+            Batch.end_date >= today,
+        )
+        .order_by(Batch.start_date.asc(), Batch.batch_code.asc())
+    )
+
+    if trip_slug:
+        stmt = stmt.where(Trip.slug == trip_slug)
+    if category_slug:
+        stmt = stmt.where(Trip.categories.any(Category.slug == category_slug))
+
+    result = await db.execute(stmt)
+    batches = result.scalars().unique().all()
+    return [_map_batch_card(batch) for batch in batches]
+
+
+async def get_landing_page_data(db: AsyncSession) -> LandingPageResponse:
+    """Assemble the full CMS-driven payload expected by `/frontend` LandingPage."""
+    settings_row = await _fetch_settings_row(db)
+    categories = await list_public_categories(db)
+    upcoming_batches = await list_upcoming_batches(db)
+
+    announcement = None
+    if settings_row.announcement_message:
+        announcement = AnnouncementBannerSchema(
+            id=f"announcement-{settings_row.id}",
+            message=settings_row.announcement_message,
+            cta_label=settings_row.announcement_cta_label or "View",
+            cta_href=settings_row.announcement_cta_href or "#upcoming-treks-heading",
+            is_visible=settings_row.announcement_visible,
+        )
+
+    hero = None
+    if settings_row.hero_headline and settings_row.hero_image_url:
+        hero = HeroContentSchema(
+            headline=settings_row.hero_headline,
+            subheadline=settings_row.hero_subheadline or "",
+            image_url=settings_row.hero_image_url,
+            image_alt=settings_row.hero_image_alt or settings_row.site_title,
+            cta_label=settings_row.hero_cta_label or "View Live Batches",
+            cta_href=settings_row.hero_cta_href or "#upcoming-treks-heading",
+        )
+
+    social_gallery = (
+        SocialGalleryConfigSchema.model_validate(settings_row.social_gallery)
+        if settings_row.social_gallery
+        else None
+    )
+
+    sections = [
+        LandingSectionConfigSchema.model_validate(item)
+        for item in (settings_row.sections_config or [])
+    ]
+
+    return LandingPageResponse(
+        site_settings=_map_site_settings(settings_row),
+        announcement=announcement,
+        hero=hero,
+        categories=[
+            CategoryFilterSchema(id=c.id, slug=c.slug, label=c.label) for c in categories
+        ],
+        upcoming_batches=upcoming_batches,
+        social_gallery=social_gallery,
+        sections=sections,
+    )
+
+
+async def list_public_trips(
+    db: AsyncSession,
+    *,
+    category_slug: str | None = None,
+    difficulty: str | None = None,
+    search: str | None = None,
+    min_price: int | None = None,
+    max_price: int | None = None,
+) -> list[TripSummarySchema]:
+    """Return published trips filtered by optional discovery criteria."""
+    today = date.today()
+    stmt = (
+        select(Trip)
+        .options(selectinload(Trip.categories), selectinload(Trip.batches))
+        .where(Trip.is_published.is_(True))
+        .order_by(Trip.is_featured.desc(), Trip.title.asc())
+    )
+
+    if category_slug:
+        stmt = stmt.where(Trip.categories.any(Category.slug == category_slug))
+    if difficulty:
+        stmt = stmt.where(Trip.difficulty.ilike(difficulty.strip()))
+    if search:
+        pattern = f"%{search.strip()}%"
+        stmt = stmt.where(
+            or_(
+                Trip.title.ilike(pattern),
+                Trip.location_summary.ilike(pattern),
+                Trip.short_description.ilike(pattern),
+            )
+        )
+    if min_price is not None:
+        stmt = stmt.where(Trip.base_price_inr >= min_price)
+    if max_price is not None:
+        stmt = stmt.where(Trip.base_price_inr <= max_price)
+
+    result = await db.execute(stmt)
+    trips = result.scalars().unique().all()
+
+    summaries: list[TripSummarySchema] = []
+    for trip in trips:
+        active_batches = sorted(
+            [
+                b
+                for b in trip.batches
+                if b.is_published and b.status in {"OPEN", "FULL"} and b.end_date >= today
+            ],
+            key=lambda b: b.start_date,
+        )
+        summaries.append(
+            TripSummarySchema(
+                id=str(trip.id),
+                slug=trip.slug,
+                title=trip.title,
+                location_summary=trip.location_summary,
+                duration_label=trip.duration_label,
+                difficulty=trip.difficulty,
+                short_description=trip.short_description,
+                base_price_inr=trip.base_price_inr,
+                price_formatted=format_inr(trip.base_price_inr),
+                cover_image_url=trip.cover_image_url,
+                cover_image_alt=trip.cover_image_alt,
+                is_featured=trip.is_featured,
+                categories=[
+                    CategoryFilterSchema(id=str(c.id), slug=c.slug, label=c.label)
+                    for c in trip.categories
+                    if c.is_active
+                ],
+                upcoming_batches_count=len(active_batches),
+                next_batch_date=active_batches[0].start_date if active_batches else None,
+            )
+        )
+    return summaries
+
+
+async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSchema:
+    """Return full trip detail, itinerary, inclusions/exclusions, and upcoming batches."""
+    today = date.today()
+    result = await db.execute(
+        select(Trip)
+        .options(selectinload(Trip.categories), selectinload(Trip.batches))
+        .where(Trip.slug == slug, Trip.is_published.is_(True))
+    )
+    trip = result.scalar_one_or_none()
+    if trip is None:
+        raise NotFoundError(f"Trip '{slug}' was not found.")
+
+    active_batches = sorted(
+        [
+            b
+            for b in trip.batches
+            if b.is_published and b.status in {"OPEN", "FULL"} and b.end_date >= today
+        ],
+        key=lambda b: b.start_date,
+    )
+
+    return TripDetailSchema(
+        id=str(trip.id),
+        slug=trip.slug,
+        title=trip.title,
+        location_summary=trip.location_summary,
+        duration_label=trip.duration_label,
+        difficulty=trip.difficulty,
+        short_description=trip.short_description,
+        description=trip.description,
+        base_price_inr=trip.base_price_inr,
+        price_formatted=format_inr(trip.base_price_inr),
+        cover_image_url=trip.cover_image_url,
+        cover_image_alt=trip.cover_image_alt,
+        is_featured=trip.is_featured,
+        categories=[
+            CategoryFilterSchema(id=str(c.id), slug=c.slug, label=c.label)
+            for c in trip.categories
+            if c.is_active
+        ],
+        upcoming_batches_count=len(active_batches),
+        next_batch_date=active_batches[0].start_date if active_batches else None,
+        gallery_images=trip.gallery_images or [],
+        itinerary=trip.itinerary or [],
+        inclusions=trip.inclusions or [],
+        exclusions=trip.exclusions or [],
+        pickup_points=trip.pickup_points or [],
+        batches=[_map_batch_availability(b) for b in active_batches],
+    )
+

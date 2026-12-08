@@ -1,0 +1,170 @@
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+from pydantic.alias_generators import to_camel
+
+
+class CamelModel(BaseModel):
+    """Base schema serializing fields in camelCase to match TypeScript contracts."""
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+        alias_generator=to_camel,
+        from_attributes=True,
+    )
+
+
+class SocialLinkSchema(CamelModel):
+    id: str
+    platform: Literal["instagram", "facebook", "youtube", "x", "website"]
+    label: str
+    url: str
+
+
+class SiteSettingsSchema(CamelModel):
+    site_title: str
+    tagline: str
+    logo_url: str | None = None
+    footer_summary: str
+    whatsapp_url: str | None = None
+    social_links: list[SocialLinkSchema]
+
+
+class AnnouncementBannerSchema(CamelModel):
+    id: str
+    message: str
+    cta_label: str
+    cta_href: str
+    is_visible: bool
+
+
+class HeroContentSchema(CamelModel):
+    headline: str
+    subheadline: str
+    image_url: str
+    image_alt: str
+    cta_label: str
+    cta_href: str
+
+
+class CategoryFilterSchema(CamelModel):
+    id: str
+    slug: str
+    label: str
+
+
+class CategoryDetailSchema(CategoryFilterSchema):
+    description: str | None = None
+    display_order: int
+
+
+class TripBatchCardSchema(CamelModel):
+    id: str
+    trip_slug: str
+    batch_code: str
+    title: str
+    location_summary: str
+    duration_label: str
+    price_formatted: str
+    seats_left: int
+    seats_filled: int
+    total_seats: int
+    image_url: str
+    image_alt: str
+    category_slugs: list[str]
+
+
+class SocialMomentSchema(CamelModel):
+    id: str
+    caption: str
+    image_url: str
+    image_alt: str
+    post_url: str
+
+
+class SocialGalleryConfigSchema(CamelModel):
+    heading: str
+    subtitle: str
+    cta_label: str
+    cta_url: str
+    moments: list[SocialMomentSchema]
+
+
+class LandingSectionConfigSchema(CamelModel):
+    key: Literal["hero", "upcoming_batches", "social_gallery"]
+    visible: bool
+    order: int
+
+
+class LandingPageResponse(CamelModel):
+    site_settings: SiteSettingsSchema
+    announcement: AnnouncementBannerSchema | None = None
+    hero: HeroContentSchema | None = None
+    categories: list[CategoryFilterSchema]
+    upcoming_batches: list[TripBatchCardSchema]
+    social_gallery: SocialGalleryConfigSchema | None = None
+    sections: list[LandingSectionConfigSchema]
+
+
+class BatchAvailabilitySchema(CamelModel):
+    id: str
+    trip_id: str
+    batch_code: str
+    start_date: date
+    end_date: date
+    price_inr: int
+    price_formatted: str
+    total_seats: int
+    booked_seats: int
+    reserved_seats: int
+    seats_filled: int
+    seats_left: int
+    status: str
+
+
+class TripSummarySchema(CamelModel):
+    id: str
+    slug: str
+    title: str
+    location_summary: str
+    duration_label: str
+    difficulty: str
+    short_description: str | None = None
+    base_price_inr: int
+    price_formatted: str
+    cover_image_url: str
+    cover_image_alt: str
+    is_featured: bool
+    categories: list[CategoryFilterSchema]
+    upcoming_batches_count: int
+    next_batch_date: date | None = None
+
+
+class GalleryImageSchema(CamelModel):
+    url: str
+    alt: str
+    caption: str | None = None
+
+
+class ItineraryDaySchema(CamelModel):
+    day: int
+    title: str
+    description: str
+
+
+class PickupPointSchema(CamelModel):
+    name: str
+    time: str
+    location: str | None = None
+
+
+class TripDetailSchema(TripSummarySchema):
+    description: str | None = None
+    gallery_images: list[GalleryImageSchema]
+    itinerary: list[ItineraryDaySchema]
+    inclusions: list[str]
+    exclusions: list[str]
+    pickup_points: list[PickupPointSchema]
+    batches: list[BatchAvailabilitySchema]
+

@@ -1,0 +1,88 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.database import get_db
+from app.schemas.public import (
+    CategoryDetailSchema,
+    LandingPageResponse,
+    SiteSettingsSchema,
+    TripBatchCardSchema,
+    TripDetailSchema,
+    TripSummarySchema,
+)
+from app.services.public_catalog import (
+    get_landing_page_data,
+    get_public_settings,
+    get_public_trip_by_slug,
+    list_public_categories,
+    list_public_trips,
+    list_upcoming_batches,
+)
+
+public_router = APIRouter(prefix="/public", tags=["public"])
+
+
+@public_router.get("/landing", response_model=LandingPageResponse)
+async def read_landing_page(
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> LandingPageResponse:
+    """Return all CMS-managed content and upcoming batches for `/`."""
+    return await get_landing_page_data(db)
+
+
+@public_router.get("/settings", response_model=SiteSettingsSchema)
+async def read_site_settings(
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> SiteSettingsSchema:
+    """Return global CMS site settings."""
+    return await get_public_settings(db)
+
+
+@public_router.get("/categories", response_model=list[CategoryDetailSchema])
+async def read_categories(
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> list[CategoryDetailSchema]:
+    """Return active trip categories ordered for display."""
+    return await list_public_categories(db)
+
+
+@public_router.get("/trips", response_model=list[TripSummarySchema])
+async def read_trips(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    category: Annotated[str | None, Query(max_length=80)] = None,
+    difficulty: Annotated[str | None, Query(max_length=40)] = None,
+    search: Annotated[str | None, Query(max_length=120)] = None,
+    min_price: Annotated[int | None, Query(ge=0)] = None,
+    max_price: Annotated[int | None, Query(ge=0)] = None,
+) -> list[TripSummarySchema]:
+    """Return published trips with optional category, difficulty, search, and price filters."""
+    return await list_public_trips(
+        db,
+        category_slug=category,
+        difficulty=difficulty,
+        search=search,
+        min_price=min_price,
+        max_price=max_price,
+    )
+
+
+@public_router.get("/trips/{slug}", response_model=TripDetailSchema)
+async def read_trip_detail(
+    slug: str,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> TripDetailSchema:
+    """Return full trip itinerary, inclusions/exclusions, pickup points, and open batches."""
+    return await get_public_trip_by_slug(db, slug)
+
+
+@public_router.get("/batches", response_model=list[TripBatchCardSchema])
+async def read_batches(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    trip: Annotated[str | None, Query(max_length=120)] = None,
+    category: Annotated[str | None, Query(max_length=80)] = None,
+) -> list[TripBatchCardSchema]:
+    """Return upcoming published batches with real-time seat availability."""
+    return await list_upcoming_batches(db, trip_slug=trip, category_slug=category)
+
