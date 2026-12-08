@@ -27,6 +27,8 @@ import type {
   TripDetail,
 } from '../types/landing';
 import { Seo } from '../components/seo/Seo';
+import { getPublicSiteUrl } from '../utils/seo';
+import { buildTouristTripJsonLd } from '../utils/structuredData';
 
 const INITIAL_STATUS: PublicServiceStatus = {
   state: 'checking',
@@ -172,6 +174,14 @@ export function TrekDetailPage() {
         imageAlt={trip?.coverImageAlt}
         type="article"
         noindex={Boolean(error) && !trip}
+        jsonLd={
+          trip
+            ? buildTouristTripJsonLd(trip, {
+                siteTitle: siteSettings?.siteTitle,
+                origin: getPublicSiteUrl(),
+              })
+            : null
+        }
       />
       <Navbar
         siteSettings={siteSettings}
