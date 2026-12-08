@@ -14,6 +14,7 @@ from app.models import (
     Booking,
     BookingStatus,
     Category,
+    Payment,
     Review,
     SiteSettings,
     SocialGalleryItem,
@@ -22,6 +23,7 @@ from app.models import (
 from app.models.settings import with_default_sections
 from app.schemas.admin_cms import (
     GROUP_DISCOUNT_PAIR_MESSAGE,
+    AdminBalancePaymentRequest,
     AdminBatchCreateRequest,
     AdminBatchResponse,
     AdminBatchUpdateRequest,
@@ -42,6 +44,7 @@ from app.schemas.admin_cms import (
     AdminTripResponse,
     AdminTripUpdateRequest,
     AuditLogResponse,
+    check_advance_below_price,
 )
 from app.services.booking import _as_utc, transition_booking_status
 
@@ -139,6 +142,7 @@ def _to_batch_response(batch: Batch) -> AdminBatchResponse:
         end_date=batch.end_date,
         price_inr=batch.price_inr,
         original_price_inr=batch.original_price_inr,
+        advance_amount_inr=batch.advance_amount_inr,
         total_seats=batch.total_seats,
         booked_seats=batch.booked_seats,
         reserved_seats=batch.reserved_seats,
@@ -642,6 +646,13 @@ async def update_admin_batch(
         changes.get("price_inr", batch.price_inr),
         "priceInr",
     )
+    if not check_advance_below_price(
+        changes.get("advance_amount_inr", batch.advance_amount_inr),
+        changes.get("price_inr", batch.price_inr),
+    ):
+        raise ConflictError(
+            "advanceAmountInr must stay below priceInr. Lower or clear the deposit first."
+        )
 
     for field, value in changes.items():
         setattr(batch, field, value)
@@ -757,6 +768,67 @@ async def update_admin_booking_status(
         resource_type="booking",
         resource_id=str(booking.id),
         details={"from": previous, "to": target.value, "reason": payload.reason},
+    )
+    await db.commit()
+    await db.refresh(booking)
+    return AdminBookingSummaryResponse.model_validate(booking)
+
+
+async def record_admin_balance_payment(
+    db: AsyncSession,
+    booking_id: uuid.UUID,
+    payload: AdminBalancePaymentRequest,
+    *,
+    admin: AdminUser,
+) -> AdminBookingSummaryResponse:
+    """Record that an advance booking's balance was collected outside Razorpay.
+
+    The collection is stored as its own captured Payment row (provider `offline_<method>`)
+    so finance reports keep summing payment records rather than booking totals.
+    """
+    booking = (
+        await db.execute(
+            select(Booking)
+            .where(Booking.id == booking_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+    if booking is None:
+        raise NotFoundError("Booking was not found.")
+    if booking.status != BookingStatus.CONFIRMED.value:
+        raise ConflictError("A balance can only be recorded for a confirmed booking.")
+    if booking.balance_due_inr <= 0:
+        raise ConflictError("This booking has no balance due.")
+    if payload.amount_inr != booking.balance_due_inr:
+        raise ConflictError(f"amountInr must equal the balance due (₹{booking.balance_due_inr:,}).")
+
+    now = datetime.now(UTC)
+    payment = Payment(
+        booking_id=booking.id,
+        provider=f"offline_{payload.method.lower()}",
+        provider_order_id=f"offline_{uuid.uuid4().hex}",
+        amount_paise=booking.balance_due_inr * 100,
+        currency=booking.currency,
+        status="CAPTURED",
+        captured_at=now,
+    )
+    db.add(payment)
+    collected = booking.balance_due_inr
+    booking.balance_due_inr = 0
+    booking.balance_paid_at = now
+    _record_audit(
+        db,
+        admin=admin,
+        action="booking.balance_recorded",
+        resource_type="booking",
+        resource_id=str(booking.id),
+        details={
+            "amount_inr": collected,
+            "method": payload.method,
+            "reference": payload.reference,
+            "note": payload.note,
+        },
     )
     await db.commit()
     await db.refresh(booking)
