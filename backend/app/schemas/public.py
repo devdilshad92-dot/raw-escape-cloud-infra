@@ -129,6 +129,8 @@ class BatchAvailabilitySchema(CamelModel):
     price_formatted: str
     original_price_inr: int | None = None
     original_price_formatted: str | None = None
+    # Optional per-seat deposit that can be paid at checkout instead of the full price.
+    advance_amount_inr: int | None = None
     total_seats: int
     booked_seats: int
     reserved_seats: int

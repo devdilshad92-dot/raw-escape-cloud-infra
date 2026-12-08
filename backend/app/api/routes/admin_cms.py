@@ -8,6 +8,7 @@ from app.api.deps.auth import require_roles
 from app.core.database import get_db
 from app.models import AdminRoleSlug, AdminUser
 from app.schemas.admin_cms import (
+    AdminBalancePaymentRequest,
     AdminBatchCreateRequest,
     AdminBatchResponse,
     AdminBatchUpdateRequest,
@@ -47,6 +48,7 @@ from app.services.admin_cms import (
     list_admin_social_gallery_items,
     list_admin_trips,
     list_audit_logs,
+    record_admin_balance_payment,
     update_admin_batch,
     update_admin_booking_status,
     update_admin_category,
@@ -309,6 +311,19 @@ async def admin_update_booking_status(
     admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
 ) -> AdminBookingSummaryResponse:
     return await update_admin_booking_status(db, booking_id, payload, admin=admin)
+
+
+@admin_cms_router.post(
+    "/bookings/{booking_id}/balance-payment",
+    response_model=AdminBookingSummaryResponse,
+)
+async def admin_record_balance_payment(
+    booking_id: uuid.UUID,
+    payload: AdminBalancePaymentRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+) -> AdminBookingSummaryResponse:
+    return await record_admin_balance_payment(db, booking_id, payload, admin=admin)
 
 
 @admin_cms_router.get("/audit-logs", response_model=list[AuditLogResponse])

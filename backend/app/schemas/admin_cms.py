@@ -263,6 +263,14 @@ def _check_original_price(original: int | None, active: int, active_label: str) 
         raise ValueError(f"originalPriceInr must be greater than {active_label}.")
 
 
+ADVANCE_BELOW_PRICE_MESSAGE = "advanceAmountInr must be greater than 0 and less than priceInr."
+
+
+def check_advance_below_price(advance: int | None, price: int | None) -> bool:
+    """A per-seat deposit must be a genuine part-payment of the batch price."""
+    return advance is None or (price is not None and 0 < advance < price)
+
+
 class AdminTripCreateRequest(CamelModel):
     slug: str = Field(min_length=2, max_length=120, pattern=r"^[a-z0-9-]+$")
     title: str = Field(min_length=2, max_length=200)
@@ -350,6 +358,8 @@ class AdminBatchCreateRequest(CamelModel):
     price_inr: int = Field(ge=0)
     # Optional genuine pre-discount reference price; must exceed the active price.
     original_price_inr: int | None = Field(default=None, gt=0)
+    # Optional per-seat advance deposit; must be below priceInr.
+    advance_amount_inr: int | None = Field(default=None, gt=0)
     total_seats: int = Field(gt=0, le=500)
     status: Literal["OPEN", "FULL", "CLOSED", "CANCELLED"] = "OPEN"
     is_published: bool = True
@@ -359,6 +369,8 @@ class AdminBatchCreateRequest(CamelModel):
         if self.end_date < self.start_date:
             raise ValueError("endDate must be on or after startDate.")
         _check_original_price(self.original_price_inr, self.price_inr, "priceInr")
+        if not check_advance_below_price(self.advance_amount_inr, self.price_inr):
+            raise ValueError(ADVANCE_BELOW_PRICE_MESSAGE)
         return self
 
 
@@ -368,6 +380,8 @@ class AdminBatchUpdateRequest(CamelModel):
     price_inr: int | None = Field(default=None, ge=0)
     # Send null to clear the reference price.
     original_price_inr: int | None = Field(default=None, gt=0)
+    # Send null to stop offering a deposit.
+    advance_amount_inr: int | None = Field(default=None, gt=0)
     total_seats: int | None = Field(default=None, gt=0, le=500)
     status: Literal["OPEN", "FULL", "CLOSED", "CANCELLED"] | None = None
     is_published: bool | None = None
@@ -381,6 +395,7 @@ class AdminBatchResponse(CamelModel):
     end_date: date
     price_inr: int
     original_price_inr: int | None = None
+    advance_amount_inr: int | None = None
     total_seats: int
     booked_seats: int
     reserved_seats: int
@@ -402,6 +417,10 @@ class AdminBookingSummaryResponse(CamelModel):
     promo_code: str | None = None
     promo_discount_inr: int = 0
     total_amount_inr: int
+    payment_option: str = "FULL"
+    upfront_amount_inr: int
+    balance_due_inr: int = 0
+    balance_paid_at: datetime | None = None
     lead_name: str
     lead_email: str
     lead_phone: str
@@ -414,6 +433,23 @@ class AdminBookingSummaryResponse(CamelModel):
 class AdminBookingStatusUpdateRequest(CamelModel):
     status: Literal["CONFIRMED", "CANCELLED"]
     reason: str = Field(min_length=3, max_length=255)
+
+
+class AdminBalancePaymentRequest(CamelModel):
+    """Record collection of an advance booking's outstanding balance outside Razorpay."""
+
+    method: Literal["CASH", "UPI", "BANK_TRANSFER"]
+    # Must equal the balance due: partial collections are not tracked.
+    amount_inr: int = Field(gt=0)
+    reference: str | None = Field(default=None, max_length=120)
+    note: str | None = Field(default=None, max_length=255)
+
+    @field_validator("reference", "note")
+    @classmethod
+    def blank_is_none(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return value.strip() or None
 
 
 class AuditLogResponse(CamelModel):

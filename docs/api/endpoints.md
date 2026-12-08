@@ -112,6 +112,25 @@ Quote limits: `PRICING_QUOTE_RATE_LIMIT_MAX_ATTEMPTS` (default 30) per
 `PRICING_QUOTE_RATE_LIMIT_WINDOW_SECONDS` (default 60). Choose codes that are hard to
 guess, because the rate limit slows guessing but does not prevent it.
 
+### Advance deposits
+
+A batch may set `advanceAmountInr`, a per-seat deposit. It must be greater than 0 and
+less than `priceInr`; the database enforces this with a check constraint.
+
+- `BatchAvailabilitySchema` exposes `advanceAmountInr`.
+- The quote returns `advanceAmountInr`, `advanceTotalInr` (deposit × seats) and
+  `balanceAfterAdvanceInr`. The last two are `null` when the batch has no deposit, or when
+  discounts bring the total to or below the deposit.
+- `POST /api/public/bookings` accepts `"paymentOption": "FULL" | "ADVANCE"` (default
+  `FULL`). `ADVANCE` without an available deposit returns `422 advance_not_available`, and
+  no seats are held.
+- The booking stores `paymentOption`, `upfrontAmountInr` (charged online) and
+  `balanceDueInr`; responses also include `upfrontFormatted` and `balancePaidAt`. The
+  payment order charges `upfrontAmountInr` only.
+- An idempotent replay must use the same `paymentOption`, otherwise it returns `409`.
+- The balance is collected offline (cash, UPI or bank transfer) and recorded by an admin,
+  as described below.
+
 ## Payments (Razorpay)
 
 | Method | Path | Auth | Success | Response | Notes |
@@ -162,6 +181,7 @@ booking not payable/refundable, `502 payment_gateway_error`,
 | GET | `/api/admin/batches?trip_id=` | `operations_manager`, `finance_manager` | 200 | `AdminBatchResponse[]` |
 | POST | `/api/admin/batches` | `operations_manager` | 201 | `AdminBatchResponse` |
 | PATCH | `/api/admin/batches/{batchId}` | `operations_manager` | 200 | `AdminBatchResponse` |
+| POST | `/api/admin/bookings/{bookingId}/balance-payment` | `operations_manager`, `finance_manager` | 200 | `AdminBookingSummaryResponse` |
 | GET | `/api/admin/promo-codes` | `operations_manager`, `finance_manager` | 200 | `AdminPromoCodeResponse[]` |
 | POST | `/api/admin/promo-codes` | `operations_manager`, `finance_manager` | 201 | `AdminPromoCodeResponse` |
 | PATCH | `/api/admin/promo-codes/{promoId}` | `operations_manager`, `finance_manager` | 200 | `AdminPromoCodeResponse` |
@@ -238,8 +258,27 @@ Trips accept `groupDiscountMinSeats` (2–20) and `groupDiscountPercent` (1–50
 - Send both as `null` to remove the discount.
 - `TripDetailSchema` exposes both fields publicly.
 
-Admin booking summaries include `subtotalInr`, `groupDiscountInr`, `promoCode` and
-`promoDiscountInr`.
+Admin booking summaries include `subtotalInr`, `groupDiscountInr`, `promoCode`,
+`promoDiscountInr`, `paymentOption`, `upfrontAmountInr`, `balanceDueInr` and
+`balancePaidAt`.
+
+### Recording an advance booking's balance
+
+`POST /api/admin/bookings/{bookingId}/balance-payment` takes the body
+`{ "method": "CASH" | "UPI" | "BANK_TRANSFER", "amountInr", "reference"?, "note"? }`.
+
+- The booking must be `CONFIRMED` and have a balance due. `amountInr` must equal the
+  whole balance; partial collections are not tracked. Otherwise the API returns `409`.
+- The collection is stored as its own captured `Payment` row with provider
+  `offline_<method>`. Finance totals therefore still come from payment records.
+- The API sets `balanceDueInr` to 0, stamps `balancePaidAt`, and writes the
+  `booking.balance_recorded` audit entry (including `reference` and `note`).
+- Razorpay refunds cover only the online payment. Refund an offline balance outside the
+  platform.
+
+Batches accept `advanceAmountInr` (send `null` to stop offering a deposit). On create, a
+deposit that is not below `priceInr` returns `422`. On `PATCH`, the merged values are
+checked and a violation returns `409`.
 
 ### Reference (strikethrough) prices
 

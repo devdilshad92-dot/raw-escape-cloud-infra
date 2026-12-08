@@ -20,7 +20,13 @@ from app.schemas.booking import (
     PriceQuoteResponse,
     TravelerResponseSchema,
 )
-from app.services.pricing import PromoCodeError, calculate_price, load_applicable_promo
+from app.services.pricing import (
+    PromoCodeError,
+    advance_total_for,
+    calculate_price,
+    load_applicable_promo,
+    payment_split,
+)
 from app.services.public_catalog import format_inr
 
 _REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -174,6 +180,11 @@ def _map_booking_response(
         promo_discount_inr=booking.promo_discount_inr,
         total_amount_inr=booking.total_amount_inr,
         total_formatted=format_inr(booking.total_amount_inr),
+        payment_option=booking.payment_option,
+        upfront_amount_inr=booking.upfront_amount_inr,
+        upfront_formatted=format_inr(booking.upfront_amount_inr),
+        balance_due_inr=booking.balance_due_inr,
+        balance_paid_at=_as_utc(booking.balance_paid_at),
         currency=booking.currency,
         lead_name=booking.lead_name,
         lead_email=booking.lead_email,
@@ -334,6 +345,7 @@ async def create_seat_reservation(
                 existing.batch_id != payload.batch_id
                 or existing.seat_count != payload.seat_count
                 or existing.promo_code != payload.promo_code
+                or existing.payment_option != payload.payment_option
             ):
                 raise ConflictError("Idempotency key already used for a different reservation.")
             return _map_booking_response(existing, include_lookup_token=True), False
@@ -374,6 +386,12 @@ async def create_seat_reservation(
         seat_count=payload.seat_count,
         trip=batch.trip,
         promo=promo,
+    )
+    upfront_inr, balance_inr = payment_split(
+        payload.payment_option,
+        advance_amount_inr=batch.advance_amount_inr,
+        seat_count=payload.seat_count,
+        total_inr=price.total_inr,
     )
 
     # Atomic conditional UPDATE prevents lost updates even on dialects without FOR UPDATE.
@@ -419,6 +437,9 @@ async def create_seat_reservation(
         promo_code=price.promo_code,
         promo_discount_inr=price.promo_discount_inr,
         total_amount_inr=price.total_inr,
+        payment_option=payload.payment_option,
+        upfront_amount_inr=upfront_inr,
+        balance_due_inr=balance_inr,
         currency="INR",
         lead_name=payload.lead_name,
         lead_email=payload.lead_email,
@@ -505,6 +526,7 @@ async def quote_booking_price(
         trip=batch.trip,
         promo=promo,
     )
+    advance_total = advance_total_for(batch.advance_amount_inr, price.seat_count, price.total_inr)
     return PriceQuoteResponse(
         batch_id=str(batch.id),
         seat_count=price.seat_count,
@@ -518,6 +540,11 @@ async def quote_booking_price(
         promo_error=promo_error,
         total_inr=price.total_inr,
         total_formatted=format_inr(price.total_inr),
+        advance_amount_inr=batch.advance_amount_inr,
+        advance_total_inr=advance_total,
+        balance_after_advance_inr=(
+            price.total_inr - advance_total if advance_total is not None else None
+        ),
     )
 
 

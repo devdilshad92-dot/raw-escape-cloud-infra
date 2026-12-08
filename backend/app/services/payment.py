@@ -194,7 +194,8 @@ async def create_payment_order(
     }:
         raise ConflictError(f"Cannot initiate payment for booking in status {booking.status}.")
 
-    amount_paise = booking.total_amount_inr * 100
+    # Only the upfront part is charged online; an advance booking's balance is collected later.
+    amount_paise = booking.upfront_amount_inr * 100
     existing_order = next(
         (
             p
