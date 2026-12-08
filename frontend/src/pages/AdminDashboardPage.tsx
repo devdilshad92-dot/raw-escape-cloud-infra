@@ -295,6 +295,7 @@ export function AdminDashboardPage() {
                     trips={trips}
                     canManageCategories={capabilities.canManageCategories}
                     canManageTrips={capabilities.canManageTrips}
+                    canGenerateBrochures={capabilities.canGenerateBrochures}
                     getToken={getValidAccessToken}
                     onCategoriesChange={setCategories}
                     onTripsChange={setTrips}

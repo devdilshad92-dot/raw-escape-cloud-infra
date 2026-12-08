@@ -18,6 +18,7 @@ export interface AdminRoleCapabilities {
   canManageCategories: boolean;
   canViewTrips: boolean;
   canManageTrips: boolean;
+  canGenerateBrochures: boolean;
   canViewBatches: boolean;
   canManageBatches: boolean;
   canViewBookings: boolean;
@@ -46,6 +47,7 @@ export function getRoleCapabilities(role: string): AdminRoleCapabilities {
     canManageCategories: isSuper || isContent,
     canViewTrips: isSuper || isContent || isOps,
     canManageTrips: isSuper || isContent || isOps,
+    canGenerateBrochures: isSuper || isContent || isOps,
     canViewBatches: isSuper || isOps || isFinance,
     canManageBatches: isSuper || isOps,
     canViewBookings: isSuper || isOps || isFinance,

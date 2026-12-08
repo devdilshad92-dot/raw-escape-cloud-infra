@@ -16,6 +16,7 @@ import type {
 } from '../../types/admin';
 import type { ItineraryDay, PickupPoint } from '../../types/landing';
 import { parseReferencePrice } from '../../utils/referencePrice';
+import { BrochureStudioModal } from './BrochureStudioModal';
 import { S3UploadField } from './S3UploadField';
 
 interface AdminCatalogSectionProps {
@@ -23,6 +24,7 @@ interface AdminCatalogSectionProps {
   trips: AdminTrip[];
   canManageCategories: boolean;
   canManageTrips: boolean;
+  canGenerateBrochures?: boolean;
   getToken: () => Promise<string | null>;
   onCategoriesChange: (next: AdminCategory[]) => void;
   onTripsChange: (next: AdminTrip[]) => void;
@@ -89,10 +91,12 @@ export function AdminCatalogSection({
   trips,
   canManageCategories,
   canManageTrips,
+  canGenerateBrochures = false,
   getToken,
   onCategoriesChange,
   onTripsChange,
 }: AdminCatalogSectionProps) {
+  const [brochureTrip, setBrochureTrip] = useState<AdminTrip | null>(null);
   // Category form state
   const [catSlug, setCatSlug] = useState('');
   const [catLabel, setCatLabel] = useState('');
@@ -557,6 +561,16 @@ export function AdminCatalogSection({
                         >
                           Edit
                         </button>
+                        {canGenerateBrochures && (
+                          <button
+                            type="button"
+                            onClick={() => setBrochureTrip(trip)}
+                            aria-label={`Open brochure studio for "${trip.title}"`}
+                            className="px-gutter-sm py-1 rounded border border-outline-variant bg-surface-container-low font-label text-label-sm"
+                          >
+                            Brochure
+                          </button>
+                        )}
                         {pendingDelete?.kind === 'trip' && pendingDelete.id === trip.id ? (
                           <>
                             <button
@@ -1010,6 +1024,12 @@ export function AdminCatalogSection({
           </form>
         )}
       </section>
+
+      <BrochureStudioModal
+        trip={brochureTrip}
+        getToken={getToken}
+        onClose={() => setBrochureTrip(null)}
+      />
     </div>
   );
 }
