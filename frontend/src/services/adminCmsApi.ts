@@ -31,12 +31,16 @@ import { notifyAdminSessionInvalid } from './adminSession';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
-async function adminFetch<T>(
+/**
+ * Authenticated admin request that returns the raw response once it is OK. Use it for
+ * non-JSON bodies (PDF, HTML); JSON endpoints go through `adminFetch`.
+ */
+export async function adminRequest(
   path: string,
   accessToken: string,
   init: RequestInit = {},
   fallbackError = 'Admin request failed',
-): Promise<T> {
+): Promise<Response> {
   const response = await apiFetch(`${API_BASE_URL}${path}`, {
     ...init,
     credentials: 'include',
@@ -56,6 +60,17 @@ async function adminFetch<T>(
     const error = await toApiError(response, fallbackError);
     throw new AdminAuthError(error.message, error.status, error.code);
   }
+
+  return response;
+}
+
+async function adminFetch<T>(
+  path: string,
+  accessToken: string,
+  init: RequestInit = {},
+  fallbackError = 'Admin request failed',
+): Promise<T> {
+  const response = await adminRequest(path, accessToken, init, fallbackError);
 
   if (response.status === 204) {
     return undefined as T;
