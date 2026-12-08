@@ -79,6 +79,8 @@ class Trip(TimestampMixin, Base):
     inclusions: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     exclusions: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     pickup_points: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    # Packing checklist grouped by category: [{"category": str, "items": [str, ...]}, ...].
+    packing_list: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
 
     is_featured: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
