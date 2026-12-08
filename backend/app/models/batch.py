@@ -27,6 +27,10 @@ class Batch(TimestampMixin, Base):
     __table_args__ = (
         UniqueConstraint("trip_id", "batch_code", name="uq_batches_trip_id_batch_code"),
         CheckConstraint("price_inr >= 0", name="non_negative_price"),
+        CheckConstraint(
+            "original_price_inr IS NULL OR original_price_inr > price_inr",
+            name="original_price_above_price",
+        ),
         CheckConstraint("total_seats > 0", name="positive_total_seats"),
         CheckConstraint("booked_seats >= 0", name="non_negative_booked_seats"),
         CheckConstraint("reserved_seats >= 0", name="non_negative_reserved_seats"),
@@ -47,6 +51,8 @@ class Batch(TimestampMixin, Base):
     start_date: Mapped[date] = mapped_column(Date, index=True, nullable=False)
     end_date: Mapped[date] = mapped_column(Date, nullable=False)
     price_inr: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Optional genuine pre-discount reference price, shown struck through publicly.
+    original_price_inr: Mapped[int | None] = mapped_column(Integer, nullable=True)
     total_seats: Mapped[int] = mapped_column(Integer, nullable=False)
     booked_seats: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     reserved_seats: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -64,4 +70,3 @@ class Batch(TimestampMixin, Base):
     def seats_left(self) -> int:
         """Remaining bookable seats for this batch."""
         return max(0, self.total_seats - self.seats_filled)
-

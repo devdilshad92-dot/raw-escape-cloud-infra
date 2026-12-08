@@ -45,6 +45,10 @@ class Trip(TimestampMixin, Base):
     __tablename__ = "trips"
     __table_args__ = (
         CheckConstraint("base_price_inr >= 0", name="non_negative_base_price"),
+        CheckConstraint(
+            "original_price_inr IS NULL OR original_price_inr > base_price_inr",
+            name="original_price_above_base_price",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -56,12 +60,12 @@ class Trip(TimestampMixin, Base):
     short_description: Mapped[str | None] = mapped_column(Text, nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     base_price_inr: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Optional genuine pre-discount reference price, shown struck through publicly.
+    original_price_inr: Mapped[int | None] = mapped_column(Integer, nullable=True)
     cover_image_url: Mapped[str] = mapped_column(String(500), nullable=False)
     cover_image_alt: Mapped[str] = mapped_column(String(300), nullable=False)
 
-    gallery_images: Mapped[list[dict[str, Any]]] = mapped_column(
-        JSON, nullable=False, default=list
-    )
+    gallery_images: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
     itinerary: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
     inclusions: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     exclusions: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
@@ -78,4 +82,3 @@ class Trip(TimestampMixin, Base):
         back_populates="trip",
         cascade="all, delete-orphan",
     )
-
