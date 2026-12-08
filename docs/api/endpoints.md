@@ -399,6 +399,17 @@ Rate limit: `CERTIFICATE_VERIFY_RATE_LIMIT_MAX_ATTEMPTS` (default 30) per
 
 Trips accept an optional `maxAltitudeM` (1–9000, `null` clears). `TripDetailSchema` exposes it.
 
+### How to reach and cancellation policy
+
+Trips accept two optional fields:
+
+- `howToReach`: `{ "bus"?, "train"?, "air"?, "road"? }`, each up to 1000 characters.
+  Blank notes are dropped. If every note is blank, or you send `null`, the field is cleared.
+- `cancellationPolicy`: text up to 4000 characters. Blank or `null` clears it.
+
+`TripDetailSchema` and `AdminTripResponse` expose both. Public responses always list all four
+modes, with `null` for modes that have no note.
+
 ### Packing lists
 
 Trips accept `packingList`, a list of up to 12 groups shaped
