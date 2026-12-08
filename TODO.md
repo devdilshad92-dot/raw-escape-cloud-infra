@@ -1,18 +1,18 @@
 # Raw Escape — MVP Implementation Checklist
 
-## Phase 0: Repository & Setup
+## Phase 0: Repository & Setup ✅
 
 - [x] Finalize 7 UI screens and design system in Google Stitch
 - [x] Add `AGENTS.md` to `main` branch
-- [ ] Link `CLAUDE.md` and `GEMINI.md` to `AGENTS.md`
+- [x] Link `CLAUDE.md` and `GEMINI.md` to `AGENTS.md`
 - [x] Add `.gitignore`, `.env.example`, and `README.md`
 - [x] Configure frontend and backend environment variables
-- [ ] Define API contracts and common response/error formats
+- [x] Define API contracts and common response/error formats
 - [x] Create feature branches and establish Git workflow
 
 ---
 
-## Phase 1: Backend API & Database
+## Phase 1: Backend API & Database ✅
 
 **Branch:** `feat/fastapi-backend`
 
@@ -32,7 +32,7 @@
 - [x] Create `Batches` model
 - [x] Create `Bookings` and `Travelers` models
 - [x] Create `Payments` and `Refunds` models
-- [ ] Create `SocialGallery` model
+- [x] Create `SocialGallery` model
 - [x] Create `AdminUsers` and `Roles` models
 - [x] Add audit history for important admin and financial operations
 
@@ -73,7 +73,7 @@
 
 ---
 
-## Phase 2: Frontend UI & Admin CMS
+## Phase 2: Frontend UI & Admin CMS ✅
 
 **Branch:** `feat/frontend-ui`
 
@@ -83,7 +83,7 @@
 - [x] Configure Tailwind CSS and Framer Motion
 - [x] Implement Raw Escape design system
 - [x] Configure API client and environment settings
-- [ ] Implement loading, empty, validation, and error states
+- [x] Implement loading, empty, validation, and error states
 
 ### Customer Website
 
@@ -100,6 +100,7 @@
 - [x] Build Booking Confirmation (`/booking/:bookingId`)
 - [x] Implement QR booking pass
 - [x] Add PDF and calendar downloads after core flow works
+- [x] SEO: per-page titles and meta descriptions, canonical URLs, OpenGraph/Twitter tags, TouristTrip JSON-LD, `noindex` on private pages, `robots.txt`, and a backend `/sitemap.xml`
 
 ### Admin CMS
 
@@ -118,9 +119,24 @@
 ### Integration (Early Milestone Checkpoint)
 
 - [x] **Milestone 1:** Connect Homepage & Destinations to real APIs (End-to-End Trek Discovery Flow)
-- [ ] Test complete customer booking and payment journey
-- [ ] Test admin CRUD workflows
-- [ ] Test authorization and error handling
+- [x] Test complete customer booking and payment journey
+- [x] Test admin CRUD workflows
+- [x] Test authorization and error handling
+
+### Conversion, Trust & Community Features
+
+Each feature has backend tests, frontend tests, and API docs in `docs/api/endpoints.md`.
+
+- [x] Trip brochure PDF generator with an admin brochure studio
+- [x] CMS trust badges and genuine reference (strikethrough) prices
+- [x] Promo codes (percent/flat, validity window, usage limits) and automatic group discounts, with live checkout quotes
+- [x] Advance deposit at checkout, with balance tracking and offline balance recording
+- [x] Sold-out batch waitlist with WhatsApp seats-reopened alerts
+- [x] Trip packing lists, a booking readiness checklist, and context-aware WhatsApp enquiry prefill
+- [x] Trek completion certificates (PDF with QR code) and public `/verify-certificate/:code`
+- [x] Admin-managed FAQs (landing and trek pages) and a configurable "New to Trekking?" guide
+- [x] "Share Your Trek Story" submissions with honeypot, rate limiting, and admin approval
+- [x] Trip "How to Reach" notes (bus/train/air/road) and cancellation policy
 
 ---
 
@@ -193,5 +209,3 @@
 - [ ] Add website link to Instagram profile
 - [ ] Monitor first real bookings
 - [ ] Document architecture and deployment for portfolio
-
-# SEO missed to add into list
