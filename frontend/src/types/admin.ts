@@ -56,6 +56,8 @@ export interface AdminSettingsPayload {
   sectionsConfig: LandingSectionConfig[];
   /** Section copy only; photos are managed through `/api/admin/social-gallery`. */
   socialGallery: SocialGalleryHeader | null;
+  /** Ordered trust labels; the PUT replaces the whole list. */
+  trustBadges: string[];
 }
 
 export interface AdminSettingsRecord extends AdminSettingsPayload {

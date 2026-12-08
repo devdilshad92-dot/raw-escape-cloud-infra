@@ -39,6 +39,7 @@ const SETTINGS_FIXTURE: AdminSettingsRecord = {
     { key: 'social_gallery', visible: true, order: 3 },
   ],
   socialGallery: null,
+  trustBadges: [],
   updatedAt: '2026-12-08T10:00:00Z',
 };
 

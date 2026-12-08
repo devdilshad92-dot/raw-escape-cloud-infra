@@ -17,6 +17,8 @@ export interface SiteSettings {
   footerSummary: string;
   whatsappUrl: string | null;
   socialLinks: SocialLink[];
+  /** CMS-managed trust labels; older API responses may omit it. */
+  trustBadges?: string[];
 }
 
 export interface AnnouncementBanner {

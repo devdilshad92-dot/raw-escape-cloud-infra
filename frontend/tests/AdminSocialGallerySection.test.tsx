@@ -255,6 +255,7 @@ describe('AdminSiteSettingsSection social gallery copy', () => {
     heroCtaHref: null,
     sectionsConfig: [],
     socialGallery: null,
+    trustBadges: [],
     updatedAt: '2026-12-08T10:00:00Z',
   };
 
