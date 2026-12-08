@@ -209,6 +209,8 @@ async def test_landing_payload_matches_frontend_contract(
     assert [s["key"] for s in data["sections"]][-1] == "faqs"
     assert len(data["sections"]) == 6
     assert data["reviews"] == []
+    assert data["faqs"] == []
+    assert data["beginnerGuide"] is None
 
 
 @pytest.mark.asyncio

@@ -11,6 +11,7 @@ from app.models.settings import with_default_sections
 from app.schemas.public import (
     AnnouncementBannerSchema,
     BatchAvailabilitySchema,
+    BeginnerGuideSchema,
     CategoryDetailSchema,
     CategoryFilterSchema,
     HeroContentSchema,
@@ -25,6 +26,7 @@ from app.schemas.public import (
     TripDetailSchema,
     TripSummarySchema,
 )
+from app.services.faqs import list_public_faqs
 
 
 def format_inr(amount: int) -> str:
@@ -293,6 +295,12 @@ async def get_landing_page_data(db: AsyncSession) -> LandingPageResponse:
         upcoming_batches=upcoming_batches,
         social_gallery=social_gallery,
         reviews=await list_public_reviews(db),
+        beginner_guide=(
+            BeginnerGuideSchema.model_validate(settings_row.beginner_guide)
+            if settings_row.beginner_guide
+            else None
+        ),
+        faqs=await list_public_faqs(db),
         sections=sections,
     )
 
