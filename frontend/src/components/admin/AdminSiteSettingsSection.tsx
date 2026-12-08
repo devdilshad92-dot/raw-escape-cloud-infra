@@ -20,6 +20,7 @@ const DEFAULT_SECTIONS: LandingSectionConfig[] = [
   { key: 'hero', visible: true, order: 1 },
   { key: 'upcoming_batches', visible: true, order: 2 },
   { key: 'social_gallery', visible: true, order: 3 },
+  { key: 'reviews', visible: true, order: 4 },
 ];
 
 const EMPTY_GALLERY_HEADER: SocialGalleryHeader = {

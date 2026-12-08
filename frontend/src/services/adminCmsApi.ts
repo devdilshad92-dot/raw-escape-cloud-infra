@@ -10,6 +10,9 @@ import type {
   AdminCategoryCreateInput,
   AdminCategoryUpdateInput,
   AdminRefundResponse,
+  AdminReview,
+  AdminReviewCreateInput,
+  AdminReviewUpdateInput,
   AdminSettingsPayload,
   AdminSettingsRecord,
   AdminSocialGalleryItem,
@@ -122,6 +125,45 @@ export function deleteAdminSocialGalleryItem(token: string, itemId: string): Pro
     token,
     { method: 'DELETE' },
     'Unable to delete gallery photo',
+  );
+}
+
+/** Traveller reviews */
+export function fetchAdminReviews(token: string, signal?: AbortSignal): Promise<AdminReview[]> {
+  return adminFetch<AdminReview[]>('/api/admin/reviews', token, { signal }, 'Unable to load reviews');
+}
+
+export function createAdminReview(
+  token: string,
+  payload: AdminReviewCreateInput,
+): Promise<AdminReview> {
+  return adminFetch<AdminReview>(
+    '/api/admin/reviews',
+    token,
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Unable to add review',
+  );
+}
+
+export function updateAdminReview(
+  token: string,
+  reviewId: string,
+  payload: AdminReviewUpdateInput,
+): Promise<AdminReview> {
+  return adminFetch<AdminReview>(
+    `/api/admin/reviews/${encodeURIComponent(reviewId)}`,
+    token,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    'Unable to update review',
+  );
+}
+
+export function deleteAdminReview(token: string, reviewId: string): Promise<void> {
+  return adminFetch<void>(
+    `/api/admin/reviews/${encodeURIComponent(reviewId)}`,
+    token,
+    { method: 'DELETE' },
+    'Unable to delete review',
   );
 }
 

@@ -90,6 +90,33 @@ export interface AdminSocialGalleryItemCreateInput {
 
 export type AdminSocialGalleryItemUpdateInput = Partial<AdminSocialGalleryItemCreateInput>;
 
+/** Traveller review (`AdminReviewResponse`). */
+export interface AdminReview {
+  id: string;
+  authorName: string;
+  tripTitle: string;
+  rating: number;
+  comment: string;
+  isVerified: boolean;
+  isActive: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** `rating` must be 1–5 and `comment` at most 1000 characters (enforced by the backend). */
+export interface AdminReviewCreateInput {
+  authorName: string;
+  tripTitle?: string;
+  rating: number;
+  comment: string;
+  isVerified?: boolean;
+  isActive?: boolean;
+  sortOrder?: number;
+}
+
+export type AdminReviewUpdateInput = Partial<AdminReviewCreateInput>;
+
 export interface AdminCategory {
   id: string;
   slug: string;

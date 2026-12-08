@@ -83,7 +83,17 @@ export interface SocialGalleryConfig extends SocialGalleryHeader {
   moments: SocialMoment[];
 }
 
-export type LandingSectionKey = 'hero' | 'upcoming_batches' | 'social_gallery';
+export type LandingSectionKey = 'hero' | 'upcoming_batches' | 'social_gallery' | 'reviews';
+
+/** Public traveller review (`ReviewSchema`). */
+export interface Review {
+  id: string;
+  authorName: string;
+  tripTitle: string;
+  rating: number;
+  comment: string;
+  isVerified: boolean;
+}
 
 export interface LandingSectionConfig {
   key: LandingSectionKey;
@@ -98,6 +108,8 @@ export interface LandingPageData {
   categories: CategoryFilter[];
   upcomingBatches: TripBatchCardData[];
   socialGallery: SocialGalleryConfig | null;
+  /** Active reviews in admin order; older API responses may omit it. */
+  reviews?: Review[];
   sections: LandingSectionConfig[];
 }
 
