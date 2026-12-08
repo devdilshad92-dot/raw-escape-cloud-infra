@@ -193,3 +193,63 @@ subject to the category.
 
 `publicUrl` is returned only for public categories. The upload URL expires after
 `S3_PRESIGNED_EXPIRE_SECONDS` (default 300).
+
+## Trip brochures (PDF)
+
+| Method | Path | Auth | Success | Response |
+| --- | --- | --- | --- | --- |
+| GET | `/api/public/trips/{slug}/brochure.pdf?template=` | None; rate limited per IP | 200 / 404 / 429 | `application/pdf` |
+| POST | `/api/admin/trips/{tripId}/brochure.pdf` | `content_manager`, `operations_manager`; rate limited per admin | 200 / 404 / 422 / 429 | `application/pdf` |
+| POST | `/api/admin/trips/{tripId}/brochure/preview` | `content_manager`, `operations_manager` | 200 / 404 / 422 | `text/html` |
+
+`template` is one of `editorial_heritage` (default), `alpine_minimal`, or
+`midnight_expedition`.
+
+**Public brochure.** Only published trips are available; any other slug returns `404`.
+The brochure is built from live data:
+
+- Trip content, the reference price, and upcoming published batches with seat availability.
+- Site contact details, trust badges, and up to 3 active reviews. Reviews for the same trip come first.
+- A QR code linking to `{PUBLIC_SITE_URL}/destinations/{slug}`.
+
+Responses are `Content-Disposition: attachment` and `Cache-Control: public, max-age=300`.
+
+**Admin studio.** The admin endpoints work for draft trips too. Both take the same JSON body
+of quote overrides. Every field is optional, and nothing is saved.
+
+| Field | Rule |
+| --- | --- |
+| `template` | As above |
+| `accentColorHex` | `#RRGGBB`; defaults to the template's accent |
+| `coverImageUrl` | `https://` only, at most 500 characters; defaults to the trip cover |
+| `preparedFor` | At most 120 characters; shown on the cover and in the file name |
+| `customPriceInr` | 0–10,000,000 whole rupees; replaces the trip and batch prices |
+| `customOriginalPriceInr` | Requires `customPriceInr`, and must be greater than it |
+| `customBatchDates` | Up to 12 `{ "startDate", "endDate", "label"? }`; replaces live batches |
+| `groupSize` | 1–500; adds a quote table with the group total |
+| `customNote` | At most 1500 characters; blank lines start new paragraphs |
+| `showItinerary`, `showInclusions`, `showPickupPoints`, `showBatches`, `showReviews`, `showTrustBadges`, `showBookingQr` | Booleans, default `true` |
+
+The preview returns the same document as the PDF, with these differences:
+
+- Fonts are inlined as `data:` URIs.
+- The original `https` image URLs are kept, and the server does not fetch them.
+- Responses carry a restrictive `Content-Security-Policy` that includes `sandbox`.
+
+Render the preview in a sandboxed `<iframe srcdoc>`.
+
+**Image safety.** The PDF renderer never loads URLs itself. Cover, logo, and gallery
+images are fetched first, and only when all of these hold:
+
+- The URL is `https` on port 443.
+- Every DNS answer is a public address. The connection is pinned to the checked IP.
+- The response is a 200, no redirects are followed, and the type is JPEG, PNG, WebP, GIF, or SVG.
+- The image is at most 8 MB and arrives within 5 seconds.
+
+Images that fail any check are left out of the PDF. Relative image paths (`/media/...`)
+resolve against `PUBLIC_SITE_URL` only when that URL is `https`.
+
+Limits are set by `BROCHURE_RATE_LIMIT_MAX_ATTEMPTS` (default 10) per
+`BROCHURE_RATE_LIMIT_WINDOW_SECONDS` (default 60). `BROCHURE_MAX_CONCURRENT_RENDERS`
+(default 2) caps simultaneous renders per process. Identical documents are served from a
+32-entry in-memory PDF cache.

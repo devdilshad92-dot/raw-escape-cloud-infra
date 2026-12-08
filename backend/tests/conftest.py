@@ -5,7 +5,11 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.database import get_db
-from app.core.rate_limit import booking_rate_limiter, login_rate_limiter
+from app.core.rate_limit import (
+    booking_rate_limiter,
+    brochure_rate_limiter,
+    login_rate_limiter,
+)
 from app.main import app
 from app.models.base import Base
 
@@ -15,6 +19,7 @@ def reset_rate_limiter() -> None:
     """Keep sliding-window rate limits isolated per test."""
     login_rate_limiter.reset()
     booking_rate_limiter.reset()
+    brochure_rate_limiter.reset()
 
 
 @pytest.fixture
@@ -47,4 +52,3 @@ async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
             yield async_client
     finally:
         app.dependency_overrides.clear()
-

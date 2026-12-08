@@ -1,0 +1,253 @@
+/* Shared brochure layout. WeasyPrint renders it to A4 PDF; the same CSS drives the admin
+   live preview in a browser (see the @media screen block at the end). Templates override
+   colours, fonts, and decorative details through the variables below. */
+
+:root {
+  --accent: #B8935A;
+  --ink: #1B1F1C;
+  --muted: #5B635E;
+  --paper: #FFFFFF;
+  --panel: #F4F2EC;
+  --rule: #DAD6CC;
+  --cover-ink: #FFFFFF;
+  --cover-shade: linear-gradient(180deg, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.65) 100%);
+  --cover-fallback: #1B3B2B;
+  --display: "Cormorant Garamond", "Mulish", serif;
+  --body: "Instrument Sans", "Mulish", sans-serif;
+}
+
+@page {
+  size: A4;
+  margin: 18mm 16mm 20mm;
+  background: var(--paper);
+  @bottom-center {
+    content: element(running-footer);
+  }
+  @bottom-right {
+    content: counter(page);
+    font-family: var(--body);
+    font-size: 8pt;
+    color: var(--muted);
+  }
+}
+
+@page cover {
+  margin: 0;
+  @bottom-center { content: none; }
+  @bottom-right { content: none; }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--body);
+  font-size: 10pt;
+  line-height: 1.55;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+h1, h2, h3 { font-family: var(--display); font-weight: 600; margin: 0; }
+p { margin: 0 0 3mm; }
+s { opacity: 0.65; }
+
+/* ---------- Cover ---------- */
+.cover {
+  page: cover;
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  overflow: hidden;
+  background: var(--cover-fallback);
+  color: var(--cover-ink);
+  break-after: page;
+}
+.cover-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cover-shade { position: absolute; inset: 0; background: var(--cover-shade); }
+.cover-content {
+  position: absolute;
+  inset: 0;
+  padding: 18mm 16mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.brand { display: flex; align-items: center; gap: 3mm; }
+.brand-logo { height: 12mm; width: auto; }
+.brand-name {
+  font-family: var(--body);
+  font-size: 9pt;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+}
+.cover-title-block { margin-top: auto; margin-bottom: 10mm; }
+.eyebrow {
+  font-size: 9pt;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 3mm;
+}
+.cover-title { font-size: 44pt; line-height: 1.02; margin-bottom: 4mm; }
+.cover-meta { font-size: 11pt; opacity: 0.9; }
+.dot { color: var(--accent); padding: 0 1.5mm; }
+.prepared-for {
+  display: inline-block;
+  font-size: 9pt;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  border: 0.3mm solid var(--accent);
+  padding: 1.5mm 3mm;
+  margin-bottom: 6mm;
+}
+.cover-price { display: flex; align-items: baseline; gap: 3mm; flex-wrap: wrap; }
+.cover-price-label, .cover-price-unit { font-size: 9pt; letter-spacing: 0.2em; text-transform: uppercase; }
+.price-amount { font-family: var(--display); font-size: 28pt; font-weight: 600; color: var(--accent); }
+.price-original { font-size: 13pt; }
+
+/* ---------- Content blocks ---------- */
+.content { padding: 0; }
+.block { margin-bottom: 9mm; }
+.section-title {
+  font-size: 18pt;
+  margin-bottom: 4mm;
+  padding-bottom: 2mm;
+  border-bottom: 0.3mm solid var(--rule);
+}
+.lede { font-size: 12pt; line-height: 1.5; }
+
+.facts {
+  display: flex;
+  gap: 4mm;
+  margin: 5mm 0 0;
+  padding: 0;
+}
+.facts div {
+  flex: 1;
+  background: var(--panel);
+  padding: 3mm 4mm;
+  border-top: 0.6mm solid var(--accent);
+}
+.facts dt { font-size: 7.5pt; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); }
+.facts dd { margin: 1mm 0 0; font-weight: 600; }
+
+.gallery { display: flex; gap: 4mm; margin-top: 6mm; }
+.gallery img { flex: 1; width: 50%; height: 55mm; object-fit: cover; }
+.gallery-1 img { width: 100%; height: 70mm; }
+
+.badges { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3mm; }
+.badges li {
+  display: flex;
+  align-items: center;
+  gap: 2mm;
+  padding: 2mm 4mm;
+  border: 0.3mm solid var(--rule);
+  font-size: 9pt;
+}
+.badge-mark { width: 2.4mm; height: 2.4mm; background: var(--accent); transform: rotate(45deg); flex: none; }
+
+.quote-table { width: 100%; border-collapse: collapse; margin-bottom: 4mm; }
+.quote-table th { text-align: left; font-weight: 400; color: var(--muted); padding: 2mm 0; }
+.quote-table td { text-align: right; padding: 2mm 0; font-weight: 600; }
+.quote-table tr + tr th, .quote-table tr + tr td { border-top: 0.3mm solid var(--rule); }
+.quote-total th, .quote-total td { font-size: 12pt; color: var(--ink); }
+.quote-total td { color: var(--accent); }
+.note { font-style: italic; }
+
+.days { list-style: none; margin: 0; padding: 0; }
+.day { display: flex; gap: 5mm; padding: 3mm 0; border-bottom: 0.3mm solid var(--rule); break-inside: avoid; }
+.day-number {
+  flex: none;
+  width: 18mm;
+  font-family: var(--display);
+  font-size: 12pt;
+  font-weight: 600;
+  color: var(--accent);
+}
+.day-body h3 { font-size: 13pt; margin-bottom: 1mm; }
+.day-body p { margin: 0; color: var(--muted); }
+
+.columns { display: flex; gap: 8mm; }
+.columns > div { flex: 1; }
+.ticks, .crosses { list-style: none; margin: 0; padding: 0; }
+.ticks li, .crosses li { position: relative; padding: 1mm 0 1mm 6mm; }
+.ticks li::before, .crosses li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 2.6mm;
+  width: 2.2mm;
+  height: 2.2mm;
+  border-radius: 50%;
+}
+.ticks li::before { background: var(--accent); }
+.crosses li::before { border: 0.3mm solid var(--muted); }
+
+.data-table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+.data-table th {
+  text-align: left;
+  font-size: 7.5pt;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 2mm 2mm 2mm 0;
+  border-bottom: 0.4mm solid var(--ink);
+}
+.data-table td { padding: 2.5mm 2mm 2.5mm 0; border-bottom: 0.3mm solid var(--rule); }
+.data-table tr { break-inside: avoid; }
+.sold-out td { color: var(--muted); }
+.fine-print { font-size: 8pt; color: var(--muted); margin-top: 2mm; }
+
+.review-grid { display: flex; gap: 4mm; }
+.review {
+  flex: 1;
+  margin: 0;
+  padding: 4mm;
+  background: var(--panel);
+  break-inside: avoid;
+}
+.stars { display: flex; gap: 0.6mm; margin-bottom: 2mm; }
+.stars svg { width: 3.2mm; height: 3.2mm; }
+.review blockquote { margin: 0 0 3mm; font-family: var(--display); font-size: 11.5pt; line-height: 1.4; }
+.review figcaption { font-size: 8.5pt; font-weight: 600; }
+.review-trip { font-weight: 400; color: var(--muted); }
+.verified { display: block; font-weight: 400; color: var(--accent); font-size: 7.5pt; letter-spacing: 0.1em; text-transform: uppercase; }
+
+.contact { break-inside: avoid; }
+.contact-grid { display: flex; gap: 8mm; align-items: center; padding: 6mm; background: var(--panel); }
+.contact-details { flex: 1; }
+.contact-details p { margin: 0 0 1.5mm; word-break: break-all; }
+.contact-label {
+  display: inline-block;
+  min-width: 22mm;
+  font-size: 7.5pt;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.booking-url { margin-top: 3mm !important; font-weight: 600; color: var(--accent); }
+.qr { flex: none; width: 38mm; text-align: center; font-size: 7.5pt; color: var(--muted); }
+.qr img { display: block; width: 38mm; height: 38mm; padding: 2mm; background: #FFFFFF; margin-bottom: 2mm; }
+
+.running-footer {
+  position: running(running-footer);
+  font-size: 7.5pt;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* ---------- Browser preview: emulate A4 pages on a neutral desk ---------- */
+@media screen {
+  html { background: #D9D7D2; }
+  body { width: 210mm; margin: 8mm auto; box-shadow: 0 2mm 8mm rgba(0, 0, 0, 0.2); }
+  .content { padding: 18mm 16mm 8mm; }
+  .running-footer { padding: 0 16mm 10mm; }
+}

@@ -1,0 +1,54 @@
+/* Editorial Heritage: deep forest green and warm ivory with gold accents, classic serif. */
+:root {
+  --ink: #1B3B2B;
+  --muted: #5E6B62;
+  --paper: #F8F7F4;
+  --panel: #EFEBE1;
+  --rule: #D8CFBC;
+  --cover-fallback: #1B3B2B;
+  --cover-shade: linear-gradient(180deg, rgba(27, 59, 43, 0.35) 0%, rgba(27, 59, 43, 0.92) 78%);
+  --display: "Cormorant Garamond", "Mulish", serif;
+}
+
+.cover-content { border: 0.4mm solid var(--accent); margin: 9mm; padding: 12mm 10mm; }
+.cover-title { font-size: 48pt; font-weight: 500; font-style: normal; }
+.cover-title-block { text-align: center; }
+.cover-title-block .eyebrow::before,
+.cover-title-block .eyebrow::after {
+  content: "";
+  display: inline-block;
+  width: 12mm;
+  height: 0.3mm;
+  background: var(--accent);
+  vertical-align: middle;
+  margin: 0 3mm;
+}
+.cover-price { justify-content: center; }
+.brand { justify-content: center; }
+
+.section-title {
+  font-size: 20pt;
+  font-weight: 500;
+  text-align: center;
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.section-title::after {
+  content: "";
+  display: block;
+  width: 14mm;
+  height: 0.4mm;
+  background: var(--accent);
+  margin: 2.5mm auto 0;
+}
+.lede { font-family: var(--display); font-size: 14pt; font-style: italic; text-align: center; }
+.overview > p:not(.lede) { text-align: justify; }
+.facts div { background: transparent; border: 0.3mm solid var(--rule); border-top: 0.6mm solid var(--accent); text-align: center; }
+.badges { justify-content: center; }
+.badges li { border-color: var(--accent); background: var(--paper); }
+.day-number { font-style: italic; }
+.data-table th { border-bottom-color: var(--accent); }
+.contact-grid { background: #1B3B2B; color: #F8F7F4; }
+.contact-grid .section-title { color: #F8F7F4; text-align: left; }
+.contact-grid .section-title::after { margin-left: 0; }
+.contact-label, .qr { color: #C9C3B3; }
