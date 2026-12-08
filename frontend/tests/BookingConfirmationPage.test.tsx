@@ -3,6 +3,7 @@ import { MotionConfig } from 'framer-motion';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { vi } from 'vitest';
 import { BookingConfirmationPage } from '../src/pages/BookingConfirmationPage';
+import * as passExports from '../src/utils/passExports';
 import type { BookingReservation } from '../src/types/booking';
 import type { SiteSettings } from '../src/types/landing';
 
@@ -181,6 +182,48 @@ describe('BookingConfirmationPage', () => {
     await waitFor(() => {
       expect(screen.getByText('CONFIRMED')).toBeInTheDocument();
     });
+  });
+
+  it('builds valid PDF passes, ICS calendar files, Google Calendar links, and triggers downloads', async () => {
+    const ics = passExports.buildCalendarIcsContent(CONFIRMED_BOOKING, 'Raw Escape');
+    expect(ics).toContain('BEGIN:VCALENDAR');
+    expect(ics).toContain('DTSTART;VALUE=DATE:20261219');
+    expect(ics).toContain('DTEND;VALUE=DATE:20261221');
+    expect(ics).toContain('SUMMARY:Netravathi Peak Trek (Batch #38)');
+
+    const gcalUrl = passExports.buildGoogleCalendarUrl(CONFIRMED_BOOKING, 'Raw Escape');
+    expect(gcalUrl).toContain('https://calendar.google.com/calendar/render?');
+    expect(gcalUrl).toContain('dates=20261219%2F20261221');
+
+    const pdfDoc = passExports.buildBookingPdfDocument(CONFIRMED_BOOKING, 'Raw Escape');
+    expect(pdfDoc.output().startsWith('%PDF-')).toBe(true);
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/bookings/RE-CONFIRM99')) {
+        return new Response(JSON.stringify(CONFIRMED_BOOKING), { status: 200 });
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    const pdfSpy = vi.spyOn(passExports, 'downloadBookingPassPdf').mockImplementation(() => {});
+    const icsSpy = vi.spyOn(passExports, 'downloadCalendarIcs').mockImplementation(() => {});
+
+    renderConfirmation('/booking/RE-CONFIRM99?token=signed-tok');
+
+    const pdfBtn = await screen.findByRole('button', { name: 'Download PDF Pass' });
+    const icsBtn = screen.getByRole('button', { name: 'Download Calendar (.ics)' });
+    const gcalLink = screen.getByRole('link', { name: 'Google Calendar' });
+    expect(gcalLink).toHaveAttribute('href', expect.stringContaining('calendar.google.com'));
+
+    fireEvent.click(pdfBtn);
+    expect(pdfSpy).toHaveBeenCalledWith(CONFIRMED_BOOKING, 'Raw Escape');
+
+    fireEvent.click(icsBtn);
+    expect(icsSpy).toHaveBeenCalledWith(CONFIRMED_BOOKING, 'Raw Escape');
   });
 });
 

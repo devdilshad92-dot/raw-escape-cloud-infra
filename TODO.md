@@ -99,7 +99,7 @@
 - [x] Integrate Razorpay checkout
 - [x] Build Booking Confirmation (`/booking/:bookingId`)
 - [x] Implement QR booking pass
-- [ ] Add PDF and calendar downloads after core flow works
+- [x] Add PDF and calendar downloads after core flow works
 
 ### Admin CMS
 

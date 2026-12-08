@@ -10,6 +10,11 @@ import { fetchBookingByReference } from '../services/bookingApi';
 import { fetchPublicServiceStatus, fetchPublicSettings } from '../services/landingApi';
 import type { BookingReservation } from '../types/booking';
 import type { PublicServiceStatus, SiteSettings } from '../types/landing';
+import {
+  buildGoogleCalendarUrl,
+  downloadBookingPassPdf,
+  downloadCalendarIcs,
+} from '../utils/passExports';
 
 interface BookingLocationState {
   booking?: BookingReservation;
@@ -228,12 +233,37 @@ export function BookingConfirmationPage() {
 
             <section
               aria-label="Pass actions"
-              className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm"
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-sm"
             >
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => downloadBookingPassPdf(booking, siteSettings?.siteTitle)}
                 className="min-h-[48px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 transition-colors"
+              >
+                Download PDF Pass
+              </button>
+
+              <button
+                type="button"
+                onClick={() => downloadCalendarIcs(booking, siteSettings?.siteTitle)}
+                className="min-h-[48px] px-gutter-lg rounded-md bg-secondary-container text-on-secondary-container font-label text-label-lg hover:opacity-90 transition-opacity"
+              >
+                Download Calendar (.ics)
+              </button>
+
+              <a
+                href={buildGoogleCalendarUrl(booking, siteSettings?.siteTitle)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[48px] px-gutter-lg rounded-md border border-outline bg-surface text-on-surface font-label text-label-lg hover:bg-surface-container transition-colors inline-flex items-center justify-center"
+              >
+                Google Calendar
+              </a>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="min-h-[48px] px-gutter-lg rounded-md border border-outline bg-surface text-on-surface font-label text-label-lg hover:bg-surface-container transition-colors"
               >
                 Print Pass
               </button>
