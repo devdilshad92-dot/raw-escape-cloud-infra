@@ -61,6 +61,10 @@ class Settings(BaseSettings):
         default=30, ge=1, description="Public certificate verifications per client per window."
     )
     certificate_verify_rate_limit_window_seconds: int = Field(default=60, ge=1)
+    review_submit_rate_limit_max_attempts: int = Field(
+        default=3, ge=1, description="Public traveller story submissions per client per window."
+    )
+    review_submit_rate_limit_window_seconds: int = Field(default=3600, ge=1)
     waitlist_notify_grace_minutes: int = Field(
         default=120,
         ge=1,
