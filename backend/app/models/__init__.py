@@ -7,6 +7,7 @@ from app.models.batch import Batch
 from app.models.booking import Booking, BookingStatus, BookingStatusHistory, Traveler
 from app.models.category import Category
 from app.models.payment import Payment, Refund, WebhookEvent
+from app.models.promo_code import PromoCode, PromoDiscountType, promo_code_trips
 from app.models.review import Review
 from app.models.settings import SiteSettings
 from app.models.social_gallery import SocialGalleryItem
@@ -24,6 +25,8 @@ __all__ = [
     "BookingStatusHistory",
     "Category",
     "Payment",
+    "PromoCode",
+    "PromoDiscountType",
     "Refund",
     "Review",
     "SiteSettings",
@@ -32,5 +35,6 @@ __all__ = [
     "Traveler",
     "Trip",
     "WebhookEvent",
+    "promo_code_trips",
     "trip_categories",
 ]

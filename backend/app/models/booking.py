@@ -38,6 +38,16 @@ class BookingStatus(StrEnum):
     PARTIALLY_REFUNDED = "PARTIALLY_REFUNDED"
 
 
+def _default_subtotal(context) -> int:  # type: ignore[no-untyped-def]
+    """Undiscounted bookings: the subtotal equals the total."""
+    params = context.get_current_parameters()
+    return (
+        params["total_amount_inr"]
+        + (params.get("group_discount_inr") or 0)
+        + (params.get("promo_discount_inr") or 0)
+    )
+
+
 class Booking(TimestampMixin, Base):
     """Customer seat reservation and booking record tied to a specific departure batch."""
 
@@ -46,6 +56,13 @@ class Booking(TimestampMixin, Base):
         CheckConstraint("seat_count > 0", name="positive_seat_count"),
         CheckConstraint("unit_price_inr >= 0", name="non_negative_unit_price"),
         CheckConstraint("total_amount_inr >= 0", name="non_negative_total_amount"),
+        CheckConstraint(
+            "group_discount_inr >= 0 AND promo_discount_inr >= 0", name="non_negative_discounts"
+        ),
+        CheckConstraint(
+            "total_amount_inr = subtotal_inr - group_discount_inr - promo_discount_inr",
+            name="total_matches_breakdown",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -64,6 +81,19 @@ class Booking(TimestampMixin, Base):
     )
     seat_count: Mapped[int] = mapped_column(Integer, nullable=False)
     unit_price_inr: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Price breakdown, fixed at reservation time: total = subtotal - group - promo discounts.
+    subtotal_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=_default_subtotal)
+    group_discount_percent: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    group_discount_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    promo_code_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("promo_codes.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    # Snapshot of the code as applied, kept even if the promo is later edited.
+    promo_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    promo_discount_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_amount_inr: Mapped[int] = mapped_column(Integer, nullable=False)
     currency: Mapped[str] = mapped_column(String(8), nullable=False, default="INR")
 
@@ -149,4 +179,3 @@ class BookingStatusHistory(Base):
     )
 
     booking: Mapped["Booking"] = relationship(back_populates="status_history")
-

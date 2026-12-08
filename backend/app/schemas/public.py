@@ -177,6 +177,9 @@ class PickupPointSchema(CamelModel):
 
 class TripDetailSchema(TripSummarySchema):
     description: str | None = None
+    # Automatic discount for bookings with at least this many seats, if configured.
+    group_discount_min_seats: int | None = None
+    group_discount_percent: int | None = None
     gallery_images: list[GalleryImageSchema]
     itinerary: list[ItineraryDaySchema]
     inclusions: list[str]

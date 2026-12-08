@@ -59,12 +59,58 @@ Request body for `POST /api/public/bookings`:
   "leadEmail": "asha@example.com",
   "leadPhone": "+919800000000",
   "pickupPoint": "Kozhikode",
-  "whatsappOptIn": true
+  "whatsappOptIn": true,
+  "promoCode": "MONSOON10"
 }
 ```
 
 Common errors: `404` batch not found, `409` batch ended / not accepting bookings /
-not enough seats / idempotency key reused with a different payload, `429` rate limited.
+not enough seats / idempotency key reused with a different payload (including a different
+`promoCode`), `422 invalid_promo_code`, `429` rate limited.
+
+### Discounts and the price breakdown
+
+| Method | Path | Auth | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/public/pricing/quote` | None | 200 / 404 / 429 | `PriceQuoteResponse` | Body `{ "batchId", "seatCount", "promoCode"? }`. Nothing is reserved. Rate limited per IP |
+
+The server prices every booking:
+
+1. **Subtotal.** Batch `priceInr` × `seatCount`.
+2. **Group discount.** Applies when the trip has `groupDiscountMinSeats` and `groupDiscountPercent` set and `seatCount` is at least `groupDiscountMinSeats`. It is a percentage of the subtotal.
+3. **Promo discount.** Calculated on the amount left after the group discount.
+   - A `PERCENT` promo may be capped by `maxDiscountInr`.
+   - A `FLAT` promo is a fixed number of rupees.
+   - A promo never reduces the total below ₹1.
+4. **Total.** Subtotal − group discount − promo discount. This is the amount the payment order charges.
+
+Percentage discounts are rounded down to whole rupees. Promo codes are case-insensitive.
+
+Bookings store the breakdown as it was at reservation time: `subtotalInr`,
+`groupDiscountPercent`, `groupDiscountInr`, `promoCode`, `promoDiscountInr` and
+`totalAmountInr`. The database enforces `total = subtotal − discounts`.
+
+**Quote response.** If the promo does not apply, the quote still returns `200`. The
+breakdown leaves the promo out and `promoError` gives the reason. `POST
+/api/public/bookings` rejects the same code with `422 invalid_promo_code`. Messages:
+
+| Situation | Message |
+| --- | --- |
+| Unknown, malformed, inactive, outside its date window, or limited to other trips | "This promo code is not valid for this booking." (one message, so responses do not reveal which codes exist) |
+| Below `minSeats` | "This promo code needs at least N travellers." |
+| Below `minSubtotalInr` | "This promo code applies to bookings of ₹N or more." |
+| `maxUses` reached | "This promo code has reached its usage limit." |
+| `maxUsesPerEmail` reached (bookings only) | "This promo code has already been used with this email address." |
+
+**Usage counting.** Uses are counted from bookings, not from a stored counter. A booking
+counts while its seat hold is live and permanently once it is confirmed, even if it is
+later cancelled or refunded. Expired or cancelled unpaid reservations free their use
+automatically. The reservation locks the promo row, so two customers cannot both take
+the last use.
+
+Quote limits: `PRICING_QUOTE_RATE_LIMIT_MAX_ATTEMPTS` (default 30) per
+`PRICING_QUOTE_RATE_LIMIT_WINDOW_SECONDS` (default 60). Choose codes that are hard to
+guess, because the rate limit slows guessing but does not prevent it.
 
 ## Payments (Razorpay)
 
@@ -116,6 +162,10 @@ booking not payable/refundable, `502 payment_gateway_error`,
 | GET | `/api/admin/batches?trip_id=` | `operations_manager`, `finance_manager` | 200 | `AdminBatchResponse[]` |
 | POST | `/api/admin/batches` | `operations_manager` | 201 | `AdminBatchResponse` |
 | PATCH | `/api/admin/batches/{batchId}` | `operations_manager` | 200 | `AdminBatchResponse` |
+| GET | `/api/admin/promo-codes` | `operations_manager`, `finance_manager` | 200 | `AdminPromoCodeResponse[]` |
+| POST | `/api/admin/promo-codes` | `operations_manager`, `finance_manager` | 201 | `AdminPromoCodeResponse` |
+| PATCH | `/api/admin/promo-codes/{promoId}` | `operations_manager`, `finance_manager` | 200 | `AdminPromoCodeResponse` |
+| DELETE | `/api/admin/promo-codes/{promoId}` | `operations_manager`, `finance_manager` | 204 | — |
 | GET | `/api/admin/bookings?status=&search=` | `operations_manager`, `finance_manager` | 200 | `AdminBookingSummaryResponse[]` |
 | PATCH | `/api/admin/bookings/{bookingId}/status` | `operations_manager` | 200 | `AdminBookingSummaryResponse` |
 | GET | `/api/admin/audit-logs?limit=` | `super_admin` only | 200 | `AuditLogResponse[]` |
@@ -156,6 +206,40 @@ credentials, and whitespace are always rejected.
 - Blanks and case-insensitive duplicates return `422 validation_error`.
 - Like every settings field, omitting `trustBadges` from the `PUT` clears the list.
 - Public clients read the list as `trustBadges` from `/api/public/settings` and from `siteSettings` in `/api/public/landing`.
+
+### Promo codes and group discounts
+
+Promo codes are created with these fields:
+
+| Field | Rule |
+| --- | --- |
+| `code` | 3–32 letters, digits, `-` or `_`; stored upper-case; unique; cannot be changed later |
+| `description` | Optional internal note, at most 200 characters; never public |
+| `discountType` | `PERCENT` or `FLAT` |
+| `discountValue` | Percent 1–90, or whole rupees |
+| `maxDiscountInr` | Optional cap, `PERCENT` only |
+| `minSeats` | 1–20, default 1 |
+| `minSubtotalInr` | Optional minimum subtotal |
+| `startsAt`, `endsAt` | Optional ISO timestamps; values without an offset are treated as UTC. `endsAt` is exclusive and must be after `startsAt` |
+| `maxUses`, `maxUsesPerEmail` | Optional limits |
+| `isActive` | Default `true` |
+| `tripIds` | Empty applies the code to every trip |
+
+Behaviour:
+
+- Responses include `uses`, counted as described under "Discounts and the price breakdown".
+- `PATCH` checks the merged values. A combination that breaks the rules, such as `FLAT` with a `maxDiscountInr`, returns `409`.
+- Codes that have been applied to any booking cannot be deleted (`409`). Set `isActive: false` instead.
+- Every change is written to the audit log.
+
+Trips accept `groupDiscountMinSeats` (2–20) and `groupDiscountPercent` (1–50):
+
+- Set both or neither. One without the other returns `422` on create and `409` on `PATCH`.
+- Send both as `null` to remove the discount.
+- `TripDetailSchema` exposes both fields publicly.
+
+Admin booking summaries include `subtotalInr`, `groupDiscountInr`, `promoCode` and
+`promoDiscountInr`.
 
 ### Reference (strikethrough) prices
 

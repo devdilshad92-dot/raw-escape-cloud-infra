@@ -1,0 +1,196 @@
+"""Booking price calculation: trip group discounts and promo codes.
+
+Rules (documented in `docs/api/endpoints.md`):
+
+* Subtotal = batch price × seats.
+* The trip's group discount applies first when the booking has at least
+  `group_discount_min_seats` seats.
+* A promo code then applies to the amount left after the group discount.
+* Percentage discounts are rounded down to whole rupees.
+* A promo never reduces the payable amount below ₹1, the smallest amount a payment order
+  can carry.
+* Promo usage is counted from bookings, never from a stored counter. A booking counts while
+  its seat hold is live and permanently once it has been confirmed, so expired or
+  cancelled unpaid reservations free the use automatically.
+"""
+
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from fastapi import status
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.core.exceptions import AppError
+from app.models import Booking, BookingStatus, PromoCode, PromoDiscountType, Trip
+from app.models.promo_code import PROMO_CODE_PATTERN
+from app.services.public_catalog import format_inr
+
+PROMO_NOT_VALID_MESSAGE = "This promo code is not valid for this booking."
+
+_HOLDING_STATUSES = (
+    BookingStatus.PENDING.value,
+    BookingStatus.RESERVED.value,
+    BookingStatus.PAYMENT_PENDING.value,
+)
+
+
+class PromoCodeError(AppError):
+    """A promo code that cannot be applied; the message is safe to show customers."""
+
+    def __init__(self, message: str = PROMO_NOT_VALID_MESSAGE) -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            code="invalid_promo_code",
+        )
+
+
+@dataclass(frozen=True)
+class PriceBreakdown:
+    unit_price_inr: int
+    seat_count: int
+    subtotal_inr: int
+    group_discount_percent: int | None
+    group_discount_inr: int
+    promo_code: str | None
+    promo_discount_inr: int
+    total_inr: int
+
+
+def normalize_promo_code(raw: str) -> str:
+    """Upper-case and validate the code format; anything malformed is simply not valid."""
+    code = raw.strip().upper()
+    if not PROMO_CODE_PATTERN.fullmatch(code):
+        raise PromoCodeError()
+    return code
+
+
+def group_discount_for(trip: Trip, seat_count: int, subtotal_inr: int) -> tuple[int | None, int]:
+    """Return (percent, amount) of the trip's group discount, or (None, 0)."""
+    min_seats = trip.group_discount_min_seats
+    percent = trip.group_discount_percent
+    if min_seats is None or percent is None or seat_count < min_seats:
+        return None, 0
+    return percent, subtotal_inr * percent // 100
+
+
+def promo_discount_for(promo: PromoCode, amount_inr: int) -> int:
+    """Discount on `amount_inr` (the post-group-discount amount), keeping at least ₹1 payable."""
+    if promo.discount_type == PromoDiscountType.PERCENT.value:
+        discount = amount_inr * promo.discount_value // 100
+        if promo.max_discount_inr is not None:
+            discount = min(discount, promo.max_discount_inr)
+    else:
+        discount = promo.discount_value
+    return max(0, min(discount, amount_inr - 1))
+
+
+def calculate_price(
+    *,
+    unit_price_inr: int,
+    seat_count: int,
+    trip: Trip,
+    promo: PromoCode | None = None,
+) -> PriceBreakdown:
+    subtotal = unit_price_inr * seat_count
+    group_percent, group_amount = group_discount_for(trip, seat_count, subtotal)
+    promo_amount = promo_discount_for(promo, subtotal - group_amount) if promo else 0
+    return PriceBreakdown(
+        unit_price_inr=unit_price_inr,
+        seat_count=seat_count,
+        subtotal_inr=subtotal,
+        group_discount_percent=group_percent,
+        group_discount_inr=group_amount,
+        promo_code=promo.code if promo else None,
+        promo_discount_inr=promo_amount,
+        total_inr=subtotal - group_amount - promo_amount,
+    )
+
+
+def _as_utc(value: datetime | None) -> datetime | None:
+    if value is not None and value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value
+
+
+def counted_use_condition(now: datetime):  # type: ignore[no-untyped-def]
+    """SQL condition for bookings that currently count as a use of their promo code."""
+    return or_(
+        Booking.confirmed_at.is_not(None),
+        and_(
+            Booking.status.in_(_HOLDING_STATUSES),
+            or_(Booking.reserved_until.is_(None), Booking.reserved_until > now),
+        ),
+    )
+
+
+async def count_promo_uses(
+    db: AsyncSession,
+    promo_id: uuid.UUID,
+    *,
+    now: datetime,
+    email: str | None = None,
+) -> int:
+    stmt = select(func.count(Booking.id)).where(
+        Booking.promo_code_id == promo_id, counted_use_condition(now)
+    )
+    if email is not None:
+        stmt = stmt.where(func.lower(Booking.lead_email) == email.lower())
+    return int((await db.execute(stmt)).scalar_one())
+
+
+async def load_applicable_promo(
+    db: AsyncSession,
+    raw_code: str,
+    *,
+    trip_id: uuid.UUID,
+    seat_count: int,
+    subtotal_inr: int,
+    now: datetime | None = None,
+    email: str | None = None,
+    for_update: bool = False,
+) -> PromoCode:
+    """Return the promo if it applies to this booking, else raise `PromoCodeError`.
+
+    With `for_update=True` the promo row is locked so concurrent reservations using the
+    same code are serialized and cannot both take its last use.
+    """
+    code = normalize_promo_code(raw_code)
+    current = now or datetime.now(UTC)
+
+    stmt = select(PromoCode).options(selectinload(PromoCode.trips)).where(PromoCode.code == code)
+    if for_update:
+        stmt = stmt.with_for_update()
+    promo = (await db.execute(stmt)).scalar_one_or_none()
+
+    # Unknown, inactive, out-of-window, and wrong-trip codes share one message so the
+    # response does not reveal which codes exist.
+    if promo is None or not promo.is_active:
+        raise PromoCodeError()
+    starts_at, ends_at = _as_utc(promo.starts_at), _as_utc(promo.ends_at)
+    if (starts_at is not None and current < starts_at) or (
+        ends_at is not None and current >= ends_at
+    ):
+        raise PromoCodeError()
+    if promo.trips and trip_id not in {t.id for t in promo.trips}:
+        raise PromoCodeError()
+
+    if seat_count < promo.min_seats:
+        raise PromoCodeError(f"This promo code needs at least {promo.min_seats} travellers.")
+    if promo.min_subtotal_inr is not None and subtotal_inr < promo.min_subtotal_inr:
+        raise PromoCodeError(
+            f"This promo code applies to bookings of {format_inr(promo.min_subtotal_inr)} or more."
+        )
+    if (
+        promo.max_uses is not None
+        and await count_promo_uses(db, promo.id, now=current) >= promo.max_uses
+    ):
+        raise PromoCodeError("This promo code has reached its usage limit.")
+    if promo.max_uses_per_email is not None and email is not None:
+        used = await count_promo_uses(db, promo.id, now=current, email=email)
+        if used >= promo.max_uses_per_email:
+            raise PromoCodeError("This promo code has already been used with this email address.")
+    return promo

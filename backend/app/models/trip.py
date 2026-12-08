@@ -49,6 +49,12 @@ class Trip(TimestampMixin, Base):
             "original_price_inr IS NULL OR original_price_inr > base_price_inr",
             name="original_price_above_base_price",
         ),
+        CheckConstraint(
+            "(group_discount_min_seats IS NULL AND group_discount_percent IS NULL)"
+            " OR (group_discount_min_seats BETWEEN 2 AND 20"
+            " AND group_discount_percent BETWEEN 1 AND 50)",
+            name="group_discount_valid",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -62,6 +68,9 @@ class Trip(TimestampMixin, Base):
     base_price_inr: Mapped[int] = mapped_column(Integer, nullable=False)
     # Optional genuine pre-discount reference price, shown struck through publicly.
     original_price_inr: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Optional automatic discount when one booking has at least `group_discount_min_seats`.
+    group_discount_min_seats: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    group_discount_percent: Mapped[int | None] = mapped_column(Integer, nullable=True)
     cover_image_url: Mapped[str] = mapped_column(String(500), nullable=False)
     cover_image_alt: Mapped[str] = mapped_column(String(300), nullable=False)
 

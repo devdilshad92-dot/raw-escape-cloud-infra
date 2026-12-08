@@ -21,6 +21,7 @@ from app.models import (
 )
 from app.models.settings import with_default_sections
 from app.schemas.admin_cms import (
+    GROUP_DISCOUNT_PAIR_MESSAGE,
     AdminBatchCreateRequest,
     AdminBatchResponse,
     AdminBatchUpdateRequest,
@@ -117,6 +118,8 @@ def _to_trip_response(trip: Trip) -> AdminTripResponse:
         description=trip.description,
         base_price_inr=trip.base_price_inr,
         original_price_inr=trip.original_price_inr,
+        group_discount_min_seats=trip.group_discount_min_seats,
+        group_discount_percent=trip.group_discount_percent,
         cover_image_url=trip.cover_image_url,
         cover_image_alt=trip.cover_image_alt,
         category_ids=[c.id for c in trip.categories],
@@ -509,6 +512,10 @@ async def update_admin_trip(
         changes.get("base_price_inr", trip.base_price_inr),
         "basePriceInr",
     )
+    merged_min_seats = changes.get("group_discount_min_seats", trip.group_discount_min_seats)
+    merged_percent = changes.get("group_discount_percent", trip.group_discount_percent)
+    if (merged_min_seats is None) != (merged_percent is None):
+        raise ConflictError(GROUP_DISCOUNT_PAIR_MESSAGE)
 
     for field, value in changes.items():
         setattr(trip, field, value)

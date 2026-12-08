@@ -8,7 +8,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.config import get_settings
 from app.core.exceptions import ConflictError, NotFoundError
-from app.core.rate_limit import booking_rate_limiter
+from app.core.rate_limit import booking_rate_limiter, pricing_quote_rate_limiter
 from app.core.security import create_booking_lookup_token, verify_booking_lookup_token
 from app.models import Batch, Booking, BookingStatus, BookingStatusHistory, Traveler
 from app.schemas.booking import (
@@ -16,8 +16,11 @@ from app.schemas.booking import (
     BookingCreateRequest,
     BookingReservationResponse,
     BookingStatusHistorySchema,
+    PriceQuoteRequest,
+    PriceQuoteResponse,
     TravelerResponseSchema,
 )
+from app.services.pricing import PromoCodeError, calculate_price, load_applicable_promo
 from app.services.public_catalog import format_inr
 
 _REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -164,6 +167,11 @@ def _map_booking_response(
         status=booking.status,
         seat_count=booking.seat_count,
         unit_price_inr=booking.unit_price_inr,
+        subtotal_inr=booking.subtotal_inr,
+        group_discount_percent=booking.group_discount_percent,
+        group_discount_inr=booking.group_discount_inr,
+        promo_code=booking.promo_code,
+        promo_discount_inr=booking.promo_discount_inr,
         total_amount_inr=booking.total_amount_inr,
         total_formatted=format_inr(booking.total_amount_inr),
         currency=booking.currency,
@@ -322,7 +330,11 @@ async def create_seat_reservation(
     if effective_key:
         existing = await _load_booking_with_relations(db, idempotency_key=effective_key)
         if existing is not None:
-            if existing.batch_id != payload.batch_id or existing.seat_count != payload.seat_count:
+            if (
+                existing.batch_id != payload.batch_id
+                or existing.seat_count != payload.seat_count
+                or existing.promo_code != payload.promo_code
+            ):
                 raise ConflictError("Idempotency key already used for a different reservation.")
             return _map_booking_response(existing, include_lookup_token=True), False
 
@@ -343,6 +355,26 @@ async def create_seat_reservation(
 
     # Release any expired holds on this batch inside the same locked transaction.
     await release_expired_reservations(db, batch_id=batch.id, auto_commit=False)
+
+    # Price inside the locked transaction. The promo row is locked too (batch first, then
+    # promo, on every path) so two reservations cannot both take a code's last use.
+    promo = None
+    if payload.promo_code:
+        promo = await load_applicable_promo(
+            db,
+            payload.promo_code,
+            trip_id=batch.trip_id,
+            seat_count=payload.seat_count,
+            subtotal_inr=batch.price_inr * payload.seat_count,
+            email=payload.lead_email,
+            for_update=True,
+        )
+    price = calculate_price(
+        unit_price_inr=batch.price_inr,
+        seat_count=payload.seat_count,
+        trip=batch.trip,
+        promo=promo,
+    )
 
     # Atomic conditional UPDATE prevents lost updates even on dialects without FOR UPDATE.
     update_res = await db.execute(
@@ -372,7 +404,6 @@ async def create_seat_reservation(
 
     now = datetime.now(UTC)
     hold_until = now + timedelta(minutes=settings.reservation_hold_minutes)
-    total_amount = batch.price_inr * payload.seat_count
 
     booking = Booking(
         public_reference=_generate_public_reference(),
@@ -381,7 +412,13 @@ async def create_seat_reservation(
         status=BookingStatus.RESERVED.value,
         seat_count=payload.seat_count,
         unit_price_inr=batch.price_inr,
-        total_amount_inr=total_amount,
+        subtotal_inr=price.subtotal_inr,
+        group_discount_percent=price.group_discount_percent,
+        group_discount_inr=price.group_discount_inr,
+        promo_code_id=promo.id if promo else None,
+        promo_code=price.promo_code,
+        promo_discount_inr=price.promo_discount_inr,
+        total_amount_inr=price.total_inr,
         currency="INR",
         lead_name=payload.lead_name,
         lead_email=payload.lead_email,
@@ -420,6 +457,68 @@ async def create_seat_reservation(
     loaded = await _load_booking_with_relations(db, booking_id=booking.id)
     assert loaded is not None
     return _map_booking_response(loaded, include_lookup_token=True), True
+
+
+async def quote_booking_price(
+    db: AsyncSession,
+    payload: PriceQuoteRequest,
+    *,
+    client_ip: str | None = None,
+) -> PriceQuoteResponse:
+    """Return the checkout price breakdown without reserving anything.
+
+    An inapplicable promo code does not fail the request: the breakdown is returned without
+    it and `promoError` says why. The reservation re-checks everything under lock.
+    """
+    settings = get_settings()
+    pricing_quote_rate_limiter.check(
+        f"quote:{client_ip or 'unknown'}",
+        max_attempts=settings.pricing_quote_rate_limit_max_attempts,
+        window_seconds=settings.pricing_quote_rate_limit_window_seconds,
+    )
+
+    batch = (
+        await db.execute(
+            select(Batch).options(selectinload(Batch.trip)).where(Batch.id == payload.batch_id)
+        )
+    ).scalar_one_or_none()
+    if batch is None or not batch.is_published or not batch.trip.is_published:
+        raise NotFoundError("Departure batch was not found.")
+
+    promo = None
+    promo_error = None
+    if payload.promo_code:
+        try:
+            promo = await load_applicable_promo(
+                db,
+                payload.promo_code,
+                trip_id=batch.trip_id,
+                seat_count=payload.seat_count,
+                subtotal_inr=batch.price_inr * payload.seat_count,
+            )
+        except PromoCodeError as exc:
+            promo_error = exc.message
+
+    price = calculate_price(
+        unit_price_inr=batch.price_inr,
+        seat_count=payload.seat_count,
+        trip=batch.trip,
+        promo=promo,
+    )
+    return PriceQuoteResponse(
+        batch_id=str(batch.id),
+        seat_count=price.seat_count,
+        unit_price_inr=price.unit_price_inr,
+        subtotal_inr=price.subtotal_inr,
+        group_discount_percent=price.group_discount_percent,
+        group_discount_inr=price.group_discount_inr,
+        group_discount_min_seats=batch.trip.group_discount_min_seats,
+        promo_code=price.promo_code,
+        promo_discount_inr=price.promo_discount_inr,
+        promo_error=promo_error,
+        total_inr=price.total_inr,
+        total_formatted=format_inr(price.total_inr),
+    )
 
 
 def _is_authorized_for_booking(
