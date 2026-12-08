@@ -286,5 +286,27 @@ describe('TrekDetailPage', () => {
       ask.getAttribute('href'),
     );
   });
-});
 
+  it('shows the max altitude only when the trip sets one', async () => {
+    let detail: TripDetail = { ...MOCK_TRIP_DETAIL, maxAltitudeM: 1850 };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/trips/netravathi-peak')) {
+        return new Response(JSON.stringify(detail), { status: 200 });
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    const { unmount } = renderTrekDetail();
+    expect(await screen.findByTestId('trip-max-altitude')).toHaveTextContent('1,850 m');
+    unmount();
+
+    detail = MOCK_TRIP_DETAIL;
+    renderTrekDetail();
+    expect(await screen.findByRole('heading', { name: 'Netravathi Peak Trek' })).toBeInTheDocument();
+    expect(screen.queryByTestId('trip-max-altitude')).not.toBeInTheDocument();
+  });
+});

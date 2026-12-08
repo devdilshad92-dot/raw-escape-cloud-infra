@@ -336,5 +336,44 @@ describe('BookingConfirmationPage', () => {
     expect(screen.getByTestId('packing-progress')).toHaveTextContent('1 of 1 packed');
     window.localStorage.clear();
   });
-});
 
+  it('offers the completion certificate once the trek is completed', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/bookings/RE-CONFIRM99?')) {
+        return new Response(JSON.stringify({ ...CONFIRMED_BOOKING, status: 'COMPLETED' }), {
+          status: 200,
+        });
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    renderConfirmation('/booking/RE-CONFIRM99?token=signed-tok');
+
+    expect(
+      await screen.findByRole('button', { name: 'Download Completion Certificate (PDF)' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'You completed Netravathi Peak Trek!' })).toBeInTheDocument();
+    expect(screen.getByText('Amount Paid')).toBeInTheDocument();
+  });
+
+  it('hides the certificate download for bookings that are not completed', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/api/public/bookings/RE-CONFIRM99?')) {
+        return new Response(JSON.stringify(CONFIRMED_BOOKING), { status: 200 });
+      }
+      return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+    });
+
+    renderConfirmation('/booking/RE-CONFIRM99?token=signed-tok');
+
+    expect(await screen.findByText('RE-CONFIRM99')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Download Completion Certificate (PDF)' }),
+    ).not.toBeInTheDocument();
+  });
+});
