@@ -1,0 +1,192 @@
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { deleteAdminWaitlistEntry, fetchAdminWaitlist } from '../../services/adminCmsApi';
+import type { AdminWaitlistEntry } from '../../types/admin';
+import { describeWaitlistStatus } from '../../utils/waitlistStatus';
+
+interface AdminWaitlistSectionProps {
+  getToken: () => Promise<string | null>;
+}
+
+const dateFormatter = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
+
+interface BatchGroup {
+  batchId: string;
+  label: string;
+  seatsLeft: number;
+  entries: AdminWaitlistEntry[];
+}
+
+/**
+ * Sold-out batch waitlists grouped by departure, with notification outcomes (Operations).
+ */
+export function AdminWaitlistSection({ getToken }: AdminWaitlistSectionProps) {
+  const headingId = useId();
+  const [entries, setEntries] = useState<AdminWaitlistEntry[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Administrator session expired. Please sign in again.');
+      setEntries(await fetchAdminWaitlist(token));
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Unable to load the waitlist.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [getToken]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const groups = useMemo<BatchGroup[]>(() => {
+    const byBatch = new Map<string, BatchGroup>();
+    for (const entry of entries) {
+      const group = byBatch.get(entry.batchId) ?? {
+        batchId: entry.batchId,
+        label: `${entry.tripTitle} · ${entry.batchCode} · ${dateFormatter.format(new Date(`${entry.startDate}T00:00:00`))}`,
+        seatsLeft: entry.seatsLeft,
+        entries: [],
+      };
+      group.entries.push(entry);
+      byBatch.set(entry.batchId, group);
+    }
+    return [...byBatch.values()];
+  }, [entries]);
+
+  const handleRemove = async (entry: AdminWaitlistEntry) => {
+    setError(null);
+    setStatusMessage(null);
+    setBusyId(entry.id);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Administrator session expired. Please sign in again.');
+      await deleteAdminWaitlistEntry(token, entry.id);
+      setEntries((prev) => prev.filter((e) => e.id !== entry.id));
+      setStatusMessage(`Removed ${entry.name} from the ${entry.batchCode} waitlist.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to remove the waitlist entry.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <section aria-labelledby={headingId} className="flex flex-col gap-gutter-lg">
+      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+        <div className="flex flex-col gap-gutter-xs">
+          <h2 id={headingId} className="font-headline text-headline-sm text-on-surface">
+            Waitlist
+          </h2>
+          <p className="font-body text-body-md text-on-surface-variant">
+            Travellers waiting on sold-out batches. When seats reopen they are alerted in join
+            order; anyone not reached on WhatsApp needs a manual call.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void load()}
+          className="min-h-[40px] px-gutter-md rounded-md border border-outline-variant font-label text-label-md"
+        >
+          Refresh
+        </button>
+      </div>
+
+      <div aria-live="polite">
+        {statusMessage && (
+          <p className="px-gutter-md py-gutter-sm rounded-md bg-primary-container text-on-primary-container font-body text-body-sm">
+            {statusMessage}
+          </p>
+        )}
+        {error && (
+          <p
+            role="alert"
+            className="px-gutter-md py-gutter-sm rounded-md bg-error-container text-on-error-container font-body text-body-sm"
+          >
+            {error}
+          </p>
+        )}
+      </div>
+
+      {isLoading ? (
+        <p className="font-body text-body-md text-on-surface-variant">Loading waitlist…</p>
+      ) : loadError ? (
+        <p role="alert" className="font-body text-body-md text-error">
+          {loadError}
+        </p>
+      ) : groups.length === 0 ? (
+        <p className="font-body text-body-md text-on-surface-variant">
+          Nobody is on a waitlist right now.
+        </p>
+      ) : (
+        groups.map((group) => (
+          <div
+            key={group.batchId}
+            className="rounded-md border border-outline-variant bg-surface overflow-x-auto"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm bg-surface-container-low border-b border-outline-variant">
+              <h3 className="font-headline text-title-sm text-on-surface">{group.label}</h3>
+              <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                {group.entries.length} waiting ·{' '}
+                {group.entries.reduce((sum, e) => sum + e.seatsRequested, 0)} seats wanted ·{' '}
+                {group.seatsLeft} free now
+              </span>
+            </div>
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-outline-variant font-label text-label-sm text-on-surface-variant">
+                  <th className="px-gutter-md py-gutter-sm">Traveller</th>
+                  <th className="px-gutter-md py-gutter-sm">Seats</th>
+                  <th className="px-gutter-md py-gutter-sm">Joined</th>
+                  <th className="px-gutter-md py-gutter-sm">Status</th>
+                  <th className="px-gutter-md py-gutter-sm text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-outline-variant font-body text-body-sm">
+                {group.entries.map((entry) => (
+                  <tr key={entry.id}>
+                    <td className="px-gutter-md py-gutter-sm">
+                      <div className="font-medium text-on-surface">{entry.name}</div>
+                      <div className="font-mono text-mono-sm text-on-surface-variant">
+                        {entry.email} • {entry.phone}
+                      </div>
+                    </td>
+                    <td className="px-gutter-md py-gutter-sm font-mono tabular-nums">
+                      {entry.seatsRequested}
+                    </td>
+                    <td className="px-gutter-md py-gutter-sm text-on-surface-variant">
+                      {dateFormatter.format(new Date(entry.createdAt))}
+                    </td>
+                    <td className="px-gutter-md py-gutter-sm">{describeWaitlistStatus(entry)}</td>
+                    <td className="px-gutter-md py-gutter-sm text-right">
+                      <button
+                        type="button"
+                        disabled={busyId === entry.id}
+                        onClick={() => void handleRemove(entry)}
+                        aria-label={`Remove ${entry.name} from waitlist`}
+                        className="px-gutter-sm py-1 rounded border border-outline-variant font-label text-label-sm"
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))
+      )}
+    </section>
+  );
+}

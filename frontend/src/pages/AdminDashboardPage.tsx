@@ -8,6 +8,7 @@ import { AdminSidebar } from '../components/admin/AdminSidebar';
 import { AdminSiteSettingsSection } from '../components/admin/AdminSiteSettingsSection';
 import { AdminPromoCodesSection } from '../components/admin/AdminPromoCodesSection';
 import { AdminReviewsSection } from '../components/admin/AdminReviewsSection';
+import { AdminWaitlistSection } from '../components/admin/AdminWaitlistSection';
 import { AdminSocialGallerySection } from '../components/admin/AdminSocialGallerySection';
 import { AdminTelemetryDrawer } from '../components/admin/AdminTelemetryDrawer';
 import { S3UploadField } from '../components/admin/S3UploadField';
@@ -326,6 +327,10 @@ export function AdminDashboardPage() {
 
               {activeTab === 'promos' && capabilities.canManagePromoCodes && (
                 <AdminPromoCodesSection getToken={getValidAccessToken} trips={trips} />
+              )}
+
+              {activeTab === 'waitlist' && capabilities.canManageWaitlist && (
+                <AdminWaitlistSection getToken={getValidAccessToken} />
               )}
 
               {activeTab === 'media' && capabilities.canUploadMedia && (
