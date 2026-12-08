@@ -270,7 +270,7 @@ describe('AdminSiteSettingsSection social gallery copy', () => {
     fireEvent.change(screen.getByLabelText('Gallery CTA Label'), {
       target: { value: 'Follow us' },
     });
-    fireEvent.change(screen.getByLabelText('Gallery CTA URL (https://)'), {
+    fireEvent.change(screen.getByLabelText('Gallery CTA Link (https://, /path, or #anchor)'), {
       target: { value: 'https://instagram.com/rawescape.in' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Publish Changes' }));
@@ -297,11 +297,11 @@ describe('AdminSiteSettingsSection social gallery copy', () => {
 
     fireEvent.change(screen.getByLabelText('Gallery Heading'), { target: { value: 'Moments' } });
     fireEvent.change(screen.getByLabelText('Gallery CTA Label'), { target: { value: 'Follow' } });
-    fireEvent.change(screen.getByLabelText('Gallery CTA URL (https://)'), {
+    fireEvent.change(screen.getByLabelText('Gallery CTA Link (https://, /path, or #anchor)'), {
       target: { value: 'http://instagram.com/rawescape.in' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Publish Changes' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/must start with https/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/must be an https:\/\/ URL, a \/relative path, or a #anchor/);
 
     expect(fetchSpy).not.toHaveBeenCalled();
   });
@@ -322,4 +322,27 @@ describe('AdminSiteSettingsSection social gallery copy', () => {
     await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
     expect(bodyOf(fetchSpy.mock.calls[0][1]).socialGallery).toBeNull();
   });
+
+  it.each(['/destinations', '#upcoming-treks-heading', 'https://instagram.com/rawescape.in'])(
+    'accepts %s as the gallery CTA link',
+    async (ctaUrl) => {
+      const fetchSpy = mockFetch((_url, init) => jsonResponse({ ...SETTINGS, ...bodyOf(init) }));
+      const onSaved = vi.fn();
+      render(
+        <AdminSiteSettingsSection settings={SETTINGS} getToken={getToken} onSaved={onSaved} />,
+      );
+
+      fireEvent.change(screen.getByLabelText('Gallery Heading'), { target: { value: 'Moments' } });
+      fireEvent.change(screen.getByLabelText('Gallery CTA Label'), { target: { value: 'See more' } });
+      fireEvent.change(screen.getByLabelText('Gallery CTA Link (https://, /path, or #anchor)'), {
+        target: { value: ctaUrl },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Publish Changes' }));
+
+      await waitFor(() => expect(onSaved).toHaveBeenCalled());
+      expect((bodyOf(fetchSpy.mock.calls[0][1]).socialGallery as { ctaUrl: string }).ctaUrl).toBe(
+        ctaUrl,
+      );
+    },
+  );
 });

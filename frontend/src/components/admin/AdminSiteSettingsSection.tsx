@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { updateAdminSettings } from '../../services/adminCmsApi';
 import type { AdminSettingsPayload, AdminSettingsRecord } from '../../types/admin';
 import type { LandingSectionConfig, SocialGalleryHeader } from '../../types/landing';
+import { isSafeCtaLink } from '../../utils/urlSafety';
 import { S3UploadField } from './S3UploadField';
 
 interface AdminSiteSettingsSectionProps {
@@ -46,8 +47,11 @@ function normalizeGalleryHeader(
   if (Boolean(value.ctaLabel) !== Boolean(value.ctaUrl)) {
     return { value, error: 'Social gallery CTA needs both a label and a URL.' };
   }
-  if (value.ctaUrl && !/^https:\/\/\S+$/.test(value.ctaUrl)) {
-    return { value, error: 'Social gallery CTA URL must start with https://.' };
+  if (value.ctaUrl && !isSafeCtaLink(value.ctaUrl)) {
+    return {
+      value,
+      error: 'Social gallery CTA link must be an https:// URL, a /relative path, or a #anchor.',
+    };
   }
   return { value, error: null };
 }
@@ -441,9 +445,12 @@ export function AdminSiteSettingsSection({
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Gallery CTA URL (https://)</span>
+              <span className="font-label text-label-sm text-on-surface-variant">
+                Gallery CTA Link (https://, /path, or #anchor)
+              </span>
               <input
-                type="url"
+                type="text"
+                inputMode="url"
                 value={galleryHeader.ctaUrl}
                 onChange={(e) => updateGalleryHeader('ctaUrl', e.target.value)}
                 className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm text-on-surface"
