@@ -61,6 +61,7 @@ def _map_site_settings(row: SiteSettings) -> SiteSettingsSchema:
         footer_summary=row.footer_summary,
         whatsapp_url=row.whatsapp_url,
         social_links=links,
+        trust_badges=[badge for badge in (row.trust_badges or []) if isinstance(badge, str)],
     )
 
 
