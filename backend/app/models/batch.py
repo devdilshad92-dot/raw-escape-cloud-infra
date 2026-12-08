@@ -31,6 +31,11 @@ class Batch(TimestampMixin, Base):
             "original_price_inr IS NULL OR original_price_inr > price_inr",
             name="original_price_above_price",
         ),
+        CheckConstraint(
+            "advance_amount_inr IS NULL"
+            " OR (advance_amount_inr > 0 AND advance_amount_inr < price_inr)",
+            name="advance_below_price",
+        ),
         CheckConstraint("total_seats > 0", name="positive_total_seats"),
         CheckConstraint("booked_seats >= 0", name="non_negative_booked_seats"),
         CheckConstraint("reserved_seats >= 0", name="non_negative_reserved_seats"),
@@ -53,6 +58,9 @@ class Batch(TimestampMixin, Base):
     price_inr: Mapped[int] = mapped_column(Integer, nullable=False)
     # Optional genuine pre-discount reference price, shown struck through publicly.
     original_price_inr: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Optional per-seat advance deposit; when set, checkout may collect this instead of the
+    # full price and the rest becomes the booking's balance due.
+    advance_amount_inr: Mapped[int | None] = mapped_column(Integer, nullable=True)
     total_seats: Mapped[int] = mapped_column(Integer, nullable=False)
     booked_seats: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     reserved_seats: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

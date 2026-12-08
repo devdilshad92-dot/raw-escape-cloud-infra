@@ -4,7 +4,13 @@ from app.models.admin import AdminRole, AdminRoleSlug, AdminUser
 from app.models.audit import AuditLog
 from app.models.base import Base, TimestampMixin
 from app.models.batch import Batch
-from app.models.booking import Booking, BookingStatus, BookingStatusHistory, Traveler
+from app.models.booking import (
+    Booking,
+    BookingStatus,
+    BookingStatusHistory,
+    PaymentOption,
+    Traveler,
+)
 from app.models.category import Category
 from app.models.payment import Payment, Refund, WebhookEvent
 from app.models.promo_code import PromoCode, PromoDiscountType, promo_code_trips
@@ -23,6 +29,7 @@ __all__ = [
     "Booking",
     "BookingStatus",
     "BookingStatusHistory",
+    "PaymentOption",
     "Category",
     "Payment",
     "PromoCode",

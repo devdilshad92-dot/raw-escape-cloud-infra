@@ -23,6 +23,13 @@ if TYPE_CHECKING:
     from app.models.payment import Payment, Refund
 
 
+class PaymentOption(StrEnum):
+    """How much of the booking total is collected online at checkout."""
+
+    FULL = "FULL"
+    ADVANCE = "ADVANCE"
+
+
 class BookingStatus(StrEnum):
     """Explicit internal booking lifecycle states (AGENTS.md Section 6)."""
 
@@ -48,6 +55,12 @@ def _default_subtotal(context) -> int:  # type: ignore[no-untyped-def]
     )
 
 
+def _default_upfront(context) -> int:  # type: ignore[no-untyped-def]
+    """Full-payment bookings collect the whole total online."""
+    params = context.get_current_parameters()
+    return params["total_amount_inr"] - (params.get("balance_due_inr") or 0)
+
+
 class Booking(TimestampMixin, Base):
     """Customer seat reservation and booking record tied to a specific departure batch."""
 
@@ -62,6 +75,12 @@ class Booking(TimestampMixin, Base):
         CheckConstraint(
             "total_amount_inr = subtotal_inr - group_discount_inr - promo_discount_inr",
             name="total_matches_breakdown",
+        ),
+        CheckConstraint("payment_option IN ('FULL', 'ADVANCE')", name="valid_payment_option"),
+        CheckConstraint(
+            "upfront_amount_inr >= 0 AND balance_due_inr >= 0"
+            " AND upfront_amount_inr + balance_due_inr <= total_amount_inr",
+            name="payment_split_within_total",
         ),
     )
 
@@ -96,6 +115,16 @@ class Booking(TimestampMixin, Base):
     promo_discount_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_amount_inr: Mapped[int] = mapped_column(Integer, nullable=False)
     currency: Mapped[str] = mapped_column(String(8), nullable=False, default="INR")
+    # Payment split, fixed at reservation: `upfront_amount_inr` is charged online; the rest is
+    # `balance_due_inr` until an admin records its collection (which sets it to zero).
+    payment_option: Mapped[str] = mapped_column(
+        String(10), nullable=False, default=PaymentOption.FULL.value
+    )
+    upfront_amount_inr: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=_default_upfront
+    )
+    balance_due_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    balance_paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     lead_name: Mapped[str] = mapped_column(String(150), nullable=False)
     lead_email: Mapped[str] = mapped_column(String(255), nullable=False)
