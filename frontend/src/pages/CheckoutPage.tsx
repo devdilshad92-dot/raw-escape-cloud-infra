@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { CheckoutSummaryCard } from '../components/checkout/CheckoutSummaryCard';
+import { PaymentOptionSelector } from '../components/checkout/PaymentOptionSelector';
 import { PromoCodeField } from '../components/checkout/PromoCodeField';
 import { ReservationHoldTimer } from '../components/checkout/ReservationHoldTimer';
 import { ArrowBackIcon } from '../components/common/Icons';
@@ -22,7 +23,7 @@ import {
   fetchPublicTripDetail,
 } from '../services/landingApi';
 import { openRazorpayCheckout } from '../services/razorpayCheckout';
-import type { BookingReservation, TravelerInput } from '../types/booking';
+import type { BookingReservation, PaymentOption, TravelerInput } from '../types/booking';
 import type {
   BatchAvailability,
   PublicServiceStatus,
@@ -94,6 +95,7 @@ export function CheckoutPage() {
   const [whatsappOptIn, setWhatsappOptIn] = useState<boolean>(false);
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => generateIdempotencyKey());
   const [appliedPromo, setAppliedPromo] = useState<string | null>(null);
+  const [paymentOption, setPaymentOption] = useState<PaymentOption>('FULL');
   const [formError, setFormError] = useState<string | null>(null);
   /** Input id of the field that failed validation, for aria-invalid and focus. */
   const [invalidFieldId, setInvalidFieldId] = useState<string | null>(null);
@@ -172,6 +174,20 @@ export function CheckoutPage() {
     enabled: Boolean(batch) && !reservation,
   });
   const promoError = appliedPromo && quote?.promoError ? quote.promoError : null;
+
+  // The deposit choice appears when the batch offers one, unless the live quote says the
+  // deposit would not be below the discounted total.
+  const advanceTotalInr = batch?.advanceAmountInr
+    ? (quote ? quote.advanceTotalInr ?? null : batch.advanceAmountInr * seatCount)
+    : null;
+  const quoteTotalInr = quote ? quote.totalInr : batch ? batch.priceInr * seatCount : 0;
+  const effectivePaymentOption: PaymentOption =
+    advanceTotalInr !== null ? paymentOption : 'FULL';
+
+  const handlePaymentOptionChange = (option: PaymentOption) => {
+    setPaymentOption(option);
+    setIdempotencyKey(generateIdempotencyKey());
+  };
 
   const handleApplyPromo = (code: string) => {
     setAppliedPromo(code);
@@ -296,6 +312,7 @@ export function CheckoutPage() {
           idempotencyKey,
           // Skip a code the live quote already rejected; the server re-checks any code sent.
           promoCode: appliedPromo && !promoError ? appliedPromo : null,
+          paymentOption: effectivePaymentOption,
         },
         idempotencyKey,
       );
@@ -728,6 +745,16 @@ export function CheckoutPage() {
                           onRemove={handleRemovePromo}
                         />
 
+                        {advanceTotalInr !== null && (
+                          <PaymentOptionSelector
+                            value={effectivePaymentOption}
+                            totalInr={quoteTotalInr}
+                            advanceTotalInr={advanceTotalInr}
+                            disabled={isReserving}
+                            onChange={handlePaymentOptionChange}
+                          />
+                        )}
+
                         {trip.pickupPoints.length > 0 && (
                           <label className="flex flex-col gap-gutter-xs">
                             <span className="font-label text-label-sm text-on-surface-variant">
@@ -959,7 +986,7 @@ export function CheckoutPage() {
                               ? 'Preparing Razorpay Order...'
                               : paymentPhase === 'verifying'
                                 ? 'Verifying Payment...'
-                                : `Pay ${reservation.totalFormatted} with Razorpay`}
+                                : `Pay ${reservation.upfrontFormatted ?? reservation.totalFormatted} with Razorpay`}
                           </button>
 
                           <button
@@ -987,6 +1014,7 @@ export function CheckoutPage() {
                     seatCount={seatCount}
                     reservation={reservation}
                     quote={quote}
+                    advanceTotalInr={effectivePaymentOption === 'ADVANCE' ? advanceTotalInr : null}
                   />
                 </div>
               </div>

@@ -8,6 +8,8 @@ interface CheckoutSummaryCardProps {
   reservation: BookingReservation | null;
   /** Live server quote for the current selection, when available. */
   quote?: PriceQuote | null;
+  /** Deposit chosen at checkout (before reserving); null for full payment. */
+  advanceTotalInr?: number | null;
 }
 
 interface Breakdown {
@@ -57,6 +59,7 @@ export function CheckoutSummaryCard({
   seatCount,
   reservation,
   quote = null,
+  advanceTotalInr = null,
 }: CheckoutSummaryCardProps) {
   const activeSeatCount = reservation ? reservation.seatCount : seatCount;
   // Reservation figures are authoritative; before that, the live quote; else a plain estimate.
@@ -80,6 +83,13 @@ export function CheckoutSummaryCard({
           totalInr: batch.priceInr * activeSeatCount,
         };
   const totalFormatted = reservation ? reservation.totalFormatted : formatInr(breakdown.totalInr);
+  // Deposit split: the reservation's own figures once reserved, else the chosen option.
+  const dueNowInr = reservation
+    ? reservation.paymentOption === 'ADVANCE'
+      ? (reservation.upfrontAmountInr ?? null)
+      : null
+    : advanceTotalInr;
+  const balanceLaterInr = dueNowInr !== null ? Math.max(0, breakdown.totalInr - dueNowInr) : 0;
   const groupMinSeats = trip.groupDiscountMinSeats ?? null;
   const groupPercent = trip.groupDiscountPercent ?? null;
   const showGroupHint =
@@ -200,6 +210,29 @@ export function CheckoutSummaryCard({
             {totalFormatted}
           </span>
         </div>
+
+        {dueNowInr !== null && (
+          <>
+            <div
+              data-testid="checkout-due-now"
+              className="flex items-center justify-between gap-gutter-sm"
+            >
+              <span className="font-label text-label-lg text-on-surface">Advance Due Now</span>
+              <span className="font-mono text-title-md text-primary tabular-nums">
+                {formatInr(dueNowInr)}
+              </span>
+            </div>
+            <div
+              data-testid="checkout-balance-later"
+              className="flex items-center justify-between gap-gutter-sm"
+            >
+              <span className="text-on-surface-variant">Balance Before Departure</span>
+              <span className="font-mono text-on-surface tabular-nums">
+                {formatInr(balanceLaterInr)}
+              </span>
+            </div>
+          </>
+        )}
       </div>
 
       <p className="font-body text-body-sm text-on-surface-variant">
