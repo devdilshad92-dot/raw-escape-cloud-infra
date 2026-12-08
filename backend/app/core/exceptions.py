@@ -3,6 +3,7 @@ import logging
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger(__name__)
 
@@ -77,6 +78,17 @@ class RateLimitExceededError(AppError):
         )
 
 
+_HTTP_ERROR_CODES: dict[int, tuple[str, str]] = {
+    status.HTTP_401_UNAUTHORIZED: ("unauthorized", "Authentication required."),
+    status.HTTP_403_FORBIDDEN: ("forbidden", "Insufficient permissions for this action."),
+    status.HTTP_404_NOT_FOUND: ("not_found", "Resource not found."),
+    status.HTTP_405_METHOD_NOT_ALLOWED: (
+        "method_not_allowed",
+        "This HTTP method is not allowed for the requested resource.",
+    ),
+}
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """Register centralized exception handlers avoiding internal stack/config leakage."""
 
@@ -86,6 +98,19 @@ def register_exception_handlers(app: FastAPI) -> None:
             status_code=exc.status_code,
             content={"error": {"code": exc.code, "message": exc.message}},
             headers=exc.headers,
+        )
+
+    @app.exception_handler(StarletteHTTPException)
+    async def handle_http_exception(_request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        # Covers framework-raised errors such as unknown routes (404) and wrong methods (405).
+        # Framework `detail` strings are replaced by fixed messages to avoid leaking internals.
+        code, message = _HTTP_ERROR_CODES.get(
+            exc.status_code, ("http_error", "The request could not be processed.")
+        )
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"error": {"code": code, "message": message}},
+            headers=getattr(exc, "headers", None),
         )
 
     @app.exception_handler(RequestValidationError)

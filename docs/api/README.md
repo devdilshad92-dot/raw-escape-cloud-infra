@@ -148,6 +148,7 @@ generic message.
 | 401 | `unauthorized` | Missing, expired, or invalid token; also an invalid Razorpay payment or webhook signature (includes `WWW-Authenticate: Bearer`) |
 | 403 | `forbidden` | Authenticated, but the role does not permit the action |
 | 404 | `not_found` | Resource does not exist, or the caller may not see it |
+| 405 | `method_not_allowed` | The route exists but does not accept this HTTP method |
 | 409 | `conflict` | Seat capacity exhausted, invalid status transition, or duplicate key |
 | 413 | `file_too_large` | Upload exceeds the size allowed for its category |
 | 422 | `validation_error` | Request body, path, or query failed validation |
@@ -157,10 +158,9 @@ generic message.
 | 503 | `payment_gateway_unconfigured` | Razorpay credentials are not configured |
 | 503 | `storage_unconfigured` | S3 storage is not configured |
 
-Known gap: requests to a route that does not exist still return FastAPI's default
-`{"detail": "Not Found"}` body, because only `AppError`, validation, and unhandled
-exceptions are wrapped. Clients should treat any non-2xx response without an `error`
-object as a generic failure.
+Framework errors such as unknown routes (`404 not_found`) and unsupported methods
+(`405 method_not_allowed`, with an `Allow` header) use the same envelope. Any other
+framework HTTP error is returned as `http_error` with its original status code.
 
 ## Versioning
 
