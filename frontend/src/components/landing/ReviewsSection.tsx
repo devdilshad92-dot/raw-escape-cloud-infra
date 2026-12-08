@@ -1,8 +1,12 @@
+import { useState } from 'react';
 import type { Review } from '../../types/landing';
 import { CheckCircleIcon } from '../common/Icons';
+import { ShareStoryModal } from './ShareStoryModal';
 
 interface ReviewsSectionProps {
   reviews: Review[] | null | undefined;
+  /** Show the "Share Your Trek Story" form; the section then renders even with no reviews. */
+  allowSubmissions?: boolean;
 }
 
 function StarRating({ rating }: { rating: number }) {
@@ -25,13 +29,16 @@ function StarRating({ rating }: { rating: number }) {
 }
 
 /**
- * CMS-managed traveller reviews. Hidden entirely until administrators publish at least one.
+ * CMS-managed traveller reviews. Without `allowSubmissions` it is hidden until administrators
+ * publish at least one review.
  */
-export function ReviewsSection({ reviews }: ReviewsSectionProps) {
+export function ReviewsSection({ reviews, allowSubmissions = false }: ReviewsSectionProps) {
+  const [isShareOpen, setIsShareOpen] = useState(false);
   const items = reviews ?? [];
-  if (items.length === 0) return null;
+  if (items.length === 0 && !allowSubmissions) return null;
 
-  const average = items.reduce((sum, review) => sum + review.rating, 0) / items.length;
+  const average =
+    items.length > 0 ? items.reduce((sum, review) => sum + review.rating, 0) / items.length : 0;
 
   return (
     <section aria-labelledby="reviews-heading" className="flex flex-col gap-gutter-lg">
@@ -39,12 +46,32 @@ export function ReviewsSection({ reviews }: ReviewsSectionProps) {
         <h2 id="reviews-heading" className="font-headline text-headline-md text-on-surface">
           Traveller Stories
         </h2>
-        <p className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-          {average.toFixed(1)} / 5 average from {items.length}{' '}
-          {items.length === 1 ? 'review' : 'reviews'}
-        </p>
+        <div className="flex flex-wrap items-center gap-gutter-md">
+          {items.length > 0 && (
+            <p className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+              {average.toFixed(1)} / 5 average from {items.length}{' '}
+              {items.length === 1 ? 'review' : 'reviews'}
+            </p>
+          )}
+          {allowSubmissions && (
+            <button
+              type="button"
+              onClick={() => setIsShareOpen(true)}
+              className="min-h-[44px] px-gutter-lg rounded-md border border-primary text-primary font-label text-label-md hover:bg-primary hover:text-on-primary transition-colors"
+            >
+              Share Your Trek Story
+            </button>
+          )}
+        </div>
       </div>
 
+      {items.length === 0 && (
+        <p className="font-body text-body-md text-on-surface-variant">
+          Trekked with us? Be the first to share your story.
+        </p>
+      )}
+
+      {items.length > 0 && (
       <ul className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
         {items.map((review) => (
           <li
@@ -74,6 +101,10 @@ export function ReviewsSection({ reviews }: ReviewsSectionProps) {
           </li>
         ))}
       </ul>
+      )}
+      {allowSubmissions && (
+        <ShareStoryModal isOpen={isShareOpen} onClose={() => setIsShareOpen(false)} />
+      )}
     </section>
   );
 }

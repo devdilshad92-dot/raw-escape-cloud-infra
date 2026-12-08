@@ -104,7 +104,7 @@ export function LandingPage({
           />
         );
       case 'reviews':
-        return <ReviewsSection key={key} reviews={data?.reviews} />;
+        return <ReviewsSection key={key} reviews={data?.reviews} allowSubmissions />;
       case 'beginner_guide':
         return <BeginnerGuideSection key={key} guide={data?.beginnerGuide} />;
       case 'faqs':
