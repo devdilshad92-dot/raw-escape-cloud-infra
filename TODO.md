@@ -57,11 +57,11 @@
 
 - [x] Implement atomic seat reservation using database transactions and `SELECT ... FOR UPDATE`
 - [x] Implement reservation expiration and automatic seat release
-- [ ] Implement Razorpay payment order creation
-- [ ] Implement webhook signature verification
-- [ ] Implement idempotent webhook processing
-- [ ] Implement booking confirmation after verified payment
-- [ ] Implement payment failure and refund handling
+- [x] Implement Razorpay payment order creation
+- [x] Implement webhook signature verification
+- [x] Implement idempotent webhook processing
+- [x] Implement booking confirmation after verified payment
+- [x] Implement payment failure and refund handling
 - [x] Implement booking status history
 
 ### System
@@ -69,7 +69,7 @@
 - [ ] Implement restricted DevOps telemetry endpoint
 - [ ] Implement notification service interfaces
 - [x] Add backend unit and integration tests
-- [ ] Add booking concurrency and payment webhook tests
+- [x] Add booking concurrency and payment webhook tests
 
 ---
 

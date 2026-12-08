@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     booking_rate_limit_max_attempts: int = Field(default=10, ge=1)
     booking_rate_limit_window_seconds: int = Field(default=60, ge=1)
 
+    razorpay_key_id: str = Field(default="", description="Razorpay public Key ID.")
+    razorpay_key_secret: str = Field(default="", description="Razorpay API Key Secret.")
+    razorpay_webhook_secret: str = Field(default="", description="Razorpay Webhook Secret.")
+
     @model_validator(mode="after")
     def validate_non_local_secrets(self) -> "Settings":
         """Prevent staging or production startup with weak or placeholder JWT secrets."""
