@@ -6,6 +6,7 @@ import { AdminCatalogSection } from '../components/admin/AdminCatalogSection';
 import { AdminOverviewSection } from '../components/admin/AdminOverviewSection';
 import { AdminSidebar } from '../components/admin/AdminSidebar';
 import { AdminSiteSettingsSection } from '../components/admin/AdminSiteSettingsSection';
+import { AdminSocialGallerySection } from '../components/admin/AdminSocialGallerySection';
 import { AdminTelemetryDrawer } from '../components/admin/AdminTelemetryDrawer';
 import { S3UploadField } from '../components/admin/S3UploadField';
 import { useAdminAuth } from '../context/adminAuthStore';
@@ -262,6 +263,10 @@ export function AdminDashboardPage() {
                   getToken={getValidAccessToken}
                   onSaved={(updated) => setSettings(updated)}
                 />
+              )}
+
+              {activeTab === 'gallery' && capabilities.canManageSocialGallery && (
+                <AdminSocialGallerySection getToken={getValidAccessToken} />
               )}
 
               {activeTab === 'catalog' &&
