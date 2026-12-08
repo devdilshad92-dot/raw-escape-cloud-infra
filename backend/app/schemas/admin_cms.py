@@ -6,14 +6,17 @@ from pydantic import Field, field_validator, model_validator
 
 from app.core.url_safety import validate_link
 from app.schemas.public import (
+    MAX_CANCELLATION_POLICY_LENGTH,
     BeginnerGuideSchema,
     CamelModel,
     GalleryImageSchema,
+    HowToReachSchema,
     ItineraryDaySchema,
     LandingSectionConfigSchema,
     PackingCategorySchema,
     PickupPointSchema,
     SocialLinkSchema,
+    clean_cancellation_policy,
 )
 
 _HTTPS_URL_PATTERN = r"^https://\S+$"
@@ -303,9 +306,15 @@ class AdminTripCreateRequest(CamelModel):
     exclusions: list[str] = Field(default_factory=list)
     pickup_points: list[PickupPointSchema] = Field(default_factory=list)
     packing_list: list[PackingCategorySchema] = Field(default_factory=list, max_length=12)
+    how_to_reach: HowToReachSchema | None = None
+    cancellation_policy: str | None = Field(default=None, max_length=MAX_CANCELLATION_POLICY_LENGTH)
     category_ids: list[uuid.UUID] = Field(default_factory=list)
     is_featured: bool = False
     is_published: bool = True
+
+    _clean_policy = field_validator("cancellation_policy", mode="before")(
+        clean_cancellation_policy
+    )
 
     @model_validator(mode="after")
     def validate_original_price(self) -> "AdminTripCreateRequest":
@@ -337,9 +346,16 @@ class AdminTripUpdateRequest(CamelModel):
     exclusions: list[str] | None = None
     pickup_points: list[PickupPointSchema] | None = None
     packing_list: list[PackingCategorySchema] | None = Field(default=None, max_length=12)
+    # Send null (or all-blank notes) to clear.
+    how_to_reach: HowToReachSchema | None = None
+    cancellation_policy: str | None = Field(default=None, max_length=MAX_CANCELLATION_POLICY_LENGTH)
     category_ids: list[uuid.UUID] | None = None
     is_featured: bool | None = None
     is_published: bool | None = None
+
+    _clean_policy = field_validator("cancellation_policy", mode="before")(
+        clean_cancellation_policy
+    )
 
 
 class AdminTripResponse(CamelModel):
@@ -350,6 +366,8 @@ class AdminTripResponse(CamelModel):
     duration_label: str
     difficulty: str
     max_altitude_m: int | None = None
+    how_to_reach: HowToReachSchema | None = None
+    cancellation_policy: str | None = None
     short_description: str | None = None
     description: str | None = None
     base_price_inr: int
