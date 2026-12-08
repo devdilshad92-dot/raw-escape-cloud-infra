@@ -124,6 +124,20 @@
   </section>
   {% endif %}
 
+  {% if show.packing_list and trip.packing_list %}
+  <section class="block packing">
+    <h2 class="section-title">What to Pack</h2>
+    <div class="columns">
+      {% for group in trip.packing_list %}
+      <div>
+        <h3 class="packing-category">{{ group.category }}</h3>
+        <ul class="ticks">{% for item in group["items"] %}<li>{{ item }}</li>{% endfor %}</ul>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
   {% if show.batches and batches %}
   <section class="block batches">
     <h2 class="section-title">{% if batches_are_custom %}Proposed Departures{% else %}Upcoming Departures{% endif %}</h2>

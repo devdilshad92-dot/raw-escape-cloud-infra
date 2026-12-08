@@ -52,6 +52,7 @@ class AdminBrochureRequest(CamelModel):
     show_itinerary: bool = True
     show_inclusions: bool = True
     show_pickup_points: bool = True
+    show_packing_list: bool = True
     show_batches: bool = True
     show_reviews: bool = True
     show_trust_badges: bool = True

@@ -177,6 +177,9 @@ s { opacity: 0.65; }
 
 .columns { display: flex; gap: 8mm; }
 .columns > div { flex: 1; }
+.packing .columns { flex-wrap: wrap; row-gap: 4mm; }
+.packing .columns > div { flex: 1 1 45%; }
+.packing-category { font-size: 12pt; margin-bottom: 1mm; }
 .ticks, .crosses { list-style: none; margin: 0; padding: 0; }
 .ticks li, .crosses li { position: relative; padding: 1mm 0 1mm 6mm; }
 .ticks li::before, .crosses li::before {
