@@ -203,6 +203,7 @@ export interface AdminBatch {
   endDate: string;
   priceInr: number;
   originalPriceInr: number | null;
+  advanceAmountInr?: number | null;
   totalSeats: number;
   bookedSeats: number;
   reservedSeats: number;
@@ -220,6 +221,8 @@ export interface AdminBatchCreateInput {
   endDate: string;
   priceInr: number;
   originalPriceInr?: number | null;
+  /** Per-seat deposit; must be below priceInr. */
+  advanceAmountInr?: number | null;
   totalSeats: number;
   status?: BatchStatus;
   isPublished?: boolean;
@@ -231,6 +234,8 @@ export interface AdminBatchUpdateInput {
   priceInr?: number;
   /** Send null to clear the reference price. */
   originalPriceInr?: number | null;
+  /** Send null to stop offering a deposit. */
+  advanceAmountInr?: number | null;
   totalSeats?: number;
   status?: BatchStatus;
   isPublished?: boolean;
@@ -247,6 +252,10 @@ export interface AdminBookingSummary {
   promoCode?: string | null;
   promoDiscountInr?: number;
   totalAmountInr: number;
+  paymentOption?: 'FULL' | 'ADVANCE';
+  upfrontAmountInr?: number;
+  balanceDueInr?: number;
+  balancePaidAt?: string | null;
   leadName: string;
   leadEmail: string;
   leadPhone: string;
@@ -259,6 +268,16 @@ export interface AdminBookingSummary {
 export interface AdminBookingStatusUpdateInput {
   status: 'CONFIRMED' | 'CANCELLED';
   reason: string;
+}
+
+export type BalancePaymentMethod = 'CASH' | 'UPI' | 'BANK_TRANSFER';
+
+export interface BalancePaymentInput {
+  method: BalancePaymentMethod;
+  /** Must equal the booking's whole balance due. */
+  amountInr: number;
+  reference?: string | null;
+  note?: string | null;
 }
 
 export interface RefundCreateInput {

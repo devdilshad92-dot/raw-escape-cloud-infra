@@ -25,7 +25,11 @@ export interface BookingCreateInput {
   idempotencyKey?: string | null;
   /** Re-validated on the server; an inapplicable code fails with `invalid_promo_code`. */
   promoCode?: string | null;
+  /** `ADVANCE` pays the batch's per-seat deposit now and the balance later. */
+  paymentOption?: PaymentOption;
 }
+
+export type PaymentOption = 'FULL' | 'ADVANCE';
 
 export interface TravelerRecord {
   id: string;
@@ -71,6 +75,12 @@ export interface BookingReservation {
   promoDiscountInr?: number;
   totalAmountInr: number;
   totalFormatted: string;
+  /** Payment split: the upfront amount is charged online; the balance is collected later. */
+  paymentOption?: PaymentOption;
+  upfrontAmountInr?: number;
+  upfrontFormatted?: string;
+  balanceDueInr?: number;
+  balancePaidAt?: string | null;
   currency: string;
   leadName: string;
   leadEmail: string;
@@ -130,4 +140,9 @@ export interface PriceQuote {
   promoError: string | null;
   totalInr: number;
   totalFormatted: string;
+  /** Per-seat deposit offered by the batch, if any. */
+  advanceAmountInr?: number | null;
+  /** Deposit for this booking; null when no deposit is offered or it would not be below the total. */
+  advanceTotalInr?: number | null;
+  balanceAfterAdvanceInr?: number | null;
 }

@@ -2,6 +2,7 @@ import { AdminAuthError } from './adminAuthApi';
 import { apiFetch, toApiError } from './apiError';
 import type {
   AdminBatch,
+  BalancePaymentInput,
   AdminBatchCreateInput,
   AdminBatchUpdateInput,
   AdminBookingStatusUpdateInput,
@@ -348,6 +349,20 @@ export function initiateAdminRefund(
     token,
     { method: 'POST', body: JSON.stringify(payload) },
     'Unable to initiate refund',
+  );
+}
+
+/** Record an advance booking's balance collected outside Razorpay (cash, UPI, bank transfer). */
+export function recordAdminBalancePayment(
+  token: string,
+  bookingId: string,
+  payload: BalancePaymentInput,
+): Promise<AdminBookingSummary> {
+  return adminFetch<AdminBookingSummary>(
+    `/api/admin/bookings/${encodeURIComponent(bookingId)}/balance-payment`,
+    token,
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Unable to record the balance payment',
   );
 }
 

@@ -140,6 +140,8 @@ export interface BatchAvailability {
   priceFormatted: string;
   originalPriceInr?: number | null;
   originalPriceFormatted?: string | null;
+  /** Optional per-seat advance deposit payable at checkout instead of the full price. */
+  advanceAmountInr?: number | null;
   totalSeats: number;
   bookedSeats: number;
   reservedSeats: number;
