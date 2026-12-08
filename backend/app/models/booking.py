@@ -37,6 +37,8 @@ class BookingStatus(StrEnum):
     RESERVED = "RESERVED"
     PAYMENT_PENDING = "PAYMENT_PENDING"
     CONFIRMED = "CONFIRMED"
+    # The trek took place; completion certificates are issued.
+    COMPLETED = "COMPLETED"
     PAYMENT_FAILED = "PAYMENT_FAILED"
     EXPIRED = "EXPIRED"
     CANCELLED = "CANCELLED"

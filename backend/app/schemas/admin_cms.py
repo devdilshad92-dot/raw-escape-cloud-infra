@@ -278,6 +278,8 @@ class AdminTripCreateRequest(CamelModel):
     location_summary: str = Field(min_length=2, max_length=200)
     duration_label: str = Field(min_length=1, max_length=60)
     difficulty: str = Field(default="Moderate", min_length=2, max_length=40)
+    # Highest point of the trek in metres; printed on completion certificates.
+    max_altitude_m: int | None = Field(default=None, ge=1, le=9000)
     short_description: str | None = Field(default=None, max_length=1000)
     description: str | None = None
     base_price_inr: int = Field(ge=0)
@@ -310,6 +312,8 @@ class AdminTripUpdateRequest(CamelModel):
     location_summary: str | None = Field(default=None, min_length=2, max_length=200)
     duration_label: str | None = Field(default=None, min_length=1, max_length=60)
     difficulty: str | None = Field(default=None, min_length=2, max_length=40)
+    # Send null to clear.
+    max_altitude_m: int | None = Field(default=None, ge=1, le=9000)
     short_description: str | None = Field(default=None, max_length=1000)
     description: str | None = None
     base_price_inr: int | None = Field(default=None, ge=0)
@@ -338,6 +342,7 @@ class AdminTripResponse(CamelModel):
     location_summary: str
     duration_label: str
     difficulty: str
+    max_altitude_m: int | None = None
     short_description: str | None = None
     description: str | None = None
     base_price_inr: int
@@ -434,7 +439,8 @@ class AdminBookingSummaryResponse(CamelModel):
 
 
 class AdminBookingStatusUpdateRequest(CamelModel):
-    status: Literal["CONFIRMED", "CANCELLED"]
+    # COMPLETED is allowed once the batch has ended and issues completion certificates.
+    status: Literal["CONFIRMED", "CANCELLED", "COMPLETED"]
     reason: str = Field(min_length=3, max_length=255)
 
 

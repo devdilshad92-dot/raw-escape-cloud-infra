@@ -1,0 +1,121 @@
+/* Trek completion certificate: one landscape A4 page per traveller. Uses the bundled
+   brochure fonts and the Raw Escape palette. */
+
+:root {
+  --forest: #1B3B2B;
+  --forest-2: #234B36;
+  --paper: #F8F7F4;
+  --ink: #1B1F1C;
+  --muted: #5B635E;
+  --gold: #B8935A;
+  --display: "Cormorant Garamond", "Mulish", serif;
+  --body: "Instrument Sans", "Mulish", sans-serif;
+}
+
+@page { size: A4 landscape; margin: 0; }
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--body);
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.certificate {
+  width: 297mm;
+  height: 210mm;
+  padding: 12mm;
+  page-break-after: always;
+  background: var(--paper);
+}
+.certificate:last-child { page-break-after: auto; }
+
+.frame {
+  height: 100%;
+  border: 1.2mm solid var(--forest);
+  outline: 0.4mm solid var(--gold);
+  outline-offset: -3.5mm;
+  padding: 14mm 20mm 10mm;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.brand {
+  font-family: var(--body);
+  font-size: 10pt;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  color: var(--forest-2);
+}
+
+.title {
+  font-family: var(--display);
+  font-size: 38pt;
+  font-weight: 600;
+  color: var(--forest);
+  margin: 6mm 0 2mm;
+}
+
+.subtitle { font-size: 11pt; color: var(--muted); margin: 0; }
+
+.name {
+  font-family: var(--display);
+  font-size: 34pt;
+  font-style: italic;
+  color: var(--ink);
+  margin: 7mm 0 2mm;
+  padding: 0 12mm 2mm;
+  border-bottom: 0.3mm solid var(--gold);
+}
+
+.statement { font-size: 12pt; line-height: 1.6; max-width: 200mm; margin: 4mm 0 0; }
+.statement strong { color: var(--forest); }
+
+.facts {
+  display: flex;
+  justify-content: center;
+  gap: 14mm;
+  margin-top: 7mm;
+  font-size: 10pt;
+}
+.fact-label {
+  display: block;
+  font-size: 7.5pt;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.facts > div { flex: 0 0 auto; }
+.fact-value { display: block; font-weight: 600; font-size: 11pt; white-space: nowrap; }
+
+.footer {
+  /* Pinned to the frame's bottom edge (WeasyPrint ignores auto margins in column flex). */
+  position: absolute;
+  left: 20mm;
+  right: 20mm;
+  bottom: 12mm;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  font-size: 8.5pt;
+  color: var(--muted);
+  text-align: left;
+}
+.verify-code {
+  font-family: "Mulish", monospace;
+  font-size: 11pt;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--forest);
+}
+.qr img { width: 26mm; height: 26mm; display: block; }
+
+@media screen {
+  body { background: #d9d6cf; padding: 8mm 0; }
+  .certificate { margin: 0 auto 8mm; box-shadow: 0 2mm 6mm rgba(0, 0, 0, 0.2); }
+}

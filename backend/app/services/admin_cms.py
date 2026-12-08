@@ -1,5 +1,5 @@
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import case, or_, select, update
@@ -47,6 +47,7 @@ from app.schemas.admin_cms import (
     check_advance_below_price,
 )
 from app.services.booking import _as_utc, transition_booking_status
+from app.services.certificates import issue_certificates
 
 
 def _record_audit(
@@ -117,6 +118,7 @@ def _to_trip_response(trip: Trip) -> AdminTripResponse:
         location_summary=trip.location_summary,
         duration_label=trip.duration_label,
         difficulty=trip.difficulty,
+        max_altitude_m=trip.max_altitude_m,
         short_description=trip.short_description,
         description=trip.description,
         base_price_inr=trip.base_price_inr,
@@ -718,6 +720,11 @@ async def update_admin_booking_status(
     target = BookingStatus(payload.status)
     previous = booking.status
 
+    if target == BookingStatus.COMPLETED:
+        batch = await db.get(Batch, booking.batch_id)
+        if batch is None or batch.end_date > date.today():
+            raise ConflictError("A booking can be marked completed only after its batch has ended.")
+
     if target == BookingStatus.CANCELLED and previous in {
         BookingStatus.RESERVED.value,
         BookingStatus.PAYMENT_PENDING.value,
@@ -761,6 +768,8 @@ async def update_admin_booking_status(
         actor_type="admin",
         actor_id=str(admin.id),
     )
+    if target == BookingStatus.COMPLETED:
+        await issue_certificates(db, booking)
     _record_audit(
         db,
         admin=admin,

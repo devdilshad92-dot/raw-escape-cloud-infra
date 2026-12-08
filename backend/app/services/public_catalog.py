@@ -403,6 +403,7 @@ async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSche
         difficulty=trip.difficulty,
         short_description=trip.short_description,
         description=trip.description,
+        max_altitude_m=trip.max_altitude_m,
         group_discount_min_seats=trip.group_discount_min_seats,
         group_discount_percent=trip.group_discount_percent,
         base_price_inr=trip.base_price_inr,

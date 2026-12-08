@@ -12,6 +12,7 @@ from app.models.booking import (
     Traveler,
 )
 from app.models.category import Category
+from app.models.certificate import TrekCertificate
 from app.models.payment import Payment, Refund, WebhookEvent
 from app.models.promo_code import PromoCode, PromoDiscountType, promo_code_trips
 from app.models.review import Review
@@ -42,6 +43,7 @@ __all__ = [
     "SocialGalleryItem",
     "TimestampMixin",
     "Traveler",
+    "TrekCertificate",
     "Trip",
     "WebhookEvent",
     "promo_code_trips",

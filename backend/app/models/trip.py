@@ -55,6 +55,10 @@ class Trip(TimestampMixin, Base):
             " AND group_discount_percent BETWEEN 1 AND 50)",
             name="group_discount_valid",
         ),
+        CheckConstraint(
+            "max_altitude_m IS NULL OR max_altitude_m BETWEEN 1 AND 9000",
+            name="max_altitude_range",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -71,6 +75,8 @@ class Trip(TimestampMixin, Base):
     # Optional automatic discount when one booking has at least `group_discount_min_seats`.
     group_discount_min_seats: Mapped[int | None] = mapped_column(Integer, nullable=True)
     group_discount_percent: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Highest point reached, in metres; shown on trip pages and completion certificates.
+    max_altitude_m: Mapped[int | None] = mapped_column(Integer, nullable=True)
     cover_image_url: Mapped[str] = mapped_column(String(500), nullable=False)
     cover_image_alt: Mapped[str] = mapped_column(String(300), nullable=False)
 

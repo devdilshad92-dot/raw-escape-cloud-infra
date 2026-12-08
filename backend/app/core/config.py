@@ -57,6 +57,10 @@ class Settings(BaseSettings):
         default=5, ge=1, description="Sold-out waitlist sign-ups allowed per client per window."
     )
     waitlist_rate_limit_window_seconds: int = Field(default=600, ge=1)
+    certificate_verify_rate_limit_max_attempts: int = Field(
+        default=30, ge=1, description="Public certificate verifications per client per window."
+    )
+    certificate_verify_rate_limit_window_seconds: int = Field(default=60, ge=1)
     waitlist_notify_grace_minutes: int = Field(
         default=120,
         ge=1,
