@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Any
 
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -63,6 +64,25 @@ def _map_site_settings(row: SiteSettings) -> SiteSettingsSchema:
     )
 
 
+def _reference_price(original: int | None, active: int) -> int | None:
+    """Expose a struck-through reference price only when it is a real discount."""
+    if original is None or original <= active:
+        return None
+    return original
+
+
+def _format_optional_inr(amount: int | None) -> str | None:
+    return format_inr(amount) if amount is not None else None
+
+
+def _reference_price_fields(original: int | None, active: int) -> dict[str, Any]:
+    reference = _reference_price(original, active)
+    return {
+        "original_price_inr": reference,
+        "original_price_formatted": _format_optional_inr(reference),
+    }
+
+
 def _map_batch_card(batch: Batch) -> TripBatchCardSchema:
     trip = batch.trip
     category_slugs = [cat.slug for cat in trip.categories if cat.is_active]
@@ -74,6 +94,9 @@ def _map_batch_card(batch: Batch) -> TripBatchCardSchema:
         location_summary=trip.location_summary,
         duration_label=trip.duration_label,
         price_formatted=format_inr(batch.price_inr),
+        original_price_formatted=_format_optional_inr(
+            _reference_price(batch.original_price_inr, batch.price_inr)
+        ),
         seats_left=batch.seats_left,
         seats_filled=batch.seats_filled,
         total_seats=batch.total_seats,
@@ -92,6 +115,7 @@ def _map_batch_availability(batch: Batch) -> BatchAvailabilitySchema:
         end_date=batch.end_date,
         price_inr=batch.price_inr,
         price_formatted=format_inr(batch.price_inr),
+        **_reference_price_fields(batch.original_price_inr, batch.price_inr),
         total_seats=batch.total_seats,
         booked_seats=batch.booked_seats,
         reserved_seats=batch.reserved_seats,
@@ -291,6 +315,7 @@ async def list_public_trips(
                 short_description=trip.short_description,
                 base_price_inr=trip.base_price_inr,
                 price_formatted=format_inr(trip.base_price_inr),
+                **_reference_price_fields(trip.original_price_inr, trip.base_price_inr),
                 cover_image_url=trip.cover_image_url,
                 cover_image_alt=trip.cover_image_alt,
                 is_featured=trip.is_featured,
@@ -338,6 +363,7 @@ async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSche
         description=trip.description,
         base_price_inr=trip.base_price_inr,
         price_formatted=format_inr(trip.base_price_inr),
+        **_reference_price_fields(trip.original_price_inr, trip.base_price_inr),
         cover_image_url=trip.cover_image_url,
         cover_image_alt=trip.cover_image_alt,
         is_featured=trip.is_featured,

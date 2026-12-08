@@ -91,6 +91,14 @@ def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
     )
 
 
+def _ensure_original_price_above(original: int | None, active: int | None, label: str) -> None:
+    """PATCH-time guard: the merged reference price must still exceed the active price."""
+    if original is not None and active is not None and original <= active:
+        raise ConflictError(
+            f"originalPriceInr must be greater than {label}. Clear or raise it first."
+        )
+
+
 def _to_trip_response(trip: Trip) -> AdminTripResponse:
     return AdminTripResponse(
         id=trip.id,
@@ -102,6 +110,7 @@ def _to_trip_response(trip: Trip) -> AdminTripResponse:
         short_description=trip.short_description,
         description=trip.description,
         base_price_inr=trip.base_price_inr,
+        original_price_inr=trip.original_price_inr,
         cover_image_url=trip.cover_image_url,
         cover_image_alt=trip.cover_image_alt,
         category_ids=[c.id for c in trip.categories],
@@ -120,6 +129,7 @@ def _to_batch_response(batch: Batch) -> AdminBatchResponse:
         start_date=batch.start_date,
         end_date=batch.end_date,
         price_inr=batch.price_inr,
+        original_price_inr=batch.original_price_inr,
         total_seats=batch.total_seats,
         booked_seats=batch.booked_seats,
         reserved_seats=batch.reserved_seats,
@@ -408,6 +418,12 @@ async def update_admin_trip(
         trip.categories = await _resolve_categories(db, payload.category_ids or [])
         changes.pop("category_ids")
 
+    _ensure_original_price_above(
+        changes.get("original_price_inr", trip.original_price_inr),
+        changes.get("base_price_inr", trip.base_price_inr),
+        "basePriceInr",
+    )
+
     for field, value in changes.items():
         setattr(trip, field, value)
 
@@ -527,6 +543,12 @@ async def update_admin_batch(
         raise ConflictError(
             f"Cannot lower totalSeats below already allocated seats ({batch.seats_filled})."
         )
+
+    _ensure_original_price_above(
+        changes.get("original_price_inr", batch.original_price_inr),
+        changes.get("price_inr", batch.price_inr),
+        "priceInr",
+    )
 
     for field, value in changes.items():
         setattr(batch, field, value)

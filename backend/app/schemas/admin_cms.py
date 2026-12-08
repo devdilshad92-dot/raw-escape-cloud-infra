@@ -169,6 +169,12 @@ class AdminCategoryResponse(CamelModel):
     updated_at: datetime
 
 
+def _check_original_price(original: int | None, active: int, active_label: str) -> None:
+    """Reject reference prices that would not represent a genuine discount."""
+    if original is not None and original <= active:
+        raise ValueError(f"originalPriceInr must be greater than {active_label}.")
+
+
 class AdminTripCreateRequest(CamelModel):
     slug: str = Field(min_length=2, max_length=120, pattern=r"^[a-z0-9-]+$")
     title: str = Field(min_length=2, max_length=200)
@@ -178,6 +184,8 @@ class AdminTripCreateRequest(CamelModel):
     short_description: str | None = Field(default=None, max_length=1000)
     description: str | None = None
     base_price_inr: int = Field(ge=0)
+    # Optional genuine pre-discount reference price; must exceed the active price.
+    original_price_inr: int | None = Field(default=None, gt=0)
     cover_image_url: str = Field(min_length=1, max_length=500)
     cover_image_alt: str = Field(min_length=1, max_length=300)
     gallery_images: list[GalleryImageSchema] = Field(default_factory=list)
@@ -189,6 +197,11 @@ class AdminTripCreateRequest(CamelModel):
     is_featured: bool = False
     is_published: bool = True
 
+    @model_validator(mode="after")
+    def validate_original_price(self) -> "AdminTripCreateRequest":
+        _check_original_price(self.original_price_inr, self.base_price_inr, "basePriceInr")
+        return self
+
 
 class AdminTripUpdateRequest(CamelModel):
     title: str | None = Field(default=None, min_length=2, max_length=200)
@@ -198,6 +211,8 @@ class AdminTripUpdateRequest(CamelModel):
     short_description: str | None = Field(default=None, max_length=1000)
     description: str | None = None
     base_price_inr: int | None = Field(default=None, ge=0)
+    # Send null to clear the reference price.
+    original_price_inr: int | None = Field(default=None, gt=0)
     cover_image_url: str | None = Field(default=None, min_length=1, max_length=500)
     cover_image_alt: str | None = Field(default=None, min_length=1, max_length=300)
     gallery_images: list[GalleryImageSchema] | None = None
@@ -220,6 +235,7 @@ class AdminTripResponse(CamelModel):
     short_description: str | None = None
     description: str | None = None
     base_price_inr: int
+    original_price_inr: int | None = None
     cover_image_url: str
     cover_image_alt: str
     category_ids: list[uuid.UUID]
@@ -235,6 +251,8 @@ class AdminBatchCreateRequest(CamelModel):
     start_date: date
     end_date: date
     price_inr: int = Field(ge=0)
+    # Optional genuine pre-discount reference price; must exceed the active price.
+    original_price_inr: int | None = Field(default=None, gt=0)
     total_seats: int = Field(gt=0, le=500)
     status: Literal["OPEN", "FULL", "CLOSED", "CANCELLED"] = "OPEN"
     is_published: bool = True
@@ -243,6 +261,7 @@ class AdminBatchCreateRequest(CamelModel):
     def validate_dates(self) -> "AdminBatchCreateRequest":
         if self.end_date < self.start_date:
             raise ValueError("endDate must be on or after startDate.")
+        _check_original_price(self.original_price_inr, self.price_inr, "priceInr")
         return self
 
 
@@ -250,6 +269,8 @@ class AdminBatchUpdateRequest(CamelModel):
     start_date: date | None = None
     end_date: date | None = None
     price_inr: int | None = Field(default=None, ge=0)
+    # Send null to clear the reference price.
+    original_price_inr: int | None = Field(default=None, gt=0)
     total_seats: int | None = Field(default=None, gt=0, le=500)
     status: Literal["OPEN", "FULL", "CLOSED", "CANCELLED"] | None = None
     is_published: bool | None = None
@@ -262,6 +283,7 @@ class AdminBatchResponse(CamelModel):
     start_date: date
     end_date: date
     price_inr: int
+    original_price_inr: int | None = None
     total_seats: int
     booked_seats: int
     reserved_seats: int

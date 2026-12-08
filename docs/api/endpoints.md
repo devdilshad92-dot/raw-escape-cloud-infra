@@ -125,6 +125,20 @@ renders them as `href`/`src`. Anything else returns `422 validation_error`:
 `javascript:`, `data:`, `http://`, protocol-relative (`//host`, `/\host`), embedded
 credentials, and whitespace are always rejected.
 
+### Reference (strikethrough) prices
+
+Trips and batches accept an optional `originalPriceInr`. It is a genuine earlier or
+regular price, shown struck through next to the active price (`basePriceInr` for trips,
+`priceInr` for batches). Rules:
+
+- On create, `originalPriceInr` must be greater than the active price. Otherwise the API returns `422 validation_error`.
+- On `PATCH`, the merged values are checked. Raising the active price to or above the stored reference returns `409 conflict`. Send both fields together, or clear the reference first.
+- Send `"originalPriceInr": null` in a `PATCH` to clear it.
+- The database enforces the same rule with a check constraint.
+- Public schemas (`TripSummarySchema`, `TripDetailSchema`, `BatchAvailabilitySchema`) expose `originalPriceInr` and `originalPriceFormatted`. `TripBatchCardSchema` exposes `originalPriceFormatted` only.
+- Public fields are `null` unless the reference exceeds the active price.
+- Payment amounts always use the active batch `priceInr`.
+
 Status changes are validated against the booking state machine in
 `app/services/booking.py`; an invalid transition returns `409 conflict`. Admin writes are
 recorded in the audit log.
