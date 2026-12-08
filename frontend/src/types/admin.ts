@@ -2,6 +2,7 @@ import type {
   GalleryImage,
   ItineraryDay,
   LandingSectionConfig,
+  PackingCategory,
   PickupPoint,
   SocialGalleryHeader,
   SocialLink,
@@ -186,6 +187,7 @@ export interface AdminTripCreateInput {
   inclusions?: string[];
   exclusions?: string[];
   pickupPoints?: PickupPoint[];
+  packingList?: PackingCategory[];
   categoryIds?: string[];
   isFeatured?: boolean;
   isPublished?: boolean;

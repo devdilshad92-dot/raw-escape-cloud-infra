@@ -1,3 +1,5 @@
+import type { PackingCategory } from './landing';
+
 /**
  * Domain contracts matching FastAPI CamelModel booking & payment schemas.
  */
@@ -91,6 +93,8 @@ export interface BookingReservation {
   confirmedAt: string | null;
   cancelledAt: string | null;
   batch: BookingBatchSummary;
+  /** The trip's packing checklist for the traveller's readiness list. */
+  packingList?: PackingCategory[];
   travelers: TravelerRecord[];
   statusHistory: BookingStatusHistoryEntry[];
 }

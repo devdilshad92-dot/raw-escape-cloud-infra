@@ -182,6 +182,12 @@ export interface ItineraryDay {
   description: string;
 }
 
+/** One group of a trip's packing checklist, e.g. "Clothing" with its items. */
+export interface PackingCategory {
+  category: string;
+  items: string[];
+}
+
 export interface PickupPoint {
   name: string;
   time: string;
@@ -198,6 +204,7 @@ export interface TripDetail extends TripSummary {
   inclusions: string[];
   exclusions: string[];
   pickupPoints: PickupPoint[];
+  packingList?: PackingCategory[];
   batches: BatchAvailability[];
 }
 
