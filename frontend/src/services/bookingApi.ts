@@ -6,6 +6,8 @@ import type {
   PaymentVerifyResult,
   PriceQuote,
   PriceQuoteInput,
+  WaitlistJoinInput,
+  WaitlistJoinResult,
 } from '../types/booking';
 import { apiFetch, toApiError } from './apiError';
 
@@ -152,5 +154,23 @@ export function fetchPriceQuote(input: PriceQuoteInput, signal?: AbortSignal): P
       signal,
     },
     'Unable to calculate the price',
+  );
+}
+
+/** Join the waitlist for a sold-out departure batch. */
+export function joinBatchWaitlist(
+  batchId: string,
+  input: WaitlistJoinInput,
+  signal?: AbortSignal,
+): Promise<WaitlistJoinResult> {
+  return requestJson<WaitlistJoinResult>(
+    `/api/public/batches/${encodeURIComponent(batchId)}/waitlist`,
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+      signal,
+    },
+    'Unable to join the waitlist',
   );
 }

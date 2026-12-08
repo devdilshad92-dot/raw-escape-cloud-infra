@@ -385,3 +385,23 @@ export interface AdminPromoCodeCreateInput {
 }
 
 export type AdminPromoCodeUpdateInput = Partial<Omit<AdminPromoCodeCreateInput, 'code'>>;
+
+/** Sold-out batch waitlist entry (`GET /api/admin/waitlist`). */
+export interface AdminWaitlistEntry {
+  id: string;
+  batchId: string;
+  batchCode: string;
+  tripTitle: string;
+  startDate: string;
+  seatsLeft: number;
+  name: string;
+  email: string;
+  phone: string;
+  seatsRequested: number;
+  whatsappOptIn: boolean;
+  /** Set when seats reopened and a notification was attempted. */
+  notifiedAt: string | null;
+  /** `pending`, `sent:<channel>`, `skipped:<reason>`, or `failed`. */
+  notificationStatus: string | null;
+  createdAt: string;
+}

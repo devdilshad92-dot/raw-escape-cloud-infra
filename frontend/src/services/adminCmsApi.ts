@@ -2,6 +2,7 @@ import { AdminAuthError } from './adminAuthApi';
 import { apiFetch, toApiError } from './apiError';
 import type {
   AdminBatch,
+  AdminWaitlistEntry,
   BalancePaymentInput,
   AdminBatchCreateInput,
   AdminBatchUpdateInput,
@@ -460,5 +461,27 @@ export function deleteAdminPromoCode(token: string, promoId: string): Promise<vo
     token,
     { method: 'DELETE' },
     'Unable to delete promo code',
+  );
+}
+
+/** Sold-out batch waitlist (Operations / Super Admin). */
+export function fetchAdminWaitlist(
+  token: string,
+  signal?: AbortSignal,
+): Promise<AdminWaitlistEntry[]> {
+  return adminFetch<AdminWaitlistEntry[]>(
+    '/api/admin/waitlist',
+    token,
+    { method: 'GET', signal },
+    'Unable to load the waitlist',
+  );
+}
+
+export function deleteAdminWaitlistEntry(token: string, entryId: string): Promise<void> {
+  return adminFetch<void>(
+    `/api/admin/waitlist/${encodeURIComponent(entryId)}`,
+    token,
+    { method: 'DELETE' },
+    'Unable to remove the waitlist entry',
   );
 }

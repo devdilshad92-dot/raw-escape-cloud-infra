@@ -146,3 +146,18 @@ export interface PriceQuote {
   advanceTotalInr?: number | null;
   balanceAfterAdvanceInr?: number | null;
 }
+
+/** `POST /api/public/batches/{batchId}/waitlist` body. */
+export interface WaitlistJoinInput {
+  name: string;
+  email: string;
+  phone: string;
+  seatsRequested: number;
+  whatsappOptIn: boolean;
+}
+
+export interface WaitlistJoinResult {
+  batchId: string;
+  seatsRequested: number;
+  joined: boolean;
+}
