@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ site_title }} completion certificate</title>
+<style>
+{{ font_faces_css }}
+{{ certificate_css }}
+</style>
+</head>
+<body>
+{% for cert in certificates %}
+<section class="certificate">
+  <div class="frame">
+    <div class="brand">{{ site_title }}</div>
+    <h1 class="title">Certificate of Completion</h1>
+    <p class="subtitle">This certifies that</p>
+    <p class="name">{{ cert.traveler_name }}</p>
+    <p class="statement">
+      successfully completed the <strong>{{ cert.trip_title }}</strong>{% if cert.max_altitude %},
+      reaching an altitude of <strong>{{ cert.max_altitude }}</strong>{% endif %}.
+    </p>
+    <div class="facts">
+      <div><span class="fact-label">Dates</span><span class="fact-value">{{ cert.dates }}</span></div>
+      <div><span class="fact-label">Duration</span><span class="fact-value">{{ cert.duration_label }}</span></div>
+      <div><span class="fact-label">Batch</span><span class="fact-value">{{ cert.batch_code }}</span></div>
+    </div>
+    <div class="footer">
+      <div>
+        Issued {{ cert.issued_on }}<br>
+        Verify at {{ cert.verify_url }}<br>
+        <span class="verify-code">{{ cert.code }}</span>
+      </div>
+      <div class="qr"><img src="{{ cert.qr_svg }}" alt="Verification QR code"></div>
+    </div>
+  </div>
+</section>
+{% endfor %}
+</body>
+</html>
