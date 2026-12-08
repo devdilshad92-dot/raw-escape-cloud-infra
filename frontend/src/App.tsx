@@ -1,4 +1,5 @@
 import { MotionConfig } from 'framer-motion';
+import { HelmetProvider } from 'react-helmet-async';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAdmin } from './components/admin/RequireAdmin';
 import { AdminAuthProvider } from './context/AdminAuthProvider';
@@ -55,15 +56,18 @@ export function AppRoutes() {
 }
 
 /**
- * Root application shell with reduced-motion-respecting Framer Motion provider and router.
+ * Root application shell with document-head management, reduced-motion-respecting
+ * Framer Motion provider, and router.
  */
 export function App() {
   return (
-    <MotionConfig reducedMotion="user">
-      <BrowserRouter>
-        <AppRoutes />
-      </BrowserRouter>
-    </MotionConfig>
+    <HelmetProvider>
+      <MotionConfig reducedMotion="user">
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </MotionConfig>
+    </HelmetProvider>
   );
 }
 
