@@ -15,6 +15,7 @@ import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
 import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
 import { PriceTag } from '../components/common/PriceTag';
 import { TrustBadges } from '../components/common/TrustBadges';
+import { BrochureDownload } from '../components/destinations/BrochureDownload';
 import {
   fetchPublicServiceStatus,
   fetchPublicSettings,
@@ -626,6 +627,8 @@ export function TrekDetailPage() {
                   </div>
                 </section>
               )}
+
+              <BrochureDownload slug={trip.slug} tripTitle={trip.title} />
             </div>
 
             <div className="sticky bottom-0 z-30 border-t border-outline-variant bg-surface/95 backdrop-blur-md">
