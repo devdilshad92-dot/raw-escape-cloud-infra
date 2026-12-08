@@ -16,6 +16,7 @@ import type {
 } from '../../types/admin';
 import type { ItineraryDay, PickupPoint } from '../../types/landing';
 import { parseGroupDiscount } from '../../utils/groupDiscount';
+import { packingListToText, parsePackingListText } from '../../utils/packingList';
 import { parseReferencePrice } from '../../utils/referencePrice';
 import { BrochureStudioModal } from './BrochureStudioModal';
 import { S3UploadField } from './S3UploadField';
@@ -48,6 +49,7 @@ interface TripDraftState {
   description: string;
   inclusionsText: string;
   exclusionsText: string;
+  packingText: string;
   categoryIds: string[];
   itinerary: ItineraryDay[];
   pickupPoints: PickupPoint[];
@@ -73,6 +75,7 @@ const EMPTY_TRIP_DRAFT: TripDraftState = {
   description: '',
   inclusionsText: '',
   exclusionsText: '',
+  packingText: '',
   categoryIds: [],
   itinerary: [{ day: 1, title: '', description: '' }],
   pickupPoints: [{ name: '', time: '', location: '' }],
@@ -210,6 +213,7 @@ export function AdminCatalogSection({
       description: trip.description ?? '',
       inclusionsText: '',
       exclusionsText: '',
+      packingText: '',
       categoryIds: trip.categoryIds,
       itinerary: [],
       pickupPoints: [],
@@ -230,6 +234,7 @@ export function AdminCatalogSection({
                 ...curr,
                 inclusionsText: detail.inclusions.join('\n'),
                 exclusionsText: detail.exclusions.join('\n'),
+                packingText: packingListToText(detail.packingList),
                 itinerary: detail.itinerary,
                 pickupPoints: detail.pickupPoints,
                 structuredLoaded: true,
@@ -264,6 +269,11 @@ export function AdminCatalogSection({
     );
     if (!groupDiscount.ok) {
       setError(groupDiscount.error);
+      return;
+    }
+    const packing = parsePackingListText(tripDraft.packingText);
+    if (!packing.ok) {
+      setError(packing.error);
       return;
     }
 
@@ -311,6 +321,7 @@ export function AdminCatalogSection({
         if (tripDraft.structuredLoaded) {
           patch.inclusions = parseLines(tripDraft.inclusionsText);
           patch.exclusions = parseLines(tripDraft.exclusionsText);
+          patch.packingList = packing.value;
           patch.itinerary = validItinerary;
           patch.pickupPoints = validPickups;
         }
@@ -334,6 +345,7 @@ export function AdminCatalogSection({
           description: tripDraft.description.trim() || null,
           inclusions: parseLines(tripDraft.inclusionsText),
           exclusions: parseLines(tripDraft.exclusionsText),
+          packingList: packing.value,
           itinerary: validItinerary,
           pickupPoints: validPickups,
           categoryIds: tripDraft.categoryIds,
@@ -878,6 +890,26 @@ export function AdminCatalogSection({
                     }))
                   }
                   className="rounded-md border border-outline-variant bg-surface p-2 font-body text-body-sm"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 md:col-span-2">
+                <span className="font-label text-label-sm text-on-surface-variant">
+                  Packing List (start each group with &quot;# Category&quot;, then one item per
+                  line)
+                </span>
+                <textarea
+                  rows={6}
+                  value={tripDraft.packingText}
+                  placeholder={'# Clothing\nFleece jacket\n# Documents\nGovernment ID'}
+                  onChange={(e) =>
+                    setTripDraft((p) => ({
+                      ...p,
+                      structuredLoaded: true,
+                      packingText: e.target.value,
+                    }))
+                  }
+                  className="rounded-md border border-outline-variant bg-surface p-2 font-mono text-mono-sm"
                 />
               </label>
             </div>
