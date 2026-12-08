@@ -1,0 +1,67 @@
+import uuid
+from datetime import date
+from typing import TYPE_CHECKING
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Date,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    Uuid,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.models.base import Base, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.trip import Trip
+
+
+class Batch(TimestampMixin, Base):
+    """Scheduled departure batch for a trip with DB-enforced seat capacity."""
+
+    __tablename__ = "batches"
+    __table_args__ = (
+        UniqueConstraint("trip_id", "batch_code", name="uq_batches_trip_id_batch_code"),
+        CheckConstraint("price_inr >= 0", name="non_negative_price"),
+        CheckConstraint("total_seats > 0", name="positive_total_seats"),
+        CheckConstraint("booked_seats >= 0", name="non_negative_booked_seats"),
+        CheckConstraint("reserved_seats >= 0", name="non_negative_reserved_seats"),
+        CheckConstraint(
+            "booked_seats + reserved_seats <= total_seats",
+            name="seats_within_capacity",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    trip_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("trips.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    batch_code: Mapped[str] = mapped_column(String(60), nullable=False)
+    start_date: Mapped[date] = mapped_column(Date, index=True, nullable=False)
+    end_date: Mapped[date] = mapped_column(Date, nullable=False)
+    price_inr: Mapped[int] = mapped_column(Integer, nullable=False)
+    total_seats: Mapped[int] = mapped_column(Integer, nullable=False)
+    booked_seats: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    reserved_seats: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="OPEN")
+    is_published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+    trip: Mapped["Trip"] = relationship(back_populates="batches")
+
+    @property
+    def seats_filled(self) -> int:
+        """Total confirmed and temporarily held seats."""
+        return self.booked_seats + self.reserved_seats
+
+    @property
+    def seats_left(self) -> int:
+        """Remaining bookable seats for this batch."""
+        return max(0, self.total_seats - self.seats_filled)
+
