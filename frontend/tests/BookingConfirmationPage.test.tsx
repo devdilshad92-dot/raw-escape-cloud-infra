@@ -310,5 +310,31 @@ describe('BookingConfirmationPage', () => {
     );
     expect(screen.getByText('₹2,000')).toBeInTheDocument();
   });
+
+  it('shows the packing checklist when the trip has one', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/bookings/RE-CONFIRM99')) {
+        return new Response(
+          JSON.stringify({
+            ...CONFIRMED_BOOKING,
+            packingList: [{ category: 'Footwear', items: ['Trekking shoes'] }],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    renderConfirmation('/booking/RE-CONFIRM99?token=signed-tok');
+
+    expect(await screen.findByRole('heading', { name: 'Packing Checklist' })).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Trekking shoes'));
+    expect(screen.getByTestId('packing-progress')).toHaveTextContent('1 of 1 packed');
+    window.localStorage.clear();
+  });
 });
 

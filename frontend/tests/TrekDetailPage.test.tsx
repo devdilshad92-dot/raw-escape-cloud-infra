@@ -256,4 +256,35 @@ describe('TrekDetailPage', () => {
       'Book 4 or more seats together and save 8% automatically',
     );
   });
+
+  it('pre-fills the WhatsApp enquiry with the trip, chosen batch, and traveller count', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/trips/netravathi-peak')) {
+        return new Response(JSON.stringify(MOCK_TRIP_DETAIL), { status: 200 });
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    renderTrekDetail();
+
+    const ask = await screen.findByRole('link', { name: 'Ask on WhatsApp' });
+    fireEvent.click(screen.getByRole('button', { name: 'More travellers' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More travellers' }));
+    expect(screen.getByTestId('enquiry-travellers')).toHaveTextContent('3');
+
+    const href = new URL(ask.getAttribute('href') ?? '');
+    expect(href.origin + href.pathname).toBe(new URL(MOCK_SETTINGS.whatsappUrl ?? '').href);
+    const text = href.searchParams.get('text') ?? '';
+    expect(text).toContain(MOCK_TRIP_DETAIL.title);
+    expect(text).toContain('We are 3 travellers');
+    expect(screen.getByRole('link', { name: 'Chat on WhatsApp' })).toHaveAttribute(
+      'href',
+      ask.getAttribute('href'),
+    );
+  });
 });
+
