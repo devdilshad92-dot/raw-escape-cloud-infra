@@ -1,6 +1,10 @@
 import { MotionConfig } from 'framer-motion';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { RequireAdmin } from './components/admin/RequireAdmin';
+import { AdminAuthProvider } from './context/AdminAuthProvider';
 import { useLandingData } from './hooks/useLandingData';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { AdminLoginPage } from './pages/AdminLoginPage';
 import { BookingConfirmationPage } from './pages/BookingConfirmationPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { DestinationsPage } from './pages/DestinationsPage';
@@ -27,15 +31,26 @@ function LandingPageRoute() {
  */
 export function AppRoutes() {
   return (
-    <Routes>
-      <Route path="/" element={<LandingPageRoute />} />
-      <Route path="/destinations" element={<DestinationsPage />} />
-      <Route path="/destinations/:slug" element={<TrekDetailPage />} />
-      <Route path="/book/:batchId" element={<CheckoutPage />} />
-      <Route path="/booking/:bookingId" element={<BookingConfirmationPage />} />
-      <Route path="/booking" element={<BookingConfirmationPage />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <AdminAuthProvider>
+      <Routes>
+        <Route path="/" element={<LandingPageRoute />} />
+        <Route path="/destinations" element={<DestinationsPage />} />
+        <Route path="/destinations/:slug" element={<TrekDetailPage />} />
+        <Route path="/book/:batchId" element={<CheckoutPage />} />
+        <Route path="/booking/:bookingId" element={<BookingConfirmationPage />} />
+        <Route path="/booking" element={<BookingConfirmationPage />} />
+        <Route path="/admin/login" element={<AdminLoginPage />} />
+        <Route
+          path="/admin/dashboard"
+          element={
+            <RequireAdmin>
+              <AdminDashboardPage />
+            </RequireAdmin>
+          }
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </AdminAuthProvider>
   );
 }
 

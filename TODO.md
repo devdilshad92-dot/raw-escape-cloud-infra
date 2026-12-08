@@ -103,7 +103,7 @@
 
 ### Admin CMS
 
-- [ ] Build protected Admin Login (`/admin/login`)
+- [x] Build protected Admin Login (`/admin/login`)
 - [ ] Build Admin Dashboard (`/admin/dashboard`)
 - [ ] Global site settings management
 - [ ] Homepage content management
