@@ -22,6 +22,7 @@ from app.models import (
     Booking,
     BookingStatus,
     Payment,
+    PaymentPurpose,
     Refund,
     WebhookEvent,
 )
@@ -33,6 +34,7 @@ from app.schemas.payment import (
     RefundResponse,
     WebhookProcessResponse,
 )
+from app.services.addons import handle_addon_webhook_capture, handle_addon_webhook_failure
 from app.services.booking import (
     _as_utc,
     _is_authorized_for_booking,
@@ -200,7 +202,9 @@ async def create_payment_order(
         (
             p
             for p in booking.payments
-            if p.status == "CREATED" and p.amount_paise == amount_paise
+            if p.status == "CREATED"
+            and p.amount_paise == amount_paise
+            and p.purpose == PaymentPurpose.BOOKING.value
         ),
         None,
     )
@@ -284,8 +288,14 @@ async def verify_payment_callback(
     ):
         raise NotFoundError("Booking was not found.")
 
+    # Gear orders are verified by the add-on endpoint, which adds the gear to the booking.
     payment = next(
-        (p for p in booking.payments if p.provider_order_id == payload.razorpay_order_id),
+        (
+            p
+            for p in booking.payments
+            if p.provider_order_id == payload.razorpay_order_id
+            and p.purpose == PaymentPurpose.BOOKING.value
+        ),
         None,
     )
     if payment is None:
@@ -410,6 +420,11 @@ async def _handle_payment_captured(db: AsyncSession, body: dict[str, Any]) -> st
     if not order_id:
         return "IGNORED"
 
+    purpose = await db.scalar(select(Payment.purpose).where(Payment.provider_order_id == order_id))
+    if purpose == PaymentPurpose.ADDONS.value:
+        # Gear added after booking: never touches seats or the booking status.
+        return await handle_addon_webhook_capture(db, order_id=order_id, entity=entity)
+
     payment_res = await db.execute(
         select(Payment).where(Payment.provider_order_id == order_id).with_for_update()
     )
@@ -453,6 +468,8 @@ async def _handle_payment_failed(db: AsyncSession, body: dict[str, Any]) -> str:
     payment = payment_res.scalar_one_or_none()
     if payment is None:
         return "IGNORED"
+    if payment.purpose == PaymentPurpose.ADDONS.value:
+        return handle_addon_webhook_failure(payment, entity)
 
     booking_res = await db.execute(
         select(Booking)
@@ -603,8 +620,15 @@ async def initiate_admin_refund(
     }:
         raise ConflictError(f"Booking in status {booking.status} is not eligible for refund.")
 
+    # The booking's own payment; gear paid for after booking is a separate ADDONS payment.
     captured_payment = next(
-        (p for p in booking.payments if p.status == "CAPTURED" and p.provider_payment_id),
+        (
+            p
+            for p in booking.payments
+            if p.status == "CAPTURED"
+            and p.provider_payment_id
+            and p.purpose == PaymentPurpose.BOOKING.value
+        ),
         None,
     )
     if captured_payment is None or captured_payment.provider_payment_id is None:

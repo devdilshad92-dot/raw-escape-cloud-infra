@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.integrations.razorpay.client import RazorpayGateway, get_razorpay_gateway
 from app.integrations.whatsapp.client import NotificationGateway, get_notification_service
 from app.schemas.booking import (
     BookingCancelRequest,
@@ -13,6 +14,13 @@ from app.schemas.booking import (
     PriceQuoteRequest,
     PriceQuoteResponse,
 )
+from app.schemas.payment import (
+    AddonOrderRequest,
+    AddonOrderResponse,
+    AddonVerifyRequest,
+    AddonVerifyResponse,
+)
+from app.services.addons import create_addon_order, verify_addon_payment
 from app.services.booking import (
     cancel_booking_reservation,
     create_seat_reservation,
@@ -88,6 +96,53 @@ async def cancel_reservation(
     # Released seats may let waitlisted travellers book.
     await trigger_waitlist_notifications(db, uuid.UUID(cancelled.batch.id), notifier=notifier)
     return cancelled
+
+
+@bookings_router.post(
+    "/{public_reference}/addons/order",
+    response_model=AddonOrderResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_gear_addon_order(
+    public_reference: str,
+    payload: AddonOrderRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    gateway: Annotated[RazorpayGateway, Depends(get_razorpay_gateway)],
+    email: Annotated[str | None, Query(max_length=255)] = None,
+    token: Annotated[str | None, Query(max_length=1024)] = None,
+) -> AddonOrderResponse:
+    """Open a Razorpay order for gear added to a confirmed booking before the trek starts."""
+    return await create_addon_order(
+        db,
+        booking_reference=public_reference,
+        payload=payload,
+        gateway=gateway,
+        email=email,
+        lookup_token=token,
+    )
+
+
+@bookings_router.post(
+    "/{public_reference}/addons/verify",
+    response_model=AddonVerifyResponse,
+)
+async def verify_gear_addon_payment(
+    public_reference: str,
+    payload: AddonVerifyRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    gateway: Annotated[RazorpayGateway, Depends(get_razorpay_gateway)],
+    email: Annotated[str | None, Query(max_length=255)] = None,
+    token: Annotated[str | None, Query(max_length=1024)] = None,
+) -> AddonVerifyResponse:
+    """Add the gear once the signature checks out and Razorpay reports the capture."""
+    return await verify_addon_payment(
+        db,
+        booking_reference=public_reference,
+        payload=payload,
+        gateway=gateway,
+        email=email,
+        lookup_token=token,
+    )
 
 
 pricing_router = APIRouter(prefix="/public/pricing", tags=["bookings"])

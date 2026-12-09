@@ -23,6 +23,7 @@ from app.schemas.public import (
     NavigationConfigSchema,
     PackingCategorySchema,
     PickupPointSchema,
+    PostBookingAddonsSchema,
     SocialLinkSchema,
     TrekComparisonSchema,
     TripPackageInputSchema,
@@ -89,6 +90,8 @@ class _AdminSettingsFields(CamelModel):
     batch_discovery: BatchDiscoverySchema | None = None
     # Omit or send null to keep the default trek comparison settings.
     trek_comparison: TrekComparisonSchema | None = None
+    # Omit or send null to keep the defaults (add-ons after booking switched off).
+    post_booking_addons: PostBookingAddonsSchema | None = None
 
 
 MAX_TRUST_BADGES = 8

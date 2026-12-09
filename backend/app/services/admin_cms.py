@@ -51,6 +51,7 @@ from app.schemas.public import (
     merge_vibe_badges,
     resolve_batch_discovery,
     resolve_navigation,
+    resolve_post_booking_addons,
     resolve_trek_comparison,
 )
 from app.services.booking import _as_utc, transition_booking_status
@@ -105,6 +106,7 @@ def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
         navigation=resolve_navigation(row.navigation),
         batch_discovery=resolve_batch_discovery(row.batch_discovery),
         trek_comparison=resolve_trek_comparison(row.trek_comparison),
+        post_booking_addons=resolve_post_booking_addons(row.post_booking_addons),
         social_gallery=(
             {k: v for k, v in row.social_gallery.items() if k != "moments"}
             if row.social_gallery
