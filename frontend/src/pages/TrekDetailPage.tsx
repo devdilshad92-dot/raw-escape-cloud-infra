@@ -930,7 +930,12 @@ export function TrekDetailPage() {
 
               <BrochureDownload slug={trip.slug} tripTitle={trip.title} />
 
-              <TripQuestionsSection tripSlug={trip.slug} tripTitle={trip.title} questions={questions} />
+              <TripQuestionsSection
+                tripSlug={trip.slug}
+                tripTitle={trip.title}
+                questions={questions}
+                copy={siteSettings?.sectionCopy}
+              />
 
               <FaqAccordion faqs={faqs} idPrefix="trek-faq" />
             </div>

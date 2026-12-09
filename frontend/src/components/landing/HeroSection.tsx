@@ -14,6 +14,8 @@ interface HeroSectionProps {
   /** CMS toggle for the category filter pills; shown by default. */
   showCategoryPills?: boolean;
   onSelectCategory: (slug: string) => void;
+  /** CMS label for the first ("all trips") pill. */
+  allTripsLabel?: string;
 }
 
 /**
@@ -28,6 +30,7 @@ export function HeroSection({
   isLoading,
   onSelectCategory,
   showCategoryPills = true,
+  allTripsLabel,
 }: HeroSectionProps) {
   const slides: HeroSlide[] =
     heroSlides && heroSlides.length > 0
@@ -51,7 +54,7 @@ export function HeroSection({
   const autoplayMs = slides.length > 1 ? heroAutoplayMs : 0;
 
   const filterOptions: CategoryFilter[] = [
-    { id: 'all', slug: 'all', label: 'All Trips' },
+    { id: 'all', slug: 'all', label: allTripsLabel ?? '' },
     ...categories,
   ];
 

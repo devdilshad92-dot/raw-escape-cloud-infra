@@ -24,6 +24,9 @@ import type {
   SocialLink,
   GearItem,
   TripPackage,
+  EnquiryPageCopy,
+  SectionCopy,
+  TripAvailabilityStatus,
 } from './landing';
 import type { GearAddon, GearSelection, TravelerInput } from './booking';
 
@@ -115,11 +118,25 @@ export interface AdminSettingsPayload {
   heroAutoplayMs?: number;
   storiesLayout?: SectionLayout;
   galleryLayout?: SectionLayout;
+  leadPopupEnabled?: boolean;
+  leadPopupDelaySeconds?: number;
+  leadPopupBadge?: string;
+  leadPopupTitle?: string;
+  leadPopupSubtitle?: string;
+  leadPopupCtaLabel?: string;
+  enquiryPage?: EnquiryPageCopy | null;
+  sectionCopy?: SectionCopy | null;
+  enableGoogleSheetsSync?: boolean;
+  googleSheetsWebhookUrl?: string | null;
+  /** Write-only: omit/null keeps the stored secret, "" removes it. */
+  socialWebhookSecret?: string | null;
 }
 
 export interface AdminSettingsRecord extends AdminSettingsPayload {
   id: number;
   updatedAt: string;
+  /** Whether a social webhook secret is stored (the secret itself is never returned). */
+  socialWebhookSecretSet?: boolean;
 }
 
 /** Landing page social gallery photo (`AdminSocialGalleryItemResponse`). */
@@ -258,6 +275,9 @@ export interface AdminTrip {
   categoryIds: string[];
   isFeatured: boolean;
   isPublished: boolean;
+  availabilityStatus?: TripAvailabilityStatus;
+  reopensLabel?: string | null;
+  seasonalNotice?: string | null;
   vibeBadges?: string[];
   createdAt: string;
   updatedAt: string;
@@ -309,6 +329,9 @@ export interface AdminTripCreateInput {
   categoryIds?: string[];
   isFeatured?: boolean;
   isPublished?: boolean;
+  availabilityStatus?: TripAvailabilityStatus;
+  reopensLabel?: string | null;
+  seasonalNotice?: string | null;
   /** Up to 4 short tags of 24 characters; blanks and repeats are dropped. */
   vibeBadges?: string[];
 }
@@ -602,4 +625,37 @@ export interface AdminTripQuestionUpdateInput {
   answerText?: string | null;
   status?: TripQuestionStatus;
   isPublished?: boolean;
+}
+
+export type LeadScore = 'HOT' | 'WARM' | 'LOW';
+export type LeadStatus = 'NEW' | 'CONTACTED' | 'CONVERTED' | 'CLOSED';
+
+export interface AdminLead {
+  id: string;
+  fullName: string;
+  phone: string;
+  interestedTripSlug: string | null;
+  preferredMonth: number | null;
+  groupSize: string | null;
+  sourceChannel: string;
+  sourcePage: string | null;
+  leadScore: LeadScore;
+  status: LeadStatus;
+  agentNotes: string | null;
+  googleSheetSyncedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminLeadUpdateInput {
+  status?: LeadStatus;
+  agentNotes?: string | null;
+}
+
+/** Response of `POST /api/admin/uploads/carousel-image`. */
+export interface CarouselImageUpload {
+  url: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
 }

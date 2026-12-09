@@ -53,17 +53,6 @@ const SOURCE_FILTERS = [
   { value: 'OFFLINE', label: 'Offline / WhatsApp' },
 ];
 
-const FALLBACK_WA_TEMPLATES: WhatsAppTemplatesConfig = {
-  bookingConfirmed:
-    'Hi {name}, your seat for {trip} ({date}) is confirmed! View your pass & checklist here: {passUrl}',
-  balanceReminder:
-    'Hi {name}, gentle reminder: ₹{balance} balance is pending for {trip} ({date}). View your pass: {passUrl}',
-  pickupDetails:
-    'Hi {name}, here are your boarding details for {trip} ({date}). Check pickup coordinates on your pass: {passUrl}',
-  certificateReady:
-    'Congrats {name}! Your completion certificate for {trip} is ready on your pass: {passUrl}',
-};
-
 /**
  * Operational booking manifest, offline bookings, exports, check-in, and finance refund ledger.
  */
@@ -189,8 +178,11 @@ export function AdminBookingsSection({
     }
   };
 
-  const buildQuickWhatsAppHref = (booking: AdminBookingSummary): string => {
-    const templates = whatsappTemplates ?? FALLBACK_WA_TEMPLATES;
+  // Templates come from the CMS (the API always returns them once settings load).
+  const buildQuickWhatsAppHref = (
+    booking: AdminBookingSummary,
+    templates: WhatsAppTemplatesConfig,
+  ): string => {
     const rawTemplate =
       booking.status === 'COMPLETED'
         ? templates.certificateReady
@@ -510,14 +502,16 @@ export function AdminBookingsSection({
                   {(canUpdateStatus || canInitiateRefund || canRecordBalance) && (
                     <td className="px-gutter-md py-gutter-sm text-right">
                       <div className="inline-flex flex-wrap justify-end items-center gap-gutter-xs">
-                        <a
-                          href={buildQuickWhatsAppHref(booking)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-2 py-1 rounded border border-success text-success font-label text-label-sm"
-                        >
-                          WhatsApp
-                        </a>
+                        {whatsappTemplates && (
+                          <a
+                            href={buildQuickWhatsAppHref(booking, whatsappTemplates)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-2 py-1 rounded border border-success text-success font-label text-label-sm"
+                          >
+                            WhatsApp
+                          </a>
+                        )}
                         {canUpdateStatus &&
                           (booking.status === 'CONFIRMED' || booking.status === 'COMPLETED') && (
                             <button

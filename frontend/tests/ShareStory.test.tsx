@@ -5,6 +5,7 @@ import { ReviewsSection } from '../src/components/landing/ReviewsSection';
 import type { AdminReview } from '../src/types/admin';
 import { isPendingApproval, matchesReviewFilter } from '../src/utils/reviewModeration';
 import { validateStory } from '../src/utils/reviewSubmission';
+import { SECTION_COPY } from './fixtures/sectionCopy';
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -40,7 +41,7 @@ describe('validateStory', () => {
 
 describe('Share Your Trek Story', () => {
   it('is offered even before any reviews exist', () => {
-    render(<ReviewsSection reviews={[]} allowSubmissions />);
+    render(<ReviewsSection reviews={[]} allowSubmissions copy={SECTION_COPY} />);
     expect(screen.getByText(/Be the first to share your story/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Share Your Trek Story' })).toBeInTheDocument();
   });
@@ -52,7 +53,7 @@ describe('Share Your Trek Story', () => {
         202,
       ),
     );
-    render(<ReviewsSection reviews={[]} allowSubmissions />);
+    render(<ReviewsSection reviews={[]} allowSubmissions copy={SECTION_COPY} />);
     fireEvent.click(screen.getByRole('button', { name: 'Share Your Trek Story' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Share Your Trek Story' });
@@ -89,7 +90,7 @@ describe('Share Your Trek Story', () => {
 
   it('explains the rate limit', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({}, 429));
-    render(<ReviewsSection reviews={[]} allowSubmissions />);
+    render(<ReviewsSection reviews={[]} allowSubmissions copy={SECTION_COPY} />);
     fireEvent.click(screen.getByRole('button', { name: 'Share Your Trek Story' }));
     fireEvent.change(await screen.findByLabelText('Your Name'), { target: { value: 'Asha' } });
     fireEvent.change(screen.getByLabelText(/Your Story/), { target: { value: STORY } });
@@ -98,7 +99,7 @@ describe('Share Your Trek Story', () => {
   });
 
   it('closes on Escape', async () => {
-    render(<ReviewsSection reviews={[]} allowSubmissions />);
+    render(<ReviewsSection reviews={[]} allowSubmissions copy={SECTION_COPY} />);
     fireEvent.click(screen.getByRole('button', { name: 'Share Your Trek Story' }));
     await screen.findByRole('dialog');
     fireEvent.keyDown(window, { key: 'Escape' });

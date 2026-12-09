@@ -5,6 +5,7 @@ import { ReviewsSection } from '../src/components/landing/ReviewsSection';
 import type { AdminReview } from '../src/types/admin';
 import type { Review } from '../src/types/landing';
 import { getAllowedTabs } from '../src/utils/adminRoles';
+import { SECTION_COPY } from './fixtures/sectionCopy';
 
 const PUBLIC_REVIEWS: Review[] = [
   {
@@ -58,7 +59,7 @@ afterEach(() => {
 
 describe('<ReviewsSection>', () => {
   it('renders reviews with accessible star ratings, average, and verified labels', () => {
-    render(<ReviewsSection reviews={PUBLIC_REVIEWS} />);
+    render(<ReviewsSection reviews={PUBLIC_REVIEWS} copy={SECTION_COPY} />);
 
     expect(screen.getByRole('heading', { name: 'Traveller Stories' })).toBeInTheDocument();
     expect(screen.getByText('4.5 / 5 average from 2 reviews')).toBeInTheDocument();

@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { submitTripQuestion } from '../../services/landingApi';
-import type { TripQuestionPublic } from '../../types/landing';
+import type { SectionCopy, TripQuestionPublic } from '../../types/landing';
 
 interface TripQuestionsSectionProps {
   tripSlug: string;
   tripTitle: string;
   questions: TripQuestionPublic[];
+  /** CMS heading and subtitle ({trip} becomes the trek title). */
+  copy?: SectionCopy | null;
 }
 
 /**
@@ -15,6 +17,7 @@ export function TripQuestionsSection({
   tripSlug,
   tripTitle,
   questions,
+  copy,
 }: TripQuestionsSectionProps) {
   const [askerName, setAskerName] = useState('');
   const [askerEmail, setAskerEmail] = useState('');
@@ -67,11 +70,13 @@ export function TripQuestionsSection({
     >
       <div className="flex flex-col gap-1">
         <h2 id="trip-qa-heading" className="font-headline text-headline-md text-on-surface">
-          Ask an Expedition Leader
+          {copy?.questionsHeading}
         </h2>
-        <p className="font-body text-body-md text-on-surface-variant">
-          Real questions about {tripTitle} answered by our route leaders.
-        </p>
+        {copy?.questionsSubtitle && (
+          <p className="font-body text-body-md text-on-surface-variant">
+            {copy.questionsSubtitle.replaceAll('{trip}', tripTitle)}
+          </p>
+        )}
       </div>
 
       {questions.length > 0 ? (

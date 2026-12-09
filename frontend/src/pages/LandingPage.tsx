@@ -93,6 +93,7 @@ export function LandingPage({
             isLoading={isLoading}
             onSelectCategory={setActiveCategory}
             showCategoryPills={data?.batchDiscovery?.showCategoryPills ?? true}
+            allTripsLabel={data?.siteSettings.sectionCopy?.allTripsLabel}
           />
         );
       case 'upcoming_batches':
@@ -126,6 +127,7 @@ export function LandingPage({
             reviews={data?.reviews}
             allowSubmissions
             layout={data?.siteSettings.storiesLayout}
+            copy={data?.siteSettings.sectionCopy}
           />
         );
       case 'beginner_guide':

@@ -4,9 +4,11 @@ import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import { LandingPage } from '../src/pages/LandingPage';
 import type { LandingPageData, PublicServiceStatus } from '../src/types/landing';
+import { SECTION_COPY } from './fixtures/sectionCopy';
 
 const FIXTURE_DATA: LandingPageData = {
   siteSettings: {
+    sectionCopy: SECTION_COPY,
     siteTitle: 'Raw Escape',
     tagline: 'Tours & Expeditions',
     footerSummary: 'Raw Escape Tours & Expeditions • Bengaluru & Dehradun',

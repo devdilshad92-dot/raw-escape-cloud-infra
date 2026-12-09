@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Review, SectionLayout } from '../../types/landing';
+import type { Review, SectionCopy, SectionLayout } from '../../types/landing';
 import { SnapCarousel } from '../common/SnapCarousel';
 import { MotionReveal } from '../motion/MotionReveal';
 import { CheckCircleIcon } from '../common/Icons';
@@ -11,6 +11,8 @@ interface ReviewsSectionProps {
   allowSubmissions?: boolean;
   /** CMS layout: swipeable carousel (default) or grid. */
   layout?: SectionLayout;
+  /** CMS heading and share-button label. */
+  copy?: SectionCopy | null;
 }
 
 function StarRating({ rating }: { rating: number }) {
@@ -65,6 +67,7 @@ export function ReviewsSection({
   reviews,
   allowSubmissions = false,
   layout = 'CAROUSEL',
+  copy,
 }: ReviewsSectionProps) {
   const [isShareOpen, setIsShareOpen] = useState(false);
   const items = reviews ?? [];
@@ -81,7 +84,7 @@ export function ReviewsSection({
     >
       <div className="flex flex-wrap items-end justify-between gap-gutter-sm">
         <h2 id="reviews-heading" className="font-display text-headline-lg text-on-surface tracking-tight">
-          Traveller Stories
+          {copy?.storiesHeading}
         </h2>
         <div className="flex flex-wrap items-center gap-gutter-md">
           {items.length > 0 && (
@@ -96,7 +99,7 @@ export function ReviewsSection({
               onClick={() => setIsShareOpen(true)}
               className="min-h-[44px] px-gutter-lg rounded-full border border-primary text-primary font-label text-label-md hover:bg-primary hover:text-on-primary transition-colors"
             >
-              Share Your Trek Story
+              {copy?.shareStoryLabel}
             </button>
           )}
         </div>

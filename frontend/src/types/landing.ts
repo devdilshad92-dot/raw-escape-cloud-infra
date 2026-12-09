@@ -41,14 +41,61 @@ export interface SiteSettings {
   enableSquadReferrals?: boolean;
   /** Flat discount a friend gets with a squad code. */
   referralDiscountInr?: number;
-  /** Admin quick-message WhatsApp templates. */
-  whatsappTemplates?: WhatsAppTemplatesConfig | null;
   /** Site-wide motion level; older API responses may omit it. */
   animationPreset?: AnimationPreset;
   /** Traveller stories (reviews) layout. */
   storiesLayout?: SectionLayout;
   /** Social gallery layout. */
   galleryLayout?: SectionLayout;
+  /** Lead concierge popup (shown after a delay, once per browser). */
+  leadPopupEnabled?: boolean;
+  leadPopupDelaySeconds?: number;
+  leadPopupBadge?: string;
+  leadPopupTitle?: string;
+  leadPopupSubtitle?: string;
+  leadPopupCtaLabel?: string;
+  /** Copy for the /enquire qualification page. */
+  enquiryPage?: EnquiryPageCopy | null;
+  /** Stories, trek Q&A and category pill labels. */
+  sectionCopy?: SectionCopy | null;
+}
+
+export interface EnquiryPageCopy {
+  heading: string;
+  subtitle: string;
+  submitLabel: string;
+  successHeading: string;
+  successMessage: string;
+  brochureCtaLabel: string;
+  whatsappCtaLabel: string;
+  /** Pre-filled WhatsApp text; {name} and {trip} are replaced. */
+  whatsappMessage: string;
+}
+
+export interface SectionCopy {
+  storiesHeading: string;
+  shareStoryLabel: string;
+  questionsHeading: string;
+  /** {trip} is replaced with the trek title. */
+  questionsSubtitle: string;
+  allTripsLabel: string;
+}
+
+export type TripAvailabilityStatus = 'ACTIVE' | 'SEASONALLY_CLOSED' | 'HIDDEN';
+
+export type LeadSourceChannel = 'WEBSITE_POPUP' | 'ENQUIRE_LINK' | 'SEASON_NOTIFY';
+export type LeadGroupSize = '1' | '2-3' | '4-6' | '7+';
+
+/** Body for `POST /api/public/leads`. */
+export interface LeadSubmitInput {
+  fullName: string;
+  phone: string;
+  interestedTripSlug?: string | null;
+  preferredMonth?: number | null;
+  groupSize?: LeadGroupSize | null;
+  sourceChannel: LeadSourceChannel;
+  campaignSource?: 'instagram' | 'whatsapp' | 'meta_ad' | null;
+  sourcePage?: string | null;
 }
 
 export type AnimationPreset = 'NONE' | 'SUBTLE' | 'CINEMATIC';
@@ -519,6 +566,10 @@ export interface TripSummary {
   maxAltitudeM?: number | null;
   /** Short "vibe" tags such as "Sunrise Summit". */
   vibeBadges?: string[];
+  /** SEASONALLY_CLOSED trips are browsable but not bookable. */
+  availabilityStatus?: TripAvailabilityStatus;
+  reopensLabel?: string | null;
+  seasonalNotice?: string | null;
 }
 
 export interface GalleryImage {
