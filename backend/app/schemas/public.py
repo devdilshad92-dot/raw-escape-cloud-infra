@@ -580,6 +580,74 @@ def resolve_cost_splitter(raw: object) -> CostSplitterSchema:
             pass
     return CostSplitterSchema.model_validate(DEFAULT_COST_SPLITTER)
 
+
+class DepartureHubSchema(CamelModel):
+    """Booking-pass countdown, readiness progress, calendar links and emergency contacts."""
+
+    enabled: bool = True
+    countdown_heading: str = Field(min_length=1, max_length=60)
+    departed_message: str = Field(min_length=1, max_length=160)
+    readiness_heading: str = Field(min_length=1, max_length=60)
+    payment_step_label: str = Field(min_length=1, max_length=60)
+    contacts_step_label: str = Field(min_length=1, max_length=60)
+    packing_step_label: str = Field(min_length=1, max_length=60)
+    calendar_heading: str = Field(min_length=1, max_length=60)
+    google_calendar_label: str = Field(min_length=1, max_length=40)
+    ics_label: str = Field(min_length=1, max_length=40)
+    contacts_heading: str = Field(min_length=1, max_length=60)
+    contacts_intro: str = Field(default="", max_length=300)
+    contacts_save_label: str = Field(min_length=1, max_length=40)
+    contacts_saved_message: str = Field(min_length=1, max_length=120)
+
+    _labels = field_validator(
+        "countdown_heading",
+        "departed_message",
+        "readiness_heading",
+        "payment_step_label",
+        "contacts_step_label",
+        "packing_step_label",
+        "calendar_heading",
+        "google_calendar_label",
+        "ics_label",
+        "contacts_heading",
+        "contacts_save_label",
+        "contacts_saved_message",
+        mode="before",
+    )(_collapse_spaces)
+
+    @field_validator("contacts_intro", mode="before")
+    @classmethod
+    def strip_intro(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+DEFAULT_DEPARTURE_HUB: dict[str, Any] = {
+    "enabled": True,
+    "countdown_heading": "Countdown to departure",
+    "departed_message": "Your trek has begun. Have a great climb!",
+    "readiness_heading": "Your trek readiness",
+    "payment_step_label": "Payment complete",
+    "contacts_step_label": "Emergency contacts added",
+    "packing_step_label": "Packing list ticked off",
+    "calendar_heading": "Add to your calendar",
+    "google_calendar_label": "Google Calendar",
+    "ics_label": "Download calendar invite",
+    "contacts_heading": "Emergency contacts",
+    "contacts_intro": "Add someone we can call for each traveller. Only our trek team sees these.",
+    "contacts_save_label": "Save contacts",
+    "contacts_saved_message": "Emergency contacts saved.",
+}
+
+
+def resolve_departure_hub(raw: object) -> DepartureHubSchema:
+    """Stored booking-pass hub settings, or the defaults when missing or no longer valid."""
+    if raw:
+        try:
+            return DepartureHubSchema.model_validate(raw)
+        except ValueError:
+            pass
+    return DepartureHubSchema.model_validate(DEFAULT_DEPARTURE_HUB)
+
 class SiteSettingsSchema(CamelModel):
     site_title: str
     tagline: str
@@ -594,6 +662,7 @@ class SiteSettingsSchema(CamelModel):
     readiness_check: ReadinessCheckSchema | None = None
     live_weather: LiveWeatherSchema | None = None
     cost_splitter: CostSplitterSchema | None = None
+    departure_hub: DepartureHubSchema | None = None
     # Visible homepage section keys, so menus on any page only link to sections that exist.
     homepage_sections: list[str] = []
 
@@ -1110,6 +1179,15 @@ class PickupPointSchema(CamelModel):
     name: str
     time: str
     location: str | None = None
+    # Optional meeting-point coordinates for calendar invites and maps; both or neither.
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+
+    @model_validator(mode="after")
+    def coordinates_in_pairs(self) -> "PickupPointSchema":
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("Set both latitude and longitude for a pickup point, or neither.")
+        return self
 
 
 class TripDetailSchema(TripSummarySchema):

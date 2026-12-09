@@ -1,3 +1,4 @@
+import logging
 import secrets
 import uuid
 from datetime import UTC, date, datetime, timedelta
@@ -8,7 +9,11 @@ from sqlalchemy.orm import selectinload
 
 from app.core.config import get_settings
 from app.core.exceptions import ConflictError, NotFoundError
-from app.core.rate_limit import booking_rate_limiter, pricing_quote_rate_limiter
+from app.core.rate_limit import (
+    booking_rate_limiter,
+    booking_update_rate_limiter,
+    pricing_quote_rate_limiter,
+)
 from app.core.security import create_booking_lookup_token, verify_booking_lookup_token
 from app.models import Batch, Booking, BookingStatus, BookingStatusHistory, Traveler
 from app.schemas.booking import (
@@ -16,10 +21,12 @@ from app.schemas.booking import (
     BookingCreateRequest,
     BookingReservationResponse,
     BookingStatusHistorySchema,
+    EmergencyContactsUpdateRequest,
     PriceQuoteRequest,
     PriceQuoteResponse,
     TravelerResponseSchema,
 )
+from app.schemas.public import PickupPointSchema
 from app.services.pricing import (
     PromoCodeError,
     advance_total_for,
@@ -31,6 +38,8 @@ from app.services.pricing import (
     resolve_seat_pricing,
 )
 from app.services.public_catalog import clean_packing_list, format_inr
+
+logger = logging.getLogger(__name__)
 
 _REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 _EXPIRABLE_STATUSES = (BookingStatus.RESERVED.value, BookingStatus.PAYMENT_PENDING.value)
@@ -156,6 +165,29 @@ def transition_booking_status(
     )
 
 
+def _meeting_point(booking: Booking, pickup_points: object) -> PickupPointSchema | None:
+    """The trip pickup point this booking boards at, matched by checkout's "name • time"."""
+    wanted = {
+        " ".join(value.split()).casefold()
+        for value in (booking.pickup_point, booking.package_pickup_location)
+        if value
+    }
+    if not wanted or not isinstance(pickup_points, list):
+        return None
+    for raw in pickup_points:
+        if not isinstance(raw, dict):
+            continue
+        name = " ".join(str(raw.get("name") or "").split())
+        time = " ".join(str(raw.get("time") or "").split())
+        candidates = {name.casefold(), f"{name} • {time}".casefold()}
+        if name and candidates & wanted:
+            try:
+                return PickupPointSchema.model_validate(raw)
+            except ValueError:
+                return None
+    return None
+
+
 def _map_booking_response(
     booking: Booking,
     *,
@@ -215,6 +247,7 @@ def _map_booking_response(
             duration_label=trip.duration_label,
         ),
         packing_list=clean_packing_list(trip.packing_list),
+        meeting_point=_meeting_point(booking, trip.pickup_points),
         travelers=[
             TravelerResponseSchema(
                 id=str(traveler.id),
@@ -657,6 +690,54 @@ async def cancel_booking_reservation(
         actor_type="customer",
     )
     await db.commit()
+
+    refreshed = await _load_booking_with_relations(db, booking_id=booking.id)
+    assert refreshed is not None
+    return _map_booking_response(refreshed, include_lookup_token=False)
+
+
+async def update_emergency_contacts(
+    db: AsyncSession,
+    public_reference: str,
+    payload: EmergencyContactsUpdateRequest,
+    *,
+    email: str | None,
+    lookup_token: str | None,
+    client_ip: str | None,
+) -> BookingReservationResponse:
+    """Let the booking owner add emergency contacts to a confirmed booking before departure."""
+    settings = get_settings()
+    booking_update_rate_limiter.check(
+        f"booking-update:{client_ip or 'unknown'}",
+        max_attempts=settings.booking_update_rate_limit_max_attempts,
+        window_seconds=settings.booking_update_rate_limit_window_seconds,
+    )
+    booking = await _load_booking_with_relations(
+        db, public_reference=public_reference, for_update=True
+    )
+    if booking is None or not _is_authorized_for_booking(
+        booking, email=email, lookup_token=lookup_token
+    ):
+        raise NotFoundError("Booking was not found.")
+    if booking.status != BookingStatus.CONFIRMED.value:
+        raise ConflictError("Emergency contacts can be added once the booking is confirmed.")
+    if booking.batch.start_date <= date.today():
+        raise ConflictError("This trek has already started. Message us to update contacts.")
+
+    travelers = {traveler.id: traveler for traveler in booking.travelers}
+    for contact in payload.contacts:
+        traveler = travelers.get(contact.traveler_id)
+        if traveler is None:
+            raise NotFoundError("Traveller was not found on this booking.")
+        traveler.emergency_contact_name = contact.name
+        traveler.emergency_contact_phone = contact.phone
+    await db.commit()
+    # Never log the contact details themselves.
+    logger.info(
+        "Emergency contacts updated for booking %s (%d travellers)",
+        booking.public_reference,
+        len(payload.contacts),
+    )
 
     refreshed = await _load_booking_with_relations(db, booking_id=booking.id)
     assert refreshed is not None

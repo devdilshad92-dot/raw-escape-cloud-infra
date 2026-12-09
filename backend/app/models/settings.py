@@ -85,4 +85,6 @@ class SiteSettings(TimestampMixin, Base):
     live_weather: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     # Trek-page "Split Cost with Friends" drawer: toggle and labels.
     cost_splitter: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Booking-pass countdown, readiness progress, calendar links and emergency contacts.
+    departure_hub: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 

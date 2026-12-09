@@ -11,6 +11,7 @@ from app.schemas.booking import (
     BookingCancelRequest,
     BookingCreateRequest,
     BookingReservationResponse,
+    EmergencyContactsUpdateRequest,
     PriceQuoteRequest,
     PriceQuoteResponse,
 )
@@ -26,6 +27,7 @@ from app.services.booking import (
     create_seat_reservation,
     get_booking_by_reference,
     quote_booking_price,
+    update_emergency_contacts,
 )
 from app.services.waitlist import trigger_waitlist_notifications
 
@@ -96,6 +98,29 @@ async def cancel_reservation(
     # Released seats may let waitlisted travellers book.
     await trigger_waitlist_notifications(db, uuid.UUID(cancelled.batch.id), notifier=notifier)
     return cancelled
+
+
+@bookings_router.put(
+    "/{public_reference}/emergency-contacts",
+    response_model=BookingReservationResponse,
+)
+async def save_emergency_contacts(
+    public_reference: str,
+    payload: EmergencyContactsUpdateRequest,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    email: Annotated[str | None, Query(max_length=255)] = None,
+    token: Annotated[str | None, Query(max_length=1024)] = None,
+) -> BookingReservationResponse:
+    """Add or change travellers' emergency contacts on a confirmed booking before departure."""
+    return await update_emergency_contacts(
+        db,
+        public_reference.strip().upper(),
+        payload,
+        email=email,
+        lookup_token=token,
+        client_ip=request.client.host if request.client else None,
+    )
 
 
 @bookings_router.post(
