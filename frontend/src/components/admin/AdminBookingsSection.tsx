@@ -211,16 +211,6 @@ export function AdminBookingsSection({
     const digits = booking.leadPhone.replace(/[^\d]/g, '');
     return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
   };
-        status: statusFilter,
-        search: searchQuery,
-      });
-      onBookingsChange(fresh);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to refresh bookings.');
-    } finally {
-      setIsBusy(false);
-    }
-  };
 
   const handleStatusSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
