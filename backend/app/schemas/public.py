@@ -770,7 +770,7 @@ class SiteSettingsSchema(CamelModel):
     altitude_scale: AltitudeScaleSchema | None = None
     enable_squad_referrals: bool = True
     referral_discount_inr: int = 250
-    whatsapp_templates: WhatsAppTemplatesSchema | None = None
+    # Admin quick-message templates are not public; they live on AdminSettingsResponse only.
     animation_preset: AnimationPreset = "CINEMATIC"
     stories_layout: SectionLayout = "CAROUSEL"
     gallery_layout: SectionLayout = "CAROUSEL"

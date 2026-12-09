@@ -287,3 +287,8 @@ async def test_cms_whatsapp_templates_roundtrip(
         updated.json()["whatsappTemplates"]["bookingConfirmed"]
         == "Confirmed {name} for {trip} on {date}: {passUrl}"
     )
+
+    # Templates are staff-only copy: the public settings endpoint never returns them.
+    public = await client.get("/api/public/settings")
+    assert public.status_code == 200
+    assert "whatsappTemplates" not in public.json()
