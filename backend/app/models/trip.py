@@ -90,6 +90,10 @@ class Trip(TimestampMixin, Base):
     # Travel notes keyed by mode: {"bus"?, "train"?, "air"?, "road"?}; null when unset.
     how_to_reach: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     cancellation_policy: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Optional price tiers (e.g. pickup city): [{"id", "name", "pickupLocation", "priceInr",
+    # "originalPriceInr"?, "advanceAmountInr"?, "notes"?}, ...]. When non-empty, every booking
+    # must choose one and it replaces the batch price.
+    packages: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
 
     is_featured: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)

@@ -132,6 +132,10 @@ class Booking(TimestampMixin, Base):
     lead_email: Mapped[str] = mapped_column(String(255), nullable=False)
     lead_phone: Mapped[str] = mapped_column(String(32), nullable=False)
     pickup_point: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    # Snapshot of the trip package chosen at reservation, kept even if the package changes.
+    package_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    package_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    package_pickup_location: Mapped[str | None] = mapped_column(String(150), nullable=True)
     whatsapp_opt_in: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
     reserved_until: Mapped[datetime | None] = mapped_column(
