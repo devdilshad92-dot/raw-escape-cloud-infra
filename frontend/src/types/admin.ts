@@ -8,8 +8,13 @@ import type {
   PickupPoint,
   SocialGalleryHeader,
   SocialLink,
+  GearItem,
   TripPackage,
 } from './landing';
+import type { GearAddon } from './booking';
+
+/** Admin input for a gear rate-card row; omit `id` for a new row. */
+export type GearItemInput = Omit<GearItem, 'id'> & { id?: string };
 
 /** Admin input for a trip package; omit `id` for a new tier. */
 export type TripPackageInput = Omit<TripPackage, 'id'> & { id?: string };
@@ -190,6 +195,7 @@ export interface AdminTrip {
   howToReach?: HowToReach | null;
   cancellationPolicy?: string | null;
   packages?: TripPackage[];
+  gearItems?: GearItem[];
   shortDescription: string | null;
   description: string | null;
   basePriceInr: number;
@@ -235,6 +241,8 @@ export interface AdminTripCreateInput {
   packingList?: PackingCategory[];
   /** Replaces the whole list; omit `id` for new tiers and keep ids of existing ones. */
   packages?: TripPackageInput[];
+  /** Replaces the whole rate card; omit `id` for new rows. */
+  gearItems?: GearItemInput[];
   categoryIds?: string[];
   isFeatured?: boolean;
   isPublished?: boolean;
@@ -312,6 +320,8 @@ export interface AdminBookingSummary {
   packageId?: string | null;
   packageName?: string | null;
   packagePickupLocation?: string | null;
+  gearAddons?: GearAddon[];
+  addonsTotalInr?: number;
   reservedUntil: string | null;
   confirmedAt: string | null;
   createdAt: string;

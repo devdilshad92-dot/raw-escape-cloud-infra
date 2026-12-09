@@ -255,6 +255,17 @@ export interface TripPackage {
   notes?: string | null;
 }
 
+/** One gear rate-card row; at least one of the two prices is set (per unit, whole trip). */
+export interface GearItem {
+  id: string;
+  name: string;
+  rentPriceInr?: number | null;
+  buyPriceInr?: number | null;
+  notes?: string | null;
+}
+
+export type GearMode = 'RENT' | 'BUY';
+
 export interface TripDetail extends TripSummary {
   description: string | null;
   maxAltitudeM?: number | null;
@@ -272,6 +283,8 @@ export interface TripDetail extends TripSummary {
   packingList?: PackingCategory[];
   /** Price tiers; when non-empty the package price replaces the batch price. */
   packages?: TripPackage[];
+  /** Gear to rent or buy as optional checkout add-ons. */
+  gearItems?: GearItem[];
   batches: BatchAvailability[];
 }
 

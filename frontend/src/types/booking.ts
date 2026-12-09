@@ -1,4 +1,18 @@
-import type { PackingCategory } from './landing';
+import type { GearMode, PackingCategory } from './landing';
+
+/** A gear add-on request; the server prices it from the trip's rate card. */
+export interface GearSelection {
+  itemId: string;
+  mode: GearMode;
+  quantity: number;
+}
+
+/** A gear add-on line as priced by the server. */
+export interface GearAddon extends GearSelection {
+  name: string;
+  unitPriceInr: number;
+  lineTotalInr: number;
+}
 
 /**
  * Domain contracts matching FastAPI CamelModel booking & payment schemas.
@@ -29,6 +43,8 @@ export interface BookingCreateInput {
   promoCode?: string | null;
   /** Required when the trip has packages; the package sets the per-seat price. */
   packageId?: string | null;
+  /** Optional gear add-ons; always charged with the first online payment. */
+  gear?: GearSelection[];
   /** `ADVANCE` pays the batch's per-seat deposit now and the balance later. */
   paymentOption?: PaymentOption;
 }
@@ -94,6 +110,9 @@ export interface BookingReservation {
   packageId?: string | null;
   packageName?: string | null;
   packagePickupLocation?: string | null;
+  /** Itemized gear add-ons; `totalAmountInr` includes `addonsTotalInr`. */
+  gearAddons?: GearAddon[];
+  addonsTotalInr?: number;
   whatsappOptIn: boolean;
   reservedUntil: string | null;
   confirmedAt: string | null;
@@ -135,6 +154,7 @@ export interface PriceQuoteInput {
   promoCode?: string | null;
   /** Required when the trip has packages. */
   packageId?: string | null;
+  gear?: GearSelection[];
 }
 
 /** `POST /api/public/pricing/quote`: live breakdown in whole rupees; nothing is reserved. */
@@ -152,11 +172,16 @@ export interface PriceQuote {
   promoDiscountInr: number;
   /** Why the requested promo code was not applied, when it was not. */
   promoError: string | null;
+  gearAddons?: GearAddon[];
+  addonsTotalInr?: number;
+  /** Discounted trip fare without add-ons. */
+  fareTotalInr?: number;
+  /** Payable total: fare + add-ons. */
   totalInr: number;
   totalFormatted: string;
   /** Per-seat deposit offered by the batch, if any. */
   advanceAmountInr?: number | null;
-  /** Deposit for this booking; null when no deposit is offered or it would not be below the total. */
+  /** Due now with a deposit (deposit × seats + add-ons); null when no deposit applies. */
   advanceTotalInr?: number | null;
   balanceAfterAdvanceInr?: number | null;
 }
