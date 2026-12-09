@@ -62,7 +62,7 @@ const TRIP: TripDetail = {
   itinerary: [],
   inclusions: [],
   exclusions: [],
-  pickupPoints: [],
+  pickupPoints: [{ name: 'Indiranagar Metro Station', time: '21:30' }],
   packages: [BENGALURU, KOCHI],
   batches: [
     {
@@ -304,6 +304,11 @@ describe('package at checkout', () => {
 
     fireEvent.change(screen.getByLabelText('Package'), { target: { value: 'kochi' } });
     await waitFor(() => expect(quoteBodies().at(-1)?.packageId).toBe('kochi'));
+    // The package's own pickup replaces the general pickup dropdown.
+    expect(screen.getByTestId('checkout-package-pickup')).toHaveTextContent(
+      'Vyttila Hub (set by the From Kochi package)',
+    );
+    expect(screen.queryByLabelText('Pickup Point')).not.toBeInTheDocument();
     expect(await screen.findByTestId('checkout-total-payable')).toHaveTextContent('₹3,000');
     // The Kochi package offers a deposit.
     expect(await screen.findByRole('radio', { name: /Pay advance/i })).toBeInTheDocument();
@@ -324,7 +329,10 @@ describe('package at checkout', () => {
     const reserveCall = fetchSpy.mock.calls.find(
       ([url, init]) => String(url).endsWith('/api/public/bookings') && init?.method === 'POST',
     );
-    expect(JSON.parse(String(reserveCall?.[1]?.body))).toMatchObject({ packageId: 'kochi' });
+    expect(JSON.parse(String(reserveCall?.[1]?.body))).toMatchObject({
+      packageId: 'kochi',
+      pickupPoint: 'Vyttila Hub',
+    });
   });
 
   it('falls back to the cheapest package when the link names an unknown one', async () => {
@@ -342,7 +350,19 @@ describe('package on the booking pass', () => {
       </MemoryRouter>,
     );
     expect(screen.getByTestId('pass-package')).toHaveTextContent('From Bengaluru');
-    expect(screen.getByTestId('pass-package')).toHaveTextContent('Pickup: Majestic');
+    expect(screen.getByTestId('pass-pickup')).toHaveTextContent('Majestic');
+  });
+
+  it("shows the package's pickup over a mismatched general pickup", () => {
+    render(
+      <MemoryRouter>
+        <BookingPassCard
+          booking={reservation({ pickupPoint: 'Indiranagar Metro Station • 21:30' })}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId('pass-pickup')).toHaveTextContent('Majestic');
+    expect(screen.queryByText(/Indiranagar/)).not.toBeInTheDocument();
   });
 
   it('omits the row for bookings without a package', () => {

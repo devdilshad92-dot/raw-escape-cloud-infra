@@ -150,18 +150,14 @@ export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
             <dt className="font-label text-label-sm text-on-surface-variant">Package</dt>
             <dd data-testid="pass-package" className="font-body text-body-md text-on-surface">
               {booking.packageName}
-              {booking.packagePickupLocation && (
-                <span className="block text-on-surface-variant">
-                  Pickup: {booking.packagePickupLocation}
-                </span>
-              )}
             </dd>
           </div>
         )}
         <div className="flex flex-col gap-gutter-xs">
           <dt className="font-label text-label-sm text-on-surface-variant">Pickup Point</dt>
-          <dd className="font-body text-body-md text-on-surface">
-            {booking.pickupPoint || 'Coordinated by trip captain'}
+          <dd data-testid="pass-pickup" className="font-body text-body-md text-on-surface">
+            {/* The package's pickup wins over an older, independently chosen point. */}
+            {booking.packagePickupLocation || booking.pickupPoint || 'Coordinated by trip captain'}
           </dd>
         </div>
         <div className="flex flex-col gap-gutter-xs">

@@ -185,6 +185,7 @@ export function CheckoutPage() {
   }, [batchId, reloadNonce, requestedPackageId]);
 
   const selectedPackage = findPackage(trip?.packages, packageId);
+  const packagePickup = selectedPackage?.pickupLocation?.trim() || null;
   const gear = useMemo(
     () => gearSelections(trip?.gearItems, gearQuantities),
     [trip, gearQuantities],
@@ -353,7 +354,8 @@ export function CheckoutPage() {
           leadName: trimmedName,
           leadEmail: trimmedEmail,
           leadPhone: trimmedPhone,
-          pickupPoint: pickupPoint.trim() || null,
+          // A package with its own pickup decides the boarding point (the server enforces it).
+          pickupPoint: packagePickup ?? (pickupPoint.trim() || null),
           whatsappOptIn,
           travelers,
           idempotencyKey,
@@ -834,7 +836,22 @@ export function CheckoutPage() {
                           />
                         )}
 
-                        {trip.pickupPoints.length > 0 && (
+                        {packagePickup ? (
+                          <div className="flex flex-col gap-gutter-xs">
+                            <span className="font-label text-label-sm text-on-surface-variant">
+                              Pickup Point
+                            </span>
+                            <p
+                              data-testid="checkout-package-pickup"
+                              className="font-body text-body-md text-on-surface"
+                            >
+                              {packagePickup}{' '}
+                              <span className="text-on-surface-variant">
+                                (set by the {selectedPackage?.name} package)
+                              </span>
+                            </p>
+                          </div>
+                        ) : trip.pickupPoints.length > 0 && (
                           <label className="flex flex-col gap-gutter-xs">
                             <span className="font-label text-label-sm text-on-surface-variant">
                               Pickup Point
