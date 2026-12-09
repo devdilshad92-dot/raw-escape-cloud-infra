@@ -14,6 +14,7 @@ from app.schemas.public import (
     BeginnerGuideSchema,
     CategoryDetailSchema,
     CategoryFilterSchema,
+    GearItemSchema,
     HeroContentSchema,
     LandingPageResponse,
     LandingSectionConfigSchema,
@@ -130,20 +131,30 @@ def clean_packing_list(raw: Any) -> list[dict[str, Any]]:
     return groups
 
 
-def clean_packages(raw: Any) -> list[dict[str, Any]]:
-    """Keep only valid, uniquely-identified packages from stored JSON (never fail a page)."""
-    packages: list[dict[str, Any]] = []
+def _clean_identified(raw: Any, schema: type[TripPackageSchema | GearItemSchema]) -> list[dict]:
+    """Keep only valid, uniquely-identified rows from stored JSON (never fail a page)."""
+    rows: list[dict[str, Any]] = []
     seen: set[str] = set()
     for item in raw or []:
         try:
-            package = TripPackageSchema.model_validate(item)
+            row = schema.model_validate(item)
         except (TypeError, ValueError):
             continue
-        if package.id in seen:
+        if row.id in seen:
             continue
-        seen.add(package.id)
-        packages.append(package.model_dump())
-    return packages
+        seen.add(row.id)
+        rows.append(row.model_dump())
+    return rows
+
+
+def clean_packages(raw: Any) -> list[dict[str, Any]]:
+    """Valid trip packages from stored JSON."""
+    return _clean_identified(raw, TripPackageSchema)
+
+
+def clean_gear_items(raw: Any) -> list[dict[str, Any]]:
+    """Valid gear rate-card rows from stored JSON."""
+    return _clean_identified(raw, GearItemSchema)
 
 
 def find_package(raw: Any, package_id: str) -> dict[str, Any] | None:
@@ -459,6 +470,7 @@ async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSche
         how_to_reach=compact_how_to_reach(trip.how_to_reach),
         cancellation_policy=trip.cancellation_policy,
         packages=clean_packages(trip.packages),
+        gear_items=clean_gear_items(trip.gear_items),
         batches=[_map_batch_availability(b) for b in active_batches],
     )
 

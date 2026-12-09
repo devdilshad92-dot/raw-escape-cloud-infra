@@ -313,18 +313,95 @@ class TripPackageSchema(TripPackageInputSchema):
     id: str = Field(min_length=1, max_length=40, pattern=_PACKAGE_ID_PATTERN)
 
 
+def _assign_stable_ids[T: TripPackageInputSchema | GearItemInputSchema](
+    items: list[T] | None, prefix: str, label: str
+) -> list[T] | None:
+    """Give new rows an id and reject duplicates, so bookings can reference them later."""
+    seen: set[str] = set()
+    for item in items or []:
+        if item.id is None:
+            item.id = f"{prefix}-{secrets.token_hex(4)}"
+        if item.id in seen:
+            raise ValueError(f"{label} id '{item.id}' is used more than once.")
+        seen.add(item.id)
+    return items
+
+
 def with_package_ids(
     packages: list[TripPackageInputSchema] | None,
 ) -> list[TripPackageInputSchema] | None:
-    """Give new packages an id and reject duplicate ids, so bookings can reference a tier."""
-    seen: set[str] = set()
-    for package in packages or []:
-        if package.id is None:
-            package.id = f"pkg-{secrets.token_hex(4)}"
-        if package.id in seen:
-            raise ValueError(f"Package id '{package.id}' is used more than once.")
-        seen.add(package.id)
-    return packages
+    return _assign_stable_ids(packages, "pkg", "Package")
+
+
+MAX_GEAR_ITEMS = 20
+
+
+class GearItemInputSchema(CamelModel):
+    """One rate-card row: gear a traveller can rent and/or buy. Omit `id` for new rows."""
+
+    id: str | None = Field(default=None, min_length=1, max_length=40, pattern=_PACKAGE_ID_PATTERN)
+    name: str = Field(min_length=1, max_length=80)
+    # Per unit for the whole trip; at least one of the two must be set.
+    rent_price_inr: int | None = Field(default=None, ge=1)
+    buy_price_inr: int | None = Field(default=None, ge=1)
+    notes: str | None = Field(default=None, max_length=200)
+
+    @field_validator("name", "notes", mode="before")
+    @classmethod
+    def strip_text(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+    @model_validator(mode="after")
+    def check_prices(self) -> "GearItemInputSchema":
+        if self.rent_price_inr is None and self.buy_price_inr is None:
+            raise ValueError("A gear item needs a rent price, a buy price, or both.")
+        return self
+
+
+class GearItemSchema(GearItemInputSchema):
+    """A stored gear item; always carries its stable `id`."""
+
+    id: str = Field(min_length=1, max_length=40, pattern=_PACKAGE_ID_PATTERN)
+
+
+GearMode = Literal["RENT", "BUY"]
+MAX_GEAR_QUANTITY = 20
+
+
+class GearSelectionSchema(CamelModel):
+    """A traveller's request for one gear item, e.g. rent 2 trekking poles."""
+
+    item_id: str = Field(min_length=1, max_length=40)
+    mode: GearMode
+    quantity: int = Field(ge=1, le=MAX_GEAR_QUANTITY)
+
+
+def check_unique_gear_lines(
+    selections: list[GearSelectionSchema],
+) -> list[GearSelectionSchema]:
+    keys = [(s.item_id, s.mode) for s in selections]
+    if len(keys) != len(set(keys)):
+        raise ValueError("Each gear item may appear once per mode; combine the quantities.")
+    return selections
+
+
+class GearAddonSchema(CamelModel):
+    """A gear add-on as priced by the server and stored on the booking."""
+
+    item_id: str
+    name: str
+    mode: GearMode
+    quantity: int
+    unit_price_inr: int
+    line_total_inr: int
+
+
+def with_gear_ids(
+    items: list[GearItemInputSchema] | None,
+) -> list[GearItemInputSchema] | None:
+    return _assign_stable_ids(items, "gear", "Gear item")
 
 
 class PickupPointSchema(CamelModel):
@@ -349,5 +426,7 @@ class TripDetailSchema(TripSummarySchema):
     cancellation_policy: str | None = None
     # Price tiers; when present a booking must choose one and it sets the per-seat price.
     packages: list[TripPackageSchema] = Field(default_factory=list)
+    # Optional rate card of gear to rent or buy as checkout add-ons.
+    gear_items: list[GearItemSchema] = Field(default_factory=list)
     batches: list[BatchAvailabilitySchema]
 

@@ -49,7 +49,7 @@ from app.schemas.admin_cms import (
 from app.schemas.public import compact_how_to_reach
 from app.services.booking import _as_utc, transition_booking_status
 from app.services.certificates import issue_certificates
-from app.services.public_catalog import clean_packages
+from app.services.public_catalog import clean_gear_items, clean_packages
 
 
 def _record_audit(
@@ -125,6 +125,7 @@ def _to_trip_response(trip: Trip) -> AdminTripResponse:
         how_to_reach=compact_how_to_reach(trip.how_to_reach),
         cancellation_policy=trip.cancellation_policy,
         packages=clean_packages(trip.packages),
+        gear_items=clean_gear_items(trip.gear_items),
         short_description=trip.short_description,
         description=trip.description,
         base_price_inr=trip.base_price_inr,
@@ -528,8 +529,9 @@ async def update_admin_trip(
     changes = payload.model_dump(mode="json", exclude_unset=True)
     if "how_to_reach" in changes:
         changes["how_to_reach"] = compact_how_to_reach(changes["how_to_reach"])
-    if "packages" in changes and changes["packages"] is None:
-        changes["packages"] = []
+    for list_field in ("packages", "gear_items"):
+        if list_field in changes and changes[list_field] is None:
+            changes[list_field] = []
     if "category_ids" in changes:
         trip.categories = await _resolve_categories(db, payload.category_ids or [])
         changes.pop("category_ids")

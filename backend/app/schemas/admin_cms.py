@@ -7,10 +7,14 @@ from pydantic import Field, field_validator, model_validator
 from app.core.url_safety import validate_link
 from app.schemas.public import (
     MAX_CANCELLATION_POLICY_LENGTH,
+    MAX_GEAR_ITEMS,
     MAX_TRIP_PACKAGES,
     BeginnerGuideSchema,
     CamelModel,
     GalleryImageSchema,
+    GearAddonSchema,
+    GearItemInputSchema,
+    GearItemSchema,
     HowToReachSchema,
     ItineraryDaySchema,
     LandingSectionConfigSchema,
@@ -20,6 +24,7 @@ from app.schemas.public import (
     TripPackageInputSchema,
     TripPackageSchema,
     clean_cancellation_policy,
+    with_gear_ids,
     with_package_ids,
 )
 
@@ -316,6 +321,8 @@ class AdminTripCreateRequest(CamelModel):
     packages: list[TripPackageInputSchema] = Field(
         default_factory=list, max_length=MAX_TRIP_PACKAGES
     )
+    # Optional gear rate card for checkout add-ons.
+    gear_items: list[GearItemInputSchema] = Field(default_factory=list, max_length=MAX_GEAR_ITEMS)
     category_ids: list[uuid.UUID] = Field(default_factory=list)
     is_featured: bool = False
     is_published: bool = True
@@ -324,6 +331,7 @@ class AdminTripCreateRequest(CamelModel):
         clean_cancellation_policy
     )
     _package_ids = field_validator("packages")(with_package_ids)
+    _gear_ids = field_validator("gear_items")(with_gear_ids)
 
     @model_validator(mode="after")
     def validate_original_price(self) -> "AdminTripCreateRequest":
@@ -362,6 +370,8 @@ class AdminTripUpdateRequest(CamelModel):
     packages: list[TripPackageInputSchema] | None = Field(
         default=None, max_length=MAX_TRIP_PACKAGES
     )
+    # Replaces the whole rate card; keep existing ids. null or [] removes it.
+    gear_items: list[GearItemInputSchema] | None = Field(default=None, max_length=MAX_GEAR_ITEMS)
     category_ids: list[uuid.UUID] | None = None
     is_featured: bool | None = None
     is_published: bool | None = None
@@ -370,6 +380,7 @@ class AdminTripUpdateRequest(CamelModel):
         clean_cancellation_policy
     )
     _package_ids = field_validator("packages")(with_package_ids)
+    _gear_ids = field_validator("gear_items")(with_gear_ids)
 
 
 class AdminTripResponse(CamelModel):
@@ -383,6 +394,7 @@ class AdminTripResponse(CamelModel):
     how_to_reach: HowToReachSchema | None = None
     cancellation_policy: str | None = None
     packages: list[TripPackageSchema] = Field(default_factory=list)
+    gear_items: list[GearItemSchema] = Field(default_factory=list)
     short_description: str | None = None
     description: str | None = None
     base_price_inr: int
@@ -476,6 +488,8 @@ class AdminBookingSummaryResponse(CamelModel):
     package_id: str | None = None
     package_name: str | None = None
     package_pickup_location: str | None = None
+    gear_addons: list[GearAddonSchema] = Field(default_factory=list)
+    addons_total_inr: int = 0
     reserved_until: datetime | None = None
     confirmed_at: datetime | None = None
     created_at: datetime
