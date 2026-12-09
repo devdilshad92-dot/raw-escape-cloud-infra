@@ -18,6 +18,7 @@ from app.schemas.public import (
     CategoryFilterSchema,
     GearItemSchema,
     HeroContentSchema,
+    HeroSlideSchema,
     LandingPageResponse,
     LandingSectionConfigSchema,
     ReviewSchema,
@@ -42,6 +43,7 @@ from app.schemas.public import (
     resolve_readiness_check,
     resolve_trek_comparison,
     resolve_whatsapp_templates,
+    stored_hero_slides,
 )
 from app.services.faqs import list_public_faqs
 
@@ -94,6 +96,9 @@ def _map_site_settings(row: SiteSettings) -> SiteSettingsSchema:
         enable_squad_referrals=row.enable_squad_referrals,
         referral_discount_inr=row.referral_discount_inr,
         whatsapp_templates=resolve_whatsapp_templates(row.whatsapp_templates),
+        animation_preset=row.animation_preset,
+        stories_layout=row.stories_layout,
+        gallery_layout=row.gallery_layout,
         homepage_sections=[
             item["key"]
             for item in sorted(
@@ -385,6 +390,21 @@ async def get_landing_page_data(db: AsyncSession) -> LandingPageResponse:
             cta_href=settings_row.hero_cta_href or "#upcoming-treks-heading",
         )
 
+    hero_slides = stored_hero_slides(settings_row.hero_slides)
+    if not hero_slides and hero is not None:
+        # No carousel configured: the single CMS hero becomes the only slide.
+        hero_slides = [
+            HeroSlideSchema(
+                id="hero",
+                image_url=hero.image_url,
+                image_alt=hero.image_alt,
+                headline=hero.headline,
+                subheadline=hero.subheadline,
+                primary_cta_label=hero.cta_label,
+                primary_cta_href=hero.cta_href,
+            )
+        ]
+
     # Section copy comes from site settings; photos come from `social_gallery_items`.
     # Any legacy `moments` key left in the settings JSON is ignored.
     social_gallery = None
@@ -403,6 +423,8 @@ async def get_landing_page_data(db: AsyncSession) -> LandingPageResponse:
         site_settings=_map_site_settings(settings_row),
         announcement=announcement,
         hero=hero,
+        hero_slides=hero_slides,
+        hero_autoplay_ms=settings_row.hero_autoplay_ms if len(hero_slides) > 1 else 0,
         categories=[
             CategoryFilterSchema(id=c.id, slug=c.slug, label=c.label) for c in categories
         ],

@@ -66,6 +66,7 @@ from app.schemas.public import (
     resolve_readiness_check,
     resolve_trek_comparison,
     resolve_whatsapp_templates,
+    stored_hero_slides,
 )
 from app.services.booking import _as_utc, transition_booking_status
 from app.services.certificates import issue_certificates
@@ -128,6 +129,11 @@ def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
         enable_squad_referrals=row.enable_squad_referrals,
         referral_discount_inr=row.referral_discount_inr,
         whatsapp_templates=resolve_whatsapp_templates(row.whatsapp_templates),
+        animation_preset=row.animation_preset,
+        hero_slides=stored_hero_slides(row.hero_slides),
+        hero_autoplay_ms=row.hero_autoplay_ms,
+        stories_layout=row.stories_layout,
+        gallery_layout=row.gallery_layout,
         social_gallery=(
             {k: v for k, v in row.social_gallery.items() if k != "moments"}
             if row.social_gallery
