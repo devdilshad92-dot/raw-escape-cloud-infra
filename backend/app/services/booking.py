@@ -442,6 +442,7 @@ async def create_seat_reservation(
     now = datetime.now(UTC)
     hold_until = now + timedelta(minutes=settings.reservation_hold_minutes)
     package = seat_pricing.package
+    package_pickup = package.get("pickup_location") if package else None
 
     booking = Booking(
         public_reference=_generate_public_reference(),
@@ -466,10 +467,11 @@ async def create_seat_reservation(
         lead_name=payload.lead_name,
         lead_email=payload.lead_email,
         lead_phone=payload.lead_phone,
-        pickup_point=payload.pickup_point,
+        # A package that names its own pickup decides where this booking boards.
+        pickup_point=package_pickup or payload.pickup_point,
         package_id=package["id"] if package else None,
         package_name=package["name"] if package else None,
-        package_pickup_location=package.get("pickup_location") if package else None,
+        package_pickup_location=package_pickup,
         whatsapp_opt_in=payload.whatsapp_opt_in,
         reserved_until=hold_until,
         notes=payload.notes,

@@ -442,6 +442,8 @@ require `packageId`:
 - The quote returns `packageId` and `packageName`.
 - The booking stores a snapshot (`packageId`, `packageName`, `packagePickupLocation`) that
   later package edits do not change. Booking and admin booking responses expose it.
+- When the package has a `pickupLocation`, it becomes the booking's `pickupPoint`, and any
+  `pickupPoint` sent in the request is ignored.
 - An idempotent replay must use the same `packageId`, otherwise it returns `409`.
 
 ### Gear rate card and add-ons

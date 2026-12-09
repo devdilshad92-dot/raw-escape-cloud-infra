@@ -258,13 +258,20 @@ async def test_reservation_snapshots_package_and_charges_its_price(
 
     res = await client.post(
         BOOKINGS_URL,
-        json=_booking_payload(batch, packageId="kochi", paymentOption="ADVANCE"),
+        json=_booking_payload(
+            batch,
+            packageId="kochi",
+            paymentOption="ADVANCE",
+            # A stale general pickup from the dropdown must not override the package's.
+            pickupPoint="Indiranagar Metro Station • 21:30",
+        ),
     )
     assert res.status_code == 201, res.text
     body = res.json()
     assert body["packageId"] == "kochi"
     assert body["packageName"] == "From Kochi"
     assert body["packagePickupLocation"] == "Vyttila Hub"
+    assert body["pickupPoint"] == "Vyttila Hub"
     assert body["unitPriceInr"] == 3000
     assert body["totalAmountInr"] == 6000
     assert body["upfrontAmountInr"] == 2000
