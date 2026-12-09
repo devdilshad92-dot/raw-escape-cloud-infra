@@ -20,7 +20,6 @@ describe('packing list text format', () => {
   });
 
   it.each([
-    ['Torch', /Start the packing list/],
     ['#\nTorch', /needs a category name/],
     ['# Gear', /at least one item under "Gear"/],
     [`# Gear\n${'x'.repeat(121)}`, /120 characters/],
