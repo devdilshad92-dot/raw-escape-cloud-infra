@@ -6,6 +6,7 @@ import type {
   ItineraryDay,
   LandingSectionConfig,
   NavigationConfig,
+  PostBookingAddons,
   TrekComparison,
   PackingCategory,
   PickupPoint,
@@ -81,6 +82,8 @@ export interface AdminSettingsPayload {
   batchDiscovery?: BatchDiscovery | null;
   /** Destinations-page trek comparison; `null` keeps the defaults. */
   trekComparison?: TrekComparison | null;
+  /** Booking-pass gear panel; `null` keeps the defaults (switched off). */
+  postBookingAddons?: PostBookingAddons | null;
 }
 
 export interface AdminSettingsRecord extends AdminSettingsPayload {

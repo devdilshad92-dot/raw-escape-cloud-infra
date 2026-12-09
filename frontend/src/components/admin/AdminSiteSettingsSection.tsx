@@ -23,6 +23,8 @@ import { BatchDiscoveryEditor } from './BatchDiscoveryEditor';
 import { normalizeBatchDiscovery } from '../../utils/batchDiscoveryDraft';
 import { TrekComparisonEditor } from './TrekComparisonEditor';
 import { normalizeTrekComparison } from '../../utils/trekComparisonDraft';
+import { PostBookingAddonsEditor } from './PostBookingAddonsEditor';
+import { normalizePostBookingAddons } from '../../utils/postBookingAddonsDraft';
 import { isSafeCtaLink } from '../../utils/urlSafety';
 import { S3UploadField } from './S3UploadField';
 
@@ -117,6 +119,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
       navigation: null,
       batchDiscovery: null,
       trekComparison: null,
+      postBookingAddons: null,
     };
   }
 
@@ -149,6 +152,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
     navigation: record.navigation ?? null,
     batchDiscovery: record.batchDiscovery ?? null,
     trekComparison: record.trekComparison ?? null,
+    postBookingAddons: record.postBookingAddons ?? null,
   };
 }
 
@@ -277,6 +281,11 @@ export function AdminSiteSettingsSection({
       setError(comparison.error);
       return;
     }
+    const addons = normalizePostBookingAddons(draft.postBookingAddons);
+    if (addons.error) {
+      setError(addons.error);
+      return;
+    }
 
     setError(null);
     setStatusMessage(null);
@@ -310,6 +319,7 @@ export function AdminSiteSettingsSection({
         navigation: navigation.value,
         batchDiscovery: discovery.value,
         trekComparison: comparison.value,
+        postBookingAddons: addons.value,
       };
 
       const saved = await updateAdminSettings(token, payload);
@@ -745,6 +755,14 @@ export function AdminSiteSettingsSection({
           <TrekComparisonEditor
             value={draft.trekComparison}
             onChange={(trekComparison) => setDraft((prev) => ({ ...prev, trekComparison }))}
+          />
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+          <legend className="font-label text-label-lg text-on-surface">Add Gear After Booking</legend>
+          <PostBookingAddonsEditor
+            value={draft.postBookingAddons}
+            onChange={(postBookingAddons) => setDraft((prev) => ({ ...prev, postBookingAddons }))}
           />
         </fieldset>
 
