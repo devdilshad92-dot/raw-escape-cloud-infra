@@ -131,6 +131,7 @@ export function LandingPage({
         serviceStatus={serviceStatus}
         onSelectCategory={setActiveCategory}
         onOpenStatusDrawer={() => setIsStatusDrawerOpen(true)}
+        sections={orderedSections.map((section) => section.key)}
       />
 
       <main className="flex-1 w-full max-w-6xl mx-auto flex flex-col gap-section px-page-margin md:px-gutter-xl py-gutter-lg md:py-gutter-xl">
