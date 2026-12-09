@@ -19,6 +19,8 @@ import {
 } from '../../utils/trustBadges';
 import { normalizeNavigation } from '../../utils/navigationDraft';
 import { NavigationEditor } from './NavigationEditor';
+import { BatchDiscoveryEditor } from './BatchDiscoveryEditor';
+import { normalizeBatchDiscovery } from '../../utils/batchDiscoveryDraft';
 import { isSafeCtaLink } from '../../utils/urlSafety';
 import { S3UploadField } from './S3UploadField';
 
@@ -111,6 +113,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
       trustBadges: [],
       beginnerGuide: null,
       navigation: null,
+      batchDiscovery: null,
     };
   }
 
@@ -141,6 +144,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
     trustBadges: record.trustBadges ?? [],
     beginnerGuide: record.beginnerGuide ?? null,
     navigation: record.navigation ?? null,
+    batchDiscovery: record.batchDiscovery ?? null,
   };
 }
 
@@ -259,6 +263,11 @@ export function AdminSiteSettingsSection({
       setError(navigation.error);
       return;
     }
+    const discovery = normalizeBatchDiscovery(draft.batchDiscovery);
+    if (discovery.error) {
+      setError(discovery.error);
+      return;
+    }
 
     setError(null);
     setStatusMessage(null);
@@ -290,6 +299,7 @@ export function AdminSiteSettingsSection({
         trustBadges: badges.value,
         beginnerGuide: guide.value,
         navigation: navigation.value,
+        batchDiscovery: discovery.value,
       };
 
       const saved = await updateAdminSettings(token, payload);
@@ -707,6 +717,16 @@ export function AdminSiteSettingsSection({
           <NavigationEditor
             value={draft.navigation}
             onChange={(navigation) => setDraft((prev) => ({ ...prev, navigation }))}
+          />
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+          <legend className="font-label text-label-lg text-on-surface">
+            Upcoming Batches Filters &amp; Cards
+          </legend>
+          <BatchDiscoveryEditor
+            value={draft.batchDiscovery}
+            onChange={(batchDiscovery) => setDraft((prev) => ({ ...prev, batchDiscovery }))}
           />
         </fieldset>
 

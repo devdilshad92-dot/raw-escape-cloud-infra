@@ -1,4 +1,5 @@
 import type {
+  BatchDiscovery,
   BeginnerGuide,
   GalleryImage,
   HowToReach,
@@ -75,6 +76,8 @@ export interface AdminSettingsPayload {
   beginnerGuide?: BeginnerGuide | null;
   /** Header menu; `null` keeps the default menu. */
   navigation?: NavigationConfig | null;
+  /** Homepage Upcoming Batches controls; `null` keeps the defaults. */
+  batchDiscovery?: BatchDiscovery | null;
 }
 
 export interface AdminSettingsRecord extends AdminSettingsPayload {
@@ -194,6 +197,8 @@ export interface AdminTrip {
   locationSummary: string;
   durationLabel: string;
   difficulty: string;
+  /** Broad area for the homepage region filter, e.g. "Western Ghats". */
+  region?: string | null;
   maxAltitudeM?: number | null;
   howToReach?: HowToReach | null;
   cancellationPolicy?: string | null;
@@ -220,6 +225,8 @@ export interface AdminTripCreateInput {
   locationSummary: string;
   durationLabel: string;
   difficulty: string;
+  /** Up to 80 characters; blank or null clears it. */
+  region?: string | null;
   /** Highest point in metres (1–9000), printed on completion certificates; null clears. */
   maxAltitudeM?: number | null;
   /** Blank notes are dropped; all blank (or null) clears it. */

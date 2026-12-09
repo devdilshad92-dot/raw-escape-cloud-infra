@@ -52,6 +52,7 @@ interface TripDraftState {
   locationSummary: string;
   durationLabel: string;
   difficulty: string;
+  region: string;
   maxAltitudeM: string;
   travelNotes: TravelNotesDraft;
   cancellationPolicy: string;
@@ -83,6 +84,7 @@ const EMPTY_TRIP_DRAFT: TripDraftState = {
   locationSummary: '',
   durationLabel: '2D/1N',
   difficulty: 'Moderate',
+  region: '',
   maxAltitudeM: '',
   travelNotes: toTravelNotesDraft(null),
   cancellationPolicy: '',
@@ -224,6 +226,7 @@ export function AdminCatalogSection({
       locationSummary: trip.locationSummary,
       durationLabel: trip.durationLabel,
       difficulty: trip.difficulty,
+      region: trip.region ?? '',
       maxAltitudeM: trip.maxAltitudeM != null ? String(trip.maxAltitudeM) : '',
       travelNotes: toTravelNotesDraft(trip.howToReach),
       cancellationPolicy: trip.cancellationPolicy ?? '',
@@ -357,6 +360,7 @@ export function AdminCatalogSection({
           locationSummary: tripDraft.locationSummary.trim(),
           durationLabel: tripDraft.durationLabel.trim(),
           difficulty: tripDraft.difficulty.trim(),
+          region: tripDraft.region.trim() || null,
           maxAltitudeM: altitude.value,
           howToReach: toHowToReachPayload(tripDraft.travelNotes),
           cancellationPolicy: tripDraft.cancellationPolicy.trim() || null,
@@ -391,6 +395,7 @@ export function AdminCatalogSection({
           locationSummary: tripDraft.locationSummary.trim(),
           durationLabel: tripDraft.durationLabel.trim(),
           difficulty: tripDraft.difficulty.trim(),
+          region: tripDraft.region.trim() || null,
           maxAltitudeM: altitude.value,
           howToReach: toHowToReachPayload(tripDraft.travelNotes),
           cancellationPolicy: tripDraft.cancellationPolicy.trim() || null,
@@ -780,6 +785,19 @@ export function AdminCatalogSection({
                     required
                     value={tripDraft.difficulty}
                     onChange={(e) => setTripDraft((p) => ({ ...p, difficulty: e.target.value }))}
+                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Region (optional, for the homepage filter)
+                  </span>
+                  <input
+                    type="text"
+                    maxLength={80}
+                    value={tripDraft.region}
+                    placeholder="e.g. Western Ghats"
+                    onChange={(e) => setTripDraft((p) => ({ ...p, region: e.target.value }))}
                     className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
                   />
                 </label>
