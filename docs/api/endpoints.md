@@ -326,6 +326,18 @@ Admins edit these settings as `batchDiscovery` in `PUT /api/admin/settings`. Tri
 an optional `region` (up to 80 characters; blank clears it), which drives the region
 filter.
 
+### Trek Elevation & Distance Profile
+
+Each itinerary day accepts two optional figures:
+
+- `altitudeFt`: the highest point reached that day, in feet (0–30000);
+- `distanceKm`: the distance walked that day, in km (0–100, decimals allowed).
+
+A trip's `showElevationProfile` toggle (default `false`) asks the trek page to draw the
+profile from these figures. On `PATCH`, leaving it out or sending `null` keeps the current
+value. `GET /api/public/trips/{slug}` returns the toggle and each day's figures, or
+`null` when a day has none.
+
 ### Share Your Story (customer review submissions)
 
 `POST /api/public/reviews/submit` takes `{ "authorName" (2–120), "tripTitle"? (≤200),

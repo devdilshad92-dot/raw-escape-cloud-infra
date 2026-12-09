@@ -373,10 +373,18 @@ class GalleryImageSchema(CamelModel):
     caption: str | None = None
 
 
+MAX_ITINERARY_ALTITUDE_FT = 30000
+MAX_ITINERARY_DISTANCE_KM = 100
+
+
 class ItineraryDaySchema(CamelModel):
     day: int
     title: str
     description: str
+    # Optional figures for the Elevation & Distance Profile: highest point reached that day
+    # (feet) and distance walked that day (km).
+    altitude_ft: int | None = Field(default=None, ge=0, le=MAX_ITINERARY_ALTITUDE_FT)
+    distance_km: float | None = Field(default=None, ge=0, le=MAX_ITINERARY_DISTANCE_KM)
 
 
 TRAVEL_MODES = ("bus", "train", "air", "road")
@@ -626,6 +634,8 @@ class TripDetailSchema(TripSummarySchema):
     group_discount_percent: int | None = None
     gallery_images: list[GalleryImageSchema]
     itinerary: list[ItineraryDaySchema]
+    # Admin toggle: draw the Elevation & Distance Profile from the itinerary figures.
+    show_elevation_profile: bool = False
     inclusions: list[str]
     exclusions: list[str]
     pickup_points: list[PickupPointSchema]

@@ -129,6 +129,7 @@ def _to_trip_response(trip: Trip) -> AdminTripResponse:
         difficulty=trip.difficulty,
         region=trip.region,
         max_altitude_m=trip.max_altitude_m,
+        show_elevation_profile=trip.show_elevation_profile,
         how_to_reach=compact_how_to_reach(trip.how_to_reach),
         cancellation_policy=trip.cancellation_policy,
         packages=clean_packages(trip.packages),
@@ -536,6 +537,8 @@ async def update_admin_trip(
     changes = payload.model_dump(mode="json", exclude_unset=True)
     if "how_to_reach" in changes:
         changes["how_to_reach"] = compact_how_to_reach(changes["how_to_reach"])
+    if changes.get("show_elevation_profile", False) is None:
+        changes.pop("show_elevation_profile")
     for list_field in ("packages", "gear_items"):
         if list_field in changes and changes[list_field] is None:
             changes[list_field] = []

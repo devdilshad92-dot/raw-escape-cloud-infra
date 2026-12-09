@@ -158,6 +158,7 @@ def _build_trip_seeds(today: date) -> list[dict[str, Any]]:
             "title": "Kedarkantha Trek",
             "location_summary": "Sankri, Uttarakhand",
             "region": "Himalayas",
+            "show_elevation_profile": True,
             "duration_label": "5D/4N",
             "difficulty": "Moderate",
             "short_description": (
@@ -176,26 +177,35 @@ def _build_trip_seeds(today: date) -> list[dict[str, Any]]:
                     "day": 1,
                     "title": "Dehradun to Sankri",
                     "description": "Scenic mountain drive along the Tons river valley.",
+                    "altitude_ft": 6400,
                 },
                 {
                     "day": 2,
                     "title": "Sankri to Juda Ka Talab",
                     "description": "Pine and oak forest climb to alpine lake campsite.",
+                    "altitude_ft": 9100,
+                    "distance_km": 4,
                 },
                 {
                     "day": 3,
                     "title": "Kedarkantha Basecamp",
                     "description": "Short acclimatization trek above tree line.",
+                    "altitude_ft": 11250,
+                    "distance_km": 4,
                 },
                 {
                     "day": 4,
                     "title": "Summit Push & Hargaon",
                     "description": "Pre-dawn summit climb and descent through snow ridges.",
+                    "altitude_ft": 12500,
+                    "distance_km": 9,
                 },
                 {
                     "day": 5,
                     "title": "Return to Dehradun",
                     "description": "Descend to Sankri and drive back by evening.",
+                    "altitude_ft": 6400,
+                    "distance_km": 6,
                 },
             ],
             "inclusions": [
@@ -480,9 +490,18 @@ async def seed_database(session: AsyncSession) -> None:
             )
             session.add(trip)
             await session.flush()
-        elif trip.region is None and trip_data.get("region"):
-            # Backfill trips seeded before regions existed; admins edit them in the CMS.
-            trip.region = trip_data["region"]
+        else:
+            if trip.region is None and trip_data.get("region"):
+                # Backfill trips seeded before regions existed; admins edit them in the CMS.
+                trip.region = trip_data["region"]
+            has_figures = any(
+                isinstance(day, dict) and day.get("altitude_ft") is not None
+                for day in trip.itinerary or []
+            )
+            if trip_data.get("show_elevation_profile") and not has_figures:
+                # Backfill sample elevation figures once; later admin edits are kept.
+                trip.itinerary = trip_data["itinerary"]
+                trip.show_elevation_profile = True
 
         for batch_data in batches_data:
             batch_res = await session.execute(
