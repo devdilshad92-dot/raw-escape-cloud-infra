@@ -33,6 +33,8 @@ class BookingCreateRequest(CamelModel):
     notes: str | None = Field(default=None, max_length=500)
     idempotency_key: str | None = Field(default=None, min_length=8, max_length=128)
     promo_code: str | None = Field(default=None, max_length=32)
+    # Required when the trip offers packages; the package sets the per-seat price.
+    package_id: str | None = Field(default=None, max_length=40)
     # ADVANCE pays the batch's per-seat deposit now and the rest later, when offered.
     payment_option: Literal["FULL", "ADVANCE"] = "FULL"
 
@@ -130,6 +132,9 @@ class BookingReservationResponse(CamelModel):
     lead_email: str
     lead_phone: str
     pickup_point: str | None = None
+    package_id: str | None = None
+    package_name: str | None = None
+    package_pickup_location: str | None = None
     whatsapp_opt_in: bool
     reserved_until: datetime | None = None
     confirmed_at: datetime | None = None
@@ -147,6 +152,8 @@ class PriceQuoteRequest(CamelModel):
     batch_id: uuid.UUID
     seat_count: int = Field(ge=1, le=20)
     promo_code: str | None = Field(default=None, max_length=32)
+    # Required when the trip offers packages.
+    package_id: str | None = Field(default=None, max_length=40)
 
     @field_validator("promo_code", mode="before")
     @classmethod
@@ -161,6 +168,8 @@ class PriceQuoteResponse(CamelModel):
 
     batch_id: str
     seat_count: int
+    package_id: str | None = None
+    package_name: str | None = None
     unit_price_inr: int
     subtotal_inr: int
     group_discount_percent: int | None = None
