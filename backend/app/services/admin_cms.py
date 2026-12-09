@@ -46,7 +46,7 @@ from app.schemas.admin_cms import (
     AuditLogResponse,
     check_advance_below_price,
 )
-from app.schemas.public import compact_how_to_reach
+from app.schemas.public import compact_how_to_reach, resolve_navigation
 from app.services.booking import _as_utc, transition_booking_status
 from app.services.certificates import issue_certificates
 from app.services.public_catalog import clean_gear_items, clean_packages
@@ -96,6 +96,7 @@ def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
         sections_config=with_default_sections(row.sections_config),
         trust_badges=row.trust_badges or [],
         beginner_guide=row.beginner_guide,
+        navigation=resolve_navigation(row.navigation),
         social_gallery=(
             {k: v for k, v in row.social_gallery.items() if k != "moments"}
             if row.social_gallery

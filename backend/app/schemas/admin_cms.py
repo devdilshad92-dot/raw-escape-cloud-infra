@@ -18,6 +18,7 @@ from app.schemas.public import (
     HowToReachSchema,
     ItineraryDaySchema,
     LandingSectionConfigSchema,
+    NavigationConfigSchema,
     PackingCategorySchema,
     PickupPointSchema,
     SocialLinkSchema,
@@ -77,6 +78,8 @@ class _AdminSettingsFields(CamelModel):
     trust_badges: list[str] = Field(default_factory=list)
     # Send null to hide the guide.
     beginner_guide: BeginnerGuideSchema | None = None
+    # Omit or send null to keep the default menu.
+    navigation: NavigationConfigSchema | None = None
 
 
 MAX_TRUST_BADGES = 8

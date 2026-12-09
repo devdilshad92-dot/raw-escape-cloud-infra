@@ -5,6 +5,7 @@ Usage (from `/backend`):
 """
 
 import asyncio
+import copy
 from datetime import date, timedelta
 from typing import Any
 
@@ -13,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import AsyncSessionLocal
 from app.models import Batch, Category, SiteSettings, SocialGalleryItem, Trip
+from app.schemas.public import DEFAULT_NAVIGATION
 
 CATEGORY_SEEDS: list[dict[str, Any]] = [
     {
@@ -428,11 +430,15 @@ async def seed_database(session: AsyncSession) -> None:
                 "ctaUrl": "https://instagram.com/rawescape.in",
             },
             trust_badges=list(TRUST_BADGE_SEEDS),
+            navigation=copy.deepcopy(DEFAULT_NAVIGATION),
         )
         session.add(settings)
-    elif not settings.trust_badges:
-        # Backfill databases seeded before trust badges existed; admins edit them in the CMS.
-        settings.trust_badges = list(TRUST_BADGE_SEEDS)
+    else:
+        if not settings.trust_badges:
+            # Backfill databases seeded before trust badges existed; admins edit them in the CMS.
+            settings.trust_badges = list(TRUST_BADGE_SEEDS)
+        if not settings.navigation:
+            settings.navigation = copy.deepcopy(DEFAULT_NAVIGATION)
 
     has_gallery_items = await session.scalar(select(SocialGalleryItem.id).limit(1))
     if has_gallery_items is None:

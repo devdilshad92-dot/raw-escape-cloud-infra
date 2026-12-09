@@ -29,6 +29,7 @@ from app.schemas.public import (
     TripSummarySchema,
     compact_how_to_reach,
     group_flat_packing_items,
+    resolve_navigation,
 )
 from app.services.faqs import list_public_faqs
 
@@ -70,6 +71,14 @@ def _map_site_settings(row: SiteSettings) -> SiteSettingsSchema:
         whatsapp_url=row.whatsapp_url,
         social_links=links,
         trust_badges=[badge for badge in (row.trust_badges or []) if isinstance(badge, str)],
+        navigation=resolve_navigation(row.navigation),
+        homepage_sections=[
+            item["key"]
+            for item in sorted(
+                with_default_sections(row.sections_config), key=lambda i: int(i.get("order", 0))
+            )
+            if item.get("visible")
+        ],
     )
 
 
