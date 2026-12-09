@@ -15,11 +15,11 @@ export function TrustBadges({ badges, className = '' }: TrustBadgesProps) {
 
   return (
     <section aria-label="Why travel with us" className={className}>
-      <ul className="flex flex-wrap gap-gutter-sm">
+      <ul className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-gutter-sm">
         {items.map((badge) => (
           <li
             key={badge}
-            className="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-primary-container/30 border border-outline-variant font-label text-label-md text-on-surface"
+            className="inline-flex items-center gap-1.5 sm:gap-gutter-xs px-3 sm:px-gutter-md py-1.5 sm:py-gutter-xs rounded-full bg-primary-container/30 border border-outline-variant font-label text-xs sm:text-label-md text-on-surface"
           >
             <CheckCircleIcon className="w-4 h-4 text-primary shrink-0" />
             <span>{badge}</span>

@@ -68,12 +68,12 @@ export function BrochureDownload({ slug, tripTitle }: BrochureDownloadProps) {
               onChange={() => setTemplate(option.key)}
               className="sr-only"
             />
+            {option.label}
             <span
               aria-hidden="true"
-              className="w-3 h-3 rounded-full border border-outline-variant"
+              className="w-3 h-3 rounded-sm border border-outline-variant shrink-0"
               style={{ background: option.swatch[1] }}
             />
-            {option.label}
           </label>
         ))}
       </fieldset>

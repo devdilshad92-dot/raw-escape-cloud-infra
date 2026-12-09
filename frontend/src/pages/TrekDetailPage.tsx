@@ -540,9 +540,9 @@ export function TrekDetailPage() {
               <TrustBadges badges={siteSettings?.trustBadges} />
 
               {siteSettings?.liveWeather &&
-                (siteSettings.liveWeather.enabled ||
-                  Boolean(trip.trailCondition) ||
-                  Boolean(trip.trailStatusNote)) && (
+                (Boolean(trip.trailCondition) ||
+                  Boolean(trip.trailStatusNote) ||
+                  (siteSettings.liveWeather.enabled && Boolean(trip.hasWeatherLocation))) && (
                   <TrailWeatherCard
                     tripSlug={trip.slug}
                     config={siteSettings.liveWeather}
@@ -1018,9 +1018,6 @@ export function TrekDetailPage() {
         onClose={() => setIsStatusDrawerOpen(false)}
         onRefresh={refreshStatus}
       />
-
-      {/* The action bar carries WhatsApp on phones; the float sits above the bar on wider screens. */}
-      <WhatsAppFloat whatsappUrl={whatsappHref} placementClassName="hidden md:inline-flex md:bottom-28" />
     </div>
   );
 }

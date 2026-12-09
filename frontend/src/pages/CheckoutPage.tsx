@@ -191,7 +191,9 @@ export function CheckoutPage() {
         }
         setLoadError(err instanceof Error ? err.message : 'Unable to load batch checkout details.');
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
       }
     }
 
@@ -648,10 +650,10 @@ export function CheckoutPage() {
         ) : (
           <div className="max-w-5xl mx-auto px-3.5 sm:px-page-margin md:px-gutter-xl py-6 md:py-gutter-xl flex flex-col gap-6 md:gap-gutter-xl">
             <header className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-outline-variant pb-gutter-md">
-              <div className="flex items-center gap-gutter-md">
+              <div className="flex flex-col items-start sm:flex-row sm:items-center gap-3 sm:gap-gutter-md">
                 <Link
                   to={`/destinations/${trip.slug}`}
-                  className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container transition-colors font-label text-label-md"
+                  className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container transition-colors font-label text-label-md whitespace-nowrap shrink-0"
                 >
                   <ArrowBackIcon className="w-4 h-4" />
                   <span>Back to Trek</span>

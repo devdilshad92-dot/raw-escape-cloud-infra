@@ -72,7 +72,7 @@ export function TrailWeatherCard({
     return () => controller.abort();
   }, [tripSlug, config.enabled, hasWeatherLocation]);
 
-  if (!config.enabled && !trailCondition && !trailStatusNote) {
+  if (!trailCondition && !trailStatusNote && (!config.enabled || !hasWeatherLocation)) {
     return null;
   }
 
