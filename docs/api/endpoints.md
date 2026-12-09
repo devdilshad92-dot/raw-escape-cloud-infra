@@ -286,6 +286,25 @@ credentials, and whitespace are always rejected.
 - Like every settings field, omitting `trustBadges` from the `PUT` clears the list.
 - Public clients read the list as `trustBadges` from `/api/public/settings` and from `siteSettings` in `/api/public/landing`.
 
+### Header navigation
+
+`navigation` in `PUT /api/admin/settings` controls the site header menu:
+
+- `links` is an ordered list of `{key, label, showOnDesktop, showOnMobile}`.
+  - `key` is one of `home`, `upcoming_treks`, `destinations`, `beginner_guide`,
+    `traveller_stories`, `faqs` or `verify_certificate`, and fixes where the link points.
+  - Admins choose the `label` (1–40 characters) and where the link shows.
+  - Leaving a key out of the list hides that link.
+  - Each key may appear only once; a repeated key returns `422`.
+- `desktopCta` and `whatsappCta` (`{enabled, label}`) control the desktop header button
+  and the mobile menu's WhatsApp button.
+- Sending `null` keeps the default menu. Stored values that no longer validate also fall
+  back to the default, so a public page never fails.
+
+Public clients read `navigation` and `homepageSections` from `/api/public/settings`.
+`homepageSections` lists the visible homepage sections in display order, so menus link
+only to sections that exist.
+
 ### Share Your Story (customer review submissions)
 
 `POST /api/public/reviews/submit` takes `{ "authorName" (2–120), "tripTitle"? (≤200),

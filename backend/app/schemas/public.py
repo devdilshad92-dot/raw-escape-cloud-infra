@@ -23,6 +23,88 @@ class SocialLinkSchema(CamelModel):
     url: str
 
 
+NavLinkKey = Literal[
+    "home",
+    "upcoming_treks",
+    "destinations",
+    "beginner_guide",
+    "traveller_stories",
+    "faqs",
+    "verify_certificate",
+]
+NAV_LINK_KEYS: tuple[str, ...] = NavLinkKey.__args__  # type: ignore[attr-defined]
+
+
+class NavLinkSchema(CamelModel):
+    """One header menu entry. The key fixes where it points; admins set label and placement."""
+
+    key: NavLinkKey
+    label: str = Field(min_length=1, max_length=40)
+    show_on_desktop: bool = True
+    show_on_mobile: bool = True
+
+    @field_validator("label", mode="before")
+    @classmethod
+    def strip_label(cls, value: object) -> object:
+        return " ".join(value.split()) if isinstance(value, str) else value
+
+
+class NavCtaSchema(CamelModel):
+    enabled: bool = True
+    label: str = Field(min_length=1, max_length=40)
+
+    @field_validator("label", mode="before")
+    @classmethod
+    def strip_label(cls, value: object) -> object:
+        return " ".join(value.split()) if isinstance(value, str) else value
+
+
+class NavigationConfigSchema(CamelModel):
+    """Header navigation, in display order: links plus the desktop and WhatsApp buttons."""
+
+    links: list[NavLinkSchema] = Field(max_length=len(NAV_LINK_KEYS))
+    desktop_cta: NavCtaSchema
+    whatsapp_cta: NavCtaSchema
+
+    @field_validator("links")
+    @classmethod
+    def unique_keys(cls, links: list[NavLinkSchema]) -> list[NavLinkSchema]:
+        keys = [link.key for link in links]
+        if len(keys) != len(set(keys)):
+            raise ValueError("Each navigation link can appear only once.")
+        return links
+
+
+DEFAULT_NAVIGATION: dict[str, Any] = {
+    "links": [
+        {"key": "home", "label": "Home", "show_on_desktop": False, "show_on_mobile": True},
+        {"key": "upcoming_treks", "label": "Upcoming Treks", "show_on_desktop": False,
+         "show_on_mobile": True},
+        {"key": "destinations", "label": "Destinations", "show_on_desktop": True,
+         "show_on_mobile": True},
+        {"key": "beginner_guide", "label": "New to Trekking", "show_on_desktop": False,
+         "show_on_mobile": True},
+        {"key": "traveller_stories", "label": "Traveller Stories", "show_on_desktop": False,
+         "show_on_mobile": True},
+        {"key": "faqs", "label": "FAQs", "show_on_desktop": False, "show_on_mobile": True},
+        {"key": "verify_certificate", "label": "Verify Certificate", "show_on_desktop": False,
+         "show_on_mobile": True},
+    ],
+    "desktop_cta": {"enabled": True, "label": "Explore Treks"},
+    "whatsapp_cta": {"enabled": True, "label": "Chat on WhatsApp"},
+}
+
+
+def resolve_navigation(raw: object) -> NavigationConfigSchema:
+    """Stored navigation, or the defaults when missing or no longer valid (never fail a page)."""
+    if raw:
+        try:
+            return NavigationConfigSchema.model_validate(raw)
+        except ValueError:
+            pass
+    return NavigationConfigSchema.model_validate(DEFAULT_NAVIGATION)
+
+
 class SiteSettingsSchema(CamelModel):
     site_title: str
     tagline: str
@@ -31,6 +113,9 @@ class SiteSettingsSchema(CamelModel):
     whatsapp_url: str | None = None
     social_links: list[SocialLinkSchema]
     trust_badges: list[str] = []
+    navigation: NavigationConfigSchema | None = None
+    # Visible homepage section keys, so menus on any page only link to sections that exist.
+    homepage_sections: list[str] = []
 
 
 class AnnouncementBannerSchema(CamelModel):

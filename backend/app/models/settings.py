@@ -70,4 +70,7 @@ class SiteSettings(TimestampMixin, Base):
     trust_badges: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     # "New to trekking?" guide: {"heading", "subtitle", "steps": [{"title", "description"}]}.
     beginner_guide: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Header menu: {"links": [{"key", "label", "show_on_desktop", "show_on_mobile"}],
+    # "desktop_cta": {"enabled", "label"}, "whatsapp_cta": {"enabled", "label"}}.
+    navigation: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
