@@ -639,6 +639,7 @@ class AdminTripResponse(CamelModel):
     group_discount_percent: int | None = None
     cover_image_url: str
     cover_image_alt: str
+    gallery_images: list[GalleryImageSchema] = Field(default_factory=list)
     category_ids: list[uuid.UUID]
     is_featured: bool
     is_published: bool

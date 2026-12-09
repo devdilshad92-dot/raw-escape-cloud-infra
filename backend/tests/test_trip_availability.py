@@ -175,3 +175,21 @@ async def test_admin_season_fields_are_validated_and_cleared(
     )
     assert reopened.json()["availabilityStatus"] == "ACTIVE"
     assert reopened.json()["reopensLabel"] is None
+
+
+@pytest.mark.asyncio
+async def test_admin_trip_response_includes_gallery_for_editing(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    gallery = [{"url": "/media/carousel/a.webp", "alt": "Ridge", "caption": None}]
+    await _seed(db_session, gallery_images=gallery)
+    headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.CONTENT_MANAGER)
+    trip = (await client.get("/api/admin/trips", headers=headers)).json()[0]
+    assert trip["galleryImages"] == gallery
+
+    reordered = [{"url": "https://example.com/b.jpg", "alt": "Camp", "caption": "Day 1"}, *gallery]
+    res = await client.patch(
+        f"/api/admin/trips/{trip['id']}", json={"galleryImages": reordered}, headers=headers
+    )
+    assert res.status_code == 200, res.text
+    assert [img["alt"] for img in res.json()["galleryImages"]] == ["Camp", "Ridge"]
