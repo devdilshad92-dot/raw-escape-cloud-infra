@@ -6,6 +6,7 @@ import type {
   ItineraryDay,
   LandingSectionConfig,
   NavigationConfig,
+  TrekComparison,
   PackingCategory,
   PickupPoint,
   SocialGalleryHeader,
@@ -78,6 +79,8 @@ export interface AdminSettingsPayload {
   navigation?: NavigationConfig | null;
   /** Homepage Upcoming Batches controls; `null` keeps the defaults. */
   batchDiscovery?: BatchDiscovery | null;
+  /** Destinations-page trek comparison; `null` keeps the defaults. */
+  trekComparison?: TrekComparison | null;
 }
 
 export interface AdminSettingsRecord extends AdminSettingsPayload {
@@ -217,6 +220,7 @@ export interface AdminTrip {
   categoryIds: string[];
   isFeatured: boolean;
   isPublished: boolean;
+  vibeBadges?: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -260,6 +264,8 @@ export interface AdminTripCreateInput {
   categoryIds?: string[];
   isFeatured?: boolean;
   isPublished?: boolean;
+  /** Up to 4 short tags of 24 characters; blanks and repeats are dropped. */
+  vibeBadges?: string[];
 }
 
 export type AdminTripUpdateInput = Partial<Omit<AdminTripCreateInput, 'slug'>>;
@@ -281,6 +287,7 @@ export interface AdminBatch {
   seatsLeft: number;
   status: string;
   isPublished: boolean;
+  vibeBadges?: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -297,6 +304,8 @@ export interface AdminBatchCreateInput {
   totalSeats: number;
   status?: BatchStatus;
   isPublished?: boolean;
+  /** Departure-only tags, up to 4 of 24 characters. */
+  vibeBadges?: string[];
 }
 
 export interface AdminBatchUpdateInput {
@@ -310,6 +319,8 @@ export interface AdminBatchUpdateInput {
   totalSeats?: number;
   status?: BatchStatus;
   isPublished?: boolean;
+  /** Replaces the list; [] clears it. */
+  vibeBadges?: string[];
 }
 
 export interface AdminBookingSummary {

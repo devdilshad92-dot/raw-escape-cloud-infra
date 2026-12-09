@@ -15,6 +15,7 @@ import type {
   AdminTripUpdateInput,
 } from '../../types/admin';
 import type { PickupPoint } from '../../types/landing';
+import { MAX_VIBE_BADGES, parseVibeBadgesText, vibeBadgesToText } from '../../utils/vibeBadges';
 import {
   EMPTY_ITINERARY_DAY,
   MAX_DAY_ALTITUDE_FT,
@@ -61,6 +62,7 @@ interface TripDraftState {
   durationLabel: string;
   difficulty: string;
   region: string;
+  vibeBadgesText: string;
   maxAltitudeM: string;
   travelNotes: TravelNotesDraft;
   cancellationPolicy: string;
@@ -94,6 +96,7 @@ const EMPTY_TRIP_DRAFT: TripDraftState = {
   durationLabel: '2D/1N',
   difficulty: 'Moderate',
   region: '',
+  vibeBadgesText: '',
   maxAltitudeM: '',
   travelNotes: toTravelNotesDraft(null),
   cancellationPolicy: '',
@@ -237,6 +240,7 @@ export function AdminCatalogSection({
       durationLabel: trip.durationLabel,
       difficulty: trip.difficulty,
       region: trip.region ?? '',
+      vibeBadgesText: vibeBadgesToText(trip.vibeBadges),
       maxAltitudeM: trip.maxAltitudeM != null ? String(trip.maxAltitudeM) : '',
       travelNotes: toTravelNotesDraft(trip.howToReach),
       cancellationPolicy: trip.cancellationPolicy ?? '',
@@ -328,6 +332,11 @@ export function AdminCatalogSection({
       setError(gearItems.error);
       return;
     }
+    const vibeBadges = parseVibeBadgesText(tripDraft.vibeBadgesText);
+    if (!vibeBadges.ok) {
+      setError(vibeBadges.error);
+      return;
+    }
     const itinerary = parseItineraryDrafts(tripDraft.itinerary);
     if (!itinerary.ok) {
       setError(itinerary.error);
@@ -371,6 +380,7 @@ export function AdminCatalogSection({
           durationLabel: tripDraft.durationLabel.trim(),
           difficulty: tripDraft.difficulty.trim(),
           region: tripDraft.region.trim() || null,
+          vibeBadges: vibeBadges.value,
           maxAltitudeM: altitude.value,
           showElevationProfile: tripDraft.showElevationProfile,
           howToReach: toHowToReachPayload(tripDraft.travelNotes),
@@ -407,6 +417,7 @@ export function AdminCatalogSection({
           durationLabel: tripDraft.durationLabel.trim(),
           difficulty: tripDraft.difficulty.trim(),
           region: tripDraft.region.trim() || null,
+          vibeBadges: vibeBadges.value,
           maxAltitudeM: altitude.value,
           showElevationProfile: tripDraft.showElevationProfile,
           howToReach: toHowToReachPayload(tripDraft.travelNotes),
@@ -810,6 +821,18 @@ export function AdminCatalogSection({
                     value={tripDraft.region}
                     placeholder="e.g. Western Ghats"
                     onChange={(e) => setTripDraft((p) => ({ ...p, region: e.target.value }))}
+                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Vibe badges (comma-separated, up to {MAX_VIBE_BADGES})
+                  </span>
+                  <input
+                    type="text"
+                    value={tripDraft.vibeBadgesText}
+                    placeholder="e.g. Sunrise Summit, Beginner-Friendly"
+                    onChange={(e) => setTripDraft((p) => ({ ...p, vibeBadgesText: e.target.value }))}
                     className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
                   />
                 </label>

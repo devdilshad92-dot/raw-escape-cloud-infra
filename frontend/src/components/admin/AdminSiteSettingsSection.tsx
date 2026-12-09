@@ -21,6 +21,8 @@ import { normalizeNavigation } from '../../utils/navigationDraft';
 import { NavigationEditor } from './NavigationEditor';
 import { BatchDiscoveryEditor } from './BatchDiscoveryEditor';
 import { normalizeBatchDiscovery } from '../../utils/batchDiscoveryDraft';
+import { TrekComparisonEditor } from './TrekComparisonEditor';
+import { normalizeTrekComparison } from '../../utils/trekComparisonDraft';
 import { isSafeCtaLink } from '../../utils/urlSafety';
 import { S3UploadField } from './S3UploadField';
 
@@ -114,6 +116,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
       beginnerGuide: null,
       navigation: null,
       batchDiscovery: null,
+      trekComparison: null,
     };
   }
 
@@ -145,6 +148,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
     beginnerGuide: record.beginnerGuide ?? null,
     navigation: record.navigation ?? null,
     batchDiscovery: record.batchDiscovery ?? null,
+    trekComparison: record.trekComparison ?? null,
   };
 }
 
@@ -268,6 +272,11 @@ export function AdminSiteSettingsSection({
       setError(discovery.error);
       return;
     }
+    const comparison = normalizeTrekComparison(draft.trekComparison);
+    if (comparison.error) {
+      setError(comparison.error);
+      return;
+    }
 
     setError(null);
     setStatusMessage(null);
@@ -300,6 +309,7 @@ export function AdminSiteSettingsSection({
         beginnerGuide: guide.value,
         navigation: navigation.value,
         batchDiscovery: discovery.value,
+        trekComparison: comparison.value,
       };
 
       const saved = await updateAdminSettings(token, payload);
@@ -727,6 +737,14 @@ export function AdminSiteSettingsSection({
           <BatchDiscoveryEditor
             value={draft.batchDiscovery}
             onChange={(batchDiscovery) => setDraft((prev) => ({ ...prev, batchDiscovery }))}
+          />
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+          <legend className="font-label text-label-lg text-on-surface">Trek Comparison</legend>
+          <TrekComparisonEditor
+            value={draft.trekComparison}
+            onChange={(trekComparison) => setDraft((prev) => ({ ...prev, trekComparison }))}
           />
         </fieldset>
 

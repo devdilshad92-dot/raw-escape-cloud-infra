@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { createAdminBatch, updateAdminBatch } from '../../services/adminCmsApi';
 import type { AdminBatch, AdminTrip, BatchStatus } from '../../types/admin';
 import { parseAdvanceDeposit, parseReferencePrice } from '../../utils/referencePrice';
+import { MAX_VIBE_BADGES, parseVibeBadgesText, vibeBadgesToText } from '../../utils/vibeBadges';
 
 interface AdminBatchesSectionProps {
   batches: AdminBatch[];
@@ -31,12 +32,14 @@ export function AdminBatchesSection({
   const [totalSeats, setTotalSeats] = useState<string>('20');
   const [originalPriceInr, setOriginalPriceInr] = useState<string>('');
   const [advanceAmountInr, setAdvanceAmountInr] = useState<string>('');
+  const [vibeBadgesText, setVibeBadgesText] = useState<string>('');
 
   const [editingBatchId, setEditingBatchId] = useState<string | null>(null);
   const [editPriceInr, setEditPriceInr] = useState<string>('');
   const [editTotalSeats, setEditTotalSeats] = useState<string>('');
   const [editOriginalPriceInr, setEditOriginalPriceInr] = useState<string>('');
   const [editAdvanceAmountInr, setEditAdvanceAmountInr] = useState<string>('');
+  const [editVibeBadgesText, setEditVibeBadgesText] = useState<string>('');
   const [editStatus, setEditStatus] = useState<BatchStatus>('OPEN');
 
   const [isBusy, setIsBusy] = useState<boolean>(false);
@@ -63,6 +66,11 @@ export function AdminBatchesSection({
       setError(advance.error);
       return;
     }
+    const badges = parseVibeBadgesText(vibeBadgesText, 'Batch vibe badges');
+    if (!badges.ok) {
+      setError(badges.error);
+      return;
+    }
 
     setError(null);
     setStatusMessage(null);
@@ -83,12 +91,14 @@ export function AdminBatchesSection({
         totalSeats: Number(totalSeats) || 1,
         status: 'OPEN',
         isPublished: true,
+        vibeBadges: badges.value,
       });
 
       onBatchesChange([...batches, created]);
       setBatchCode('');
       setOriginalPriceInr('');
       setAdvanceAmountInr('');
+      setVibeBadgesText('');
       setStatusMessage(`Created ${created.batchCode}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create batch.');
@@ -111,6 +121,11 @@ export function AdminBatchesSection({
       setError(advance.error);
       return;
     }
+    const badges = parseVibeBadgesText(editVibeBadgesText, 'Batch vibe badges');
+    if (!badges.ok) {
+      setError(badges.error);
+      return;
+    }
 
     setError(null);
     setStatusMessage(null);
@@ -128,6 +143,8 @@ export function AdminBatchesSection({
         advanceAmountInr: advance.value,
         totalSeats: Number(editTotalSeats),
         status: editStatus,
+        // Always sent so a blank field clears the badges.
+        vibeBadges: badges.value,
       });
 
       onBatchesChange(batches.map((b) => (b.id === updated.id ? updated : b)));
@@ -264,6 +281,18 @@ export function AdminBatchesSection({
                 className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
               />
             </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface-variant">
+                Vibe badges — comma-separated, up to {MAX_VIBE_BADGES}
+              </span>
+              <input
+                type="text"
+                value={vibeBadgesText}
+                onChange={(e) => setVibeBadgesText(e.target.value)}
+                placeholder="e.g. Full Moon Batch"
+                className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
+              />
+            </label>
             <button
               type="submit"
               disabled={isBusy || trips.length === 0}
@@ -345,6 +374,7 @@ export function AdminBatchesSection({
                           batch.advanceAmountInr != null ? String(batch.advanceAmountInr) : '',
                         );
                         setEditStatus((batch.status as BatchStatus) || 'OPEN');
+                        setEditVibeBadgesText(vibeBadgesToText(batch.vibeBadges));
                       }}
                       className="px-gutter-sm py-1 rounded border border-outline-variant bg-surface-container-low font-label text-label-sm"
                     >
@@ -397,6 +427,17 @@ export function AdminBatchesSection({
               value={editAdvanceAmountInr}
               onChange={(e) => setEditAdvanceAmountInr(e.target.value)}
               className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-sm text-on-surface-variant">
+              Vibe badges — blank clears
+            </span>
+            <input
+              type="text"
+              value={editVibeBadgesText}
+              onChange={(e) => setEditVibeBadgesText(e.target.value)}
+              className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
             />
           </label>
           <label className="flex flex-col gap-1">
