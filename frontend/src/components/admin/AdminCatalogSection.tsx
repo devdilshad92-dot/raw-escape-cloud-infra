@@ -30,6 +30,8 @@ import { parseReferencePrice } from '../../utils/referencePrice';
 import { BrochureStudioModal } from './BrochureStudioModal';
 import { S3UploadField } from './S3UploadField';
 import { TripPackagesEditor } from './TripPackagesEditor';
+import { GearItemsEditor } from './GearItemsEditor';
+import { parseGearDrafts, toGearDrafts, type GearDraft } from '../../utils/gearDraft';
 import { parsePackageDrafts, toPackageDrafts, type PackageDraft } from '../../utils/packageDraft';
 
 interface AdminCatalogSectionProps {
@@ -68,6 +70,7 @@ interface TripDraftState {
   itinerary: ItineraryDay[];
   pickupPoints: PickupPoint[];
   packages: PackageDraft[];
+  gearItems: GearDraft[];
   isFeatured: boolean;
   isPublished: boolean;
   structuredLoaded: boolean;
@@ -98,6 +101,7 @@ const EMPTY_TRIP_DRAFT: TripDraftState = {
   itinerary: [{ day: 1, title: '', description: '' }],
   pickupPoints: [{ name: '', time: '', location: '' }],
   packages: [],
+  gearItems: [],
   isFeatured: false,
   isPublished: true,
   structuredLoaded: true,
@@ -240,6 +244,7 @@ export function AdminCatalogSection({
       itinerary: [],
       pickupPoints: [],
       packages: toPackageDrafts(trip.packages),
+      gearItems: toGearDrafts(trip.gearItems),
       isFeatured: trip.isFeatured,
       isPublished: trip.isPublished,
       structuredLoaded: false,
@@ -304,6 +309,11 @@ export function AdminCatalogSection({
       setError(packages.error);
       return;
     }
+    const gearItems = parseGearDrafts(tripDraft.gearItems);
+    if (!gearItems.ok) {
+      setError(gearItems.error);
+      return;
+    }
     const altitude = parseMaxAltitude(tripDraft.maxAltitudeM);
     if (!altitude.ok) {
       setError(altitude.error);
@@ -359,6 +369,7 @@ export function AdminCatalogSection({
           shortDescription: tripDraft.shortDescription.trim() || null,
           description: tripDraft.description.trim() || null,
           packages: packages.value,
+          gearItems: gearItems.value,
           categoryIds: tripDraft.categoryIds,
           isFeatured: tripDraft.isFeatured,
           isPublished: tripDraft.isPublished,
@@ -397,6 +408,7 @@ export function AdminCatalogSection({
           itinerary: validItinerary,
           pickupPoints: validPickups,
           packages: packages.value,
+          gearItems: gearItems.value,
           categoryIds: tripDraft.categoryIds,
           isFeatured: tripDraft.isFeatured,
           isPublished: tripDraft.isPublished,
@@ -1091,6 +1103,11 @@ export function AdminCatalogSection({
             <TripPackagesEditor
               packages={tripDraft.packages}
               onChange={(packages) => setTripDraft((p) => ({ ...p, packages }))}
+            />
+
+            <GearItemsEditor
+              items={tripDraft.gearItems}
+              onChange={(gearItems) => setTripDraft((p) => ({ ...p, gearItems }))}
             />
 
             <div className="flex flex-col gap-gutter-sm pt-2 border-t border-outline-variant">
