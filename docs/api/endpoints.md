@@ -482,6 +482,11 @@ trimmed and blank items are dropped. `TripDetailSchema` and booking responses
 readiness checklist on `/booking/:bookingId`. Brochures render it as "What to Pack" unless
 `showPackingList` is `false`.
 
+**Flat lists (backward compatible).** Older lists were plain strings. Plain strings in
+stored data or in admin input are gathered into one leading `"Essentials"` group, merged
+into an existing group of that name. Responses always use the grouped shape, so the trip
+page, booking checklist and brochure all show categories.
+
 ### Reference (strikethrough) prices
 
 Trips and batches accept an optional `originalPriceInr`. It is a genuine earlier or
