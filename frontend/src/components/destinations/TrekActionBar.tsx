@@ -34,7 +34,7 @@ export function TrekActionBar({
       role="region"
       aria-label="Price and booking actions"
       data-testid="trek-action-bar"
-      className="sticky bottom-0 z-30 border-t border-outline-variant bg-surface/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
+      className="sticky bottom-0 z-30 border-t border-outline-variant bg-surface/95 backdrop-blur-md shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)]"
     >
       <div className="max-w-5xl mx-auto px-page-margin md:px-gutter-xl py-gutter-sm md:py-gutter-md flex items-center justify-between gap-gutter-sm md:gap-gutter-md">
         <div className="flex min-w-0 flex-col">
