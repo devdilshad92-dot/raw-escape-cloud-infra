@@ -73,4 +73,6 @@ class SiteSettings(TimestampMixin, Base):
     # Header menu: {"links": [{"key", "label", "show_on_desktop", "show_on_mobile"}],
     # "desktop_cta": {"enabled", "label"}, "whatsapp_cta": {"enabled", "label"}}.
     navigation: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Homepage Upcoming Batches controls (filters, freshness badge, date pills, card buttons).
+    batch_discovery: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 

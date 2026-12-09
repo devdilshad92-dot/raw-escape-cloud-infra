@@ -305,6 +305,27 @@ Public clients read `navigation` and `homepageSections` from `/api/public/settin
 `homepageSections` lists the visible homepage sections in display order, so menus link
 only to sections that exist.
 
+### Homepage batch discovery
+
+`/api/public/landing` adds three things for the Upcoming Batches section:
+
+- `batchDiscovery` holds the admin-controlled settings (it falls back to defaults when
+  unset or invalid):
+  - which filters show: `showMonthFilter`, `showRegionFilter`, `showDifficultyFilter`,
+    `showCategoryPills`;
+  - their labels and `anyOptionLabel`;
+  - the `showFreshnessBadge` toggle and `freshnessLabel`;
+  - `datePillLimit` (0–3);
+  - the card buttons: `primaryCtaLabel`, `whatsappCtaEnabled` and `whatsappCtaLabel`.
+- `batchesUpdatedAt` is the latest change to any listed batch.
+- Each card adds `startDate`, `endDate`, `difficulty`, `region` and `datePills`. The
+  date pills are the trip's first three upcoming departures, including this one, with
+  `id`, `startDate`, `endDate` and `seatsLeft`.
+
+Admins edit these settings as `batchDiscovery` in `PUT /api/admin/settings`. Trips take
+an optional `region` (up to 80 characters; blank clears it), which drives the region
+filter.
+
 ### Share Your Story (customer review submissions)
 
 `POST /api/public/reviews/submit` takes `{ "authorName" (2–120), "tripTitle"? (≤200),

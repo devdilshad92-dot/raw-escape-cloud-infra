@@ -1,5 +1,5 @@
 import secrets
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -146,6 +146,18 @@ class CategoryDetailSchema(CategoryFilterSchema):
     display_order: int
 
 
+class BatchDatePillSchema(CamelModel):
+    """One upcoming departure of the same trip, shown as a date pill on a batch card."""
+
+    id: str
+    start_date: date
+    end_date: date
+    seats_left: int
+
+
+MAX_DATE_PILLS = 3
+
+
 class TripBatchCardSchema(CamelModel):
     id: str
     trip_slug: str
@@ -161,6 +173,73 @@ class TripBatchCardSchema(CamelModel):
     image_url: str
     image_alt: str
     category_slugs: list[str]
+    start_date: date | None = None
+    end_date: date | None = None
+    difficulty: str | None = None
+    region: str | None = None
+    # The trip's next departures (this one included), earliest first, at most 3.
+    date_pills: list[BatchDatePillSchema] = []
+
+
+class BatchDiscoverySchema(CamelModel):
+    """Homepage Upcoming Batches controls: filters, freshness badge, date pills, card buttons."""
+
+    show_month_filter: bool = True
+    show_region_filter: bool = True
+    show_difficulty_filter: bool = True
+    show_category_pills: bool = True
+    show_freshness_badge: bool = True
+    month_filter_label: str = Field(min_length=1, max_length=40)
+    region_filter_label: str = Field(min_length=1, max_length=40)
+    difficulty_filter_label: str = Field(min_length=1, max_length=40)
+    any_option_label: str = Field(min_length=1, max_length=40)
+    freshness_label: str = Field(min_length=1, max_length=60)
+    date_pill_limit: int = Field(default=MAX_DATE_PILLS, ge=0, le=MAX_DATE_PILLS)
+    primary_cta_label: str = Field(min_length=1, max_length=40)
+    whatsapp_cta_enabled: bool = True
+    whatsapp_cta_label: str = Field(min_length=1, max_length=40)
+
+    @field_validator(
+        "month_filter_label",
+        "region_filter_label",
+        "difficulty_filter_label",
+        "any_option_label",
+        "freshness_label",
+        "primary_cta_label",
+        "whatsapp_cta_label",
+        mode="before",
+    )
+    @classmethod
+    def collapse_spaces(cls, value: object) -> object:
+        return " ".join(value.split()) if isinstance(value, str) else value
+
+
+DEFAULT_BATCH_DISCOVERY: dict[str, Any] = {
+    "show_month_filter": True,
+    "show_region_filter": True,
+    "show_difficulty_filter": True,
+    "show_category_pills": True,
+    "show_freshness_badge": True,
+    "month_filter_label": "Month",
+    "region_filter_label": "Region",
+    "difficulty_filter_label": "Difficulty",
+    "any_option_label": "Any",
+    "freshness_label": "Batches updated",
+    "date_pill_limit": MAX_DATE_PILLS,
+    "primary_cta_label": "View Dates & Book",
+    "whatsapp_cta_enabled": True,
+    "whatsapp_cta_label": "WhatsApp",
+}
+
+
+def resolve_batch_discovery(raw: object) -> BatchDiscoverySchema:
+    """Stored homepage batch controls, or the defaults when missing or invalid."""
+    if raw:
+        try:
+            return BatchDiscoverySchema.model_validate(raw)
+        except ValueError:
+            pass
+    return BatchDiscoverySchema.model_validate(DEFAULT_BATCH_DISCOVERY)
 
 
 class SocialMomentSchema(CamelModel):
@@ -242,6 +321,9 @@ class LandingPageResponse(CamelModel):
     beginner_guide: BeginnerGuideSchema | None = None
     faqs: list[FaqSchema] = []
     sections: list[LandingSectionConfigSchema]
+    batch_discovery: BatchDiscoverySchema | None = None
+    # Most recent change to any listed batch, for the "Batches updated" badge.
+    batches_updated_at: datetime | None = None
 
 
 class BatchAvailabilitySchema(CamelModel):
@@ -271,6 +353,7 @@ class TripSummarySchema(CamelModel):
     location_summary: str
     duration_label: str
     difficulty: str
+    region: str | None = None
     short_description: str | None = None
     base_price_inr: int
     price_formatted: str
