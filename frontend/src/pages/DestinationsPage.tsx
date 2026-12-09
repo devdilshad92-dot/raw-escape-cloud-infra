@@ -29,6 +29,7 @@ import type {
   TripSummary,
 } from '../types/landing';
 import { Seo } from '../components/seo/Seo';
+import { LeadCapturePopup } from '../components/leads/LeadCapturePopup';
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'batches-most';
 
@@ -511,6 +512,7 @@ export function DestinationsPage() {
         whatsappUrl={siteSettings?.whatsappUrl ?? null}
         placementClassName={compared.length > 0 ? 'hidden' : undefined}
       />
+      <LeadCapturePopup settings={siteSettings} />
     </div>
   );
 }

@@ -21,6 +21,7 @@ import type {
   TripBatchCardData,
 } from '../types/landing';
 import { Seo } from '../components/seo/Seo';
+import { LeadCapturePopup } from '../components/leads/LeadCapturePopup';
 
 interface LandingPageProps {
   data: LandingPageData | null;
@@ -182,6 +183,7 @@ export function LandingPage({
       />
 
       <WhatsAppFloat whatsappUrl={data?.siteSettings.whatsappUrl ?? null} />
+      <LeadCapturePopup settings={data?.siteSettings} />
 
       <ServiceStatusDrawer
         isOpen={isStatusDrawerOpen}

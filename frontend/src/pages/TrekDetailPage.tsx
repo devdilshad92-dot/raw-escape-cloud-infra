@@ -64,6 +64,7 @@ import { buildTouristTripJsonLd } from '../utils/structuredData';
 import { travelNotesToShow } from '../utils/travelInfo';
 import { formatAltitude } from '../utils/altitude';
 import { ApiError } from '../services/apiError';
+import { LeadCapturePopup } from '../components/leads/LeadCapturePopup';
 
 const INITIAL_STATUS: PublicServiceStatus = {
   state: 'checking',
@@ -1003,6 +1004,7 @@ export function TrekDetailPage() {
 
       {/* The action bar carries WhatsApp on phones; the float sits above the bar on wider screens. */}
       <WhatsAppFloat whatsappUrl={whatsappHref} placementClassName="hidden md:inline-flex md:bottom-28" />
+      <LeadCapturePopup settings={siteSettings} tripSlug={trip?.slug} />
     </div>
   );
 }

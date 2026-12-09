@@ -1,4 +1,5 @@
 import type {
+  LeadSubmitInput,
   CategoryDetail,
   Faq,
   LandingPageData,
@@ -239,4 +240,35 @@ export async function submitTripQuestion(
     throw await toApiError(response, 'We could not send your question. Please try again');
   }
   return (await response.json()) as TripQuestionSubmitResult;
+}
+
+/**
+ * Send an enquiry (popup, /enquire funnel or season "notify me"). The API answers 202 for new
+ * and repeat enquiries alike.
+ */
+export async function submitLead(input: LeadSubmitInput): Promise<void> {
+  const response = await apiFetch(`${API_BASE_URL}/api/public/leads`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  if (response.status === 429) {
+    throw new ApiError(
+      'You have sent a few enquiries already. Our team will be in touch shortly.',
+      429,
+      'rate_limited',
+    );
+  }
+  if (response.status === 422) {
+    throw new ApiError(
+      'Please check your name and WhatsApp number and try again.',
+      422,
+      'validation_error',
+    );
+  }
+  if (!response.ok) {
+    throw await toApiError(response, 'We could not send your details. Please try again', {
+      useServerMessage: false,
+    });
+  }
 }
