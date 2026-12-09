@@ -1,8 +1,9 @@
 import uuid
 from datetime import date
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     Date,
@@ -61,6 +62,8 @@ class Batch(TimestampMixin, Base):
     # Optional per-seat advance deposit; when set, checkout may collect this instead of the
     # full price and the rest becomes the booking's balance due.
     advance_amount_inr: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Short tags for this departure only, e.g. ["Full Moon Batch"]; cards add the trip's.
+    vibe_badges: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
     total_seats: Mapped[int] = mapped_column(Integer, nullable=False)
     booked_seats: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     reserved_seats: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

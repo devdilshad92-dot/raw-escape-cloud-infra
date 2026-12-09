@@ -9,6 +9,7 @@ from app.schemas.public import (
     MAX_CANCELLATION_POLICY_LENGTH,
     MAX_GEAR_ITEMS,
     MAX_TRIP_PACKAGES,
+    MAX_VIBE_BADGES,
     BatchDiscoverySchema,
     BeginnerGuideSchema,
     CamelModel,
@@ -23,9 +24,12 @@ from app.schemas.public import (
     PackingCategorySchema,
     PickupPointSchema,
     SocialLinkSchema,
+    TrekComparisonSchema,
     TripPackageInputSchema,
     TripPackageSchema,
+    VibeBadge,
     clean_cancellation_policy,
+    clean_vibe_badges,
     group_flat_packing_items,
     with_gear_ids,
     with_package_ids,
@@ -83,6 +87,8 @@ class _AdminSettingsFields(CamelModel):
     navigation: NavigationConfigSchema | None = None
     # Omit or send null to keep the default homepage batch controls.
     batch_discovery: BatchDiscoverySchema | None = None
+    # Omit or send null to keep the default trek comparison settings.
+    trek_comparison: TrekComparisonSchema | None = None
 
 
 MAX_TRUST_BADGES = 8
@@ -329,6 +335,8 @@ class AdminTripCreateRequest(CamelModel):
     gallery_images: list[GalleryImageSchema] = Field(default_factory=list)
     itinerary: list[ItineraryDaySchema] = Field(default_factory=list)
     show_elevation_profile: bool = False
+    # Up to 4 short tags (24 characters each); blanks and repeats are dropped.
+    vibe_badges: list[VibeBadge] = Field(default_factory=list, max_length=MAX_VIBE_BADGES)
     inclusions: list[str] = Field(default_factory=list)
     exclusions: list[str] = Field(default_factory=list)
     pickup_points: list[PickupPointSchema] = Field(default_factory=list)
@@ -351,6 +359,7 @@ class AdminTripCreateRequest(CamelModel):
     _package_ids = field_validator("packages")(with_package_ids)
     _flat_packing = field_validator("packing_list", mode="before")(group_flat_packing_items)
     _gear_ids = field_validator("gear_items")(with_gear_ids)
+    _vibe = field_validator("vibe_badges", mode="before")(clean_vibe_badges)
 
     @model_validator(mode="after")
     def validate_original_price(self) -> "AdminTripCreateRequest":
@@ -381,6 +390,8 @@ class AdminTripUpdateRequest(CamelModel):
     gallery_images: list[GalleryImageSchema] | None = None
     itinerary: list[ItineraryDaySchema] | None = None
     show_elevation_profile: bool | None = None
+    # Replaces the list; null or [] clears it.
+    vibe_badges: list[VibeBadge] | None = Field(default=None, max_length=MAX_VIBE_BADGES)
     inclusions: list[str] | None = None
     exclusions: list[str] | None = None
     pickup_points: list[PickupPointSchema] | None = None
@@ -404,6 +415,7 @@ class AdminTripUpdateRequest(CamelModel):
     _package_ids = field_validator("packages")(with_package_ids)
     _flat_packing = field_validator("packing_list", mode="before")(group_flat_packing_items)
     _gear_ids = field_validator("gear_items")(with_gear_ids)
+    _vibe = field_validator("vibe_badges", mode="before")(clean_vibe_badges)
 
 
 class AdminTripResponse(CamelModel):
@@ -416,6 +428,7 @@ class AdminTripResponse(CamelModel):
     region: str | None = None
     max_altitude_m: int | None = None
     show_elevation_profile: bool = False
+    vibe_badges: list[str] = Field(default_factory=list)
     how_to_reach: HowToReachSchema | None = None
     cancellation_policy: str | None = None
     packages: list[TripPackageSchema] = Field(default_factory=list)
@@ -448,6 +461,10 @@ class AdminBatchCreateRequest(CamelModel):
     total_seats: int = Field(gt=0, le=500)
     status: Literal["OPEN", "FULL", "CLOSED", "CANCELLED"] = "OPEN"
     is_published: bool = True
+    # Departure-only tags, e.g. "Full Moon Batch"; cards also show the trip's badges.
+    vibe_badges: list[VibeBadge] = Field(default_factory=list, max_length=MAX_VIBE_BADGES)
+
+    _vibe = field_validator("vibe_badges", mode="before")(clean_vibe_badges)
 
     @model_validator(mode="after")
     def validate_dates(self) -> "AdminBatchCreateRequest":
@@ -470,6 +487,10 @@ class AdminBatchUpdateRequest(CamelModel):
     total_seats: int | None = Field(default=None, gt=0, le=500)
     status: Literal["OPEN", "FULL", "CLOSED", "CANCELLED"] | None = None
     is_published: bool | None = None
+    # Replaces the list; null or [] clears it.
+    vibe_badges: list[VibeBadge] | None = Field(default=None, max_length=MAX_VIBE_BADGES)
+
+    _vibe = field_validator("vibe_badges", mode="before")(clean_vibe_badges)
 
 
 class AdminBatchResponse(CamelModel):
@@ -487,6 +508,7 @@ class AdminBatchResponse(CamelModel):
     seats_left: int
     status: str
     is_published: bool
+    vibe_badges: list[str] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
 

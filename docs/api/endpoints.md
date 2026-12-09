@@ -338,6 +338,35 @@ profile from these figures. On `PATCH`, leaving it out or sending `null` keeps t
 value. `GET /api/public/trips/{slug}` returns the toggle and each day's figures, or
 `null` when a day has none.
 
+### Vibe badges
+
+Trips and batches take `vibeBadges`: up to 4 short tags of at most 24 characters each,
+for example `"Sunrise Summit"` or `"Full Moon Batch"`. Blank tags and case-insensitive
+repeats are dropped. `null` or `[]` clears the list.
+
+- Trip summaries and trip detail return the trip's badges.
+- Each `batches[]` entry on the trip detail returns that departure's own badges.
+- Upcoming-batch cards return the departure's badges first, then the trip's, without
+  repeats, up to 4 in total.
+
+Trip summaries also return `maxAltitudeM` so the comparison table can show it.
+
+### Trek comparison
+
+`/api/public/settings` returns `trekComparison`. It falls back to defaults when unset or
+invalid:
+
+- `enabled`;
+- `compareLabel` (the button on each trip card, up to 30 characters);
+- `openLabel` (the tray button, up to 40 characters);
+- `maxTrips` (2–3);
+- `fields`: the table rows, in order, as `{ key, label }`. `key` is one of `price`,
+  `duration`, `difficulty`, `region`, `location`, `max_altitude`, `next_departure`,
+  `upcoming_batches` or `vibe_badges`, and each key may appear only once.
+
+Admins edit it as `trekComparison` in `PUT /api/admin/settings`. Sending `null` keeps
+the defaults.
+
 ### Share Your Story (customer review submissions)
 
 `POST /api/public/reviews/submit` takes `{ "authorName" (2–120), "tripTitle"? (≤200),

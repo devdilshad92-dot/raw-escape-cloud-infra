@@ -31,8 +31,10 @@ from app.schemas.public import (
     TripSummarySchema,
     compact_how_to_reach,
     group_flat_packing_items,
+    merge_vibe_badges,
     resolve_batch_discovery,
     resolve_navigation,
+    resolve_trek_comparison,
 )
 from app.services.faqs import list_public_faqs
 
@@ -75,6 +77,7 @@ def _map_site_settings(row: SiteSettings) -> SiteSettingsSchema:
         social_links=links,
         trust_badges=[badge for badge in (row.trust_badges or []) if isinstance(badge, str)],
         navigation=resolve_navigation(row.navigation),
+        trek_comparison=resolve_trek_comparison(row.trek_comparison),
         homepage_sections=[
             item["key"]
             for item in sorted(
@@ -131,6 +134,7 @@ def _map_batch_card(
         difficulty=trip.difficulty,
         region=trip.region,
         date_pills=date_pills or [],
+        vibe_badges=merge_vibe_badges(batch.vibe_badges, trip.vibe_badges),
     )
 
 
@@ -220,6 +224,7 @@ def _map_batch_availability(batch: Batch) -> BatchAvailabilitySchema:
         seats_filled=batch.seats_filled,
         seats_left=batch.seats_left,
         status=batch.status,
+        vibe_badges=merge_vibe_badges(batch.vibe_badges),
     )
 
 
@@ -472,6 +477,8 @@ async def list_public_trips(
                 ],
                 upcoming_batches_count=len(active_batches),
                 next_batch_date=active_batches[0].start_date if active_batches else None,
+                max_altitude_m=trip.max_altitude_m,
+                vibe_badges=merge_vibe_badges(trip.vibe_badges),
             )
         )
     return summaries
@@ -509,6 +516,7 @@ async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSche
         short_description=trip.short_description,
         description=trip.description,
         max_altitude_m=trip.max_altitude_m,
+        vibe_badges=merge_vibe_badges(trip.vibe_badges),
         group_discount_min_seats=trip.group_discount_min_seats,
         group_discount_percent=trip.group_discount_percent,
         base_price_inr=trip.base_price_inr,

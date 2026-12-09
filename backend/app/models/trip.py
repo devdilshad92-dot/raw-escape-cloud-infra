@@ -85,6 +85,8 @@ class Trip(TimestampMixin, Base):
 
     gallery_images: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
     itinerary: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    # Short "vibe" tags shown on cards and the trek page, e.g. ["Sunrise Summit"].
+    vibe_badges: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
     # Draw the Elevation & Distance Profile from each day's altitude_ft / distance_km.
     show_elevation_profile: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
