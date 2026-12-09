@@ -428,23 +428,13 @@ async def _handle_payment_captured(db: AsyncSession, body: dict[str, Any]) -> st
         # Gear added after booking: never touches seats or the booking status.
         return await handle_addon_webhook_capture(db, order_id=order_id, entity=entity)
 
-    payment_res = await db.execute(
-        select(Payment).where(Payment.provider_order_id == order_id).with_for_update()
-    )
-    payment = payment_res.scalar_one_or_none()
-    if payment is None:
+    locked = await _lock_booking_then_payment(db, order_id)
+    if locked is None:
         return "IGNORED"
+    booking, payment = locked
 
     if amount != payment.amount_paise or currency != payment.currency:
         return "IGNORED"
-
-    booking_res = await db.execute(
-        select(Booking)
-        .options(selectinload(Booking.status_history))
-        .where(Booking.id == payment.booking_id)
-        .with_for_update()
-    )
-    booking = booking_res.scalar_one()
 
     await _confirm_captured_payment(
         db,
@@ -459,28 +449,52 @@ async def _handle_payment_captured(db: AsyncSession, body: dict[str, Any]) -> st
     return "PROCESSED"
 
 
+async def _lock_booking_then_payment(
+    db: AsyncSession, order_id: str
+) -> tuple[Booking, Payment] | None:
+    """Lock a webhook's booking, then its payment row.
+
+    Every path that changes a booking and its payments (verify, add-ons, refunds, webhooks)
+    takes the booking lock first; locking the payment first here could deadlock against a
+    concurrent verify call for the same order.
+    """
+    booking_id = await db.scalar(
+        select(Payment.booking_id).where(Payment.provider_order_id == order_id)
+    )
+    if booking_id is None:
+        return None
+    booking = (
+        await db.execute(
+            select(Booking)
+            .options(selectinload(Booking.status_history))
+            .where(Booking.id == booking_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+    payment = (
+        await db.execute(
+            select(Payment)
+            .where(Payment.provider_order_id == order_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+    return booking, payment
+
+
 async def _handle_payment_failed(db: AsyncSession, body: dict[str, Any]) -> str:
     entity = body.get("payload", {}).get("payment", {}).get("entity", {})
     order_id = entity.get("order_id")
     if not order_id:
         return "IGNORED"
 
-    payment_res = await db.execute(
-        select(Payment).where(Payment.provider_order_id == order_id).with_for_update()
-    )
-    payment = payment_res.scalar_one_or_none()
-    if payment is None:
+    locked = await _lock_booking_then_payment(db, order_id)
+    if locked is None:
         return "IGNORED"
+    booking, payment = locked
     if payment.purpose == PaymentPurpose.ADDONS.value:
         return handle_addon_webhook_failure(payment, entity)
-
-    booking_res = await db.execute(
-        select(Booking)
-        .options(selectinload(Booking.status_history))
-        .where(Booking.id == payment.booking_id)
-        .with_for_update()
-    )
-    booking = booking_res.scalar_one()
 
     # Guard against out-of-order failure arriving after a successful capture.
     if payment.status == "CAPTURED" or booking.status == BookingStatus.CONFIRMED.value:
