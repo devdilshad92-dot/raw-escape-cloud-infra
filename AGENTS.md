@@ -385,9 +385,16 @@ internal names, not claimed Razorpay or supplier API status values.
     from Google Stitch when source assets and specifications are
     available.
 - Primary palette:
-  - Deep Forest Green: `#1B3B2B` and `#234B36`.
-  - Warm Off-White: `#F8F7F4`.
-  - Bold Olive accents.
+  - Deep Emerald Forest primary: `#143326` to `#1E4635` (Tailwind
+        `primary` / `secondary`, `bg-pine-gradient`).
+  - Warm Alabaster canvas: `#F7F5F0`; Porcelain cards: `#FFFFFF` with
+        warm stone borders.
+  - Terracotta Gold accent: `#C67D3B` as a fill only (`accent`, text on
+        it uses `on-accent`); amber text uses `accent-ink` `#9A5A22`,
+        because `#C67D3B` fails WCAG AA contrast as text.
+  - Typography: Fraunces display headings with Plus Jakarta Sans body;
+        `tabular-nums` for prices and altitudes.
+  - Tokens live in `frontend/tailwind.config.ts`.
 - Use responsive, mobile-first layouts.
 - Ensure forms, navigation, dialogs, and booking flows are keyboard
     accessible.
