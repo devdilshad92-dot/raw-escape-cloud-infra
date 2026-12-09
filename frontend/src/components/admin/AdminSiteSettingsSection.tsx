@@ -34,6 +34,8 @@ import { normalizeCostSplitter } from '../../utils/costSplitterDraft';
 import { DepartureHubEditor } from './DepartureHubEditor';
 import { normalizeDepartureHub } from '../../utils/departureHubDraft';
 import { AdminExpeditionWaveFieldset } from './AdminExpeditionWaveFieldset';
+import { AdminHeroMotionFieldset } from './AdminHeroMotionFieldset';
+import { normalizeHeroSlides, validateHeroAutoplay } from '../../utils/heroSlidesDraft';
 import { isSafeCtaLink } from '../../utils/urlSafety';
 import { S3UploadField } from './S3UploadField';
 
@@ -137,6 +139,11 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
       enableSquadReferrals: false,
       referralDiscountInr: 0,
       whatsappTemplates: null,
+      animationPreset: 'CINEMATIC',
+      heroSlides: [],
+      heroAutoplayMs: 5000,
+      storiesLayout: 'CAROUSEL',
+      galleryLayout: 'CAROUSEL',
     };
   }
 
@@ -178,6 +185,11 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
     enableSquadReferrals: record.enableSquadReferrals ?? false,
     referralDiscountInr: record.referralDiscountInr ?? 0,
     whatsappTemplates: record.whatsappTemplates ?? null,
+    animationPreset: record.animationPreset ?? 'CINEMATIC',
+    heroSlides: record.heroSlides ?? [],
+    heroAutoplayMs: record.heroAutoplayMs ?? 5000,
+    storiesLayout: record.storiesLayout ?? 'CAROUSEL',
+    galleryLayout: record.galleryLayout ?? 'CAROUSEL',
   };
 }
 
@@ -279,6 +291,16 @@ export function AdminSiteSettingsSection({
     const gallery = normalizeGalleryHeader(draft.socialGallery);
     if (gallery.error) {
       setError(gallery.error);
+      return;
+    }
+    const heroSlides = normalizeHeroSlides(draft.heroSlides);
+    if (heroSlides.error) {
+      setError(heroSlides.error);
+      return;
+    }
+    const autoplayError = validateHeroAutoplay(draft.heroAutoplayMs);
+    if (autoplayError) {
+      setError(autoplayError);
       return;
     }
     const badges = normalizeTrustBadges(draft.trustBadges);
@@ -393,6 +415,7 @@ export function AdminSiteSettingsSection({
         enableSquadReferrals: draft.enableSquadReferrals,
         referralDiscountInr: draft.referralDiscountInr,
         whatsappTemplates: draft.whatsappTemplates,
+        heroSlides: heroSlides.value,
       };
 
       const saved = await updateAdminSettings(token, payload);
@@ -642,6 +665,11 @@ export function AdminSiteSettingsSection({
             </fieldset>
           </div>
         </div>
+
+        <AdminHeroMotionFieldset
+          draft={draft}
+          onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+        />
 
         <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
           <legend className="font-label text-label-lg text-on-surface">
