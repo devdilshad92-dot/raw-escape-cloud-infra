@@ -137,6 +137,10 @@ Each feature has backend tests, frontend tests, and API docs in `docs/api/endpoi
 - [x] Admin-managed FAQs (landing and trek pages) and a configurable "New to Trekking?" guide
 - [x] "Share Your Trek Story" submissions with honeypot, rate limiting, and admin approval
 - [x] Trip "How to Reach" notes (bus/train/air/road) and cancellation policy
+- [x] Multi-tier trip packages (e.g. pickup cities): server-priced per seat, with their own deposits, booking snapshots, a trek-page selector, and checkout/pass/admin display
+- [x] "Gear to Rent or Buy" rate card with optional checkout add-ons: server-priced, never discounted, charged with the first payment, itemized on the pass and in admin
+- [x] Categorized packing list on trek pages; older flat lists still work, shown under "Essentials" on trek pages, booking checklists and brochures
+- [x] Trek page sticky action bar: per-seat price for the selected package and batch, Book Now/Join Waitlist, and a context-aware WhatsApp button that keeps the floating button clear on phones
 
 ---
 
