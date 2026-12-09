@@ -1024,6 +1024,15 @@ export function CheckoutPage() {
                           <strong className="text-on-surface">{reservation.leadName}</strong> (
                           {reservation.leadEmail}).
                         </p>
+                        {/* New tab, so this page keeps the hold and the payment step. */}
+                        <a
+                          href={`/booking/${reservation.publicReference}${buildBookingLookupQuery(reservation)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="self-start font-label text-label-md text-primary underline underline-offset-2 hover:text-secondary"
+                        >
+                          View booking pass (opens in a new tab)
+                        </a>
                       </div>
 
                       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md p-gutter-md rounded-lg bg-surface border border-outline-variant">

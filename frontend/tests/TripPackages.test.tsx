@@ -345,6 +345,9 @@ describe('package at checkout', () => {
     fireEvent.click(screen.getByRole('button', { name: /reserve seats & continue to payment/i }));
 
     await screen.findByText('Complete Payment for RE-PKG12345');
+    expect(
+      screen.getByRole('link', { name: 'View booking pass (opens in a new tab)' }),
+    ).toHaveAttribute('href', '/booking/RE-PKG12345?token=token');
     const reserveCall = fetchSpy.mock.calls.find(
       ([url, init]) => String(url).endsWith('/api/public/bookings') && init?.method === 'POST',
     );
