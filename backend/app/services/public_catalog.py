@@ -28,6 +28,7 @@ from app.schemas.public import (
     TripPackageSchema,
     TripSummarySchema,
     compact_how_to_reach,
+    group_flat_packing_items,
 )
 from app.services.faqs import list_public_faqs
 
@@ -115,9 +116,13 @@ def _map_batch_card(batch: Batch) -> TripBatchCardSchema:
 
 
 def clean_packing_list(raw: Any) -> list[dict[str, Any]]:
-    """Keep only well-formed packing groups from stored JSON (never fail a page on bad data)."""
+    """Keep only well-formed packing groups from stored JSON (never fail a page on bad data).
+
+    Legacy flat lists of strings are shown under the default "Essentials" group.
+    """
     groups: list[dict[str, Any]] = []
-    for group in raw or []:
+    raw = group_flat_packing_items(list(raw)) if isinstance(raw, list) else []
+    for group in raw:
         if not isinstance(group, dict):
             continue
         category = str(group.get("category") or "").strip()[:60]

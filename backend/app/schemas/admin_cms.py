@@ -24,6 +24,7 @@ from app.schemas.public import (
     TripPackageInputSchema,
     TripPackageSchema,
     clean_cancellation_policy,
+    group_flat_packing_items,
     with_gear_ids,
     with_package_ids,
 )
@@ -331,6 +332,7 @@ class AdminTripCreateRequest(CamelModel):
         clean_cancellation_policy
     )
     _package_ids = field_validator("packages")(with_package_ids)
+    _flat_packing = field_validator("packing_list", mode="before")(group_flat_packing_items)
     _gear_ids = field_validator("gear_items")(with_gear_ids)
 
     @model_validator(mode="after")
@@ -380,6 +382,7 @@ class AdminTripUpdateRequest(CamelModel):
         clean_cancellation_policy
     )
     _package_ids = field_validator("packages")(with_package_ids)
+    _flat_packing = field_validator("packing_list", mode="before")(group_flat_packing_items)
     _gear_ids = field_validator("gear_items")(with_gear_ids)
 
 

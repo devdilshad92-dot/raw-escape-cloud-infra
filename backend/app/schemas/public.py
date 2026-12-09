@@ -248,6 +248,26 @@ def clean_cancellation_policy(value: object) -> object:
     return (value.strip() or None) if isinstance(value, str) else value
 
 
+# Group for packing items saved before lists had categories (flat lists of strings).
+DEFAULT_PACKING_CATEGORY = "Essentials"
+
+
+def group_flat_packing_items(value: object) -> object:
+    """Accept legacy flat packing lists: loose strings are gathered into one leading
+    "Essentials" group (merged into an existing group of that name); groups pass through."""
+    if not isinstance(value, list) or not any(isinstance(v, str) for v in value):
+        return value
+    loose = [v for v in value if isinstance(v, str)]
+    # Copies, so stored JSON loaded on a model is never modified in place.
+    groups = [dict(v) if isinstance(v, dict) else v for v in value if not isinstance(v, str)]
+    for group in groups:
+        if isinstance(group, dict) and group.get("category") == DEFAULT_PACKING_CATEGORY:
+            items = group.get("items")
+            group["items"] = loose + (items if isinstance(items, list) else [])
+            return groups
+    return [{"category": DEFAULT_PACKING_CATEGORY, "items": loose}, *groups]
+
+
 class PackingCategorySchema(CamelModel):
     """One group of a trip's packing checklist, e.g. "Clothing" with its items."""
 
