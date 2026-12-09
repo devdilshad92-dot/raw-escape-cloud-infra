@@ -1,5 +1,5 @@
 import type { BookingReservation, PriceQuote } from '../../types/booking';
-import type { BatchAvailability, TripDetail } from '../../types/landing';
+import type { BatchAvailability, TripDetail, TripPackage } from '../../types/landing';
 
 interface CheckoutSummaryCardProps {
   trip: TripDetail;
@@ -10,6 +10,8 @@ interface CheckoutSummaryCardProps {
   quote?: PriceQuote | null;
   /** Deposit chosen at checkout (before reserving); null for full payment. */
   advanceTotalInr?: number | null;
+  /** Chosen trip package; its price replaces the batch price. */
+  selectedPackage?: TripPackage | null;
 }
 
 interface Breakdown {
@@ -60,7 +62,23 @@ export function CheckoutSummaryCard({
   reservation,
   quote = null,
   advanceTotalInr = null,
+  selectedPackage = null,
 }: CheckoutSummaryCardProps) {
+  // Per-seat price shown in the fare line: the package's when one is chosen.
+  const unitPriceInr = selectedPackage ? selectedPackage.priceInr : batch.priceInr;
+  const unitOriginalInr = selectedPackage
+    ? (selectedPackage.originalPriceInr ?? null)
+    : (batch.originalPriceInr ?? null);
+  const unitPriceLabel = selectedPackage ? formatInr(unitPriceInr) : batch.priceFormatted;
+  const unitOriginalLabel = selectedPackage
+    ? unitOriginalInr
+      ? formatInr(unitOriginalInr)
+      : null
+    : batch.originalPriceFormatted;
+  const packageName = reservation ? reservation.packageName : selectedPackage?.name;
+  const packagePickup = reservation
+    ? reservation.packagePickupLocation
+    : selectedPackage?.pickupLocation;
   const activeSeatCount = reservation ? reservation.seatCount : seatCount;
   // Reservation figures are authoritative; before that, the live quote; else a plain estimate.
   const breakdown: Breakdown = reservation
@@ -75,12 +93,12 @@ export function CheckoutSummaryCard({
           totalInr: quote.totalInr,
         }
       : {
-          subtotalInr: batch.priceInr * activeSeatCount,
+          subtotalInr: unitPriceInr * activeSeatCount,
           groupDiscountPercent: null,
           groupDiscountInr: 0,
           promoCode: null,
           promoDiscountInr: 0,
-          totalInr: batch.priceInr * activeSeatCount,
+          totalInr: unitPriceInr * activeSeatCount,
         };
   const totalFormatted = reservation ? reservation.totalFormatted : formatInr(breakdown.totalInr);
   // Deposit split: the reservation's own figures once reserved, else the chosen option.
@@ -96,8 +114,8 @@ export function CheckoutSummaryCard({
     !reservation && groupMinSeats !== null && groupPercent !== null && seatCount < groupMinSeats;
   // Display-only comparison; the payable total always comes from the active price.
   const savingsInr =
-    batch.originalPriceInr && batch.originalPriceInr > batch.priceInr
-      ? (batch.originalPriceInr - batch.priceInr) * activeSeatCount
+    unitOriginalInr && unitOriginalInr > unitPriceInr
+      ? (unitOriginalInr - unitPriceInr) * activeSeatCount
       : 0;
 
   return (
@@ -119,6 +137,12 @@ export function CheckoutSummaryCard({
           <p className="font-body text-body-sm text-on-surface-variant">
             {formatDateRange(batch.startDate, batch.endDate)}
           </p>
+          {packageName && (
+            <p data-testid="checkout-package" className="font-label text-label-md text-on-surface">
+              {packageName}
+              {packagePickup ? ` · Pickup: ${packagePickup}` : ''}
+            </p>
+          )}
         </div>
       </div>
 
@@ -143,15 +167,15 @@ export function CheckoutSummaryCard({
         <div className="flex items-center justify-between gap-gutter-sm">
           <span className="text-on-surface-variant">
             Expedition Fare ({activeSeatCount} ×{' '}
-            {savingsInr > 0 && batch.originalPriceFormatted && (
+            {savingsInr > 0 && unitOriginalLabel && (
               <>
                 <s className="tabular-nums">
                   <span className="sr-only">Original price </span>
-                  {batch.originalPriceFormatted}
+                  {unitOriginalLabel}
                 </s>{' '}
               </>
             )}
-            {batch.priceFormatted})
+            {unitPriceLabel})
           </span>
           <span className="font-mono text-on-surface tabular-nums">
             {formatInr(breakdown.subtotalInr)}

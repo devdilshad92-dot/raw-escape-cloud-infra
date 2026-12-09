@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CheckoutSummaryCard } from '../components/checkout/CheckoutSummaryCard';
 import { PaymentOptionSelector } from '../components/checkout/PaymentOptionSelector';
 import { PromoCodeField } from '../components/checkout/PromoCodeField';
@@ -32,6 +32,7 @@ import type {
 } from '../types/landing';
 import { Seo } from '../components/seo/Seo';
 import { usePriceQuote } from '../hooks/usePriceQuote';
+import { cheapestPackage, findPackage, formatInr } from '../utils/tripPackages';
 
 type PaymentPhase =
   | 'idle'
@@ -71,6 +72,8 @@ function buildBookingLookupQuery(reservation: BookingReservation): string {
  */
 export function CheckoutPage() {
   const { batchId = '' } = useParams<{ batchId: string }>();
+  const [searchParams] = useSearchParams();
+  const requestedPackageId = searchParams.get('package');
   const navigate = useNavigate();
 
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
@@ -95,6 +98,7 @@ export function CheckoutPage() {
   const [whatsappOptIn, setWhatsappOptIn] = useState<boolean>(false);
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => generateIdempotencyKey());
   const [appliedPromo, setAppliedPromo] = useState<string | null>(null);
+  const [packageId, setPackageId] = useState<string | null>(null);
   const [paymentOption, setPaymentOption] = useState<PaymentOption>('FULL');
   const [formError, setFormError] = useState<string | null>(null);
   /** Input id of the field that failed validation, for aria-invalid and focus. */
@@ -149,6 +153,11 @@ export function CheckoutPage() {
 
         setTrip(tripDetail);
         setBatch(matchedBatch);
+        // Keep the package chosen on the trek page when it still exists, else the cheapest.
+        setPackageId(
+          (findPackage(tripDetail.packages, requestedPackageId) ??
+            cheapestPackage(tripDetail.packages))?.id ?? null,
+        );
         if (tripDetail.pickupPoints.length > 0) {
           const first = tripDetail.pickupPoints[0];
           setPickupPoint(`${first.name} • ${first.time}`);
@@ -165,27 +174,43 @@ export function CheckoutPage() {
 
     void loadBatchContext();
     return () => controller.abort();
-  }, [batchId, reloadNonce]);
+  }, [batchId, reloadNonce, requestedPackageId]);
+
+  const selectedPackage = findPackage(trip?.packages, packageId);
 
   const { quote, isLoading: isQuoteLoading } = usePriceQuote({
     batchId: batch?.id ?? null,
     seatCount,
     promoCode: appliedPromo,
+    packageId,
     enabled: Boolean(batch) && !reservation,
   });
   const promoError = appliedPromo && quote?.promoError ? quote.promoError : null;
 
   // The deposit choice appears when the batch offers one, unless the live quote says the
   // deposit would not be below the discounted total.
-  const advanceTotalInr = batch?.advanceAmountInr
-    ? (quote ? quote.advanceTotalInr ?? null : batch.advanceAmountInr * seatCount)
+  // A package's own deposit and price replace the batch's.
+  const perSeatAdvanceInr = selectedPackage?.advanceAmountInr ?? batch?.advanceAmountInr ?? null;
+  const unitPriceInr = selectedPackage?.priceInr ?? batch?.priceInr ?? 0;
+  const advanceTotalInr = perSeatAdvanceInr
+    ? quote
+      ? (quote.advanceTotalInr ?? null)
+      : perSeatAdvanceInr * seatCount < unitPriceInr * seatCount
+        ? perSeatAdvanceInr * seatCount
+        : null
     : null;
-  const quoteTotalInr = quote ? quote.totalInr : batch ? batch.priceInr * seatCount : 0;
+  const quoteTotalInr = quote ? quote.totalInr : unitPriceInr * seatCount;
   const effectivePaymentOption: PaymentOption =
     advanceTotalInr !== null ? paymentOption : 'FULL';
 
   const handlePaymentOptionChange = (option: PaymentOption) => {
     setPaymentOption(option);
+    setIdempotencyKey(generateIdempotencyKey());
+  };
+
+  const handlePackageChange = (nextId: string) => {
+    setPackageId(nextId);
+    // The idempotency key is tied to the exact request, package included.
     setIdempotencyKey(generateIdempotencyKey());
   };
 
@@ -313,6 +338,7 @@ export function CheckoutPage() {
           // Skip a code the live quote already rejected; the server re-checks any code sent.
           promoCode: appliedPromo && !promoError ? appliedPromo : null,
           paymentOption: effectivePaymentOption,
+          packageId,
         },
         idempotencyKey,
       );
@@ -755,6 +781,27 @@ export function CheckoutPage() {
                           />
                         )}
 
+                        {trip.packages && trip.packages.length > 0 && (
+                          <label className="flex flex-col gap-gutter-xs">
+                            <span className="font-label text-label-sm text-on-surface-variant">
+                              Package
+                            </span>
+                            <select
+                              value={packageId ?? ''}
+                              disabled={isReserving}
+                              onChange={(e) => handlePackageChange(e.target.value)}
+                              className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+                            >
+                              {trip.packages.map((item) => (
+                                <option key={item.id} value={item.id}>
+                                  {item.name} — {formatInr(item.priceInr)} per seat
+                                  {item.pickupLocation ? ` (pickup: ${item.pickupLocation})` : ''}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
+
                         {trip.pickupPoints.length > 0 && (
                           <label className="flex flex-col gap-gutter-xs">
                             <span className="font-label text-label-sm text-on-surface-variant">
@@ -1015,6 +1062,7 @@ export function CheckoutPage() {
                     reservation={reservation}
                     quote={quote}
                     advanceTotalInr={effectivePaymentOption === 'ADVANCE' ? advanceTotalInr : null}
+                    selectedPackage={selectedPackage}
                   />
                 </div>
               </div>

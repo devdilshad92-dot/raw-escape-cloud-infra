@@ -8,6 +8,8 @@ interface PriceQuoteParams {
   batchId: string | null;
   seatCount: number;
   promoCode: string | null;
+  /** Chosen trip package; required by the server when the trip has packages. */
+  packageId?: string | null;
   enabled: boolean;
 }
 
@@ -28,8 +30,13 @@ function isPriceQuote(value: unknown): value is PriceQuote {
   );
 }
 
-function quoteKey(batchId: string | null, seatCount: number, promoCode: string | null): string {
-  return `${batchId ?? ''}|${seatCount}|${promoCode ?? ''}`;
+function quoteKey(
+  batchId: string | null,
+  seatCount: number,
+  promoCode: string | null,
+  packageId: string | null,
+): string {
+  return `${batchId ?? ''}|${seatCount}|${promoCode ?? ''}|${packageId ?? ''}`;
 }
 
 /**
@@ -40,10 +47,11 @@ export function usePriceQuote({
   batchId,
   seatCount,
   promoCode,
+  packageId = null,
   enabled,
 }: PriceQuoteParams): PriceQuoteState {
   const [result, setResult] = useState<{ key: string; quote: PriceQuote | null } | null>(null);
-  const key = quoteKey(batchId, seatCount, promoCode);
+  const key = quoteKey(batchId, seatCount, promoCode, packageId);
 
   useEffect(() => {
     if (!enabled || !batchId) return;
@@ -51,7 +59,7 @@ export function usePriceQuote({
     const timer = window.setTimeout(async () => {
       try {
         const quote = await fetchPriceQuote(
-          { batchId, seatCount, promoCode: promoCode || null },
+          { batchId, seatCount, promoCode: promoCode || null, packageId: packageId || null },
           controller.signal,
         );
         if (!controller.signal.aborted) {
@@ -65,7 +73,7 @@ export function usePriceQuote({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [batchId, seatCount, promoCode, enabled, key]);
+  }, [batchId, seatCount, promoCode, packageId, enabled, key]);
 
   const isCurrent = result?.key === key;
   return {
