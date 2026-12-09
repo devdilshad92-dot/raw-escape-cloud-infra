@@ -1356,6 +1356,7 @@ export function AdminCatalogSection({
                 >
                   <input
                     type="text"
+                    aria-label={`Pickup ${idx + 1} name`}
                     placeholder="Stop name"
                     value={pt.name}
                     onChange={(e) =>
@@ -1371,6 +1372,7 @@ export function AdminCatalogSection({
                   />
                   <input
                     type="text"
+                    aria-label={`Pickup ${idx + 1} time`}
                     placeholder="Time (e.g. 09:30 PM)"
                     value={pt.time}
                     onChange={(e) =>
@@ -1386,6 +1388,7 @@ export function AdminCatalogSection({
                   />
                   <input
                     type="text"
+                    aria-label={`Pickup ${idx + 1} landmark`}
                     placeholder="Landmark (optional)"
                     value={pt.location ?? ''}
                     onChange={(e) =>
@@ -1408,6 +1411,7 @@ export function AdminCatalogSection({
                         pickupPoints: p.pickupPoints.filter((_, i) => i !== idx),
                       }))
                     }
+                    aria-label={`Remove pickup ${idx + 1}`}
                     className="md:col-span-1 min-h-[38px] font-mono text-mono-sm text-error"
                   >
                     Remove
