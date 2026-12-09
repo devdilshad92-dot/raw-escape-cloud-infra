@@ -7,6 +7,7 @@ import type {
   LandingSectionConfig,
   NavigationConfig,
   PostBookingAddons,
+  ReadinessCheck,
   TrekComparison,
   PackingCategory,
   PickupPoint,
@@ -84,6 +85,8 @@ export interface AdminSettingsPayload {
   trekComparison?: TrekComparison | null;
   /** Booking-pass gear panel; `null` keeps the defaults (switched off). */
   postBookingAddons?: PostBookingAddons | null;
+  /** Trek-page readiness quiz; `null` keeps the defaults. */
+  readinessCheck?: ReadinessCheck | null;
 }
 
 export interface AdminSettingsRecord extends AdminSettingsPayload {

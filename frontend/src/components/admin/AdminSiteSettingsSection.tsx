@@ -25,6 +25,8 @@ import { TrekComparisonEditor } from './TrekComparisonEditor';
 import { normalizeTrekComparison } from '../../utils/trekComparisonDraft';
 import { PostBookingAddonsEditor } from './PostBookingAddonsEditor';
 import { normalizePostBookingAddons } from '../../utils/postBookingAddonsDraft';
+import { ReadinessCheckEditor } from './ReadinessCheckEditor';
+import { normalizeReadinessCheck } from '../../utils/readinessDraft';
 import { isSafeCtaLink } from '../../utils/urlSafety';
 import { S3UploadField } from './S3UploadField';
 
@@ -120,6 +122,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
       batchDiscovery: null,
       trekComparison: null,
       postBookingAddons: null,
+      readinessCheck: null,
     };
   }
 
@@ -153,6 +156,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
     batchDiscovery: record.batchDiscovery ?? null,
     trekComparison: record.trekComparison ?? null,
     postBookingAddons: record.postBookingAddons ?? null,
+    readinessCheck: record.readinessCheck ?? null,
   };
 }
 
@@ -286,6 +290,11 @@ export function AdminSiteSettingsSection({
       setError(addons.error);
       return;
     }
+    const readiness = normalizeReadinessCheck(draft.readinessCheck);
+    if (readiness.error) {
+      setError(readiness.error);
+      return;
+    }
 
     setError(null);
     setStatusMessage(null);
@@ -320,6 +329,7 @@ export function AdminSiteSettingsSection({
         batchDiscovery: discovery.value,
         trekComparison: comparison.value,
         postBookingAddons: addons.value,
+        readinessCheck: readiness.value,
       };
 
       const saved = await updateAdminSettings(token, payload);
@@ -763,6 +773,14 @@ export function AdminSiteSettingsSection({
           <PostBookingAddonsEditor
             value={draft.postBookingAddons}
             onChange={(postBookingAddons) => setDraft((prev) => ({ ...prev, postBookingAddons }))}
+          />
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+          <legend className="font-label text-label-lg text-on-surface">Trek Readiness Check</legend>
+          <ReadinessCheckEditor
+            value={draft.readinessCheck}
+            onChange={(readinessCheck) => setDraft((prev) => ({ ...prev, readinessCheck }))}
           />
         </fieldset>
 
