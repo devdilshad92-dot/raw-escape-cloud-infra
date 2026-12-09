@@ -27,6 +27,42 @@ export interface SiteSettings {
   trekComparison?: TrekComparison | null;
   /** Gear added and paid for on the booking pass after confirmation. */
   postBookingAddons?: PostBookingAddons | null;
+  /** "Check Your Trek Readiness" quiz on the trek page. */
+  readinessCheck?: ReadinessCheck | null;
+}
+
+export interface ReadinessOption {
+  label: string;
+  /** Points this answer adds (0–10); higher means better prepared. */
+  weight: number;
+}
+
+export interface ReadinessQuestion {
+  question: string;
+  options: ReadinessOption[];
+}
+
+/** Result thresholds and messages for one trip difficulty; `null` = every other trip. */
+export interface ReadinessAdvice {
+  difficulty: string | null;
+  readyMinPercent: number;
+  borderlineMinPercent: number;
+  readyMessage: string;
+  borderlineMessage: string;
+  notReadyMessage: string;
+}
+
+export interface ReadinessCheck {
+  enabled: boolean;
+  heading: string;
+  intro: string;
+  submitLabel: string;
+  retakeLabel: string;
+  readyTitle: string;
+  borderlineTitle: string;
+  notReadyTitle: string;
+  questions: ReadinessQuestion[];
+  advice: ReadinessAdvice[];
 }
 
 export interface PostBookingAddons {

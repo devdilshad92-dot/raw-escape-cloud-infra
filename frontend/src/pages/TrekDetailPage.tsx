@@ -24,6 +24,7 @@ import { GearRateCard } from '../components/destinations/GearRateCard';
 import { TripPackingList } from '../components/destinations/TripPackingList';
 import { TrekActionBar } from '../components/destinations/TrekActionBar';
 import { ElevationProfileChart } from '../components/destinations/ElevationProfileChart';
+import { ReadinessCheckWidget } from '../components/destinations/ReadinessCheckWidget';
 import {
   cheapestPackage,
   checkoutPath,
@@ -780,6 +781,12 @@ export function TrekDetailPage() {
                   </div>
                 </section>
               )}
+
+              <ReadinessCheckWidget
+                key={trip.slug}
+                check={siteSettings?.readinessCheck}
+                difficulty={trip.difficulty}
+              />
 
               <TripPackingList groups={trip.packingList} />
 
