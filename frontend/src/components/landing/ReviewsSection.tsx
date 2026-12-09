@@ -41,7 +41,11 @@ export function ReviewsSection({ reviews, allowSubmissions = false }: ReviewsSec
     items.length > 0 ? items.reduce((sum, review) => sum + review.rating, 0) / items.length : 0;
 
   return (
-    <section aria-labelledby="reviews-heading" className="flex flex-col gap-gutter-lg">
+    <section
+      id="traveller-stories"
+      aria-labelledby="reviews-heading"
+      className="flex flex-col gap-gutter-lg scroll-mt-28"
+    >
       <div className="flex flex-wrap items-end justify-between gap-gutter-sm">
         <h2 id="reviews-heading" className="font-headline text-headline-md text-on-surface">
           Traveller Stories

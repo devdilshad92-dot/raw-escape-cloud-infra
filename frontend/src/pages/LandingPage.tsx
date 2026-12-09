@@ -108,7 +108,7 @@ export function LandingPage({
       case 'beginner_guide':
         return <BeginnerGuideSection key={key} guide={data?.beginnerGuide} />;
       case 'faqs':
-        return <FaqAccordion key={key} faqs={data?.faqs} idPrefix="landing-faq" />;
+        return <FaqAccordion key={key} faqs={data?.faqs} idPrefix="landing-faq" sectionId="faqs" />;
     }
   };
 

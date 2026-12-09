@@ -23,7 +23,11 @@ export function UpcomingBatchesSection({
   const countLabel = batches.length === 1 ? '1 active trek' : `${batches.length} active treks`;
 
   return (
-    <section aria-labelledby="upcoming-treks-heading" className="flex flex-col gap-gutter-lg">
+    <section
+      id="upcoming-batches"
+      aria-labelledby="upcoming-treks-heading"
+      className="flex flex-col gap-gutter-lg scroll-mt-28"
+    >
       <div className="flex items-baseline justify-between gap-gutter-sm">
         <h2 id="upcoming-treks-heading" className="font-headline text-headline-md text-on-surface">
           Upcoming Batches

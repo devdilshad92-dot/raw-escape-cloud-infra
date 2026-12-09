@@ -6,6 +6,8 @@ interface FaqAccordionProps {
   heading?: string;
   /** Distinguishes multiple accordions on one page for heading ids and test hooks. */
   idPrefix?: string;
+  /** Optional anchor id so navigation can link to the section (e.g. `faqs`). */
+  sectionId?: string;
 }
 
 /**
@@ -16,6 +18,7 @@ export function FaqAccordion({
   faqs,
   heading = 'Frequently Asked Questions',
   idPrefix = 'faq',
+  sectionId,
 }: FaqAccordionProps) {
   const headingId = useId();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -32,9 +35,10 @@ export function FaqAccordion({
 
   return (
     <section
+      id={sectionId}
       aria-labelledby={headingId}
       data-testid={`${idPrefix}-section`}
-      className="flex flex-col gap-gutter-lg"
+      className="flex flex-col gap-gutter-lg scroll-mt-28"
     >
       <h2 id={headingId} className="font-headline text-headline-md text-on-surface">
         {heading}

@@ -12,8 +12,9 @@ export function BeginnerGuideSection({ guide }: BeginnerGuideSectionProps) {
 
   return (
     <section
+      id="beginner-guide"
       aria-labelledby="beginner-guide-heading"
-      className="flex flex-col gap-gutter-lg p-gutter-lg md:p-gutter-xl rounded-xl bg-primary text-on-primary"
+      className="scroll-mt-28 flex flex-col gap-gutter-lg p-gutter-lg md:p-gutter-xl rounded-xl bg-primary text-on-primary"
     >
       <div className="flex flex-col gap-gutter-xs">
         <h2 id="beginner-guide-heading" className="font-headline text-headline-md">
