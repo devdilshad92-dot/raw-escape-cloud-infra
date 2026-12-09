@@ -269,13 +269,13 @@ describe('package selector on the trek page', () => {
     expect(kochi).toBeChecked();
     expect(within(screen.getByTestId('package-bengaluru')).getByText('AC sleeper bus')).toBeVisible();
 
-    const reserve = screen.getByRole('link', { name: 'Reserve Seat' });
+    const reserve = screen.getByRole('link', { name: 'Book Now' });
     expect(reserve).toHaveAttribute('href', '/book/batch-38?package=kochi');
     // The batch card shows the package price, not the batch price.
     expect(screen.getByRole('button', { pressed: true })).toHaveTextContent('₹3,000');
 
     fireEvent.click(within(group).getByRole('radio', { name: /From Bengaluru/ }));
-    expect(screen.getByRole('link', { name: 'Reserve Seat' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Book Now' })).toHaveAttribute(
       'href',
       '/book/batch-38?package=bengaluru',
     );

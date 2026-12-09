@@ -131,20 +131,21 @@ describe('TrekDetailPage', () => {
     expect(screen.getByText('Indiranagar')).toBeInTheDocument();
 
     // First available batch (#38) is selected by default
-    const reserveLink = screen.getByRole('link', { name: 'Reserve Seat' });
+    const reserveLink = screen.getByRole('link', { name: 'Book Now' });
     expect(reserveLink).toHaveAttribute('href', '/book/batch-open');
 
     // Switching to the sold-out batch points the sticky CTA at the waitlist form
     fireEvent.click(screen.getByRole('button', { name: /batch #37/i }));
-    expect(screen.getByRole('link', { name: 'Batch Full · Join Waitlist' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Join Waitlist' })).toHaveAttribute(
       'href',
       '#batch-waitlist',
     );
+    expect(screen.getByTestId('trek-action-context')).toHaveTextContent('Batch full');
     expect(screen.getByRole('button', { name: 'Join Waitlist' })).toBeInTheDocument();
 
     // Switch back to open batch
     fireEvent.click(screen.getByRole('button', { name: /batch #38/i }));
-    expect(screen.getByRole('link', { name: 'Reserve Seat' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Book Now' })).toHaveAttribute(
       'href',
       '/book/batch-open',
     );

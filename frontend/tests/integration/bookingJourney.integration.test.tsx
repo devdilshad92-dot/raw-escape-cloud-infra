@@ -268,7 +268,7 @@ describe('customer booking journey (integration)', () => {
 
     renderApp('/destinations/netravathi-peak');
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Reserve Seat' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Book Now' }));
     await fillLeadDetailsAndReserve();
     expect(state.booking?.status).toBe('RESERVED');
 

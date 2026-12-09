@@ -21,6 +21,7 @@ import { WaitlistForm } from '../components/destinations/WaitlistForm';
 import { PackageSelector } from '../components/destinations/PackageSelector';
 import { GearRateCard } from '../components/destinations/GearRateCard';
 import { TripPackingList } from '../components/destinations/TripPackingList';
+import { TrekActionBar } from '../components/destinations/TrekActionBar';
 import {
   cheapestPackage,
   checkoutPath,
@@ -855,49 +856,29 @@ export function TrekDetailPage() {
               <FaqAccordion faqs={faqs} idPrefix="trek-faq" />
             </div>
 
-            <div className="sticky bottom-0 z-30 border-t border-outline-variant bg-surface/95 backdrop-blur-md">
-              <div className="max-w-5xl mx-auto px-page-margin md:px-gutter-xl py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
-                <div className="flex flex-col">
-                  <span className="font-mono text-mono-sm text-on-surface-variant">
-                    {selectedBatch
-                      ? `${selectedBatch.batchCode} • ${
-                          selectedBatch.seatsLeft > 0
-                            ? `${selectedBatch.seatsLeft} seats left`
-                            : 'Batch full'
-                        }`
-                      : 'Starting price'}
-                  </span>
-                  <PriceTag
-                    price={activePrice?.price ?? trip.priceFormatted}
-                    originalPrice={activePrice?.originalPrice}
-                    priceClassName="font-mono text-headline-sm text-primary tabular-nums"
-                  />
-                </div>
-
-                {selectedBatch && selectedBatch.seatsLeft > 0 ? (
-                  <Link
-                    to={checkoutPath(selectedBatch.id, selectedPackage?.id)}
-                    className="min-h-[48px] px-gutter-xl rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 transition-colors inline-flex items-center justify-center"
-                  >
-                    Reserve Seat
-                  </Link>
-                ) : selectedBatch ? (
-                  <a
-                    href="#batch-waitlist"
-                    className="min-h-[48px] px-gutter-xl rounded-md border border-primary bg-surface text-primary font-label text-label-lg inline-flex items-center justify-center"
-                  >
-                    Batch Full · Join Waitlist
-                  </a>
-                ) : (
-                  <Link
-                    to="/destinations"
-                    className="min-h-[48px] px-gutter-xl rounded-md border border-outline bg-surface text-on-surface font-label text-label-lg inline-flex items-center justify-center"
-                  >
-                    Browse Other Treks
-                  </Link>
-                )}
-              </div>
-            </div>
+            <TrekActionBar
+              contextLabel={[
+                selectedPackage?.name,
+                selectedBatch?.batchCode,
+                selectedBatch
+                  ? selectedBatch.seatsLeft > 0
+                    ? `${selectedBatch.seatsLeft} seats left`
+                    : 'Batch full'
+                  : 'No open dates',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              price={activePrice?.price ?? trip.priceFormatted}
+              originalPrice={activePrice?.originalPrice}
+              action={
+                selectedBatch && selectedBatch.seatsLeft > 0
+                  ? { kind: 'book', href: checkoutPath(selectedBatch.id, selectedPackage?.id) }
+                  : selectedBatch
+                    ? { kind: 'waitlist' }
+                    : { kind: 'browse' }
+              }
+              whatsappHref={whatsappHref}
+            />
           </>
         )}
       </main>
@@ -915,7 +896,8 @@ export function TrekDetailPage() {
         onRefresh={refreshStatus}
       />
 
-      <WhatsAppFloat whatsappUrl={whatsappHref} />
+      {/* The action bar carries WhatsApp on phones; the float sits above the bar on wider screens. */}
+      <WhatsAppFloat whatsappUrl={whatsappHref} placementClassName="hidden md:inline-flex md:bottom-28" />
     </div>
   );
 }
