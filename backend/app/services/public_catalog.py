@@ -35,6 +35,7 @@ from app.schemas.public import (
     resolve_batch_discovery,
     resolve_navigation,
     resolve_post_booking_addons,
+    resolve_readiness_check,
     resolve_trek_comparison,
 )
 from app.services.faqs import list_public_faqs
@@ -80,6 +81,7 @@ def _map_site_settings(row: SiteSettings) -> SiteSettingsSchema:
         navigation=resolve_navigation(row.navigation),
         trek_comparison=resolve_trek_comparison(row.trek_comparison),
         post_booking_addons=resolve_post_booking_addons(row.post_booking_addons),
+        readiness_check=resolve_readiness_check(row.readiness_check),
         homepage_sections=[
             item["key"]
             for item in sorted(

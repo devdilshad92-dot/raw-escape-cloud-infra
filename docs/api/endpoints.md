@@ -367,6 +367,31 @@ invalid:
 Admins edit it as `trekComparison` in `PUT /api/admin/settings`. Sending `null` keeps
 the defaults.
 
+### Trek readiness check
+
+`/api/public/settings` returns `readinessCheck`, the "Check Your Trek Readiness" quiz on
+the trek page. It falls back to defaults when unset or invalid:
+
+- `enabled` (on by default);
+- labels: `heading`, `intro`, `submitLabel`, `retakeLabel`, `readyTitle`,
+  `borderlineTitle`, `notReadyTitle`;
+- `questions` (1–8): `{ question, options }`, with 2–5 options as `{ label, weight }`
+  and `weight` from 0 to 10 (higher means better prepared). At least one answer must
+  have a weight above 0;
+- `advice` (1–8): `{ difficulty, readyMinPercent, borderlineMinPercent, readyMessage,
+  borderlineMessage, notReadyMessage }`. Exactly one entry has `difficulty: null`; it
+  applies to trips with no matching entry. Difficulties are unique, ignoring case, and
+  `borderlineMinPercent` cannot exceed `readyMinPercent`.
+
+The browser scores the quiz and sends nothing to the server. The score is the sum of
+the chosen weights as a percentage of the best possible total. The advice entry
+matching the trip's difficulty (ignoring case), or else the default entry, decides the
+result: ready at or above `readyMinPercent`, borderline at or above
+`borderlineMinPercent`, otherwise not ready.
+
+Admins edit it as `readinessCheck` in `PUT /api/admin/settings`. Sending `null` keeps
+the defaults.
+
 ### Share Your Story (customer review submissions)
 
 `POST /api/public/reviews/submit` takes `{ "authorName" (2–120), "tripTitle"? (≤200),
