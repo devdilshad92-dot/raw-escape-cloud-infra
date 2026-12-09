@@ -1022,7 +1022,7 @@ export function TrekDetailPage() {
       />
 
       {/* The action bar carries WhatsApp on phones; the float sits cleanly on wider screens. */}
-      <WhatsAppFloat whatsappUrl={whatsappHref} placementClassName="hidden md:inline-flex md:bottom-6" />
+      <WhatsAppFloat whatsappUrl={whatsappHref} placementClassName="hidden md:inline-flex md:bottom-28" />
     </div>
   );
 }
