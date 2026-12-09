@@ -1,0 +1,88 @@
+import { Link } from 'react-router-dom';
+import { PriceTag } from '../common/PriceTag';
+import { WhatsAppIcon } from '../common/Icons';
+
+interface TrekActionBarProps {
+  /** Context line, e.g. "From Kochi · Batch #38 · 4 seats left". */
+  contextLabel: string;
+  /** Per-seat price for the current choice (package or batch). */
+  price: string;
+  originalPrice?: string | null;
+  /** What the main action does for the selected departure. */
+  action: { kind: 'book'; href: string } | { kind: 'waitlist' } | { kind: 'browse' };
+  /** WhatsApp link pre-filled with the current trip, batch, package and group size. */
+  whatsappHref?: string | null;
+}
+
+const PRIMARY =
+  'min-h-[48px] px-gutter-lg md:px-gutter-xl rounded-md font-label text-label-lg inline-flex items-center justify-center whitespace-nowrap transition-colors';
+
+/**
+ * Sticky bottom bar on trek pages. It is `sticky` (not `fixed`) as the last child of
+ * `<main>`: it takes up its own space, so the page's last section is never hidden behind it,
+ * and it stops above the footer. Bottom padding clears the phone's home indicator.
+ */
+export function TrekActionBar({
+  contextLabel,
+  price,
+  originalPrice,
+  action,
+  whatsappHref,
+}: TrekActionBarProps) {
+  return (
+    <div
+      role="region"
+      aria-label="Price and booking actions"
+      data-testid="trek-action-bar"
+      className="sticky bottom-0 z-30 border-t border-outline-variant bg-surface/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
+    >
+      <div className="max-w-5xl mx-auto px-page-margin md:px-gutter-xl py-gutter-sm md:py-gutter-md flex items-center justify-between gap-gutter-sm md:gap-gutter-md">
+        <div className="flex min-w-0 flex-col">
+          <span
+            data-testid="trek-action-context"
+            className="truncate font-mono text-mono-sm text-on-surface-variant"
+          >
+            {contextLabel}
+          </span>
+          <span data-testid="trek-action-price" className="flex items-baseline gap-gutter-xs">
+            <PriceTag
+              price={price}
+              originalPrice={originalPrice}
+              className="inline-flex items-baseline gap-gutter-xs"
+              priceClassName="font-mono text-title-lg md:text-headline-sm text-primary tabular-nums"
+            />
+            <span className="font-body text-body-sm text-on-surface-variant">/ seat</span>
+          </span>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-gutter-xs md:gap-gutter-sm">
+          {whatsappHref && (
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="WhatsApp us about this trip"
+              className="min-h-[48px] min-w-[48px] px-gutter-sm md:px-gutter-lg rounded-md border border-success text-success bg-surface font-label text-label-lg inline-flex items-center justify-center gap-gutter-xs hover:bg-success hover:text-on-success transition-colors"
+            >
+              <WhatsAppIcon className="w-5 h-5 shrink-0" />
+              <span className="hidden sm:inline">WhatsApp</span>
+            </a>
+          )}
+          {action.kind === 'book' ? (
+            <Link to={action.href} className={`${PRIMARY} bg-primary text-on-primary hover:bg-primary/90`}>
+              Book Now
+            </Link>
+          ) : action.kind === 'waitlist' ? (
+            <a href="#batch-waitlist" className={`${PRIMARY} border border-primary bg-surface text-primary`}>
+              Join Waitlist
+            </a>
+          ) : (
+            <Link to="/destinations" className={`${PRIMARY} border border-outline bg-surface text-on-surface`}>
+              Browse Treks
+            </Link>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
