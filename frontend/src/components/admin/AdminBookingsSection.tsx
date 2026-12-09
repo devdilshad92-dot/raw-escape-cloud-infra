@@ -285,6 +285,17 @@ export function AdminBookingsSection({
                     <div className="font-mono text-mono-sm text-on-surface-variant">
                       {booking.leadEmail} • {booking.leadPhone}
                     </div>
+                    {booking.packageName && (
+                      <div
+                        data-testid={`admin-booking-package-${booking.publicReference}`}
+                        className="font-label text-label-sm text-secondary"
+                      >
+                        {booking.packageName}
+                        {booking.packagePickupLocation
+                          ? ` · ${booking.packagePickupLocation}`
+                          : ''}
+                      </div>
+                    )}
                   </td>
                   <td className="px-gutter-md py-gutter-sm font-mono tabular-nums">
                     {booking.seatCount}
