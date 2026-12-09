@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MotionConfig } from 'framer-motion';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { vi } from 'vitest';
+import { onTestFinished, vi } from 'vitest';
 import { TrekDetailPage } from '../src/pages/TrekDetailPage';
 import type { SiteSettings, TripDetail } from '../src/types/landing';
 
@@ -394,5 +394,36 @@ describe('TrekDetailPage', () => {
     expect(await screen.findByRole('heading', { name: 'Netravathi Peak Trek' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'How to Reach' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Cancellation Policy' })).not.toBeInTheDocument();
+  });
+
+  it('scrolls to the itinerary when opened from a homepage card (#itinerary)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/trips/netravathi-peak')) {
+        return new Response(JSON.stringify(MOCK_TRIP_DETAIL), { status: 200 });
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+    const original = Element.prototype.scrollIntoView;
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    onTestFinished(() => {
+      Element.prototype.scrollIntoView = original;
+    });
+    render(
+      <MotionConfig reducedMotion="user">
+        <MemoryRouter initialEntries={['/destinations/netravathi-peak#itinerary']}>
+          <Routes>
+            <Route path="/destinations/:slug" element={<TrekDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </MotionConfig>,
+    );
+    await screen.findByRole('heading', { name: 'Day-by-Day Itinerary' });
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+    expect(scrollIntoView.mock.contexts[0]).toHaveAttribute('id', 'itinerary');
   });
 });

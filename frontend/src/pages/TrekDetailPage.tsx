@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Clock, Gauge, MapPin, Mountain, Tag, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowBackIcon,
   CancelCircleIcon,
@@ -93,6 +93,7 @@ function formatDateRange(startDate: string, endDate: string): string {
 export function TrekDetailPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
+  const { hash } = useLocation();
   // Date pills on the homepage link here with ?batch=<id> to open that departure.
   const requestedBatchId = searchParams.get('batch');
   // A shared group quote also carries package, travellers, gear and split=1.
@@ -120,6 +121,14 @@ export function TrekDetailPage() {
   const [isStatusDrawerOpen, setIsStatusDrawerOpen] = useState<boolean>(false);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
   const [questions, setQuestions] = useState<TripQuestionPublic[]>([]);
+
+  // Homepage cards link to /destinations/<slug>#itinerary: jump there once the trek renders.
+  useEffect(() => {
+    if (isLoading || !trip || hash !== '#itinerary') return;
+    const target = document.getElementById('itinerary');
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    target?.scrollIntoView?.({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  }, [isLoading, trip, hash]);
 
   const refreshStatus = useCallback(async () => {
     setServiceStatus({
@@ -731,7 +740,11 @@ export function TrekDetailPage() {
                 />
               ) : null}
 
-              <section aria-labelledby="itinerary-heading" className="flex flex-col gap-gutter-md">
+              <section
+                id="itinerary"
+                aria-labelledby="itinerary-heading"
+                className="scroll-mt-24 flex flex-col gap-gutter-md"
+              >
                 <h2 id="itinerary-heading" className="font-display text-headline-lg text-on-surface tracking-tight">
                   Day-by-Day Itinerary
                 </h2>

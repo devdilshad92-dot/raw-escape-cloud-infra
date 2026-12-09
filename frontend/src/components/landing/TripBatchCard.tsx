@@ -98,7 +98,7 @@ export function TripBatchCard({
       className="h-full"
     >
       {/* The lift lives on an inner element: framer writes inline transforms on the article. */}
-      <div className="group motion-lift h-full flex flex-col rounded-2xl overflow-hidden bg-surface-container-lowest border border-stone-200/70 shadow-card hover:shadow-card-hover">
+      <div className="group motion-lift relative h-full flex flex-col rounded-2xl overflow-hidden bg-surface-container-lowest border border-stone-200/70 shadow-card hover:shadow-card-hover">
         <div className="relative aspect-[4/3] w-full bg-surface-container overflow-hidden">
           <img
             src={batch.imageUrl}
@@ -152,9 +152,11 @@ export function TripBatchCard({
                 {batch.locationSummary}
               </p>
               <h3 className="font-display text-headline-sm text-on-surface tracking-tight">
+                {/* Stretched link: the whole card opens the trek's itinerary; buttons sit above it. */}
                 <Link
-                  to={`/destinations/${batch.tripSlug}`}
-                  className="hover:text-secondary transition-colors duration-state-change ease-state-change"
+                  to={`/destinations/${batch.tripSlug}#itinerary`}
+                  data-testid="batch-card-link"
+                  className="hover:text-secondary transition-colors duration-state-change ease-state-change after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-primary"
                 >
                   {batch.title}
                 </Link>
@@ -202,7 +204,7 @@ export function TripBatchCard({
             </div>
 
             {datePills.length > 0 && (
-              <ul aria-label={`${batch.title} departures`} className="flex flex-wrap gap-gutter-xs">
+              <ul aria-label={`${batch.title} departures`} className="relative z-10 flex flex-wrap gap-gutter-xs">
                 {datePills.map((pill) => {
                   const isThis = pill.id === batch.id;
                   return (
@@ -228,7 +230,7 @@ export function TripBatchCard({
             )}
           </div>
 
-          <footer className="flex flex-col sm:flex-row gap-gutter-sm">
+          <footer className="relative z-10 flex flex-col sm:flex-row gap-gutter-sm">
             <button
               type="button"
               disabled={isSoldOut}

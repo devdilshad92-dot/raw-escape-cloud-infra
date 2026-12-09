@@ -245,6 +245,23 @@ describe('CMS layouts and scarcity badge', () => {
     };
   }
 
+  it('opens the trek itinerary from anywhere on the card, keeping its buttons separate', () => {
+    let reserved = 0;
+    render(
+      <MemoryRouter>
+        <TripBatchCard batch={CARD} onReserve={() => (reserved += 1)} discovery={discovery({})} />
+      </MemoryRouter>,
+    );
+    const link = screen.getByTestId('batch-card-link');
+    expect(link).toHaveAttribute('href', `/destinations/${CARD.tripSlug}#itinerary`);
+    // The link's ::after covers the card; footer controls sit above it.
+    expect(link).toHaveClass('after:absolute', 'after:inset-0');
+    const reserve = screen.getByRole('button', { name: 'Reserve' });
+    expect(reserve.closest('footer')).toHaveClass('relative', 'z-10');
+    fireEvent.click(reserve);
+    expect(reserved).toBe(1);
+  });
+
   it('shows the CMS scarcity badge only at or below the threshold', () => {
     const { rerender } = render(
       <MemoryRouter>
