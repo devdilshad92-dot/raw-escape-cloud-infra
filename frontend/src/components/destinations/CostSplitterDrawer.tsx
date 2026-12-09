@@ -1,3 +1,4 @@
+import { MD_UP, useMediaQuery } from '../../hooks/useMediaQuery';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -61,6 +62,7 @@ export function CostSplitterDrawer({
   onGearChange,
   origin,
 }: CostSplitterDrawerProps) {
+  const isDesktop = useMediaQuery(MD_UP);
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'manual'>('idle');
   const closeRef = useRef<HTMLButtonElement>(null);
   useEscapeKey(isOpen, onClose);
@@ -108,7 +110,7 @@ export function CostSplitterDrawer({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end">
+        <div className="fixed inset-0 z-50 flex items-end md:items-stretch md:justify-end">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -122,12 +124,19 @@ export function CostSplitterDrawer({
             role="dialog"
             aria-modal="true"
             aria-labelledby="cost-splitter-heading"
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%', transition: SURFACE_EXIT_TRANSITION }}
+            initial={isDesktop ? { x: '100%' } : { y: '100%' }}
+            animate={isDesktop ? { x: 0 } : { y: 0 }}
+            exit={{
+              ...(isDesktop ? { x: '100%' } : { y: '100%' }),
+              transition: SURFACE_EXIT_TRANSITION,
+            }}
             transition={SURFACE_ENTER_TRANSITION}
-            className="relative z-10 w-full max-w-md h-full bg-surface border-l border-outline-variant shadow-2xl flex flex-col"
+            // Bottom sheet on phones, right-hand drawer from md up.
+            className="relative z-10 w-full max-h-[88dvh] rounded-t-3xl border-t md:max-w-md md:h-full md:max-h-none md:rounded-none md:border-t-0 md:border-l bg-surface border-outline-variant shadow-2xl flex flex-col pb-[env(safe-area-inset-bottom)] md:pb-0"
           >
+            <div aria-hidden="true" className="md:hidden flex justify-center pt-3 pb-1 shrink-0">
+              <span className="h-1.5 w-10 rounded-full bg-stone-300" />
+            </div>
             <header className="px-gutter-lg py-gutter-lg border-b border-outline-variant flex items-start justify-between gap-gutter-md">
               <div className="flex flex-col gap-1">
                 <h2 id="cost-splitter-heading" className="font-headline text-title-lg text-on-surface">

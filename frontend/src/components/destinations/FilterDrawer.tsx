@@ -1,3 +1,4 @@
+import { MD_UP, useMediaQuery } from '../../hooks/useMediaQuery';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
@@ -40,6 +41,7 @@ export function FilterDrawer({
   onReset,
   onClose,
 }: FilterDrawerProps) {
+  const isDesktop = useMediaQuery(MD_UP);
   const [difficulty, setDifficulty] = useState(filters.difficulty);
   const [durationRange, setDurationRange] = useState<DurationFilterOption>(filters.durationRange);
   const [minPriceText, setMinPriceText] = useState(
@@ -103,7 +105,7 @@ export function FilterDrawer({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end">
+        <div className="fixed inset-0 z-50 flex items-end md:items-stretch md:justify-end">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -118,12 +120,19 @@ export function FilterDrawer({
             role="dialog"
             aria-modal="true"
             aria-labelledby="filter-drawer-heading"
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%', transition: SURFACE_EXIT_TRANSITION }}
+            initial={isDesktop ? { x: '100%' } : { y: '100%' }}
+            animate={isDesktop ? { x: 0 } : { y: 0 }}
+            exit={{
+              ...(isDesktop ? { x: '100%' } : { y: '100%' }),
+              transition: SURFACE_EXIT_TRANSITION,
+            }}
             transition={SURFACE_ENTER_TRANSITION}
-            className="relative z-10 w-full max-w-md h-full bg-surface border-l border-outline-variant shadow-2xl flex flex-col"
+            // Bottom sheet on phones, right-hand drawer from md up.
+            className="relative z-10 w-full max-h-[88dvh] rounded-t-3xl border-t md:max-w-md md:h-full md:max-h-none md:rounded-none md:border-t-0 md:border-l bg-surface border-outline-variant shadow-2xl flex flex-col pb-[env(safe-area-inset-bottom)] md:pb-0"
           >
+            <div aria-hidden="true" className="md:hidden flex justify-center pt-3 pb-1 shrink-0">
+              <span className="h-1.5 w-10 rounded-full bg-stone-300" />
+            </div>
             <header className="px-gutter-lg py-gutter-lg border-b border-outline-variant flex items-center justify-between gap-gutter-md">
               <div>
                 <h2 id="filter-drawer-heading" className="font-headline text-title-lg text-on-surface">

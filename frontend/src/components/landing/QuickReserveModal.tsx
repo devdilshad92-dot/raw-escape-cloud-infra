@@ -20,7 +20,7 @@ export function QuickReserveModal({ batch, onClose }: QuickReserveModalProps) {
   return (
     <AnimatePresence>
       {batch ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-page-margin">
+        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-page-margin">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -35,12 +35,16 @@ export function QuickReserveModal({ batch, onClose }: QuickReserveModalProps) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="booking-modal-title"
-            initial={{ opacity: 0, scale: 0.96, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            initial={{ opacity: 0, y: 48 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 48 }}
             transition={SURFACE_ENTER_TRANSITION}
-            className="relative z-10 w-full max-w-md bg-surface text-on-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md shadow-xl"
+            // Bottom sheet on phones, centred card from sm up.
+            className="relative z-10 w-full max-w-md max-h-[90dvh] overflow-y-auto bg-surface text-on-surface border border-outline-variant rounded-t-3xl sm:rounded-xl p-gutter-lg pt-2 sm:pt-gutter-lg pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pb-gutter-lg flex flex-col gap-gutter-md shadow-xl"
           >
+            <div aria-hidden="true" className="sm:hidden flex justify-center pt-1">
+              <span className="h-1.5 w-10 rounded-full bg-stone-300" />
+            </div>
             <header className="flex items-center justify-between border-b border-outline-variant pb-gutter-md">
               <h2 id="booking-modal-title" className="font-headline text-title-lg text-on-surface">
                 Reserve Batch Seat
