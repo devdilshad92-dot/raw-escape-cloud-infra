@@ -44,6 +44,26 @@ import { GearItemsEditor } from './GearItemsEditor';
 import { parseGearDrafts, toGearDrafts, type GearDraft } from '../../utils/gearDraft';
 import { parsePackageDrafts, toPackageDrafts, type PackageDraft } from '../../utils/packageDraft';
 
+
+/** Pickup row being edited; coordinates stay as typed until saved. */
+type PickupPointDraft = PickupPoint & { latitudeText: string; longitudeText: string };
+
+const EMPTY_PICKUP: PickupPointDraft = {
+  name: '',
+  time: '',
+  location: '',
+  latitudeText: '',
+  longitudeText: '',
+};
+
+function toPickupDraft(point: PickupPoint): PickupPointDraft {
+  return {
+    ...point,
+    latitudeText: point.latitude != null ? String(point.latitude) : '',
+    longitudeText: point.longitude != null ? String(point.longitude) : '',
+  };
+}
+
 interface AdminCatalogSectionProps {
   categories: AdminCategory[];
   trips: AdminTrip[];
@@ -85,7 +105,7 @@ interface TripDraftState {
   categoryIds: string[];
   itinerary: ItineraryDayDraft[];
   showElevationProfile: boolean;
-  pickupPoints: PickupPoint[];
+  pickupPoints: PickupPointDraft[];
   packages: PackageDraft[];
   gearItems: GearDraft[];
   isFeatured: boolean;
@@ -123,7 +143,7 @@ const EMPTY_TRIP_DRAFT: TripDraftState = {
   categoryIds: [],
   itinerary: [{ ...EMPTY_ITINERARY_DAY }],
   showElevationProfile: false,
-  pickupPoints: [{ name: '', time: '', location: '' }],
+  pickupPoints: [{ ...EMPTY_PICKUP }],
   packages: [],
   gearItems: [],
   isFeatured: false,
@@ -295,7 +315,7 @@ export function AdminCatalogSection({
                 exclusionsText: detail.exclusions.join('\n'),
                 packingText: packingListToText(detail.packingList),
                 itinerary: toItineraryDrafts(detail.itinerary),
-                pickupPoints: detail.pickupPoints,
+                pickupPoints: detail.pickupPoints.map(toPickupDraft),
                 structuredLoaded: true,
               }
             : curr,
@@ -377,6 +397,22 @@ export function AdminCatalogSection({
       setError(`The cancellation policy must be at most ${MAX_CANCELLATION_POLICY_LENGTH} characters.`);
       return;
     }
+    const pickupRows = tripDraft.pickupPoints.filter((p) => p.name.trim() && p.time.trim());
+    const validPickups: PickupPoint[] = [];
+    for (const row of pickupRows) {
+      const coords = parseCoordinates(row.latitudeText, row.longitudeText);
+      if (!coords.ok) {
+        setError(`Pickup point "${row.name.trim()}": ${coords.error}`);
+        return;
+      }
+      validPickups.push({
+        name: row.name.trim(),
+        time: row.time.trim(),
+        location: row.location?.trim() || null,
+        latitude: coords.latitude,
+        longitude: coords.longitude,
+      });
+    }
 
     setError(null);
     setStatusMessage(null);
@@ -387,14 +423,6 @@ export function AdminCatalogSection({
       if (!token) throw new Error('Administrator session expired.');
 
       const validItinerary = itinerary.value;
-      const validPickups = tripDraft.pickupPoints
-        .filter((p) => p.name.trim() && p.time.trim())
-        .map((p) => ({
-          name: p.name.trim(),
-          time: p.time.trim(),
-          location: p.location?.trim() || null,
-        }));
-
       if (tripDraft.editingTripId) {
         const patch: AdminTripUpdateInput = {
           title: tripDraft.title.trim(),
@@ -1313,7 +1341,7 @@ export function AdminCatalogSection({
                     setTripDraft((p) => ({
                       ...p,
                       structuredLoaded: true,
-                      pickupPoints: [...p.pickupPoints, { name: '', time: '', location: '' }],
+                      pickupPoints: [...p.pickupPoints, { ...EMPTY_PICKUP }],
                     }))
                   }
                   className="font-mono text-mono-sm text-primary hover:underline"
@@ -1384,6 +1412,43 @@ export function AdminCatalogSection({
                   >
                     Remove
                   </button>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    aria-label={`Pickup ${idx + 1} latitude (optional)`}
+                    placeholder="Latitude (optional)"
+                    value={pt.latitudeText}
+                    onChange={(e) =>
+                      setTripDraft((p) => ({
+                        ...p,
+                        structuredLoaded: true,
+                        pickupPoints: p.pickupPoints.map((item, i) =>
+                          i === idx ? { ...item, latitudeText: e.target.value } : item,
+                        ),
+                      }))
+                    }
+                    className="md:col-span-3 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                  />
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    aria-label={`Pickup ${idx + 1} longitude (optional)`}
+                    placeholder="Longitude (optional)"
+                    value={pt.longitudeText}
+                    onChange={(e) =>
+                      setTripDraft((p) => ({
+                        ...p,
+                        structuredLoaded: true,
+                        pickupPoints: p.pickupPoints.map((item, i) =>
+                          i === idx ? { ...item, longitudeText: e.target.value } : item,
+                        ),
+                      }))
+                    }
+                    className="md:col-span-3 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                  />
+                  <span className="md:col-span-6 self-center font-body text-label-sm text-on-surface-variant">
+                    Coordinates add a map link to booking passes and calendar invites.
+                  </span>
                 </div>
               ))}
             </div>

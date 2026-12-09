@@ -10,6 +10,7 @@ import type {
   ReadinessCheck,
   LiveWeather,
   CostSplitter,
+  DepartureHub,
   TrailCondition,
   TrekComparison,
   PackingCategory,
@@ -94,6 +95,8 @@ export interface AdminSettingsPayload {
   liveWeather?: LiveWeather | null;
   /** Trek-page cost splitter; `null` keeps the defaults. */
   costSplitter?: CostSplitter | null;
+  /** Booking-pass hub; `null` keeps the defaults. */
+  departureHub?: DepartureHub | null;
 }
 
 export interface AdminSettingsRecord extends AdminSettingsPayload {

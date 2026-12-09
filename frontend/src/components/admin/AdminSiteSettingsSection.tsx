@@ -31,6 +31,8 @@ import { LiveWeatherEditor } from './LiveWeatherEditor';
 import { normalizeLiveWeather } from '../../utils/liveWeatherDraft';
 import { CostSplitterEditor } from './CostSplitterEditor';
 import { normalizeCostSplitter } from '../../utils/costSplitterDraft';
+import { DepartureHubEditor } from './DepartureHubEditor';
+import { normalizeDepartureHub } from '../../utils/departureHubDraft';
 import { isSafeCtaLink } from '../../utils/urlSafety';
 import { S3UploadField } from './S3UploadField';
 
@@ -129,6 +131,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
       readinessCheck: null,
       liveWeather: null,
       costSplitter: null,
+      departureHub: null,
     };
   }
 
@@ -165,6 +168,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
     readinessCheck: record.readinessCheck ?? null,
     liveWeather: record.liveWeather ?? null,
     costSplitter: record.costSplitter ?? null,
+    departureHub: record.departureHub ?? null,
   };
 }
 
@@ -313,6 +317,11 @@ export function AdminSiteSettingsSection({
       setError(splitter.error);
       return;
     }
+    const hub = normalizeDepartureHub(draft.departureHub);
+    if (hub.error) {
+      setError(hub.error);
+      return;
+    }
 
     setError(null);
     setStatusMessage(null);
@@ -350,6 +359,7 @@ export function AdminSiteSettingsSection({
         readinessCheck: readiness.value,
         liveWeather: weather.value,
         costSplitter: splitter.value,
+        departureHub: hub.value,
       };
 
       const saved = await updateAdminSettings(token, payload);
@@ -819,6 +829,16 @@ export function AdminSiteSettingsSection({
           <CostSplitterEditor
             value={draft.costSplitter}
             onChange={(costSplitter) => setDraft((prev) => ({ ...prev, costSplitter }))}
+          />
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+          <legend className="font-label text-label-lg text-on-surface">
+            Booking Pass: Countdown &amp; Readiness
+          </legend>
+          <DepartureHubEditor
+            value={draft.departureHub}
+            onChange={(departureHub) => setDraft((prev) => ({ ...prev, departureHub }))}
           />
         </fieldset>
 
