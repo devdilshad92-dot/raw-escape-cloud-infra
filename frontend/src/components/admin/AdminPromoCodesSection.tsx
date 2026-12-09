@@ -223,7 +223,7 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
         <form
           aria-label={draft.editingId ? `Edit promo code ${draft.code}` : 'New promo code'}
           onSubmit={(e) => void handleSave(e)}
-          className="p-gutter-lg rounded-xl border border-outline-variant bg-surface-container-low flex flex-col gap-gutter-md"
+          className="p-3.5 sm:p-gutter-lg rounded-xl border border-outline-variant bg-surface-container-low flex flex-col gap-gutter-md"
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
             <label className={LABEL_CLASS}>

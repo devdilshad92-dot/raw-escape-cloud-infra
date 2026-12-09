@@ -40,6 +40,7 @@ from app.models import (
     PaymentOption,
     PromoCode,
     PromoDiscountType,
+    SiteSettings,
     Trip,
 )
 from app.models.promo_code import PROMO_CODE_PATTERN
@@ -206,6 +207,8 @@ class PriceBreakdown:
     promo_code: str | None
     promo_discount_inr: int
     total_inr: int
+    referral_code: str | None = None
+    referral_discount_inr: int = 0
 
 
 def normalize_promo_code(raw: str) -> str:
@@ -242,10 +245,18 @@ def calculate_price(
     seat_count: int,
     trip: Trip,
     promo: PromoCode | None = None,
+    referral_code: str | None = None,
+    referral_discount_target: int = 0,
 ) -> PriceBreakdown:
     subtotal = unit_price_inr * seat_count
     group_percent, group_amount = group_discount_for(trip, seat_count, subtotal)
     promo_amount = promo_discount_for(promo, subtotal - group_amount) if promo else 0
+    after_promo = subtotal - group_amount - promo_amount
+    referral_amount = (
+        max(0, min(referral_discount_target, after_promo - 1))
+        if referral_code and referral_discount_target > 0
+        else 0
+    )
     return PriceBreakdown(
         unit_price_inr=unit_price_inr,
         seat_count=seat_count,
@@ -254,8 +265,57 @@ def calculate_price(
         group_discount_inr=group_amount,
         promo_code=promo.code if promo else None,
         promo_discount_inr=promo_amount,
-        total_inr=subtotal - group_amount - promo_amount,
+        referral_code=referral_code if referral_amount > 0 else None,
+        referral_discount_inr=referral_amount,
+        total_inr=after_promo - referral_amount,
     )
+
+
+def _phone_tail(phone: str | None) -> str:
+    if not phone:
+        return ""
+    digits = "".join(ch for ch in phone if ch.isdigit())
+    return digits[-10:] if len(digits) >= 7 else ""
+
+
+async def load_applicable_referral(
+    db: AsyncSession,
+    raw_code: str,
+    *,
+    email: str | None = None,
+    phone: str | None = None,
+) -> tuple[Booking, int]:
+    """Validate a confirmed customer's squad referral code and return `(referrer, discount_inr)`."""
+    code = raw_code.strip().upper()
+    settings_row = await db.scalar(select(SiteSettings).order_by(SiteSettings.id.asc()).limit(1))
+    if (
+        settings_row is None
+        or not settings_row.enable_squad_referrals
+        or settings_row.referral_discount_inr <= 0
+    ):
+        raise PromoCodeError("Squad referral discounts are currently disabled.")
+
+    referrer = (
+        await db.execute(
+            select(Booking).where(
+                Booking.squad_referral_code == code,
+                Booking.status.in_(
+                    [BookingStatus.CONFIRMED.value, BookingStatus.COMPLETED.value]
+                ),
+            )
+        )
+    ).scalar_one_or_none()
+    if referrer is None:
+        raise PromoCodeError("This squad referral code is not valid.")
+
+    if email and email.strip().lower() == referrer.lead_email.lower():
+        raise PromoCodeError("You cannot use your own squad referral code.")
+    req_phone = _phone_tail(phone)
+    ref_phone = _phone_tail(referrer.lead_phone)
+    if req_phone and ref_phone and req_phone == ref_phone:
+        raise PromoCodeError("You cannot use your own squad referral code.")
+
+    return referrer, settings_row.referral_discount_inr
 
 
 def _as_utc(value: datetime | None) -> datetime | None:

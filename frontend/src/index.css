@@ -17,10 +17,12 @@
 }
 
 @layer base {
-  html {
+  html,
+  body {
     background-color: var(--color-surface);
     color: var(--color-on-surface);
     font-family: 'Instrument Sans', sans-serif;
+    overflow-x: clip;
   }
 
   /* Safety net against sideways scrolling on narrow phones. `clip` (unlike `hidden`)

@@ -236,3 +236,4 @@ export function joinBatchWaitlist(
     'Unable to join the waitlist',
   );
 }
+

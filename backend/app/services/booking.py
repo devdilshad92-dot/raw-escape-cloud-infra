@@ -1,3 +1,4 @@
+import hmac
 import logging
 import secrets
 import uuid
@@ -15,7 +16,15 @@ from app.core.rate_limit import (
     pricing_quote_rate_limiter,
 )
 from app.core.security import create_booking_lookup_token, verify_booking_lookup_token
-from app.models import Batch, Booking, BookingStatus, BookingStatusHistory, Traveler
+from app.models import (
+    Batch,
+    Booking,
+    BookingSource,
+    BookingStatus,
+    BookingStatusHistory,
+    SiteSettings,
+    Traveler,
+)
 from app.schemas.booking import (
     BookingBatchSummarySchema,
     BookingCreateRequest,
@@ -33,6 +42,7 @@ from app.services.pricing import (
     calculate_price,
     gear_request_key,
     load_applicable_promo,
+    load_applicable_referral,
     payment_split,
     price_gear,
     resolve_seat_pricing,
@@ -133,6 +143,35 @@ async def _release_batch_reserved_seats(
     )
 
 
+def _split_promo_and_referral(
+    promo_code: str | None, referral_code: str | None
+) -> tuple[str | None, str | None, bool]:
+    """Allow entering `SQUAD-...` codes into either `referralCode` or `promoCode`."""
+    if referral_code:
+        return promo_code, referral_code, False
+    if promo_code and promo_code.upper().startswith("SQUAD-"):
+        return None, promo_code, True
+    return promo_code, None, False
+
+
+async def ensure_squad_referral_code(db: AsyncSession, booking: Booking) -> str | None:
+    """Assign a shareable personal squad referral code when confirmed and enabled in settings."""
+    if booking.squad_referral_code:
+        return booking.squad_referral_code
+    settings_row = await db.scalar(select(SiteSettings).order_by(SiteSettings.id.asc()).limit(1))
+    if settings_row is not None and not settings_row.enable_squad_referrals:
+        return None
+    for _ in range(5):
+        candidate = f"SQUAD-{''.join(secrets.choice(_REFERENCE_ALPHABET) for _ in range(6))}"
+        exists = await db.scalar(
+            select(Booking.id).where(Booking.squad_referral_code == candidate).limit(1)
+        )
+        if exists is None:
+            booking.squad_referral_code = candidate
+            return candidate
+    return None
+
+
 def _generate_public_reference() -> str:
     code = "".join(secrets.choice(_REFERENCE_ALPHABET) for _ in range(10))
     return f"RE-{code}"
@@ -215,6 +254,9 @@ def _map_booking_response(
         group_discount_inr=booking.group_discount_inr,
         promo_code=booking.promo_code,
         promo_discount_inr=booking.promo_discount_inr,
+        squad_referral_code=booking.squad_referral_code,
+        referral_code_used=booking.referral_code_used,
+        referral_discount_inr=booking.referral_discount_inr,
         total_amount_inr=booking.total_amount_inr,
         total_formatted=format_inr(booking.total_amount_inr),
         payment_option=booking.payment_option,
@@ -316,6 +358,7 @@ async def release_expired_reservations(
         .options(selectinload(Booking.status_history))
         .where(
             Booking.status.in_(_EXPIRABLE_STATUSES),
+            Booking.booking_source == BookingSource.WEBSITE.value,
             Booking.reserved_until.is_not(None),
             Booking.reserved_until <= current_time,
         )
@@ -381,6 +424,9 @@ async def create_seat_reservation(
         window_seconds=settings.booking_rate_limit_window_seconds,
     )
 
+    promo_input, referral_input, _ = _split_promo_and_referral(
+        payload.promo_code, payload.referral_code
+    )
     effective_key = idempotency_key or payload.idempotency_key
     if effective_key:
         existing = await _load_booking_with_relations(db, idempotency_key=effective_key)
@@ -388,7 +434,8 @@ async def create_seat_reservation(
             if (
                 existing.batch_id != payload.batch_id
                 or existing.seat_count != payload.seat_count
-                or existing.promo_code != payload.promo_code
+                or existing.promo_code != promo_input
+                or existing.referral_code_used != referral_input
                 or existing.payment_option != payload.payment_option
                 or existing.package_id != payload.package_id
                 or gear_request_key(existing.gear_addons or [])
@@ -421,21 +468,32 @@ async def create_seat_reservation(
     # Price inside the locked transaction. The promo row is locked too (batch first, then
     # promo, on every path) so two reservations cannot both take a code's last use.
     promo = None
-    if payload.promo_code:
+    if promo_input:
         promo = await load_applicable_promo(
             db,
-            payload.promo_code,
+            promo_input,
             trip_id=batch.trip_id,
             seat_count=payload.seat_count,
             subtotal_inr=seat_pricing.unit_price_inr * payload.seat_count,
             email=payload.lead_email,
             for_update=True,
         )
+    referrer_booking = None
+    referral_discount_target = 0
+    if referral_input:
+        referrer_booking, referral_discount_target = await load_applicable_referral(
+            db,
+            referral_input,
+            email=payload.lead_email,
+            phone=payload.lead_phone,
+        )
     price = calculate_price(
         unit_price_inr=seat_pricing.unit_price_inr,
         seat_count=payload.seat_count,
         trip=batch.trip,
         promo=promo,
+        referral_code=referrer_booking.squad_referral_code if referrer_booking else None,
+        referral_discount_target=referral_discount_target,
     )
     fare_upfront_inr, balance_inr = payment_split(
         payload.payment_option,
@@ -490,6 +548,9 @@ async def create_seat_reservation(
         promo_code_id=promo.id if promo else None,
         promo_code=price.promo_code,
         promo_discount_inr=price.promo_discount_inr,
+        referred_by_booking_id=referrer_booking.id if referrer_booking else None,
+        referral_code_used=price.referral_code,
+        referral_discount_inr=price.referral_discount_inr,
         gear_addons=gear.lines,
         addons_total_inr=gear.total_inr,
         total_amount_inr=price.total_inr + gear.total_inr,
@@ -507,6 +568,7 @@ async def create_seat_reservation(
         package_pickup_location=package_pickup,
         whatsapp_opt_in=payload.whatsapp_opt_in,
         reserved_until=hold_until,
+        pass_access_token=secrets.token_urlsafe(24),
         notes=payload.notes,
     )
 
@@ -568,13 +630,16 @@ async def quote_booking_price(
     seat_pricing = resolve_seat_pricing(batch, batch.trip, payload.package_id)
     gear = price_gear(batch.trip, payload.gear)
 
+    promo_input, referral_input, referral_via_promo = _split_promo_and_referral(
+        payload.promo_code, payload.referral_code
+    )
     promo = None
     promo_error = None
-    if payload.promo_code:
+    if promo_input:
         try:
             promo = await load_applicable_promo(
                 db,
-                payload.promo_code,
+                promo_input,
                 trip_id=batch.trip_id,
                 seat_count=payload.seat_count,
                 subtotal_inr=seat_pricing.unit_price_inr * payload.seat_count,
@@ -582,11 +647,26 @@ async def quote_booking_price(
         except PromoCodeError as exc:
             promo_error = exc.message
 
+    referrer_booking = None
+    referral_discount_target = 0
+    referral_error = None
+    if referral_input:
+        try:
+            referrer_booking, referral_discount_target = await load_applicable_referral(
+                db, referral_input
+            )
+        except PromoCodeError as exc:
+            referral_error = exc.message
+            if referral_via_promo:
+                promo_error = exc.message
+
     price = calculate_price(
         unit_price_inr=seat_pricing.unit_price_inr,
         seat_count=payload.seat_count,
         trip=batch.trip,
         promo=promo,
+        referral_code=referrer_booking.squad_referral_code if referrer_booking else None,
+        referral_discount_target=referral_discount_target,
     )
     advance_total = advance_total_for(
         seat_pricing.advance_amount_inr, price.seat_count, price.total_inr
@@ -606,6 +686,9 @@ async def quote_booking_price(
         promo_code=price.promo_code,
         promo_discount_inr=price.promo_discount_inr,
         promo_error=promo_error,
+        referral_code=price.referral_code,
+        referral_discount_inr=price.referral_discount_inr,
+        referral_error=referral_error,
         gear_addons=gear.lines,
         addons_total_inr=gear.total_inr,
         fare_total_inr=price.total_inr,
@@ -625,8 +708,13 @@ def _is_authorized_for_booking(
     email: str | None,
     lookup_token: str | None,
 ) -> bool:
-    if lookup_token and verify_booking_lookup_token(lookup_token, booking.public_reference):
-        return True
+    if lookup_token:
+        if verify_booking_lookup_token(lookup_token, booking.public_reference):
+            return True
+        if booking.pass_access_token and hmac.compare_digest(
+            lookup_token, booking.pass_access_token
+        ):
+            return True
     return bool(email and email.strip().lower() == booking.lead_email.lower())
 
 

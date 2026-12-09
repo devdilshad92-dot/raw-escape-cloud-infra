@@ -1,6 +1,6 @@
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Integer, String, Text
+from sqlalchemy import JSON, Boolean, CheckConstraint, Integer, String, Text, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin
@@ -35,6 +35,9 @@ class SiteSettings(TimestampMixin, Base):
     """CMS-managed global site settings, hero, announcement bar, and landing layout."""
 
     __tablename__ = "site_settings"
+    __table_args__ = (
+        CheckConstraint("referral_discount_inr >= 0", name="non_negative_referral_discount"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     site_title: Mapped[str] = mapped_column(String(120), nullable=False)
@@ -87,4 +90,15 @@ class SiteSettings(TimestampMixin, Base):
     cost_splitter: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     # Booking-pass countdown, readiness progress, calendar links and emergency contacts.
     departure_hub: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Trek-page visual altitude benchmark scale ("See where this trek sits").
+    altitude_scale: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # "Bring Your Squad" auto-referral codes on confirmed bookings.
+    enable_squad_referrals: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+    referral_discount_inr: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=250, server_default="250"
+    )
+    # CMS-editable WhatsApp quick templates for Admin Bookings follow-ups.
+    whatsapp_templates: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 

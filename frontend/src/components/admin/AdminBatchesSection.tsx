@@ -160,7 +160,7 @@ export function AdminBatchesSection({
   return (
     <section
       aria-labelledby="batches-mgr-heading"
-      className="p-gutter-lg md:p-gutter-xl rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-lg"
+      className="p-3.5 sm:p-gutter-lg md:p-gutter-xl rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-lg"
     >
       <div>
         <h2 id="batches-mgr-heading" className="font-headline text-headline-md text-on-surface">
@@ -230,7 +230,7 @@ export function AdminBatchesSection({
               className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
             />
           </label>
-          <div className="grid grid-cols-2 gap-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-1">
             <label className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">Price ₹</span>
               <input
@@ -238,7 +238,7 @@ export function AdminBatchesSection({
                 min={0}
                 value={priceInr}
                 onChange={(e) => setPriceInr(e.target.value)}
-                className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                className="w-full min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
               />
             </label>
             <label className="flex flex-col gap-1">
@@ -248,12 +248,12 @@ export function AdminBatchesSection({
                 min={1}
                 value={totalSeats}
                 onChange={(e) => setTotalSeats(e.target.value)}
-                className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                className="w-full min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
               />
             </label>
           </div>
           <div className="md:col-span-6 flex flex-wrap items-end justify-between gap-gutter-sm">
-            <label className="flex flex-col gap-1">
+            <label className="w-full sm:w-auto flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">
                 Reference (was) price ₹ — optional
               </span>
@@ -264,7 +264,7 @@ export function AdminBatchesSection({
                 value={originalPriceInr}
                 onChange={(e) => setOriginalPriceInr(e.target.value)}
                 placeholder="Leave blank for none"
-                className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                className="w-full min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
               />
             </label>
             <label className="flex flex-col gap-1">

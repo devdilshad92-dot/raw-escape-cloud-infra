@@ -13,6 +13,8 @@ import type {
   DepartureHub,
   TrailCondition,
   TrekComparison,
+  AltitudeScaleConfig,
+  WhatsAppTemplatesConfig,
   PackingCategory,
   PickupPoint,
   SocialGalleryHeader,
@@ -20,7 +22,7 @@ import type {
   GearItem,
   TripPackage,
 } from './landing';
-import type { GearAddon } from './booking';
+import type { GearAddon, GearSelection, TravelerInput } from './booking';
 
 /** Admin input for a gear rate-card row; omit `id` for a new row. */
 export type GearItemInput = Omit<GearItem, 'id'> & { id?: string };
@@ -97,6 +99,12 @@ export interface AdminSettingsPayload {
   costSplitter?: CostSplitter | null;
   /** Booking-pass hub; `null` keeps the defaults. */
   departureHub?: DepartureHub | null;
+  /** Trek-page altitude landmark scale; `null` keeps the defaults. */
+  altitudeScale?: AltitudeScaleConfig | null;
+  enableSquadReferrals?: boolean;
+  referralDiscountInr?: number;
+  /** Admin quick-message WhatsApp templates; `null` keeps the defaults. */
+  whatsappTemplates?: WhatsAppTemplatesConfig | null;
 }
 
 export interface AdminSettingsRecord extends AdminSettingsPayload {
@@ -374,10 +382,20 @@ export interface AdminBookingSummary {
   packagePickupLocation?: string | null;
   gearAddons?: GearAddon[];
   addonsTotalInr?: number;
+  manualDiscountInr?: number;
+  manualDiscountReason?: string | null;
+  amountPaidInr?: number;
+  bookingSource?: BookingSource;
+  offlinePaymentNote?: string | null;
+  recordedByAdminId?: string | null;
+  checkedInAt?: string | null;
+  passAccessToken?: string | null;
   reservedUntil: string | null;
   confirmedAt: string | null;
   createdAt: string;
 }
+
+export type BookingSource = 'WEBSITE' | 'WHATSAPP' | 'PHONE' | 'WALK_IN' | 'INSTAGRAM';
 
 export interface AdminBookingStatusUpdateInput {
   /** COMPLETED is accepted only after the batch has ended; it issues certificates. */
@@ -386,6 +404,35 @@ export interface AdminBookingStatusUpdateInput {
 }
 
 export type BalancePaymentMethod = 'CASH' | 'UPI' | 'BANK_TRANSFER';
+
+export type OfflinePaymentMethod = 'UPI_DIRECT' | 'BANK_TRANSFER' | 'CASH';
+
+export interface AdminOfflineBookingCreateInput {
+  batchId: string;
+  bookingSource: Exclude<BookingSource, 'WEBSITE'>;
+  seatCount: number;
+  leadName: string;
+  leadEmail: string;
+  leadPhone: string;
+  pickupPoint?: string | null;
+  packageId?: string | null;
+  gear?: GearSelection[];
+  travelers?: TravelerInput[];
+  manualDiscountInr?: number;
+  manualDiscountReason?: string | null;
+  amountPaidInr: number;
+  paymentMethod: OfflinePaymentMethod;
+  offlinePaymentNote?: string | null;
+  allowOverbook?: boolean;
+  notes?: string | null;
+}
+
+export interface AdminRecordPaymentInput {
+  method: OfflinePaymentMethod | 'UPI';
+  amountInr: number;
+  reference?: string | null;
+  note?: string | null;
+}
 
 export interface BalancePaymentInput {
   method: BalancePaymentMethod;
@@ -446,6 +493,8 @@ export interface AdminTelemetry {
   s3PrivateConfigured: boolean;
   activeReservationsCount: number;
   confirmedBookingsCount: number;
+  collectedRevenueInr?: number;
+  pendingBalanceDueInr?: number;
   checkedAt: string;
 }
 
@@ -519,4 +568,28 @@ export interface AdminWaitlistEntry {
   /** `pending`, `sent:<channel>`, `skipped:<reason>`, or `failed`. */
   notificationStatus: string | null;
   createdAt: string;
+}
+
+export type TripQuestionStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface AdminTripQuestion {
+  id: string;
+  tripId: string;
+  tripSlug: string;
+  tripTitle: string;
+  askerName: string;
+  askerEmail: string | null;
+  questionText: string;
+  answerText: string | null;
+  answeredAt: string | null;
+  status: TripQuestionStatus;
+  isPublished: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminTripQuestionUpdateInput {
+  answerText?: string | null;
+  status?: TripQuestionStatus;
+  isPublished?: boolean;
 }

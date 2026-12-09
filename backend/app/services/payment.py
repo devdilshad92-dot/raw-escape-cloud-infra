@@ -134,6 +134,9 @@ async def _confirm_captured_payment(
             return
 
     booking.confirmed_at = now
+    from app.services.booking import ensure_squad_referral_code
+
+    await ensure_squad_referral_code(db, booking)
     if booking.status == BookingStatus.EXPIRED.value:
         # Transition cleanly without violating state machine when delayed capture recovers seats.
         booking.status = BookingStatus.CONFIRMED.value

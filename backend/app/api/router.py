@@ -14,6 +14,7 @@ from app.api.routes.payments import (
     webhooks_router,
 )
 from app.api.routes.public import public_router
+from app.api.routes.questions import admin_questions_router, public_questions_router
 from app.api.routes.system import status_router
 from app.api.routes.waitlist import admin_waitlist_router, public_waitlist_router
 
@@ -23,6 +24,7 @@ api_router.include_router(admin_cms_router)
 api_router.include_router(admin_brochure_router)
 api_router.include_router(admin_faqs_router)
 api_router.include_router(admin_promo_codes_router)
+api_router.include_router(admin_questions_router)
 api_router.include_router(admin_waitlist_router)
 api_router.include_router(admin_payments_router)
 api_router.include_router(bookings_router)
@@ -32,6 +34,7 @@ api_router.include_router(public_payments_router)
 api_router.include_router(public_router)
 api_router.include_router(public_brochure_router)
 api_router.include_router(public_certificates_router)
+api_router.include_router(public_questions_router)
 api_router.include_router(public_faqs_router)
 api_router.include_router(public_waitlist_router)
 api_router.include_router(status_router)

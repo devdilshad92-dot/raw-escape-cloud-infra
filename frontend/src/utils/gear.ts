@@ -55,3 +55,36 @@ export function addonsTotal(lines: GearAddon[]): number {
 export function describeGearLine(line: Pick<GearAddon, 'mode' | 'quantity' | 'name'>): string {
   return `${gearModeLabel(line.mode)} ${line.quantity} × ${line.name}`;
 }
+
+/** Serialize chosen gear selections into query-safe `itemId:MODE:qty,...` string. */
+export function encodeGearParam(selections: GearSelection[]): string {
+  return selections
+    .filter((s) => s.quantity > 0)
+    .map((s) => `${s.itemId}:${s.mode}:${s.quantity}`)
+    .join(',');
+}
+
+/** Parse `itemId:MODE:qty,...` back into valid `GearQuantities` against the trip's rate card. */
+export function decodeGearParam(
+  raw: string | null | undefined,
+  items: GearItem[] | null | undefined,
+): GearQuantities {
+  if (!raw || !items?.length) return {};
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const result: GearQuantities = {};
+
+  for (const token of raw.split(',')) {
+    const parts = token.trim().split(':');
+    if (parts.length !== 3) continue;
+    const [itemId, modeRaw, qtyRaw] = parts;
+    const mode = modeRaw.toUpperCase();
+    if (mode !== 'RENT' && mode !== 'BUY') continue;
+    const item = byId.get(itemId);
+    if (!item || gearUnitPrice(item, mode) === null) continue;
+    const qty = Number.parseInt(qtyRaw, 10);
+    if (!Number.isFinite(qty) || qty < 1 || qty > MAX_GEAR_QUANTITY) continue;
+    result[gearKey(item.id, mode)] = qty;
+  }
+
+  return result;
+}

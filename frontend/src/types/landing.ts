@@ -35,6 +35,54 @@ export interface SiteSettings {
   costSplitter?: CostSplitter | null;
   /** Booking-pass countdown, readiness, calendar and emergency contacts. */
   departureHub?: DepartureHub | null;
+  /** Trek-page altitude comparison against well-known landmarks. */
+  altitudeScale?: AltitudeScaleConfig | null;
+  /** "Bring Your Squad" referral codes on confirmed passes. */
+  enableSquadReferrals?: boolean;
+  /** Flat discount a friend gets with a squad code. */
+  referralDiscountInr?: number;
+  /** Admin quick-message WhatsApp templates. */
+  whatsappTemplates?: WhatsAppTemplatesConfig | null;
+}
+
+export interface AltitudeLandmark {
+  name: string;
+  altitudeM: number;
+}
+
+export interface AltitudeScaleConfig {
+  enabled: boolean;
+  heading: string;
+  subtitle: string;
+  landmarks: AltitudeLandmark[];
+}
+
+export interface TripQuestionPublic {
+  id: string;
+  askerName: string;
+  questionText: string;
+  answerText: string;
+  answeredAt: string | null;
+  createdAt: string;
+}
+
+export interface TripQuestionSubmitInput {
+  askerName: string;
+  askerEmail?: string;
+  questionText: string;
+  /** Honeypot: always sent empty by the real form. */
+  website?: string;
+}
+
+export interface TripQuestionSubmitResult {
+  message: string;
+}
+
+export interface WhatsAppTemplatesConfig {
+  bookingConfirmed: string;
+  balanceReminder: string;
+  pickupDetails: string;
+  certificateReady: string;
 }
 
 export interface DepartureHub {

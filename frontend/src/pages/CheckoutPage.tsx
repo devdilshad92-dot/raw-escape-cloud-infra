@@ -115,7 +115,10 @@ export function CheckoutPage() {
   const [coTravelers, setCoTravelers] = useState<CoTravelerDraft[]>([]);
   const [whatsappOptIn, setWhatsappOptIn] = useState<boolean>(false);
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => generateIdempotencyKey());
-  const [appliedPromo, setAppliedPromo] = useState<string | null>(null);
+  // One code box takes a promo code or a friend's squad code (`?ref=SQUAD-…` links prefill it).
+  const [appliedPromo, setAppliedPromo] = useState<string | null>(
+    () => searchParams.get('ref')?.trim().toUpperCase() || null,
+  );
   const [packageId, setPackageId] = useState<string | null>(null);
   const [gearQuantities, setGearQuantities] = useState<GearQuantities>({});
   const [paymentOption, setPaymentOption] = useState<PaymentOption>('FULL');
@@ -196,7 +199,7 @@ export function CheckoutPage() {
         }
         setLoadError(err instanceof Error ? err.message : 'Unable to load batch checkout details.');
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) setIsLoading(false);
       }
     }
 
@@ -805,8 +808,10 @@ export function CheckoutPage() {
                         <PromoCodeField
                           appliedCode={appliedPromo}
                           discountFormatted={
-                            quote && quote.promoDiscountInr > 0
-                              ? `₹${quote.promoDiscountInr.toLocaleString('en-IN')}`
+                            quote && quote.promoDiscountInr + (quote.referralDiscountInr ?? 0) > 0
+                              ? `₹${(
+                                  quote.promoDiscountInr + (quote.referralDiscountInr ?? 0)
+                                ).toLocaleString('en-IN')}`
                               : null
                           }
                           error={promoError}

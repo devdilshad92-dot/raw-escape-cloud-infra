@@ -5,11 +5,13 @@ from typing import Any, Literal
 from pydantic import Field, field_validator, model_validator
 
 from app.core.url_safety import validate_link
+from app.schemas.booking import TravelerCreateSchema
 from app.schemas.public import (
     MAX_CANCELLATION_POLICY_LENGTH,
     MAX_GEAR_ITEMS,
     MAX_TRIP_PACKAGES,
     MAX_VIBE_BADGES,
+    AltitudeScaleSchema,
     BatchDiscoverySchema,
     BeginnerGuideSchema,
     CamelModel,
@@ -19,6 +21,7 @@ from app.schemas.public import (
     GearAddonSchema,
     GearItemInputSchema,
     GearItemSchema,
+    GearSelectionSchema,
     HowToReachSchema,
     ItineraryDaySchema,
     LandingSectionConfigSchema,
@@ -33,6 +36,8 @@ from app.schemas.public import (
     TripPackageInputSchema,
     TripPackageSchema,
     VibeBadge,
+    WhatsAppTemplatesSchema,
+    check_unique_gear_lines,
     clean_cancellation_policy,
     clean_vibe_badges,
     group_flat_packing_items,
@@ -104,6 +109,11 @@ class _AdminSettingsFields(CamelModel):
     cost_splitter: CostSplitterSchema | None = None
     # Omit or send null to keep the default booking-pass hub settings.
     departure_hub: DepartureHubSchema | None = None
+    # Omit or send null to keep the default altitude landmark scale.
+    altitude_scale: AltitudeScaleSchema | None = None
+    enable_squad_referrals: bool = True
+    referral_discount_inr: int = Field(default=250, ge=0, le=50000)
+    whatsapp_templates: WhatsAppTemplatesSchema | None = None
 
 
 MAX_TRUST_BADGES = 8
@@ -564,11 +574,19 @@ class AdminBookingSummaryResponse(CamelModel):
     group_discount_inr: int = 0
     promo_code: str | None = None
     promo_discount_inr: int = 0
+    manual_discount_inr: int = 0
+    manual_discount_reason: str | None = None
     total_amount_inr: int
+    amount_paid_inr: int = 0
     payment_option: str = "FULL"
     upfront_amount_inr: int
     balance_due_inr: int = 0
     balance_paid_at: datetime | None = None
+    booking_source: str = "WEBSITE"
+    offline_payment_note: str | None = None
+    recorded_by_admin_id: uuid.UUID | None = None
+    checked_in_at: datetime | None = None
+    pass_access_token: str | None = None
     lead_name: str
     lead_email: str
     lead_phone: str
@@ -604,6 +622,79 @@ class AdminBalancePaymentRequest(CamelModel):
         if value is None:
             return None
         return value.strip() or None
+
+
+class AdminOfflineBookingCreateRequest(CamelModel):
+    """Concurrency-safe admin manual booking (WhatsApp / Phone / Walk-in / Instagram)."""
+
+    batch_id: uuid.UUID
+    booking_source: Literal["WHATSAPP", "PHONE", "WALK_IN", "INSTAGRAM"] = "WHATSAPP"
+    seat_count: int = Field(ge=1, le=20)
+    lead_name: str = Field(min_length=2, max_length=150)
+    lead_email: str = Field(min_length=5, max_length=255)
+    lead_phone: str = Field(min_length=7, max_length=32)
+    pickup_point: str | None = Field(default=None, max_length=150)
+    package_id: str | None = Field(default=None, max_length=40)
+    gear: list[GearSelectionSchema] = Field(default_factory=list, max_length=MAX_GEAR_ITEMS * 2)
+    _unique_gear = field_validator("gear")(check_unique_gear_lines)
+    travelers: list[TravelerCreateSchema] = Field(default_factory=list)
+    manual_discount_inr: int = Field(default=0, ge=0, le=500000)
+    manual_discount_reason: str | None = Field(default=None, max_length=200)
+    amount_paid_inr: int = Field(default=0, ge=0)
+    payment_method: Literal["UPI_DIRECT", "BANK_TRANSFER", "CASH"] = "UPI_DIRECT"
+    offline_payment_note: str | None = Field(default=None, max_length=300)
+    allow_overbook: bool = False
+    notes: str | None = Field(default=None, max_length=500)
+
+    @field_validator("lead_email")
+    @classmethod
+    def normalize_lead_email(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        local, sep, domain = normalized.partition("@")
+        if not sep or not local or "." not in domain:
+            raise ValueError("Enter a valid email address.")
+        return normalized
+
+    @field_validator("lead_name", "lead_phone")
+    @classmethod
+    def strip_required(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Field cannot be blank.")
+        return cleaned
+
+    @field_validator("manual_discount_reason", "offline_payment_note", "pickup_point", "notes")
+    @classmethod
+    def blank_text_is_none(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return value.strip() or None
+
+    @model_validator(mode="after")
+    def validate_travelers(self) -> "AdminOfflineBookingCreateRequest":
+        if self.travelers and len(self.travelers) != self.seat_count:
+            raise ValueError("When traveler details are supplied, count must match seatCount.")
+        return self
+
+
+class AdminRecordPaymentRequest(CamelModel):
+    """Record partial or full offline payment toward a booking's pending balance."""
+
+    method: Literal["CASH", "UPI_DIRECT", "BANK_TRANSFER", "UPI"]
+    amount_inr: int = Field(gt=0)
+    reference: str | None = Field(default=None, max_length=120)
+    note: str | None = Field(default=None, max_length=300)
+
+    @field_validator("reference", "note")
+    @classmethod
+    def blank_is_none(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return value.strip() or None
+
+
+class AdminCheckInUpdateRequest(CamelModel):
+    checked_in: bool
 
 
 class AuditLogResponse(CamelModel):

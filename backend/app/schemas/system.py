@@ -39,4 +39,6 @@ class AdminTelemetryResponse(CamelModel):
     s3_private_configured: bool
     active_reservations_count: int
     confirmed_bookings_count: int
+    collected_revenue_inr: int = 0
+    pending_balance_due_inr: int = 0
     checked_at: datetime

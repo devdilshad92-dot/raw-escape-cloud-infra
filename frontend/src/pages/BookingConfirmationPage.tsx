@@ -12,6 +12,7 @@ import { PaymentHelpLink } from '../components/booking/PaymentHelpLink';
 import { PostBookingGearPanel } from '../components/booking/PostBookingGearPanel';
 import { DepartureHub } from '../components/booking/DepartureHub';
 import { EmergencyContactsForm } from '../components/booking/EmergencyContactsForm';
+import { SquadReferralCard } from '../components/booking/SquadReferralCard';
 import { fetchBookingByReference } from '../services/bookingApi';
 import {
   fetchPublicServiceStatus,
@@ -373,6 +374,18 @@ export function BookingConfirmationPage() {
                 onUpdated={setBooking}
               />
             )}
+
+            {booking.status === 'CONFIRMED' &&
+              booking.squadReferralCode &&
+              siteSettings?.enableSquadReferrals &&
+              (siteSettings.referralDiscountInr ?? 0) > 0 && (
+                <SquadReferralCard
+                  squadReferralCode={booking.squadReferralCode}
+                  referralDiscountInr={siteSettings.referralDiscountInr ?? 0}
+                  tripTitle={booking.batch.tripTitle}
+                  batchId={booking.batch.id}
+                />
+              )}
 
             {canAddGear && addonConfig && gearItems.length > 0 && (
               <PostBookingGearPanel

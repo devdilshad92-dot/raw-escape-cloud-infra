@@ -94,9 +94,9 @@ describe('<AdminBookingsSection> balances', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Record Payment' }));
 
-    expect(await screen.findByText('Recorded the balance for RE-DEPOSIT01.')).toBeInTheDocument();
+    expect(await screen.findByText('Recorded ₹9,000 payment for RE-DEPOSIT01.')).toBeInTheDocument();
     const [url, init] = fetchSpy.mock.calls[0];
-    expect(String(url)).toContain('/api/admin/bookings/bk-1/balance-payment');
+    expect(String(url)).toContain('/api/admin/bookings/bk-1/record-payment');
     expect(JSON.parse(String(init?.body))).toEqual({
       method: 'CASH',
       amountInr: 9000,

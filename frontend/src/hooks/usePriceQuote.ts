@@ -8,6 +8,7 @@ interface PriceQuoteParams {
   batchId: string | null;
   seatCount: number;
   promoCode: string | null;
+  referralCode?: string | null;
   /** Chosen trip package; required by the server when the trip has packages. */
   packageId?: string | null;
   /** Gear add-on lines; the server prices them. */
@@ -36,10 +37,11 @@ function quoteKey(
   batchId: string | null,
   seatCount: number,
   promoCode: string | null,
+  referralCode: string | null,
   packageId: string | null,
   gearJson: string,
 ): string {
-  return `${batchId ?? ''}|${seatCount}|${promoCode ?? ''}|${packageId ?? ''}|${gearJson}`;
+  return `${batchId ?? ''}|${seatCount}|${promoCode ?? ''}|${referralCode ?? ''}|${packageId ?? ''}|${gearJson}`;
 }
 
 /**
@@ -50,6 +52,7 @@ export function usePriceQuote({
   batchId,
   seatCount,
   promoCode,
+  referralCode = null,
   packageId = null,
   gear,
   enabled,
@@ -57,7 +60,7 @@ export function usePriceQuote({
   // Serialized so a new array with the same lines does not trigger another request.
   const gearJson = JSON.stringify(gear ?? []);
   const [result, setResult] = useState<{ key: string; quote: PriceQuote | null } | null>(null);
-  const key = quoteKey(batchId, seatCount, promoCode, packageId, gearJson);
+  const key = quoteKey(batchId, seatCount, promoCode, referralCode, packageId, gearJson);
 
   useEffect(() => {
     if (!enabled || !batchId) return;
@@ -69,6 +72,7 @@ export function usePriceQuote({
             batchId,
             seatCount,
             promoCode: promoCode || null,
+            ...(referralCode ? { referralCode } : {}),
             packageId: packageId || null,
             gear: JSON.parse(gearJson) as GearSelection[],
           },
@@ -85,7 +89,7 @@ export function usePriceQuote({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [batchId, seatCount, promoCode, packageId, gearJson, enabled, key]);
+  }, [batchId, seatCount, promoCode, referralCode, packageId, gearJson, enabled, key]);
 
   const isCurrent = result?.key === key;
   return {

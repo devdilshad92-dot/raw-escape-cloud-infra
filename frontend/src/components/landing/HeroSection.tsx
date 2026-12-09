@@ -61,7 +61,7 @@ export function HeroSection({
             {hero.ctaLabel && hero.ctaHref ? (
               <a
                 href={hero.ctaHref}
-                className="hidden md:inline-flex items-center gap-gutter-sm px-gutter-xl min-h-[48px] rounded-md bg-secondary text-on-secondary font-label text-label-lg hover:bg-surface hover:text-primary transition-colors duration-state-change ease-state-change shrink-0"
+                className="inline-flex items-center justify-center gap-gutter-sm w-full sm:w-auto px-gutter-xl min-h-[48px] rounded-md bg-secondary text-on-secondary font-label text-label-lg hover:bg-surface hover:text-primary transition-colors duration-state-change ease-state-change shrink-0"
               >
                 <span>{hero.ctaLabel}</span>
                 <ArrowDownIcon className="w-5 h-5" />

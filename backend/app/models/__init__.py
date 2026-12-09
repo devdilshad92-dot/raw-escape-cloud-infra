@@ -6,6 +6,7 @@ from app.models.base import Base, TimestampMixin
 from app.models.batch import Batch
 from app.models.booking import (
     Booking,
+    BookingSource,
     BookingStatus,
     BookingStatusHistory,
     PaymentOption,
@@ -20,6 +21,7 @@ from app.models.review import Review
 from app.models.settings import SiteSettings
 from app.models.social_gallery import SocialGalleryItem
 from app.models.trip import TrailCondition, Trip, trip_categories
+from app.models.trip_question import TripQuestion
 from app.models.waitlist import BatchWaitlistEntry
 
 __all__ = [
@@ -31,6 +33,7 @@ __all__ = [
     "Batch",
     "BatchWaitlistEntry",
     "Booking",
+    "BookingSource",
     "BookingStatus",
     "BookingStatusHistory",
     "PaymentOption",
@@ -49,6 +52,7 @@ __all__ = [
     "TrekCertificate",
     "TrailCondition",
     "Trip",
+    "TripQuestion",
     "WebhookEvent",
     "promo_code_trips",
     "trip_categories",

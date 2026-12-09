@@ -31,6 +31,16 @@ class PaymentOption(StrEnum):
     ADVANCE = "ADVANCE"
 
 
+class BookingSource(StrEnum):
+    """Acquisition channel for a booking (`WEBSITE` = self-serve online; others = manual admin)."""
+
+    WEBSITE = "WEBSITE"
+    WHATSAPP = "WHATSAPP"
+    PHONE = "PHONE"
+    WALK_IN = "WALK_IN"
+    INSTAGRAM = "INSTAGRAM"
+
+
 class BookingStatus(StrEnum):
     """Explicit internal booking lifecycle states (AGENTS.md Section 6)."""
 
@@ -55,6 +65,8 @@ def _default_subtotal(context) -> int:  # type: ignore[no-untyped-def]
         params["total_amount_inr"]
         + (params.get("group_discount_inr") or 0)
         + (params.get("promo_discount_inr") or 0)
+        + (params.get("referral_discount_inr") or 0)
+        + (params.get("manual_discount_inr") or 0)
         - (params.get("addons_total_inr") or 0)
     )
 
@@ -74,15 +86,21 @@ class Booking(TimestampMixin, Base):
         CheckConstraint("unit_price_inr >= 0", name="non_negative_unit_price"),
         CheckConstraint("total_amount_inr >= 0", name="non_negative_total_amount"),
         CheckConstraint(
-            "group_discount_inr >= 0 AND promo_discount_inr >= 0", name="non_negative_discounts"
+            "group_discount_inr >= 0 AND promo_discount_inr >= 0"
+            " AND referral_discount_inr >= 0 AND manual_discount_inr >= 0",
+            name="non_negative_discounts",
         ),
         CheckConstraint(
             "total_amount_inr = subtotal_inr - group_discount_inr - promo_discount_inr"
-            " + addons_total_inr",
+            " - referral_discount_inr - manual_discount_inr + addons_total_inr",
             name="total_matches_breakdown",
         ),
         CheckConstraint("addons_total_inr >= 0", name="non_negative_addons_total"),
         CheckConstraint("payment_option IN ('FULL', 'ADVANCE')", name="valid_payment_option"),
+        CheckConstraint(
+            "booking_source IN ('WEBSITE', 'WHATSAPP', 'PHONE', 'WALK_IN', 'INSTAGRAM')",
+            name="valid_booking_source",
+        ),
         CheckConstraint(
             "upfront_amount_inr >= 0 AND balance_due_inr >= 0"
             " AND upfront_amount_inr + balance_due_inr <= total_amount_inr",
@@ -119,6 +137,24 @@ class Booking(TimestampMixin, Base):
     # Snapshot of the code as applied, kept even if the promo is later edited.
     promo_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
     promo_discount_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Auto-generated squad referral code for confirmed bookings, plus applied friend referral.
+    squad_referral_code: Mapped[str | None] = mapped_column(
+        String(24), unique=True, index=True, nullable=True
+    )
+    referred_by_booking_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("bookings.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    referral_code_used: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    referral_discount_inr: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    manual_discount_inr: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    manual_discount_reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
     # Gear add-ons, priced by the server at reservation and never discounted:
     # [{"item_id", "name", "mode": "RENT"|"BUY", "quantity", "unit_price_inr", "line_total_inr"}].
     gear_addons: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
@@ -153,6 +189,19 @@ class Booking(TimestampMixin, Base):
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    booking_source: Mapped[str] = mapped_column(
+        String(20), index=True, nullable=False, default=BookingSource.WEBSITE.value,
+        server_default=BookingSource.WEBSITE.value,
+    )
+    offline_payment_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    recorded_by_admin_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("admin_users.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    checked_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    pass_access_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     batch: Mapped["Batch"] = relationship()
     travelers: Mapped[list["Traveler"]] = relationship(

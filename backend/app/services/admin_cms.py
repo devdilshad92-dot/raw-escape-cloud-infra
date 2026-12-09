@@ -1,3 +1,4 @@
+import secrets
 import uuid
 from datetime import UTC, date, datetime
 from typing import Any
@@ -6,18 +7,21 @@ from sqlalchemy import case, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.exceptions import ConflictError, NotFoundError
+from app.core.exceptions import AppError, ConflictError, NotFoundError
 from app.models import (
     AdminUser,
     AuditLog,
     Batch,
     Booking,
+    BookingSource,
     BookingStatus,
+    BookingStatusHistory,
     Category,
     Payment,
     Review,
     SiteSettings,
     SocialGalleryItem,
+    Traveler,
     Trip,
 )
 from app.models.settings import with_default_sections
@@ -32,6 +36,9 @@ from app.schemas.admin_cms import (
     AdminCategoryCreateRequest,
     AdminCategoryResponse,
     AdminCategoryUpdateRequest,
+    AdminCheckInUpdateRequest,
+    AdminOfflineBookingCreateRequest,
+    AdminRecordPaymentRequest,
     AdminReviewCreateRequest,
     AdminReviewResponse,
     AdminReviewUpdateRequest,
@@ -49,6 +56,7 @@ from app.schemas.admin_cms import (
 from app.schemas.public import (
     compact_how_to_reach,
     merge_vibe_badges,
+    resolve_altitude_scale,
     resolve_batch_discovery,
     resolve_cost_splitter,
     resolve_departure_hub,
@@ -57,6 +65,7 @@ from app.schemas.public import (
     resolve_post_booking_addons,
     resolve_readiness_check,
     resolve_trek_comparison,
+    resolve_whatsapp_templates,
 )
 from app.services.booking import _as_utc, transition_booking_status
 from app.services.certificates import issue_certificates
@@ -115,6 +124,10 @@ def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
         live_weather=resolve_live_weather(row.live_weather),
         cost_splitter=resolve_cost_splitter(row.cost_splitter),
         departure_hub=resolve_departure_hub(row.departure_hub),
+        altitude_scale=resolve_altitude_scale(row.altitude_scale),
+        enable_squad_referrals=row.enable_squad_referrals,
+        referral_discount_inr=row.referral_discount_inr,
+        whatsapp_templates=resolve_whatsapp_templates(row.whatsapp_templates),
         social_gallery=(
             {k: v for k, v in row.social_gallery.items() if k != "moments"}
             if row.social_gallery
@@ -736,15 +749,48 @@ async def update_admin_batch(
     return _to_batch_response(batch)
 
 
+def _to_admin_booking_summary(booking: Booking) -> AdminBookingSummaryResponse:
+    summary = AdminBookingSummaryResponse.model_validate(booking)
+    if booking.status in {
+        BookingStatus.CONFIRMED.value,
+        BookingStatus.COMPLETED.value,
+        BookingStatus.PARTIALLY_REFUNDED.value,
+        BookingStatus.REFUND_PENDING.value,
+        BookingStatus.REFUNDED.value,
+    } or booking.booking_source != BookingSource.WEBSITE.value:
+        summary.amount_paid_inr = max(0, booking.total_amount_inr - booking.balance_due_inr)
+    else:
+        summary.amount_paid_inr = 0
+    return summary
+
+
 async def list_admin_bookings(
     db: AsyncSession,
     *,
+    batch_id: uuid.UUID | None = None,
     status_filter: str | None = None,
+    source: str | None = None,
     search: str | None = None,
 ) -> list[AdminBookingSummaryResponse]:
     stmt = select(Booking).order_by(Booking.created_at.desc())
+    if batch_id is not None:
+        stmt = stmt.where(Booking.batch_id == batch_id)
     if status_filter:
-        stmt = stmt.where(Booking.status == status_filter.strip().upper())
+        normalized_status = status_filter.strip().upper()
+        if normalized_status == "DROPPED":
+            stmt = stmt.where(
+                Booking.status.in_(
+                    [BookingStatus.EXPIRED.value, BookingStatus.PAYMENT_FAILED.value]
+                )
+            )
+        else:
+            stmt = stmt.where(Booking.status == normalized_status)
+    if source:
+        normalized_source = source.strip().upper()
+        if normalized_source == "WEBSITE":
+            stmt = stmt.where(Booking.booking_source == BookingSource.WEBSITE.value)
+        elif normalized_source == "OFFLINE":
+            stmt = stmt.where(Booking.booking_source != BookingSource.WEBSITE.value)
     if search:
         pattern = f"%{search.strip()}%"
         stmt = stmt.where(
@@ -752,10 +798,194 @@ async def list_admin_bookings(
                 Booking.public_reference.ilike(pattern),
                 Booking.lead_name.ilike(pattern),
                 Booking.lead_email.ilike(pattern),
+                Booking.lead_phone.ilike(pattern),
             )
         )
     result = await db.execute(stmt)
-    return [AdminBookingSummaryResponse.model_validate(b) for b in result.scalars().all()]
+    return [_to_admin_booking_summary(b) for b in result.scalars().all()]
+
+
+async def create_admin_offline_booking(
+    db: AsyncSession,
+    payload: AdminOfflineBookingCreateRequest,
+    *,
+    admin: AdminUser,
+) -> AdminBookingSummaryResponse:
+    """Create a confirmed offline booking under batch row-lock (SELECT ... FOR UPDATE)."""
+    from app.services.booking import _generate_public_reference, ensure_squad_referral_code
+    from app.services.pricing import (
+        GearSelectionError,
+        PackageSelectionError,
+        calculate_price,
+        price_gear,
+        resolve_seat_pricing,
+    )
+
+    batch_res = await db.execute(
+        select(Batch).where(Batch.id == payload.batch_id).with_for_update()
+    )
+    batch = batch_res.scalar_one_or_none()
+    if batch is None:
+        raise NotFoundError("Batch was not found.")
+    if batch.status in {"CANCELLED", "CLOSED"}:
+        raise ConflictError(f"Batch is {batch.status} and cannot accept offline bookings.")
+
+    seats_left = batch.total_seats - (batch.booked_seats + batch.reserved_seats)
+    if seats_left < payload.seat_count and not payload.allow_overbook:
+        raise ConflictError(
+            f"Only {max(0, seats_left)} seat(s) left on this batch. "
+            "Enable allowOverbook to override."
+        )
+
+    trip = await db.get(Trip, batch.trip_id)
+    if trip is None:
+        raise NotFoundError("Trip for this batch was not found.")
+
+    try:
+        seat_pricing = resolve_seat_pricing(batch, trip, payload.package_id)
+        gear_pricing = price_gear(trip, payload.gear)
+    except (PackageSelectionError, GearSelectionError) as exc:
+        raise AppError(str(exc), status_code=422, code="validation_error") from exc
+
+    price = calculate_price(
+        trip=trip,
+        unit_price_inr=seat_pricing.unit_price_inr,
+        seat_count=payload.seat_count,
+    )
+    max_manual_discount = max(0, price.subtotal_inr - price.group_discount_inr)
+    if payload.manual_discount_inr > max_manual_discount:
+        raise AppError(
+            f"manualDiscountInr cannot exceed the discounted fare (₹{max_manual_discount:,}).",
+            status_code=422,
+            code="validation_error",
+        )
+
+    total_amount_inr = (
+        price.subtotal_inr
+        - price.group_discount_inr
+        - payload.manual_discount_inr
+        + gear_pricing.total_inr
+    )
+    if payload.amount_paid_inr > total_amount_inr:
+        raise AppError(
+            f"amountPaidInr cannot exceed booking total (₹{total_amount_inr:,}).",
+            status_code=422,
+            code="validation_error",
+        )
+
+    balance_due_inr = total_amount_inr - payload.amount_paid_inr
+    now = datetime.now(UTC)
+    package = seat_pricing.package
+    package_pickup = package.get("pickup_location") if package else None
+
+    booking = Booking(
+        public_reference=_generate_public_reference(),
+        batch_id=batch.id,
+        status=BookingStatus.CONFIRMED.value,
+        seat_count=payload.seat_count,
+        unit_price_inr=price.unit_price_inr,
+        subtotal_inr=price.subtotal_inr,
+        group_discount_percent=price.group_discount_percent,
+        group_discount_inr=price.group_discount_inr,
+        manual_discount_inr=payload.manual_discount_inr,
+        manual_discount_reason=payload.manual_discount_reason,
+        gear_addons=gear_pricing.lines,
+        addons_total_inr=gear_pricing.total_inr,
+        total_amount_inr=total_amount_inr,
+        payment_option="FULL" if balance_due_inr == 0 else "ADVANCE",
+        upfront_amount_inr=payload.amount_paid_inr,
+        balance_due_inr=balance_due_inr,
+        balance_paid_at=now if balance_due_inr == 0 else None,
+        currency="INR",
+        lead_name=payload.lead_name,
+        lead_email=payload.lead_email,
+        lead_phone=payload.lead_phone,
+        pickup_point=package_pickup or payload.pickup_point,
+        package_id=package["id"] if package else None,
+        package_name=package["name"] if package else None,
+        package_pickup_location=package_pickup,
+        whatsapp_opt_in=True,
+        confirmed_at=now,
+        notes=payload.notes,
+        booking_source=payload.booking_source,
+        offline_payment_note=payload.offline_payment_note,
+        recorded_by_admin_id=admin.id,
+        pass_access_token=secrets.token_urlsafe(24),
+    )
+    db.add(booking)
+    await db.flush()
+
+    await ensure_squad_referral_code(db, booking)
+
+    if payload.travelers:
+        for item in payload.travelers:
+            db.add(
+                Traveler(
+                    booking_id=booking.id,
+                    full_name=item.full_name,
+                    age=item.age,
+                    gender=item.gender,
+                    phone=item.phone,
+                    emergency_contact_name=item.emergency_contact_name,
+                    emergency_contact_phone=item.emergency_contact_phone,
+                    medical_notes=item.medical_notes,
+                )
+            )
+    else:
+        db.add(
+            Traveler(
+                booking_id=booking.id,
+                full_name=payload.lead_name,
+                phone=payload.lead_phone,
+            )
+        )
+
+    db.add(
+        BookingStatusHistory(
+            booking_id=booking.id,
+            from_status=None,
+            to_status=BookingStatus.CONFIRMED.value,
+            reason=f"Offline booking ({payload.booking_source})",
+            actor_type="admin",
+            actor_id=str(admin.id),
+        )
+    )
+
+    if payload.amount_paid_inr > 0:
+        db.add(
+            Payment(
+                booking_id=booking.id,
+                provider=f"offline_{payload.payment_method.lower()}",
+                provider_order_id=f"offline_{uuid.uuid4().hex}",
+                amount_paise=payload.amount_paid_inr * 100,
+                currency="INR",
+                status="CAPTURED",
+                captured_at=now,
+            )
+        )
+
+    batch.booked_seats += payload.seat_count
+    if batch.booked_seats + batch.reserved_seats >= batch.total_seats:
+        batch.status = "FULL"
+
+    _record_audit(
+        db,
+        admin=admin,
+        action="booking.offline_created",
+        resource_type="booking",
+        resource_id=str(booking.id),
+        details={
+            "public_reference": booking.public_reference,
+            "source": payload.booking_source,
+            "seat_count": payload.seat_count,
+            "total_amount_inr": total_amount_inr,
+            "amount_paid_inr": payload.amount_paid_inr,
+            "allow_overbook": payload.allow_overbook,
+        },
+    )
+    await db.commit()
+    await db.refresh(booking)
+    return _to_admin_booking_summary(booking)
 
 
 async def update_admin_booking_status(
@@ -778,6 +1008,12 @@ async def update_admin_booking_status(
 
     target = BookingStatus(payload.status)
     previous = booking.status
+
+    if target == BookingStatus.CONFIRMED:
+        from app.services.booking import ensure_squad_referral_code
+
+        booking.confirmed_at = booking.confirmed_at or datetime.now(UTC)
+        await ensure_squad_referral_code(db, booking)
 
     if target == BookingStatus.COMPLETED:
         batch = await db.get(Batch, booking.batch_id)
@@ -827,6 +1063,12 @@ async def update_admin_booking_status(
         actor_type="admin",
         actor_id=str(admin.id),
     )
+    if target == BookingStatus.CONFIRMED:
+        from app.services.booking import ensure_squad_referral_code
+
+        booking.confirmed_at = booking.confirmed_at or datetime.now(UTC)
+        await ensure_squad_referral_code(db, booking)
+
     if target == BookingStatus.COMPLETED:
         await issue_certificates(db, booking)
     _record_audit(
@@ -839,7 +1081,7 @@ async def update_admin_booking_status(
     )
     await db.commit()
     await db.refresh(booking)
-    return AdminBookingSummaryResponse.model_validate(booking)
+    return _to_admin_booking_summary(booking)
 
 
 async def record_admin_balance_payment(
@@ -900,7 +1142,107 @@ async def record_admin_balance_payment(
     )
     await db.commit()
     await db.refresh(booking)
-    return AdminBookingSummaryResponse.model_validate(booking)
+    return _to_admin_booking_summary(booking)
+
+
+async def record_admin_payment(
+    db: AsyncSession,
+    booking_id: uuid.UUID,
+    payload: AdminRecordPaymentRequest,
+    *,
+    admin: AdminUser,
+) -> AdminBookingSummaryResponse:
+    """Record a partial or full offline payment toward a booking's pending balance."""
+    booking = (
+        await db.execute(
+            select(Booking)
+            .where(Booking.id == booking_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+    if booking is None:
+        raise NotFoundError("Booking was not found.")
+    if booking.status not in {BookingStatus.CONFIRMED.value, BookingStatus.COMPLETED.value}:
+        raise ConflictError("Payments can only be recorded for confirmed or completed bookings.")
+    if booking.balance_due_inr <= 0:
+        raise ConflictError("This booking has no balance due.")
+    if payload.amount_inr > booking.balance_due_inr:
+        raise ConflictError(
+            f"amountInr cannot exceed the pending balance due (₹{booking.balance_due_inr:,})."
+        )
+
+    now = datetime.now(UTC)
+    db.add(
+        Payment(
+            booking_id=booking.id,
+            provider=f"offline_{payload.method.lower()}",
+            provider_order_id=f"offline_{uuid.uuid4().hex}",
+            amount_paise=payload.amount_inr * 100,
+            currency=booking.currency,
+            status="CAPTURED",
+            captured_at=now,
+        )
+    )
+    booking.balance_due_inr -= payload.amount_inr
+    booking.recorded_by_admin_id = admin.id
+    if payload.note:
+        booking.offline_payment_note = payload.note
+    if booking.balance_due_inr == 0:
+        booking.balance_paid_at = now
+
+    _record_audit(
+        db,
+        admin=admin,
+        action="booking.payment_recorded",
+        resource_type="booking",
+        resource_id=str(booking.id),
+        details={
+            "amount_inr": payload.amount_inr,
+            "remaining_balance_inr": booking.balance_due_inr,
+            "method": payload.method,
+            "reference": payload.reference,
+            "note": payload.note,
+        },
+    )
+    await db.commit()
+    await db.refresh(booking)
+    return _to_admin_booking_summary(booking)
+
+
+async def toggle_admin_booking_checkin(
+    db: AsyncSession,
+    booking_id: uuid.UUID,
+    payload: AdminCheckInUpdateRequest,
+    *,
+    admin: AdminUser,
+) -> AdminBookingSummaryResponse:
+    """Toggle base-camp check-in timestamp for a confirmed/completed booking."""
+    booking = (
+        await db.execute(
+            select(Booking)
+            .where(Booking.id == booking_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+    if booking is None:
+        raise NotFoundError("Booking was not found.")
+    if booking.status not in {BookingStatus.CONFIRMED.value, BookingStatus.COMPLETED.value}:
+        raise ConflictError("Only confirmed or completed bookings can be checked in.")
+
+    booking.checked_in_at = datetime.now(UTC) if payload.checked_in else None
+    _record_audit(
+        db,
+        admin=admin,
+        action="booking.checkin_updated",
+        resource_type="booking",
+        resource_id=str(booking.id),
+        details={"checked_in": payload.checked_in},
+    )
+    await db.commit()
+    await db.refresh(booking)
+    return _to_admin_booking_summary(booking)
 
 
 async def list_audit_logs(db: AsyncSession, *, limit: int = 100) -> list[AuditLogResponse]:

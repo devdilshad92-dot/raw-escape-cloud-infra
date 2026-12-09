@@ -468,6 +468,73 @@ result: ready at or above `readyMinPercent`, borderline at or above
 Admins edit it as `readinessCheck` in `PUT /api/admin/settings`. Sending `null` keeps
 the defaults.
 
+### Visual altitude landmark scale
+
+`/api/public/settings` returns `altitudeScale`:
+
+- `enabled` (on by default);
+- `heading` (1–60) and `subtitle` (up to 200);
+- `landmarks` (2–8): `{ "name" (1–60, unique ignoring case), "altitudeM" (0–9000) }`,
+  automatically sorted ascending by `altitudeM`.
+
+Admins edit it as `altitudeScale` in `PUT /api/admin/settings`. Sending `null` keeps the
+defaults.
+
+### Trek community Q&A ("Ask an Expedition Leader")
+
+| Method | Path | Auth | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/public/trips/{slug}/questions` | None | 200 / 404 | `TripQuestionPublicSchema[]` | Only approved, published, answered entries; private email never exposed |
+| POST | `/api/public/trips/{slug}/questions` | None | 202 / 404 / 422 / 429 | `TripQuestionSubmitResponse` | Rate limited per IP; moderated before publication |
+| GET | `/api/admin/questions` | Bearer: `content_manager` or `operations_manager` | 200 | `AdminTripQuestionResponse[]` | Optional `status` (`PENDING`, `APPROVED`, `REJECTED`) and `tripId` query filters |
+| PATCH | `/api/admin/questions/{questionId}` | Bearer: `content_manager` or `operations_manager` | 200 / 404 / 409 | `AdminTripQuestionResponse` | Reply (`answerText`), change `status`, toggle `isPublished`; audited |
+| DELETE | `/api/admin/questions/{questionId}` | Bearer: `content_manager` or `operations_manager` | 204 / 404 | — | Audited |
+
+`POST /api/public/trips/{slug}/questions` takes `{ "askerName" (2–120), "askerEmail"? ,
+"questionText" (8–600), "website"? }`.
+
+- `website` is a hidden honeypot field; non-empty values return the same `202` acknowledgement
+  without persisting.
+- Rate limit: `QUESTION_SUBMIT_RATE_LIMIT_MAX_ATTEMPTS` (default 5) per
+  `QUESTION_SUBMIT_RATE_LIMIT_WINDOW_SECONDS` (default 3600).
+- `PATCH /api/admin/questions/{questionId}` returns `409 conflict` if setting `status: "APPROVED"`
+  or `isPublished: true` without an `answerText`.
+
+### "Bring Your Squad" auto-referral codes
+
+`/api/public/settings` and `PUT /api/admin/settings` expose:
+
+- `enableSquadReferrals` (boolean, default `true`): enables personal squad referral code
+  generation on booking confirmation and discount redemption at checkout.
+- `referralDiscountInr` (integer 0–50000, default `250`): flat INR discount per booking
+  when a valid `SQUAD-XXXXXX` code is applied.
+
+When `enableSquadReferrals` is enabled and a booking transitions to `CONFIRMED`, it receives
+a unique `squadReferralCode` (e.g. `SQUAD-XXXXXX`), returned on `BookingReservationResponse`.
+Friends can send `referralCode` (or enter `SQUAD-...` in `promoCode`) on
+`POST /api/public/pricing/quote` and `POST /api/public/bookings`:
+
+- Self-referral using the same `leadEmail` is rejected.
+- `PriceQuoteResponse` includes `referralCode`, `referralDiscountInr`, and `referralError`.
+- `BookingReservationResponse` includes `squadReferralCode`, `referralCodeUsed`, and
+  `referralDiscountInr`.
+- Referral discount is subtracted after group and promo discounts and cannot reduce the
+  discounted fare below ₹1.
+
+### Offline / WhatsApp manual bookings, check-in, exports & WhatsApp templates
+
+| Method | Path | Auth | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/admin/bookings/offline` | Bearer: `operations_manager` | 201 / 409 / 422 | `AdminBookingSummaryResponse` | Uses `SELECT ... FOR UPDATE` on batch; rejects overbook unless `allowOverbook: true` |
+| POST | `/api/admin/bookings/{bookingId}/record-payment` | Bearer: `operations_manager`, `finance_manager` | 200 / 404 / 409 | `AdminBookingSummaryResponse` | Partial or full offline balance collection (`CASH`, `UPI_DIRECT`, `BANK_TRANSFER`, `UPI`) |
+| PATCH | `/api/admin/bookings/{bookingId}/check-in` | Bearer: `operations_manager` | 200 / 404 / 409 | `AdminBookingSummaryResponse` | Body `{ "checkedIn": true \| false }`; stamps `checkedInAt` |
+| GET | `/api/admin/bookings/export.xlsx` | Bearer: `operations_manager`, `finance_manager` | 200 | `.xlsx` workbook | Filters: `batchId`, `status` (supports `DROPPED`), `source` (`ALL`\|`WEBSITE`\|`OFFLINE`), `search`; max 1,000 rows; formula-sanitized |
+| GET | `/api/admin/bookings/export.pdf` | Bearer: `operations_manager`, `finance_manager` | 200 | `application/pdf` | Print-ready A4 Trip Leader Field Manifest with emergency contacts, gear, and balance alerts |
+
+- Offline bookings (`bookingSource != "WEBSITE"`) are excluded from automatic reservation hold expiry and receive a random `passAccessToken` so `?token=...` pass links work without exposing unauthenticated PII.
+- `GET /api/system/telemetry` also returns `collectedRevenueInr` (sum of `CAPTURED` payments) and `pendingBalanceDueInr` (sum of `balanceDueInr` on `CONFIRMED`/`COMPLETED` bookings).
+- `/api/public/settings` and `PUT /api/admin/settings` expose `whatsappTemplates` (`bookingConfirmed`, `balanceReminder`, `pickupDetails`, `certificateReady`).
+
 ### Share Your Story (customer review submissions)
 
 `POST /api/public/reviews/submit` takes `{ "authorName" (2–120), "tripTitle"? (≤200),

@@ -147,6 +147,50 @@ Each feature has backend tests, frontend tests, and API docs in `docs/api/endpoi
 - [x] Vibe badges on trips and batches, and a CMS-configured side-by-side trek comparison on the Destinations page
 - [x] Gear added and paid for on the booking pass after confirmation (separate Razorpay payment, webhook-safe, off by default)
 - [x] "Check Your Trek Readiness" quiz on trek pages with admin-managed questions, answer weights and per-difficulty advice
+- [x] Live base-camp weather (cached Open-Meteo 5-day forecast) & CMS trail condition badges/notes on trips
+- [x] Shareable "Split Cost with Friends" group quote calculator with server-verified splits and pre-hydrated share URLs
+- [x] Post-booking "Expedition Countdown & Readiness Hub" with calendar GEO coordinates and emergency contact editor
+- [x] Interactive visual Altitude Landmark Scale inside trip details with CMS-configurable peak benchmarks
+- [x] Trek community Q&A ("Ask an Expedition Leader") with rate-limited public submission and admin moderation queue
+- [x] "Bring Your Squad" auto-generated personal referral codes on confirmed passes with checkout discount redemption
+- [x] Hardened offline/WhatsApp manual booking (`POST /api/admin/bookings/offline` with `SELECT ... FOR UPDATE`), partial/full balance collection (`record-payment`), check-in toggle, and `pass_access_token` pass security
+- [x] Filtered Excel (`.xlsx` with formula-injection sanitization) and print-ready WeasyPrint PDF Field Manifest exports
+- [x] CMS quick-WhatsApp templates, Collected vs Pending Balance KPI split, and Dropped/Expired Holds filter
+
+### Business, Legal & Operations Backlog
+
+All business text, legal copy, company details, templates and toggles in this backlog must
+be stored in PostgreSQL and edited through the admin CMS (zero hardcoding). The company is
+not GST-registered yet, so every receipt and invoice must work without GST by default; GST
+fields stay optional behind a CMS toggle that is off by default.
+
+#### Offline / WhatsApp Manual Bookings & Field Operations
+
+- [x] Manual offline booking entry (`POST /api/admin/bookings/offline`) for `WHATSAPP`, `PHONE`, `WALK_IN` and `INSTAGRAM` sources, with row-level seat locking (`SELECT ... FOR UPDATE`), manual discounts, zero/partial/full initial payments, and exclusion from auto-expiry
+- [x] Cryptographically random `pass_access_token` on `/booking/:bookingId?token=...`, protecting traveller PII while keeping WhatsApp pass links one-click
+- [x] Offline balance payments (`POST /api/admin/bookings/{bookingId}/record-payment`) with a `recorded_by_admin_id` audit trail, plus a mobile base-camp check-in toggle (`PATCH /api/admin/bookings/{bookingId}/check-in`)
+- [x] CMS-editable WhatsApp quick-message templates (`SiteSettings`) and a "Dropped / Expired Holds" follow-up filter in Admin Bookings
+
+#### Filtered Booking Exports & Batch P&L Accounting
+
+- [x] Multi-sheet Excel export (`GET /api/admin/bookings/export.xlsx`, `openpyxl`) with `Bookings & Revenue` and `Traveller Manifest` sheets, active filters (`batchId`, `status`, `source`, `search`), and formula-injection sanitization
+- [x] Print-ready A4 trip leader field manifest PDF (`GET /api/admin/bookings/export.pdf`, WeasyPrint) with emergency contacts, gear checklist and highlighted balance-due alerts
+- [ ] Admin batch expense and net profit (P&L) tracker: log per-batch operating expenses (homestay, transport, food, forest permits, guide fees) against collected revenue, refunds and payment fees, with bills/receipts stored in private S3
+- [ ] Travel credit / reschedule voucher system for weather-postponed batches (auditable issue, redemption and expiry; separate from refunds)
+
+#### Legal Compliance, Waivers, Insurance & Payment Receipts
+
+- [ ] Digital indemnity waiver and medical self-declaration on `/booking/:bookingId`: CMS-editable legal text with a version number, per-traveller acceptance with signature and timestamp, and PDF archival in private S3
+- [ ] Downloadable booking payment receipt PDF (WeasyPrint) built from payment records, with CMS company details and signature/stamp image; optional `enableGst` toggle (`gstin`, `sacCode`, `gstPercent`), off by default until GST registration
+- [ ] Optional adventure travel insurance checkout add-on, with policy number tracking on the field manifest
+- [ ] CMS-managed batch emergency and SOS contacts (nearest hospital, forest range office, rescue team) on the pass and field manifest
+- [ ] Traveller ID proof upload for forest permits (private S3, presigned upload, owner-only access, defined retention and deletion)
+
+#### Organic Growth & B2B Group Funnel
+
+- [ ] CMS trek guides and SEO blog module: admin-authored articles with slug, cover image, SEO metadata and linked trips
+- [ ] Corporate and college custom expedition enquiry form (rate-limited, honeypot) with an admin B2B lead tracker
+- [ ] Automated post-trek review and loyalty workflow: CMS Google Review link, certificate QR link, and a next-trip loyalty discount code (consent-aware WhatsApp delivery)
 
 ---
 

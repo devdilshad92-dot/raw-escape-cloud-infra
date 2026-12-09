@@ -26,6 +26,8 @@ import { TrekActionBar } from '../components/destinations/TrekActionBar';
 import { ElevationProfileChart } from '../components/destinations/ElevationProfileChart';
 import { ReadinessCheckWidget } from '../components/destinations/ReadinessCheckWidget';
 import { TrailWeatherCard } from '../components/destinations/TrailWeatherCard';
+import { AltitudeLandmarkScale } from '../components/destinations/AltitudeLandmarkScale';
+import { TripQuestionsSection } from '../components/destinations/TripQuestionsSection';
 import { CostSplitterDrawer } from '../components/destinations/CostSplitterDrawer';
 import { parseGearParam, parseTravellersParam } from '../utils/costSplit';
 import type { GearQuantities } from '../utils/gear';
@@ -41,6 +43,7 @@ import {
   fetchPublicFaqs,
   fetchPublicSettings,
   fetchPublicTripDetail,
+  fetchPublicTripQuestions,
 } from '../services/landingApi';
 import { SURFACE_ENTER_TRANSITION } from '../styles/motion';
 import type {
@@ -50,6 +53,7 @@ import type {
   PublicServiceStatus,
   SiteSettings,
   TripDetail,
+  TripQuestionPublic,
 } from '../types/landing';
 import { Seo } from '../components/seo/Seo';
 import { getPublicSiteUrl } from '../utils/seo';
@@ -111,6 +115,7 @@ export function TrekDetailPage() {
   const [isNotFound, setIsNotFound] = useState<boolean>(false);
   const [isStatusDrawerOpen, setIsStatusDrawerOpen] = useState<boolean>(false);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
+  const [questions, setQuestions] = useState<TripQuestionPublic[]>([]);
 
   const refreshStatus = useCallback(async () => {
     setServiceStatus({
@@ -167,7 +172,8 @@ export function TrekDetailPage() {
         setTrip(null);
         setError(err instanceof Error ? err.message : 'Unable to load trek details.');
       } finally {
-        setIsLoading(false);
+        // A StrictMode re-run aborts the first fetch; only the live request ends loading.
+        if (!controller.signal.aborted) setIsLoading(false);
       }
     }
 
@@ -182,6 +188,16 @@ export function TrekDetailPage() {
     requestedGear,
     openSplitter,
   ]);
+
+  // Community Q&A is supplementary: it fails quietly and never blocks the page.
+  useEffect(() => {
+    if (!slug) return;
+    const controller = new AbortController();
+    fetchPublicTripQuestions(slug, controller.signal)
+      .then((data) => setQuestions(Array.isArray(data) ? data : []))
+      .catch(() => setQuestions([]));
+    return () => controller.abort();
+  }, [slug]);
 
   // FAQs are supplementary: load them separately so a failure never blocks the trek page.
   useEffect(() => {
@@ -721,6 +737,14 @@ export function TrekDetailPage() {
 
               {trip.showElevationProfile && <ElevationProfileChart itinerary={trip.itinerary} />}
 
+              {trip.maxAltitudeM && siteSettings?.altitudeScale?.enabled ? (
+                <AltitudeLandmarkScale
+                  tripTitle={trip.title}
+                  maxAltitudeM={trip.maxAltitudeM}
+                  config={siteSettings.altitudeScale}
+                />
+              ) : null}
+
               <section aria-labelledby="itinerary-heading" className="flex flex-col gap-gutter-md">
                 <h2 id="itinerary-heading" className="font-headline text-headline-md text-on-surface">
                   Day-by-Day Itinerary
@@ -918,6 +942,8 @@ export function TrekDetailPage() {
               )}
 
               <BrochureDownload slug={trip.slug} tripTitle={trip.title} />
+
+              <TripQuestionsSection tripSlug={trip.slug} tripTitle={trip.title} questions={questions} />
 
               <FaqAccordion faqs={faqs} idPrefix="trek-faq" />
             </div>

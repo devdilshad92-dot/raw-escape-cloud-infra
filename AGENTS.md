@@ -1,5 +1,7 @@
 # AGENTS.md --- Raw Escape Project Guidelines
 
+> Quick architecture & commands map: see [docs/repo_map.md](docs/repo_map.md).
+
 ## 1. Project Overview
 
 **Project:** Raw Escape (`raw-escape`)\

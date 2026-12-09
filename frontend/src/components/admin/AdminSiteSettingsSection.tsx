@@ -33,6 +33,7 @@ import { CostSplitterEditor } from './CostSplitterEditor';
 import { normalizeCostSplitter } from '../../utils/costSplitterDraft';
 import { DepartureHubEditor } from './DepartureHubEditor';
 import { normalizeDepartureHub } from '../../utils/departureHubDraft';
+import { AdminExpeditionWaveFieldset } from './AdminExpeditionWaveFieldset';
 import { isSafeCtaLink } from '../../utils/urlSafety';
 import { S3UploadField } from './S3UploadField';
 
@@ -132,6 +133,10 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
       liveWeather: null,
       costSplitter: null,
       departureHub: null,
+      altitudeScale: null,
+      enableSquadReferrals: false,
+      referralDiscountInr: 0,
+      whatsappTemplates: null,
     };
   }
 
@@ -169,6 +174,10 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
     liveWeather: record.liveWeather ?? null,
     costSplitter: record.costSplitter ?? null,
     departureHub: record.departureHub ?? null,
+    altitudeScale: record.altitudeScale ?? null,
+    enableSquadReferrals: record.enableSquadReferrals ?? false,
+    referralDiscountInr: record.referralDiscountInr ?? 0,
+    whatsappTemplates: record.whatsappTemplates ?? null,
   };
 }
 
@@ -322,6 +331,26 @@ export function AdminSiteSettingsSection({
       setError(hub.error);
       return;
     }
+    let altitudeScale = draft.altitudeScale ?? null;
+    if (altitudeScale) {
+      const landmarks = altitudeScale.landmarks
+        .map((lm) => ({ name: lm.name.trim(), altitudeM: lm.altitudeM }))
+        .filter((lm) => lm.name.length > 0);
+      if (landmarks.length < 2) {
+        setError('The altitude scale needs at least 2 named landmarks.');
+        return;
+      }
+      if (new Set(landmarks.map((lm) => lm.name.toLowerCase())).size !== landmarks.length) {
+        setError('Altitude landmark names must be unique.');
+        return;
+      }
+      altitudeScale = {
+        ...altitudeScale,
+        heading: altitudeScale.heading.trim(),
+        subtitle: altitudeScale.subtitle.trim(),
+        landmarks,
+      };
+    }
 
     setError(null);
     setStatusMessage(null);
@@ -360,6 +389,10 @@ export function AdminSiteSettingsSection({
         liveWeather: weather.value,
         costSplitter: splitter.value,
         departureHub: hub.value,
+        altitudeScale,
+        enableSquadReferrals: draft.enableSquadReferrals,
+        referralDiscountInr: draft.referralDiscountInr,
+        whatsappTemplates: draft.whatsappTemplates,
       };
 
       const saved = await updateAdminSettings(token, payload);
@@ -841,6 +874,11 @@ export function AdminSiteSettingsSection({
             onChange={(departureHub) => setDraft((prev) => ({ ...prev, departureHub }))}
           />
         </fieldset>
+
+        <AdminExpeditionWaveFieldset
+          draft={draft}
+          onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+        />
 
         {statusMessage && (
           <p role="status" className="font-body text-body-md text-success">

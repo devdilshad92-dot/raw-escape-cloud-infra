@@ -7,12 +7,14 @@ interface PromoCodeFieldProps {
   error: string | null;
   isChecking: boolean;
   disabled?: boolean;
+  label?: string;
+  placeholder?: string;
   onApply: (code: string) => void;
   onRemove: () => void;
 }
 
 /**
- * Promo code entry for checkout. Enter applies the code instead of submitting the
+ * Promo / referral code entry for checkout. Enter applies the code instead of submitting the
  * reservation form.
  */
 export function PromoCodeField({
@@ -21,6 +23,8 @@ export function PromoCodeField({
   error,
   isChecking,
   disabled = false,
+  label = 'Promo code (optional)',
+  placeholder = '',
   onApply,
   onRemove,
 }: PromoCodeFieldProps) {
@@ -62,13 +66,14 @@ export function PromoCodeField({
   return (
     <div className="flex flex-col gap-gutter-xs">
       <label htmlFor={inputId} className="font-label text-label-sm text-on-surface-variant">
-        Promo code (optional)
+        {label}
       </label>
       <div className="flex gap-gutter-xs">
         <input
           id={inputId}
           type="text"
           value={draft}
+          placeholder={placeholder}
           maxLength={32}
           autoComplete="off"
           autoCapitalize="characters"

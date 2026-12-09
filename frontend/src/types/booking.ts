@@ -41,6 +41,8 @@ export interface BookingCreateInput {
   idempotencyKey?: string | null;
   /** Re-validated on the server; an inapplicable code fails with `invalid_promo_code`. */
   promoCode?: string | null;
+  /** Personal squad referral code from a confirmed booking (instead of a promo code). */
+  referralCode?: string | null;
   /** Required when the trip has packages; the package sets the per-seat price. */
   packageId?: string | null;
   /** Optional gear add-ons; always charged with the first online payment. */
@@ -122,6 +124,10 @@ export interface BookingReservation {
   packingList?: PackingCategory[];
   /** Trip pickup point matching this booking's boarding choice, with coordinates if set. */
   meetingPoint?: PickupPoint | null;
+  /** This booking's own squad code (confirmed bookings, when referrals are on). */
+  squadReferralCode?: string | null;
+  referralCodeUsed?: string | null;
+  referralDiscountInr?: number;
   travelers: TravelerRecord[];
   statusHistory: BookingStatusHistoryEntry[];
 }
@@ -177,6 +183,7 @@ export interface PriceQuoteInput {
   batchId: string;
   seatCount: number;
   promoCode?: string | null;
+  referralCode?: string | null;
   /** Required when the trip has packages. */
   packageId?: string | null;
   gear?: GearSelection[];
@@ -197,6 +204,10 @@ export interface PriceQuote {
   promoDiscountInr: number;
   /** Why the requested promo code was not applied, when it was not. */
   promoError: string | null;
+  referralCode?: string | null;
+  referralDiscountInr?: number;
+  /** Why the requested squad code was not applied, when it was not. */
+  referralError?: string | null;
   gearAddons?: GearAddon[];
   addonsTotalInr?: number;
   /** Discounted trip fare without add-ons. */

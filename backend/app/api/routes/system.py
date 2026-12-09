@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps.auth import require_roles
 from app.core.config import get_settings
 from app.core.database import check_db_health, get_db
-from app.models import AdminRoleSlug, AdminUser, Booking, BookingStatus
+from app.models import AdminRoleSlug, AdminUser, Booking, BookingStatus, Payment
 from app.schemas.system import (
     AdminTelemetryResponse,
     HealthResponse,
@@ -89,6 +89,8 @@ async def admin_system_telemetry(
 
     active_reservations = 0
     confirmed_bookings = 0
+    collected_revenue_inr = 0
+    pending_balance_due_inr = 0
     if db_ok:
         active_reservations = (
             await db.scalar(
@@ -110,6 +112,25 @@ async def admin_system_telemetry(
             )
             or 0
         )
+        collected_paise = (
+            await db.scalar(
+                select(func.coalesce(func.sum(Payment.amount_paise), 0)).where(
+                    Payment.status == "CAPTURED"
+                )
+            )
+            or 0
+        )
+        collected_revenue_inr = int(collected_paise) // 100
+        pending_balance_due_inr = int(
+            await db.scalar(
+                select(func.coalesce(func.sum(Booking.balance_due_inr), 0)).where(
+                    Booking.status.in_(
+                        [BookingStatus.CONFIRMED.value, BookingStatus.COMPLETED.value]
+                    )
+                )
+            )
+            or 0
+        )
 
     return AdminTelemetryResponse(
         app_env=settings.app_env,
@@ -121,5 +142,7 @@ async def admin_system_telemetry(
         s3_private_configured=bool(settings.s3_private_bucket),
         active_reservations_count=active_reservations,
         confirmed_bookings_count=confirmed_bookings,
+        collected_revenue_inr=collected_revenue_inr,
+        pending_balance_due_inr=pending_balance_due_inr,
         checked_at=datetime.now(UTC),
     )

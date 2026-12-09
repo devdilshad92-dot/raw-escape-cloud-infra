@@ -11,9 +11,11 @@ import type {
   AdminCategory,
   AdminCategoryCreateInput,
   AdminCategoryUpdateInput,
+  AdminOfflineBookingCreateInput,
   AdminPromoCode,
   AdminPromoCodeCreateInput,
   AdminPromoCodeUpdateInput,
+  AdminRecordPaymentInput,
   AdminRefundResponse,
   AdminFaq,
   AdminFaqCreateInput,
@@ -29,6 +31,8 @@ import type {
   AdminTelemetry,
   AdminTrip,
   AdminTripCreateInput,
+  AdminTripQuestion,
+  AdminTripQuestionUpdateInput,
   AdminTripUpdateInput,
   AuditLogEntry,
   PresignedUploadInput,
@@ -351,11 +355,13 @@ export function updateAdminBatch(
 /** Bookings & Refunds */
 export function fetchAdminBookings(
   token: string,
-  params: { status?: string; search?: string } = {},
+  params: { batchId?: string; status?: string; source?: string; search?: string } = {},
   signal?: AbortSignal,
 ): Promise<AdminBookingSummary[]> {
   const query = new URLSearchParams();
+  if (params.batchId) query.set('batchId', params.batchId);
   if (params.status && params.status !== 'ALL') query.set('status', params.status);
+  if (params.source && params.source !== 'ALL') query.set('source', params.source);
   if (params.search?.trim()) query.set('search', params.search.trim());
   const qs = query.toString();
   return adminFetch<AdminBookingSummary[]>(
@@ -364,6 +370,64 @@ export function fetchAdminBookings(
     { signal },
     'Unable to load bookings',
   );
+}
+
+export function createAdminOfflineBooking(
+  token: string,
+  payload: AdminOfflineBookingCreateInput,
+): Promise<AdminBookingSummary> {
+  return adminFetch<AdminBookingSummary>(
+    '/api/admin/bookings/offline',
+    token,
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Unable to create offline booking',
+  );
+}
+
+export function recordAdminOfflinePayment(
+  token: string,
+  bookingId: string,
+  payload: AdminRecordPaymentInput,
+): Promise<AdminBookingSummary> {
+  return adminFetch<AdminBookingSummary>(
+    `/api/admin/bookings/${encodeURIComponent(bookingId)}/record-payment`,
+    token,
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Unable to record offline payment',
+  );
+}
+
+export function toggleAdminBookingCheckIn(
+  token: string,
+  bookingId: string,
+  checkedIn: boolean,
+): Promise<AdminBookingSummary> {
+  return adminFetch<AdminBookingSummary>(
+    `/api/admin/bookings/${encodeURIComponent(bookingId)}/check-in`,
+    token,
+    { method: 'PATCH', body: JSON.stringify({ checkedIn }) },
+    'Unable to update check-in status',
+  );
+}
+
+export async function downloadBookingsExport(
+  token: string,
+  format: 'xlsx' | 'pdf',
+  params: { batchId?: string; status?: string; source?: string; search?: string } = {},
+): Promise<Blob> {
+  const query = new URLSearchParams();
+  if (params.batchId) query.set('batchId', params.batchId);
+  if (params.status && params.status !== 'ALL') query.set('status', params.status);
+  if (params.source && params.source !== 'ALL') query.set('source', params.source);
+  if (params.search?.trim()) query.set('search', params.search.trim());
+  const qs = query.toString();
+  const res = await adminRequest(
+    `/api/admin/bookings/export.${format}${qs ? `?${qs}` : ''}`,
+    token,
+    { method: 'GET', headers: { Accept: format === 'pdf' ? 'application/pdf' : '*/*' } },
+    `Unable to export ${format.toUpperCase()}`,
+  );
+  return await res.blob();
 }
 
 export function updateAdminBookingStatus(
@@ -522,5 +586,45 @@ export function deleteAdminWaitlistEntry(token: string, entryId: string): Promis
     token,
     { method: 'DELETE' },
     'Unable to remove the waitlist entry',
+  );
+}
+
+/** Trek Community Q&A moderation (Content / Operations / Super Admin). */
+export function fetchAdminQuestions(
+  token: string,
+  filters: { status?: string; tripId?: string } = {},
+  signal?: AbortSignal,
+): Promise<AdminTripQuestion[]> {
+  const qs = new URLSearchParams();
+  if (filters.status) qs.set('status', filters.status);
+  if (filters.tripId) qs.set('tripId', filters.tripId);
+  const query = qs.toString();
+  return adminFetch<AdminTripQuestion[]>(
+    `/api/admin/questions${query ? `?${query}` : ''}`,
+    token,
+    { method: 'GET', signal },
+    'Unable to load community questions',
+  );
+}
+
+export function updateAdminQuestion(
+  token: string,
+  questionId: string,
+  payload: AdminTripQuestionUpdateInput,
+): Promise<AdminTripQuestion> {
+  return adminFetch<AdminTripQuestion>(
+    `/api/admin/questions/${encodeURIComponent(questionId)}`,
+    token,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    'Unable to update community question',
+  );
+}
+
+export function deleteAdminQuestion(token: string, questionId: string): Promise<void> {
+  return adminFetch<void>(
+    `/api/admin/questions/${encodeURIComponent(questionId)}`,
+    token,
+    { method: 'DELETE' },
+    'Unable to remove community question',
   );
 }
