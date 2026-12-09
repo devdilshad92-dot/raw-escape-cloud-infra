@@ -10,6 +10,7 @@ export type AdminTabKey =
   | 'bookings'
   | 'promos'
   | 'waitlist'
+  | 'leads'
   | 'media'
   | 'audit';
 
@@ -33,6 +34,7 @@ export interface AdminRoleCapabilities {
   canRecordBalancePayments: boolean;
   canManagePromoCodes: boolean;
   canManageWaitlist: boolean;
+  canManageLeads: boolean;
   canUploadMedia: boolean;
   canViewAuditLogs: boolean;
 }
@@ -67,6 +69,8 @@ export function getRoleCapabilities(role: string): AdminRoleCapabilities {
     canRecordBalancePayments: isSuper || isOps || isFinance,
     canManagePromoCodes: isSuper || isOps || isFinance,
     canManageWaitlist: isSuper || isOps,
+    // Leads hold names and phone numbers: sales follow-up (operations) and super admin.
+    canManageLeads: isSuper || isOps,
     canUploadMedia: isSuper || isOps || isContent || isFinance,
     canViewAuditLogs: isSuper,
   };
@@ -86,6 +90,7 @@ export function getAllowedTabs(role: string): AdminTabKey[] {
   if (caps.canViewBookings) tabs.push('bookings');
   if (caps.canManagePromoCodes) tabs.push('promos');
   if (caps.canManageWaitlist) tabs.push('waitlist');
+  if (caps.canManageLeads) tabs.push('leads');
   if (caps.canUploadMedia) tabs.push('media');
   if (caps.canViewAuditLogs) tabs.push('audit');
   return tabs;

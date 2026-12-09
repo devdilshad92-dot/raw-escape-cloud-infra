@@ -1,0 +1,310 @@
+import { Download, MessageCircle, Search } from 'lucide-react';
+import { useCallback, useEffect, useId, useState } from 'react';
+import { exportAdminLeads, fetchAdminLeads, updateAdminLead } from '../../services/adminCmsApi';
+import type { AdminLead, AdminLeadFilters, LeadScore, LeadStatus } from '../../types/admin';
+import { saveBlob } from '../../utils/download';
+
+interface AdminLeadsSectionProps {
+  getToken: () => Promise<string | null>;
+}
+
+type FilterKey = 'ALL' | 'HOT' | 'WARM' | 'NEW' | 'CONTACTED' | 'CONVERTED';
+
+const FILTERS: { key: FilterKey; label: string; filters: AdminLeadFilters }[] = [
+  { key: 'HOT', label: 'Hot', filters: { score: 'HOT' } },
+  { key: 'WARM', label: 'Warm', filters: { score: 'WARM' } },
+  { key: 'NEW', label: 'New', filters: { status: 'NEW' } },
+  { key: 'CONTACTED', label: 'Contacted', filters: { status: 'CONTACTED' } },
+  { key: 'CONVERTED', label: 'Converted', filters: { status: 'CONVERTED' } },
+  { key: 'ALL', label: 'All', filters: {} },
+];
+
+const STATUSES: LeadStatus[] = ['NEW', 'CONTACTED', 'CONVERTED', 'CLOSED'];
+
+const SCORE_CLASS: Record<LeadScore, string> = {
+  HOT: 'bg-error-container text-on-error-container',
+  WARM: 'bg-accent-container text-accent-ink',
+  LOW: 'bg-surface-container text-on-surface-variant',
+};
+
+const CHANNEL_LABELS: Record<string, string> = {
+  WEBSITE_POPUP: 'Website popup',
+  ENQUIRE_LINK: '/enquire link',
+  SEASON_NOTIFY: 'Season notify',
+  INSTAGRAM: 'Instagram DM',
+  WHATSAPP: 'WhatsApp DM',
+  META_AD: 'Meta ad',
+};
+
+const dateFormatter = new Intl.DateTimeFormat('en-IN', {
+  day: 'numeric',
+  month: 'short',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+const monthFormatter = new Intl.DateTimeFormat('en-IN', { month: 'long' });
+
+function monthName(month: number | null): string | null {
+  return month ? monthFormatter.format(new Date(2000, month - 1, 1)) : null;
+}
+
+/** wa.me link to the lead's number with a short greeting. */
+function leadWhatsAppHref(lead: Pick<AdminLead, 'fullName' | 'phone'>): string {
+  const digits = lead.phone.replace(/\D+/g, '');
+  const firstName = lead.fullName.split(' ')[0];
+  return `https://wa.me/${digits}?text=${encodeURIComponent(`Hi ${firstName}, `)}`;
+}
+
+/**
+ * Enquiry leads for sales follow-up (Operations / Super Admin): score and status filters,
+ * search, inline status and notes, a WhatsApp follow-up link and an Excel export.
+ */
+export function AdminLeadsSection({ getToken }: AdminLeadsSectionProps) {
+  const headingId = useId();
+  const [filterKey, setFilterKey] = useState<FilterKey>('HOT');
+  const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [leads, setLeads] = useState<AdminLead[]>([]);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [isLoading, setIsLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  const activeFilters: AdminLeadFilters = {
+    ...(FILTERS.find((option) => option.key === filterKey)?.filters ?? {}),
+    search: appliedSearch || undefined,
+  };
+  const filtersKey = JSON.stringify(activeFilters);
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Administrator session expired. Please sign in again.');
+      const next = await fetchAdminLeads(token, JSON.parse(filtersKey) as AdminLeadFilters);
+      setLeads(next);
+      setNotes(Object.fromEntries(next.map((lead) => [lead.id, lead.agentNotes ?? ''])));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load leads.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [getToken, filtersKey]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const saveLead = async (lead: AdminLead, patch: { status?: LeadStatus; agentNotes?: string | null }) => {
+    setBusyId(lead.id);
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Administrator session expired. Please sign in again.');
+      const updated = await updateAdminLead(token, lead.id, patch);
+      setLeads((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      setNotes((prev) => ({ ...prev, [updated.id]: updated.agentNotes ?? '' }));
+      setStatusMessage(`Updated ${updated.fullName}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update the lead.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleExport = async () => {
+    setIsExporting(true);
+    setError(null);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Administrator session expired. Please sign in again.');
+      saveBlob(await exportAdminLeads(token, activeFilters), 'raw-escape-leads.xlsx');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to export leads.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  return (
+    <section
+      aria-labelledby={headingId}
+      className="p-gutter-lg md:p-gutter-xl rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-lg"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+        <div>
+          <h2 id={headingId} className="font-headline text-headline-md text-on-surface">
+            Leads &amp; Enquiries
+          </h2>
+          <p className="font-body text-body-sm text-on-surface-variant">
+            Popup, /enquire, season notify and social DM leads. Bookings with a matching phone
+            convert leads automatically.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void handleExport()}
+          disabled={isExporting}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-primary px-gutter-md font-label text-label-lg text-primary hover:bg-primary-container disabled:opacity-60"
+        >
+          <Download className="h-4 w-4" aria-hidden="true" />
+          {isExporting ? 'Exporting…' : 'Export Leads (.xlsx)'}
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-gutter-sm md:flex-row md:items-center md:justify-between">
+        <div role="group" aria-label="Lead filters" className="flex gap-gutter-xs overflow-x-auto pb-1">
+          {FILTERS.map((option) => (
+            <button
+              key={option.key}
+              type="button"
+              aria-pressed={filterKey === option.key}
+              onClick={() => setFilterKey(option.key)}
+              className={`shrink-0 min-h-[36px] rounded-full border px-gutter-md font-label text-label-md transition-colors active:scale-[0.98] ${
+                filterKey === option.key
+                  ? 'border-primary bg-primary text-on-primary'
+                  : 'border-outline-variant bg-surface text-on-surface hover:bg-surface-container'
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <form
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setAppliedSearch(search.trim());
+          }}
+          className="flex items-center gap-gutter-xs"
+        >
+          <input
+            type="search"
+            aria-label="Search leads by name or phone"
+            placeholder="Name or phone"
+            maxLength={120}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="min-h-[40px] w-full md:w-56 rounded-md border border-outline-variant bg-surface px-gutter-sm font-body text-body-md"
+          />
+          <button
+            type="submit"
+            aria-label="Search"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-outline-variant hover:bg-surface-container"
+          >
+            <Search className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </form>
+      </div>
+
+      {statusMessage && (
+        <p role="status" className="font-body text-body-sm text-success">
+          {statusMessage}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="font-body text-body-sm text-error">
+          {error}
+        </p>
+      )}
+
+      {isLoading ? (
+        <p aria-busy="true" className="font-body text-body-md text-on-surface-variant">
+          Loading leads…
+        </p>
+      ) : leads.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-outline-variant p-gutter-lg text-center font-body text-body-md text-on-surface-variant">
+          No leads match this filter yet.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-gutter-sm" aria-label="Leads">
+          {leads.map((lead) => {
+            const details = [
+              lead.interestedTripSlug,
+              monthName(lead.preferredMonth),
+              lead.groupSize ? `Group ${lead.groupSize}` : null,
+              CHANNEL_LABELS[lead.sourceChannel] ?? lead.sourceChannel,
+            ].filter(Boolean);
+            const notesChanged = (notes[lead.id] ?? '') !== (lead.agentNotes ?? '');
+            return (
+              <li
+                key={lead.id}
+                data-testid="lead-row"
+                className="flex flex-col gap-gutter-sm rounded-lg border border-outline-variant bg-surface p-gutter-md"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-gutter-sm">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="flex items-center gap-gutter-xs font-headline text-title-sm text-on-surface">
+                      {lead.fullName}
+                      <span
+                        className={`rounded-full px-2 py-0.5 font-label text-label-sm ${SCORE_CLASS[lead.leadScore]}`}
+                      >
+                        {lead.leadScore}
+                      </span>
+                    </span>
+                    <span className="font-mono text-mono-sm tabular-nums text-on-surface-variant">
+                      {lead.phone} · {dateFormatter.format(new Date(lead.createdAt))}
+                    </span>
+                    <span className="font-body text-body-sm text-on-surface-variant">
+                      {details.join(' · ')}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-gutter-xs">
+                    <select
+                      aria-label={`Status for ${lead.fullName}`}
+                      value={lead.status}
+                      disabled={busyId === lead.id}
+                      onChange={(e) => void saveLead(lead, { status: e.target.value as LeadStatus })}
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-label text-label-md"
+                    >
+                      {STATUSES.map((status) => (
+                        <option key={status} value={status}>
+                          {status.charAt(0) + status.slice(1).toLowerCase()}
+                        </option>
+                      ))}
+                    </select>
+                    <a
+                      href={leadWhatsAppHref(lead)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`WhatsApp ${lead.fullName}`}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-success px-gutter-sm font-label text-label-md text-success hover:bg-success hover:text-on-success active:scale-[0.98]"
+                    >
+                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                      <span className="hidden sm:inline">WhatsApp</span>
+                    </a>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-gutter-xs sm:flex-row sm:items-start">
+                  <textarea
+                    aria-label={`Notes for ${lead.fullName}`}
+                    rows={2}
+                    maxLength={2000}
+                    placeholder="Agent notes"
+                    value={notes[lead.id] ?? ''}
+                    onChange={(e) => setNotes((prev) => ({ ...prev, [lead.id]: e.target.value }))}
+                    className="flex-1 rounded-md border border-outline-variant bg-surface px-gutter-sm py-2 font-body text-body-sm"
+                  />
+                  {notesChanged && (
+                    <button
+                      type="button"
+                      disabled={busyId === lead.id}
+                      onClick={() => void saveLead(lead, { agentNotes: notes[lead.id].trim() || null })}
+                      className="min-h-[40px] rounded-md bg-primary px-gutter-md font-label text-label-md text-on-primary disabled:opacity-60"
+                    >
+                      Save notes
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

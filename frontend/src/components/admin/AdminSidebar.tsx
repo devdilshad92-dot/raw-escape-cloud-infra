@@ -24,6 +24,7 @@ const TAB_LABELS: Record<AdminTabKey, string> = {
   bookings: 'Bookings & Refunds',
   promos: 'Promo Codes',
   waitlist: 'Waitlist',
+  leads: 'Leads & Enquiries',
   media: 'S3 Media Upload',
   audit: 'Audit Logs',
 };

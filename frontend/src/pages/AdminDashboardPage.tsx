@@ -10,6 +10,7 @@ import { AdminPromoCodesSection } from '../components/admin/AdminPromoCodesSecti
 import { AdminFaqsSection } from '../components/admin/AdminFaqsSection';
 import { AdminReviewsSection } from '../components/admin/AdminReviewsSection';
 import { AdminQuestionsSection } from '../components/admin/AdminQuestionsSection';
+import { AdminLeadsSection } from '../components/admin/AdminLeadsSection';
 import { AdminWaitlistSection } from '../components/admin/AdminWaitlistSection';
 import { AdminSocialGallerySection } from '../components/admin/AdminSocialGallerySection';
 import { AdminTelemetryDrawer } from '../components/admin/AdminTelemetryDrawer';
@@ -344,6 +345,10 @@ export function AdminDashboardPage() {
 
               {activeTab === 'waitlist' && capabilities.canManageWaitlist && (
                 <AdminWaitlistSection getToken={getValidAccessToken} />
+              )}
+
+              {activeTab === 'leads' && capabilities.canManageLeads && (
+                <AdminLeadsSection getToken={getValidAccessToken} />
               )}
 
               {activeTab === 'media' && capabilities.canUploadMedia && (
