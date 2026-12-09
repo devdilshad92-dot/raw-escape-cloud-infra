@@ -117,6 +117,8 @@ def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
         cost_splitter=resolve_cost_splitter(row.cost_splitter),
         departure_hub=resolve_departure_hub(row.departure_hub),
         altitude_scale=resolve_altitude_scale(row.altitude_scale),
+        enable_squad_referrals=row.enable_squad_referrals,
+        referral_discount_inr=row.referral_discount_inr,
         social_gallery=(
             {k: v for k, v in row.social_gallery.items() if k != "moments"}
             if row.social_gallery
@@ -781,6 +783,12 @@ async def update_admin_booking_status(
     target = BookingStatus(payload.status)
     previous = booking.status
 
+    if target == BookingStatus.CONFIRMED:
+        from app.services.booking import ensure_squad_referral_code
+
+        booking.confirmed_at = booking.confirmed_at or datetime.now(UTC)
+        await ensure_squad_referral_code(db, booking)
+
     if target == BookingStatus.COMPLETED:
         batch = await db.get(Batch, booking.batch_id)
         if batch is None or batch.end_date > date.today():
@@ -829,6 +837,12 @@ async def update_admin_booking_status(
         actor_type="admin",
         actor_id=str(admin.id),
     )
+    if target == BookingStatus.CONFIRMED:
+        from app.services.booking import ensure_squad_referral_code
+
+        booking.confirmed_at = booking.confirmed_at or datetime.now(UTC)
+        await ensure_squad_referral_code(db, booking)
+
     if target == BookingStatus.COMPLETED:
         await issue_certificates(db, booking)
     _record_audit(

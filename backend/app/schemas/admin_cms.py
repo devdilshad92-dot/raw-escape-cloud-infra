@@ -107,6 +107,8 @@ class _AdminSettingsFields(CamelModel):
     departure_hub: DepartureHubSchema | None = None
     # Omit or send null to keep the default altitude landmark scale.
     altitude_scale: AltitudeScaleSchema | None = None
+    enable_squad_referrals: bool = True
+    referral_discount_inr: int = Field(default=250, ge=0, le=50000)
 
 
 MAX_TRUST_BADGES = 8

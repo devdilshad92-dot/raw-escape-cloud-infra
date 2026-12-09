@@ -84,3 +84,4 @@ async def admin_delete_question(
     admin: Annotated[AdminUser, Depends(_QA_MODERATOR_GUARD)],
 ) -> None:
     await delete_admin_question(db, question_id, admin=admin)
+

@@ -80,3 +80,4 @@ async def test_admin_saves_sorted_landmarks_and_rejects_invalid_payloads(
 def test_invalid_stored_altitude_scale_falls_back_to_defaults() -> None:
     assert resolve_altitude_scale(None).heading == DEFAULT_ALTITUDE_SCALE["heading"]
     assert len(resolve_altitude_scale({"landmarks": []}).landmarks) == 4
+

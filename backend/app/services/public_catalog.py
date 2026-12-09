@@ -90,6 +90,8 @@ def _map_site_settings(row: SiteSettings) -> SiteSettingsSchema:
         cost_splitter=resolve_cost_splitter(row.cost_splitter),
         departure_hub=resolve_departure_hub(row.departure_hub),
         altitude_scale=resolve_altitude_scale(row.altitude_scale),
+        enable_squad_referrals=row.enable_squad_referrals,
+        referral_discount_inr=row.referral_discount_inr,
         homepage_sections=[
             item["key"]
             for item in sorted(

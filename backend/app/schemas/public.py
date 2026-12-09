@@ -726,6 +726,8 @@ class SiteSettingsSchema(CamelModel):
     cost_splitter: CostSplitterSchema | None = None
     departure_hub: DepartureHubSchema | None = None
     altitude_scale: AltitudeScaleSchema | None = None
+    enable_squad_referrals: bool = True
+    referral_discount_inr: int = 250
     # Visible homepage section keys, so menus on any page only link to sections that exist.
     homepage_sections: list[str] = []
 

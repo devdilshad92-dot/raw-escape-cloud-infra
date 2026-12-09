@@ -66,3 +66,4 @@ def downgrade() -> None:
     op.drop_index("ix_trip_questions_status", table_name="trip_questions")
     op.drop_index("ix_trip_questions_trip_id", table_name="trip_questions")
     op.drop_table("trip_questions")
+

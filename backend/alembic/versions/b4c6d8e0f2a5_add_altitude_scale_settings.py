@@ -42,3 +42,4 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_column("site_settings", "altitude_scale")
+

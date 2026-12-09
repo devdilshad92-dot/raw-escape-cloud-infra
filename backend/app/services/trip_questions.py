@@ -221,3 +221,4 @@ async def delete_admin_question(
     )
     await db.delete(row)
     await db.commit()
+

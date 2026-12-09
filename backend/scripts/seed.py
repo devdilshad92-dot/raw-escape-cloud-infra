@@ -475,6 +475,8 @@ async def seed_database(session: AsyncSession) -> None:
             cost_splitter=copy.deepcopy(DEFAULT_COST_SPLITTER),
             departure_hub=copy.deepcopy(DEFAULT_DEPARTURE_HUB),
             altitude_scale=copy.deepcopy(DEFAULT_ALTITUDE_SCALE),
+            enable_squad_referrals=True,
+            referral_discount_inr=250,
         )
         session.add(settings)
     else:
@@ -499,6 +501,8 @@ async def seed_database(session: AsyncSession) -> None:
             settings.departure_hub = copy.deepcopy(DEFAULT_DEPARTURE_HUB)
         if not settings.altitude_scale:
             settings.altitude_scale = copy.deepcopy(DEFAULT_ALTITUDE_SCALE)
+        if settings.referral_discount_inr is None:
+            settings.referral_discount_inr = 250
 
     has_gallery_items = await session.scalar(select(SocialGalleryItem.id).limit(1))
     if has_gallery_items is None:

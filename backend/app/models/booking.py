@@ -55,6 +55,7 @@ def _default_subtotal(context) -> int:  # type: ignore[no-untyped-def]
         params["total_amount_inr"]
         + (params.get("group_discount_inr") or 0)
         + (params.get("promo_discount_inr") or 0)
+        + (params.get("referral_discount_inr") or 0)
         - (params.get("addons_total_inr") or 0)
     )
 
@@ -74,11 +75,12 @@ class Booking(TimestampMixin, Base):
         CheckConstraint("unit_price_inr >= 0", name="non_negative_unit_price"),
         CheckConstraint("total_amount_inr >= 0", name="non_negative_total_amount"),
         CheckConstraint(
-            "group_discount_inr >= 0 AND promo_discount_inr >= 0", name="non_negative_discounts"
+            "group_discount_inr >= 0 AND promo_discount_inr >= 0 AND referral_discount_inr >= 0",
+            name="non_negative_discounts",
         ),
         CheckConstraint(
             "total_amount_inr = subtotal_inr - group_discount_inr - promo_discount_inr"
-            " + addons_total_inr",
+            " - referral_discount_inr + addons_total_inr",
             name="total_matches_breakdown",
         ),
         CheckConstraint("addons_total_inr >= 0", name="non_negative_addons_total"),
@@ -119,6 +121,20 @@ class Booking(TimestampMixin, Base):
     # Snapshot of the code as applied, kept even if the promo is later edited.
     promo_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
     promo_discount_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Auto-generated squad referral code for confirmed bookings, plus applied friend referral.
+    squad_referral_code: Mapped[str | None] = mapped_column(
+        String(24), unique=True, index=True, nullable=True
+    )
+    referred_by_booking_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("bookings.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    referral_code_used: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    referral_discount_inr: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     # Gear add-ons, priced by the server at reservation and never discounted:
     # [{"item_id", "name", "mode": "RENT"|"BUY", "quantity", "unit_price_inr", "line_total_inr"}].
     gear_addons: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)

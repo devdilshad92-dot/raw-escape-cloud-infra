@@ -41,6 +41,7 @@ class BookingCreateRequest(CamelModel):
     notes: str | None = Field(default=None, max_length=500)
     idempotency_key: str | None = Field(default=None, min_length=8, max_length=128)
     promo_code: str | None = Field(default=None, max_length=32)
+    referral_code: str | None = Field(default=None, max_length=24)
     # Required when the trip offers packages; the package sets the per-seat price.
     package_id: str | None = Field(default=None, max_length=40)
     # Optional gear add-ons, priced by the server from the trip's rate card.
@@ -49,7 +50,7 @@ class BookingCreateRequest(CamelModel):
     # ADVANCE pays the batch's per-seat deposit now and the rest later, when offered.
     payment_option: Literal["FULL", "ADVANCE"] = "FULL"
 
-    @field_validator("promo_code", mode="before")
+    @field_validator("promo_code", "referral_code", mode="before")
     @classmethod
     def blank_promo_is_none(cls, value: object) -> object:
         if isinstance(value, str):
@@ -129,6 +130,9 @@ class BookingReservationResponse(CamelModel):
     group_discount_inr: int
     promo_code: str | None = None
     promo_discount_inr: int
+    squad_referral_code: str | None = None
+    referral_code_used: str | None = None
+    referral_discount_inr: int = 0
     total_amount_inr: int
     total_formatted: str
     payment_option: str = "FULL"
@@ -167,13 +171,14 @@ class PriceQuoteRequest(CamelModel):
     batch_id: uuid.UUID
     seat_count: int = Field(ge=1, le=20)
     promo_code: str | None = Field(default=None, max_length=32)
+    referral_code: str | None = Field(default=None, max_length=24)
     # Required when the trip offers packages.
     package_id: str | None = Field(default=None, max_length=40)
     # Optional gear add-ons, priced by the server from the trip's rate card.
     gear: list[GearSelectionSchema] = Field(default_factory=list, max_length=MAX_GEAR_ITEMS * 2)
     _unique_gear = field_validator("gear")(check_unique_gear_lines)
 
-    @field_validator("promo_code", mode="before")
+    @field_validator("promo_code", "referral_code", mode="before")
     @classmethod
     def blank_promo_is_none(cls, value: object) -> object:
         if isinstance(value, str):
@@ -197,6 +202,9 @@ class PriceQuoteResponse(CamelModel):
     promo_code: str | None = None
     promo_discount_inr: int
     promo_error: str | None = None
+    referral_code: str | None = None
+    referral_discount_inr: int = 0
+    referral_error: str | None = None
     gear_addons: list[GearAddonSchema] = Field(default_factory=list)
     addons_total_inr: int = 0
     # Discounted trip fare, without add-ons.

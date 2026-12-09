@@ -57,3 +57,4 @@ class TripQuestion(TimestampMixin, Base):
     )
 
     trip: Mapped["Trip"] = relationship("Trip")
+
