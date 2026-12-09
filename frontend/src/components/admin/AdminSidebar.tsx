@@ -18,6 +18,7 @@ const TAB_LABELS: Record<AdminTabKey, string> = {
   gallery: 'Social Gallery',
   reviews: 'Traveller Reviews',
   faqs: 'FAQs',
+  questions: 'Expedition Q&A',
   catalog: 'Categories & Trips',
   batches: 'Batches & Capacity',
   bookings: 'Bookings & Refunds',

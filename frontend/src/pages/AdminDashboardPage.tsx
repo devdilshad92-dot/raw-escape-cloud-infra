@@ -9,6 +9,7 @@ import { AdminSiteSettingsSection } from '../components/admin/AdminSiteSettingsS
 import { AdminPromoCodesSection } from '../components/admin/AdminPromoCodesSection';
 import { AdminFaqsSection } from '../components/admin/AdminFaqsSection';
 import { AdminReviewsSection } from '../components/admin/AdminReviewsSection';
+import { AdminQuestionsSection } from '../components/admin/AdminQuestionsSection';
 import { AdminWaitlistSection } from '../components/admin/AdminWaitlistSection';
 import { AdminSocialGallerySection } from '../components/admin/AdminSocialGallerySection';
 import { AdminTelemetryDrawer } from '../components/admin/AdminTelemetryDrawer';
@@ -293,6 +294,10 @@ export function AdminDashboardPage() {
 
               {activeTab === 'faqs' && capabilities.canManageFaqs && (
                 <AdminFaqsSection getToken={getValidAccessToken} />
+              )}
+
+              {activeTab === 'questions' && capabilities.canManageQuestions && (
+                <AdminQuestionsSection getToken={getValidAccessToken} />
               )}
 
               {activeTab === 'catalog' &&

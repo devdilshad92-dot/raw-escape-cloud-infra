@@ -4,6 +4,7 @@ export type AdminTabKey =
   | 'gallery'
   | 'reviews'
   | 'faqs'
+  | 'questions'
   | 'catalog'
   | 'batches'
   | 'bookings'
@@ -18,6 +19,7 @@ export interface AdminRoleCapabilities {
   canManageSocialGallery: boolean;
   canManageReviews: boolean;
   canManageFaqs: boolean;
+  canManageQuestions: boolean;
   canViewCategories: boolean;
   canManageCategories: boolean;
   canViewTrips: boolean;
@@ -51,6 +53,7 @@ export function getRoleCapabilities(role: string): AdminRoleCapabilities {
     canManageSocialGallery: isSuper || isContent,
     canManageReviews: isSuper || isContent,
     canManageFaqs: isSuper || isContent,
+    canManageQuestions: isSuper || isContent || isOps,
     canViewCategories: isSuper || isContent || isOps,
     canManageCategories: isSuper || isContent,
     canViewTrips: isSuper || isContent || isOps,
@@ -77,6 +80,7 @@ export function getAllowedTabs(role: string): AdminTabKey[] {
   if (caps.canManageSocialGallery) tabs.push('gallery');
   if (caps.canManageReviews) tabs.push('reviews');
   if (caps.canManageFaqs) tabs.push('faqs');
+  if (caps.canManageQuestions) tabs.push('questions');
   if (caps.canViewTrips || caps.canViewCategories) tabs.push('catalog');
   if (caps.canViewBatches) tabs.push('batches');
   if (caps.canViewBookings) tabs.push('bookings');

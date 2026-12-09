@@ -18,6 +18,7 @@ import {
   normalizeTrustBadges,
 } from '../../utils/trustBadges';
 import { isSafeCtaLink } from '../../utils/urlSafety';
+import { AdminExpeditionWaveFieldset } from './AdminExpeditionWaveFieldset';
 import { S3UploadField } from './S3UploadField';
 
 interface AdminSiteSettingsSectionProps {
@@ -108,6 +109,12 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
       socialGallery: null,
       trustBadges: [],
       beginnerGuide: null,
+      liveWeather: null,
+      costSplitter: null,
+      departureHub: null,
+      altitudeScale: null,
+      enableSquadReferrals: true,
+      referralDiscountInr: 250,
     };
   }
 
@@ -137,6 +144,12 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
     socialGallery: record.socialGallery ?? null,
     trustBadges: record.trustBadges ?? [],
     beginnerGuide: record.beginnerGuide ?? null,
+    liveWeather: record.liveWeather ?? null,
+    costSplitter: record.costSplitter ?? null,
+    departureHub: record.departureHub ?? null,
+    altitudeScale: record.altitudeScale ?? null,
+    enableSquadReferrals: record.enableSquadReferrals ?? true,
+    referralDiscountInr: record.referralDiscountInr ?? 250,
   };
 }
 
@@ -249,6 +262,20 @@ export function AdminSiteSettingsSection({
     if (guide.error) {
       setError(guide.error);
       return;
+    }
+    if (draft.altitudeScale) {
+      const cleanedLandmarks = draft.altitudeScale.landmarks
+        .map((lm) => ({ name: lm.name.trim(), altitudeM: lm.altitudeM }))
+        .filter((lm) => lm.name.length > 0);
+      if (cleanedLandmarks.length < 2) {
+        setError('Altitude landmark scale requires at least 2 named landmarks.');
+        return;
+      }
+      const uniqueNames = new Set(cleanedLandmarks.map((lm) => lm.name.toLowerCase()));
+      if (uniqueNames.size !== cleanedLandmarks.length) {
+        setError('Altitude landmark names must be unique.');
+        return;
+      }
     }
 
     setError(null);
@@ -691,6 +718,11 @@ export function AdminSiteSettingsSection({
             </button>
           </div>
         </fieldset>
+
+        <AdminExpeditionWaveFieldset
+          draft={draft}
+          onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+        />
 
         {statusMessage && (
           <p role="status" className="font-body text-body-md text-success">

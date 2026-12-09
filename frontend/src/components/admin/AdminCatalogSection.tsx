@@ -14,7 +14,7 @@ import type {
   AdminTripCreateInput,
   AdminTripUpdateInput,
 } from '../../types/admin';
-import type { ItineraryDay, PickupPoint } from '../../types/landing';
+import type { ItineraryDay, PickupPoint, TrailCondition } from '../../types/landing';
 import { parseGroupDiscount } from '../../utils/groupDiscount';
 import { packingListToText, parsePackingListText } from '../../utils/packingList';
 import {
@@ -53,6 +53,10 @@ interface TripDraftState {
   durationLabel: string;
   difficulty: string;
   maxAltitudeM: string;
+  latitude: string;
+  longitude: string;
+  trailCondition: TrailCondition | '';
+  trailStatusNote: string;
   travelNotes: TravelNotesDraft;
   cancellationPolicy: string;
   basePriceInr: string;
@@ -84,6 +88,10 @@ const EMPTY_TRIP_DRAFT: TripDraftState = {
   durationLabel: '2D/1N',
   difficulty: 'Moderate',
   maxAltitudeM: '',
+  latitude: '',
+  longitude: '',
+  trailCondition: '',
+  trailStatusNote: '',
   travelNotes: toTravelNotesDraft(null),
   cancellationPolicy: '',
   basePriceInr: '2500',
@@ -112,6 +120,30 @@ function parseLines(text: string): string[] {
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean);
+}
+
+function parseCoordinatePair(
+  latText: string,
+  lngText: string,
+  contextLabel: string,
+): { ok: true; latitude: number | null; longitude: number | null } | { ok: false; error: string } {
+  const latStr = latText.trim();
+  const lngStr = lngText.trim();
+  if (!latStr && !lngStr) {
+    return { ok: true, latitude: null, longitude: null };
+  }
+  if (!latStr || !lngStr) {
+    return { ok: false, error: `Set both latitude and longitude for ${contextLabel}, or leave both empty.` };
+  }
+  const lat = Number(latStr);
+  const lng = Number(lngStr);
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+    return { ok: false, error: `${contextLabel} latitude must be between -90 and 90.` };
+  }
+  if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+    return { ok: false, error: `${contextLabel} longitude must be between -180 and 180.` };
+  }
+  return { ok: true, latitude: lat, longitude: lng };
 }
 
 /**
@@ -225,6 +257,10 @@ export function AdminCatalogSection({
       durationLabel: trip.durationLabel,
       difficulty: trip.difficulty,
       maxAltitudeM: trip.maxAltitudeM != null ? String(trip.maxAltitudeM) : '',
+      latitude: trip.latitude != null ? String(trip.latitude) : '',
+      longitude: trip.longitude != null ? String(trip.longitude) : '',
+      trailCondition: trip.trailCondition ?? '',
+      trailStatusNote: trip.trailStatusNote ?? '',
       travelNotes: toTravelNotesDraft(trip.howToReach),
       cancellationPolicy: trip.cancellationPolicy ?? '',
       basePriceInr: String(trip.basePriceInr),
@@ -319,6 +355,22 @@ export function AdminCatalogSection({
       setError(altitude.error);
       return;
     }
+    const baseCoords = parseCoordinatePair(
+      tripDraft.latitude,
+      tripDraft.longitude,
+      'base-camp weather',
+    );
+    if (!baseCoords.ok) {
+      setError(baseCoords.error);
+      return;
+    }
+    for (const pt of tripDraft.pickupPoints) {
+      if (!pt.name.trim() && !pt.time.trim()) continue;
+      if ((pt.latitude != null) !== (pt.longitude != null)) {
+        setError(`Pickup point "${pt.name || 'unnamed'}" must have both latitude and longitude, or neither.`);
+        return;
+      }
+    }
     if (Object.values(tripDraft.travelNotes).some((note) => note.trim().length > MAX_TRAVEL_NOTE_LENGTH)) {
       setError(`Each How to Reach note must be at most ${MAX_TRAVEL_NOTE_LENGTH} characters.`);
       return;
@@ -349,6 +401,8 @@ export function AdminCatalogSection({
           name: p.name.trim(),
           time: p.time.trim(),
           location: p.location?.trim() || null,
+          latitude: p.latitude ?? null,
+          longitude: p.longitude ?? null,
         }));
 
       if (tripDraft.editingTripId) {
@@ -358,6 +412,10 @@ export function AdminCatalogSection({
           durationLabel: tripDraft.durationLabel.trim(),
           difficulty: tripDraft.difficulty.trim(),
           maxAltitudeM: altitude.value,
+          latitude: baseCoords.latitude,
+          longitude: baseCoords.longitude,
+          trailCondition: tripDraft.trailCondition || null,
+          trailStatusNote: tripDraft.trailStatusNote.trim() || null,
           howToReach: toHowToReachPayload(tripDraft.travelNotes),
           cancellationPolicy: tripDraft.cancellationPolicy.trim() || null,
           basePriceInr: activePrice,
@@ -392,6 +450,10 @@ export function AdminCatalogSection({
           durationLabel: tripDraft.durationLabel.trim(),
           difficulty: tripDraft.difficulty.trim(),
           maxAltitudeM: altitude.value,
+          latitude: baseCoords.latitude,
+          longitude: baseCoords.longitude,
+          trailCondition: tripDraft.trailCondition || null,
+          trailStatusNote: tripDraft.trailStatusNote.trim() || null,
           howToReach: toHowToReachPayload(tripDraft.travelNotes),
           cancellationPolicy: tripDraft.cancellationPolicy.trim() || null,
           basePriceInr: activePrice,
@@ -798,6 +860,68 @@ export function AdminCatalogSection({
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-label-sm text-on-surface-variant">
+                    Trail Condition Badge
+                  </span>
+                  <select
+                    value={tripDraft.trailCondition}
+                    onChange={(e) =>
+                      setTripDraft((p) => ({
+                        ...p,
+                        trailCondition: e.target.value as TrailCondition | '',
+                      }))
+                    }
+                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
+                  >
+                    <option value="">None</option>
+                    <option value="CLEAR">CLEAR</option>
+                    <option value="SNOW_COVERED">SNOW_COVERED</option>
+                    <option value="MONSOON_LUSH">MONSOON_LUSH</option>
+                    <option value="PERMIT_LIMITED">PERMIT_LIMITED</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Trail Status Note
+                  </span>
+                  <input
+                    type="text"
+                    maxLength={200}
+                    value={tripDraft.trailStatusNote}
+                    onChange={(e) =>
+                      setTripDraft((p) => ({ ...p, trailStatusNote: e.target.value }))
+                    }
+                    placeholder="e.g. Microspikes recommended"
+                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Base-Camp Latitude
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={tripDraft.latitude}
+                    onChange={(e) => setTripDraft((p) => ({ ...p, latitude: e.target.value }))}
+                    placeholder="e.g. 31.0235"
+                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Base-Camp Longitude
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={tripDraft.longitude}
+                    onChange={(e) => setTripDraft((p) => ({ ...p, longitude: e.target.value }))}
+                    placeholder="e.g. 78.1731"
+                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">
                     Base Price
                   </span>
                   <input
@@ -1177,7 +1301,53 @@ export function AdminCatalogSection({
                         ),
                       }))
                     }
-                    className="md:col-span-4 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                    className="md:col-span-2 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                  />
+                  <input
+                    type="number"
+                    step="any"
+                    min={-90}
+                    max={90}
+                    placeholder="Lat"
+                    aria-label={`Pickup ${idx + 1} latitude`}
+                    value={pt.latitude ?? ''}
+                    onChange={(e) => {
+                      const val = e.target.value.trim();
+                      const nextLat = val ? Number(val) : null;
+                      setTripDraft((p) => ({
+                        ...p,
+                        structuredLoaded: true,
+                        pickupPoints: p.pickupPoints.map((item, i) =>
+                          i === idx
+                            ? { ...item, latitude: Number.isFinite(nextLat) ? nextLat : null }
+                            : item,
+                        ),
+                      }));
+                    }}
+                    className="md:col-span-1 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                  />
+                  <input
+                    type="number"
+                    step="any"
+                    min={-180}
+                    max={180}
+                    placeholder="Lng"
+                    aria-label={`Pickup ${idx + 1} longitude`}
+                    value={pt.longitude ?? ''}
+                    onChange={(e) => {
+                      const val = e.target.value.trim();
+                      const nextLng = val ? Number(val) : null;
+                      setTripDraft((p) => ({
+                        ...p,
+                        structuredLoaded: true,
+                        pickupPoints: p.pickupPoints.map((item, i) =>
+                          i === idx
+                            ? { ...item, longitude: Number.isFinite(nextLng) ? nextLng : null }
+                            : item,
+                        ),
+                      }));
+                    }}
+                    className="md:col-span-1 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
                   />
                   <button
                     type="button"
