@@ -19,6 +19,7 @@ import { TrustBadges } from '../components/common/TrustBadges';
 import { VibeBadges } from '../components/common/VibeBadges';
 import { FaqAccordion } from '../components/landing/FaqAccordion';
 import { BrochureDownload } from '../components/destinations/BrochureDownload';
+import { SeasonClosedNotice } from '../components/destinations/SeasonClosedNotice';
 import { WaitlistForm } from '../components/destinations/WaitlistForm';
 import { PackageSelector } from '../components/destinations/PackageSelector';
 import { GearRateCard } from '../components/destinations/GearRateCard';
@@ -229,6 +230,8 @@ export function TrekDetailPage() {
   }, [trip]);
 
   const travelNotes = travelNotesToShow(trip?.howToReach);
+  // Closed treks stay browsable for itinerary and SEO, but the API refuses new bookings.
+  const isSeasonClosed = trip?.availabilityStatus === 'SEASONALLY_CLOSED';
   const selectedBatch = useMemo<BatchAvailability | null>(() => {
     if (!trip || trip.batches.length === 0) {
       return null;
@@ -548,6 +551,14 @@ export function TrekDetailPage() {
                 </section>
               )}
 
+              {isSeasonClosed ? (
+                <SeasonClosedNotice
+                  tripSlug={trip.slug}
+                  tripTitle={trip.title}
+                  reopensLabel={trip.reopensLabel}
+                  seasonalNotice={trip.seasonalNotice}
+                />
+              ) : (
               <section aria-labelledby="batches-heading" className="flex flex-col gap-gutter-md">
                 <div className="flex items-baseline justify-between gap-gutter-sm">
                   <h2 id="batches-heading" className="font-headline text-headline-md text-on-surface">
@@ -698,6 +709,7 @@ export function TrekDetailPage() {
                   </div>
                 )}
               </section>
+              )}
 
               <TrailWeatherCard
                 key={`weather-${trip.slug}`}
@@ -961,7 +973,10 @@ export function TrekDetailPage() {
             )}
 
             <TrekActionBar
-              contextLabel={[
+              contextLabel={
+                isSeasonClosed
+                  ? (trip.reopensLabel ?? 'Seasonally closed')
+                  : [
                 selectedPackage?.name,
                 selectedBatch?.batchCode,
                 selectedBatch
@@ -971,11 +986,14 @@ export function TrekDetailPage() {
                   : 'No open dates',
               ]
                 .filter(Boolean)
-                .join(' · ')}
+                .join(' · ')
+              }
               price={activePrice?.price ?? trip.priceFormatted}
               originalPrice={activePrice?.originalPrice}
               action={
-                selectedBatch && selectedBatch.seatsLeft > 0
+                isSeasonClosed
+                  ? { kind: 'notify' }
+                  : selectedBatch && selectedBatch.seatsLeft > 0
                   ? {
                       kind: 'book',
                       href: checkoutPath(selectedBatch.id, selectedPackage?.id, travellers),

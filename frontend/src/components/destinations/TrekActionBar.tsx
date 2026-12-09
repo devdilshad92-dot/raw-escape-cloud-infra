@@ -9,7 +9,11 @@ interface TrekActionBarProps {
   price: string;
   originalPrice?: string | null;
   /** What the main action does for the selected departure. */
-  action: { kind: 'book'; href: string } | { kind: 'waitlist' } | { kind: 'browse' };
+  action:
+    | { kind: 'book'; href: string }
+    | { kind: 'waitlist' }
+    | { kind: 'notify' }
+    | { kind: 'browse' };
   /** WhatsApp link pre-filled with the current trip, batch, package and group size. */
   whatsappHref?: string | null;
 }
@@ -75,6 +79,10 @@ export function TrekActionBar({
           ) : action.kind === 'waitlist' ? (
             <a href="#batch-waitlist" className={`${PRIMARY} border border-primary bg-surface text-primary`}>
               Join Waitlist
+            </a>
+          ) : action.kind === 'notify' ? (
+            <a href="#season-notify" className={`${PRIMARY} border border-primary bg-surface text-primary`}>
+              Notify Me
             </a>
           ) : (
             <Link to="/destinations" className={`${PRIMARY} border border-outline bg-surface text-on-surface`}>

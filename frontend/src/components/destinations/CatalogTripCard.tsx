@@ -94,11 +94,20 @@ export function CatalogTripCard({ trip, compare }: CatalogTripCardProps) {
               priceClassName="font-mono text-title-md text-primary tabular-nums"
             />
           </div>
+          {trip.availabilityStatus === 'SEASONALLY_CLOSED' ? (
+            <span
+              data-testid="season-closed-badge"
+              className="absolute bottom-gutter-md left-gutter-md px-gutter-sm py-gutter-xs rounded-full bg-accent text-on-accent font-label text-label-sm shadow-glass"
+            >
+              {trip.reopensLabel || 'Seasonally closed'}
+            </span>
+          ) : (
           <span className="absolute bottom-gutter-md left-gutter-md px-gutter-sm py-gutter-xs rounded-full bg-scrim/60 backdrop-blur-md text-white font-mono text-mono-sm tabular-nums">
             {trip.upcomingBatchesCount > 0
               ? `${trip.upcomingBatchesCount} open ${trip.upcomingBatchesCount === 1 ? 'batch' : 'batches'}`
               : 'Batches opening soon'}
           </span>
+          )}
         </div>
 
         <div className="p-gutter-lg flex-1 flex flex-col justify-between gap-gutter-md">
