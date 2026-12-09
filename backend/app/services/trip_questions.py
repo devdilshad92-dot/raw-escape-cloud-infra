@@ -12,6 +12,7 @@ from app.core.config import get_settings
 from app.core.exceptions import ConflictError, NotFoundError
 from app.core.rate_limit import question_submit_rate_limiter
 from app.models import AdminUser, AuditLog, Trip, TripQuestion
+from app.models.trip import publicly_listed
 from app.schemas.trip_question import (
     AdminTripQuestionResponse,
     AdminTripQuestionUpdateRequest,
@@ -62,7 +63,7 @@ async def list_public_trip_questions(
     """Return answered, approved, published questions for a published trip."""
     trip = (
         await db.execute(
-            select(Trip).where(Trip.slug == trip_slug, Trip.is_published.is_(True))
+            select(Trip).where(Trip.slug == trip_slug, publicly_listed())
         )
     ).scalar_one_or_none()
     if trip is None:
@@ -104,7 +105,7 @@ async def submit_trip_question(
 
     trip = (
         await db.execute(
-            select(Trip).where(Trip.slug == trip_slug, Trip.is_published.is_(True))
+            select(Trip).where(Trip.slug == trip_slug, publicly_listed())
         )
     ).scalar_one_or_none()
     if trip is None:

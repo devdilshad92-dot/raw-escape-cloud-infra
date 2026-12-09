@@ -32,6 +32,7 @@ from app.schemas.waitlist import (
     WaitlistJoinRequest,
     WaitlistJoinResponse,
 )
+from app.services.trip_availability import ensure_trip_open_for_booking
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +60,7 @@ async def join_waitlist(
     ).scalar_one_or_none()
     if batch is None or not batch.is_published or not batch.trip.is_published:
         raise NotFoundError("Departure batch was not found.")
+    ensure_trip_open_for_booking(batch.trip)
     if batch.end_date < date.today() or batch.status not in {"OPEN", "FULL"}:
         raise ConflictError("This departure is no longer taking bookings or waitlist sign-ups.")
     if batch.seats_left >= payload.seats_requested:

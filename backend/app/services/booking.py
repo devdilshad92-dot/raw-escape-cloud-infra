@@ -48,6 +48,7 @@ from app.services.pricing import (
     resolve_seat_pricing,
 )
 from app.services.public_catalog import clean_packing_list, format_inr
+from app.services.trip_availability import ensure_trip_open_for_booking
 
 logger = logging.getLogger(__name__)
 
@@ -462,6 +463,7 @@ async def create_seat_reservation(
     batch = batch_res.scalar_one_or_none()
     if batch is None or not batch.is_published or not batch.trip.is_published:
         raise NotFoundError("Departure batch was not found.")
+    ensure_trip_open_for_booking(batch.trip)
 
     if batch.end_date < date.today():
         raise ConflictError("This departure batch has already ended.")
@@ -636,6 +638,7 @@ async def quote_booking_price(
     ).scalar_one_or_none()
     if batch is None or not batch.is_published or not batch.trip.is_published:
         raise NotFoundError("Departure batch was not found.")
+    ensure_trip_open_for_booking(batch.trip)
     seat_pricing = resolve_seat_pricing(batch, batch.trip, payload.package_id)
     gear = price_gear(batch.trip, payload.gear)
 

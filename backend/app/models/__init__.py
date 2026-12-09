@@ -20,7 +20,7 @@ from app.models.promo_code import PromoCode, PromoDiscountType, promo_code_trips
 from app.models.review import Review
 from app.models.settings import SiteSettings
 from app.models.social_gallery import SocialGalleryItem
-from app.models.trip import TrailCondition, Trip, trip_categories
+from app.models.trip import TrailCondition, Trip, TripAvailability, trip_categories
 from app.models.trip_question import TripQuestion
 from app.models.waitlist import BatchWaitlistEntry
 from app.models.weather import WeatherForecastCache
@@ -52,6 +52,7 @@ __all__ = [
     "Traveler",
     "TrekCertificate",
     "TrailCondition",
+    "TripAvailability",
     "Trip",
     "TripQuestion",
     "WeatherForecastCache",

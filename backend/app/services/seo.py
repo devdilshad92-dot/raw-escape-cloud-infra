@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Trip
+from app.models.trip import publicly_listed
 
 # Static customer routes worth indexing. Booking, confirmation, and admin pages are
 # deliberately excluded: they are user-specific or private.
@@ -26,7 +27,7 @@ async def build_sitemap_xml(db: AsyncSession, *, site_url: str) -> str:
     base = site_url.rstrip("/")
     result = await db.execute(
         select(Trip.slug, Trip.updated_at)
-        .where(Trip.is_published.is_(True))
+        .where(publicly_listed())
         .order_by(Trip.slug.asc())
     )
 

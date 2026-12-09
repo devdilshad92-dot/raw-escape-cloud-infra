@@ -12,6 +12,7 @@ from app.core.config import get_settings
 from app.core.exceptions import NotFoundError
 from app.integrations.weather import open_meteo
 from app.models import SiteSettings, Trip, WeatherForecastCache
+from app.models.trip import publicly_listed
 from app.schemas.public import TripWeatherSchema, resolve_live_weather
 
 logger = logging.getLogger(__name__)
@@ -85,7 +86,7 @@ async def _shared_forecast(
 
 
 async def get_trip_weather(db: AsyncSession, slug: str) -> TripWeatherSchema:
-    trip = await db.scalar(select(Trip).where(Trip.slug == slug, Trip.is_published.is_(True)))
+    trip = await db.scalar(select(Trip).where(Trip.slug == slug, publicly_listed()))
     if trip is None:
         raise NotFoundError(f"Trip '{slug}' was not found.")
     settings = await db.scalar(select(SiteSettings).limit(1))

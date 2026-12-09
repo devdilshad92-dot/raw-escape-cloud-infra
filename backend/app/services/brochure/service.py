@@ -14,6 +14,7 @@ from app.core.config import get_settings
 from app.core.exceptions import NotFoundError
 from app.core.rate_limit import brochure_rate_limiter
 from app.models import Review, SiteSettings, Trip
+from app.models.trip import publicly_listed
 from app.schemas.brochure import AdminBrochureRequest, BrochureTemplate
 from app.services.brochure.context import build_brochure_context
 from app.services.brochure.renderer import html_to_pdf, render_brochure_html
@@ -103,7 +104,7 @@ async def _published_trip(db: AsyncSession, slug: str) -> Trip:
         await db.execute(
             select(Trip)
             .options(selectinload(Trip.batches))
-            .where(Trip.slug == slug, Trip.is_published.is_(True))
+            .where(Trip.slug == slug, publicly_listed())
         )
     ).scalar_one_or_none()
     if trip is None:

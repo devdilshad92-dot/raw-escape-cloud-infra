@@ -182,6 +182,9 @@ def _to_trip_response(trip: Trip) -> AdminTripResponse:
         category_ids=[c.id for c in trip.categories],
         is_featured=trip.is_featured,
         is_published=trip.is_published,
+        availability_status=trip.availability_status,
+        reopens_label=trip.reopens_label,
+        seasonal_notice=trip.seasonal_notice,
         created_at=_as_utc(trip.created_at) or datetime.now(UTC),
         updated_at=_as_utc(trip.updated_at) or datetime.now(UTC),
     )
@@ -577,6 +580,8 @@ async def update_admin_trip(
         changes["how_to_reach"] = compact_how_to_reach(changes["how_to_reach"])
     if changes.get("show_elevation_profile", False) is None:
         changes.pop("show_elevation_profile")
+    if changes.get("availability_status", "") is None:
+        changes.pop("availability_status")
     for list_field in ("packages", "gear_items", "vibe_badges"):
         if list_field in changes and changes[list_field] is None:
             changes[list_field] = []

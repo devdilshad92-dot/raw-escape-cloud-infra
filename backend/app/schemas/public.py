@@ -748,6 +748,7 @@ def resolve_whatsapp_templates(raw: object) -> WhatsAppTemplatesSchema:
             pass
     return WhatsAppTemplatesSchema.model_validate(DEFAULT_WHATSAPP_TEMPLATES)
 
+TripAvailabilityStatus = Literal["ACTIVE", "SEASONALLY_CLOSED", "HIDDEN"]
 AnimationPreset = Literal["NONE", "SUBTLE", "CINEMATIC"]
 SectionLayout = Literal["CAROUSEL", "GRID"]
 
@@ -1099,6 +1100,10 @@ class TripSummarySchema(CamelModel):
     next_batch_date: date | None = None
     max_altitude_m: int | None = None
     vibe_badges: list[str] = []
+    # ACTIVE or SEASONALLY_CLOSED (HIDDEN trips are never public).
+    availability_status: TripAvailabilityStatus = "ACTIVE"
+    reopens_label: str | None = None
+    seasonal_notice: str | None = None
 
 
 class GalleryImageSchema(CamelModel):

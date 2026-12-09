@@ -39,6 +39,7 @@ from app.schemas.public import (
     SectionLayout,
     SocialLinkSchema,
     TrekComparisonSchema,
+    TripAvailabilityStatus,
     TripPackageInputSchema,
     TripPackageSchema,
     VibeBadge,
@@ -403,6 +404,14 @@ def blank_to_none(value: object) -> object:
     return value
 
 
+def clean_optional_line(value: object) -> object:
+    """Collapse whitespace in optional one-line copy; blank becomes null."""
+    if isinstance(value, str):
+        cleaned = " ".join(value.split())
+        return cleaned or None
+    return value
+
+
 class AdminTripCreateRequest(CamelModel):
     slug: str = Field(min_length=2, max_length=120, pattern=r"^[a-z0-9-]+$")
     title: str = Field(min_length=2, max_length=200)
@@ -449,6 +458,12 @@ class AdminTripCreateRequest(CamelModel):
     category_ids: list[uuid.UUID] = Field(default_factory=list)
     is_featured: bool = False
     is_published: bool = True
+    availability_status: TripAvailabilityStatus = "ACTIVE"
+    reopens_label: str | None = Field(default=None, max_length=80)
+    seasonal_notice: str | None = Field(default=None, max_length=500)
+    _clean_season = field_validator("reopens_label", "seasonal_notice", mode="before")(
+        clean_optional_line
+    )
 
     _clean_policy = field_validator("cancellation_policy", mode="before")(
         clean_cancellation_policy
@@ -513,6 +528,13 @@ class AdminTripUpdateRequest(CamelModel):
     category_ids: list[uuid.UUID] | None = None
     is_featured: bool | None = None
     is_published: bool | None = None
+    availability_status: TripAvailabilityStatus | None = None
+    # Send null (or blank) to clear.
+    reopens_label: str | None = Field(default=None, max_length=80)
+    seasonal_notice: str | None = Field(default=None, max_length=500)
+    _clean_season = field_validator("reopens_label", "seasonal_notice", mode="before")(
+        clean_optional_line
+    )
 
     _clean_policy = field_validator("cancellation_policy", mode="before")(
         clean_cancellation_policy
@@ -553,6 +575,9 @@ class AdminTripResponse(CamelModel):
     category_ids: list[uuid.UUID]
     is_featured: bool
     is_published: bool
+    availability_status: TripAvailabilityStatus = "ACTIVE"
+    reopens_label: str | None = None
+    seasonal_notice: str | None = None
     created_at: datetime
     updated_at: datetime
 
