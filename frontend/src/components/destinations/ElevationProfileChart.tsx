@@ -122,7 +122,7 @@ export function ElevationProfileChart({ itinerary }: ElevationProfileChartProps)
                   }
                   className={`pointer-events-none absolute z-10 w-max max-w-[14rem] rounded-md ${
                     active.x < 50 ? '-translate-x-4' : 'translate-x-4'
-                  } ${active.y < 50 ? 'translate-y-4' : '-translate-y-[calc(100%+14px)]'} bg-on-surface px-2.5 py-1.5 font-body text-body-sm text-surface shadow-lg`}
+                  } ${active.y < 50 ? 'translate-y-4' : '-translate-y-[calc(100%+14px)]'} bg-on-surface px-2.5 py-1.5 font-body text-body-md text-surface shadow-lg`}
                 >
                   <span className="block font-label text-label-md">
                     Day {active.day} · {active.title}
@@ -156,7 +156,7 @@ export function ElevationProfileChart({ itinerary }: ElevationProfileChartProps)
             View as table
           </summary>
           <div className="mt-gutter-sm overflow-x-auto">
-            <table className="w-full text-left font-body text-body-sm">
+            <table className="w-full text-left font-body text-body-md">
               <thead className="font-label text-label-md text-on-surface-variant">
                 <tr>
                   <th scope="col" className="py-1 pr-gutter-md">
