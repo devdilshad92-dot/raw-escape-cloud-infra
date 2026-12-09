@@ -40,6 +40,7 @@ import {
   requestedSeats,
 } from '../utils/tripPackages';
 import { GearAddonSelector } from '../components/checkout/GearAddonSelector';
+import { parseGearParam } from '../utils/costSplit';
 import {
   addonsTotal,
   estimateGearAddons,
@@ -88,6 +89,8 @@ export function CheckoutPage() {
   const [searchParams] = useSearchParams();
   const requestedPackageId = searchParams.get('package');
   const requestedSeatsParam = searchParams.get('seats');
+  // Gear chosen in the trek-page cost splitter, as `itemId:MODE:qty,...`.
+  const requestedGearParam = searchParams.get('gear');
   const navigate = useNavigate();
 
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
@@ -176,6 +179,7 @@ export function CheckoutPage() {
           const seats = requestedSeats(requestedSeatsParam, Math.min(matchedBatch.seatsLeft, 20));
           setSeatCount(seats);
           setCoTravelers(Array.from({ length: seats - 1 }, () => ({ fullName: '', age: '' })));
+          setGearQuantities(parseGearParam(requestedGearParam, tripDetail.gearItems));
         }
         // Keep the package chosen on the trek page when it still exists, else the cheapest.
         setPackageId(
@@ -198,7 +202,7 @@ export function CheckoutPage() {
 
     void loadBatchContext();
     return () => controller.abort();
-  }, [batchId, reloadNonce, requestedPackageId, requestedSeatsParam]);
+  }, [batchId, reloadNonce, requestedPackageId, requestedSeatsParam, requestedGearParam]);
 
   const selectedPackage = findPackage(trip?.packages, packageId);
   const packagePickup = selectedPackage?.pickupLocation?.trim() || null;

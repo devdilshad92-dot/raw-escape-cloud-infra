@@ -26,6 +26,9 @@ import { TrekActionBar } from '../components/destinations/TrekActionBar';
 import { ElevationProfileChart } from '../components/destinations/ElevationProfileChart';
 import { ReadinessCheckWidget } from '../components/destinations/ReadinessCheckWidget';
 import { TrailWeatherCard } from '../components/destinations/TrailWeatherCard';
+import { CostSplitterDrawer } from '../components/destinations/CostSplitterDrawer';
+import { parseGearParam, parseTravellersParam } from '../utils/costSplit';
+import type { GearQuantities } from '../utils/gear';
 import {
   cheapestPackage,
   checkoutPath,
@@ -83,6 +86,11 @@ export function TrekDetailPage() {
   const [searchParams] = useSearchParams();
   // Date pills on the homepage link here with ?batch=<id> to open that departure.
   const requestedBatchId = searchParams.get('batch');
+  // A shared group quote also carries package, travellers, gear and split=1.
+  const requestedPackageId = searchParams.get('package');
+  const requestedTravellers = searchParams.get('travellers');
+  const requestedGear = searchParams.get('gear');
+  const openSplitter = searchParams.get('split') === '1';
 
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
   const [faqs, setFaqs] = useState<Faq[]>([]);
@@ -93,6 +101,8 @@ export function TrekDetailPage() {
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
   const [selectedPackageId, setSelectedPackageId] = useState<string | null>(null);
   const [travellers, setTravellers] = useState<number>(1);
+  const [gearQuantities, setGearQuantities] = useState<GearQuantities>({});
+  const [isSplitterOpen, setIsSplitterOpen] = useState<boolean>(false);
   const [expandedDays, setExpandedDays] = useState<number[]>([1]);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
 
@@ -142,6 +152,13 @@ export function TrekDetailPage() {
           tripData.batches[0] ??
           null;
         setSelectedBatchId(firstAvailable ? firstAvailable.id : null);
+        if (findPackage(tripData.packages, requestedPackageId)) {
+          setSelectedPackageId(requestedPackageId);
+        }
+        const sharedTravellers = parseTravellersParam(requestedTravellers);
+        if (sharedTravellers) setTravellers(sharedTravellers);
+        setGearQuantities(parseGearParam(requestedGear, tripData.gearItems));
+        if (openSplitter && settingsData.costSplitter?.enabled) setIsSplitterOpen(true);
         setExpandedDays(tripData.itinerary.length > 0 ? [tripData.itinerary[0].day] : []);
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') {
@@ -156,7 +173,15 @@ export function TrekDetailPage() {
 
     void loadTrek();
     return () => controller.abort();
-  }, [slug, reloadNonce, requestedBatchId]);
+  }, [
+    slug,
+    reloadNonce,
+    requestedBatchId,
+    requestedPackageId,
+    requestedTravellers,
+    requestedGear,
+    openSplitter,
+  ]);
 
   // FAQs are supplementary: load them separately so a failure never blocks the trek page.
   useEffect(() => {
@@ -663,6 +688,17 @@ export function TrekDetailPage() {
                   </div>
                 )}
 
+                {siteSettings?.costSplitter?.enabled && trip.batches.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setIsSplitterOpen(true)}
+                    aria-haspopup="dialog"
+                    className="self-start min-h-[44px] px-gutter-lg rounded-md border border-primary text-primary font-label text-label-lg hover:bg-primary-container transition-colors"
+                  >
+                    {siteSettings.costSplitter.openLabel}
+                  </button>
+                )}
+
                 {selectedBatch && selectedBatch.seatsLeft <= 0 && (
                   <div id="batch-waitlist" className="scroll-mt-24">
                     <WaitlistForm
@@ -885,6 +921,24 @@ export function TrekDetailPage() {
 
               <FaqAccordion faqs={faqs} idPrefix="trek-faq" />
             </div>
+
+            {siteSettings?.costSplitter?.enabled && (
+              <CostSplitterDrawer
+                isOpen={isSplitterOpen}
+                onClose={() => setIsSplitterOpen(false)}
+                config={siteSettings.costSplitter}
+                trip={trip}
+                batch={selectedBatch}
+                onBatchChange={setSelectedBatchId}
+                packageId={selectedPackage?.id ?? null}
+                onPackageChange={setSelectedPackageId}
+                travellers={travellers}
+                onTravellersChange={setTravellers}
+                gear={gearQuantities}
+                onGearChange={setGearQuantities}
+                origin={getPublicSiteUrl() ?? window.location.origin}
+              />
+            )}
 
             <TrekActionBar
               contextLabel={[

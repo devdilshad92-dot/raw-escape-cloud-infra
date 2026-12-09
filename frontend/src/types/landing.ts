@@ -31,6 +31,23 @@ export interface SiteSettings {
   readinessCheck?: ReadinessCheck | null;
   /** Trek-page "Trail Conditions & Mountain Weather" card. */
   liveWeather?: LiveWeather | null;
+  /** Trek-page "Split Cost with Friends" drawer. */
+  costSplitter?: CostSplitter | null;
+}
+
+export interface CostSplitter {
+  enabled: boolean;
+  openLabel: string;
+  heading: string;
+  intro: string;
+  perPersonLabel: string;
+  copyLabel: string;
+  copiedMessage: string;
+  whatsappLabel: string;
+  /** Opens the WhatsApp message; the trip, split and link follow it. */
+  shareIntro: string;
+  bookLabel: string;
+  note: string;
 }
 
 export type TrailCondition = 'CLEAR' | 'SNOW_COVERED' | 'MONSOON_LUSH' | 'PERMIT_LIMITED';
