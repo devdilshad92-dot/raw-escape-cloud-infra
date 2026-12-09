@@ -29,6 +29,8 @@ import { parseMaxAltitude } from '../../utils/altitude';
 import { parseReferencePrice } from '../../utils/referencePrice';
 import { BrochureStudioModal } from './BrochureStudioModal';
 import { S3UploadField } from './S3UploadField';
+import { TripPackagesEditor } from './TripPackagesEditor';
+import { parsePackageDrafts, toPackageDrafts, type PackageDraft } from '../../utils/packageDraft';
 
 interface AdminCatalogSectionProps {
   categories: AdminCategory[];
@@ -65,6 +67,7 @@ interface TripDraftState {
   categoryIds: string[];
   itinerary: ItineraryDay[];
   pickupPoints: PickupPoint[];
+  packages: PackageDraft[];
   isFeatured: boolean;
   isPublished: boolean;
   structuredLoaded: boolean;
@@ -94,6 +97,7 @@ const EMPTY_TRIP_DRAFT: TripDraftState = {
   categoryIds: [],
   itinerary: [{ day: 1, title: '', description: '' }],
   pickupPoints: [{ name: '', time: '', location: '' }],
+  packages: [],
   isFeatured: false,
   isPublished: true,
   structuredLoaded: true,
@@ -235,6 +239,7 @@ export function AdminCatalogSection({
       categoryIds: trip.categoryIds,
       itinerary: [],
       pickupPoints: [],
+      packages: toPackageDrafts(trip.packages),
       isFeatured: trip.isFeatured,
       isPublished: trip.isPublished,
       structuredLoaded: false,
@@ -294,6 +299,11 @@ export function AdminCatalogSection({
       setError(packing.error);
       return;
     }
+    const packages = parsePackageDrafts(tripDraft.packages);
+    if (!packages.ok) {
+      setError(packages.error);
+      return;
+    }
     const altitude = parseMaxAltitude(tripDraft.maxAltitudeM);
     if (!altitude.ok) {
       setError(altitude.error);
@@ -348,6 +358,7 @@ export function AdminCatalogSection({
           coverImageAlt: tripDraft.coverImageAlt.trim() || tripDraft.title.trim(),
           shortDescription: tripDraft.shortDescription.trim() || null,
           description: tripDraft.description.trim() || null,
+          packages: packages.value,
           categoryIds: tripDraft.categoryIds,
           isFeatured: tripDraft.isFeatured,
           isPublished: tripDraft.isPublished,
@@ -385,6 +396,7 @@ export function AdminCatalogSection({
           packingList: packing.value,
           itinerary: validItinerary,
           pickupPoints: validPickups,
+          packages: packages.value,
           categoryIds: tripDraft.categoryIds,
           isFeatured: tripDraft.isFeatured,
           isPublished: tripDraft.isPublished,
@@ -1075,6 +1087,11 @@ export function AdminCatalogSection({
                 </div>
               ))}
             </div>
+
+            <TripPackagesEditor
+              packages={tripDraft.packages}
+              onChange={(packages) => setTripDraft((p) => ({ ...p, packages }))}
+            />
 
             <div className="flex flex-col gap-gutter-sm pt-2 border-t border-outline-variant">
               <div className="flex items-center justify-between">
