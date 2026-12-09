@@ -29,6 +29,8 @@ import type {
   AdminTelemetry,
   AdminTrip,
   AdminTripCreateInput,
+  AdminTripQuestion,
+  AdminTripQuestionUpdateInput,
   AdminTripUpdateInput,
   AuditLogEntry,
   PresignedUploadInput,
@@ -522,5 +524,45 @@ export function deleteAdminWaitlistEntry(token: string, entryId: string): Promis
     token,
     { method: 'DELETE' },
     'Unable to remove the waitlist entry',
+  );
+}
+
+/** Trek Community Q&A moderation (Content / Operations / Super Admin). */
+export function fetchAdminQuestions(
+  token: string,
+  filters: { status?: string; tripId?: string } = {},
+  signal?: AbortSignal,
+): Promise<AdminTripQuestion[]> {
+  const qs = new URLSearchParams();
+  if (filters.status) qs.set('status', filters.status);
+  if (filters.tripId) qs.set('tripId', filters.tripId);
+  const query = qs.toString();
+  return adminFetch<AdminTripQuestion[]>(
+    `/api/admin/questions${query ? `?${query}` : ''}`,
+    token,
+    { method: 'GET', signal },
+    'Unable to load community questions',
+  );
+}
+
+export function updateAdminQuestion(
+  token: string,
+  questionId: string,
+  payload: AdminTripQuestionUpdateInput,
+): Promise<AdminTripQuestion> {
+  return adminFetch<AdminTripQuestion>(
+    `/api/admin/questions/${encodeURIComponent(questionId)}`,
+    token,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    'Unable to update community question',
+  );
+}
+
+export function deleteAdminQuestion(token: string, questionId: string): Promise<void> {
+  return adminFetch<void>(
+    `/api/admin/questions/${encodeURIComponent(questionId)}`,
+    token,
+    { method: 'DELETE' },
+    'Unable to remove community question',
   );
 }

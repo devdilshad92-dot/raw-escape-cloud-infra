@@ -1,14 +1,19 @@
 import type {
+  AltitudeScaleConfig,
   BeginnerGuide,
+  CostSplitterConfig,
+  DepartureHubConfig,
   GalleryImage,
+  GearItem,
   HowToReach,
   ItineraryDay,
   LandingSectionConfig,
+  LiveWeatherConfig,
   PackingCategory,
   PickupPoint,
   SocialGalleryHeader,
   SocialLink,
-  GearItem,
+  TrailCondition,
   TripPackage,
 } from './landing';
 import type { GearAddon } from './booking';
@@ -72,6 +77,12 @@ export interface AdminSettingsPayload {
   trustBadges: string[];
   /** "New to trekking?" guide; `null` hides it. Omitting it from the PUT also clears it. */
   beginnerGuide?: BeginnerGuide | null;
+  liveWeather?: LiveWeatherConfig | null;
+  costSplitter?: CostSplitterConfig | null;
+  departureHub?: DepartureHubConfig | null;
+  altitudeScale?: AltitudeScaleConfig | null;
+  enableSquadReferrals?: boolean;
+  referralDiscountInr?: number;
 }
 
 export interface AdminSettingsRecord extends AdminSettingsPayload {
@@ -192,6 +203,11 @@ export interface AdminTrip {
   durationLabel: string;
   difficulty: string;
   maxAltitudeM?: number | null;
+  showElevationProfile?: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+  trailCondition?: TrailCondition | null;
+  trailStatusNote?: string | null;
   howToReach?: HowToReach | null;
   cancellationPolicy?: string | null;
   packages?: TripPackage[];
@@ -219,6 +235,11 @@ export interface AdminTripCreateInput {
   difficulty: string;
   /** Highest point in metres (1–9000), printed on completion certificates; null clears. */
   maxAltitudeM?: number | null;
+  showElevationProfile?: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+  trailCondition?: TrailCondition | null;
+  trailStatusNote?: string | null;
   /** Blank notes are dropped; all blank (or null) clears it. */
   howToReach?: HowToReach | null;
   /** Up to 4000 characters; blank or null clears it. */
@@ -467,4 +488,28 @@ export interface AdminWaitlistEntry {
   /** `pending`, `sent:<channel>`, `skipped:<reason>`, or `failed`. */
   notificationStatus: string | null;
   createdAt: string;
+}
+
+export type TripQuestionStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface AdminTripQuestion {
+  id: string;
+  tripId: string;
+  tripSlug: string;
+  tripTitle: string;
+  askerName: string;
+  askerEmail: string | null;
+  questionText: string;
+  answerText: string | null;
+  answeredAt: string | null;
+  status: TripQuestionStatus;
+  isPublished: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminTripQuestionUpdateInput {
+  answerText?: string | null;
+  status?: TripQuestionStatus;
+  isPublished?: boolean;
 }

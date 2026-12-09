@@ -8,7 +8,11 @@ import type {
   SiteSettings,
   TripBatchCardData,
   TripDetail,
+  TripQuestionPublic,
+  TripQuestionSubmitInput,
+  TripQuestionSubmitResult,
   TripSummary,
+  TripWeather,
 } from '../types/landing';
 import { ApiError, apiFetch, toApiError } from './apiError';
 
@@ -125,6 +129,59 @@ export function fetchPublicTripDetail(slug: string, signal?: AbortSignal): Promi
     'Unable to load trek details',
     signal,
   );
+}
+
+/**
+ * Fetch cached Open-Meteo base-camp forecast for a published trip.
+ */
+export function fetchPublicTripWeather(slug: string, signal?: AbortSignal): Promise<TripWeather> {
+  return fetchJson<TripWeather>(
+    `/api/public/trips/${encodeURIComponent(slug)}/weather`,
+    'Unable to load base-camp weather',
+    signal,
+  );
+}
+
+/**
+ * Fetch approved community Q&A entries for a published trip.
+ */
+export function fetchPublicTripQuestions(
+  slug: string,
+  signal?: AbortSignal,
+): Promise<TripQuestionPublic[]> {
+  return fetchJson<TripQuestionPublic[]>(
+    `/api/public/trips/${encodeURIComponent(slug)}/questions`,
+    'Unable to load trip questions',
+    signal,
+  );
+}
+
+/**
+ * Submit a question to the expedition team. Stay hidden until reviewed and answered.
+ */
+export async function submitTripQuestion(
+  slug: string,
+  input: TripQuestionSubmitInput,
+): Promise<TripQuestionSubmitResult> {
+  const response = await apiFetch(
+    `${API_BASE_URL}/api/public/trips/${encodeURIComponent(slug)}/questions`,
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    },
+  );
+  if (response.status === 429) {
+    throw new ApiError(
+      'You have asked several questions recently. Please try again a little later.',
+      429,
+      'rate_limited',
+    );
+  }
+  if (!response.ok) {
+    throw await toApiError(response, 'We could not send your question. Please try again');
+  }
+  return (await response.json()) as TripQuestionSubmitResult;
 }
 
 /**

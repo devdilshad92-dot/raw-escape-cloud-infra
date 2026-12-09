@@ -1,4 +1,4 @@
-import type { GearMode, PackingCategory } from './landing';
+import type { GearMode, PackingCategory, PickupPoint } from './landing';
 
 /** A gear add-on request; the server prices it from the trip's rate card. */
 export interface GearSelection {
@@ -41,6 +41,8 @@ export interface BookingCreateInput {
   idempotencyKey?: string | null;
   /** Re-validated on the server; an inapplicable code fails with `invalid_promo_code`. */
   promoCode?: string | null;
+  /** Personal squad referral code from a confirmed booking. */
+  referralCode?: string | null;
   /** Required when the trip has packages; the package sets the per-seat price. */
   packageId?: string | null;
   /** Optional gear add-ons; always charged with the first online payment. */
@@ -93,6 +95,9 @@ export interface BookingReservation {
   groupDiscountInr?: number;
   promoCode?: string | null;
   promoDiscountInr?: number;
+  squadReferralCode?: string | null;
+  referralCodeUsed?: string | null;
+  referralDiscountInr?: number;
   totalAmountInr: number;
   totalFormatted: string;
   /** Payment split: the upfront amount is charged online; the balance is collected later. */
@@ -120,6 +125,8 @@ export interface BookingReservation {
   batch: BookingBatchSummary;
   /** The trip's packing checklist for the traveller's readiness list. */
   packingList?: PackingCategory[];
+  /** Matched pickup point coordinates when configured for this boarding spot. */
+  meetingPoint?: PickupPoint | null;
   travelers: TravelerRecord[];
   statusHistory: BookingStatusHistoryEntry[];
 }
@@ -152,6 +159,7 @@ export interface PriceQuoteInput {
   batchId: string;
   seatCount: number;
   promoCode?: string | null;
+  referralCode?: string | null;
   /** Required when the trip has packages. */
   packageId?: string | null;
   gear?: GearSelection[];
@@ -172,6 +180,9 @@ export interface PriceQuote {
   promoDiscountInr: number;
   /** Why the requested promo code was not applied, when it was not. */
   promoError: string | null;
+  referralCode?: string | null;
+  referralDiscountInr?: number;
+  referralError?: string | null;
   gearAddons?: GearAddon[];
   addonsTotalInr?: number;
   /** Discounted trip fare without add-ons. */
@@ -199,4 +210,14 @@ export interface WaitlistJoinResult {
   batchId: string;
   seatsRequested: number;
   joined: boolean;
+}
+
+export interface EmergencyContactInput {
+  travelerId: string;
+  name: string;
+  phone: string;
+}
+
+export interface EmergencyContactsUpdateInput {
+  contacts: EmergencyContactInput[];
 }

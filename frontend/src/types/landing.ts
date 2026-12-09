@@ -10,6 +10,103 @@ export interface SocialLink {
   url: string;
 }
 
+export type TrailCondition = 'CLEAR' | 'SNOW_COVERED' | 'MONSOON_LUSH' | 'PERMIT_LIMITED';
+
+export interface LiveWeatherConfig {
+  enabled: boolean;
+  heading: string;
+  currentLabel: string;
+  forecastLabel: string;
+  trailLabel: string;
+  unavailableMessage: string;
+  conditionLabels: Record<TrailCondition, string>;
+}
+
+export interface CostSplitterConfig {
+  enabled: boolean;
+  openLabel: string;
+  heading: string;
+  intro: string;
+  perPersonLabel: string;
+  copyLabel: string;
+  copiedMessage: string;
+  whatsappLabel: string;
+  shareIntro: string;
+  bookLabel: string;
+  note: string;
+}
+
+export interface DepartureHubConfig {
+  enabled: boolean;
+  countdownHeading: string;
+  departedMessage: string;
+  readinessHeading: string;
+  paymentStepLabel: string;
+  contactsStepLabel: string;
+  packingStepLabel: string;
+  calendarHeading: string;
+  googleCalendarLabel: string;
+  icsLabel: string;
+  contactsHeading: string;
+  contactsIntro: string;
+  contactsSaveLabel: string;
+  contactsSavedMessage: string;
+}
+
+export interface AltitudeLandmark {
+  name: string;
+  altitudeM: number;
+}
+
+export interface AltitudeScaleConfig {
+  enabled: boolean;
+  heading: string;
+  subtitle: string;
+  landmarks: AltitudeLandmark[];
+}
+
+export interface TripWeatherNow {
+  temperatureC: number;
+  weatherCode: number;
+  windKph: number | null;
+}
+
+export interface TripWeatherDay {
+  date: string;
+  weatherCode: number;
+  maxC: number;
+  minC: number;
+  precipitationChance: number | null;
+}
+
+export interface TripWeather {
+  available: boolean;
+  current: TripWeatherNow | null;
+  daily: TripWeatherDay[];
+  fetchedAt: string | null;
+}
+
+export interface TripQuestionPublic {
+  id: string;
+  askerName: string;
+  questionText: string;
+  answerText: string;
+  answeredAt: string | null;
+  createdAt: string;
+}
+
+export interface TripQuestionSubmitInput {
+  askerName: string;
+  askerEmail?: string;
+  questionText: string;
+  /** Honeypot: always sent empty by the real form. */
+  website?: string;
+}
+
+export interface TripQuestionSubmitResult {
+  message: string;
+}
+
 export interface SiteSettings {
   siteTitle: string;
   tagline: string;
@@ -19,6 +116,12 @@ export interface SiteSettings {
   socialLinks: SocialLink[];
   /** CMS-managed trust labels; older API responses may omit it. */
   trustBadges?: string[];
+  liveWeather?: LiveWeatherConfig | null;
+  costSplitter?: CostSplitterConfig | null;
+  departureHub?: DepartureHubConfig | null;
+  altitudeScale?: AltitudeScaleConfig | null;
+  enableSquadReferrals?: boolean;
+  referralDiscountInr?: number;
 }
 
 export interface AnnouncementBanner {
@@ -240,6 +343,8 @@ export interface PickupPoint {
   name: string;
   time: string;
   location?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 /** One price tier of a trip (e.g. a pickup city); when a trip has any, bookings pick one. */
@@ -269,6 +374,10 @@ export type GearMode = 'RENT' | 'BUY';
 export interface TripDetail extends TripSummary {
   description: string | null;
   maxAltitudeM?: number | null;
+  showElevationProfile?: boolean;
+  trailCondition?: TrailCondition | null;
+  trailStatusNote?: string | null;
+  hasWeatherLocation?: boolean;
   /** Travel notes per mode; modes without a note are null. */
   howToReach?: HowToReach | null;
   cancellationPolicy?: string | null;

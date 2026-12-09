@@ -1,6 +1,7 @@
 import type {
   BookingCreateInput,
   BookingReservation,
+  EmergencyContactsUpdateInput,
   PaymentOrder,
   PaymentVerifyInput,
   PaymentVerifyResult,
@@ -172,5 +173,25 @@ export function joinBatchWaitlist(
       signal,
     },
     'Unable to join the waitlist',
+  );
+}
+
+/**
+ * Save emergency contact names and phone numbers for a confirmed upcoming booking.
+ */
+export function updateBookingEmergencyContacts(
+  publicReference: string,
+  auth: { email?: string; token?: string | null },
+  payload: EmergencyContactsUpdateInput,
+): Promise<BookingReservation> {
+  const qs = authQuery(auth);
+  return requestJson<BookingReservation>(
+    `/api/public/bookings/${encodeURIComponent(publicReference)}/emergency-contacts${qs}`,
+    {
+      method: 'PUT',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    'Unable to save emergency contacts',
   );
 }
