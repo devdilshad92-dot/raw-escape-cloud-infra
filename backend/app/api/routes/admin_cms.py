@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps.auth import require_roles
@@ -63,6 +63,11 @@ from app.services.admin_cms import (
     update_admin_social_gallery_item,
     update_admin_trip,
     upsert_admin_settings,
+)
+from app.services.booking_exports import (
+    build_bookings_xlsx,
+    build_manifest_pdf,
+    load_export_bookings,
 )
 from app.services.waitlist import trigger_waitlist_notifications
 
@@ -302,6 +307,54 @@ async def admin_patch_batch(
     # Added capacity or a reopened batch may let waitlisted travellers book.
     await trigger_waitlist_notifications(db, batch_id, notifier=notifier)
     return updated
+
+
+@admin_cms_router.get("/bookings/export.xlsx")
+async def admin_export_bookings_xlsx(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+    batch_id: Annotated[uuid.UUID | None, Query(alias="batchId")] = None,
+    status_filter: Annotated[str | None, Query(alias="status", max_length=30)] = None,
+    source: Annotated[str | None, Query(max_length=20)] = None,
+    search: Annotated[str | None, Query(max_length=120)] = None,
+) -> Response:
+    bookings = await load_export_bookings(
+        db,
+        batch_id=batch_id,
+        status_filter=status_filter,
+        source=source,
+        search=search,
+    )
+    data = build_bookings_xlsx(bookings)
+    return Response(
+        content=data,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="raw-escape-bookings.xlsx"'},
+    )
+
+
+@admin_cms_router.get("/bookings/export.pdf")
+async def admin_export_bookings_pdf(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+    batch_id: Annotated[uuid.UUID | None, Query(alias="batchId")] = None,
+    status_filter: Annotated[str | None, Query(alias="status", max_length=30)] = None,
+    source: Annotated[str | None, Query(max_length=20)] = None,
+    search: Annotated[str | None, Query(max_length=120)] = None,
+) -> Response:
+    bookings = await load_export_bookings(
+        db,
+        batch_id=batch_id,
+        status_filter=status_filter,
+        source=source,
+        search=search,
+    )
+    data = build_manifest_pdf(bookings)
+    return Response(
+        content=data,
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'attachment; filename="raw-escape-manifest.pdf"'},
+    )
 
 
 @admin_cms_router.get("/bookings", response_model=list[AdminBookingSummaryResponse])

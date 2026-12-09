@@ -1,0 +1,431 @@
+"""Secure filtered Excel (.xlsx) and print-ready PDF Field Manifest exports for Admin Bookings."""
+
+import html
+import io
+import uuid
+from datetime import datetime
+
+import openpyxl
+from openpyxl.styles import Alignment, Font, PatternFill
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.models import Batch, Booking, BookingSource, BookingStatus
+
+MAX_EXPORT_ROWS = 1000
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def sanitize_excel_cell(value: object) -> str | int:
+    """Neutralize spreadsheet formula injection on user-supplied text cells."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "Yes" if value else "No"
+    if isinstance(value, int):
+        return value
+    text = str(value)
+    if text.startswith(_FORMULA_PREFIXES):
+        return f"'{text}"
+    return text
+
+
+def _gear_summary(booking: Booking) -> str:
+    if not booking.gear_addons:
+        return ""
+    parts = [
+        f"{line.get('mode', 'RENT')} {line.get('quantity', 1)}x {line.get('name', '')}".strip()
+        for line in booking.gear_addons
+    ]
+    return ", ".join(parts)
+
+
+def _amount_paid(booking: Booking) -> int:
+    if booking.status in {
+        BookingStatus.CONFIRMED.value,
+        BookingStatus.COMPLETED.value,
+        BookingStatus.PARTIALLY_REFUNDED.value,
+        BookingStatus.REFUND_PENDING.value,
+        BookingStatus.REFUNDED.value,
+    } or booking.booking_source != BookingSource.WEBSITE.value:
+        return max(0, booking.total_amount_inr - booking.balance_due_inr)
+    return 0
+
+
+async def load_export_bookings(
+    db: AsyncSession,
+    *,
+    batch_id: uuid.UUID | None = None,
+    status_filter: str | None = None,
+    source: str | None = None,
+    search: str | None = None,
+) -> list[Booking]:
+    """Load filtered bookings (capped at 1,000 rows) with batch, trip, and travelers."""
+    stmt = (
+        select(Booking)
+        .options(
+            selectinload(Booking.batch).selectinload(Batch.trip),
+            selectinload(Booking.travelers),
+        )
+        .order_by(Booking.created_at.desc())
+        .limit(MAX_EXPORT_ROWS)
+    )
+    if batch_id is not None:
+        stmt = stmt.where(Booking.batch_id == batch_id)
+    if status_filter:
+        normalized_status = status_filter.strip().upper()
+        if normalized_status == "DROPPED":
+            stmt = stmt.where(
+                Booking.status.in_(
+                    [BookingStatus.EXPIRED.value, BookingStatus.PAYMENT_FAILED.value]
+                )
+            )
+        else:
+            stmt = stmt.where(Booking.status == normalized_status)
+    if source:
+        normalized_source = source.strip().upper()
+        if normalized_source == "WEBSITE":
+            stmt = stmt.where(Booking.booking_source == BookingSource.WEBSITE.value)
+        elif normalized_source == "OFFLINE":
+            stmt = stmt.where(Booking.booking_source != BookingSource.WEBSITE.value)
+    if search:
+        pattern = f"%{search.strip()}%"
+        stmt = stmt.where(
+            or_(
+                Booking.public_reference.ilike(pattern),
+                Booking.lead_name.ilike(pattern),
+                Booking.lead_email.ilike(pattern),
+                Booking.lead_phone.ilike(pattern),
+            )
+        )
+    result = await db.execute(stmt)
+    return list(result.scalars().all())
+
+
+def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
+    """Build a 2-sheet Excel workbook (`Bookings & Revenue` + `Traveller Manifest`)."""
+    wb = openpyxl.Workbook()
+    header_fill = PatternFill(start_color="1B3B2B", end_color="1B3B2B", fill_type="solid")
+    header_font = Font(color="FFFFFF", bold=True)
+
+    ws1 = wb.active
+    assert ws1 is not None
+    ws1.title = "Bookings & Revenue"
+
+    headers1 = [
+        "Reference",
+        "Source",
+        "Status",
+        "Trip",
+        "Batch",
+        "Dates",
+        "Lead Name",
+        "Lead Phone",
+        "Lead Email",
+        "Seats",
+        "Package",
+        "Gear Add-ons",
+        "Manual Discount (INR)",
+        "Total (INR)",
+        "Collected (INR)",
+        "Balance Due (INR)",
+        "Checked In",
+        "Notes",
+    ]
+    ws1.append(headers1)
+    for cell in ws1[1]:
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="left", vertical="center")
+
+    total_collected = 0
+    total_pending_balance = 0
+
+    for b in bookings:
+        trip_title = b.batch.trip.title if b.batch and b.batch.trip else ""
+        batch_code = b.batch.batch_code if b.batch else ""
+        dates = f"{b.batch.start_date} to {b.batch.end_date}" if b.batch else ""
+        paid = _amount_paid(b)
+        if b.status in {BookingStatus.CONFIRMED.value, BookingStatus.COMPLETED.value}:
+            total_collected += paid
+            total_pending_balance += b.balance_due_inr
+
+        ws1.append(
+            [
+                sanitize_excel_cell(b.public_reference),
+                sanitize_excel_cell(b.booking_source),
+                sanitize_excel_cell(b.status),
+                sanitize_excel_cell(trip_title),
+                sanitize_excel_cell(batch_code),
+                sanitize_excel_cell(dates),
+                sanitize_excel_cell(b.lead_name),
+                sanitize_excel_cell(b.lead_phone),
+                sanitize_excel_cell(b.lead_email),
+                b.seat_count,
+                sanitize_excel_cell(b.package_name or ""),
+                sanitize_excel_cell(_gear_summary(b)),
+                b.manual_discount_inr,
+                b.total_amount_inr,
+                paid,
+                b.balance_due_inr,
+                "Yes" if b.checked_in_at else "No",
+                sanitize_excel_cell(b.offline_payment_note or b.notes or ""),
+            ]
+        )
+
+    for row in ws1.iter_rows(min_row=2, max_row=ws1.max_row):
+        for col_idx in (13, 14, 15, 16):
+            row[col_idx - 1].number_format = "#,##0"
+
+    ws1.append([])
+    summary_start = ws1.max_row + 1
+    ws1.append(
+        [
+            "Summary",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "Collected Revenue",
+            total_collected,
+        ]
+    )
+    ws1.append(
+        [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "Pending Balance",
+            total_pending_balance,
+        ]
+    )
+    for r in range(summary_start, ws1.max_row + 1):
+        ws1.cell(row=r, column=14).font = Font(bold=True)
+        c = ws1.cell(row=r, column=15)
+        c.font = Font(bold=True)
+        c.number_format = "#,##0"
+
+    for col in ws1.columns:
+        col_letter = col[0].column_letter
+        max_len = max((len(str(cell.value or "")) for cell in col), default=10)
+        ws1.column_dimensions[col_letter].width = min(max(max_len + 3, 12), 40)
+
+    ws2 = wb.create_sheet(title="Traveller Manifest")
+    headers2 = [
+        "Reference",
+        "Trip",
+        "Batch",
+        "Traveller Name",
+        "Age",
+        "Gender",
+        "Phone",
+        "Emergency Contact",
+        "Emergency Phone",
+        "Pickup Point",
+        "Gear Rentals",
+        "Balance Due (INR)",
+        "Checked In",
+    ]
+    ws2.append(headers2)
+    for cell in ws2[1]:
+        cell.fill = header_fill
+        cell.font = header_font
+
+    for b in bookings:
+        trip_title = b.batch.trip.title if b.batch and b.batch.trip else ""
+        batch_code = b.batch.batch_code if b.batch else ""
+        gear_text = _gear_summary(b)
+        travelers = b.travelers or []
+        if not travelers:
+            ws2.append(
+                [
+                    sanitize_excel_cell(b.public_reference),
+                    sanitize_excel_cell(trip_title),
+                    sanitize_excel_cell(batch_code),
+                    sanitize_excel_cell(b.lead_name),
+                    "",
+                    "",
+                    sanitize_excel_cell(b.lead_phone),
+                    "",
+                    "",
+                    sanitize_excel_cell(b.pickup_point or ""),
+                    sanitize_excel_cell(gear_text),
+                    b.balance_due_inr,
+                    "Yes" if b.checked_in_at else "No",
+                ]
+            )
+            continue
+
+        for t in travelers:
+            ws2.append(
+                [
+                    sanitize_excel_cell(b.public_reference),
+                    sanitize_excel_cell(trip_title),
+                    sanitize_excel_cell(batch_code),
+                    sanitize_excel_cell(t.full_name),
+                    t.age if t.age is not None else "",
+                    sanitize_excel_cell(t.gender or ""),
+                    sanitize_excel_cell(t.phone or b.lead_phone),
+                    sanitize_excel_cell(t.emergency_contact_name or ""),
+                    sanitize_excel_cell(t.emergency_contact_phone or ""),
+                    sanitize_excel_cell(b.pickup_point or ""),
+                    sanitize_excel_cell(gear_text),
+                    b.balance_due_inr,
+                    "Yes" if b.checked_in_at else "No",
+                ]
+            )
+
+    for col in ws2.columns:
+        col_letter = col[0].column_letter
+        max_len = max((len(str(cell.value or "")) for cell in col), default=10)
+        ws2.column_dimensions[col_letter].width = min(max(max_len + 3, 12), 36)
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def build_manifest_pdf(bookings: list[Booking]) -> bytes:
+    """Render a print-ready A4 Trip Leader Field Manifest PDF via WeasyPrint."""
+    import weasyprint
+
+    rows_html: list[str] = []
+    for b in bookings:
+        trip_title = html.escape(b.batch.trip.title if b.batch and b.batch.trip else "Trek")
+        batch_code = html.escape(b.batch.batch_code if b.batch else "-")
+        ref = html.escape(b.public_reference)
+        source = html.escape(b.booking_source)
+        pickup = html.escape(b.pickup_point or "TBA")
+        gear = html.escape(_gear_summary(b) or "—")
+        checked_box = "&#9745; Checked In" if b.checked_in_at else "&#9744; Check-In"
+
+        if b.balance_due_inr > 0:
+            balance_badge = (
+                f'<span class="due">Balance Due: &#8377;{b.balance_due_inr:,}</span>'
+            )
+        else:
+            balance_badge = '<span class="paid">Paid</span>'
+
+        traveler_lines = []
+        for t in b.travelers or []:
+            ec_name = html.escape(t.emergency_contact_name or "Missing")
+            ec_phone = html.escape(t.emergency_contact_phone or "—")
+            t_name = html.escape(t.full_name)
+            t_phone = html.escape(t.phone or b.lead_phone)
+            traveler_lines.append(
+                f"<div><strong>{t_name}</strong> ({t_phone})<br/>"
+                f"<small>EC: {ec_name} · {ec_phone}</small></div>"
+            )
+        if not traveler_lines:
+            traveler_lines.append(
+                f"<div><strong>{html.escape(b.lead_name)}</strong> "
+                f"({html.escape(b.lead_phone)})</div>"
+            )
+
+        rows_html.append(
+            f"<tr>"
+            f"<td><div class='check'>{checked_box}</div>"
+            f"<strong>{ref}</strong><br/><small>{source} · {html.escape(b.status)}</small></td>"
+            f"<td><strong>{trip_title}</strong><br/><small>{batch_code}</small></td>"
+            f"<td>{''.join(traveler_lines)}</td>"
+            f"<td>{pickup}<br/><small>Gear: {gear}</small></td>"
+            f"<td>{balance_badge}</td>"
+            f"</tr>"
+        )
+
+    if not rows_html:
+        rows_html.append(
+            "<tr><td colspan='5' style='text-align:center;padding:18px;'>"
+            "No bookings match the selected filters.</td></tr>"
+        )
+
+    generated_at = datetime.now().strftime("%d %b %Y %H:%M")
+    document_html = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  @page {{ size: A4; margin: 12mm; }}
+  body {{ font-family: sans-serif; color: #191C1B; font-size: 10.5px; line-height: 1.35; }}
+  header {{
+    background: #1B3B2B;
+    color: #F8F7F4;
+    padding: 12px 14px;
+    border-radius: 6px;
+    margin-bottom: 12px;
+  }}
+  header h1 {{ margin: 0; font-size: 16px; }}
+  header p {{ margin: 3px 0 0; font-size: 10px; opacity: 0.9; }}
+  table {{ width: 100%; border-collapse: collapse; }}
+  th {{
+    background: #EEF2EE;
+    color: #1B3B2B;
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1.5px solid #1B3B2B;
+    font-size: 10px;
+  }}
+  td {{ padding: 7px 8px; border-bottom: 1px solid #D8DDD8; vertical-align: top; }}
+  .check {{ font-weight: 700; margin-bottom: 3px; }}
+  .due {{
+    display: inline-block;
+    background: #FEE2E2;
+    color: #991B1B;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: 700;
+  }}
+  .paid {{
+    display: inline-block;
+    background: #DCFCE7;
+    color: #166534;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: 700;
+  }}
+</style>
+</head>
+<body>
+  <header>
+    <h1>Raw Escape — Trip Leader Field Manifest</h1>
+    <p>
+      Generated {html.escape(generated_at)} · {len(bookings)} booking(s) (max {MAX_EXPORT_ROWS})
+    </p>
+  </header>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:18%">Check-In / Ref</th>
+        <th style="width:18%">Trip &amp; Batch</th>
+        <th style="width:28%">Travellers &amp; Emergency Contacts</th>
+        <th style="width:22%">Pickup &amp; Gear</th>
+        <th style="width:14%">Payment</th>
+      </tr>
+    </thead>
+    <tbody>
+      {''.join(rows_html)}
+    </tbody>
+  </table>
+</body>
+</html>"""
+
+    return bytes(weasyprint.HTML(string=document_html).write_pdf())
