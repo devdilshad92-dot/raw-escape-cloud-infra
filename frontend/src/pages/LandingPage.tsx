@@ -116,10 +116,18 @@ export function LandingPage({
             key={key}
             gallery={data?.socialGallery ?? null}
             isLoading={isLoading}
+            layout={data?.siteSettings.galleryLayout}
           />
         );
       case 'reviews':
-        return <ReviewsSection key={key} reviews={data?.reviews} allowSubmissions />;
+        return (
+          <ReviewsSection
+            key={key}
+            reviews={data?.reviews}
+            allowSubmissions
+            layout={data?.siteSettings.storiesLayout}
+          />
+        );
       case 'beginner_guide':
         return <BeginnerGuideSection key={key} guide={data?.beginnerGuide} />;
       case 'faqs':

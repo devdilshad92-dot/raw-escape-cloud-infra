@@ -1,15 +1,59 @@
-import type { SocialGalleryConfig } from '../../types/landing';
+import type { SectionLayout, SocialGalleryConfig, SocialMoment } from '../../types/landing';
+import { SnapCarousel } from '../common/SnapCarousel';
+import { MotionReveal } from '../motion/MotionReveal';
 import { ArrowOutwardIcon, InstagramIcon } from '../common/Icons';
 
 interface SocialGallerySectionProps {
   gallery: SocialGalleryConfig | null;
   isLoading: boolean;
+  /** CMS layout: swipeable carousel (default) or grid. */
+  layout?: SectionLayout;
+}
+
+function MomentTile({
+  moment,
+  captionAlwaysVisible = false,
+}: {
+  moment: SocialMoment;
+  /** Carousels show captions on touch screens, where there is no hover. */
+  captionAlwaysVisible?: boolean;
+}) {
+  return (
+    <a
+      href={moment.postUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="group relative block aspect-[4/5] rounded-2xl overflow-hidden bg-surface-container shadow-card"
+    >
+      <img
+        src={moment.imageUrl}
+        alt={moment.imageAlt}
+        loading="lazy"
+        draggable={false}
+        className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+      />
+      <div
+        className={`absolute inset-0 flex flex-col justify-end gap-gutter-xs p-gutter-md bg-gradient-to-t from-scrim/80 via-scrim/20 to-transparent transition-opacity duration-surface-enter ${
+          captionAlwaysVisible ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'
+        }`}
+      >
+        <InstagramIcon className="w-5 h-5 text-white" />
+        {moment.caption && (
+          <span className="font-body text-body-sm text-white line-clamp-2">{moment.caption}</span>
+        )}
+      </div>
+    </a>
+  );
 }
 
 /**
- * CMS-managed photo gallery showcasing trail dispatches.
+ * CMS-managed photo gallery showcasing trail dispatches, as a swipeable carousel or a grid.
  */
-export function SocialGallerySection({ gallery, isLoading }: SocialGallerySectionProps) {
+export function SocialGallerySection({
+  gallery,
+  isLoading,
+  layout = 'CAROUSEL',
+}: SocialGallerySectionProps) {
   if (isLoading && !gallery) {
     return (
       <section aria-label="Loading photo gallery" className="flex flex-col gap-gutter-lg">
@@ -34,7 +78,7 @@ export function SocialGallerySection({ gallery, isLoading }: SocialGallerySectio
     <section aria-labelledby="moments-heading" className="flex flex-col gap-gutter-lg">
       <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
         <div className="flex flex-col gap-gutter-xs">
-          <h2 id="moments-heading" className="font-headline text-headline-md text-on-surface">
+          <h2 id="moments-heading" className="font-display text-headline-lg text-on-surface tracking-tight">
             {gallery.heading}
           </h2>
           {gallery.subtitle ? (
@@ -54,27 +98,25 @@ export function SocialGallerySection({ gallery, isLoading }: SocialGallerySectio
         ) : null}
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-gutter-sm md:gap-gutter-md">
-        {gallery.moments.map((moment) => (
-          <a
-            key={moment.id}
-            href={moment.postUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group relative aspect-square rounded-lg overflow-hidden bg-surface-container border border-outline-variant"
-          >
-            <img
-              src={moment.imageUrl}
-              alt={moment.imageAlt}
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-            />
-            <div className="absolute inset-0 bg-primary/60 opacity-0 group-hover:opacity-100 transition-opacity duration-state-change ease-state-change flex flex-col items-center justify-center gap-gutter-xs p-gutter-sm text-center">
-              <InstagramIcon className="w-6 h-6 text-on-primary" />
-              <span className="font-mono text-mono-sm text-on-primary">{moment.caption}</span>
-            </div>
-          </a>
-        ))}
-      </div>
+      {layout === 'CAROUSEL' ? (
+        <SnapCarousel
+          label="Trail photos"
+          testId="gallery-carousel"
+          itemClassName="basis-[72%] sm:basis-[calc(40%-10px)] lg:basis-[calc(25%-12px)]"
+        >
+          {gallery.moments.map((moment) => (
+            <MomentTile key={moment.id} moment={moment} captionAlwaysVisible />
+          ))}
+        </SnapCarousel>
+      ) : (
+        <ul data-testid="gallery-grid" className="grid grid-cols-2 md:grid-cols-4 gap-gutter-sm md:gap-gutter-md">
+          {gallery.moments.map((moment, index) => (
+            <MotionReveal as="li" key={moment.id} index={index}>
+              <MomentTile moment={moment} />
+            </MotionReveal>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
