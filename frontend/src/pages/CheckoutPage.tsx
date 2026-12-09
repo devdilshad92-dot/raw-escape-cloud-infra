@@ -1134,7 +1134,11 @@ export function CheckoutPage() {
         onRefresh={refreshStatus}
       />
 
-      <WhatsAppFloat whatsappUrl={siteSettings?.whatsappUrl ?? null} />
+      {/* On phones the pill would sit over amounts, pass actions and the footer status. */}
+      <WhatsAppFloat
+        whatsappUrl={siteSettings?.whatsappUrl ?? null}
+        placementClassName="hidden md:inline-flex md:bottom-5"
+      />
     </div>
   );
 }

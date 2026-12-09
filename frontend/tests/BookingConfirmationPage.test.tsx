@@ -117,6 +117,12 @@ describe('BookingConfirmationPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy ID' }));
     expect(await screen.findByText('Copied')).toBeInTheDocument();
+
+    // On phones the floating pill would cover the pass, so it shows from tablet width up.
+    expect(screen.getByRole('link', { name: 'Chat on WhatsApp' })).toHaveClass(
+      'hidden',
+      'md:inline-flex',
+    );
   });
 
   it('requires email verification before fetching when no token is present (IDOR protection)', async () => {

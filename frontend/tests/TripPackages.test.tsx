@@ -340,6 +340,16 @@ describe('package at checkout', () => {
     renderAt('/book/batch-38?package=chennai');
     expect(await screen.findByLabelText('Package')).toHaveValue('kochi');
   });
+
+  it('keeps the floating WhatsApp pill off phone-width checkout', async () => {
+    mockPublicApi();
+    renderAt('/book/batch-38?package=kochi');
+    await screen.findByLabelText('Package');
+    expect(screen.getByRole('link', { name: 'Chat on WhatsApp' })).toHaveClass(
+      'hidden',
+      'md:inline-flex',
+    );
+  });
 });
 
 describe('package on the booking pass', () => {
