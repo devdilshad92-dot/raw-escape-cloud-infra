@@ -90,7 +90,9 @@ export function Navbar({
 
   return (
     <div
-      className={`sticky top-3 px-page-margin md:px-gutter-xl pt-gutter-md ${
+      // Sticky at top-0 with its own top padding: a non-zero `top` offset would shift the
+      // header over the content below it even before scrolling.
+      className={`sticky top-0 px-page-margin md:px-gutter-xl pt-gutter-sm md:pt-gutter-md ${
         // Above the sticky action bar, floating WhatsApp button and drawers while open.
         isMenuOpen ? 'z-[60]' : 'z-40'
       }`}
@@ -103,7 +105,7 @@ export function Navbar({
           className="md:hidden fixed inset-0 bg-on-surface/30"
         />
       )}
-      <header className="relative max-w-6xl mx-auto px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-lg rounded-xl bg-surface/80 backdrop-blur-md border border-outline-variant shadow-sm">
+      <header className="relative max-w-6xl mx-auto px-3.5 py-2 md:px-gutter-lg md:py-gutter-md flex items-center justify-between gap-gutter-md md:gap-gutter-lg rounded-xl bg-surface/80 backdrop-blur-md border border-outline-variant shadow-sm">
         <Link to="/" className="flex items-center gap-gutter-sm shrink-0">
           <div className="w-9 h-9 rounded-md bg-[#1A3B32] text-[#CAEAD5] flex items-center justify-center shrink-0 overflow-hidden">
             {siteSettings?.logoUrl ? (
