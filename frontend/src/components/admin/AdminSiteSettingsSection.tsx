@@ -17,6 +17,8 @@ import {
   MAX_TRUST_BADGES,
   normalizeTrustBadges,
 } from '../../utils/trustBadges';
+import { normalizeNavigation } from '../../utils/navigationDraft';
+import { NavigationEditor } from './NavigationEditor';
 import { isSafeCtaLink } from '../../utils/urlSafety';
 import { S3UploadField } from './S3UploadField';
 
@@ -108,6 +110,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
       socialGallery: null,
       trustBadges: [],
       beginnerGuide: null,
+      navigation: null,
     };
   }
 
@@ -137,6 +140,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
     socialGallery: record.socialGallery ?? null,
     trustBadges: record.trustBadges ?? [],
     beginnerGuide: record.beginnerGuide ?? null,
+    navigation: record.navigation ?? null,
   };
 }
 
@@ -250,6 +254,11 @@ export function AdminSiteSettingsSection({
       setError(guide.error);
       return;
     }
+    const navigation = normalizeNavigation(draft.navigation);
+    if (navigation.error) {
+      setError(navigation.error);
+      return;
+    }
 
     setError(null);
     setStatusMessage(null);
@@ -280,6 +289,7 @@ export function AdminSiteSettingsSection({
         socialGallery: gallery.value,
         trustBadges: badges.value,
         beginnerGuide: guide.value,
+        navigation: navigation.value,
       };
 
       const saved = await updateAdminSettings(token, payload);
@@ -690,6 +700,14 @@ export function AdminSiteSettingsSection({
               Add Trust Badge
             </button>
           </div>
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+          <legend className="font-label text-label-lg text-on-surface">Header Menu</legend>
+          <NavigationEditor
+            value={draft.navigation}
+            onChange={(navigation) => setDraft((prev) => ({ ...prev, navigation }))}
+          />
         </fieldset>
 
         {statusMessage && (

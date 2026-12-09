@@ -4,6 +4,7 @@ import type {
   HowToReach,
   ItineraryDay,
   LandingSectionConfig,
+  NavigationConfig,
   PackingCategory,
   PickupPoint,
   SocialGalleryHeader,
@@ -72,6 +73,8 @@ export interface AdminSettingsPayload {
   trustBadges: string[];
   /** "New to trekking?" guide; `null` hides it. Omitting it from the PUT also clears it. */
   beginnerGuide?: BeginnerGuide | null;
+  /** Header menu; `null` keeps the default menu. */
+  navigation?: NavigationConfig | null;
 }
 
 export interface AdminSettingsRecord extends AdminSettingsPayload {
