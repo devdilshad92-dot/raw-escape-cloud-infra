@@ -18,6 +18,13 @@ import { TrustBadges } from '../components/common/TrustBadges';
 import { FaqAccordion } from '../components/landing/FaqAccordion';
 import { BrochureDownload } from '../components/destinations/BrochureDownload';
 import { WaitlistForm } from '../components/destinations/WaitlistForm';
+import { PackageSelector } from '../components/destinations/PackageSelector';
+import {
+  cheapestPackage,
+  checkoutPath,
+  findPackage,
+  packagePriceLabels,
+} from '../utils/tripPackages';
 import { buildTripEnquiryMessage, buildWhatsAppPrefillUrl } from '../utils/whatsappPrefill';
 import {
   fetchPublicServiceStatus,
@@ -74,6 +81,7 @@ export function TrekDetailPage() {
 
   const [selectedImageIdx, setSelectedImageIdx] = useState<number>(0);
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
+  const [selectedPackageId, setSelectedPackageId] = useState<string | null>(null);
   const [travellers, setTravellers] = useState<number>(1);
   const [expandedDays, setExpandedDays] = useState<number[]>([1]);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
@@ -171,6 +179,26 @@ export function TrekDetailPage() {
     return trip.batches.find((batch) => batch.id === selectedBatchId) ?? trip.batches[0];
   }, [trip, selectedBatchId]);
 
+  // The chosen package, defaulting to the cheapest; null for trips without packages.
+  const selectedPackage =
+    findPackage(trip?.packages, selectedPackageId) ?? cheapestPackage(trip?.packages);
+  const startingPackage = cheapestPackage(trip?.packages);
+  const startingPrice = startingPackage
+    ? packagePriceLabels(startingPackage)
+    : trip
+      ? { price: trip.priceFormatted, originalPrice: trip.originalPriceFormatted ?? null }
+      : null;
+  const packagePrice = selectedPackage ? packagePriceLabels(selectedPackage) : null;
+  // Per-seat price that applies to the current choice: the package price replaces batch prices.
+  const activePrice = packagePrice
+    ? packagePrice
+    : selectedBatch
+      ? {
+          price: selectedBatch.priceFormatted,
+          originalPrice: selectedBatch.originalPriceFormatted ?? null,
+        }
+      : startingPrice;
+
   // WhatsApp link pre-filled with this trip, the chosen departure, and the group size;
   // non click-to-chat links fall back to the configured URL unchanged.
   const whatsappHref = useMemo<string | null>(() => {
@@ -185,10 +213,11 @@ export function TrekDetailPage() {
           ? formatDateRange(selectedBatch.startDate, selectedBatch.endDate)
           : null,
         batchCode: selectedBatch?.batchCode ?? null,
+        packageName: selectedPackage?.name ?? null,
         travellers,
       }),
     );
-  }, [siteSettings, trip, selectedBatch, travellers]);
+  }, [siteSettings, trip, selectedBatch, selectedPackage, travellers]);
 
   const toggleItineraryDay = (dayNumber: number) => {
     setExpandedDays((current) =>
@@ -440,8 +469,8 @@ export function TrekDetailPage() {
                   <p className="font-mono text-mono-sm text-on-surface-variant">Starting From</p>
                   <div className="mt-1">
                     <PriceTag
-                      price={trip.priceFormatted}
-                      originalPrice={trip.originalPriceFormatted}
+                      price={startingPrice?.price ?? trip.priceFormatted}
+                      originalPrice={startingPrice?.originalPrice}
                       className="flex flex-col items-start"
                     />
                   </div>
@@ -468,6 +497,25 @@ export function TrekDetailPage() {
                   <p className="font-body text-body-lg text-on-surface-variant whitespace-pre-line">
                     {trip.description ?? trip.shortDescription}
                   </p>
+                </section>
+              )}
+
+              {trip.packages && trip.packages.length > 0 && (
+                <section aria-labelledby="packages-heading" className="flex flex-col gap-gutter-md">
+                  <div className="flex flex-col gap-1">
+                    <h2 id="packages-heading" className="font-headline text-headline-md text-on-surface">
+                      Choose Your Package
+                    </h2>
+                    <p className="font-body text-body-md text-on-surface-variant">
+                      Prices are per seat and apply to every departure date.
+                    </p>
+                  </div>
+                  <PackageSelector
+                    packages={trip.packages}
+                    selectedId={selectedPackage?.id ?? null}
+                    onSelect={setSelectedPackageId}
+                    labelledBy="packages-heading"
+                  />
                 </section>
               )}
 
@@ -515,8 +563,12 @@ export function TrekDetailPage() {
                               {batch.batchCode}
                             </span>
                             <PriceTag
-                              price={batch.priceFormatted}
-                              originalPrice={batch.originalPriceFormatted}
+                              price={packagePrice ? packagePrice.price : batch.priceFormatted}
+                              originalPrice={
+                                packagePrice
+                                  ? packagePrice.originalPrice
+                                  : batch.originalPriceFormatted
+                              }
                             />
                           </div>
                           <p className="font-headline text-title-md text-on-surface">
@@ -808,19 +860,15 @@ export function TrekDetailPage() {
                       : 'Starting price'}
                   </span>
                   <PriceTag
-                    price={selectedBatch ? selectedBatch.priceFormatted : trip.priceFormatted}
-                    originalPrice={
-                      selectedBatch
-                        ? selectedBatch.originalPriceFormatted
-                        : trip.originalPriceFormatted
-                    }
+                    price={activePrice?.price ?? trip.priceFormatted}
+                    originalPrice={activePrice?.originalPrice}
                     priceClassName="font-mono text-headline-sm text-primary tabular-nums"
                   />
                 </div>
 
                 {selectedBatch && selectedBatch.seatsLeft > 0 ? (
                   <Link
-                    to={`/book/${selectedBatch.id}`}
+                    to={checkoutPath(selectedBatch.id, selectedPackage?.id)}
                     className="min-h-[48px] px-gutter-xl rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 transition-colors inline-flex items-center justify-center"
                   >
                     Reserve Seat

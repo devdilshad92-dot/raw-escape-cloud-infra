@@ -25,6 +25,8 @@ interface TripEnquiry {
   /** Human-readable date range of the chosen batch, if one is selected. */
   batchDates?: string | null;
   batchCode?: string | null;
+  /** Name of the chosen trip package, if the trip has packages. */
+  packageName?: string | null;
   travellers: number;
 }
 
@@ -34,12 +36,14 @@ export function buildTripEnquiryMessage({
   tripTitle,
   batchDates,
   batchCode,
+  packageName,
   travellers,
 }: TripEnquiry): string {
   const greeting = siteTitle ? `Hi ${siteTitle}!` : 'Hi!';
   const departure = batchDates
     ? ` for the ${batchDates} departure${batchCode ? ` (${batchCode})` : ''}`
     : '';
+  const pkg = packageName ? ` with the ${packageName} package` : '';
   const group = `${travellers} ${travellers === 1 ? 'traveller' : 'travellers'}`;
-  return `${greeting} I'm interested in ${tripTitle}${departure}. We are ${group}. Could you share the details?`;
+  return `${greeting} I'm interested in ${tripTitle}${departure}${pkg}. We are ${group}. Could you share the details?`;
 }
