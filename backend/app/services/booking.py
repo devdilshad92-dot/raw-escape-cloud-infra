@@ -24,8 +24,10 @@ from app.services.pricing import (
     PromoCodeError,
     advance_total_for,
     calculate_price,
+    gear_request_key,
     load_applicable_promo,
     payment_split,
+    price_gear,
     resolve_seat_pricing,
 )
 from app.services.public_catalog import clean_packing_list, format_inr
@@ -196,6 +198,8 @@ def _map_booking_response(
         package_id=booking.package_id,
         package_name=booking.package_name,
         package_pickup_location=booking.package_pickup_location,
+        gear_addons=booking.gear_addons or [],
+        addons_total_inr=booking.addons_total_inr,
         whatsapp_opt_in=booking.whatsapp_opt_in,
         reserved_until=_as_utc(booking.reserved_until),
         confirmed_at=_as_utc(booking.confirmed_at),
@@ -354,6 +358,8 @@ async def create_seat_reservation(
                 or existing.promo_code != payload.promo_code
                 or existing.payment_option != payload.payment_option
                 or existing.package_id != payload.package_id
+                or gear_request_key(existing.gear_addons or [])
+                != gear_request_key(s.model_dump() for s in payload.gear)
             ):
                 raise ConflictError("Idempotency key already used for a different reservation.")
             return _map_booking_response(existing, include_lookup_token=True), False
@@ -374,6 +380,7 @@ async def create_seat_reservation(
         raise ConflictError(f"Batch is currently {batch.status} and not accepting bookings.")
 
     seat_pricing = resolve_seat_pricing(batch, batch.trip, payload.package_id)
+    gear = price_gear(batch.trip, payload.gear)
 
     # Release any expired holds on this batch inside the same locked transaction.
     await release_expired_reservations(db, batch_id=batch.id, auto_commit=False)
@@ -397,12 +404,14 @@ async def create_seat_reservation(
         trip=batch.trip,
         promo=promo,
     )
-    upfront_inr, balance_inr = payment_split(
+    fare_upfront_inr, balance_inr = payment_split(
         payload.payment_option,
         advance_amount_inr=seat_pricing.advance_amount_inr,
         seat_count=payload.seat_count,
         total_inr=price.total_inr,
     )
+    # Add-ons are always charged with the first online payment.
+    upfront_inr = fare_upfront_inr + gear.total_inr
 
     # Atomic conditional UPDATE prevents lost updates even on dialects without FOR UPDATE.
     update_res = await db.execute(
@@ -447,7 +456,9 @@ async def create_seat_reservation(
         promo_code_id=promo.id if promo else None,
         promo_code=price.promo_code,
         promo_discount_inr=price.promo_discount_inr,
-        total_amount_inr=price.total_inr,
+        gear_addons=gear.lines,
+        addons_total_inr=gear.total_inr,
+        total_amount_inr=price.total_inr + gear.total_inr,
         payment_option=payload.payment_option,
         upfront_amount_inr=upfront_inr,
         balance_due_inr=balance_inr,
@@ -520,6 +531,7 @@ async def quote_booking_price(
     if batch is None or not batch.is_published or not batch.trip.is_published:
         raise NotFoundError("Departure batch was not found.")
     seat_pricing = resolve_seat_pricing(batch, batch.trip, payload.package_id)
+    gear = price_gear(batch.trip, payload.gear)
 
     promo = None
     promo_error = None
@@ -545,6 +557,7 @@ async def quote_booking_price(
         seat_pricing.advance_amount_inr, price.seat_count, price.total_inr
     )
     package = seat_pricing.package
+    payable_inr = price.total_inr + gear.total_inr
     return PriceQuoteResponse(
         batch_id=str(batch.id),
         seat_count=price.seat_count,
@@ -558,10 +571,13 @@ async def quote_booking_price(
         promo_code=price.promo_code,
         promo_discount_inr=price.promo_discount_inr,
         promo_error=promo_error,
-        total_inr=price.total_inr,
-        total_formatted=format_inr(price.total_inr),
+        gear_addons=gear.lines,
+        addons_total_inr=gear.total_inr,
+        fare_total_inr=price.total_inr,
+        total_inr=payable_inr,
+        total_formatted=format_inr(payable_inr),
         advance_amount_inr=seat_pricing.advance_amount_inr,
-        advance_total_inr=advance_total,
+        advance_total_inr=(advance_total + gear.total_inr if advance_total is not None else None),
         balance_after_advance_inr=(
             price.total_inr - advance_total if advance_total is not None else None
         ),

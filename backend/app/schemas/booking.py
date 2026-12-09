@@ -4,7 +4,14 @@ from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
 
-from app.schemas.public import CamelModel, PackingCategorySchema
+from app.schemas.public import (
+    MAX_GEAR_ITEMS,
+    CamelModel,
+    GearAddonSchema,
+    GearSelectionSchema,
+    PackingCategorySchema,
+    check_unique_gear_lines,
+)
 
 
 class TravelerCreateSchema(CamelModel):
@@ -35,6 +42,9 @@ class BookingCreateRequest(CamelModel):
     promo_code: str | None = Field(default=None, max_length=32)
     # Required when the trip offers packages; the package sets the per-seat price.
     package_id: str | None = Field(default=None, max_length=40)
+    # Optional gear add-ons, priced by the server from the trip's rate card.
+    gear: list[GearSelectionSchema] = Field(default_factory=list, max_length=MAX_GEAR_ITEMS * 2)
+    _unique_gear = field_validator("gear")(check_unique_gear_lines)
     # ADVANCE pays the batch's per-seat deposit now and the rest later, when offered.
     payment_option: Literal["FULL", "ADVANCE"] = "FULL"
 
@@ -135,6 +145,8 @@ class BookingReservationResponse(CamelModel):
     package_id: str | None = None
     package_name: str | None = None
     package_pickup_location: str | None = None
+    gear_addons: list[GearAddonSchema] = Field(default_factory=list)
+    addons_total_inr: int = 0
     whatsapp_opt_in: bool
     reserved_until: datetime | None = None
     confirmed_at: datetime | None = None
@@ -154,6 +166,9 @@ class PriceQuoteRequest(CamelModel):
     promo_code: str | None = Field(default=None, max_length=32)
     # Required when the trip offers packages.
     package_id: str | None = Field(default=None, max_length=40)
+    # Optional gear add-ons, priced by the server from the trip's rate card.
+    gear: list[GearSelectionSchema] = Field(default_factory=list, max_length=MAX_GEAR_ITEMS * 2)
+    _unique_gear = field_validator("gear")(check_unique_gear_lines)
 
     @field_validator("promo_code", mode="before")
     @classmethod
@@ -171,6 +186,7 @@ class PriceQuoteResponse(CamelModel):
     package_id: str | None = None
     package_name: str | None = None
     unit_price_inr: int
+    # Trip fare before discounts; add-ons are listed separately and never discounted.
     subtotal_inr: int
     group_discount_percent: int | None = None
     group_discount_inr: int
@@ -178,9 +194,15 @@ class PriceQuoteResponse(CamelModel):
     promo_code: str | None = None
     promo_discount_inr: int
     promo_error: str | None = None
+    gear_addons: list[GearAddonSchema] = Field(default_factory=list)
+    addons_total_inr: int = 0
+    # Discounted trip fare, without add-ons.
+    fare_total_inr: int = 0
+    # Payable: fare total + add-ons.
     total_inr: int
     total_formatted: str
-    # Deposit for this booking when the batch offers one and it is below the total.
+    # Deposit for this booking when the batch offers one and it is below the fare total.
     advance_amount_inr: int | None = None
+    # Charged now with ADVANCE: deposit × seats + add-ons.
     advance_total_inr: int | None = None
     balance_after_advance_inr: int | None = None

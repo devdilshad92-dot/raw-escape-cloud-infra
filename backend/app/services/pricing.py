@@ -13,13 +13,16 @@ Rules (documented in `docs/api/endpoints.md`):
 * Promo usage is counted from bookings, never from a stored counter. A booking counts while
   its seat hold is live and permanently once it has been confirmed, so expired or
   cancelled unpaid reservations free the use automatically.
+* Gear add-ons are priced from the trip's rate card (`unit × quantity` per line), are never
+  discounted, and are added after discounts: payable total = discounted fare + add-ons.
 * When the chosen package (or else the batch) sets a per-seat advance deposit, checkout
-  may collect `advance × seats` instead of the total, provided that is less than the
-  discounted total.
-  The rest is the booking's balance due.
+  may collect `advance × seats` instead of the fare, provided that is less than the
+  discounted fare. Add-ons are always charged online with the first payment, so an advance
+  booking pays `advance × seats + add-ons` now; the rest of the fare is the balance due.
 """
 
 import uuid
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -40,7 +43,8 @@ from app.models import (
     Trip,
 )
 from app.models.promo_code import PROMO_CODE_PATTERN
-from app.services.public_catalog import clean_packages, format_inr
+from app.schemas.public import GearSelectionSchema
+from app.services.public_catalog import clean_gear_items, clean_packages, format_inr
 
 PROMO_NOT_VALID_MESSAGE = "This promo code is not valid for this booking."
 ADVANCE_NOT_AVAILABLE_MESSAGE = (
@@ -115,6 +119,58 @@ def resolve_seat_pricing(batch: Batch, trip: Trip, package_id: str | None) -> Se
         raise PackageSelectionError("That package is no longer available. Choose another.")
     advance = package.get("advance_amount_inr") or batch.advance_amount_inr
     return SeatPricing(package["price_inr"], advance, package)
+
+
+class GearSelectionError(AppError):
+    """A requested gear add-on the trip's rate card does not offer."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            code="invalid_gear",
+        )
+
+
+@dataclass(frozen=True)
+class GearPricing:
+    lines: list[dict[str, Any]]
+    total_inr: int
+
+
+def price_gear(trip: Trip, selections: Sequence[GearSelectionSchema]) -> GearPricing:
+    """Price gear add-ons from the trip's current rate card; clients never send prices.
+
+    Each line is `unit price × quantity` for the chosen mode. Add-ons are not discounted.
+    """
+    if not selections:
+        return GearPricing([], 0)
+    rate_card = {item["id"]: item for item in clean_gear_items(trip.gear_items)}
+    lines: list[dict[str, Any]] = []
+    for selection in selections:
+        item = rate_card.get(selection.item_id)
+        if item is None:
+            raise GearSelectionError("A selected gear item is no longer available.")
+        unit = item["rent_price_inr"] if selection.mode == "RENT" else item["buy_price_inr"]
+        if unit is None:
+            verb = "rented" if selection.mode == "RENT" else "bought"
+            raise GearSelectionError(f"{item['name']} cannot be {verb} on this trip.")
+        lines.append(
+            {
+                "item_id": item["id"],
+                "name": item["name"],
+                "mode": selection.mode,
+                "quantity": selection.quantity,
+                "unit_price_inr": unit,
+                "line_total_inr": unit * selection.quantity,
+            }
+        )
+    return GearPricing(lines, sum(line["line_total_inr"] for line in lines))
+
+
+def gear_request_key(lines: Iterable[Mapping[str, Any]]) -> list[tuple[str, str, int]]:
+    """Comparable form of gear lines, for matching idempotent replays."""
+    return sorted((line["item_id"], line["mode"], line["quantity"]) for line in lines)
 
 
 def advance_total_for(
