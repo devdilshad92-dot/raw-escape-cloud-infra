@@ -367,6 +367,39 @@ invalid:
 Admins edit it as `trekComparison` in `PUT /api/admin/settings`. Sending `null` keeps
 the defaults.
 
+### Trail conditions and live weather
+
+Trips have optional admin fields:
+
+- `latitude` (−90 to 90) and `longitude` (−180 to 180), the base-camp location. Set both
+  or neither; a PATCH that would leave only one returns `409`.
+- `trailCondition`: `CLEAR`, `SNOW_COVERED`, `MONSOON_LUSH`, `PERMIT_LIMITED` or `null`.
+- `trailStatusNote` (up to 200 characters; blank clears it).
+
+The public trip detail returns `trailCondition`, `trailStatusNote` and
+`hasWeatherLocation` (true when coordinates are set). It does not return the
+coordinates.
+
+`/api/public/settings` returns `liveWeather`: `enabled`, `heading`, `currentLabel`,
+`forecastLabel`, `trailLabel`, `unavailableMessage` and `conditionLabels`, the public
+text for each trail condition keyed by its value. It falls back to defaults when unset
+or invalid. Admins edit it as `liveWeather` in `PUT /api/admin/settings`; `null` keeps
+the defaults.
+
+`GET /api/public/trips/{slug}/weather` returns
+`{ available, current, daily, fetchedAt }`:
+
+- `current`: `{ temperatureC, weatherCode, windKph }`.
+- `daily`: up to 5 days of `{ date, weatherCode, maxC, minC, precipitationChance }`.
+- Weather codes are WMO codes, as Open-Meteo returns them.
+
+The backend calls Open-Meteo (free, no API key; only the trip coordinates are sent) and
+caches each location, rounded to 2 decimal places, for `WEATHER_CACHE_SECONDS` (1800 by
+default). It returns `available: false` when the card is off, the trip has no
+coordinates, or Open-Meteo fails or returns nothing usable. A failure is cached for
+`WEATHER_FAILURE_CACHE_SECONDS` (300) so a flaky upstream is not called on every page
+view. Unknown or unpublished trips return `404`. The cache is per process.
+
 ### Trek readiness check
 
 `/api/public/settings` returns `readinessCheck`, the "Check Your Trek Readiness" quiz on

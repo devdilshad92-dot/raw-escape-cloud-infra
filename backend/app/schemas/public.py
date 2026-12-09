@@ -458,6 +458,68 @@ def resolve_readiness_check(raw: object) -> ReadinessCheckSchema:
     return ReadinessCheckSchema.model_validate(DEFAULT_READINESS_CHECK)
 
 
+
+class TrailConditionLabelsSchema(CamelModel):
+    """Public badge text for each trail condition an admin can set on a trip."""
+
+    clear: str = Field(alias="CLEAR", min_length=1, max_length=40)
+    snow_covered: str = Field(alias="SNOW_COVERED", min_length=1, max_length=40)
+    monsoon_lush: str = Field(alias="MONSOON_LUSH", min_length=1, max_length=40)
+    permit_limited: str = Field(alias="PERMIT_LIMITED", min_length=1, max_length=40)
+
+    _labels = field_validator(
+        "clear", "snow_covered", "monsoon_lush", "permit_limited", mode="before"
+    )(_collapse_spaces)
+
+
+class LiveWeatherSchema(CamelModel):
+    """Trek-page "Trail Conditions & Mountain Weather" card."""
+
+    # Fetch the base-camp forecast for trips with coordinates.
+    enabled: bool = True
+    heading: str = Field(min_length=1, max_length=60)
+    current_label: str = Field(min_length=1, max_length=40)
+    forecast_label: str = Field(min_length=1, max_length=40)
+    trail_label: str = Field(min_length=1, max_length=40)
+    unavailable_message: str = Field(min_length=1, max_length=200)
+    condition_labels: TrailConditionLabelsSchema
+
+    _labels = field_validator(
+        "heading",
+        "current_label",
+        "forecast_label",
+        "trail_label",
+        "unavailable_message",
+        mode="before",
+    )(_collapse_spaces)
+
+
+DEFAULT_LIVE_WEATHER: dict[str, Any] = {
+    "enabled": True,
+    "heading": "Trail Conditions & Mountain Weather",
+    "current_label": "Now at base camp",
+    "forecast_label": "5-day forecast",
+    "trail_label": "Trail status",
+    "unavailable_message": "Live weather is unavailable right now. Message us for the latest "
+    "conditions.",
+    "condition_labels": {
+        "CLEAR": "Clear trail",
+        "SNOW_COVERED": "Snow on the trail",
+        "MONSOON_LUSH": "Monsoon green",
+        "PERMIT_LIMITED": "Limited permits",
+    },
+}
+
+
+def resolve_live_weather(raw: object) -> LiveWeatherSchema:
+    """Stored weather card settings, or the defaults when missing or no longer valid."""
+    if raw:
+        try:
+            return LiveWeatherSchema.model_validate(raw)
+        except ValueError:
+            pass
+    return LiveWeatherSchema.model_validate(DEFAULT_LIVE_WEATHER)
+
 class SiteSettingsSchema(CamelModel):
     site_title: str
     tagline: str
@@ -470,6 +532,7 @@ class SiteSettingsSchema(CamelModel):
     trek_comparison: TrekComparisonSchema | None = None
     post_booking_addons: PostBookingAddonsSchema | None = None
     readiness_check: ReadinessCheckSchema | None = None
+    live_weather: LiveWeatherSchema | None = None
     # Visible homepage section keys, so menus on any page only link to sections that exist.
     homepage_sections: list[str] = []
 
@@ -997,6 +1060,13 @@ class TripDetailSchema(TripSummarySchema):
     itinerary: list[ItineraryDaySchema]
     # Admin toggle: draw the Elevation & Distance Profile from the itinerary figures.
     show_elevation_profile: bool = False
+    # Trail status badge (label comes from site settings) and admin note.
+    trail_condition: Literal["CLEAR", "SNOW_COVERED", "MONSOON_LUSH", "PERMIT_LIMITED"] | None = (
+        None
+    )
+    trail_status_note: str | None = None
+    # True when base-camp coordinates are set, so the page can ask for the forecast.
+    has_weather_location: bool = False
     inclusions: list[str]
     exclusions: list[str]
     pickup_points: list[PickupPointSchema]
@@ -1009,3 +1079,27 @@ class TripDetailSchema(TripSummarySchema):
     gear_items: list[GearItemSchema] = Field(default_factory=list)
     batches: list[BatchAvailabilitySchema]
 
+
+
+class WeatherNowSchema(CamelModel):
+    temperature_c: float
+    # WMO weather interpretation code, as returned by Open-Meteo.
+    weather_code: int
+    wind_kph: float | None = None
+
+
+class WeatherDaySchema(CamelModel):
+    date: date
+    weather_code: int
+    max_c: float
+    min_c: float
+    precipitation_chance: int | None = None
+
+
+class TripWeatherSchema(CamelModel):
+    """Base-camp forecast for one trip; `available` is false whenever it cannot be shown."""
+
+    available: bool
+    current: WeatherNowSchema | None = None
+    daily: list[WeatherDaySchema] = Field(default_factory=list)
+    fetched_at: datetime | None = None

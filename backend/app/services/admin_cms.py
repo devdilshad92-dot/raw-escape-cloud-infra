@@ -50,6 +50,7 @@ from app.schemas.public import (
     compact_how_to_reach,
     merge_vibe_badges,
     resolve_batch_discovery,
+    resolve_live_weather,
     resolve_navigation,
     resolve_post_booking_addons,
     resolve_readiness_check,
@@ -109,6 +110,7 @@ def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
         trek_comparison=resolve_trek_comparison(row.trek_comparison),
         post_booking_addons=resolve_post_booking_addons(row.post_booking_addons),
         readiness_check=resolve_readiness_check(row.readiness_check),
+        live_weather=resolve_live_weather(row.live_weather),
         social_gallery=(
             {k: v for k, v in row.social_gallery.items() if k != "moments"}
             if row.social_gallery
@@ -137,6 +139,10 @@ def _to_trip_response(trip: Trip) -> AdminTripResponse:
         region=trip.region,
         max_altitude_m=trip.max_altitude_m,
         show_elevation_profile=trip.show_elevation_profile,
+        latitude=trip.latitude,
+        longitude=trip.longitude,
+        trail_condition=trip.trail_condition,
+        trail_status_note=trip.trail_status_note,
         vibe_badges=merge_vibe_badges(trip.vibe_badges),
         how_to_reach=compact_how_to_reach(trip.how_to_reach),
         cancellation_policy=trip.cancellation_policy,
@@ -551,6 +557,11 @@ async def update_admin_trip(
     for list_field in ("packages", "gear_items", "vibe_badges"):
         if list_field in changes and changes[list_field] is None:
             changes[list_field] = []
+    if "latitude" in changes or "longitude" in changes:
+        latitude = changes.get("latitude", trip.latitude)
+        longitude = changes.get("longitude", trip.longitude)
+        if (latitude is None) != (longitude is None):
+            raise ConflictError("Set both latitude and longitude, or clear both.")
     if "category_ids" in changes:
         trip.categories = await _resolve_categories(db, payload.category_ids or [])
         changes.pop("category_ids")

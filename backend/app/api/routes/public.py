@@ -13,6 +13,7 @@ from app.schemas.public import (
     TripBatchCardSchema,
     TripDetailSchema,
     TripSummarySchema,
+    TripWeatherSchema,
 )
 from app.schemas.review_submission import ReviewSubmitRequest, ReviewSubmitResponse
 from app.services.public_catalog import (
@@ -26,6 +27,7 @@ from app.services.public_catalog import (
     list_upcoming_batches,
 )
 from app.services.review_submissions import submit_review
+from app.services.weather import get_trip_weather
 
 public_router = APIRouter(prefix="/public", tags=["public"])
 
@@ -81,6 +83,15 @@ async def read_trip_detail(
 ) -> TripDetailSchema:
     """Return full trip itinerary, inclusions/exclusions, pickup points, and open batches."""
     return await get_public_trip_by_slug(db, slug)
+
+
+@public_router.get("/trips/{slug}/weather", response_model=TripWeatherSchema)
+async def read_trip_weather(
+    slug: str,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> TripWeatherSchema:
+    """Cached base-camp forecast; `available: false` when off, unset or unreachable."""
+    return await get_trip_weather(db, slug)
 
 
 @public_router.get("/batches", response_model=list[TripBatchCardSchema])
