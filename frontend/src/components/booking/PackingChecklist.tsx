@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { PackingCategory } from '../../types/landing';
 import { normalizePackingList, packingItemKey } from '../../utils/packingList';
 
@@ -6,6 +6,8 @@ interface PackingChecklistProps {
   /** Booking reference; ticked items are remembered per booking on this device. */
   bookingReference: string;
   groups: PackingCategory[];
+  /** Reports ticked and total items whenever they change (for the readiness progress bar). */
+  onProgressChange?: (progress: { packed: number; total: number }) => void;
 }
 
 const STORAGE_PREFIX = 'raw-escape:packing:';
@@ -32,7 +34,11 @@ function saveChecked(reference: string, checked: Set<string>): void {
  * Interactive readiness checklist built from the trip's CMS packing list. Progress is kept in
  * this browser only; nothing is sent to the server.
  */
-export function PackingChecklist({ bookingReference, groups: rawGroups }: PackingChecklistProps) {
+export function PackingChecklist({
+  bookingReference,
+  groups: rawGroups,
+  onProgressChange,
+}: PackingChecklistProps) {
   // Tolerates the older flat format (plain strings) as well as categories.
   const groups = normalizePackingList(rawGroups);
   const headingId = useId();
@@ -44,6 +50,10 @@ export function PackingChecklist({ bookingReference, groups: rawGroups }: Packin
     0,
   );
   const percent = total === 0 ? 0 : Math.round((packed / total) * 100);
+
+  useEffect(() => {
+    onProgressChange?.({ packed, total });
+  }, [packed, total, onProgressChange]);
 
   const toggle = (key: string) => {
     setChecked((prev) => {

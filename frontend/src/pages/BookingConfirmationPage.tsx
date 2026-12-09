@@ -10,6 +10,8 @@ import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
 import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
 import { PaymentHelpLink } from '../components/booking/PaymentHelpLink';
 import { PostBookingGearPanel } from '../components/booking/PostBookingGearPanel';
+import { DepartureHub } from '../components/booking/DepartureHub';
+import { EmergencyContactsForm } from '../components/booking/EmergencyContactsForm';
 import { fetchBookingByReference } from '../services/bookingApi';
 import {
   fetchPublicServiceStatus,
@@ -73,6 +75,10 @@ export function BookingConfirmationPage() {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [isStatusDrawerOpen, setIsStatusDrawerOpen] = useState<boolean>(false);
+  const [packingProgress, setPackingProgress] = useState<{ packed: number; total: number }>({
+    packed: 0,
+    total: 0,
+  });
 
   const refreshStatus = useCallback(async () => {
     setServiceStatus({
@@ -114,6 +120,11 @@ export function BookingConfirmationPage() {
   // Gear can be added to a confirmed booking until the trek starts, when the CMS allows it.
   const addonConfig = siteSettings?.postBookingAddons?.enabled ? siteSettings.postBookingAddons : null;
   const todayIso = new Date().toLocaleDateString('en-CA');
+  const hubConfig = siteSettings?.departureHub?.enabled ? siteSettings.departureHub : null;
+  const showHub = Boolean(hubConfig && booking?.status === 'CONFIRMED');
+  const canEditContacts = Boolean(
+    showHub && booking && booking.batch.startDate > todayIso && booking.travelers.length > 0,
+  );
   const canAddGear = Boolean(
     addonConfig && booking?.status === 'CONFIRMED' && booking.batch.startDate > todayIso,
   );
@@ -279,22 +290,26 @@ export function BookingConfirmationPage() {
                 Download PDF Pass
               </button>
 
-              <button
-                type="button"
-                onClick={() => downloadCalendarIcs(booking, siteSettings?.siteTitle)}
-                className="min-h-[48px] px-gutter-lg rounded-md bg-secondary-container text-on-secondary-container font-label text-label-lg hover:opacity-90 transition-opacity"
-              >
-                Download Calendar (.ics)
-              </button>
+              {!showHub && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => downloadCalendarIcs(booking, siteSettings?.siteTitle)}
+                    className="min-h-[48px] px-gutter-lg rounded-md bg-secondary-container text-on-secondary-container font-label text-label-lg hover:opacity-90 transition-opacity"
+                  >
+                    Download Calendar (.ics)
+                  </button>
 
-              <a
-                href={buildGoogleCalendarUrl(booking, siteSettings?.siteTitle)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[48px] px-gutter-lg rounded-md border border-outline bg-surface text-on-surface font-label text-label-lg hover:bg-surface-container transition-colors inline-flex items-center justify-center"
-              >
-                Google Calendar
-              </a>
+                  <a
+                    href={buildGoogleCalendarUrl(booking, siteSettings?.siteTitle)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[48px] px-gutter-lg rounded-md border border-outline bg-surface text-on-surface font-label text-label-lg hover:bg-surface-container transition-colors inline-flex items-center justify-center"
+                  >
+                    Google Calendar
+                  </a>
+                </>
+              )}
 
               <button
                 type="button"
@@ -337,6 +352,28 @@ export function BookingConfirmationPage() {
               )}
             </section>
 
+            {showHub && hubConfig && (
+              <DepartureHub
+                booking={booking}
+                config={hubConfig}
+                packing={packingProgress}
+                siteTitle={siteSettings?.siteTitle}
+              />
+            )}
+
+            {canEditContacts && hubConfig && (
+              <EmergencyContactsForm
+                key={booking.publicReference}
+                booking={booking}
+                config={hubConfig}
+                auth={{
+                  token: queryToken ?? booking.lookupToken,
+                  email: authEmail || booking.leadEmail,
+                }}
+                onUpdated={setBooking}
+              />
+            )}
+
             {canAddGear && addonConfig && gearItems.length > 0 && (
               <PostBookingGearPanel
                 booking={booking}
@@ -367,6 +404,7 @@ export function BookingConfirmationPage() {
                 key={booking.publicReference}
                 bookingReference={booking.publicReference}
                 groups={booking.packingList}
+                onProgressChange={setPackingProgress}
               />
             )}
           </>

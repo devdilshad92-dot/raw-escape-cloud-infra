@@ -3,6 +3,7 @@ import type {
   AddonVerifyInput,
   AddonVerifyResult,
   BookingCreateInput,
+  EmergencyContactInput,
   GearSelection,
   BookingReservation,
   PaymentOrder,
@@ -74,6 +75,25 @@ export function fetchBookingByReference(
     `/api/public/bookings/${encodeURIComponent(publicReference)}${qs}`,
     { headers: { Accept: 'application/json' }, signal },
     'Unable to retrieve booking details',
+  );
+}
+
+/**
+ * Add or change travellers' emergency contacts on a confirmed booking before departure.
+ */
+export function updateEmergencyContacts(
+  publicReference: string,
+  contacts: EmergencyContactInput[],
+  auth: { email?: string; token?: string | null },
+): Promise<BookingReservation> {
+  return requestJson<BookingReservation>(
+    `/api/public/bookings/${encodeURIComponent(publicReference)}/emergency-contacts${authQuery(auth)}`,
+    {
+      method: 'PUT',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contacts }),
+    },
+    'Unable to save the emergency contacts',
   );
 }
 

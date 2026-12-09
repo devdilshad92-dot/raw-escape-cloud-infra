@@ -1,4 +1,4 @@
-import type { GearMode, PackingCategory } from './landing';
+import type { GearMode, PackingCategory, PickupPoint } from './landing';
 
 /** A gear add-on request; the server prices it from the trip's rate card. */
 export interface GearSelection {
@@ -120,6 +120,8 @@ export interface BookingReservation {
   batch: BookingBatchSummary;
   /** The trip's packing checklist for the traveller's readiness list. */
   packingList?: PackingCategory[];
+  /** Trip pickup point matching this booking's boarding choice, with coordinates if set. */
+  meetingPoint?: PickupPoint | null;
   travelers: TravelerRecord[];
   statusHistory: BookingStatusHistoryEntry[];
 }
@@ -222,4 +224,11 @@ export interface WaitlistJoinResult {
   batchId: string;
   seatsRequested: number;
   joined: boolean;
+}
+
+/** `PUT /api/public/bookings/{ref}/emergency-contacts` line. */
+export interface EmergencyContactInput {
+  travelerId: string;
+  name: string;
+  phone: string;
 }

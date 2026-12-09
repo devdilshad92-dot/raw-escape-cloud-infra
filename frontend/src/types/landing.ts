@@ -33,6 +33,25 @@ export interface SiteSettings {
   liveWeather?: LiveWeather | null;
   /** Trek-page "Split Cost with Friends" drawer. */
   costSplitter?: CostSplitter | null;
+  /** Booking-pass countdown, readiness, calendar and emergency contacts. */
+  departureHub?: DepartureHub | null;
+}
+
+export interface DepartureHub {
+  enabled: boolean;
+  countdownHeading: string;
+  departedMessage: string;
+  readinessHeading: string;
+  paymentStepLabel: string;
+  contactsStepLabel: string;
+  packingStepLabel: string;
+  calendarHeading: string;
+  googleCalendarLabel: string;
+  icsLabel: string;
+  contactsHeading: string;
+  contactsIntro: string;
+  contactsSaveLabel: string;
+  contactsSavedMessage: string;
 }
 
 export interface CostSplitter {
@@ -452,6 +471,9 @@ export interface PickupPoint {
   name: string;
   time: string;
   location?: string | null;
+  /** Optional meeting-point coordinates; both or neither. */
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 /** One price tier of a trip (e.g. a pickup city); when a trip has any, bookings pick one. */
