@@ -43,6 +43,29 @@ export interface SiteSettings {
   referralDiscountInr?: number;
   /** Admin quick-message WhatsApp templates. */
   whatsappTemplates?: WhatsAppTemplatesConfig | null;
+  /** Site-wide motion level; older API responses may omit it. */
+  animationPreset?: AnimationPreset;
+  /** Traveller stories (reviews) layout. */
+  storiesLayout?: SectionLayout;
+  /** Social gallery layout. */
+  galleryLayout?: SectionLayout;
+}
+
+export type AnimationPreset = 'NONE' | 'SUBTLE' | 'CINEMATIC';
+export type SectionLayout = 'CAROUSEL' | 'GRID';
+
+/** One homepage hero slide; each CTA has both a label and a link, or neither. */
+export interface HeroSlide {
+  id: string;
+  imageUrl: string;
+  imageAlt: string;
+  badgeText: string;
+  headline: string;
+  subheadline: string;
+  primaryCtaLabel: string;
+  primaryCtaHref: string;
+  secondaryCtaLabel: string;
+  secondaryCtaHref: string;
 }
 
 export interface AltitudeLandmark {
@@ -410,6 +433,10 @@ export interface LandingPageData {
   siteSettings: SiteSettings;
   announcement: AnnouncementBanner | null;
   hero: HeroContent | null;
+  /** Hero carousel slides; the API falls back to one slide built from `hero`. */
+  heroSlides?: HeroSlide[];
+  /** Milliseconds per slide; 0 = no autoplay. */
+  heroAutoplayMs?: number;
   categories: CategoryFilter[];
   upcomingBatches: TripBatchCardData[];
   socialGallery: SocialGalleryConfig | null;

@@ -14,6 +14,9 @@ import type {
   TrailCondition,
   TrekComparison,
   AltitudeScaleConfig,
+  AnimationPreset,
+  HeroSlide,
+  SectionLayout,
   WhatsAppTemplatesConfig,
   PackingCategory,
   PickupPoint,
@@ -105,6 +108,13 @@ export interface AdminSettingsPayload {
   referralDiscountInr?: number;
   /** Admin quick-message WhatsApp templates; `null` keeps the defaults. */
   whatsappTemplates?: WhatsAppTemplatesConfig | null;
+  animationPreset?: AnimationPreset;
+  /** Hero carousel slides in display order; empty keeps the single hero. */
+  heroSlides?: HeroSlide[];
+  /** Milliseconds per slide; 0 = no autoplay, otherwise 2000–20000. */
+  heroAutoplayMs?: number;
+  storiesLayout?: SectionLayout;
+  galleryLayout?: SectionLayout;
 }
 
 export interface AdminSettingsRecord extends AdminSettingsPayload {

@@ -3,17 +3,17 @@
 @tailwind utilities;
 
 :root {
-  --color-deep-forest-green: #1E3F24;
-  --color-warm-off-white: #F8F9F6;
-  --color-bold-olive-accent: #4A6B22;
-  --color-forest-900: #1B3B2B;
-  --color-forest-800: #234B36;
-  --color-cream-50: #F8F7F4;
-  --color-primary: #1E3F24;
-  --color-secondary: #4A6B22;
-  --color-surface: #F8F9F6;
-  --color-on-surface: #191C1B;
-  --color-outline-variant: #C2C8BF;
+  --color-deep-forest-green: #143326;
+  --color-warm-off-white: #F7F5F0;
+  --color-forest-900: #143326;
+  --color-forest-800: #1E4635;
+  --color-cream-50: #F7F5F0;
+  --color-primary: #143326;
+  --color-secondary: #1E4635;
+  --color-accent: #C67D3B;
+  --color-surface: #F7F5F0;
+  --color-on-surface: #1C1917;
+  --color-outline-variant: #DDD8CE;
 }
 
 @layer base {
@@ -21,7 +21,7 @@
   body {
     background-color: var(--color-surface);
     color: var(--color-on-surface);
-    font-family: 'Instrument Sans', sans-serif;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     overflow-x: clip;
   }
 
@@ -48,7 +48,130 @@
   vertical-align: middle;
 }
 
+/* ---------------------------------------------------------------------------
+   Editorial motion utilities. Only transform and opacity animate (GPU-composited).
+   The level comes from the CMS preset via <html data-motion="none|subtle|cinematic">.
+   --------------------------------------------------------------------------- */
+:root {
+  --reveal-y: 28px;
+  --reveal-scale: 0.97;
+  --reveal-duration: 800ms;
+  --lift-y: -6px;
+}
+
+[data-motion='subtle'] {
+  --reveal-y: 12px;
+  --reveal-scale: 1;
+  --reveal-duration: 450ms;
+  --lift-y: -3px;
+}
+
+[data-motion='none'] {
+  --lift-y: 0px;
+}
+
+.motion-reveal {
+  opacity: 0;
+  transform: translate3d(0, var(--reveal-y), 0) scale(var(--reveal-scale));
+  transition:
+    opacity var(--reveal-duration) cubic-bezier(0.2, 0, 0, 1) var(--reveal-delay, 0ms),
+    transform var(--reveal-duration) cubic-bezier(0.2, 0, 0, 1) var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.motion-reveal[data-revealed='true'] {
+  opacity: 1;
+  transform: none;
+}
+
+[data-motion='none'] .motion-reveal {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+/* Soft elevation lift on hover (cards). */
+.motion-lift {
+  transition:
+    transform 300ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 300ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.motion-lift:hover,
+.motion-lift:focus-within {
+  transform: translate3d(0, var(--lift-y), 0);
+}
+
+/* Ken Burns drift on hero imagery: cinematic only. */
+@keyframes ken-burns {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.08) translate3d(-1%, -1%, 0);
+  }
+}
+
+[data-motion='cinematic'] .motion-ken-burns {
+  animation: ken-burns 9s cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+/* Shimmer sweep for scarcity badges ("Filling Fast"). */
+@keyframes shimmer-sweep {
+  from {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  to {
+    transform: translateX(220%) skewX(-20deg);
+  }
+}
+
+.motion-shimmer {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.motion-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: translateX(-120%) skewX(-20deg);
+  pointer-events: none;
+  z-index: -1;
+}
+
+[data-motion='cinematic'] .motion-shimmer::after {
+  animation: shimmer-sweep 2.6s ease-in-out infinite;
+}
+
+[data-motion='subtle'] .motion-shimmer::after {
+  animation: shimmer-sweep 4.5s ease-in-out infinite;
+}
+
+/* Hide native scrollbars on snap carousels while keeping them scrollable. */
+.scrollbar-none {
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .motion-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .motion-lift:hover,
+  .motion-lift:focus-within {
+    transform: none;
+  }
+
+
   *,
   *::before,
   *::after {
