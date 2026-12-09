@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import type { CategoryFilter, PublicServiceStatus, SiteSettings } from '../../types/landing';
 import { resolveNavLinks, type ResolvedNavLink } from '../../utils/navigation';
+import { useSyncMotionPreset } from '../../hooks/useMotionPreset';
 import { CloseIcon, MenuIcon, RawEscapeMark, WhatsAppIcon } from '../common/Icons';
 
 interface NavbarProps {
@@ -92,6 +93,8 @@ export function Navbar({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [isMenuOpen]);
 
+  // Every public page renders the Navbar, so it applies the CMS motion preset site-wide.
+  useSyncMotionPreset(siteSettings?.animationPreset);
   const navigation = siteSettings?.navigation;
   const linkOptions = { isHomepage, homepageSections: siteSettings?.homepageSections };
   const desktopLinks = resolveNavLinks(navigation, { ...linkOptions, placement: 'desktop' });
@@ -116,9 +119,9 @@ export function Navbar({
           className="md:hidden fixed inset-0 bg-on-surface/30"
         />
       )}
-      <header className="relative max-w-6xl mx-auto px-3.5 py-2 md:px-gutter-lg md:py-gutter-md flex items-center justify-between gap-gutter-md md:gap-gutter-lg rounded-xl bg-surface/80 backdrop-blur-md border border-outline-variant shadow-sm">
+      <header className="relative max-w-6xl mx-auto px-3.5 py-2 md:px-gutter-lg md:py-gutter-md flex items-center justify-between gap-gutter-md md:gap-gutter-lg rounded-2xl bg-surface/85 backdrop-blur-md border border-stone-200/60 shadow-glass">
         <Link to="/" className="flex items-center gap-gutter-sm shrink-0">
-          <div className="w-9 h-9 rounded-md bg-[#1A3B32] text-[#CAEAD5] flex items-center justify-center shrink-0 overflow-hidden">
+          <div className="w-9 h-9 rounded-md bg-primary text-primary-container flex items-center justify-center shrink-0 overflow-hidden">
             {siteSettings?.logoUrl ? (
               <img
                 src={siteSettings.logoUrl}

@@ -86,6 +86,8 @@ export function LandingPage({
           <HeroSection
             key={key}
             hero={data?.hero ?? null}
+            heroSlides={data?.heroSlides}
+            heroAutoplayMs={data?.heroAutoplayMs}
             categories={categories}
             activeCategory={activeCategory}
             isLoading={isLoading}
