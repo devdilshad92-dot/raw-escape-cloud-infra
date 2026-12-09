@@ -711,6 +711,36 @@ def resolve_altitude_scale(raw: object) -> AltitudeScaleSchema:
     return AltitudeScaleSchema.model_validate(DEFAULT_ALTITUDE_SCALE)
 
 
+class SectionCopySchema(CamelModel):
+    """Headings and labels for shared sections (stories, trek Q&A, category pills)."""
+
+    stories_heading: str = Field(min_length=1, max_length=80)
+    share_story_label: str = Field(min_length=1, max_length=40)
+    questions_heading: str = Field(min_length=1, max_length=80)
+    # {trip} is replaced with the trek title.
+    questions_subtitle: str = Field(default="", max_length=200)
+    all_trips_label: str = Field(min_length=1, max_length=30)
+
+
+DEFAULT_SECTION_COPY: dict[str, str] = {
+    "stories_heading": "Traveller Stories",
+    "share_story_label": "Share Your Trek Story",
+    "questions_heading": "Ask an Expedition Leader",
+    "questions_subtitle": "Real questions about {trip} answered by our route leaders.",
+    "all_trips_label": "All Trips",
+}
+
+
+def resolve_section_copy(raw: object) -> SectionCopySchema:
+    """Stored section copy, or the defaults when missing or no longer valid."""
+    if raw:
+        try:
+            return SectionCopySchema.model_validate(raw)
+        except ValueError:
+            pass
+    return SectionCopySchema.model_validate(DEFAULT_SECTION_COPY)
+
+
 class EnquiryPageSchema(CamelModel):
     """Copy for the /enquire qualification page and its unlocked state."""
 
@@ -816,6 +846,7 @@ class SiteSettingsSchema(CamelModel):
     lead_popup_subtitle: str = ""
     lead_popup_cta_label: str = ""
     enquiry_page: EnquiryPageSchema | None = None
+    section_copy: SectionCopySchema | None = None
     stories_layout: SectionLayout = "CAROUSEL"
     gallery_layout: SectionLayout = "CAROUSEL"
     # Visible homepage section keys, so menus on any page only link to sections that exist.

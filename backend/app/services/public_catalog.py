@@ -43,6 +43,7 @@ from app.schemas.public import (
     resolve_navigation,
     resolve_post_booking_addons,
     resolve_readiness_check,
+    resolve_section_copy,
     resolve_trek_comparison,
     stored_hero_slides,
 )
@@ -104,6 +105,7 @@ def _map_site_settings(row: SiteSettings) -> SiteSettingsSchema:
         lead_popup_subtitle=row.lead_popup_subtitle,
         lead_popup_cta_label=row.lead_popup_cta_label,
         enquiry_page=resolve_enquiry_page(row.enquiry_page),
+        section_copy=resolve_section_copy(row.section_copy),
         stories_layout=row.stories_layout,
         gallery_layout=row.gallery_layout,
         homepage_sections=[

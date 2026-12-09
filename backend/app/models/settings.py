@@ -173,6 +173,8 @@ class SiteSettings(TimestampMixin, Base):
     )
     # /enquire page copy; null keeps the defaults (see EnquiryPageSchema).
     enquiry_page: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Stories / trek Q&A headings and the "all trips" pill; null keeps the defaults.
+    section_copy: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     # Shared secret ManyChat / Meta DM bots send in X-Webhook-Secret; never returned by the API.
     social_webhook_secret: Mapped[str | None] = mapped_column(String(128), nullable=True)
     enable_google_sheets_sync: Mapped[bool] = mapped_column(

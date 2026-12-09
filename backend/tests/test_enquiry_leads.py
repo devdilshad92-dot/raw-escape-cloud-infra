@@ -397,3 +397,30 @@ async def test_lead_settings_are_public_but_secrets_are_not(
     assert public["enquiryPage"]["submitLabel"] == "Unlock trek details"
     for private in ("socialWebhookSecret", "googleSheetsWebhookUrl", "enableGoogleSheetsSync"):
         assert private not in public
+
+
+@pytest.mark.asyncio
+async def test_section_copy_defaults_and_admin_edits(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    await _seed(db_session)
+    public = (await client.get("/api/public/settings")).json()
+    assert public["sectionCopy"]["storiesHeading"] == "Traveller Stories"
+    assert public["sectionCopy"]["allTripsLabel"] == "All Trips"
+
+    content = await _auth_headers(db_session, role_slug=AdminRoleSlug.CONTENT_MANAGER)
+    current = (await client.get("/api/admin/settings", headers=content)).json()
+    copy = {**current["sectionCopy"], "storiesHeading": "Trail Diaries"}
+    saved = await client.put(
+        "/api/admin/settings", json={**current, "sectionCopy": copy}, headers=content
+    )
+    assert saved.status_code == 200, saved.text
+    assert (await client.get("/api/public/settings")).json()["sectionCopy"][
+        "storiesHeading"
+    ] == "Trail Diaries"
+    blank = await client.put(
+        "/api/admin/settings",
+        json={**current, "sectionCopy": {**copy, "allTripsLabel": ""}},
+        headers=content,
+    )
+    assert blank.status_code == 422

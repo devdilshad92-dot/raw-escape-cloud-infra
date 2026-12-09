@@ -627,6 +627,10 @@ are admin-only. With sync on, each new lead (not dedupe updates) is POSTed as JS
 Apps Script URL in a background task (8 s timeout, redirects not followed); a `2xx` or Apps
 Script's `302` sets `googleSheetSyncedAt`.
 
+`sectionCopy` (public and admin; null keeps defaults) holds `storiesHeading`, `shareStoryLabel`,
+`questionsHeading`, `questionsSubtitle` (`{trip}` is replaced with the trek title) and
+`allTripsLabel` (the first category pill on the homepage).
+
 ### Carousel photo upload
 
 `POST /api/admin/uploads/carousel-image` (multipart field `file`; content manager, operations
