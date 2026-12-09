@@ -1,4 +1,6 @@
 import { CheckCircleIcon } from './Icons';
+import { CountUpText } from '../motion/CountUpText';
+import { MotionReveal } from '../motion/MotionReveal';
 
 interface TrustBadgesProps {
   /** CMS-managed labels from site settings, in display order. */
@@ -16,14 +18,16 @@ export function TrustBadges({ badges, className = '' }: TrustBadgesProps) {
   return (
     <section aria-label="Why travel with us" className={className}>
       <ul className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-gutter-sm">
-        {items.map((badge) => (
-          <li
+        {items.map((badge, index) => (
+          <MotionReveal
+            as="li"
             key={badge}
-            className="inline-flex items-center gap-1.5 sm:gap-gutter-xs px-3 sm:px-gutter-md py-1.5 sm:py-gutter-xs rounded-full bg-primary-container/30 border border-outline-variant font-label text-xs sm:text-label-md text-on-surface"
+            index={index}
+            className="inline-flex items-center gap-1.5 sm:gap-gutter-xs px-3 sm:px-gutter-md py-1.5 sm:py-gutter-xs rounded-full bg-surface-container-lowest border border-stone-200/70 shadow-card font-label text-xs sm:text-label-md text-on-surface"
           >
             <CheckCircleIcon className="w-4 h-4 text-primary shrink-0" />
-            <span>{badge}</span>
-          </li>
+            <CountUpText text={badge} />
+          </MotionReveal>
         ))}
       </ul>
     </section>

@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import type { Faq } from '../../types/landing';
+import { MotionReveal } from '../motion/MotionReveal';
 
 interface FaqAccordionProps {
   faqs: Faq[] | null | undefined;
@@ -50,7 +51,10 @@ export function FaqAccordion({
               {group.category}
             </h3>
           )}
-          <ul className="flex flex-col rounded-xl border border-outline-variant bg-surface-container-low divide-y divide-outline-variant">
+          <MotionReveal
+            as="ul"
+            className="flex flex-col rounded-2xl border border-stone-200/70 bg-surface-container-lowest shadow-card divide-y divide-stone-200/70"
+          >
             {group.faqs.map((faq) => {
               const isOpen = openId === faq.id;
               const panelId = `${idPrefix}-answer-${faq.id}`;
@@ -83,7 +87,7 @@ export function FaqAccordion({
                 </li>
               );
             })}
-          </ul>
+          </MotionReveal>
         </div>
       ))}
     </section>

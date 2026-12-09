@@ -1,4 +1,5 @@
 import type { BeginnerGuide } from '../../types/landing';
+import { MotionReveal } from '../motion/MotionReveal';
 
 interface BeginnerGuideSectionProps {
   guide: BeginnerGuide | null | undefined;
@@ -24,16 +25,18 @@ export function BeginnerGuideSection({ guide }: BeginnerGuideSectionProps) {
       </div>
       <ol className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
         {guide.steps.map((step, index) => (
-          <li
+          <MotionReveal
+            as="li"
             key={`${index}-${step.title}`}
-            className="flex flex-col gap-gutter-xs p-gutter-lg rounded-lg bg-on-primary/10"
+            index={index}
+            className="flex flex-col gap-gutter-xs p-gutter-lg rounded-2xl bg-on-primary/10 ring-1 ring-on-primary/10"
           >
             <span aria-hidden="true" className="font-mono text-mono-sm opacity-80">
               Step {index + 1}
             </span>
-            <h3 className="font-headline text-title-md">{step.title}</h3>
+            <h3 className="font-display text-title-md">{step.title}</h3>
             <p className="font-body text-body-md opacity-90">{step.description}</p>
-          </li>
+          </MotionReveal>
         ))}
       </ol>
     </section>
