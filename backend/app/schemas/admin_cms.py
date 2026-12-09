@@ -328,6 +328,7 @@ class AdminTripCreateRequest(CamelModel):
     cover_image_alt: str = Field(min_length=1, max_length=300)
     gallery_images: list[GalleryImageSchema] = Field(default_factory=list)
     itinerary: list[ItineraryDaySchema] = Field(default_factory=list)
+    show_elevation_profile: bool = False
     inclusions: list[str] = Field(default_factory=list)
     exclusions: list[str] = Field(default_factory=list)
     pickup_points: list[PickupPointSchema] = Field(default_factory=list)
@@ -379,6 +380,7 @@ class AdminTripUpdateRequest(CamelModel):
     cover_image_alt: str | None = Field(default=None, min_length=1, max_length=300)
     gallery_images: list[GalleryImageSchema] | None = None
     itinerary: list[ItineraryDaySchema] | None = None
+    show_elevation_profile: bool | None = None
     inclusions: list[str] | None = None
     exclusions: list[str] | None = None
     pickup_points: list[PickupPointSchema] | None = None
@@ -413,6 +415,7 @@ class AdminTripResponse(CamelModel):
     difficulty: str
     region: str | None = None
     max_altitude_m: int | None = None
+    show_elevation_profile: bool = False
     how_to_reach: HowToReachSchema | None = None
     cancellation_policy: str | None = None
     packages: list[TripPackageSchema] = Field(default_factory=list)

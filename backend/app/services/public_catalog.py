@@ -526,6 +526,7 @@ async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSche
         next_batch_date=active_batches[0].start_date if active_batches else None,
         gallery_images=trip.gallery_images or [],
         itinerary=trip.itinerary or [],
+        show_elevation_profile=trip.show_elevation_profile,
         inclusions=trip.inclusions or [],
         exclusions=trip.exclusions or [],
         pickup_points=trip.pickup_points or [],

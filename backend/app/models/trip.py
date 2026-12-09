@@ -12,6 +12,7 @@ from sqlalchemy import (
     Table,
     Text,
     Uuid,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -84,6 +85,10 @@ class Trip(TimestampMixin, Base):
 
     gallery_images: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
     itinerary: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    # Draw the Elevation & Distance Profile from each day's altitude_ft / distance_km.
+    show_elevation_profile: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     inclusions: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     exclusions: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     pickup_points: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
