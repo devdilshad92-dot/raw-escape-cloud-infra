@@ -99,4 +99,6 @@ class SiteSettings(TimestampMixin, Base):
     referral_discount_inr: Mapped[int] = mapped_column(
         Integer, nullable=False, default=250, server_default="250"
     )
+    # CMS-editable WhatsApp quick templates for Admin Bookings follow-ups.
+    whatsapp_templates: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
