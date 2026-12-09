@@ -3,6 +3,7 @@
 Modular monolith trek booking & CMS platform (`React + Vite` storefront/admin + `FastAPI + PostgreSQL 16` backend).
 
 ## Structure & Entrypoints
+
 - `frontend/src/main.tsx`, `frontend/src/App.tsx`: Vite/React 19 SPA routes (`/`, `/destinations`, `/destinations/:slug`, `/book/:batchId`, `/booking/:bookingId`, `/admin/login`, `/admin/dashboard`).
 - `frontend/src/pages/`, `frontend/src/components/`, `frontend/src/services/`, `frontend/src/context/`: Storefront & admin views, typed API clients, in-memory `AdminAuthProvider`.
 - `frontend/tests/`: Vitest + React Testing Library specs (`tests/*.test.{ts,tsx}`).
@@ -14,7 +15,7 @@ Modular monolith trek booking & CMS platform (`React + Vite` storefront/admin + 
 - `docs/`: API specs (`docs/api/`) and deployment runbooks (`docs/deployment/`).
 
 ## Build, Lint & Test Commands
+
 - Frontend (`cd frontend`): `npm run dev` | `npm run build` | `npm run lint` | `npm test -- --run`
 - Backend (`cd backend`): `.venv/bin/uvicorn app.main:app --reload` | `.venv/bin/alembic upgrade head` | `.venv/bin/pytest -q` | `.venv/bin/ruff check .`
 - Local DB: `docker compose up -d postgres`
-

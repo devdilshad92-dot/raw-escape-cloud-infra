@@ -280,3 +280,4 @@ describe('Departure Hub & Squad Referrals (Items 3 & 6)', () => {
     expect(screen.getByTestId('checkout-total-payable')).toHaveTextContent('₹2,749');
   });
 });
+

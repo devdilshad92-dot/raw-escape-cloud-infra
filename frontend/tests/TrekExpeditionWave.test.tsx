@@ -238,3 +238,4 @@ describe('TrekDetailPage expedition wave (Items 1, 2, 4, 5)', () => {
     ).toBeInTheDocument();
   });
 });
+
