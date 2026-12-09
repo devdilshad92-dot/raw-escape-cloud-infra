@@ -9,8 +9,10 @@ from app.core.exceptions import NotFoundError
 from app.models import Batch, Category, Review, SiteSettings, SocialGalleryItem, Trip
 from app.models.settings import with_default_sections
 from app.schemas.public import (
+    MAX_DATE_PILLS,
     AnnouncementBannerSchema,
     BatchAvailabilitySchema,
+    BatchDatePillSchema,
     BeginnerGuideSchema,
     CategoryDetailSchema,
     CategoryFilterSchema,
@@ -29,6 +31,7 @@ from app.schemas.public import (
     TripSummarySchema,
     compact_how_to_reach,
     group_flat_packing_items,
+    resolve_batch_discovery,
     resolve_navigation,
 )
 from app.services.faqs import list_public_faqs
@@ -101,7 +104,9 @@ def _reference_price_fields(original: int | None, active: int) -> dict[str, Any]
     }
 
 
-def _map_batch_card(batch: Batch) -> TripBatchCardSchema:
+def _map_batch_card(
+    batch: Batch, date_pills: list[BatchDatePillSchema] | None = None
+) -> TripBatchCardSchema:
     trip = batch.trip
     category_slugs = [cat.slug for cat in trip.categories if cat.is_active]
     return TripBatchCardSchema(
@@ -121,7 +126,29 @@ def _map_batch_card(batch: Batch) -> TripBatchCardSchema:
         image_url=trip.cover_image_url,
         image_alt=trip.cover_image_alt,
         category_slugs=category_slugs,
+        start_date=batch.start_date,
+        end_date=batch.end_date,
+        difficulty=trip.difficulty,
+        region=trip.region,
+        date_pills=date_pills or [],
     )
+
+
+def _date_pills_by_trip(batches: list[Batch]) -> dict[Any, list[BatchDatePillSchema]]:
+    """Each trip's first departures among `batches` (already in date order)."""
+    pills: dict[Any, list[BatchDatePillSchema]] = {}
+    for batch in batches:
+        trip_pills = pills.setdefault(batch.trip_id, [])
+        if len(trip_pills) < MAX_DATE_PILLS:
+            trip_pills.append(
+                BatchDatePillSchema(
+                    id=str(batch.id),
+                    start_date=batch.start_date,
+                    end_date=batch.end_date,
+                    seats_left=batch.seats_left,
+                )
+            )
+    return pills
 
 
 def clean_packing_list(raw: Any) -> list[dict[str, Any]]:
@@ -222,13 +249,12 @@ async def list_public_categories(db: AsyncSession) -> list[CategoryDetailSchema]
     ]
 
 
-async def list_upcoming_batches(
+async def _upcoming_batch_rows(
     db: AsyncSession,
     *,
     trip_slug: str | None = None,
     category_slug: str | None = None,
-) -> list[TripBatchCardSchema]:
-    """Return upcoming published batches for published trips."""
+) -> list[Batch]:
     today = date.today()
     stmt = (
         select(Batch)
@@ -249,8 +275,23 @@ async def list_upcoming_batches(
         stmt = stmt.where(Trip.categories.any(Category.slug == category_slug))
 
     result = await db.execute(stmt)
-    batches = result.scalars().unique().all()
-    return [_map_batch_card(batch) for batch in batches]
+    return list(result.scalars().unique().all())
+
+
+def _map_batch_cards(batches: list[Batch]) -> list[TripBatchCardSchema]:
+    pills = _date_pills_by_trip(batches)
+    return [_map_batch_card(batch, pills.get(batch.trip_id)) for batch in batches]
+
+
+async def list_upcoming_batches(
+    db: AsyncSession,
+    *,
+    trip_slug: str | None = None,
+    category_slug: str | None = None,
+) -> list[TripBatchCardSchema]:
+    """Return upcoming published batches for published trips."""
+    rows = await _upcoming_batch_rows(db, trip_slug=trip_slug, category_slug=category_slug)
+    return _map_batch_cards(rows)
 
 
 async def list_public_social_moments(db: AsyncSession) -> list[SocialMomentSchema]:
@@ -296,7 +337,11 @@ async def get_landing_page_data(db: AsyncSession) -> LandingPageResponse:
     """Assemble the full CMS-driven payload expected by `/frontend` LandingPage."""
     settings_row = await _fetch_settings_row(db)
     categories = await list_public_categories(db)
-    upcoming_batches = await list_upcoming_batches(db)
+    batch_rows = await _upcoming_batch_rows(db)
+    upcoming_batches = _map_batch_cards(batch_rows)
+    batches_updated_at = max(
+        (b.updated_at for b in batch_rows if b.updated_at), default=None
+    )
 
     announcement = None
     if settings_row.announcement_message:
@@ -341,6 +386,8 @@ async def get_landing_page_data(db: AsyncSession) -> LandingPageResponse:
             CategoryFilterSchema(id=c.id, slug=c.slug, label=c.label) for c in categories
         ],
         upcoming_batches=upcoming_batches,
+        batch_discovery=resolve_batch_discovery(settings_row.batch_discovery),
+        batches_updated_at=batches_updated_at,
         social_gallery=social_gallery,
         reviews=await list_public_reviews(db),
         beginner_guide=(
@@ -410,6 +457,7 @@ async def list_public_trips(
                 location_summary=trip.location_summary,
                 duration_label=trip.duration_label,
                 difficulty=trip.difficulty,
+                region=trip.region,
                 short_description=trip.short_description,
                 base_price_inr=trip.base_price_inr,
                 price_formatted=format_inr(trip.base_price_inr),
@@ -457,6 +505,7 @@ async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSche
         location_summary=trip.location_summary,
         duration_label=trip.duration_label,
         difficulty=trip.difficulty,
+        region=trip.region,
         short_description=trip.short_description,
         description=trip.description,
         max_altitude_m=trip.max_altitude_m,

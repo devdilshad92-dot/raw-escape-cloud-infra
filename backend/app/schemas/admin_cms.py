@@ -9,6 +9,7 @@ from app.schemas.public import (
     MAX_CANCELLATION_POLICY_LENGTH,
     MAX_GEAR_ITEMS,
     MAX_TRIP_PACKAGES,
+    BatchDiscoverySchema,
     BeginnerGuideSchema,
     CamelModel,
     GalleryImageSchema,
@@ -80,6 +81,8 @@ class _AdminSettingsFields(CamelModel):
     beginner_guide: BeginnerGuideSchema | None = None
     # Omit or send null to keep the default menu.
     navigation: NavigationConfigSchema | None = None
+    # Omit or send null to keep the default homepage batch controls.
+    batch_discovery: BatchDiscoverySchema | None = None
 
 
 MAX_TRUST_BADGES = 8
@@ -295,12 +298,22 @@ def check_advance_below_price(advance: int | None, price: int | None) -> bool:
     return advance is None or (price is not None and 0 < advance < price)
 
 
+def blank_to_none(value: object) -> object:
+    """Trim free text; an empty value clears the field."""
+    if isinstance(value, str):
+        value = " ".join(value.split())
+        return value or None
+    return value
+
+
 class AdminTripCreateRequest(CamelModel):
     slug: str = Field(min_length=2, max_length=120, pattern=r"^[a-z0-9-]+$")
     title: str = Field(min_length=2, max_length=200)
     location_summary: str = Field(min_length=2, max_length=200)
     duration_label: str = Field(min_length=1, max_length=60)
     difficulty: str = Field(default="Moderate", min_length=2, max_length=40)
+    region: str | None = Field(default=None, max_length=80)
+    _region = field_validator("region", mode="before")(blank_to_none)
     # Highest point of the trek in metres; printed on completion certificates.
     max_altitude_m: int | None = Field(default=None, ge=1, le=9000)
     short_description: str | None = Field(default=None, max_length=1000)
@@ -350,6 +363,8 @@ class AdminTripUpdateRequest(CamelModel):
     location_summary: str | None = Field(default=None, min_length=2, max_length=200)
     duration_label: str | None = Field(default=None, min_length=1, max_length=60)
     difficulty: str | None = Field(default=None, min_length=2, max_length=40)
+    region: str | None = Field(default=None, max_length=80)
+    _region = field_validator("region", mode="before")(blank_to_none)
     # Send null to clear.
     max_altitude_m: int | None = Field(default=None, ge=1, le=9000)
     short_description: str | None = Field(default=None, max_length=1000)
@@ -396,6 +411,7 @@ class AdminTripResponse(CamelModel):
     location_summary: str
     duration_label: str
     difficulty: str
+    region: str | None = None
     max_altitude_m: int | None = None
     how_to_reach: HowToReachSchema | None = None
     cancellation_policy: str | None = None

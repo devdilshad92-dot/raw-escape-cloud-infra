@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import AsyncSessionLocal
 from app.models import Batch, Category, SiteSettings, SocialGalleryItem, Trip
-from app.schemas.public import DEFAULT_NAVIGATION
+from app.schemas.public import DEFAULT_BATCH_DISCOVERY, DEFAULT_NAVIGATION
 
 CATEGORY_SEEDS: list[dict[str, Any]] = [
     {
@@ -90,6 +90,7 @@ def _build_trip_seeds(today: date) -> list[dict[str, Any]]:
             "slug": "netravathi-peak",
             "title": "Netravathi Peak Trek",
             "location_summary": "Chikmagalur, Western Ghats",
+            "region": "Western Ghats",
             "duration_label": "2D/1N",
             "difficulty": "Moderate",
             "short_description": (
@@ -156,6 +157,7 @@ def _build_trip_seeds(today: date) -> list[dict[str, Any]]:
             "slug": "kedarkantha",
             "title": "Kedarkantha Trek",
             "location_summary": "Sankri, Uttarakhand",
+            "region": "Himalayas",
             "duration_label": "5D/4N",
             "difficulty": "Moderate",
             "short_description": (
@@ -227,6 +229,7 @@ def _build_trip_seeds(today: date) -> list[dict[str, Any]]:
             "slug": "kodikuthimala",
             "title": "Kodikuthimala Sunrise Trek",
             "location_summary": "Malappuram, Kerala",
+            "region": "Kerala",
             "duration_label": "1D",
             "difficulty": "Easy",
             "short_description": (
@@ -274,6 +277,7 @@ def _build_trip_seeds(today: date) -> list[dict[str, Any]]:
             "slug": "wayanad",
             "title": "Wayanad Shola & Camp Trail",
             "location_summary": "Wayanad, Kerala",
+            "region": "Kerala",
             "duration_label": "2D/1N",
             "difficulty": "Moderate",
             "short_description": (
@@ -327,6 +331,7 @@ def _build_trip_seeds(today: date) -> list[dict[str, Any]]:
             "slug": "goa",
             "title": "South Goa Coastal Ridge & Camp",
             "location_summary": "Canacona, South Goa",
+            "region": "Goa",
             "duration_label": "3D/2N",
             "difficulty": "Easy",
             "short_description": (
@@ -431,6 +436,7 @@ async def seed_database(session: AsyncSession) -> None:
             },
             trust_badges=list(TRUST_BADGE_SEEDS),
             navigation=copy.deepcopy(DEFAULT_NAVIGATION),
+            batch_discovery=copy.deepcopy(DEFAULT_BATCH_DISCOVERY),
         )
         session.add(settings)
     else:
@@ -439,6 +445,8 @@ async def seed_database(session: AsyncSession) -> None:
             settings.trust_badges = list(TRUST_BADGE_SEEDS)
         if not settings.navigation:
             settings.navigation = copy.deepcopy(DEFAULT_NAVIGATION)
+        if not settings.batch_discovery:
+            settings.batch_discovery = copy.deepcopy(DEFAULT_BATCH_DISCOVERY)
 
     has_gallery_items = await session.scalar(select(SocialGalleryItem.id).limit(1))
     if has_gallery_items is None:
@@ -472,6 +480,9 @@ async def seed_database(session: AsyncSession) -> None:
             )
             session.add(trip)
             await session.flush()
+        elif trip.region is None and trip_data.get("region"):
+            # Backfill trips seeded before regions existed; admins edit them in the CMS.
+            trip.region = trip_data["region"]
 
         for batch_data in batches_data:
             batch_res = await session.execute(

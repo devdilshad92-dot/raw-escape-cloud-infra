@@ -46,7 +46,11 @@ from app.schemas.admin_cms import (
     AuditLogResponse,
     check_advance_below_price,
 )
-from app.schemas.public import compact_how_to_reach, resolve_navigation
+from app.schemas.public import (
+    compact_how_to_reach,
+    resolve_batch_discovery,
+    resolve_navigation,
+)
 from app.services.booking import _as_utc, transition_booking_status
 from app.services.certificates import issue_certificates
 from app.services.public_catalog import clean_gear_items, clean_packages
@@ -97,6 +101,7 @@ def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
         trust_badges=row.trust_badges or [],
         beginner_guide=row.beginner_guide,
         navigation=resolve_navigation(row.navigation),
+        batch_discovery=resolve_batch_discovery(row.batch_discovery),
         social_gallery=(
             {k: v for k, v in row.social_gallery.items() if k != "moments"}
             if row.social_gallery
@@ -122,6 +127,7 @@ def _to_trip_response(trip: Trip) -> AdminTripResponse:
         location_summary=trip.location_summary,
         duration_label=trip.duration_label,
         difficulty=trip.difficulty,
+        region=trip.region,
         max_altitude_m=trip.max_altitude_m,
         how_to_reach=compact_how_to_reach(trip.how_to_reach),
         cancellation_policy=trip.cancellation_policy,

@@ -67,6 +67,8 @@ class Trip(TimestampMixin, Base):
     location_summary: Mapped[str] = mapped_column(String(200), nullable=False)
     duration_label: Mapped[str] = mapped_column(String(60), nullable=False)
     difficulty: Mapped[str] = mapped_column(String(40), nullable=False, default="Moderate")
+    # Broad area used by the homepage region filter, e.g. "Western Ghats" or "Himalayas".
+    region: Mapped[str | None] = mapped_column(String(80), nullable=True)
     short_description: Mapped[str | None] = mapped_column(Text, nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     base_price_inr: Mapped[int] = mapped_column(Integer, nullable=False)
