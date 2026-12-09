@@ -1,12 +1,21 @@
+import asyncio
 import uuid
 
+from fastapi import UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.exceptions import AppError, ForbiddenError
 from app.integrations.s3.client import S3Presigner
 from app.models import AdminRoleSlug, AdminUser, AuditLog
-from app.schemas.media import PresignedUploadRequest, PresignedUploadResponse, UploadCategory
+from app.schemas.media import (
+    CarouselImageUploadResponse,
+    PresignedUploadRequest,
+    PresignedUploadResponse,
+    UploadCategory,
+)
+from app.services.image_processing import process_carousel_image
+from app.services.media_storage import MediaStorage
 
 _PUBLIC_CATEGORIES = {
     UploadCategory.SITE_LOGO,
@@ -138,4 +147,56 @@ async def issue_presigned_upload_url(
         expires_in_seconds=settings.s3_presigned_expire_seconds,
         visibility="public" if is_public else "private",
         public_url=public_url,
+    )
+
+
+CAROUSEL_UPLOAD_CATEGORY = UploadCategory.HERO_BANNER
+
+
+async def store_carousel_image(
+    db: AsyncSession,
+    *,
+    upload: UploadFile,
+    admin: AdminUser,
+    storage: MediaStorage,
+) -> CarouselImageUploadResponse:
+    """Validate, normalise and store one public carousel photo; returns its public URL."""
+    # Same role rule as other public CMS media (content, operations, super admin).
+    _authorize_upload_category(admin, CAROUSEL_UPLOAD_CATEGORY)
+    max_bytes = get_settings().s3_max_upload_bytes
+    data = await upload.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise AppError(
+            f"Photos must be {max_bytes // (1024 * 1024)} MB or smaller.",
+            status_code=413,
+            code="file_too_large",
+        )
+    if not data:
+        raise AppError("The uploaded file is empty.", status_code=400, code="empty_upload")
+
+    processed = await asyncio.to_thread(process_carousel_image, data, upload.content_type)
+    key = f"public/carousel/{uuid.uuid4().hex}.webp"
+    url = await storage.save(key, processed.data, "image/webp")
+
+    db.add(
+        AuditLog(
+            actor_admin_id=admin.id,
+            action="media.carousel_image_uploaded",
+            resource_type="media_object",
+            resource_id=key,
+            details={
+                "source_content_type": upload.content_type,
+                "source_bytes": len(data),
+                "stored_bytes": len(processed.data),
+                "width": processed.width,
+                "height": processed.height,
+            },
+        )
+    )
+    await db.commit()
+    return CarouselImageUploadResponse(
+        url=url,
+        width=processed.width,
+        height=processed.height,
+        size_bytes=len(processed.data),
     )

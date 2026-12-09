@@ -27,3 +27,6 @@ coverage/
 .DS_Store
 *.log
 
+
+# Local-dev uploads (production stores media in S3)
+backend/media/

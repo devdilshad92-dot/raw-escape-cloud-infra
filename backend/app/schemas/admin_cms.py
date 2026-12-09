@@ -61,6 +61,8 @@ from app.schemas.public import (
 )
 
 _HTTPS_URL_PATTERN = r"^https://\S+$"
+# Images may also be local-dev uploads served by the backend at /media (see carousel uploads).
+_IMAGE_URL_PATTERN = r"^(https://\S+|/media/[A-Za-z0-9/_.-]+)$"
 
 
 class SocialGalleryHeaderSchema(CamelModel):
@@ -304,7 +306,7 @@ class AdminSettingsResponse(_AdminSettingsFields):
 
 
 class AdminSocialGalleryItemCreateRequest(CamelModel):
-    image_url: str = Field(min_length=9, max_length=500, pattern=_HTTPS_URL_PATTERN)
+    image_url: str = Field(min_length=9, max_length=500, pattern=_IMAGE_URL_PATTERN)
     image_alt: str = Field(min_length=1, max_length=300)
     caption: str = Field(default="", max_length=300)
     post_url: str = Field(min_length=9, max_length=500, pattern=_HTTPS_URL_PATTERN)
@@ -314,7 +316,7 @@ class AdminSocialGalleryItemCreateRequest(CamelModel):
 
 class AdminSocialGalleryItemUpdateRequest(CamelModel):
     image_url: str | None = Field(
-        default=None, min_length=9, max_length=500, pattern=_HTTPS_URL_PATTERN
+        default=None, min_length=9, max_length=500, pattern=_IMAGE_URL_PATTERN
     )
     image_alt: str | None = Field(default=None, min_length=1, max_length=300)
     caption: str | None = Field(default=None, max_length=300)
