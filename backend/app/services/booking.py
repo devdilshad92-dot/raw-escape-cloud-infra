@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import get_settings
-from app.core.exceptions import ConflictError, NotFoundError
+from app.core.exceptions import AppError, ConflictError, NotFoundError
 from app.core.rate_limit import (
     booking_rate_limiter,
     booking_update_rate_limiter,
@@ -146,9 +146,18 @@ async def _release_batch_reserved_seats(
 def _split_promo_and_referral(
     promo_code: str | None, referral_code: str | None
 ) -> tuple[str | None, str | None, bool]:
-    """Allow entering `SQUAD-...` codes into either `referralCode` or `promoCode`."""
+    """Allow entering `SQUAD-...` codes into either `referralCode` or `promoCode`.
+
+    A booking gets one discount code: a promo code or a squad referral, never both.
+    """
     if referral_code:
-        return promo_code, referral_code, False
+        if promo_code:
+            raise AppError(
+                "Use either a promo code or a squad referral code, not both.",
+                status_code=422,
+                code="discount_codes_conflict",
+            )
+        return None, referral_code, False
     if promo_code and promo_code.upper().startswith("SQUAD-"):
         return None, promo_code, True
     return promo_code, None, False
