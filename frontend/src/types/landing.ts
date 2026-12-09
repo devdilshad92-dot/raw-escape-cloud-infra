@@ -292,6 +292,10 @@ export interface ItineraryDay {
   day: number;
   title: string;
   description: string;
+  /** Highest point reached that day, in feet; drives the Elevation & Distance Profile. */
+  altitudeFt?: number | null;
+  /** Distance walked that day, in km. */
+  distanceKm?: number | null;
 }
 
 /** One group of a trip's packing checklist, e.g. "Clothing" with its items. */
@@ -345,6 +349,8 @@ export interface TripDetail extends TripSummary {
   groupDiscountPercent?: number | null;
   galleryImages: GalleryImage[];
   itinerary: ItineraryDay[];
+  /** Admin toggle: draw the Elevation & Distance Profile from the itinerary figures. */
+  showElevationProfile?: boolean;
   inclusions: string[];
   exclusions: string[];
   pickupPoints: PickupPoint[];

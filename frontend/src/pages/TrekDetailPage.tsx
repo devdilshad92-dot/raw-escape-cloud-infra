@@ -22,6 +22,7 @@ import { PackageSelector } from '../components/destinations/PackageSelector';
 import { GearRateCard } from '../components/destinations/GearRateCard';
 import { TripPackingList } from '../components/destinations/TripPackingList';
 import { TrekActionBar } from '../components/destinations/TrekActionBar';
+import { ElevationProfileChart } from '../components/destinations/ElevationProfileChart';
 import {
   cheapestPackage,
   checkoutPath,
@@ -667,6 +668,8 @@ export function TrekDetailPage() {
                   </div>
                 )}
               </section>
+
+              {trip.showElevationProfile && <ElevationProfileChart itinerary={trip.itinerary} />}
 
               <section aria-labelledby="itinerary-heading" className="flex flex-col gap-gutter-md">
                 <h2 id="itinerary-heading" className="font-headline text-headline-md text-on-surface">
