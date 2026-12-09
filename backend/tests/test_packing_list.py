@@ -37,13 +37,71 @@ def _trip_payload(**overrides: object) -> dict[str, object]:
 
 def test_clean_packing_list_drops_malformed_stored_data() -> None:
     raw = [
-        "not a group",
+        42,
         {"category": "", "items": ["x"]},
         {"category": "Empty", "items": []},
         {"category": "Gear", "items": ["Headlamp", 42, "  ", "x" * 200]},
     ]
     assert clean_packing_list(raw) == [{"category": "Gear", "items": ["Headlamp", "x" * 120]}]
     assert clean_packing_list(None) == []
+    assert clean_packing_list("not a list") == []
+
+
+def test_clean_packing_list_groups_legacy_flat_items() -> None:
+    # Lists saved before categories existed were plain strings.
+    assert clean_packing_list([" Torch ", "Water bottle", "  "]) == [
+        {"category": "Essentials", "items": ["Torch", "Water bottle"]}
+    ]
+    # Mixed data: loose strings lead, and merge into an existing Essentials group.
+    stored = [{"category": "Essentials", "items": ["Cap"]}, "Torch", PACKING[1]]
+    assert clean_packing_list(stored) == [
+        {"category": "Essentials", "items": ["Torch", "Cap"]},
+        {"category": "Documents", "items": ["Government ID"]},
+    ]
+    assert stored[0] == {"category": "Essentials", "items": ["Cap"]}, "stored data unchanged"
+    assert clean_packing_list(["Torch", {"category": "Gear", "items": ["Headlamp"]}]) == [
+        {"category": "Essentials", "items": ["Torch"]},
+        {"category": "Gear", "items": ["Headlamp"]},
+    ]
+
+
+@pytest.mark.asyncio
+async def test_legacy_flat_list_reaches_trip_page_and_booking_checklist(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    batch = await _batch(db_session)
+    trip = await db_session.get(Trip, batch.trip_id)
+    assert trip is not None
+    trip.packing_list = ["Torch", "Rain poncho"]
+    await db_session.commit()
+
+    expected = [{"category": "Essentials", "items": ["Torch", "Rain poncho"]}]
+    detail = (await client.get("/api/public/trips/netravathi-peak")).json()
+    assert detail["packingList"] == expected
+    booking = await client.post(BOOKINGS_URL, json=_booking_payload(batch))
+    assert booking.status_code == 201, booking.text
+    assert booking.json()["packingList"] == expected
+
+
+@pytest.mark.asyncio
+async def test_admin_accepts_flat_packing_list_as_essentials(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.CONTENT_MANAGER)
+    batch = await _batch(db_session)
+    res = await client.patch(
+        f"/api/admin/trips/{batch.trip_id}",
+        json={"packingList": ["Torch", " ", {"category": "Documents", "items": ["ID"]}]},
+        headers=headers,
+    )
+    assert res.status_code == 200, res.text
+    stored = await db_session.get(Trip, batch.trip_id)
+    assert stored is not None
+    await db_session.refresh(stored)
+    assert stored.packing_list == [
+        {"category": "Essentials", "items": ["Torch"]},
+        {"category": "Documents", "items": ["ID"]},
+    ]
 
 
 @pytest.mark.asyncio
@@ -122,3 +180,21 @@ def test_brochure_packing_section_follows_the_toggle(show: bool) -> None:
 
     assert ("What to Pack" in html) is show
     assert ("Trekking shoes" in html) is show
+
+
+def test_brochure_renders_legacy_flat_list_under_essentials() -> None:
+    context, images = build_brochure_context(
+        trip=_fake_trip(packing_list=["Head torch", "Rain poncho"]),
+        batches=[_fake_batch(10)],
+        settings_row=None,
+        reviews=[],
+        options=AdminBrochureRequest(show_packing_list=True),
+        site_url="https://rawescape.in",
+        today=date(2026, 12, 1),
+        is_custom_quote=False,
+    )
+    html = renderer.render_brochure_html(context, images, for_pdf=False)
+
+    assert "Essentials" in html
+    assert "Head torch" in html
+    assert "Rain poncho" in html
