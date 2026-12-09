@@ -641,7 +641,7 @@ export function CheckoutPage() {
               <div className="flex items-center gap-gutter-md">
                 <Link
                   to={`/destinations/${trip.slug}`}
-                  className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container transition-colors font-label text-label-md"
+                  className="shrink-0 whitespace-nowrap inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container transition-colors font-label text-label-md"
                 >
                   <ArrowBackIcon className="w-4 h-4" />
                   <span>Back to Trek</span>
