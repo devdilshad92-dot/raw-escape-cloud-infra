@@ -24,13 +24,13 @@ function formatDateRange(startDate: string, endDate: string): string {
 }
 
 const STATUS_BADGE_CLASS: Record<string, string> = {
-  CONFIRMED: 'bg-success/15 text-success',
-  COMPLETED: 'bg-success/15 text-success',
-  PAYMENT_PENDING: 'bg-secondary-container text-on-secondary-container',
-  RESERVED: 'bg-secondary-container text-on-secondary-container',
-  CANCELLED: 'bg-error-container text-on-error-container',
-  EXPIRED: 'bg-error-container text-on-error-container',
-  PAYMENT_FAILED: 'bg-error-container text-on-error-container',
+  CONFIRMED: 'bg-success/10 text-success ring-success/25',
+  COMPLETED: 'bg-success/10 text-success ring-success/25',
+  PAYMENT_PENDING: 'bg-accent-container text-accent-ink ring-accent/30',
+  RESERVED: 'bg-accent-container text-accent-ink ring-accent/30',
+  CANCELLED: 'bg-error-container text-on-error-container ring-error/25',
+  EXPIRED: 'bg-error-container text-on-error-container ring-error/25',
+  PAYMENT_FAILED: 'bg-error-container text-on-error-container ring-error/25',
 };
 
 /**
@@ -82,19 +82,19 @@ export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
   };
 
   const badgeClass =
-    STATUS_BADGE_CLASS[booking.status] ?? 'bg-surface-container text-on-surface-variant';
+    STATUS_BADGE_CLASS[booking.status] ?? 'bg-surface-container text-on-surface-variant ring-outline-variant';
 
   return (
     <article
       aria-label="Digital Adventure Pass"
-      className="rounded-xl overflow-hidden border border-outline-variant bg-surface-container-low shadow-sm"
+      className="rounded-2xl overflow-hidden border border-stone-200/70 bg-surface-container-lowest shadow-card"
     >
-      <div className="bg-primary text-on-primary p-3.5 sm:p-gutter-lg md:p-gutter-xl flex flex-wrap items-start justify-between gap-gutter-md">
+      <div className="bg-pine-gradient text-on-primary p-3.5 sm:p-gutter-lg md:p-gutter-xl flex flex-wrap items-start justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
           <span className="font-mono text-mono-sm text-secondary-container uppercase tracking-wider">
             {siteTitle ? `${siteTitle} • Digital Pass` : 'Digital Adventure Pass'}
           </span>
-          <h1 className="font-headline text-headline-md text-on-primary">
+          <h1 className="font-display text-headline-md text-on-primary">
             {booking.batch.tripTitle}
           </h1>
           <p className="font-body text-body-md text-on-primary/90">
@@ -105,13 +105,22 @@ export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
           </p>
         </div>
 
-        <QrCodeBadge
-          value={qrPayload}
-          label={`Boarding QR Code for ${booking.publicReference}`}
-        />
+        <div className="rounded-xl bg-white p-1.5 shadow-glass ring-1 ring-white/40">
+          <QrCodeBadge
+            value={qrPayload}
+            label={`Boarding QR Code for ${booking.publicReference}`}
+          />
+        </div>
       </div>
 
-      <div className="px-gutter-lg md:px-gutter-xl py-gutter-md bg-surface border-b border-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+      {/* Perforated tear line with ticket notches cut into both edges. */}
+      <div aria-hidden="true" className="relative h-5 bg-surface-container-lowest">
+        <span className="absolute -left-2.5 top-0 h-5 w-5 rounded-full bg-surface border border-stone-200/70" />
+        <span className="absolute -right-2.5 top-0 h-5 w-5 rounded-full bg-surface border border-stone-200/70" />
+        <span className="absolute left-4 right-4 top-1/2 border-t-2 border-dashed border-stone-300/80" />
+      </div>
+
+      <div className="px-gutter-lg md:px-gutter-xl pb-gutter-md border-b border-stone-200/70 flex flex-wrap items-center justify-between gap-gutter-sm">
         <div className="flex flex-col">
           <span className="font-label text-label-sm text-on-surface-variant">Booking ID</span>
           <span className="font-mono text-title-md text-primary tabular-nums">
@@ -120,7 +129,11 @@ export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
         </div>
 
         <div className="flex items-center gap-gutter-sm">
-          <span className={`px-gutter-sm py-gutter-xs rounded-full font-mono text-mono-sm ${badgeClass}`}>
+          <span
+            data-testid="pass-status"
+            className={`inline-flex items-center gap-1.5 px-gutter-sm py-gutter-xs rounded-full ring-1 ring-inset font-mono text-mono-sm tracking-wide ${badgeClass}`}
+          >
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
             {booking.status}
           </span>
           <button

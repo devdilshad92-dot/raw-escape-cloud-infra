@@ -21,8 +21,8 @@ export function QrCodeBadge({ value, label, size = 88 }: QrCodeBadgeProps) {
       margin: 1,
       width: size,
       color: {
-        dark: '#1B3B2B',
-        light: '#F8F7F4',
+        dark: '#143326',
+        light: '#FFFFFF',
       },
     })
       .then((svgMarkup) => {
@@ -43,7 +43,7 @@ export function QrCodeBadge({ value, label, size = 88 }: QrCodeBadgeProps) {
 
   return (
     <div
-      className="p-2 rounded-md bg-surface text-on-surface shrink-0 flex items-center justify-center"
+      className="p-2 rounded-lg bg-white text-on-surface shrink-0 flex items-center justify-center"
       style={{ width: size + 16, height: size + 16 }}
     >
       {dataUrl ? (
