@@ -8,7 +8,11 @@ import type {
   PickupPoint,
   SocialGalleryHeader,
   SocialLink,
+  TripPackage,
 } from './landing';
+
+/** Admin input for a trip package; omit `id` for a new tier. */
+export type TripPackageInput = Omit<TripPackage, 'id'> & { id?: string };
 
 /**
  * Administrator authentication and role-based access control contracts
@@ -185,6 +189,7 @@ export interface AdminTrip {
   maxAltitudeM?: number | null;
   howToReach?: HowToReach | null;
   cancellationPolicy?: string | null;
+  packages?: TripPackage[];
   shortDescription: string | null;
   description: string | null;
   basePriceInr: number;
@@ -228,6 +233,8 @@ export interface AdminTripCreateInput {
   exclusions?: string[];
   pickupPoints?: PickupPoint[];
   packingList?: PackingCategory[];
+  /** Replaces the whole list; omit `id` for new tiers and keep ids of existing ones. */
+  packages?: TripPackageInput[];
   categoryIds?: string[];
   isFeatured?: boolean;
   isPublished?: boolean;
@@ -302,6 +309,9 @@ export interface AdminBookingSummary {
   leadEmail: string;
   leadPhone: string;
   pickupPoint: string | null;
+  packageId?: string | null;
+  packageName?: string | null;
+  packagePickupLocation?: string | null;
   reservedUntil: string | null;
   confirmedAt: string | null;
   createdAt: string;

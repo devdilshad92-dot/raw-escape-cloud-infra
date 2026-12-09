@@ -27,6 +27,8 @@ export interface BookingCreateInput {
   idempotencyKey?: string | null;
   /** Re-validated on the server; an inapplicable code fails with `invalid_promo_code`. */
   promoCode?: string | null;
+  /** Required when the trip has packages; the package sets the per-seat price. */
+  packageId?: string | null;
   /** `ADVANCE` pays the batch's per-seat deposit now and the balance later. */
   paymentOption?: PaymentOption;
 }
@@ -88,6 +90,10 @@ export interface BookingReservation {
   leadEmail: string;
   leadPhone: string;
   pickupPoint: string | null;
+  /** Snapshot of the chosen trip package, if the trip offered packages. */
+  packageId?: string | null;
+  packageName?: string | null;
+  packagePickupLocation?: string | null;
   whatsappOptIn: boolean;
   reservedUntil: string | null;
   confirmedAt: string | null;
@@ -127,12 +133,16 @@ export interface PriceQuoteInput {
   batchId: string;
   seatCount: number;
   promoCode?: string | null;
+  /** Required when the trip has packages. */
+  packageId?: string | null;
 }
 
 /** `POST /api/public/pricing/quote`: live breakdown in whole rupees; nothing is reserved. */
 export interface PriceQuote {
   batchId: string;
   seatCount: number;
+  packageId?: string | null;
+  packageName?: string | null;
   unitPriceInr: number;
   subtotalInr: number;
   groupDiscountPercent: number | null;

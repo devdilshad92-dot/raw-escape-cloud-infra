@@ -242,6 +242,19 @@ export interface PickupPoint {
   location?: string | null;
 }
 
+/** One price tier of a trip (e.g. a pickup city); when a trip has any, bookings pick one. */
+export interface TripPackage {
+  id: string;
+  name: string;
+  pickupLocation?: string | null;
+  priceInr: number;
+  /** Genuine pre-discount reference price, shown struck through. */
+  originalPriceInr?: number | null;
+  /** Per-seat deposit for this tier; falls back to the batch deposit when absent. */
+  advanceAmountInr?: number | null;
+  notes?: string | null;
+}
+
 export interface TripDetail extends TripSummary {
   description: string | null;
   maxAltitudeM?: number | null;
@@ -257,6 +270,8 @@ export interface TripDetail extends TripSummary {
   exclusions: string[];
   pickupPoints: PickupPoint[];
   packingList?: PackingCategory[];
+  /** Price tiers; when non-empty the package price replaces the batch price. */
+  packages?: TripPackage[];
   batches: BatchAvailability[];
 }
 
