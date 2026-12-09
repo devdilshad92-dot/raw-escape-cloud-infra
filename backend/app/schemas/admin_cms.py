@@ -44,6 +44,7 @@ from app.schemas.public import (
     PickupPointSchema,
     PostBookingAddonsSchema,
     ReadinessCheckSchema,
+    SectionCopySchema,
     SectionLayout,
     SocialLinkSchema,
     TrekComparisonSchema,
@@ -148,6 +149,8 @@ class _AdminSettingsFields(CamelModel):
     lead_popup_cta_label: str = Field(default=DEFAULT_LEAD_POPUP_CTA, min_length=1, max_length=40)
     # Omit or send null to keep the default /enquire copy.
     enquiry_page: EnquiryPageSchema | None = None
+    # Omit or send null to keep the default section headings.
+    section_copy: SectionCopySchema | None = None
     # Push each new lead to a Google Apps Script web app (script.google.com).
     enable_google_sheets_sync: bool = False
     google_sheets_webhook_url: str | None = Field(default=None, max_length=500)
