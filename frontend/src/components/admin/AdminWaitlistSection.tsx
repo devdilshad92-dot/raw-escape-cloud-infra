@@ -143,47 +143,49 @@ export function AdminWaitlistSection({ getToken }: AdminWaitlistSectionProps) {
                 {group.seatsLeft} free now
               </span>
             </div>
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-outline-variant font-label text-label-sm text-on-surface-variant">
-                  <th className="px-gutter-md py-gutter-sm">Traveller</th>
-                  <th className="px-gutter-md py-gutter-sm">Seats</th>
-                  <th className="px-gutter-md py-gutter-sm">Joined</th>
-                  <th className="px-gutter-md py-gutter-sm">Status</th>
-                  <th className="px-gutter-md py-gutter-sm text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-outline-variant font-body text-body-sm">
-                {group.entries.map((entry) => (
-                  <tr key={entry.id}>
-                    <td className="px-gutter-md py-gutter-sm">
-                      <div className="font-medium text-on-surface">{entry.name}</div>
-                      <div className="font-mono text-mono-sm text-on-surface-variant">
-                        {entry.email} • {entry.phone}
-                      </div>
-                    </td>
-                    <td className="px-gutter-md py-gutter-sm font-mono tabular-nums">
-                      {entry.seatsRequested}
-                    </td>
-                    <td className="px-gutter-md py-gutter-sm text-on-surface-variant">
-                      {dateFormatter.format(new Date(entry.createdAt))}
-                    </td>
-                    <td className="px-gutter-md py-gutter-sm">{describeWaitlistStatus(entry)}</td>
-                    <td className="px-gutter-md py-gutter-sm text-right">
-                      <button
-                        type="button"
-                        disabled={busyId === entry.id}
-                        onClick={() => void handleRemove(entry)}
-                        aria-label={`Remove ${entry.name} from waitlist`}
-                        className="px-gutter-sm py-1 rounded border border-outline-variant font-label text-label-sm"
-                      >
-                        Remove
-                      </button>
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-outline-variant font-label text-label-sm text-on-surface-variant">
+                    <th className="px-gutter-md py-gutter-sm">Traveller</th>
+                    <th className="px-gutter-md py-gutter-sm">Seats</th>
+                    <th className="px-gutter-md py-gutter-sm">Joined</th>
+                    <th className="px-gutter-md py-gutter-sm">Status</th>
+                    <th className="px-gutter-md py-gutter-sm text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-outline-variant font-body text-body-sm">
+                  {group.entries.map((entry) => (
+                    <tr key={entry.id}>
+                      <td className="px-gutter-md py-gutter-sm">
+                        <div className="font-medium text-on-surface">{entry.name}</div>
+                        <div className="font-mono text-mono-sm text-on-surface-variant">
+                          {entry.email} • {entry.phone}
+                        </div>
+                      </td>
+                      <td className="px-gutter-md py-gutter-sm font-mono tabular-nums">
+                        {entry.seatsRequested}
+                      </td>
+                      <td className="px-gutter-md py-gutter-sm text-on-surface-variant">
+                        {dateFormatter.format(new Date(entry.createdAt))}
+                      </td>
+                      <td className="px-gutter-md py-gutter-sm">{describeWaitlistStatus(entry)}</td>
+                      <td className="px-gutter-md py-gutter-sm text-right">
+                        <button
+                          type="button"
+                          disabled={busyId === entry.id}
+                          onClick={() => void handleRemove(entry)}
+                          aria-label={`Remove ${entry.name} from waitlist`}
+                          className="px-gutter-sm py-1 rounded border border-outline-variant font-label text-label-sm"
+                        >
+                          Remove
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         ))
       )}
