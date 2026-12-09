@@ -143,7 +143,7 @@ export function AdminBatchesSection({
   return (
     <section
       aria-labelledby="batches-mgr-heading"
-      className="p-gutter-lg md:p-gutter-xl rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-lg"
+      className="p-3.5 sm:p-gutter-lg md:p-gutter-xl rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-lg"
     >
       <div>
         <h2 id="batches-mgr-heading" className="font-headline text-headline-md text-on-surface">
@@ -213,7 +213,7 @@ export function AdminBatchesSection({
               className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
             />
           </label>
-          <div className="grid grid-cols-2 gap-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-1">
             <label className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">Price ₹</span>
               <input

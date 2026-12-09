@@ -57,7 +57,7 @@ export function AdminTelemetryDrawer({
             animate={{ x: 0 }}
             exit={{ x: '100%', transition: SURFACE_EXIT_TRANSITION }}
             transition={SURFACE_ENTER_TRANSITION}
-            className="relative z-10 w-full max-w-md h-full bg-surface border-l border-outline-variant shadow-2xl p-gutter-lg md:p-gutter-xl flex flex-col justify-between overflow-y-auto"
+            className="relative z-10 w-full max-w-md h-[100dvh] bg-surface border-l border-outline-variant shadow-2xl p-3.5 sm:p-gutter-lg md:p-gutter-xl flex flex-col justify-between overflow-y-auto"
           >
             <div className="flex flex-col gap-gutter-lg">
               <header className="flex items-center justify-between border-b border-outline-variant pb-gutter-md">

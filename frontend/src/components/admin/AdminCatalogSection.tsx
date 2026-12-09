@@ -521,7 +521,7 @@ export function AdminCatalogSection({
       {/* Categories Section */}
       <section
         aria-labelledby="categories-mgr-heading"
-        className="p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-md"
+        className="p-3.5 sm:p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-md"
       >
         <h2 id="categories-mgr-heading" className="font-headline text-title-lg text-on-surface">
           Trip Categories
@@ -639,7 +639,7 @@ export function AdminCatalogSection({
       {/* Trips & Itineraries Manager */}
       <section
         aria-labelledby="trips-mgr-heading"
-        className="p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-md"
+        className="p-3.5 sm:p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-md"
       >
         <div className="flex flex-wrap items-center justify-between gap-gutter-md">
           <div>
@@ -770,7 +770,7 @@ export function AdminCatalogSection({
         {isTripFormOpen && (
           <form
             onSubmit={handleSaveTrip}
-            className="mt-gutter-md p-gutter-lg rounded-lg border border-primary/40 bg-surface flex flex-col gap-gutter-md"
+            className="mt-gutter-md p-3.5 sm:p-gutter-lg rounded-lg border border-primary/40 bg-surface flex flex-col gap-gutter-md"
           >
             <div className="flex items-center justify-between border-b border-outline-variant pb-2">
               <h3 className="font-headline text-title-lg text-on-surface">

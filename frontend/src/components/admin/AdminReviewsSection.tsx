@@ -223,7 +223,7 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
   return (
     <section
       aria-labelledby="reviews-admin-heading"
-      className="p-gutter-lg md:p-gutter-xl rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-lg"
+      className="p-3.5 sm:p-gutter-lg md:p-gutter-xl rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-lg"
     >
       <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-outline-variant pb-gutter-md">
         <div>

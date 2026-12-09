@@ -55,7 +55,7 @@ export function AdminOverviewSection({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md">
-        <div className="p-gutter-lg rounded-lg bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-xs">
+        <div className="p-3.5 sm:p-gutter-lg rounded-lg bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-xs">
           <span className="font-label text-label-sm text-on-surface-variant">
             Confirmed Bookings
           </span>
@@ -67,7 +67,7 @@ export function AdminOverviewSection({
           </span>
         </div>
 
-        <div className="p-gutter-lg rounded-lg bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-xs">
+        <div className="p-3.5 sm:p-gutter-lg rounded-lg bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-xs">
           <span className="font-label text-label-sm text-on-surface-variant">
             Seat Occupancy
           </span>
@@ -79,7 +79,7 @@ export function AdminOverviewSection({
           </span>
         </div>
 
-        <div className="p-gutter-lg rounded-lg bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-xs">
+        <div className="p-3.5 sm:p-gutter-lg rounded-lg bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-xs">
           <span className="font-label text-label-sm text-on-surface-variant">
             Published Trips
           </span>
@@ -91,7 +91,7 @@ export function AdminOverviewSection({
           </span>
         </div>
 
-        <div className="p-gutter-lg rounded-lg bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-xs">
+        <div className="p-3.5 sm:p-gutter-lg rounded-lg bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-xs">
           <span className="font-label text-label-sm text-on-surface-variant">
             Database Probe
           </span>

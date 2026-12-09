@@ -157,9 +157,9 @@ function BrochureStudioDialog({
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.98, y: 8 }}
       transition={SURFACE_ENTER_TRANSITION}
-      className="relative z-10 w-full max-w-7xl h-[92vh] bg-surface text-on-surface border border-outline-variant rounded-xl shadow-xl flex flex-col overflow-hidden"
+      className="relative z-10 w-full max-w-7xl h-[92dvh] bg-surface text-on-surface border border-outline-variant rounded-xl shadow-xl flex flex-col overflow-hidden"
     >
-      <header className="flex items-center justify-between gap-gutter-md border-b border-outline-variant px-gutter-lg py-gutter-md">
+      <header className="flex items-center justify-between gap-gutter-md border-b border-outline-variant px-3.5 sm:px-gutter-lg py-3 sm:py-gutter-md">
         <div className="flex flex-col">
           <h2 id={titleId} className="font-headline text-title-lg text-on-surface">
             Brochure Studio
@@ -187,7 +187,7 @@ function BrochureStudioDialog({
             event.preventDefault();
             void handleDownload();
           }}
-          className="min-h-0 overflow-y-auto border-b lg:border-b-0 lg:border-r border-outline-variant px-gutter-lg py-gutter-md flex flex-col gap-gutter-lg"
+          className="min-h-0 overflow-y-auto border-b lg:border-b-0 lg:border-r border-outline-variant px-3.5 sm:px-gutter-lg py-gutter-md flex flex-col gap-gutter-lg"
         >
           <fieldset className="flex flex-col gap-gutter-sm">
             <legend className="font-label text-label-lg text-on-surface mb-gutter-xs">Template</legend>
@@ -307,7 +307,7 @@ function BrochureStudioDialog({
               />
             </label>
             {errors.preparedFor && <p className={errorClass}>{errors.preparedFor}</p>}
-            <div className="grid grid-cols-2 gap-gutter-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
               <label className={labelClass}>
                 Quoted price (₹ per person)
                 <input
