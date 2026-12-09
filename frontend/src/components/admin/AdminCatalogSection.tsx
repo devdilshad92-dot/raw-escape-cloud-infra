@@ -14,7 +14,7 @@ import type {
   AdminTripCreateInput,
   AdminTripUpdateInput,
 } from '../../types/admin';
-import type { PickupPoint } from '../../types/landing';
+import type { PickupPoint, TrailCondition } from '../../types/landing';
 import { MAX_VIBE_BADGES, parseVibeBadgesText, vibeBadgesToText } from '../../utils/vibeBadges';
 import {
   EMPTY_ITINERARY_DAY,
@@ -25,6 +25,7 @@ import {
   type ItineraryDayDraft,
 } from '../../utils/elevationProfile';
 import { parseGroupDiscount } from '../../utils/groupDiscount';
+import { MAX_TRAIL_NOTE_LENGTH, parseCoordinates } from '../../utils/weather';
 import { packingListToText, parsePackingListText } from '../../utils/packingList';
 import {
   MAX_CANCELLATION_POLICY_LENGTH,
@@ -64,6 +65,10 @@ interface TripDraftState {
   region: string;
   vibeBadgesText: string;
   maxAltitudeM: string;
+  latitude: string;
+  longitude: string;
+  trailCondition: TrailCondition | '';
+  trailStatusNote: string;
   travelNotes: TravelNotesDraft;
   cancellationPolicy: string;
   basePriceInr: string;
@@ -98,6 +103,10 @@ const EMPTY_TRIP_DRAFT: TripDraftState = {
   region: '',
   vibeBadgesText: '',
   maxAltitudeM: '',
+  latitude: '',
+  longitude: '',
+  trailCondition: '',
+  trailStatusNote: '',
   travelNotes: toTravelNotesDraft(null),
   cancellationPolicy: '',
   basePriceInr: '2500',
@@ -242,6 +251,10 @@ export function AdminCatalogSection({
       region: trip.region ?? '',
       vibeBadgesText: vibeBadgesToText(trip.vibeBadges),
       maxAltitudeM: trip.maxAltitudeM != null ? String(trip.maxAltitudeM) : '',
+      latitude: trip.latitude != null ? String(trip.latitude) : '',
+      longitude: trip.longitude != null ? String(trip.longitude) : '',
+      trailCondition: trip.trailCondition ?? '',
+      trailStatusNote: trip.trailStatusNote ?? '',
       travelNotes: toTravelNotesDraft(trip.howToReach),
       cancellationPolicy: trip.cancellationPolicy ?? '',
       basePriceInr: String(trip.basePriceInr),
@@ -347,6 +360,15 @@ export function AdminCatalogSection({
       setError(altitude.error);
       return;
     }
+    const coordinates = parseCoordinates(tripDraft.latitude, tripDraft.longitude);
+    if (!coordinates.ok) {
+      setError(coordinates.error);
+      return;
+    }
+    if (tripDraft.trailStatusNote.trim().length > MAX_TRAIL_NOTE_LENGTH) {
+      setError(`The trail status note must be at most ${MAX_TRAIL_NOTE_LENGTH} characters.`);
+      return;
+    }
     if (Object.values(tripDraft.travelNotes).some((note) => note.trim().length > MAX_TRAVEL_NOTE_LENGTH)) {
       setError(`Each How to Reach note must be at most ${MAX_TRAVEL_NOTE_LENGTH} characters.`);
       return;
@@ -383,6 +405,10 @@ export function AdminCatalogSection({
           vibeBadges: vibeBadges.value,
           maxAltitudeM: altitude.value,
           showElevationProfile: tripDraft.showElevationProfile,
+          latitude: coordinates.latitude,
+          longitude: coordinates.longitude,
+          trailCondition: tripDraft.trailCondition || null,
+          trailStatusNote: tripDraft.trailStatusNote.trim() || null,
           howToReach: toHowToReachPayload(tripDraft.travelNotes),
           cancellationPolicy: tripDraft.cancellationPolicy.trim() || null,
           basePriceInr: activePrice,
@@ -420,6 +446,10 @@ export function AdminCatalogSection({
           vibeBadges: vibeBadges.value,
           maxAltitudeM: altitude.value,
           showElevationProfile: tripDraft.showElevationProfile,
+          latitude: coordinates.latitude,
+          longitude: coordinates.longitude,
+          trailCondition: tripDraft.trailCondition || null,
+          trailStatusNote: tripDraft.trailStatusNote.trim() || null,
           howToReach: toHowToReachPayload(tripDraft.travelNotes),
           cancellationPolicy: tripDraft.cancellationPolicy.trim() || null,
           basePriceInr: activePrice,
@@ -847,6 +877,65 @@ export function AdminCatalogSection({
                     onChange={(e) => setTripDraft((p) => ({ ...p, maxAltitudeM: e.target.value }))}
                     placeholder="e.g. 3810"
                     className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Base-camp latitude (weather, optional)
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={tripDraft.latitude}
+                    onChange={(e) => setTripDraft((p) => ({ ...p, latitude: e.target.value }))}
+                    placeholder="e.g. 31.08"
+                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Base-camp longitude (weather, optional)
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={tripDraft.longitude}
+                    onChange={(e) => setTripDraft((p) => ({ ...p, longitude: e.target.value }))}
+                    placeholder="e.g. 78.18"
+                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Trail condition
+                  </span>
+                  <select
+                    value={tripDraft.trailCondition}
+                    onChange={(e) =>
+                      setTripDraft((p) => ({
+                        ...p,
+                        trailCondition: e.target.value as TrailCondition | '',
+                      }))
+                    }
+                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-md"
+                  >
+                    <option value="">None</option>
+                    <option value="CLEAR">Clear</option>
+                    <option value="SNOW_COVERED">Snow covered</option>
+                    <option value="MONSOON_LUSH">Monsoon lush</option>
+                    <option value="PERMIT_LIMITED">Permit limited</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Trail status note (optional)
+                  </span>
+                  <input
+                    type="text"
+                    maxLength={MAX_TRAIL_NOTE_LENGTH}
+                    value={tripDraft.trailStatusNote}
+                    onChange={(e) => setTripDraft((p) => ({ ...p, trailStatusNote: e.target.value }))}
+                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-md"
                   />
                 </label>
                 <label className="flex flex-col gap-1">

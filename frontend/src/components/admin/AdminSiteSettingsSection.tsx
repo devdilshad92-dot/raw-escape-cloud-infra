@@ -27,6 +27,8 @@ import { PostBookingAddonsEditor } from './PostBookingAddonsEditor';
 import { normalizePostBookingAddons } from '../../utils/postBookingAddonsDraft';
 import { ReadinessCheckEditor } from './ReadinessCheckEditor';
 import { normalizeReadinessCheck } from '../../utils/readinessDraft';
+import { LiveWeatherEditor } from './LiveWeatherEditor';
+import { normalizeLiveWeather } from '../../utils/liveWeatherDraft';
 import { isSafeCtaLink } from '../../utils/urlSafety';
 import { S3UploadField } from './S3UploadField';
 
@@ -123,6 +125,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
       trekComparison: null,
       postBookingAddons: null,
       readinessCheck: null,
+      liveWeather: null,
     };
   }
 
@@ -157,6 +160,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
     trekComparison: record.trekComparison ?? null,
     postBookingAddons: record.postBookingAddons ?? null,
     readinessCheck: record.readinessCheck ?? null,
+    liveWeather: record.liveWeather ?? null,
   };
 }
 
@@ -295,6 +299,11 @@ export function AdminSiteSettingsSection({
       setError(readiness.error);
       return;
     }
+    const weather = normalizeLiveWeather(draft.liveWeather);
+    if (weather.error) {
+      setError(weather.error);
+      return;
+    }
 
     setError(null);
     setStatusMessage(null);
@@ -330,6 +339,7 @@ export function AdminSiteSettingsSection({
         trekComparison: comparison.value,
         postBookingAddons: addons.value,
         readinessCheck: readiness.value,
+        liveWeather: weather.value,
       };
 
       const saved = await updateAdminSettings(token, payload);
@@ -781,6 +791,16 @@ export function AdminSiteSettingsSection({
           <ReadinessCheckEditor
             value={draft.readinessCheck}
             onChange={(readinessCheck) => setDraft((prev) => ({ ...prev, readinessCheck }))}
+          />
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+          <legend className="font-label text-label-lg text-on-surface">
+            Trail Conditions &amp; Mountain Weather
+          </legend>
+          <LiveWeatherEditor
+            value={draft.liveWeather}
+            onChange={(liveWeather) => setDraft((prev) => ({ ...prev, liveWeather }))}
           />
         </fieldset>
 
