@@ -24,6 +24,9 @@ const BookingConfirmationPage = lazy(() =>
 const CheckoutPage = lazy(() =>
   import('./pages/CheckoutPage').then((m) => ({ default: m.CheckoutPage })),
 );
+const EnquirePage = lazy(() =>
+  import('./pages/EnquirePage').then((m) => ({ default: m.EnquirePage })),
+);
 const VerifyCertificatePage = lazy(() =>
   import('./pages/VerifyCertificatePage').then((m) => ({ default: m.VerifyCertificatePage })),
 );
@@ -66,6 +69,7 @@ export function AppRoutes() {
           <Route path="/book/:batchId" element={<CheckoutPage />} />
           <Route path="/booking/:bookingId" element={<BookingConfirmationPage />} />
           <Route path="/booking" element={<BookingConfirmationPage />} />
+          <Route path="/enquire" element={<EnquirePage />} />
           <Route path="/verify-certificate" element={<VerifyCertificatePage />} />
           <Route path="/verify-certificate/:code" element={<VerifyCertificatePage />} />
           <Route path="/admin/login" element={<AdminLoginPage />} />
