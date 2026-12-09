@@ -1,0 +1,86 @@
+import type { GearItem, GearMode } from '../../types/landing';
+import {
+  MAX_GEAR_QUANTITY,
+  gearKey,
+  gearModeLabel,
+  gearUnitPrice,
+  type GearQuantities,
+} from '../../utils/gear';
+import { formatInr } from '../../utils/tripPackages';
+
+interface GearAddonSelectorProps {
+  items: GearItem[];
+  quantities: GearQuantities;
+  disabled?: boolean;
+  onChange: (key: string, quantity: number) => void;
+}
+
+/** Optional gear add-ons at checkout: a quantity stepper per item and mode it is offered in. */
+export function GearAddonSelector({ items, quantities, disabled = false, onChange }: GearAddonSelectorProps) {
+  return (
+    <div
+      role="group"
+      aria-labelledby="gear-addons-heading"
+      className="flex flex-col gap-gutter-sm pt-gutter-xs border-t border-outline-variant"
+    >
+      <h3 id="gear-addons-heading" className="font-label text-label-lg text-on-surface">
+        Add Gear (optional)
+      </h3>
+      <p className="font-body text-body-sm text-on-surface-variant">
+        Charged in full with your first payment. Prices are per item for the whole trip.
+      </p>
+      <ul className="flex flex-col gap-gutter-xs">
+        {items.flatMap((item) =>
+          (['RENT', 'BUY'] as GearMode[]).flatMap((mode) => {
+            const unit = gearUnitPrice(item, mode);
+            if (unit === null) return [];
+            const key = gearKey(item.id, mode);
+            const quantity = quantities[key] ?? 0;
+            const label = `${gearModeLabel(mode)} ${item.name}`;
+            return [
+              <li
+                key={key}
+                className="flex flex-wrap items-center justify-between gap-gutter-sm p-gutter-sm rounded-md bg-surface"
+              >
+                <span className="flex flex-col">
+                  <span className="font-body text-body-md text-on-surface">{label}</span>
+                  <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                    {formatInr(unit)} each
+                    {quantity > 0 ? ` · ${formatInr(unit * quantity)}` : ''}
+                  </span>
+                </span>
+                <span className="flex items-center gap-gutter-xs">
+                  <button
+                    type="button"
+                    aria-label={`Fewer: ${label}`}
+                    disabled={disabled || quantity <= 0}
+                    onClick={() => onChange(key, quantity - 1)}
+                    className="w-9 h-9 rounded-md border border-outline-variant bg-surface-container-low disabled:opacity-40"
+                  >
+                    −
+                  </button>
+                  <span
+                    data-testid={`gear-qty-${key}`}
+                    aria-live="polite"
+                    className="w-6 text-center font-mono text-title-sm tabular-nums"
+                  >
+                    {quantity}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`More: ${label}`}
+                    disabled={disabled || quantity >= MAX_GEAR_QUANTITY}
+                    onClick={() => onChange(key, quantity + 1)}
+                    className="w-9 h-9 rounded-md border border-outline-variant bg-surface-container-low disabled:opacity-40"
+                  >
+                    +
+                  </button>
+                </span>
+              </li>,
+            ];
+          }),
+        )}
+      </ul>
+    </div>
+  );
+}
