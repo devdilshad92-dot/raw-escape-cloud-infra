@@ -94,6 +94,8 @@ class Trip(TimestampMixin, Base):
     # "originalPriceInr"?, "advanceAmountInr"?, "notes"?}, ...]. When non-empty, every booking
     # must choose one and it replaces the batch price.
     packages: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    # Optional gear rate card: [{"id", "name", "rent_price_inr"?, "buy_price_inr"?, "notes"?}].
+    gear_items: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
 
     is_featured: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)

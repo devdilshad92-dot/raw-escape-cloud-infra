@@ -1,9 +1,10 @@
 import uuid
 from datetime import datetime
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -48,12 +49,13 @@ class BookingStatus(StrEnum):
 
 
 def _default_subtotal(context) -> int:  # type: ignore[no-untyped-def]
-    """Undiscounted bookings: the subtotal equals the total."""
+    """Undiscounted bookings without add-ons: the subtotal equals the total."""
     params = context.get_current_parameters()
     return (
         params["total_amount_inr"]
         + (params.get("group_discount_inr") or 0)
         + (params.get("promo_discount_inr") or 0)
+        - (params.get("addons_total_inr") or 0)
     )
 
 
@@ -75,9 +77,11 @@ class Booking(TimestampMixin, Base):
             "group_discount_inr >= 0 AND promo_discount_inr >= 0", name="non_negative_discounts"
         ),
         CheckConstraint(
-            "total_amount_inr = subtotal_inr - group_discount_inr - promo_discount_inr",
+            "total_amount_inr = subtotal_inr - group_discount_inr - promo_discount_inr"
+            " + addons_total_inr",
             name="total_matches_breakdown",
         ),
+        CheckConstraint("addons_total_inr >= 0", name="non_negative_addons_total"),
         CheckConstraint("payment_option IN ('FULL', 'ADVANCE')", name="valid_payment_option"),
         CheckConstraint(
             "upfront_amount_inr >= 0 AND balance_due_inr >= 0"
@@ -115,6 +119,11 @@ class Booking(TimestampMixin, Base):
     # Snapshot of the code as applied, kept even if the promo is later edited.
     promo_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
     promo_discount_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Gear add-ons, priced by the server at reservation and never discounted:
+    # [{"item_id", "name", "mode": "RENT"|"BUY", "quantity", "unit_price_inr", "line_total_inr"}].
+    gear_addons: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    addons_total_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Payable = discounted trip fare + add-ons.
     total_amount_inr: Mapped[int] = mapped_column(Integer, nullable=False)
     currency: Mapped[str] = mapped_column(String(8), nullable=False, default="INR")
     # Payment split, fixed at reservation: `upfront_amount_inr` is charged online; the rest is
