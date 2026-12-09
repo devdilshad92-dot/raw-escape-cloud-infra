@@ -83,6 +83,43 @@ async def test_legacy_flat_list_reaches_trip_page_and_booking_checklist(
     assert booking.json()["packingList"] == expected
 
 
+def test_clean_packing_list_merges_repeated_categories() -> None:
+    # Saved before the admin parser merged headings: two "Essentials" groups.
+    stored = [
+        {"category": "Essentials", "items": ["Sunscreen"]},
+        {"category": "Clothing", "items": ["Fleece"]},
+        {"category": "essentials ", "items": ["Head torch", "Water bottle"]},
+    ]
+    assert clean_packing_list(stored) == [
+        {"category": "Essentials", "items": ["Sunscreen", "Head torch", "Water bottle"]},
+        {"category": "Clothing", "items": ["Fleece"]},
+    ]
+    assert stored[0] == {"category": "Essentials", "items": ["Sunscreen"]}, "stored data unchanged"
+
+
+@pytest.mark.asyncio
+async def test_admin_merges_repeated_packing_categories(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.CONTENT_MANAGER)
+    batch = await _batch(db_session)
+    res = await client.patch(
+        f"/api/admin/trips/{batch.trip_id}",
+        json={
+            "packingList": [
+                {"category": "Essentials", "items": ["Sunscreen"]},
+                {"category": "Essentials", "items": ["Head torch"]},
+            ]
+        },
+        headers=headers,
+    )
+    assert res.status_code == 200, res.text
+    stored = await db_session.get(Trip, batch.trip_id)
+    assert stored is not None
+    await db_session.refresh(stored)
+    assert stored.packing_list == [{"category": "Essentials", "items": ["Sunscreen", "Head torch"]}]
+
+
 @pytest.mark.asyncio
 async def test_admin_accepts_flat_packing_list_as_essentials(
     client: AsyncClient, db_session: AsyncSession
