@@ -77,7 +77,7 @@ not enough seats / idempotency key reused with a different payload (including a 
 
 | Method | Path | Auth | Success | Response | Notes |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/api/public/pricing/quote` | None | 200 / 404 / 429 | `PriceQuoteResponse` | Body `{ "batchId", "seatCount", "promoCode"?, "packageId"? }`. Nothing is reserved. Rate limited per IP |
+| POST | `/api/public/pricing/quote` | None | 200 / 404 / 429 | `PriceQuoteResponse` | Body `{ "batchId", "seatCount", "promoCode"?, "packageId"?, "gear"? }`. Nothing is reserved. Rate limited per IP |
 
 The server prices every booking:
 
@@ -95,7 +95,8 @@ Percentage discounts are rounded down to whole rupees. Promo codes are case-inse
 
 Bookings store the breakdown as it was at reservation time: `subtotalInr`,
 `groupDiscountPercent`, `groupDiscountInr`, `promoCode`, `promoDiscountInr` and
-`totalAmountInr`. The database enforces `total = subtotal − discounts`.
+`totalAmountInr`. The database enforces `total = subtotal − discounts + add-ons` (see
+[Gear rate card and add-ons](#gear-rate-card-and-add-ons)).
 
 **Quote response.** If the promo does not apply, the quote still returns `200`. The
 breakdown leaves the promo out and `promoError` gives the reason. `POST
@@ -442,6 +443,35 @@ require `packageId`:
 - The booking stores a snapshot (`packageId`, `packageName`, `packagePickupLocation`) that
   later package edits do not change. Booking and admin booking responses expose it.
 - An idempotent replay must use the same `packageId`, otherwise it returns `409`.
+
+### Gear rate card and add-ons
+
+Trips accept `gearItems`, up to 20 rows shaped
+`{ "id"?, "name" (1–80), "rentPriceInr"?, "buyPriceInr"?, "notes"? (≤ 200) }`. Prices are
+whole rupees per unit for the trip, at least 1, and each row needs at least one of them.
+Ids work like package ids: generated as `gear-…` when missing, unique per trip, and kept on
+edit. `PATCH` replaces the list; `null` or `[]` removes it. `TripDetailSchema` and
+`AdminTripResponse` expose `gearItems`.
+
+`POST /api/public/pricing/quote` and `POST /api/public/bookings` accept an optional
+`gear` list of `{ "itemId", "mode": "RENT" | "BUY", "quantity": 1–20 }`. Each item may appear
+once per mode.
+
+- The server prices each line from the current rate card. Clients never send prices.
+  An unknown item, or a mode the item has no price for, returns `422 invalid_gear` and no
+  seats are held.
+- Add-ons are not discounted. Group and promo discounts apply to the trip fare only.
+- Payable total = discounted fare + add-ons. The quote returns `gearAddons` (itemized
+  lines with `unitPriceInr` and `lineTotalInr`), `addonsTotalInr`, `fareTotalInr` and
+  `totalInr` (the payable total).
+- Add-ons are always charged with the first online payment. With `ADVANCE`,
+  `advanceTotalInr` and the booking's `upfrontAmountInr` are deposit × seats + add-ons,
+  and the balance is the rest of the fare. The payment order charges `upfrontAmountInr`.
+- Bookings store `gearAddons` and `addonsTotalInr` as a snapshot. The database enforces
+  `total = subtotal − discounts + addonsTotalInr`. Booking and admin booking responses
+  expose both fields.
+- An idempotent replay must request the same gear lines (in any order), otherwise it
+  returns `409`.
 
 ### Packing lists
 
