@@ -1,8 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { fetchTripWeather } from '../../services/landingApi';
-import type { LiveWeather, TrailCondition, TripWeather } from '../../types/landing';
+import type {
+  AnimationPreset,
+  LiveWeather,
+  TrailCondition,
+  TripWeather,
+} from '../../types/landing';
 import { describeWeather, forecastWeekday, formatTemperature } from '../../utils/weather';
-import { WeatherIcon } from '../common/Icons';
+import { WeatherIcon, type WeatherKind } from '../common/Icons';
+import './TrailWeatherCard.css';
 
 interface TrailWeatherCardProps {
   slug: string;
@@ -11,6 +17,8 @@ interface TrailWeatherCardProps {
   trailCondition?: TrailCondition | null;
   trailStatusNote?: string | null;
   hasWeatherLocation?: boolean;
+  /** CMS motion preset; NONE turns the ambient weather overlay off. */
+  animationPreset?: AnimationPreset;
 }
 
 const CONDITION_STYLES: Record<TrailCondition, string> = {
@@ -19,6 +27,67 @@ const CONDITION_STYLES: Record<TrailCondition, string> = {
   MONSOON_LUSH: 'bg-secondary-container text-on-secondary-container',
   PERMIT_LIMITED: 'bg-warning-container text-on-warning-container',
 };
+
+type AmbientKind = 'snow' | 'rain' | 'mist' | 'sun';
+
+const AMBIENT_BY_WEATHER: Record<WeatherKind, AmbientKind> = {
+  snow: 'snow',
+  rain: 'rain',
+  storm: 'rain',
+  fog: 'mist',
+  cloud: 'mist',
+  clear: 'sun',
+  partly: 'sun',
+};
+
+/** Fixed (not random) particle layouts so renders are stable and tests deterministic. */
+const SNOW_PARTICLES = Array.from({ length: 14 }, (_, i) => ({
+  x: `${(i * 37) % 100}%`,
+  delay: `${-((i * 1.3) % 9).toFixed(1)}s`,
+  duration: `${9 + (i % 5) * 1.6}s`,
+  size: `${3 + (i % 3) * 1.5}px`,
+}));
+
+const RAIN_PARTICLES = Array.from({ length: 18 }, (_, i) => ({
+  x: `${(i * 29 + 7) % 104}%`,
+  delay: `${-((i * 0.37) % 1.8).toFixed(2)}s`,
+  duration: `${0.9 + (i % 4) * 0.18}s`,
+  size: `${18 + (i % 3) * 8}px`,
+}));
+
+function WeatherAmbient({ kind }: { kind: AmbientKind }) {
+  const particles = kind === 'snow' ? SNOW_PARTICLES : kind === 'rain' ? RAIN_PARTICLES : [];
+  return (
+    <div
+      aria-hidden="true"
+      data-testid="weather-ambient"
+      data-ambient={kind}
+      className={`weather-ambient weather-ambient--${kind}`}
+    >
+      {particles.map((particle, index) => (
+        <span
+          key={index}
+          className="weather-ambient__particle"
+          style={
+            {
+              '--x': particle.x,
+              '--delay': particle.delay,
+              '--duration': particle.duration,
+              '--size': particle.size,
+            } as CSSProperties
+          }
+        />
+      ))}
+      {kind === 'mist' && (
+        <>
+          <span className="weather-ambient__mist" />
+          <span className="weather-ambient__mist" />
+        </>
+      )}
+      {kind === 'sun' && <span className="weather-ambient__sun" />}
+    </div>
+  );
+}
 
 type WeatherState = { status: 'loading' } | { status: 'done'; weather: TripWeather | null };
 
@@ -29,6 +98,7 @@ export function TrailWeatherCard({
   trailCondition,
   trailStatusNote,
   hasWeatherLocation,
+  animationPreset,
 }: TrailWeatherCardProps) {
   const wantsWeather = Boolean(config?.enabled && hasWeatherLocation);
   const [state, setState] = useState<WeatherState>({ status: 'loading' });
@@ -50,13 +120,18 @@ export function TrailWeatherCard({
 
   const weather = state.status === 'done' ? state.weather : null;
   const showForecast = weather?.available === true;
+  const ambient =
+    showForecast && weather?.current && animationPreset !== 'NONE'
+      ? AMBIENT_BY_WEATHER[describeWeather(weather.current.weatherCode).kind]
+      : undefined;
 
   return (
     <section
       aria-labelledby="trail-weather-heading"
       data-testid="trail-weather"
-      className="flex flex-col gap-gutter-md p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low"
+      className="relative isolate overflow-hidden flex flex-col gap-gutter-md p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low"
     >
+      {ambient && <WeatherAmbient kind={ambient} />}
       <h2 id="trail-weather-heading" className="font-headline text-headline-md text-on-surface">
         {config.heading}
       </h2>

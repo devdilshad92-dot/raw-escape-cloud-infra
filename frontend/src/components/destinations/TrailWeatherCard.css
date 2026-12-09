@@ -1,0 +1,147 @@
+/*
+ * Ambient weather overlays for TrailWeatherCard. Only transform and opacity are animated so
+ * every layer stays on the compositor; the wrapper never takes pointer events or layout space.
+ */
+.weather-ambient {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  /* Particle travel (cqh) resolves against the card's own height. */
+  container-type: size;
+}
+
+.weather-ambient__particle {
+  position: absolute;
+  top: 0;
+  left: var(--x);
+  will-change: transform, opacity;
+  animation-delay: var(--delay);
+  animation-duration: var(--duration);
+  animation-iteration-count: infinite;
+  animation-timing-function: linear;
+}
+
+/* Snow: soft flakes drifting down with a gentle sideways sway. */
+.weather-ambient--snow .weather-ambient__particle {
+  width: var(--size);
+  height: var(--size);
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.9);
+  box-shadow: 0 0 4px rgb(20 51 38 / 0.18);
+  opacity: 0;
+  animation-name: weather-snow-fall;
+}
+
+@keyframes weather-snow-fall {
+  0% {
+    transform: translate3d(0, -12px, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(14px, 50cqh, 0);
+  }
+  85% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate3d(-6px, 100cqh, 0);
+    opacity: 0;
+  }
+}
+
+/* Rain: thin diagonal streaks. */
+.weather-ambient--rain .weather-ambient__particle {
+  width: 1px;
+  height: var(--size);
+  background: linear-gradient(to bottom, rgb(20 51 38 / 0), rgb(20 51 38 / 0.28));
+  opacity: 0;
+  animation-name: weather-rain-fall;
+  animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@keyframes weather-rain-fall {
+  0% {
+    transform: translate3d(0, -40px, 0) rotate(14deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-36px, 100cqh, 0) rotate(14deg);
+    opacity: 0;
+  }
+}
+
+/* Mist: two wide translucent bands drifting slowly across the card. */
+.weather-ambient--mist .weather-ambient__mist {
+  position: absolute;
+  left: -50%;
+  width: 200%;
+  height: 60%;
+  background: radial-gradient(ellipse at center, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 65%);
+  will-change: transform, opacity;
+  animation: weather-mist-drift 28s ease-in-out infinite alternate;
+}
+
+.weather-ambient--mist .weather-ambient__mist:nth-child(1) {
+  top: 5%;
+}
+
+.weather-ambient--mist .weather-ambient__mist:nth-child(2) {
+  top: 45%;
+  animation-duration: 36s;
+  animation-delay: -12s;
+}
+
+@keyframes weather-mist-drift {
+  from {
+    transform: translate3d(-12%, 0, 0);
+    opacity: 0.55;
+  }
+  to {
+    transform: translate3d(12%, 0, 0);
+    opacity: 0.9;
+  }
+}
+
+/* Clear: warm golden glow breathing in the top-right corner. */
+.weather-ambient--sun .weather-ambient__sun {
+  position: absolute;
+  top: -120px;
+  right: -120px;
+  width: 320px;
+  height: 320px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgb(198 125 59 / 0.32) 0%,
+    rgb(232 184 110 / 0.18) 40%,
+    rgb(232 184 110 / 0) 70%
+  );
+  will-change: transform, opacity;
+  animation: weather-sun-shimmer 7s ease-in-out infinite alternate;
+}
+
+@keyframes weather-sun-shimmer {
+  from {
+    transform: scale(0.92);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weather-ambient {
+    display: none;
+  }
+}

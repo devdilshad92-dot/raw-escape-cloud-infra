@@ -706,6 +706,7 @@ export function TrekDetailPage() {
                 trailCondition={trip.trailCondition}
                 trailStatusNote={trip.trailStatusNote}
                 hasWeatherLocation={trip.hasWeatherLocation}
+                animationPreset={siteSettings?.animationPreset}
               />
 
               {trip.showElevationProfile && <ElevationProfileChart itinerary={trip.itinerary} />}
