@@ -178,7 +178,9 @@ export function TrekDetailPage() {
         setTrip(null);
         setError(err instanceof Error ? err.message : 'Unable to load trek details.');
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
       }
     }
 
