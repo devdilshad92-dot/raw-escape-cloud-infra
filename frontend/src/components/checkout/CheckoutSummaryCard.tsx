@@ -135,13 +135,13 @@ export function CheckoutSummaryCard({
   return (
     <aside
       aria-label="Booking summary"
-      className="p-3.5 sm:p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-lg md:sticky md:top-24"
+      className="p-3.5 sm:p-gutter-lg rounded-2xl bg-surface-container-lowest border border-stone-200/70 shadow-card flex flex-col gap-gutter-lg md:sticky md:top-24"
     >
       <div className="flex items-center gap-gutter-md border-b border-outline-variant pb-gutter-md">
         <img
           src={trip.coverImageUrl}
           alt={trip.coverImageAlt}
-          className="w-16 h-16 rounded-md object-cover shrink-0 bg-surface-container"
+          className="w-16 h-16 rounded-xl object-cover shrink-0 bg-surface-container"
         />
         <div className="flex flex-col gap-0.5">
           <h2 className="font-headline text-title-md text-on-surface">{trip.title}</h2>
@@ -269,7 +269,7 @@ export function CheckoutSummaryCard({
           </p>
         )}
 
-        <div className="border-t border-outline-variant pt-gutter-sm flex items-center justify-between gap-gutter-sm">
+        <div className="border-t-2 border-dashed border-stone-300/80 pt-gutter-sm flex items-center justify-between gap-gutter-sm">
           <span className="font-headline text-title-md text-on-surface">Total Payable</span>
           <span
             data-testid="checkout-total-payable"
