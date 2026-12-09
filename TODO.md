@@ -141,6 +141,12 @@ Each feature has backend tests, frontend tests, and API docs in `docs/api/endpoi
 - [x] "Gear to Rent or Buy" rate card with optional checkout add-ons: server-priced, never discounted, charged with the first payment, itemized on the pass and in admin
 - [x] Categorized packing list on trek pages; older flat lists still work, shown under "Essentials" on trek pages, booking checklists and brochures
 - [x] Trek page sticky action bar: per-seat price for the selected package and batch, Book Now/Join Waitlist, and a context-aware WhatsApp button that keeps the floating button clear on phones
+- [x] CMS-managed header menu (labels, desktop/mobile visibility, order, CTAs)
+- [x] Upcoming Batches filters and card controls configured in admin settings
+- [x] Optional elevation and distance profile chart on trek pages, from per-day itinerary altitude and distance
+- [x] Vibe badges on trips and batches, and a CMS-configured side-by-side trek comparison on the Destinations page
+- [x] Gear added and paid for on the booking pass after confirmation (separate Razorpay payment, webhook-safe, off by default)
+- [x] "Check Your Trek Readiness" quiz on trek pages with admin-managed questions, answer weights and per-difficulty advice
 
 ---
 
