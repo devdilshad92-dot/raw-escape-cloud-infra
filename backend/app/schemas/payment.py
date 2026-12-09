@@ -79,6 +79,8 @@ class WebhookProcessResponse(CamelModel):
 class RefundCreateRequest(CamelModel):
     amount_paise: int | None = Field(default=None, gt=0)
     reason: str = Field(min_length=3, max_length=255)
+    # Omit to refund the booking payment; set to a captured gear (ADDONS) payment to refund it.
+    payment_id: uuid.UUID | None = None
 
 
 class RefundResponse(CamelModel):

@@ -35,6 +35,7 @@ class AddonGateway:
     def __init__(self) -> None:
         self.orders: dict[str, int] = {}
         self.payment_status = "captured"
+        self.refunds: list[tuple[str, int]] = []
 
     async def create_order(
         self, *, amount_paise: int, currency: str, receipt: str, notes: dict[str, str]
@@ -54,6 +55,12 @@ class AddonGateway:
             "fee": 600,
             "tax": 108,
         }
+
+    async def create_refund(
+        self, *, payment_id: str, amount_paise: int, notes: dict[str, str]
+    ) -> dict[str, Any]:
+        self.refunds.append((payment_id, amount_paise))
+        return {"id": f"rfnd_{len(self.refunds)}", "amount": amount_paise}
 
 
 @pytest.fixture
@@ -461,3 +468,86 @@ async def test_public_settings_expose_the_addon_panel_text(
     config = (await client.get("/api/public/settings")).json()["postBookingAddons"]
     assert config["enabled"] is True
     assert config["payLabel"] == DEFAULT_POST_BOOKING_ADDONS["pay_label"]
+
+
+@pytest.mark.asyncio
+async def test_admin_refunds_a_gear_payment_without_touching_the_booking(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    gateway: AddonGateway,
+    razorpay_secrets: dict[str, str],  # noqa: F811
+) -> None:
+    from app.models import AdminRoleSlug, Refund
+    from tests.test_promo_codes import _auth_headers
+
+    await _confirmed_booking(db_session)
+    await client.post(_order_url(), params={"email": EMAIL}, json=POLES_X2)
+    booking = await _booking(db_session)
+    booking.status = BookingStatus.CANCELLED.value
+    await db_session.commit()
+    await client.post(
+        _order_url("verify"),
+        params={"email": EMAIL},
+        json=_verify_body("order_gear_1", razorpay_secrets),
+    )
+    payment = await db_session.scalar(select(Payment))
+    assert payment is not None
+    finance = await _auth_headers(db_session, role_slug=AdminRoleSlug.FINANCE_MANAGER)
+    url = f"/api/admin/bookings/{booking.id}/refund"
+
+    # A cancelled booking cannot get a booking refund, but its stray gear payment can.
+    res = await client.post(
+        url,
+        json={"reason": "Gear paid after cancellation", "paymentId": str(payment.id)},
+        headers=finance,
+    )
+    assert res.status_code == 202, res.text
+    assert res.json()["amountPaise"] == payment.amount_paise
+    assert gateway.refunds == [("pay_order_gear_1", payment.amount_paise)]
+
+    again = await client.post(
+        url, json={"reason": "Twice", "paymentId": str(payment.id)}, headers=finance
+    )
+    assert again.status_code == 409
+
+    # The processed-refund webhook records the refund but leaves the booking alone.
+    body = {
+        "event": "refund.processed",
+        "payload": {"refund": {"entity": {"id": "rfnd_1", "payment_id": "pay_order_gear_1"}}},
+    }
+    raw = json.dumps(body).encode()
+    wh = await client.post(
+        "/api/webhooks/razorpay",
+        content=raw,
+        headers={
+            "X-Razorpay-Signature": _sign_webhook(raw, razorpay_secrets["webhook_secret"]),
+            "X-Razorpay-Event-Id": "evt_gear_refund_1",
+            "Content-Type": "application/json",
+        },
+    )
+    assert wh.status_code == 200, wh.text
+    booking = await _booking(db_session)
+    assert booking.status == BookingStatus.CANCELLED.value
+    refund = await db_session.scalar(select(Refund))
+    assert refund is not None and refund.status == "PROCESSED"
+
+
+@pytest.mark.asyncio
+async def test_gear_refund_rejects_the_booking_payment_and_unknown_payments(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    gateway: AddonGateway,
+) -> None:
+    import uuid
+
+    from app.models import AdminRoleSlug
+    from tests.test_promo_codes import _auth_headers
+
+    booking = await _confirmed_booking(db_session)
+    finance = await _auth_headers(db_session, role_slug=AdminRoleSlug.FINANCE_MANAGER)
+    res = await client.post(
+        f"/api/admin/bookings/{booking.id}/refund",
+        json={"reason": "No such payment", "paymentId": str(uuid.uuid4())},
+        headers=finance,
+    )
+    assert res.status_code == 404
