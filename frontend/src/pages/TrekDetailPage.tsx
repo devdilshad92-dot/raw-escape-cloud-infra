@@ -20,6 +20,7 @@ import { BrochureDownload } from '../components/destinations/BrochureDownload';
 import { WaitlistForm } from '../components/destinations/WaitlistForm';
 import { PackageSelector } from '../components/destinations/PackageSelector';
 import { GearRateCard } from '../components/destinations/GearRateCard';
+import { TripPackingList } from '../components/destinations/TripPackingList';
 import {
   cheapestPackage,
   checkoutPath,
@@ -765,6 +766,8 @@ export function TrekDetailPage() {
                   </div>
                 </section>
               )}
+
+              <TripPackingList groups={trip.packingList} />
 
               {trip.gearItems && trip.gearItems.length > 0 && (
                 <GearRateCard items={trip.gearItems} />
