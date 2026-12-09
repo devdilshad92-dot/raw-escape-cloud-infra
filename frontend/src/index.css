@@ -17,10 +17,12 @@
 }
 
 @layer base {
-  html {
+  html,
+  body {
     background-color: var(--color-surface);
     color: var(--color-on-surface);
     font-family: 'Instrument Sans', sans-serif;
+    overflow-x: clip;
   }
 
   .tabular-nums {
