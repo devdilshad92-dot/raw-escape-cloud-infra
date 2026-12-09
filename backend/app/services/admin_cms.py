@@ -51,6 +51,7 @@ from app.schemas.public import (
     merge_vibe_badges,
     resolve_batch_discovery,
     resolve_cost_splitter,
+    resolve_departure_hub,
     resolve_live_weather,
     resolve_navigation,
     resolve_post_booking_addons,
@@ -113,6 +114,7 @@ def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
         readiness_check=resolve_readiness_check(row.readiness_check),
         live_weather=resolve_live_weather(row.live_weather),
         cost_splitter=resolve_cost_splitter(row.cost_splitter),
+        departure_hub=resolve_departure_hub(row.departure_hub),
         social_gallery=(
             {k: v for k, v in row.social_gallery.items() if k != "moments"}
             if row.social_gallery

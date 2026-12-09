@@ -414,6 +414,35 @@ same rules as checkout. Its share link opens the trek page as
 Invalid or unknown values in the link are ignored. Checkout also accepts the `gear`
 parameter.
 
+### Booking-pass departure hub
+
+`/api/public/settings` returns `departureHub`, the labels for the confirmed booking
+pass's countdown, readiness progress, calendar links and emergency-contact form:
+`enabled`, `countdownHeading`, `departedMessage`, `readinessHeading`,
+`paymentStepLabel`, `contactsStepLabel`, `packingStepLabel`, `calendarHeading`,
+`googleCalendarLabel`, `icsLabel`, `contactsHeading`, `contactsIntro` (optional),
+`contactsSaveLabel` and `contactsSavedMessage`. It falls back to defaults when unset or
+invalid. Admins edit it as `departureHub` in `PUT /api/admin/settings`; `null` keeps the
+defaults.
+
+Trip pickup points accept optional `latitude` and `longitude` (set both or neither).
+Booking lookups return `meetingPoint`: the trip pickup point that matches the booking's
+`pickupPoint` (`"name • time"` or the name) or its package pickup location, or `null`.
+The browser builds the Google Calendar link and the `.ics` file (an all-day event for
+the batch dates, with the meeting point and its coordinates when set); the server does
+not generate them.
+
+`PUT /api/public/bookings/{reference}/emergency-contacts?email=...|token=...` takes
+`{ "contacts": [{ "travelerId", "name" (2–150), "phone" (7–32; digits, spaces, + - ( )) }] }`
+with 1–20 entries and each traveller at most once. It uses the same ownership check as
+the booking lookup and returns the updated booking.
+
+- `404` when the booking, email/token or a traveller does not match.
+- `409` unless the booking is `CONFIRMED` and the batch starts after today.
+- `429` after `BOOKING_UPDATE_RATE_LIMIT_MAX_ATTEMPTS` (10) requests per client per
+  `BOOKING_UPDATE_RATE_LIMIT_WINDOW_SECONDS` (600).
+- Contact details are never written to logs.
+
 ### Trek readiness check
 
 `/api/public/settings` returns `readinessCheck`, the "Check Your Trek Readiness" quiz on

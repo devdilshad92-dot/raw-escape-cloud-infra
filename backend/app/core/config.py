@@ -48,6 +48,11 @@ class Settings(BaseSettings):
     booking_rate_limit_max_attempts: int = Field(default=10, ge=1)
     booking_rate_limit_window_seconds: int = Field(default=60, ge=1)
 
+    booking_update_rate_limit_max_attempts: int = Field(
+        default=10, ge=1, description="Booking-pass updates (emergency contacts) per client."
+    )
+    booking_update_rate_limit_window_seconds: int = Field(default=600, ge=1)
+
     pricing_quote_rate_limit_max_attempts: int = Field(
         default=30, ge=1, description="Checkout price quotes (incl. promo checks) per client."
     )

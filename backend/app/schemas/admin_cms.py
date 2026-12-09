@@ -14,6 +14,7 @@ from app.schemas.public import (
     BeginnerGuideSchema,
     CamelModel,
     CostSplitterSchema,
+    DepartureHubSchema,
     GalleryImageSchema,
     GearAddonSchema,
     GearItemInputSchema,
@@ -101,6 +102,8 @@ class _AdminSettingsFields(CamelModel):
     live_weather: LiveWeatherSchema | None = None
     # Omit or send null to keep the default cost splitter settings.
     cost_splitter: CostSplitterSchema | None = None
+    # Omit or send null to keep the default booking-pass hub settings.
+    departure_hub: DepartureHubSchema | None = None
 
 
 MAX_TRUST_BADGES = 8

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from app.core.database import get_db
 from app.core.rate_limit import (
     booking_rate_limiter,
+    booking_update_rate_limiter,
     brochure_rate_limiter,
     certificate_verify_rate_limiter,
     login_rate_limiter,
@@ -23,6 +24,7 @@ def reset_rate_limiter() -> None:
     """Keep sliding-window rate limits isolated per test."""
     login_rate_limiter.reset()
     booking_rate_limiter.reset()
+    booking_update_rate_limiter.reset()
     brochure_rate_limiter.reset()
     pricing_quote_rate_limiter.reset()
     waitlist_rate_limiter.reset()

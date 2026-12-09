@@ -17,6 +17,7 @@ from app.models import Batch, Category, SiteSettings, SocialGalleryItem, Trip
 from app.schemas.public import (
     DEFAULT_BATCH_DISCOVERY,
     DEFAULT_COST_SPLITTER,
+    DEFAULT_DEPARTURE_HUB,
     DEFAULT_LIVE_WEATHER,
     DEFAULT_NAVIGATION,
     DEFAULT_POST_BOOKING_ADDONS,
@@ -471,6 +472,7 @@ async def seed_database(session: AsyncSession) -> None:
             readiness_check=copy.deepcopy(DEFAULT_READINESS_CHECK),
             live_weather=copy.deepcopy(DEFAULT_LIVE_WEATHER),
             cost_splitter=copy.deepcopy(DEFAULT_COST_SPLITTER),
+            departure_hub=copy.deepcopy(DEFAULT_DEPARTURE_HUB),
         )
         session.add(settings)
     else:
@@ -491,6 +493,8 @@ async def seed_database(session: AsyncSession) -> None:
             settings.live_weather = copy.deepcopy(DEFAULT_LIVE_WEATHER)
         if not settings.cost_splitter:
             settings.cost_splitter = copy.deepcopy(DEFAULT_COST_SPLITTER)
+        if not settings.departure_hub:
+            settings.departure_hub = copy.deepcopy(DEFAULT_DEPARTURE_HUB)
 
     has_gallery_items = await session.scalar(select(SocialGalleryItem.id).limit(1))
     if has_gallery_items is None:

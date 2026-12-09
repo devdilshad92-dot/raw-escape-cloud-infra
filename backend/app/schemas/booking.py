@@ -10,6 +10,7 @@ from app.schemas.public import (
     GearAddonSchema,
     GearSelectionSchema,
     PackingCategorySchema,
+    PickupPointSchema,
     check_unique_gear_lines,
 )
 
@@ -154,6 +155,8 @@ class BookingReservationResponse(CamelModel):
     batch: BookingBatchSummarySchema
     # The trip's packing checklist, for the traveller's readiness list.
     packing_list: list[PackingCategorySchema] = Field(default_factory=list)
+    # The trip pickup point matching this booking's boarding choice, with coordinates if set.
+    meeting_point: PickupPointSchema | None = None
     travelers: list[TravelerResponseSchema]
     status_history: list[BookingStatusHistorySchema]
 
@@ -206,3 +209,42 @@ class PriceQuoteResponse(CamelModel):
     # Charged now with ADVANCE: deposit × seats + add-ons.
     advance_total_inr: int | None = None
     balance_after_advance_inr: int | None = None
+
+
+_PHONE_CHARS = set("0123456789+-() ")
+
+
+class EmergencyContactUpdate(CamelModel):
+    traveler_id: uuid.UUID
+    name: str = Field(min_length=2, max_length=150)
+    phone: str = Field(min_length=7, max_length=32)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def collapse_name(cls, value: object) -> object:
+        return " ".join(value.split()) if isinstance(value, str) else value
+
+    @field_validator("phone")
+    @classmethod
+    def check_phone(cls, value: str) -> str:
+        cleaned = value.strip()
+        digits = sum(ch.isdigit() for ch in cleaned)
+        if not set(cleaned) <= _PHONE_CHARS or digits < 7:
+            raise ValueError("Enter a valid phone number.")
+        return cleaned
+
+
+class EmergencyContactsUpdateRequest(CamelModel):
+    """Emergency contacts added on the booking pass after confirmation."""
+
+    contacts: list[EmergencyContactUpdate] = Field(min_length=1, max_length=20)
+
+    @field_validator("contacts")
+    @classmethod
+    def one_entry_per_traveler(
+        cls, contacts: list[EmergencyContactUpdate]
+    ) -> list[EmergencyContactUpdate]:
+        ids = [contact.traveler_id for contact in contacts]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Each traveller can appear only once.")
+        return contacts
