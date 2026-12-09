@@ -256,7 +256,7 @@ export function DestinationsPage() {
       />
 
       <main className="flex-1">
-        <div className="max-w-6xl mx-auto px-page-margin md:px-gutter-xl py-gutter-2xl flex flex-col gap-gutter-xl">
+        <div className="max-w-6xl mx-auto px-3.5 sm:px-page-margin md:px-gutter-xl py-6 md:py-gutter-2xl space-y-6 md:space-y-0 md:flex md:flex-col md:gap-gutter-xl">
           <header className="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
             <div className="flex flex-col gap-gutter-xs">
               <nav aria-label="Breadcrumb" className="font-mono text-mono-sm text-on-surface-variant">
@@ -283,7 +283,7 @@ export function DestinationsPage() {
 
           <section
             aria-label="Search and filter destinations"
-            className="flex flex-col gap-gutter-md bg-surface-container-low/80 backdrop-blur-md border border-outline-variant rounded-xl p-gutter-md md:p-gutter-lg"
+            className="flex flex-col gap-gutter-md bg-surface-container-low/80 backdrop-blur-md border border-outline-variant rounded-xl p-3.5 sm:p-gutter-md md:p-gutter-lg"
           >
             <div className="flex flex-col md:flex-row gap-gutter-sm">
               <label className="relative flex-1 flex items-center">

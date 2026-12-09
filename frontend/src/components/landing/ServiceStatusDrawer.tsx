@@ -75,7 +75,7 @@ export function ServiceStatusDrawer({
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: '100%', opacity: 0.5 }}
             transition={SURFACE_ENTER_TRANSITION}
-            className="relative z-10 w-full max-w-md min-h-screen bg-surface text-on-surface border-l border-outline-variant p-gutter-lg md:p-gutter-xl flex flex-col justify-between gap-gutter-lg shadow-xl"
+            className="relative z-10 w-full max-w-md h-[100dvh] overflow-y-auto bg-surface text-on-surface border-l border-outline-variant p-3.5 sm:p-gutter-lg md:p-gutter-xl flex flex-col justify-between gap-gutter-lg shadow-xl"
           >
             <div className="flex flex-col gap-gutter-lg">
               <header className="flex items-center justify-between border-b border-outline-variant pb-gutter-md">

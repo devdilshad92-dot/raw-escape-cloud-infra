@@ -215,7 +215,7 @@ export function BookingConfirmationPage() {
         onOpenStatusDrawer={() => setIsStatusDrawerOpen(true)}
       />
 
-      <main className="flex-1 w-full max-w-3xl mx-auto px-page-margin md:px-gutter-xl py-gutter-xl flex flex-col gap-gutter-xl">
+      <main className="flex-1 w-full max-w-3xl mx-auto px-3.5 sm:px-page-margin md:px-gutter-xl py-6 md:py-gutter-xl space-y-6 md:space-y-0 md:flex md:flex-col md:gap-gutter-xl">
         <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
           <Link
             to="/destinations"

@@ -172,7 +172,7 @@ export function CostSplitterModal({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
             transition={SURFACE_ENTER_TRANSITION}
-            className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-surface border border-outline-variant shadow-xl p-gutter-lg flex flex-col gap-gutter-md"
+            className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-surface border border-outline-variant shadow-xl p-3.5 sm:p-gutter-lg flex flex-col gap-gutter-md"
           >
             <div className="flex items-start justify-between gap-gutter-md">
               <div className="flex flex-col gap-1">

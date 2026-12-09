@@ -116,7 +116,7 @@ export function VerifyCertificatePage() {
         onOpenStatusDrawer={() => setIsStatusDrawerOpen(true)}
       />
 
-      <main className="flex-1 w-full max-w-2xl mx-auto px-page-margin md:px-gutter-xl py-gutter-xl flex flex-col gap-gutter-xl">
+      <main className="flex-1 w-full max-w-2xl mx-auto px-3.5 sm:px-page-margin md:px-gutter-xl py-6 md:py-gutter-xl space-y-6 md:space-y-0 md:flex md:flex-col md:gap-gutter-xl">
         <header className="flex flex-col gap-gutter-xs">
           <h1 className="font-headline text-headline-md text-on-surface">
             Verify a Completion Certificate
@@ -161,7 +161,7 @@ export function VerifyCertificatePage() {
             <section
               aria-label="Certificate details"
               data-testid="certificate-valid"
-              className="rounded-xl border border-success/40 bg-success/10 p-gutter-lg flex flex-col gap-gutter-md"
+              className="rounded-xl border border-success/40 bg-success/10 p-3.5 sm:p-gutter-lg flex flex-col gap-gutter-md"
             >
               <p className="font-label text-label-lg text-success">✓ Genuine certificate</p>
               <div>
@@ -208,7 +208,7 @@ export function VerifyCertificatePage() {
           {state.kind === 'invalid' && (
             <div
               role="alert"
-              className="rounded-xl border border-error/30 bg-error-container/40 p-gutter-lg flex flex-col gap-gutter-xs"
+              className="rounded-xl border border-error/30 bg-error-container/40 p-3.5 sm:p-gutter-lg flex flex-col gap-gutter-xs"
             >
               <p className="font-headline text-title-lg text-on-surface">No certificate found</p>
               <p className="font-body text-body-md text-on-surface-variant">

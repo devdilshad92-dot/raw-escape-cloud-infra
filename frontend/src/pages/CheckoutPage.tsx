@@ -646,7 +646,7 @@ export function CheckoutPage() {
             </div>
           </div>
         ) : (
-          <div className="max-w-5xl mx-auto px-page-margin md:px-gutter-xl py-gutter-xl flex flex-col gap-gutter-xl">
+          <div className="max-w-5xl mx-auto px-3.5 sm:px-page-margin md:px-gutter-xl py-6 md:py-gutter-xl flex flex-col gap-6 md:gap-gutter-xl">
             <header className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-outline-variant pb-gutter-md">
               <div className="flex items-center gap-gutter-md">
                 <Link

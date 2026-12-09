@@ -420,7 +420,7 @@ export function TrekDetailPage() {
               </div>
             )}
 
-            <div className="max-w-5xl w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-xl flex flex-col gap-gutter-2xl">
+            <div className="max-w-5xl w-full mx-auto px-3.5 sm:px-page-margin md:px-gutter-xl pt-6 pb-24 md:py-gutter-xl space-y-6 md:space-y-0 md:flex md:flex-col md:gap-gutter-2xl">
               <header className="flex flex-col gap-gutter-md">
                 <div className="flex flex-wrap items-center gap-gutter-xs">
                   <span className="px-gutter-sm py-gutter-xs rounded bg-primary text-on-primary font-mono text-mono-sm">
@@ -463,7 +463,7 @@ export function TrekDetailPage() {
                   </div>
 
                   {gallery.length > 1 && (
-                    <div className="flex gap-gutter-sm overflow-x-auto pb-1">
+                    <div className="flex gap-gutter-sm overflow-x-auto snap-x snap-mandatory touch-pan-x pb-1">
                       {gallery.map((photo, index) => {
                         const isSelected = index === selectedImageIdx;
                         return (
@@ -494,22 +494,22 @@ export function TrekDetailPage() {
 
               <section
                 aria-label="Quick trek specs"
-                className={`grid grid-cols-2 gap-gutter-md ${trip.maxAltitudeM ? 'md:grid-cols-3 lg:grid-cols-5' : 'md:grid-cols-4'}`}
+                className={`grid grid-cols-2 gap-3 sm:gap-gutter-md ${trip.maxAltitudeM ? 'md:grid-cols-3 lg:grid-cols-5' : 'md:grid-cols-4'}`}
               >
-                <div className="p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant">
+                <div className="p-3.5 sm:p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant">
                   <p className="font-mono text-mono-sm text-on-surface-variant">Duration</p>
                   <p className="font-headline text-title-md text-on-surface mt-1">
                     {trip.durationLabel}
                   </p>
                 </div>
-                <div className="p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant">
+                <div className="p-3.5 sm:p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant">
                   <p className="font-mono text-mono-sm text-on-surface-variant">Difficulty</p>
                   <p className="font-headline text-title-md text-on-surface mt-1">
                     {trip.difficulty}
                   </p>
                 </div>
                 {trip.maxAltitudeM ? (
-                  <div className="p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant">
+                  <div className="p-3.5 sm:p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant">
                     <p className="font-mono text-mono-sm text-on-surface-variant">Max Altitude</p>
                     <p
                       data-testid="trip-max-altitude"
@@ -519,13 +519,13 @@ export function TrekDetailPage() {
                     </p>
                   </div>
                 ) : null}
-                <div className="p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant">
+                <div className="p-3.5 sm:p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant">
                   <p className="font-mono text-mono-sm text-on-surface-variant">Region</p>
                   <p className="font-headline text-title-md text-on-surface mt-1">
                     {trip.locationSummary}
                   </p>
                 </div>
-                <div className="p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant">
+                <div className="p-3.5 sm:p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant">
                   <p className="font-mono text-mono-sm text-on-surface-variant">Starting From</p>
                   <div className="mt-1">
                     <PriceTag
