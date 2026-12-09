@@ -520,6 +520,66 @@ def resolve_live_weather(raw: object) -> LiveWeatherSchema:
             pass
     return LiveWeatherSchema.model_validate(DEFAULT_LIVE_WEATHER)
 
+
+class CostSplitterSchema(CamelModel):
+    """Trek-page "Split Cost with Friends" drawer and its shareable quote link."""
+
+    enabled: bool = True
+    open_label: str = Field(min_length=1, max_length=40)
+    heading: str = Field(min_length=1, max_length=60)
+    intro: str = Field(default="", max_length=300)
+    per_person_label: str = Field(min_length=1, max_length=40)
+    copy_label: str = Field(min_length=1, max_length=40)
+    copied_message: str = Field(min_length=1, max_length=120)
+    whatsapp_label: str = Field(min_length=1, max_length=40)
+    # Opens the WhatsApp message; the trip, split and link are added after it.
+    share_intro: str = Field(min_length=1, max_length=120)
+    book_label: str = Field(min_length=1, max_length=40)
+    note: str = Field(default="", max_length=200)
+
+    _labels = field_validator(
+        "open_label",
+        "heading",
+        "per_person_label",
+        "copy_label",
+        "copied_message",
+        "whatsapp_label",
+        "share_intro",
+        "book_label",
+        mode="before",
+    )(_collapse_spaces)
+
+    @field_validator("intro", "note", mode="before")
+    @classmethod
+    def strip_text(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+DEFAULT_COST_SPLITTER: dict[str, Any] = {
+    "enabled": True,
+    "open_label": "Split Cost with Friends",
+    "heading": "Split the cost with friends",
+    "intro": "Pick your group size, package and gear to see what each person pays, then share "
+    "the plan with your group.",
+    "per_person_label": "Each person pays",
+    "copy_label": "Copy quote link",
+    "copied_message": "Link copied. Paste it in your group chat.",
+    "whatsapp_label": "Share on WhatsApp",
+    "share_intro": "Here's our trek plan:",
+    "book_label": "Book for the group",
+    "note": "Live prices from our booking system. Seats are only held once you book.",
+}
+
+
+def resolve_cost_splitter(raw: object) -> CostSplitterSchema:
+    """Stored splitter settings, or the defaults when missing or no longer valid."""
+    if raw:
+        try:
+            return CostSplitterSchema.model_validate(raw)
+        except ValueError:
+            pass
+    return CostSplitterSchema.model_validate(DEFAULT_COST_SPLITTER)
+
 class SiteSettingsSchema(CamelModel):
     site_title: str
     tagline: str
@@ -533,6 +593,7 @@ class SiteSettingsSchema(CamelModel):
     post_booking_addons: PostBookingAddonsSchema | None = None
     readiness_check: ReadinessCheckSchema | None = None
     live_weather: LiveWeatherSchema | None = None
+    cost_splitter: CostSplitterSchema | None = None
     # Visible homepage section keys, so menus on any page only link to sections that exist.
     homepage_sections: list[str] = []
 
