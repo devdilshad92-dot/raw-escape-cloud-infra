@@ -26,6 +26,7 @@ from app.services.pricing import (
     calculate_price,
     load_applicable_promo,
     payment_split,
+    resolve_seat_pricing,
 )
 from app.services.public_catalog import clean_packing_list, format_inr
 
@@ -192,6 +193,9 @@ def _map_booking_response(
         lead_email=booking.lead_email,
         lead_phone=booking.lead_phone,
         pickup_point=booking.pickup_point,
+        package_id=booking.package_id,
+        package_name=booking.package_name,
+        package_pickup_location=booking.package_pickup_location,
         whatsapp_opt_in=booking.whatsapp_opt_in,
         reserved_until=_as_utc(booking.reserved_until),
         confirmed_at=_as_utc(booking.confirmed_at),
@@ -349,6 +353,7 @@ async def create_seat_reservation(
                 or existing.seat_count != payload.seat_count
                 or existing.promo_code != payload.promo_code
                 or existing.payment_option != payload.payment_option
+                or existing.package_id != payload.package_id
             ):
                 raise ConflictError("Idempotency key already used for a different reservation.")
             return _map_booking_response(existing, include_lookup_token=True), False
@@ -368,6 +373,8 @@ async def create_seat_reservation(
     if batch.status not in {"OPEN", "FULL"}:
         raise ConflictError(f"Batch is currently {batch.status} and not accepting bookings.")
 
+    seat_pricing = resolve_seat_pricing(batch, batch.trip, payload.package_id)
+
     # Release any expired holds on this batch inside the same locked transaction.
     await release_expired_reservations(db, batch_id=batch.id, auto_commit=False)
 
@@ -380,19 +387,19 @@ async def create_seat_reservation(
             payload.promo_code,
             trip_id=batch.trip_id,
             seat_count=payload.seat_count,
-            subtotal_inr=batch.price_inr * payload.seat_count,
+            subtotal_inr=seat_pricing.unit_price_inr * payload.seat_count,
             email=payload.lead_email,
             for_update=True,
         )
     price = calculate_price(
-        unit_price_inr=batch.price_inr,
+        unit_price_inr=seat_pricing.unit_price_inr,
         seat_count=payload.seat_count,
         trip=batch.trip,
         promo=promo,
     )
     upfront_inr, balance_inr = payment_split(
         payload.payment_option,
-        advance_amount_inr=batch.advance_amount_inr,
+        advance_amount_inr=seat_pricing.advance_amount_inr,
         seat_count=payload.seat_count,
         total_inr=price.total_inr,
     )
@@ -425,6 +432,7 @@ async def create_seat_reservation(
 
     now = datetime.now(UTC)
     hold_until = now + timedelta(minutes=settings.reservation_hold_minutes)
+    package = seat_pricing.package
 
     booking = Booking(
         public_reference=_generate_public_reference(),
@@ -432,7 +440,7 @@ async def create_seat_reservation(
         idempotency_key=effective_key,
         status=BookingStatus.RESERVED.value,
         seat_count=payload.seat_count,
-        unit_price_inr=batch.price_inr,
+        unit_price_inr=price.unit_price_inr,
         subtotal_inr=price.subtotal_inr,
         group_discount_percent=price.group_discount_percent,
         group_discount_inr=price.group_discount_inr,
@@ -448,6 +456,9 @@ async def create_seat_reservation(
         lead_email=payload.lead_email,
         lead_phone=payload.lead_phone,
         pickup_point=payload.pickup_point,
+        package_id=package["id"] if package else None,
+        package_name=package["name"] if package else None,
+        package_pickup_location=package.get("pickup_location") if package else None,
         whatsapp_opt_in=payload.whatsapp_opt_in,
         reserved_until=hold_until,
         notes=payload.notes,
@@ -508,6 +519,7 @@ async def quote_booking_price(
     ).scalar_one_or_none()
     if batch is None or not batch.is_published or not batch.trip.is_published:
         raise NotFoundError("Departure batch was not found.")
+    seat_pricing = resolve_seat_pricing(batch, batch.trip, payload.package_id)
 
     promo = None
     promo_error = None
@@ -518,21 +530,26 @@ async def quote_booking_price(
                 payload.promo_code,
                 trip_id=batch.trip_id,
                 seat_count=payload.seat_count,
-                subtotal_inr=batch.price_inr * payload.seat_count,
+                subtotal_inr=seat_pricing.unit_price_inr * payload.seat_count,
             )
         except PromoCodeError as exc:
             promo_error = exc.message
 
     price = calculate_price(
-        unit_price_inr=batch.price_inr,
+        unit_price_inr=seat_pricing.unit_price_inr,
         seat_count=payload.seat_count,
         trip=batch.trip,
         promo=promo,
     )
-    advance_total = advance_total_for(batch.advance_amount_inr, price.seat_count, price.total_inr)
+    advance_total = advance_total_for(
+        seat_pricing.advance_amount_inr, price.seat_count, price.total_inr
+    )
+    package = seat_pricing.package
     return PriceQuoteResponse(
         batch_id=str(batch.id),
         seat_count=price.seat_count,
+        package_id=package["id"] if package else None,
+        package_name=package["name"] if package else None,
         unit_price_inr=price.unit_price_inr,
         subtotal_inr=price.subtotal_inr,
         group_discount_percent=price.group_discount_percent,
@@ -543,7 +560,7 @@ async def quote_booking_price(
         promo_error=promo_error,
         total_inr=price.total_inr,
         total_formatted=format_inr(price.total_inr),
-        advance_amount_inr=batch.advance_amount_inr,
+        advance_amount_inr=seat_pricing.advance_amount_inr,
         advance_total_inr=advance_total,
         balance_after_advance_inr=(
             price.total_inr - advance_total if advance_total is not None else None

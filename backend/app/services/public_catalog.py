@@ -24,6 +24,7 @@ from app.schemas.public import (
     SocialMomentSchema,
     TripBatchCardSchema,
     TripDetailSchema,
+    TripPackageSchema,
     TripSummarySchema,
     compact_how_to_reach,
 )
@@ -127,6 +128,27 @@ def clean_packing_list(raw: Any) -> list[dict[str, Any]]:
         if category and items:
             groups.append({"category": category, "items": items})
     return groups
+
+
+def clean_packages(raw: Any) -> list[dict[str, Any]]:
+    """Keep only valid, uniquely-identified packages from stored JSON (never fail a page)."""
+    packages: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for item in raw or []:
+        try:
+            package = TripPackageSchema.model_validate(item)
+        except (TypeError, ValueError):
+            continue
+        if package.id in seen:
+            continue
+        seen.add(package.id)
+        packages.append(package.model_dump())
+    return packages
+
+
+def find_package(raw: Any, package_id: str) -> dict[str, Any] | None:
+    """The valid stored package with this id, if any."""
+    return next((p for p in clean_packages(raw) if p["id"] == package_id), None)
 
 
 def _map_batch_availability(batch: Batch) -> BatchAvailabilitySchema:
@@ -436,6 +458,7 @@ async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSche
         packing_list=clean_packing_list(trip.packing_list),
         how_to_reach=compact_how_to_reach(trip.how_to_reach),
         cancellation_policy=trip.cancellation_policy,
+        packages=clean_packages(trip.packages),
         batches=[_map_batch_availability(b) for b in active_batches],
     )
 

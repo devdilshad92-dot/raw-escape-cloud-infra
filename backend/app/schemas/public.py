@@ -1,7 +1,8 @@
+import secrets
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
 
@@ -273,6 +274,59 @@ class PackingCategorySchema(CamelModel):
         return value
 
 
+MAX_TRIP_PACKAGES = 8
+_PACKAGE_ID_PATTERN = r"^[a-z0-9-]+$"
+
+
+class TripPackageInputSchema(CamelModel):
+    """One price tier of a trip, e.g. a pickup city. Admins may omit `id` for new tiers."""
+
+    id: str | None = Field(default=None, min_length=1, max_length=40, pattern=_PACKAGE_ID_PATTERN)
+    name: str = Field(min_length=1, max_length=80)
+    pickup_location: str | None = Field(default=None, max_length=150)
+    price_inr: int = Field(ge=1)
+    # Genuine pre-discount reference price; must exceed `price_inr`.
+    original_price_inr: int | None = Field(default=None, gt=0)
+    # Per-seat deposit for this tier; must be below `price_inr`.
+    advance_amount_inr: int | None = Field(default=None, gt=0)
+    notes: str | None = Field(default=None, max_length=300)
+
+    @field_validator("name", "pickup_location", "notes", mode="before")
+    @classmethod
+    def strip_text(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+    @model_validator(mode="after")
+    def check_prices(self) -> "TripPackageInputSchema":
+        if self.original_price_inr is not None and self.original_price_inr <= self.price_inr:
+            raise ValueError("A package's originalPriceInr must be greater than its priceInr.")
+        if self.advance_amount_inr is not None and self.advance_amount_inr >= self.price_inr:
+            raise ValueError("A package's advanceAmountInr must be less than its priceInr.")
+        return self
+
+
+class TripPackageSchema(TripPackageInputSchema):
+    """A stored package; always carries its stable `id`."""
+
+    id: str = Field(min_length=1, max_length=40, pattern=_PACKAGE_ID_PATTERN)
+
+
+def with_package_ids(
+    packages: list[TripPackageInputSchema] | None,
+) -> list[TripPackageInputSchema] | None:
+    """Give new packages an id and reject duplicate ids, so bookings can reference a tier."""
+    seen: set[str] = set()
+    for package in packages or []:
+        if package.id is None:
+            package.id = f"pkg-{secrets.token_hex(4)}"
+        if package.id in seen:
+            raise ValueError(f"Package id '{package.id}' is used more than once.")
+        seen.add(package.id)
+    return packages
+
+
 class PickupPointSchema(CamelModel):
     name: str
     time: str
@@ -293,5 +347,7 @@ class TripDetailSchema(TripSummarySchema):
     packing_list: list[PackingCategorySchema] = Field(default_factory=list)
     how_to_reach: HowToReachSchema | None = None
     cancellation_policy: str | None = None
+    # Price tiers; when present a booking must choose one and it sets the per-seat price.
+    packages: list[TripPackageSchema] = Field(default_factory=list)
     batches: list[BatchAvailabilitySchema]
 

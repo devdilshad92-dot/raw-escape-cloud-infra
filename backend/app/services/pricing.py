@@ -2,7 +2,8 @@
 
 Rules (documented in `docs/api/endpoints.md`):
 
-* Subtotal = batch price × seats.
+* Subtotal = per-seat price × seats. The per-seat price is the chosen package's price when
+  the trip offers packages (choosing one is then required), otherwise the batch price.
 * The trip's group discount applies first when the booking has at least
   `group_discount_min_seats` seats.
 * A promo code then applies to the amount left after the group discount.
@@ -12,14 +13,16 @@ Rules (documented in `docs/api/endpoints.md`):
 * Promo usage is counted from bookings, never from a stored counter. A booking counts while
   its seat hold is live and permanently once it has been confirmed, so expired or
   cancelled unpaid reservations free the use automatically.
-* When a batch sets a per-seat advance deposit, checkout may collect
-  `advance × seats` instead of the total, provided that is less than the discounted total.
+* When the chosen package (or else the batch) sets a per-seat advance deposit, checkout
+  may collect `advance × seats` instead of the total, provided that is less than the
+  discounted total.
   The rest is the booking's balance due.
 """
 
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import status
 from sqlalchemy import and_, func, or_, select
@@ -28,6 +31,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import AppError
 from app.models import (
+    Batch,
     Booking,
     BookingStatus,
     PaymentOption,
@@ -36,7 +40,7 @@ from app.models import (
     Trip,
 )
 from app.models.promo_code import PROMO_CODE_PATTERN
-from app.services.public_catalog import format_inr
+from app.services.public_catalog import clean_packages, format_inr
 
 PROMO_NOT_VALID_MESSAGE = "This promo code is not valid for this booking."
 ADVANCE_NOT_AVAILABLE_MESSAGE = (
@@ -70,6 +74,47 @@ class AdvanceNotAvailableError(AppError):
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             code="advance_not_available",
         )
+
+
+class PackageSelectionError(AppError):
+    """The booking names no package, or one the trip does not offer."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            code="invalid_package",
+        )
+
+
+@dataclass(frozen=True)
+class SeatPricing:
+    """Per-seat price and deposit for a booking, from the chosen package or else the batch."""
+
+    unit_price_inr: int
+    advance_amount_inr: int | None
+    package: dict[str, Any] | None = None
+
+
+def resolve_seat_pricing(batch: Batch, trip: Trip, package_id: str | None) -> SeatPricing:
+    """Pick the per-seat price for a booking.
+
+    A trip with packages requires a valid `package_id`; the package then sets the price and,
+    when it defines one, the deposit (otherwise the batch deposit still applies). A trip
+    without packages uses the batch price and rejects any `package_id`.
+    """
+    packages = clean_packages(trip.packages)
+    if not packages:
+        if package_id:
+            raise PackageSelectionError("This trip has no packages to choose from.")
+        return SeatPricing(batch.price_inr, batch.advance_amount_inr)
+    if not package_id:
+        raise PackageSelectionError("Choose a package for this trip.")
+    package = next((p for p in packages if p["id"] == package_id), None)
+    if package is None:
+        raise PackageSelectionError("That package is no longer available. Choose another.")
+    advance = package.get("advance_amount_inr") or batch.advance_amount_inr
+    return SeatPricing(package["price_inr"], advance, package)
 
 
 def advance_total_for(

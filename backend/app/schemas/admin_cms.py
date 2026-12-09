@@ -7,6 +7,7 @@ from pydantic import Field, field_validator, model_validator
 from app.core.url_safety import validate_link
 from app.schemas.public import (
     MAX_CANCELLATION_POLICY_LENGTH,
+    MAX_TRIP_PACKAGES,
     BeginnerGuideSchema,
     CamelModel,
     GalleryImageSchema,
@@ -16,7 +17,10 @@ from app.schemas.public import (
     PackingCategorySchema,
     PickupPointSchema,
     SocialLinkSchema,
+    TripPackageInputSchema,
+    TripPackageSchema,
     clean_cancellation_policy,
+    with_package_ids,
 )
 
 _HTTPS_URL_PATTERN = r"^https://\S+$"
@@ -308,6 +312,10 @@ class AdminTripCreateRequest(CamelModel):
     packing_list: list[PackingCategorySchema] = Field(default_factory=list, max_length=12)
     how_to_reach: HowToReachSchema | None = None
     cancellation_policy: str | None = Field(default=None, max_length=MAX_CANCELLATION_POLICY_LENGTH)
+    # Optional price tiers; when any exist, bookings must pick one.
+    packages: list[TripPackageInputSchema] = Field(
+        default_factory=list, max_length=MAX_TRIP_PACKAGES
+    )
     category_ids: list[uuid.UUID] = Field(default_factory=list)
     is_featured: bool = False
     is_published: bool = True
@@ -315,6 +323,7 @@ class AdminTripCreateRequest(CamelModel):
     _clean_policy = field_validator("cancellation_policy", mode="before")(
         clean_cancellation_policy
     )
+    _package_ids = field_validator("packages")(with_package_ids)
 
     @model_validator(mode="after")
     def validate_original_price(self) -> "AdminTripCreateRequest":
@@ -349,6 +358,10 @@ class AdminTripUpdateRequest(CamelModel):
     # Send null (or all-blank notes) to clear.
     how_to_reach: HowToReachSchema | None = None
     cancellation_policy: str | None = Field(default=None, max_length=MAX_CANCELLATION_POLICY_LENGTH)
+    # Replaces the whole list; keep existing ids so past bookings still match. [] removes tiers.
+    packages: list[TripPackageInputSchema] | None = Field(
+        default=None, max_length=MAX_TRIP_PACKAGES
+    )
     category_ids: list[uuid.UUID] | None = None
     is_featured: bool | None = None
     is_published: bool | None = None
@@ -356,6 +369,7 @@ class AdminTripUpdateRequest(CamelModel):
     _clean_policy = field_validator("cancellation_policy", mode="before")(
         clean_cancellation_policy
     )
+    _package_ids = field_validator("packages")(with_package_ids)
 
 
 class AdminTripResponse(CamelModel):
@@ -368,6 +382,7 @@ class AdminTripResponse(CamelModel):
     max_altitude_m: int | None = None
     how_to_reach: HowToReachSchema | None = None
     cancellation_policy: str | None = None
+    packages: list[TripPackageSchema] = Field(default_factory=list)
     short_description: str | None = None
     description: str | None = None
     base_price_inr: int
@@ -458,6 +473,9 @@ class AdminBookingSummaryResponse(CamelModel):
     lead_email: str
     lead_phone: str
     pickup_point: str | None = None
+    package_id: str | None = None
+    package_name: str | None = None
+    package_pickup_location: str | None = None
     reserved_until: datetime | None = None
     confirmed_at: datetime | None = None
     created_at: datetime
