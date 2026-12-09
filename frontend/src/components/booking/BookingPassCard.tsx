@@ -144,6 +144,19 @@ export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
             {booking.seatCount} {booking.seatCount === 1 ? 'Trekker' : 'Trekkers'}
           </dd>
         </div>
+        {booking.packageName && (
+          <div className="flex flex-col gap-gutter-xs">
+            <dt className="font-label text-label-sm text-on-surface-variant">Package</dt>
+            <dd data-testid="pass-package" className="font-body text-body-md text-on-surface">
+              {booking.packageName}
+              {booking.packagePickupLocation && (
+                <span className="block text-on-surface-variant">
+                  Pickup: {booking.packagePickupLocation}
+                </span>
+              )}
+            </dd>
+          </div>
+        )}
         <div className="flex flex-col gap-gutter-xs">
           <dt className="font-label text-label-sm text-on-surface-variant">Pickup Point</dt>
           <dd className="font-body text-body-md text-on-surface">
