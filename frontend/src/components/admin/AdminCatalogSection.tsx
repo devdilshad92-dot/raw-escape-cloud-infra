@@ -14,7 +14,15 @@ import type {
   AdminTripCreateInput,
   AdminTripUpdateInput,
 } from '../../types/admin';
-import type { ItineraryDay, PickupPoint } from '../../types/landing';
+import type { PickupPoint } from '../../types/landing';
+import {
+  EMPTY_ITINERARY_DAY,
+  MAX_DAY_ALTITUDE_FT,
+  MAX_DAY_DISTANCE_KM,
+  parseItineraryDrafts,
+  toItineraryDrafts,
+  type ItineraryDayDraft,
+} from '../../utils/elevationProfile';
 import { parseGroupDiscount } from '../../utils/groupDiscount';
 import { packingListToText, parsePackingListText } from '../../utils/packingList';
 import {
@@ -68,7 +76,8 @@ interface TripDraftState {
   exclusionsText: string;
   packingText: string;
   categoryIds: string[];
-  itinerary: ItineraryDay[];
+  itinerary: ItineraryDayDraft[];
+  showElevationProfile: boolean;
   pickupPoints: PickupPoint[];
   packages: PackageDraft[];
   gearItems: GearDraft[];
@@ -100,7 +109,8 @@ const EMPTY_TRIP_DRAFT: TripDraftState = {
   exclusionsText: '',
   packingText: '',
   categoryIds: [],
-  itinerary: [{ day: 1, title: '', description: '' }],
+  itinerary: [{ ...EMPTY_ITINERARY_DAY }],
+  showElevationProfile: false,
   pickupPoints: [{ name: '', time: '', location: '' }],
   packages: [],
   gearItems: [],
@@ -245,6 +255,7 @@ export function AdminCatalogSection({
       packingText: '',
       categoryIds: trip.categoryIds,
       itinerary: [],
+      showElevationProfile: trip.showElevationProfile ?? false,
       pickupPoints: [],
       packages: toPackageDrafts(trip.packages),
       gearItems: toGearDrafts(trip.gearItems),
@@ -266,7 +277,7 @@ export function AdminCatalogSection({
                 inclusionsText: detail.inclusions.join('\n'),
                 exclusionsText: detail.exclusions.join('\n'),
                 packingText: packingListToText(detail.packingList),
-                itinerary: detail.itinerary,
+                itinerary: toItineraryDrafts(detail.itinerary),
                 pickupPoints: detail.pickupPoints,
                 structuredLoaded: true,
               }
@@ -317,6 +328,11 @@ export function AdminCatalogSection({
       setError(gearItems.error);
       return;
     }
+    const itinerary = parseItineraryDrafts(tripDraft.itinerary);
+    if (!itinerary.ok) {
+      setError(itinerary.error);
+      return;
+    }
     const altitude = parseMaxAltitude(tripDraft.maxAltitudeM);
     if (!altitude.ok) {
       setError(altitude.error);
@@ -339,13 +355,7 @@ export function AdminCatalogSection({
       const token = await getToken();
       if (!token) throw new Error('Administrator session expired.');
 
-      const validItinerary = tripDraft.itinerary
-        .filter((d) => d.title.trim() || d.description.trim())
-        .map((d, idx) => ({
-          day: idx + 1,
-          title: d.title.trim() || `Day ${idx + 1}`,
-          description: d.description.trim(),
-        }));
+      const validItinerary = itinerary.value;
       const validPickups = tripDraft.pickupPoints
         .filter((p) => p.name.trim() && p.time.trim())
         .map((p) => ({
@@ -362,6 +372,7 @@ export function AdminCatalogSection({
           difficulty: tripDraft.difficulty.trim(),
           region: tripDraft.region.trim() || null,
           maxAltitudeM: altitude.value,
+          showElevationProfile: tripDraft.showElevationProfile,
           howToReach: toHowToReachPayload(tripDraft.travelNotes),
           cancellationPolicy: tripDraft.cancellationPolicy.trim() || null,
           basePriceInr: activePrice,
@@ -397,6 +408,7 @@ export function AdminCatalogSection({
           difficulty: tripDraft.difficulty.trim(),
           region: tripDraft.region.trim() || null,
           maxAltitudeM: altitude.value,
+          showElevationProfile: tripDraft.showElevationProfile,
           howToReach: toHowToReachPayload(tripDraft.travelNotes),
           cancellationPolicy: tripDraft.cancellationPolicy.trim() || null,
           basePriceInr: activePrice,
@@ -1045,10 +1057,20 @@ export function AdminCatalogSection({
             </div>
 
             <div className="flex flex-col gap-gutter-sm pt-2 border-t border-outline-variant">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
                 <span className="font-label text-label-md text-on-surface">
                   Itinerary Days
                 </span>
+                <label className="flex items-center gap-gutter-xs font-body text-body-sm text-on-surface">
+                  <input
+                    type="checkbox"
+                    checked={tripDraft.showElevationProfile}
+                    onChange={(e) =>
+                      setTripDraft((p) => ({ ...p, showElevationProfile: e.target.checked }))
+                    }
+                  />
+                  Show Elevation &amp; Distance Profile
+                </label>
                 <button
                   type="button"
                   onClick={() =>
@@ -1057,7 +1079,7 @@ export function AdminCatalogSection({
                       structuredLoaded: true,
                       itinerary: [
                         ...p.itinerary,
-                        { day: p.itinerary.length + 1, title: '', description: '' },
+                        { ...EMPTY_ITINERARY_DAY },
                       ],
                     }))
                   }
@@ -1084,7 +1106,7 @@ export function AdminCatalogSection({
                         ),
                       }))
                     }
-                    className="md:col-span-4 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                    className="md:col-span-3 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
                   />
                   <input
                     type="text"
@@ -1099,7 +1121,47 @@ export function AdminCatalogSection({
                         ),
                       }))
                     }
-                    className="md:col-span-7 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                    className="md:col-span-4 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                  />
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={MAX_DAY_ALTITUDE_FT}
+                    step={1}
+                    aria-label={`Day ${idx + 1} highest altitude (ft)`}
+                    placeholder="Altitude ft"
+                    value={dayItem.altitudeText}
+                    onChange={(e) =>
+                      setTripDraft((p) => ({
+                        ...p,
+                        structuredLoaded: true,
+                        itinerary: p.itinerary.map((d, i) =>
+                          i === idx ? { ...d, altitudeText: e.target.value } : d,
+                        ),
+                      }))
+                    }
+                    className="md:col-span-2 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                  />
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    max={MAX_DAY_DISTANCE_KM}
+                    step={0.1}
+                    aria-label={`Day ${idx + 1} distance walked (km)`}
+                    placeholder="Km walked"
+                    value={dayItem.distanceText}
+                    onChange={(e) =>
+                      setTripDraft((p) => ({
+                        ...p,
+                        structuredLoaded: true,
+                        itinerary: p.itinerary.map((d, i) =>
+                          i === idx ? { ...d, distanceText: e.target.value } : d,
+                        ),
+                      }))
+                    }
+                    className="md:col-span-2 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
                   />
                   <button
                     type="button"

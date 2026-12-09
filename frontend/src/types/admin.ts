@@ -200,6 +200,8 @@ export interface AdminTrip {
   /** Broad area for the homepage region filter, e.g. "Western Ghats". */
   region?: string | null;
   maxAltitudeM?: number | null;
+  /** Draws the Elevation & Distance Profile on the trek page. */
+  showElevationProfile?: boolean;
   howToReach?: HowToReach | null;
   cancellationPolicy?: string | null;
   packages?: TripPackage[];
@@ -245,6 +247,8 @@ export interface AdminTripCreateInput {
   coverImageAlt: string;
   galleryImages?: GalleryImage[];
   itinerary?: ItineraryDay[];
+  /** Draw the Elevation & Distance Profile from the itinerary's altitude/distance figures. */
+  showElevationProfile?: boolean;
   inclusions?: string[];
   exclusions?: string[];
   pickupPoints?: PickupPoint[];
