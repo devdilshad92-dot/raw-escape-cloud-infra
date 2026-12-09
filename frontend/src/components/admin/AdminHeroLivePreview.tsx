@@ -13,7 +13,7 @@ const VIEWPORTS: { key: Viewport; label: string; width: number | '100%'; height:
 ];
 
 /** Unsaved hero fields as the public `HeroContent`, or null when nothing is filled in yet. */
-export function draftHero(draft: AdminSettingsPayload): HeroContent | null {
+function draftHero(draft: AdminSettingsPayload): HeroContent | null {
   if (!draft.heroHeadline?.trim() && !draft.heroImageUrl?.trim()) return null;
   return {
     headline: draft.heroHeadline ?? '',

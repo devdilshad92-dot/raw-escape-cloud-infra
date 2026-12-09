@@ -3,10 +3,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdminHeroLivePreview } from '../src/components/admin/AdminHeroLivePreview';
 import { AdminSiteSettingsSection } from '../src/components/admin/AdminSiteSettingsSection';
-import {
-  CarouselImageUploader,
-  carouselFileError,
-} from '../src/components/admin/CarouselImageUploader';
+import { CarouselImageUploader } from '../src/components/admin/CarouselImageUploader';
+import { carouselFileError } from '../src/utils/carouselImage';
 import { updateAdminSettings, uploadCarouselImage } from '../src/services/adminCmsApi';
 import type { AdminSettingsPayload, AdminSettingsRecord } from '../src/types/admin';
 

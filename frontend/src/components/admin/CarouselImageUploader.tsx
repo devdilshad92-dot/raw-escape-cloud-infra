@@ -2,10 +2,7 @@ import { ImagePlus } from 'lucide-react';
 import { useId, useState, type ChangeEvent, type DragEvent } from 'react';
 import { uploadCarouselImage } from '../../services/adminCmsApi';
 import type { CarouselImageUpload } from '../../types/admin';
-
-/** Mirrors the API limits so obviously bad files never leave the device. */
-export const CAROUSEL_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
-export const CAROUSEL_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+import { CAROUSEL_IMAGE_TYPES, carouselFileError } from '../../utils/carouselImage';
 
 interface CarouselImageUploaderProps {
   label: string;
@@ -13,14 +10,6 @@ interface CarouselImageUploaderProps {
   /** Called once per processed photo, in the order the files were picked. */
   onUploaded: (image: CarouselImageUpload, file: File) => void;
   multiple?: boolean;
-}
-
-export function carouselFileError(file: File): string | null {
-  if (!CAROUSEL_IMAGE_TYPES.includes(file.type)) {
-    return `${file.name}: use a JPEG, PNG, WebP or AVIF photo.`;
-  }
-  if (file.size > CAROUSEL_IMAGE_MAX_BYTES) return `${file.name}: photos must be 10 MB or smaller.`;
-  return null;
 }
 
 /**
