@@ -1,6 +1,9 @@
 import { motion } from 'framer-motion';
+import { Clock, MapPin, Mountain } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { SURFACE_ENTER_TRANSITION } from '../../styles/motion';
+import { useMotionPreset } from '../../hooks/useMotionPreset';
+import { formatAltitude } from '../../utils/altitude';
 import { CheckIcon } from '../common/Icons';
 import { PriceTag } from '../common/PriceTag';
 import { VibeBadges } from '../common/VibeBadges';
@@ -38,37 +41,73 @@ function formatNextBatchDate(isoDate: string | null): string | null {
 export function CatalogTripCard({ trip, compare }: CatalogTripCardProps) {
   const nextDateLabel = formatNextBatchDate(trip.nextBatchDate);
 
+  const preset = useMotionPreset();
+  const meta = [
+    {
+      key: 'duration',
+      icon: Clock,
+      label: 'Duration',
+      value: trip.durationLabel,
+    },
+    trip.maxAltitudeM
+      ? {
+          key: 'altitude',
+          icon: Mountain,
+          label: 'Max altitude',
+          value: formatAltitude(trip.maxAltitudeM),
+        }
+      : null,
+    {
+      key: 'region',
+      icon: MapPin,
+      label: 'Region',
+      value: trip.region || trip.locationSummary,
+    },
+  ].filter((item): item is NonNullable<typeof item> => Boolean(item && item.value));
+
   return (
     <motion.article
-      layout
-      initial={{ opacity: 0, y: 12 }}
+      layout={preset !== 'NONE'}
+      initial={preset === 'NONE' ? false : { opacity: 0, y: preset === 'CINEMATIC' ? 20 : 8 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -8 }}
-      whileHover={{ y: -4 }}
+      exit={preset === 'NONE' ? undefined : { opacity: 0, y: -8 }}
       transition={SURFACE_ENTER_TRANSITION}
-      className="group bg-surface-container-low border border-outline-variant rounded-lg overflow-hidden flex flex-col hover:shadow-lg hover:border-secondary/60 transition-[box-shadow,border-color] duration-surface-enter ease-surface-enter"
+      className="h-full"
     >
-      <div className="relative aspect-video w-full bg-surface-container overflow-hidden">
-        <img
-          src={trip.coverImageUrl}
-          alt={trip.coverImageAlt}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-        />
-        <span className="absolute top-3 left-3 px-gutter-sm py-gutter-xs rounded bg-primary text-on-primary font-mono text-mono-sm">
-          {trip.difficulty}
-        </span>
-        <span className="absolute top-3 right-3 px-gutter-sm py-gutter-xs rounded bg-surface/90 backdrop-blur-sm text-on-surface font-mono text-mono-sm tabular-nums">
-          {trip.upcomingBatchesCount > 0
-            ? `${trip.upcomingBatchesCount} open ${trip.upcomingBatchesCount === 1 ? 'batch' : 'batches'}`
-            : 'Batches opening soon'}
-        </span>
-      </div>
+      <div className="group motion-lift h-full flex flex-col rounded-2xl overflow-hidden bg-surface-container-lowest border border-stone-200/70 shadow-card hover:shadow-card-hover">
+        <div className="relative aspect-[4/3] w-full bg-surface-container overflow-hidden">
+          <img
+            src={trip.coverImageUrl}
+            alt={trip.coverImageAlt}
+            loading="lazy"
+            className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-scrim/45 via-transparent to-scrim/10" />
+          <span className="absolute top-gutter-md left-gutter-md inline-flex items-center rounded-full border border-white/25 bg-scrim/40 backdrop-blur-md px-gutter-sm py-0.5 font-label text-label-sm text-white">
+            {trip.difficulty}
+          </span>
+          <div className="absolute top-gutter-md right-gutter-md rounded-2xl bg-surface-container-lowest/90 backdrop-blur-md px-gutter-md py-1 shadow-glass">
+            <PriceTag
+              price={trip.priceFormatted}
+              originalPrice={trip.originalPriceFormatted}
+              className="inline-flex flex-col items-end"
+              priceClassName="font-mono text-title-md text-primary tabular-nums"
+            />
+          </div>
+          <span className="absolute bottom-gutter-md left-gutter-md px-gutter-sm py-gutter-xs rounded-full bg-scrim/60 backdrop-blur-md text-white font-mono text-mono-sm tabular-nums">
+            {trip.upcomingBatchesCount > 0
+              ? `${trip.upcomingBatchesCount} open ${trip.upcomingBatchesCount === 1 ? 'batch' : 'batches'}`
+              : 'Batches opening soon'}
+          </span>
+        </div>
 
-      <div className="p-3.5 sm:p-gutter-lg flex-1 flex flex-col justify-between gap-gutter-md">
-        <div className="flex flex-col gap-gutter-sm">
-          <header className="flex items-start justify-between gap-gutter-sm">
-            <div className="flex flex-col gap-gutter-xs">
-              <h2 className="font-headline text-title-lg text-on-surface">
+        <div className="p-gutter-lg flex-1 flex flex-col justify-between gap-gutter-md">
+          <div className="flex flex-col gap-gutter-sm">
+            <header className="flex flex-col gap-gutter-xs">
+              <p className="font-label text-label-sm uppercase tracking-[0.14em] text-accent-ink">
+                {trip.locationSummary}
+              </p>
+              <h2 className="font-display text-headline-sm text-on-surface tracking-tight">
                 <Link
                   to={`/destinations/${trip.slug}`}
                   className="hover:text-secondary transition-colors duration-state-change ease-state-change"
@@ -76,72 +115,72 @@ export function CatalogTripCard({ trip, compare }: CatalogTripCardProps) {
                   {trip.title}
                 </Link>
               </h2>
-              <p className="font-body text-body-md text-on-surface-variant">
-                {trip.locationSummary} • {trip.durationLabel}
-              </p>
-            </div>
-            <PriceTag
-              price={trip.priceFormatted}
-              originalPrice={trip.originalPriceFormatted}
-              className="inline-flex flex-col items-end shrink-0"
-              priceClassName="font-mono text-title-md text-primary tabular-nums shrink-0"
-            />
-          </header>
+            </header>
 
-          <VibeBadges badges={trip.vibeBadges} label={`${trip.title} highlights`} />
-
-          {trip.shortDescription && (
-            <p className="font-body text-body-sm text-on-surface-variant line-clamp-2">
-              {trip.shortDescription}
-            </p>
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-gutter-xs pt-gutter-xs">
-            <div className="flex flex-wrap gap-gutter-xs">
-              {trip.categories.map((category) => (
-                <span
-                  key={category.id}
-                  className="px-gutter-sm py-gutter-xs rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm"
-                >
-                  {category.label}
-                </span>
+            <dl className="flex flex-wrap gap-x-gutter-lg gap-y-gutter-xs">
+              {meta.map(({ key, icon: Icon, label, value }) => (
+                <div key={key} className="flex items-center gap-gutter-xs text-on-surface-variant">
+                  <Icon className="h-4 w-4 shrink-0 text-secondary" aria-hidden="true" />
+                  <dt className="sr-only">{label}</dt>
+                  <dd className="font-body text-body-sm tabular-nums">{value}</dd>
+                </div>
               ))}
-            </div>
-            {nextDateLabel && (
-              <span className="font-mono text-mono-sm text-secondary tabular-nums">
-                Next: {nextDateLabel}
-              </span>
-            )}
-          </div>
-        </div>
+            </dl>
 
-        <footer className="flex gap-gutter-sm">
-          <Link
-            to={`/destinations/${trip.slug}`}
-            className="flex-1 min-h-[48px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 transition-colors duration-state-change ease-state-change flex items-center justify-center"
-          >
-            View Itinerary
-          </Link>
-          {compare && (
-            <button
-              type="button"
-              aria-pressed={compare.selected}
-              aria-label={`${compare.label} ${trip.title}`}
-              disabled={compare.disabled}
-              onClick={compare.onToggle}
-              className={`min-h-[48px] shrink-0 inline-flex items-center gap-gutter-xs rounded-md border px-gutter-md font-label text-label-lg transition-colors duration-state-change ease-state-change disabled:cursor-not-allowed disabled:opacity-50 ${
-                compare.selected
-                  ? 'border-primary bg-primary-container text-on-primary-container'
-                  : 'border-outline-variant text-on-surface hover:bg-surface-container'
-              }`}
+            <VibeBadges badges={trip.vibeBadges} label={`${trip.title} highlights`} />
+
+            {trip.shortDescription && (
+              <p className="font-body text-body-sm text-on-surface-variant line-clamp-2">
+                {trip.shortDescription}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-gutter-xs pt-gutter-xs">
+              <div className="flex flex-wrap gap-gutter-xs">
+                {trip.categories.map((category) => (
+                  <span
+                    key={category.id}
+                    className="px-gutter-sm py-gutter-xs rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm"
+                  >
+                    {category.label}
+                  </span>
+                ))}
+              </div>
+              {nextDateLabel && (
+                <span className="font-mono text-mono-sm text-secondary tabular-nums">
+                  Next: {nextDateLabel}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <footer className="flex gap-gutter-sm">
+            <Link
+              to={`/destinations/${trip.slug}`}
+              className="flex-1 min-h-[48px] px-gutter-lg rounded-full bg-pine-gradient text-on-primary font-label text-label-lg shadow-card hover:brightness-110 transition-[filter] duration-state-change ease-state-change flex items-center justify-center"
             >
-              {compare.selected && <CheckIcon className="h-4 w-4" aria-hidden="true" />}
-              {compare.label}
-            </button>
-          )}
-        </footer>
+              View Itinerary
+            </Link>
+            {compare && (
+              <button
+                type="button"
+                aria-pressed={compare.selected}
+                aria-label={`${compare.label} ${trip.title}`}
+                disabled={compare.disabled}
+                onClick={compare.onToggle}
+                className={`min-h-[48px] shrink-0 inline-flex items-center gap-gutter-xs rounded-full border px-gutter-md font-label text-label-lg transition-colors duration-state-change ease-state-change disabled:cursor-not-allowed disabled:opacity-50 ${
+                  compare.selected
+                    ? 'border-primary bg-primary-container text-on-primary-container'
+                    : 'border-outline-variant text-on-surface hover:bg-surface-container'
+                }`}
+              >
+                {compare.selected && <CheckIcon className="h-4 w-4" aria-hidden="true" />}
+                {compare.label}
+              </button>
+            )}
+          </footer>
+        </div>
       </div>
     </motion.article>
   );
 }
-

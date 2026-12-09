@@ -317,6 +317,8 @@ export interface TripBatchCardData {
   endDate?: string | null;
   difficulty?: string | null;
   region?: string | null;
+  /** Highest point of the trip in metres. */
+  maxAltitudeM?: number | null;
   /** The trip's next departures (this one included), earliest first. */
   datePills?: BatchDatePill[];
   /** This departure's vibe badges, then the trip's (at most 4). */
@@ -346,6 +348,9 @@ export interface BatchDiscovery {
   primaryCtaLabel: string;
   whatsappCtaEnabled: boolean;
   whatsappCtaLabel: string;
+  /** Scarcity badge on cards with this many seats left or fewer; 0 hides it. */
+  fillingFastSeats?: number;
+  fillingFastLabel?: string;
 }
 
 export interface SocialMoment {

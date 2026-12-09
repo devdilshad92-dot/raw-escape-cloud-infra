@@ -186,11 +186,12 @@ export function UpcomingBatchesSection({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 items-stretch gap-gutter-xl">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 items-stretch gap-gutter-xl">
           <AnimatePresence mode="popLayout">
-            {visible.map((batch) => (
+            {visible.map((batch, index) => (
               <TripBatchCard
                 key={batch.id}
+                index={index}
                 batch={batch}
                 onReserve={onReserve}
                 discovery={discovery}
