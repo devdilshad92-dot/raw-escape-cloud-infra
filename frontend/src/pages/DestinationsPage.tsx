@@ -3,6 +3,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { SearchIcon, TuneIcon } from '../components/common/Icons';
 import { CatalogTripCard } from '../components/destinations/CatalogTripCard';
+import { TrekCompareDialog } from '../components/destinations/TrekCompareDialog';
+import { TrekCompareTray } from '../components/destinations/TrekCompareTray';
+import { toggleCompared } from '../utils/trekComparison';
 import {
   FilterDrawer,
   type CatalogFilters,
@@ -87,6 +90,9 @@ export function DestinationsPage() {
   const [isFilterOpen, setIsFilterOpen] = useState<boolean>(false);
   const [isStatusDrawerOpen, setIsStatusDrawerOpen] = useState<boolean>(false);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
+  // Picked trips are kept whole so they stay comparable when a filter hides them.
+  const [compared, setCompared] = useState<TripSummary[]>([]);
+  const [isCompareOpen, setIsCompareOpen] = useState<boolean>(false);
 
   const refreshStatus = useCallback(async () => {
     setServiceStatus({
@@ -234,6 +240,10 @@ export function DestinationsPage() {
     (filters.difficulty !== 'all' ? 1 : 0) +
     (filters.durationRange !== 'all' ? 1 : 0) +
     (filters.minPrice !== undefined || filters.maxPrice !== undefined ? 1 : 0);
+
+  const comparison = siteSettings?.trekComparison?.enabled ? siteSettings.trekComparison : null;
+  const removeCompared = (trip: TripSummary) =>
+    setCompared((curr) => curr.filter((t) => t.id !== trip.id));
 
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface">
@@ -428,7 +438,23 @@ export function DestinationsPage() {
             >
               <AnimatePresence mode="popLayout">
                 {displayedTrips.map((trip) => (
-                  <CatalogTripCard key={trip.id} trip={trip} />
+                  <CatalogTripCard
+                    key={trip.id}
+                    trip={trip}
+                    compare={
+                      comparison
+                        ? {
+                            label: comparison.compareLabel,
+                            selected: compared.some((t) => t.id === trip.id),
+                            disabled:
+                              compared.length >= comparison.maxTrips &&
+                              !compared.some((t) => t.id === trip.id),
+                            onToggle: () =>
+                              setCompared((curr) => toggleCompared(curr, trip, comparison.maxTrips)),
+                          }
+                        : undefined
+                    }
+                  />
                 ))}
               </AnimatePresence>
             </motion.div>
@@ -442,6 +468,8 @@ export function DestinationsPage() {
         onOpenStatusDrawer={() => setIsStatusDrawerOpen(true)}
         clearFloatingButton={Boolean(siteSettings?.whatsappUrl)}
       />
+      {/* Keeps the end of the footer clear of the compare tray. */}
+      {comparison && compared.length > 0 && <div aria-hidden="true" className="h-36 sm:h-24" />}
 
       <FilterDrawer
         isOpen={isFilterOpen}
@@ -459,7 +487,30 @@ export function DestinationsPage() {
         onRefresh={refreshStatus}
       />
 
-      <WhatsAppFloat whatsappUrl={siteSettings?.whatsappUrl ?? null} />
+      {comparison && (
+        <>
+          <TrekCompareTray
+            config={comparison}
+            compared={compared}
+            onRemove={removeCompared}
+            onClear={() => setCompared([])}
+            onOpen={() => setIsCompareOpen(true)}
+          />
+          <TrekCompareDialog
+            isOpen={isCompareOpen && compared.length >= 2}
+            config={comparison}
+            compared={compared}
+            onRemove={removeCompared}
+            onClose={() => setIsCompareOpen(false)}
+          />
+        </>
+      )}
+
+      {/* The compare tray takes the bottom edge while it is open. */}
+      <WhatsAppFloat
+        whatsappUrl={siteSettings?.whatsappUrl ?? null}
+        placementClassName={compared.length > 0 ? 'hidden' : undefined}
+      />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { formatDay } from '../../utils/batchFilters';
 import { buildTripEnquiryMessage, buildWhatsAppPrefillUrl } from '../../utils/whatsappPrefill';
 import { WhatsAppIcon } from '../common/Icons';
 import { PriceTag } from '../common/PriceTag';
+import { VibeBadges } from '../common/VibeBadges';
 
 interface TripBatchCardProps {
   batch: TripBatchCardData;
@@ -91,6 +92,8 @@ export function TripBatchCard({
               priceClassName="font-mono text-title-md text-primary tabular-nums shrink-0"
             />
           </header>
+
+          <VibeBadges badges={batch.vibeBadges} label={`${batch.title} ${batch.batchCode} highlights`} />
 
           <div className="flex flex-col gap-gutter-xs">
             <div className="flex items-center justify-between gap-gutter-sm">

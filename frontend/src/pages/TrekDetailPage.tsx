@@ -15,6 +15,7 @@ import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
 import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
 import { PriceTag } from '../components/common/PriceTag';
 import { TrustBadges } from '../components/common/TrustBadges';
+import { VibeBadges } from '../components/common/VibeBadges';
 import { FaqAccordion } from '../components/landing/FaqAccordion';
 import { BrochureDownload } from '../components/destinations/BrochureDownload';
 import { WaitlistForm } from '../components/destinations/WaitlistForm';
@@ -392,6 +393,7 @@ export function TrekDetailPage() {
                 <p className="font-body text-body-lg text-on-surface-variant">
                   {trip.locationSummary} • {trip.durationLabel}
                 </p>
+                <VibeBadges badges={trip.vibeBadges} label={`${trip.title} highlights`} />
               </header>
 
               {activePhoto && (
@@ -582,9 +584,10 @@ export function TrekDetailPage() {
                               }
                             />
                           </div>
-                          <p className="font-headline text-title-md text-on-surface">
+                          <span className="font-headline text-title-md text-on-surface">
                             {formatDateRange(batch.startDate, batch.endDate)}
-                          </p>
+                          </span>
+                          <VibeBadges inline badges={batch.vibeBadges} label={`${batch.batchCode} highlights`} />
                           <div className="flex items-center justify-between gap-gutter-sm">
                             <span className="font-mono text-mono-sm text-secondary tabular-nums">
                               {isSoldOut ? 'Batch full' : `${batch.seatsLeft} seats left`}

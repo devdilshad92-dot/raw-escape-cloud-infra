@@ -1,11 +1,21 @@
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { SURFACE_ENTER_TRANSITION } from '../../styles/motion';
+import { CheckIcon } from '../common/Icons';
 import { PriceTag } from '../common/PriceTag';
+import { VibeBadges } from '../common/VibeBadges';
 import type { TripSummary } from '../../types/landing';
 
 interface CatalogTripCardProps {
   trip: TripSummary;
+  /** Present when the CMS turns trek comparison on. */
+  compare?: {
+    label: string;
+    selected: boolean;
+    /** True when the comparison is full and this trip is not in it. */
+    disabled: boolean;
+    onToggle: () => void;
+  };
 }
 
 function formatNextBatchDate(isoDate: string | null): string | null {
@@ -25,7 +35,7 @@ function formatNextBatchDate(isoDate: string | null): string | null {
 /**
  * Destination catalog card rendered inside the Explore Destinations grid.
  */
-export function CatalogTripCard({ trip }: CatalogTripCardProps) {
+export function CatalogTripCard({ trip, compare }: CatalogTripCardProps) {
   const nextDateLabel = formatNextBatchDate(trip.nextBatchDate);
 
   return (
@@ -78,6 +88,8 @@ export function CatalogTripCard({ trip }: CatalogTripCardProps) {
             />
           </header>
 
+          <VibeBadges badges={trip.vibeBadges} label={`${trip.title} highlights`} />
+
           {trip.shortDescription && (
             <p className="font-body text-body-sm text-on-surface-variant line-clamp-2">
               {trip.shortDescription}
@@ -103,13 +115,30 @@ export function CatalogTripCard({ trip }: CatalogTripCardProps) {
           </div>
         </div>
 
-        <footer>
+        <footer className="flex gap-gutter-sm">
           <Link
             to={`/destinations/${trip.slug}`}
-            className="w-full min-h-[48px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 transition-colors duration-state-change ease-state-change flex items-center justify-center"
+            className="flex-1 min-h-[48px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 transition-colors duration-state-change ease-state-change flex items-center justify-center"
           >
             View Itinerary
           </Link>
+          {compare && (
+            <button
+              type="button"
+              aria-pressed={compare.selected}
+              aria-label={`${compare.label} ${trip.title}`}
+              disabled={compare.disabled}
+              onClick={compare.onToggle}
+              className={`min-h-[48px] shrink-0 inline-flex items-center gap-gutter-xs rounded-md border px-gutter-md font-label text-label-lg transition-colors duration-state-change ease-state-change disabled:cursor-not-allowed disabled:opacity-50 ${
+                compare.selected
+                  ? 'border-primary bg-primary-container text-on-primary-container'
+                  : 'border-outline-variant text-on-surface hover:bg-surface-container'
+              }`}
+            >
+              {compare.selected && <CheckIcon className="h-4 w-4" aria-hidden="true" />}
+              {compare.label}
+            </button>
+          )}
         </footer>
       </div>
     </motion.article>

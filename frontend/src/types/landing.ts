@@ -23,6 +23,36 @@ export interface SiteSettings {
   navigation?: NavigationConfig | null;
   /** Visible homepage section keys in display order. */
   homepageSections?: LandingSectionKey[];
+  /** CMS-managed trek comparison on the Destinations page. */
+  trekComparison?: TrekComparison | null;
+}
+
+/** Which trip value a comparison row shows; the label comes from the CMS. */
+export type ComparisonFieldKey =
+  | 'price'
+  | 'duration'
+  | 'difficulty'
+  | 'region'
+  | 'location'
+  | 'max_altitude'
+  | 'next_departure'
+  | 'upcoming_batches'
+  | 'vibe_badges';
+
+export interface ComparisonField {
+  key: ComparisonFieldKey;
+  label: string;
+}
+
+export interface TrekComparison {
+  enabled: boolean;
+  /** Button on each trip card. */
+  compareLabel: string;
+  /** Tray button that opens the side-by-side view. */
+  openLabel: string;
+  /** 2 or 3. */
+  maxTrips: number;
+  fields: ComparisonField[];
 }
 
 /** Where a header link points; the label and placement come from the CMS. */
@@ -99,6 +129,8 @@ export interface TripBatchCardData {
   region?: string | null;
   /** The trip's next departures (this one included), earliest first. */
   datePills?: BatchDatePill[];
+  /** This departure's vibe badges, then the trip's (at most 4). */
+  vibeBadges?: string[];
 }
 
 export interface BatchDatePill {
@@ -260,6 +292,8 @@ export interface BatchAvailability {
   seatsFilled: number;
   seatsLeft: number;
   status: string;
+  /** Tags for this departure only, e.g. "Full Moon Batch". */
+  vibeBadges?: string[];
 }
 
 export interface TripSummary {
@@ -280,6 +314,12 @@ export interface TripSummary {
   categories: CategoryFilter[];
   upcomingBatchesCount: number;
   nextBatchDate: string | null;
+  /** Broad area such as "Western Ghats", when set. */
+  region?: string | null;
+  /** Highest point in metres, when set. */
+  maxAltitudeM?: number | null;
+  /** Short "vibe" tags such as "Sunrise Summit". */
+  vibeBadges?: string[];
 }
 
 export interface GalleryImage {
