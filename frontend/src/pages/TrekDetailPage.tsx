@@ -292,7 +292,7 @@ export function TrekDetailPage() {
           <div className="max-w-3xl w-full mx-auto px-page-margin py-gutter-xl md:py-gutter-2xl">
             <div
               role="alert"
-              className="rounded-xl border border-error/30 bg-error-container/40 p-gutter-xl text-center flex flex-col items-center gap-gutter-md"
+              className="rounded-xl border border-error/30 bg-error-container/40 p-gutter-lg sm:p-gutter-xl text-center flex flex-col items-center gap-gutter-md"
             >
               <h1 className="font-headline text-headline-md text-on-surface">
                 {isNotFound ? "This trek isn't available" : 'Trek details unavailable'}

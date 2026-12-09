@@ -69,7 +69,7 @@ export function UpcomingBatchesSection({
           </button>
         </div>
       ) : batches.length === 0 ? (
-        <div className="rounded-lg border border-outline-variant bg-surface-container-low p-gutter-xl text-center">
+        <div className="rounded-lg border border-outline-variant bg-surface-container-low p-gutter-lg sm:p-gutter-xl text-center">
           <p className="font-headline text-title-md text-on-surface">
             No batches match this filter right now.
           </p>

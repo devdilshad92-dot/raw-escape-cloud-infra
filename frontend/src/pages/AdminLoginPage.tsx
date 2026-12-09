@@ -93,7 +93,7 @@ export function AdminLoginPage() {
       />
 
       <main className="relative z-10 w-full max-w-md">
-        <div className="rounded-xl bg-surface/95 backdrop-blur-md border border-outline-variant shadow-xl p-gutter-xl flex flex-col gap-gutter-lg">
+        <div className="rounded-xl bg-surface/95 backdrop-blur-md border border-outline-variant shadow-xl p-gutter-lg sm:p-gutter-xl flex flex-col gap-gutter-lg">
           <header className="flex flex-col items-center text-center gap-gutter-sm">
             <div className="w-12 h-12 rounded-lg bg-[#1A3B32] text-[#CAEAD5] flex items-center justify-center shadow-sm overflow-hidden">
               {siteSettings?.logoUrl ? (

@@ -46,7 +46,7 @@ export function RequireAdmin({ children, allowedRoles }: RequireAdminProps) {
       <main className="min-h-screen bg-surface flex items-center justify-center p-gutter-xl">
         <div
           role="alert"
-          className="max-w-md w-full rounded-xl border border-error/40 bg-error-container/30 p-gutter-xl text-center flex flex-col gap-gutter-md"
+          className="max-w-md w-full rounded-xl border border-error/40 bg-error-container/30 p-gutter-lg sm:p-gutter-xl text-center flex flex-col gap-gutter-md"
         >
           <h1 className="font-headline text-headline-md text-on-surface">Access Restricted</h1>
           <p className="font-body text-body-md text-on-surface-variant">
