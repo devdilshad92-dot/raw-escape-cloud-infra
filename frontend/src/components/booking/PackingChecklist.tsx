@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import type { PackingCategory } from '../../types/landing';
-import { packingItemKey } from '../../utils/packingList';
+import { normalizePackingList, packingItemKey } from '../../utils/packingList';
 
 interface PackingChecklistProps {
   /** Booking reference; ticked items are remembered per booking on this device. */
@@ -32,7 +32,9 @@ function saveChecked(reference: string, checked: Set<string>): void {
  * Interactive readiness checklist built from the trip's CMS packing list. Progress is kept in
  * this browser only; nothing is sent to the server.
  */
-export function PackingChecklist({ bookingReference, groups }: PackingChecklistProps) {
+export function PackingChecklist({ bookingReference, groups: rawGroups }: PackingChecklistProps) {
+  // Tolerates the older flat format (plain strings) as well as categories.
+  const groups = normalizePackingList(rawGroups);
   const headingId = useId();
   const [checked, setChecked] = useState<Set<string>>(() => loadChecked(bookingReference));
 

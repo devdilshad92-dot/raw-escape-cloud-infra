@@ -6,6 +6,9 @@ export const MAX_PACKING_ITEMS = 40;
 export const MAX_PACKING_ITEM_LENGTH = 120;
 export const MAX_PACKING_CATEGORY_LENGTH = 60;
 
+/** Mirrors `DEFAULT_PACKING_CATEGORY` in `backend/app/schemas/public.py`. */
+export const DEFAULT_PACKING_CATEGORY = 'Essentials';
+
 export type PackingListResult =
   | { ok: true; value: PackingCategory[] }
   | { ok: false; error: string };
@@ -17,6 +20,9 @@ export type PackingListResult =
  *     Fleece jacket
  *     # Documents
  *     Government ID
+ *
+ * Items before the first heading (including a plain list with no headings at all, the
+ * older flat format) go into an "Essentials" group.
  */
 export function parsePackingListText(text: string): PackingListResult {
   const groups: PackingCategory[] = [];
@@ -35,9 +41,10 @@ export function parsePackingListText(text: string): PackingListResult {
       groups.push({ category, items: [] });
       continue;
     }
-    const current = groups[groups.length - 1];
+    let current = groups[groups.length - 1];
     if (!current) {
-      return { ok: false, error: 'Start the packing list with a "# Category" line.' };
+      current = { category: DEFAULT_PACKING_CATEGORY, items: [] };
+      groups.push(current);
     }
     if (line.length > MAX_PACKING_ITEM_LENGTH) {
       return {
@@ -72,4 +79,34 @@ export function packingListToText(groups: PackingCategory[] | undefined): string
 /** Stable key for an item's checked state, unique within one checklist. */
 export function packingItemKey(category: string, item: string): string {
   return `${category}::${item}`;
+}
+
+/**
+ * Defensive read of a packing list from an API payload: plain strings (the older flat
+ * format) are gathered into a leading "Essentials" group; malformed groups are dropped.
+ */
+export function normalizePackingList(raw: unknown): PackingCategory[] {
+  if (!Array.isArray(raw)) return [];
+  const loose = raw
+    .filter((v): v is string => typeof v === 'string')
+    .map((v) => v.trim())
+    .filter(Boolean);
+  const groups: PackingCategory[] = [];
+  for (const value of raw) {
+    if (typeof value !== 'object' || value === null) continue;
+    const { category, items } = value as Partial<PackingCategory>;
+    if (typeof category !== 'string' || !category.trim() || !Array.isArray(items)) continue;
+    const clean = items
+      .filter((item): item is string => typeof item === 'string')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    if (clean.length > 0) groups.push({ category: category.trim(), items: clean });
+  }
+  if (loose.length === 0) return groups;
+  const essentials = groups.find((g) => g.category === DEFAULT_PACKING_CATEGORY);
+  if (essentials) {
+    essentials.items = [...loose, ...essentials.items];
+    return groups;
+  }
+  return [{ category: DEFAULT_PACKING_CATEGORY, items: loose }, ...groups];
 }
