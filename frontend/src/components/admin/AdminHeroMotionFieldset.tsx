@@ -1,10 +1,6 @@
 import type { AdminSettingsPayload } from '../../types/admin';
 import type { AnimationPreset, HeroSlide, SectionLayout } from '../../types/landing';
-import {
-  MAX_HERO_SLIDES,
-  emptyHeroSlide,
-  moveHeroSlide,
-} from '../../utils/heroSlidesDraft';
+import { MAX_HERO_SLIDES, emptyHeroSlide, moveHeroSlide } from '../../utils/heroSlidesDraft';
 
 interface AdminHeroMotionFieldsetProps {
   draft: AdminSettingsPayload;
