@@ -16,7 +16,7 @@
 
 **Branch:** `feat/fastapi-backend`
 
-### Foundation
+### Backend Foundation
 
 - [x] Initialize FastAPI project structure
 - [x] Configure application settings and environment validation
@@ -77,7 +77,7 @@
 
 **Branch:** `feat/frontend-ui`
 
-### Foundation
+### Frontend Foundation
 
 - [x] Setup React + Vite + TypeScript
 - [x] Configure Tailwind CSS and Framer Motion
