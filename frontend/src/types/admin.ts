@@ -9,6 +9,7 @@ import type {
   PostBookingAddons,
   ReadinessCheck,
   LiveWeather,
+  CostSplitter,
   TrailCondition,
   TrekComparison,
   PackingCategory,
@@ -91,6 +92,8 @@ export interface AdminSettingsPayload {
   readinessCheck?: ReadinessCheck | null;
   /** Trek-page weather card; `null` keeps the defaults. */
   liveWeather?: LiveWeather | null;
+  /** Trek-page cost splitter; `null` keeps the defaults. */
+  costSplitter?: CostSplitter | null;
 }
 
 export interface AdminSettingsRecord extends AdminSettingsPayload {

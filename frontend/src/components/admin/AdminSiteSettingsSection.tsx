@@ -29,6 +29,8 @@ import { ReadinessCheckEditor } from './ReadinessCheckEditor';
 import { normalizeReadinessCheck } from '../../utils/readinessDraft';
 import { LiveWeatherEditor } from './LiveWeatherEditor';
 import { normalizeLiveWeather } from '../../utils/liveWeatherDraft';
+import { CostSplitterEditor } from './CostSplitterEditor';
+import { normalizeCostSplitter } from '../../utils/costSplitterDraft';
 import { isSafeCtaLink } from '../../utils/urlSafety';
 import { S3UploadField } from './S3UploadField';
 
@@ -126,6 +128,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
       postBookingAddons: null,
       readinessCheck: null,
       liveWeather: null,
+      costSplitter: null,
     };
   }
 
@@ -161,6 +164,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
     postBookingAddons: record.postBookingAddons ?? null,
     readinessCheck: record.readinessCheck ?? null,
     liveWeather: record.liveWeather ?? null,
+    costSplitter: record.costSplitter ?? null,
   };
 }
 
@@ -304,6 +308,11 @@ export function AdminSiteSettingsSection({
       setError(weather.error);
       return;
     }
+    const splitter = normalizeCostSplitter(draft.costSplitter);
+    if (splitter.error) {
+      setError(splitter.error);
+      return;
+    }
 
     setError(null);
     setStatusMessage(null);
@@ -340,6 +349,7 @@ export function AdminSiteSettingsSection({
         postBookingAddons: addons.value,
         readinessCheck: readiness.value,
         liveWeather: weather.value,
+        costSplitter: splitter.value,
       };
 
       const saved = await updateAdminSettings(token, payload);
@@ -801,6 +811,14 @@ export function AdminSiteSettingsSection({
           <LiveWeatherEditor
             value={draft.liveWeather}
             onChange={(liveWeather) => setDraft((prev) => ({ ...prev, liveWeather }))}
+          />
+        </fieldset>
+
+        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+          <legend className="font-label text-label-lg text-on-surface">Split Cost with Friends</legend>
+          <CostSplitterEditor
+            value={draft.costSplitter}
+            onChange={(costSplitter) => setDraft((prev) => ({ ...prev, costSplitter }))}
           />
         </fieldset>
 
