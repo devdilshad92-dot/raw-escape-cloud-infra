@@ -9,6 +9,7 @@ import type {
   AdminSocialGalleryItem,
   AdminSocialGalleryItemCreateInput,
 } from '../../types/admin';
+import { CarouselImageUploader } from './CarouselImageUploader';
 import { S3UploadField } from './S3UploadField';
 
 interface AdminSocialGallerySectionProps {
@@ -36,6 +37,8 @@ const EMPTY_DRAFT: PhotoDraft = {
 };
 
 const HTTPS_URL = /^https:\/\/\S+$/;
+// Same rule as the API: https, or a processed upload served from /media in local development.
+const IMAGE_URL = /^(https:\/\/\S+|\/media\/[A-Za-z0-9/_.-]+)$/;
 
 const INPUT_CLASS =
   'w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface';
@@ -47,7 +50,7 @@ function sortItems(items: AdminSocialGalleryItem[]): AdminSocialGalleryItem[] {
 }
 
 function validateDraft(draft: PhotoDraft): string | null {
-  if (!HTTPS_URL.test(draft.imageUrl.trim())) {
+  if (!IMAGE_URL.test(draft.imageUrl.trim())) {
     return 'Upload a photo or enter an https:// image URL.';
   }
   if (!draft.imageAlt.trim()) {
@@ -263,7 +266,13 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
             }}
           />
 
-          {HTTPS_URL.test(draft.imageUrl.trim()) && (
+          <CarouselImageUploader
+            label="Upload & optimise photo"
+            getToken={getToken}
+            onUploaded={(image) => setDraft((prev) => ({ ...prev, imageUrl: image.url }))}
+          />
+
+          {IMAGE_URL.test(draft.imageUrl.trim()) && (
             <img
               src={draft.imageUrl.trim()}
               alt={draft.imageAlt.trim() || 'Selected gallery photo preview'}
