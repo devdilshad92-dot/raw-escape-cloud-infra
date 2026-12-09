@@ -141,6 +141,12 @@ Each feature has backend tests, frontend tests, and API docs in `docs/api/endpoi
 - [x] "Gear to Rent or Buy" rate card with optional checkout add-ons: server-priced, never discounted, charged with the first payment, itemized on the pass and in admin
 - [x] Categorized packing list on trek pages; older flat lists still work, shown under "Essentials" on trek pages, booking checklists and brochures
 - [x] Trek page sticky action bar: per-seat price for the selected package and batch, Book Now/Join Waitlist, and a context-aware WhatsApp button that keeps the floating button clear on phones
+- [x] Live base-camp weather (cached Open-Meteo 5-day forecast) & CMS trail condition badges/notes on trips
+- [x] Shareable "Split Cost with Friends" group quote calculator with server-verified splits and pre-hydrated share URLs
+- [x] Post-booking "Expedition Countdown & Readiness Hub" with calendar GEO coordinates and emergency contact editor
+- [x] Interactive visual Altitude Landmark Scale inside trip details with CMS-configurable peak benchmarks
+- [x] Trek community Q&A ("Ask an Expedition Leader") with rate-limited public submission and admin moderation queue
+- [x] "Bring Your Squad" auto-generated personal referral codes on confirmed passes with checkout discount redemption
 
 ---
 
