@@ -23,6 +23,12 @@
     font-family: 'Instrument Sans', sans-serif;
   }
 
+  /* Safety net against sideways scrolling on narrow phones. `clip` (unlike `hidden`)
+     creates no scroll container, so sticky headers and bars keep working. */
+  body {
+    overflow-x: clip;
+  }
+
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
