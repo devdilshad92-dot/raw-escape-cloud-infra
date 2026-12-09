@@ -83,4 +83,6 @@ class SiteSettings(TimestampMixin, Base):
     readiness_check: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     # Trek-page weather card: toggle, labels and the public text for each trail condition.
     live_weather: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Trek-page "Split Cost with Friends" drawer: toggle and labels.
+    cost_splitter: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 

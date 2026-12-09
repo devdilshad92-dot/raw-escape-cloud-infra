@@ -400,6 +400,20 @@ coordinates, or Open-Meteo fails or returns nothing usable. A failure is cached 
 `WEATHER_FAILURE_CACHE_SECONDS` (300) so a flaky upstream is not called on every page
 view. Unknown or unpublished trips return `404`. The cache is per process.
 
+### Cost splitter
+
+`/api/public/settings` returns `costSplitter`, the trek-page "Split Cost with Friends"
+drawer: `enabled`, `openLabel`, `heading`, `intro` (optional), `perPersonLabel`,
+`copyLabel`, `copiedMessage`, `whatsappLabel`, `shareIntro`, `bookLabel` and `note`
+(optional). It falls back to defaults when unset or invalid. Admins edit it as
+`costSplitter` in `PUT /api/admin/settings`; `null` keeps the defaults.
+
+The drawer prices the group with `POST /api/public/pricing/quote`, so the split uses the
+same rules as checkout. Its share link opens the trek page as
+`/destinations/{slug}?batch={id}&package={id}&travellers={n}&gear={itemId}:{RENT|BUY}:{qty},...&split=1`.
+Invalid or unknown values in the link are ignored. Checkout also accepts the `gear`
+parameter.
+
 ### Trek readiness check
 
 `/api/public/settings` returns `readinessCheck`, the "Check Your Trek Readiness" quiz on

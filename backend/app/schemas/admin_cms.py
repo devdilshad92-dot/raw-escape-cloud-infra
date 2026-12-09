@@ -13,6 +13,7 @@ from app.schemas.public import (
     BatchDiscoverySchema,
     BeginnerGuideSchema,
     CamelModel,
+    CostSplitterSchema,
     GalleryImageSchema,
     GearAddonSchema,
     GearItemInputSchema,
@@ -98,6 +99,8 @@ class _AdminSettingsFields(CamelModel):
     readiness_check: ReadinessCheckSchema | None = None
     # Omit or send null to keep the default weather card settings.
     live_weather: LiveWeatherSchema | None = None
+    # Omit or send null to keep the default cost splitter settings.
+    cost_splitter: CostSplitterSchema | None = None
 
 
 MAX_TRUST_BADGES = 8

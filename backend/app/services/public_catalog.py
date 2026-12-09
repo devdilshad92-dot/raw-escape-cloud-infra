@@ -33,6 +33,7 @@ from app.schemas.public import (
     group_flat_packing_items,
     merge_vibe_badges,
     resolve_batch_discovery,
+    resolve_cost_splitter,
     resolve_live_weather,
     resolve_navigation,
     resolve_post_booking_addons,
@@ -84,6 +85,7 @@ def _map_site_settings(row: SiteSettings) -> SiteSettingsSchema:
         post_booking_addons=resolve_post_booking_addons(row.post_booking_addons),
         readiness_check=resolve_readiness_check(row.readiness_check),
         live_weather=resolve_live_weather(row.live_weather),
+        cost_splitter=resolve_cost_splitter(row.cost_splitter),
         homepage_sections=[
             item["key"]
             for item in sorted(
