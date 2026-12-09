@@ -556,6 +556,61 @@ once per mode.
 - An idempotent replay must request the same gear lines (in any order), otherwise it
   returns `409`.
 
+### Adding gear after booking
+
+Travellers can pay for extra gear once a booking is confirmed. Both endpoints need the
+same ownership proof as the booking lookup (`?email=` or `?token=`). Anyone else gets `404`.
+
+`POST /api/public/bookings/{publicReference}/addons/order` takes
+`{ "items": [{ "itemId", "mode": "RENT" | "BUY", "quantity": 1–20 }] }` (1–20 lines, each
+item at most once per mode) and returns `201` with a Razorpay order. The response has the
+same fields as `/api/public/payments/order`, plus `addons` (the priced lines) and
+`addonsTotalInr`.
+
+- `409` when `postBookingAddons.enabled` is off, when the booking is not `CONFIRMED`, or
+  when the batch starts today or earlier. `422 invalid_gear` when an item or mode is not on
+  the trip's rate card.
+- The server prices the lines from the current rate card. A retry with the same gear
+  reuses the open order. Different gear opens a new order. Opening an order never changes
+  the booking.
+- Each order is a separate `Payment` with `purpose: "ADDONS"` that stores its priced lines.
+  Booking payments have `purpose: "BOOKING"`.
+
+`POST /api/public/bookings/{publicReference}/addons/verify` takes `{ razorpayOrderId,
+razorpayPaymentId, razorpaySignature }`.
+
+- An invalid signature returns `401`.
+- The gear is added only when Razorpay reports the payment `captured` for the exact order
+  and amount.
+- The response has `paymentStatus`, `addonsApplied`, the booking's `gearAddons`,
+  `addonsTotalInr` and `totalAmountInr`.
+- The `payment.captured` webhook adds the gear in the same way. `payment.failed` marks only
+  the gear payment `FAILED`; the booking is not touched.
+
+Applying a capture happens once per order, with the booking row locked. Duplicate or
+concurrent verify and webhook deliveries never add gear twice. In one transaction:
+
+- the lines are merged into `gearAddons`; a line with the same item, mode and unit price
+  has its quantity combined;
+- `addonsTotalInr`, `totalAmountInr` and `upfrontAmountInr` all rise by the order total;
+- `balanceDueInr` is unchanged.
+
+A capture that arrives after the booking stopped being `CONFIRMED` or `COMPLETED` is
+recorded with a `failure_reason` asking for a refund, and the gear is not added. Gear
+orders cannot be verified through `/api/public/payments/verify`. Admin refunds still refund
+the booking's own payment; refunding a gear payment is not automated yet.
+
+Site settings carry `postBookingAddons`. It is off by default; when it falls back to
+defaults it is off too. Fields:
+
+- `enabled`;
+- `heading` (up to 60 characters);
+- `description` (up to 300 characters);
+- `payLabel` (up to 40 characters);
+- `successMessage` (up to 160 characters).
+
+Admins edit them in `PUT /api/admin/settings`.
+
 ### Packing lists
 
 Trips accept `packingList`, a list of up to 12 groups shaped

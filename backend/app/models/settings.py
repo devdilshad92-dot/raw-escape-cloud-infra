@@ -77,4 +77,6 @@ class SiteSettings(TimestampMixin, Base):
     batch_discovery: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     # Destinations-page trek comparison: toggle, button labels and table rows.
     trek_comparison: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Gear add-ons paid for after booking: toggle and the booking-pass panel text.
+    post_booking_addons: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 

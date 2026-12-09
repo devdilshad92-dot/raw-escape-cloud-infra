@@ -1,8 +1,10 @@
 import uuid
 from datetime import datetime
-from typing import TYPE_CHECKING
+from enum import StrEnum
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -21,6 +23,13 @@ if TYPE_CHECKING:
     from app.models.booking import Booking
 
 
+class PaymentPurpose(StrEnum):
+    """What a payment pays for: the booking itself, or gear added after confirmation."""
+
+    BOOKING = "BOOKING"
+    ADDONS = "ADDONS"
+
+
 class Payment(TimestampMixin, Base):
     """Provider payment order and capture record kept separate from booking state."""
 
@@ -29,6 +38,7 @@ class Payment(TimestampMixin, Base):
         CheckConstraint("amount_paise > 0", name="positive_amount_paise"),
         CheckConstraint("fee_paise >= 0", name="non_negative_fee_paise"),
         CheckConstraint("tax_paise >= 0", name="non_negative_tax_paise"),
+        CheckConstraint("purpose IN ('BOOKING', 'ADDONS')", name="valid_payment_purpose"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -53,6 +63,15 @@ class Payment(TimestampMixin, Base):
     signature_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     failure_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     captured_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    purpose: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default=PaymentPurpose.BOOKING.value,
+        server_default=PaymentPurpose.BOOKING.value,
+    )
+    # For ADDONS payments: the gear lines priced when the order was created, applied to the
+    # booking only once the capture is verified.
+    addon_lines: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
 
     booking: Mapped["Booking"] = relationship(back_populates="payments")
     refunds: Mapped[list["Refund"]] = relationship(back_populates="payment")

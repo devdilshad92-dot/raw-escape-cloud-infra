@@ -34,6 +34,7 @@ from app.schemas.public import (
     merge_vibe_badges,
     resolve_batch_discovery,
     resolve_navigation,
+    resolve_post_booking_addons,
     resolve_trek_comparison,
 )
 from app.services.faqs import list_public_faqs
@@ -78,6 +79,7 @@ def _map_site_settings(row: SiteSettings) -> SiteSettingsSchema:
         trust_badges=[badge for badge in (row.trust_badges or []) if isinstance(badge, str)],
         navigation=resolve_navigation(row.navigation),
         trek_comparison=resolve_trek_comparison(row.trek_comparison),
+        post_booking_addons=resolve_post_booking_addons(row.post_booking_addons),
         homepage_sections=[
             item["key"]
             for item in sorted(

@@ -14,7 +14,7 @@ from app.models.booking import (
 from app.models.category import Category
 from app.models.certificate import TrekCertificate
 from app.models.faq import Faq
-from app.models.payment import Payment, Refund, WebhookEvent
+from app.models.payment import Payment, PaymentPurpose, Refund, WebhookEvent
 from app.models.promo_code import PromoCode, PromoDiscountType, promo_code_trips
 from app.models.review import Review
 from app.models.settings import SiteSettings
@@ -37,6 +37,7 @@ __all__ = [
     "Category",
     "Faq",
     "Payment",
+    "PaymentPurpose",
     "PromoCode",
     "PromoDiscountType",
     "Refund",

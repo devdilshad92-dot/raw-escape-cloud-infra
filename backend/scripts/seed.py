@@ -17,6 +17,7 @@ from app.models import Batch, Category, SiteSettings, SocialGalleryItem, Trip
 from app.schemas.public import (
     DEFAULT_BATCH_DISCOVERY,
     DEFAULT_NAVIGATION,
+    DEFAULT_POST_BOOKING_ADDONS,
     DEFAULT_TREK_COMPARISON,
 )
 
@@ -458,6 +459,7 @@ async def seed_database(session: AsyncSession) -> None:
             navigation=copy.deepcopy(DEFAULT_NAVIGATION),
             batch_discovery=copy.deepcopy(DEFAULT_BATCH_DISCOVERY),
             trek_comparison=copy.deepcopy(DEFAULT_TREK_COMPARISON),
+            post_booking_addons=copy.deepcopy(DEFAULT_POST_BOOKING_ADDONS),
         )
         session.add(settings)
     else:
@@ -470,6 +472,8 @@ async def seed_database(session: AsyncSession) -> None:
             settings.batch_discovery = copy.deepcopy(DEFAULT_BATCH_DISCOVERY)
         if not settings.trek_comparison:
             settings.trek_comparison = copy.deepcopy(DEFAULT_TREK_COMPARISON)
+        if not settings.post_booking_addons:
+            settings.post_booking_addons = copy.deepcopy(DEFAULT_POST_BOOKING_ADDONS)
 
     has_gallery_items = await session.scalar(select(SocialGalleryItem.id).limit(1))
     if has_gallery_items is None:

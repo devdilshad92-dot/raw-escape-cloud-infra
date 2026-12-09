@@ -1,9 +1,15 @@
 import uuid
 from datetime import datetime
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
-from app.schemas.public import CamelModel
+from app.schemas.public import (
+    MAX_GEAR_ITEMS,
+    CamelModel,
+    GearAddonSchema,
+    GearSelectionSchema,
+    check_unique_gear_lines,
+)
 
 
 class PaymentOrderCreateRequest(CamelModel):
@@ -32,6 +38,36 @@ class PaymentVerifyResponse(CamelModel):
     booking_status: str
     payment_status: str
     signature_verified: bool
+
+
+class AddonOrderRequest(CamelModel):
+    """Gear to add to a confirmed booking; prices come from the trip's rate card."""
+
+    items: list[GearSelectionSchema] = Field(min_length=1, max_length=MAX_GEAR_ITEMS)
+
+    _unique = field_validator("items")(check_unique_gear_lines)
+
+
+class AddonOrderResponse(PaymentOrderResponse):
+    addons: list[GearAddonSchema]
+    addons_total_inr: int
+
+
+class AddonVerifyRequest(CamelModel):
+    razorpay_order_id: str = Field(min_length=4, max_length=120)
+    razorpay_payment_id: str = Field(min_length=4, max_length=120)
+    razorpay_signature: str = Field(min_length=10, max_length=256)
+
+
+class AddonVerifyResponse(CamelModel):
+    booking_reference: str
+    payment_status: str
+    signature_verified: bool
+    # True once the gear is on the booking (now or by an earlier verify/webhook).
+    addons_applied: bool
+    gear_addons: list[GearAddonSchema]
+    addons_total_inr: int
+    total_amount_inr: int
 
 
 class WebhookProcessResponse(CamelModel):

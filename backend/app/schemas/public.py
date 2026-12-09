@@ -219,6 +219,45 @@ def resolve_trek_comparison(raw: object) -> TrekComparisonSchema:
     return TrekComparisonSchema.model_validate(DEFAULT_TREK_COMPARISON)
 
 
+class PostBookingAddonsSchema(CamelModel):
+    """Lets travellers with a confirmed, not-yet-started booking pay for extra gear."""
+
+    enabled: bool = False
+    heading: str = Field(min_length=1, max_length=60)
+    description: str = Field(default="", max_length=300)
+    pay_label: str = Field(min_length=1, max_length=40)
+    success_message: str = Field(min_length=1, max_length=160)
+
+    _labels = field_validator("heading", "pay_label", "success_message", mode="before")(
+        _collapse_spaces
+    )
+
+    @field_validator("description", mode="before")
+    @classmethod
+    def strip_description(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+# Off until an admin turns it on: it takes a second online payment after booking.
+DEFAULT_POST_BOOKING_ADDONS: dict[str, Any] = {
+    "enabled": False,
+    "heading": "Add gear to your trip",
+    "description": "Rent or buy gear before your departure. It will be ready at the pickup point.",
+    "pay_label": "Pay & add gear",
+    "success_message": "Gear added. It is now listed on your booking pass.",
+}
+
+
+def resolve_post_booking_addons(raw: object) -> PostBookingAddonsSchema:
+    """Stored post-booking add-on settings, or the defaults when missing or invalid."""
+    if raw:
+        try:
+            return PostBookingAddonsSchema.model_validate(raw)
+        except ValueError:
+            pass
+    return PostBookingAddonsSchema.model_validate(DEFAULT_POST_BOOKING_ADDONS)
+
+
 class SiteSettingsSchema(CamelModel):
     site_title: str
     tagline: str
@@ -229,6 +268,7 @@ class SiteSettingsSchema(CamelModel):
     trust_badges: list[str] = []
     navigation: NavigationConfigSchema | None = None
     trek_comparison: TrekComparisonSchema | None = None
+    post_booking_addons: PostBookingAddonsSchema | None = None
     # Visible homepage section keys, so menus on any page only link to sections that exist.
     homepage_sections: list[str] = []
 
