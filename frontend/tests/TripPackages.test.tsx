@@ -15,6 +15,7 @@ import {
   checkoutPath,
   findPackage,
   packagePriceLabels,
+  requestedSeats,
 } from '../src/utils/tripPackages';
 
 const KOCHI: TripPackage = {
@@ -217,6 +218,17 @@ describe('trip package helpers', () => {
     expect(packagePriceLabels({ ...KOCHI, originalPriceInr: 3000 }).originalPrice).toBeNull();
     expect(checkoutPath('b-1', 'from kochi')).toBe('/book/b-1?package=from%20kochi');
     expect(checkoutPath('b-1', null)).toBe('/book/b-1');
+    expect(checkoutPath('b-1', 'kochi', 3)).toBe('/book/b-1?package=kochi&seats=3');
+    expect(checkoutPath('b-1', null, 2)).toBe('/book/b-1?seats=2');
+  });
+
+  it('reads the requested seats from a checkout link within the seats left', () => {
+    expect(requestedSeats('3', 16)).toBe(3);
+    expect(requestedSeats('30', 4)).toBe(4);
+    expect(requestedSeats('0', 16)).toBe(1);
+    expect(requestedSeats('abc', 16)).toBe(1);
+    expect(requestedSeats(null, 16)).toBe(1);
+    expect(requestedSeats('2', 0)).toBe(1);
   });
 
   it('validates package drafts, keeping existing ids and dropping blank rows', () => {
@@ -284,6 +296,13 @@ describe('package selector on the trek page', () => {
     expect(decodeURIComponent(ask.getAttribute('href') ?? '').replace(/\+/g, ' ')).toContain(
       'with the From Bengaluru package',
     );
+
+    // The group size picked for the enquiry carries to checkout too.
+    fireEvent.click(screen.getByRole('button', { name: 'More travellers' }));
+    expect(screen.getByRole('link', { name: 'Book Now' })).toHaveAttribute(
+      'href',
+      '/book/batch-38?package=bengaluru&seats=2',
+    );
   });
 });
 
@@ -339,6 +358,17 @@ describe('package at checkout', () => {
     mockPublicApi();
     renderAt('/book/batch-38?package=chennai');
     expect(await screen.findByLabelText('Package')).toHaveValue('kochi');
+  });
+
+  it('starts with the group size from the trek page', async () => {
+    mockPublicApi();
+    renderAt('/book/batch-38?package=kochi&seats=3');
+    await screen.findByLabelText('Package');
+    expect(await screen.findByText('Co-Traveler Details')).toBeInTheDocument();
+    expect(screen.getAllByPlaceholderText(/^Participant \d name$/)).toHaveLength(2);
+    await waitFor(() =>
+      expect(screen.getByTestId('checkout-total-payable')).toHaveTextContent('₹9,000'),
+    );
   });
 
   it('keeps the floating WhatsApp pill off phone-width checkout', async () => {

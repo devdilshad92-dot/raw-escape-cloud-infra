@@ -872,7 +872,10 @@ export function TrekDetailPage() {
               originalPrice={activePrice?.originalPrice}
               action={
                 selectedBatch && selectedBatch.seatsLeft > 0
-                  ? { kind: 'book', href: checkoutPath(selectedBatch.id, selectedPackage?.id) }
+                  ? {
+                      kind: 'book',
+                      href: checkoutPath(selectedBatch.id, selectedPackage?.id, travellers),
+                    }
                   : selectedBatch
                     ? { kind: 'waitlist' }
                     : { kind: 'browse' }

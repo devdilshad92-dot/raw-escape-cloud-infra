@@ -32,7 +32,12 @@ import type {
 } from '../types/landing';
 import { Seo } from '../components/seo/Seo';
 import { usePriceQuote } from '../hooks/usePriceQuote';
-import { cheapestPackage, findPackage, formatInr } from '../utils/tripPackages';
+import {
+  cheapestPackage,
+  findPackage,
+  formatInr,
+  requestedSeats,
+} from '../utils/tripPackages';
 import { GearAddonSelector } from '../components/checkout/GearAddonSelector';
 import {
   addonsTotal,
@@ -81,6 +86,7 @@ export function CheckoutPage() {
   const { batchId = '' } = useParams<{ batchId: string }>();
   const [searchParams] = useSearchParams();
   const requestedPackageId = searchParams.get('package');
+  const requestedSeatsParam = searchParams.get('seats');
   const navigate = useNavigate();
 
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
@@ -95,6 +101,7 @@ export function CheckoutPage() {
 
   // Reservation form state
   const [seatCount, setSeatCount] = useState<number>(1);
+  const appliedSeatsParam = useRef(false);
   const [leadName, setLeadName] = useState<string>('');
   const [leadEmail, setLeadEmail] = useState<string>('');
   const [leadPhone, setLeadPhone] = useState<string>('');
@@ -161,6 +168,14 @@ export function CheckoutPage() {
 
         setTrip(tripDetail);
         setBatch(matchedBatch);
+        // Start with the group size chosen on the trek page, within the seats left. Only
+        // on first load: reloads after a released hold keep the traveller details typed in.
+        if (!appliedSeatsParam.current) {
+          appliedSeatsParam.current = true;
+          const seats = requestedSeats(requestedSeatsParam, Math.min(matchedBatch.seatsLeft, 20));
+          setSeatCount(seats);
+          setCoTravelers(Array.from({ length: seats - 1 }, () => ({ fullName: '', age: '' })));
+        }
         // Keep the package chosen on the trek page when it still exists, else the cheapest.
         setPackageId(
           (findPackage(tripDetail.packages, requestedPackageId) ??
@@ -182,7 +197,7 @@ export function CheckoutPage() {
 
     void loadBatchContext();
     return () => controller.abort();
-  }, [batchId, reloadNonce, requestedPackageId]);
+  }, [batchId, reloadNonce, requestedPackageId, requestedSeatsParam]);
 
   const selectedPackage = findPackage(trip?.packages, packageId);
   const packagePickup = selectedPackage?.pickupLocation?.trim() || null;
