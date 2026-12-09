@@ -8,6 +8,8 @@ import type {
   NavigationConfig,
   PostBookingAddons,
   ReadinessCheck,
+  LiveWeather,
+  TrailCondition,
   TrekComparison,
   PackingCategory,
   PickupPoint,
@@ -87,6 +89,8 @@ export interface AdminSettingsPayload {
   postBookingAddons?: PostBookingAddons | null;
   /** Trek-page readiness quiz; `null` keeps the defaults. */
   readinessCheck?: ReadinessCheck | null;
+  /** Trek-page weather card; `null` keeps the defaults. */
+  liveWeather?: LiveWeather | null;
 }
 
 export interface AdminSettingsRecord extends AdminSettingsPayload {
@@ -211,6 +215,10 @@ export interface AdminTrip {
   maxAltitudeM?: number | null;
   /** Draws the Elevation & Distance Profile on the trek page. */
   showElevationProfile?: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
+  trailCondition?: TrailCondition | null;
+  trailStatusNote?: string | null;
   howToReach?: HowToReach | null;
   cancellationPolicy?: string | null;
   packages?: TripPackage[];
@@ -259,6 +267,13 @@ export interface AdminTripCreateInput {
   itinerary?: ItineraryDay[];
   /** Draw the Elevation & Distance Profile from the itinerary's altitude/distance figures. */
   showElevationProfile?: boolean;
+  /** Base-camp coordinates for the weather card; set both or neither (null clears). */
+  latitude?: number | null;
+  longitude?: number | null;
+  /** Null clears the badge. */
+  trailCondition?: TrailCondition | null;
+  /** Up to 200 characters; blank or null clears it. */
+  trailStatusNote?: string | null;
   inclusions?: string[];
   exclusions?: string[];
   pickupPoints?: PickupPoint[];

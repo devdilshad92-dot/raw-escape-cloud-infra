@@ -9,6 +9,7 @@ import type {
   TripBatchCardData,
   TripDetail,
   TripSummary,
+  TripWeather,
 } from '../types/landing';
 import { ApiError, apiFetch, toApiError } from './apiError';
 
@@ -123,6 +124,17 @@ export function fetchPublicTripDetail(slug: string, signal?: AbortSignal): Promi
   return fetchJson<TripDetail>(
     `/api/public/trips/${encodeURIComponent(slug)}`,
     'Unable to load trek details',
+    signal,
+  );
+}
+
+/**
+ * Fetch the cached base-camp forecast; `available` is false whenever it cannot be shown.
+ */
+export function fetchTripWeather(slug: string, signal?: AbortSignal): Promise<TripWeather> {
+  return fetchJson<TripWeather>(
+    `/api/public/trips/${encodeURIComponent(slug)}/weather`,
+    'Unable to load the weather',
     signal,
   );
 }

@@ -235,3 +235,56 @@ export function SocialPlatformIcon({
   }
 }
 
+
+export type WeatherKind = 'clear' | 'partly' | 'cloud' | 'fog' | 'rain' | 'snow' | 'storm';
+
+/** Simple line icon for a weather kind; decorative, so always paired with text. */
+export function WeatherIcon({ kind, ...props }: IconProps & { kind: WeatherKind }) {
+  const cloud = 'M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7Z';
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      {kind === 'clear' && (
+        <>
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" />
+        </>
+      )}
+      {kind === 'partly' && (
+        <>
+          <path d="M8 3v1.5M3.5 8H2M4.2 4.2l1 1M12.8 4.2l-1 1" />
+          <path d="M5.3 10.5A4 4 0 0 1 12 6.6" />
+          <path d="M8 20h9a3.5 3.5 0 0 0 .4-6.98A5 5 0 0 0 8 13a3.5 3.5 0 0 0 0 7Z" />
+        </>
+      )}
+      {kind === 'cloud' && <path d={cloud} />}
+      {kind === 'fog' && <path d="M4 9h16M3 13h18M5 17h14" />}
+      {kind === 'rain' && (
+        <>
+          <path d="M7 15h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 8a3.5 3.5 0 0 0 1 7Z" />
+          <path d="M8 18l-1 2.5M12 18l-1 2.5M16 18l-1 2.5" />
+        </>
+      )}
+      {kind === 'snow' && (
+        <>
+          <path d="M7 15h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 8a3.5 3.5 0 0 0 1 7Z" />
+          <path d="M8 19h.01M12 20h.01M16 19h.01M10 22h.01M14 22h.01" strokeWidth={2.6} />
+        </>
+      )}
+      {kind === 'storm' && (
+        <>
+          <path d="M7 15h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 8a3.5 3.5 0 0 0 1 7Z" />
+          <path d="m12.5 15-2 3.5h3l-2 3.5" />
+        </>
+      )}
+    </svg>
+  );
+}

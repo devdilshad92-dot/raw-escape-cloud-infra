@@ -29,6 +29,43 @@ export interface SiteSettings {
   postBookingAddons?: PostBookingAddons | null;
   /** "Check Your Trek Readiness" quiz on the trek page. */
   readinessCheck?: ReadinessCheck | null;
+  /** Trek-page "Trail Conditions & Mountain Weather" card. */
+  liveWeather?: LiveWeather | null;
+}
+
+export type TrailCondition = 'CLEAR' | 'SNOW_COVERED' | 'MONSOON_LUSH' | 'PERMIT_LIMITED';
+
+export interface LiveWeather {
+  enabled: boolean;
+  heading: string;
+  currentLabel: string;
+  forecastLabel: string;
+  trailLabel: string;
+  unavailableMessage: string;
+  /** Public badge text for each trail condition. */
+  conditionLabels: Record<TrailCondition, string>;
+}
+
+export interface WeatherNow {
+  temperatureC: number;
+  /** WMO weather code. */
+  weatherCode: number;
+  windKph: number | null;
+}
+
+export interface WeatherDay {
+  date: string;
+  weatherCode: number;
+  maxC: number;
+  minC: number;
+  precipitationChance: number | null;
+}
+
+export interface TripWeather {
+  available: boolean;
+  current: WeatherNow | null;
+  daily: WeatherDay[];
+  fetchedAt: string | null;
 }
 
 export interface ReadinessOption {
@@ -437,6 +474,10 @@ export interface TripDetail extends TripSummary {
   itinerary: ItineraryDay[];
   /** Admin toggle: draw the Elevation & Distance Profile from the itinerary figures. */
   showElevationProfile?: boolean;
+  trailCondition?: TrailCondition | null;
+  trailStatusNote?: string | null;
+  /** True when base-camp coordinates are set, so a forecast can be requested. */
+  hasWeatherLocation?: boolean;
   inclusions: string[];
   exclusions: string[];
   pickupPoints: PickupPoint[];

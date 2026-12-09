@@ -1,0 +1,181 @@
+import { useEffect, useState } from 'react';
+import { fetchTripWeather } from '../../services/landingApi';
+import type { LiveWeather, TrailCondition, TripWeather } from '../../types/landing';
+import { describeWeather, forecastWeekday, formatTemperature } from '../../utils/weather';
+import { WeatherIcon } from '../common/Icons';
+
+interface TrailWeatherCardProps {
+  slug: string;
+  /** CMS card settings; nothing renders until they load. */
+  config: LiveWeather | null | undefined;
+  trailCondition?: TrailCondition | null;
+  trailStatusNote?: string | null;
+  hasWeatherLocation?: boolean;
+}
+
+const CONDITION_STYLES: Record<TrailCondition, string> = {
+  CLEAR: 'bg-success-container text-on-success-container',
+  SNOW_COVERED: 'bg-primary-container text-on-primary-container',
+  MONSOON_LUSH: 'bg-secondary-container text-on-secondary-container',
+  PERMIT_LIMITED: 'bg-warning-container text-on-warning-container',
+};
+
+type WeatherState = { status: 'loading' } | { status: 'done'; weather: TripWeather | null };
+
+/** "Trail Conditions & Mountain Weather": admin trail status plus a live base-camp forecast. */
+export function TrailWeatherCard({
+  slug,
+  config,
+  trailCondition,
+  trailStatusNote,
+  hasWeatherLocation,
+}: TrailWeatherCardProps) {
+  const wantsWeather = Boolean(config?.enabled && hasWeatherLocation);
+  const [state, setState] = useState<WeatherState>({ status: 'loading' });
+
+  useEffect(() => {
+    if (!wantsWeather) return;
+    const controller = new AbortController();
+    setState({ status: 'loading' });
+    fetchTripWeather(slug, controller.signal)
+      .then((weather) => setState({ status: 'done', weather }))
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+        setState({ status: 'done', weather: null });
+      });
+    return () => controller.abort();
+  }, [slug, wantsWeather]);
+
+  if (!config || (!wantsWeather && !trailCondition && !trailStatusNote)) return null;
+
+  const weather = state.status === 'done' ? state.weather : null;
+  const showForecast = weather?.available === true;
+
+  return (
+    <section
+      aria-labelledby="trail-weather-heading"
+      data-testid="trail-weather"
+      className="flex flex-col gap-gutter-md p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low"
+    >
+      <h2 id="trail-weather-heading" className="font-headline text-headline-md text-on-surface">
+        {config.heading}
+      </h2>
+
+      {(trailCondition || trailStatusNote) && (
+        <div className="flex flex-col gap-gutter-xs">
+          <span className="font-label text-label-sm text-on-surface-variant">
+            {config.trailLabel}
+          </span>
+          <div className="flex flex-wrap items-center gap-gutter-sm">
+            {trailCondition && (
+              <span
+                data-testid="trail-condition"
+                className={`inline-flex items-center min-h-[32px] px-gutter-md rounded-full font-label text-label-lg ${CONDITION_STYLES[trailCondition]}`}
+              >
+                {config.conditionLabels[trailCondition]}
+              </span>
+            )}
+            {trailStatusNote && (
+              <p className="font-body text-body-md text-on-surface">{trailStatusNote}</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {wantsWeather && state.status === 'loading' && (
+        <div aria-busy="true" aria-label="Loading the forecast" className="flex flex-col gap-gutter-sm">
+          <div className="h-16 w-48 rounded-md bg-surface-container animate-pulse motion-reduce:animate-none" />
+          <div className="h-24 rounded-md bg-surface-container animate-pulse motion-reduce:animate-none" />
+        </div>
+      )}
+
+      {wantsWeather && state.status === 'done' && !showForecast && (
+        <p role="status" className="font-body text-body-md text-on-surface-variant">
+          {config.unavailableMessage}
+        </p>
+      )}
+
+      {showForecast && weather && (
+        <div className="flex flex-col gap-gutter-md">
+          {weather.current && (
+            <div data-testid="weather-now" className="flex items-center gap-gutter-md">
+              <WeatherIcon
+                kind={describeWeather(weather.current.weatherCode).kind}
+                className="h-12 w-12 text-primary shrink-0"
+              />
+              <div className="flex flex-col">
+                <span className="font-label text-label-sm text-on-surface-variant">
+                  {config.currentLabel}
+                </span>
+                <span className="font-headline text-headline-lg text-on-surface tabular-nums">
+                  {formatTemperature(weather.current.temperatureC)}
+                </span>
+                <span className="font-body text-body-md text-on-surface-variant">
+                  {describeWeather(weather.current.weatherCode).label}
+                  {weather.current.windKph != null && (
+                    <> · Wind {Math.round(weather.current.windKph)} km/h</>
+                  )}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {weather.daily.length > 0 && (
+            <div className="flex flex-col gap-gutter-sm max-w-2xl">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-gutter-md">
+                <h3 className="font-label text-label-lg text-on-surface">{config.forecastLabel}</h3>
+                <p aria-hidden="true" className="font-label text-label-sm text-on-surface-variant">
+                  High · low · chance of rain or snow
+                </p>
+              </div>
+              <ul className="grid grid-cols-5 gap-gutter-xs sm:gap-gutter-sm">
+                {weather.daily.map((day) => {
+                  const described = describeWeather(day.weatherCode);
+                  return (
+                    <li
+                      key={day.date}
+                      data-testid="forecast-day"
+                      className="flex flex-col items-center gap-1 py-gutter-sm rounded-md bg-surface text-center"
+                    >
+                      <span className="font-label text-label-sm text-on-surface-variant">
+                        {forecastWeekday(day.date)}
+                      </span>
+                      <WeatherIcon kind={described.kind} className="h-7 w-7 text-primary" />
+                      <span className="sr-only">{described.label}</span>
+                      <span className="font-mono text-mono-md text-on-surface tabular-nums">
+                        <span className="sr-only">High </span>
+                        {formatTemperature(day.maxC)}
+                      </span>
+                      <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                        <span className="sr-only">Low </span>
+                        {formatTemperature(day.minC)}
+                      </span>
+                      {day.precipitationChance != null && (
+                        <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                          <span className="sr-only">Chance of rain or snow </span>
+                          {day.precipitationChance}%
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
+          <p className="font-body text-label-sm text-on-surface-variant">
+            Weather data by{' '}
+            <a
+              href="https://open-meteo.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline hover:text-on-surface"
+            >
+              Open-Meteo.com
+            </a>
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}

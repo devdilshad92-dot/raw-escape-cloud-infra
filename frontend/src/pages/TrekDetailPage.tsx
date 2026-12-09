@@ -25,6 +25,7 @@ import { TripPackingList } from '../components/destinations/TripPackingList';
 import { TrekActionBar } from '../components/destinations/TrekActionBar';
 import { ElevationProfileChart } from '../components/destinations/ElevationProfileChart';
 import { ReadinessCheckWidget } from '../components/destinations/ReadinessCheckWidget';
+import { TrailWeatherCard } from '../components/destinations/TrailWeatherCard';
 import {
   cheapestPackage,
   checkoutPath,
@@ -672,6 +673,15 @@ export function TrekDetailPage() {
                   </div>
                 )}
               </section>
+
+              <TrailWeatherCard
+                key={`weather-${trip.slug}`}
+                slug={trip.slug}
+                config={siteSettings?.liveWeather}
+                trailCondition={trip.trailCondition}
+                trailStatusNote={trip.trailStatusNote}
+                hasWeatherLocation={trip.hasWeatherLocation}
+              />
 
               {trip.showElevationProfile && <ElevationProfileChart itinerary={trip.itinerary} />}
 
