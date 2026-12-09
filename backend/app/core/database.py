@@ -44,3 +44,8 @@ async def check_db_health(session: AsyncSession) -> bool:
     except Exception:
         return False
 
+
+
+def get_session_factory() -> async_sessionmaker[AsyncSession]:
+    """Session factory for work that outlives the request (background tasks)."""
+    return AsyncSessionLocal

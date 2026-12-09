@@ -11,7 +11,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models import Batch, Booking, BookingSource, BookingStatus
+from app.models import Batch, Booking, BookingSource, BookingStatus, EnquiryLead
 
 MAX_EXPORT_ROWS = 1000
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
@@ -42,13 +42,17 @@ def _gear_summary(booking: Booking) -> str:
 
 
 def _amount_paid(booking: Booking) -> int:
-    if booking.status in {
-        BookingStatus.CONFIRMED.value,
-        BookingStatus.COMPLETED.value,
-        BookingStatus.PARTIALLY_REFUNDED.value,
-        BookingStatus.REFUND_PENDING.value,
-        BookingStatus.REFUNDED.value,
-    } or booking.booking_source != BookingSource.WEBSITE.value:
+    if (
+        booking.status
+        in {
+            BookingStatus.CONFIRMED.value,
+            BookingStatus.COMPLETED.value,
+            BookingStatus.PARTIALLY_REFUNDED.value,
+            BookingStatus.REFUND_PENDING.value,
+            BookingStatus.REFUNDED.value,
+        }
+        or booking.booking_source != BookingSource.WEBSITE.value
+    ):
         return max(0, booking.total_amount_inr - booking.balance_due_inr)
     return 0
 
@@ -319,9 +323,7 @@ def build_manifest_pdf(bookings: list[Booking]) -> bytes:
         checked_box = "&#9745; Checked In" if b.checked_in_at else "&#9744; Check-In"
 
         if b.balance_due_inr > 0:
-            balance_badge = (
-                f'<span class="due">Balance Due: &#8377;{b.balance_due_inr:,}</span>'
-            )
+            balance_badge = f'<span class="due">Balance Due: &#8377;{b.balance_due_inr:,}</span>'
         else:
             balance_badge = '<span class="paid">Paid</span>'
 
@@ -422,10 +424,63 @@ def build_manifest_pdf(bookings: list[Booking]) -> bytes:
       </tr>
     </thead>
     <tbody>
-      {''.join(rows_html)}
+      {"".join(rows_html)}
     </tbody>
   </table>
 </body>
 </html>"""
 
     return bytes(weasyprint.HTML(string=document_html).write_pdf())
+
+
+def build_leads_xlsx(leads: list[EnquiryLead]) -> bytes:
+    """One-sheet Excel export of enquiry leads; every text cell is formula-sanitised."""
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    assert ws is not None
+    ws.title = "Enquiry Leads"
+    headers = [
+        "Received (UTC)",
+        "Name",
+        "Phone",
+        "Trek",
+        "Preferred Month",
+        "Group Size",
+        "Source",
+        "Source Page",
+        "Score",
+        "Status",
+        "Notes",
+        "Synced to Sheets",
+    ]
+    ws.append(headers)
+    for cell in ws[1]:
+        cell.fill = PatternFill(start_color="143326", end_color="143326", fill_type="solid")
+        cell.font = Font(color="FFFFFF", bold=True)
+    for lead in leads:
+        ws.append(
+            [
+                sanitize_excel_cell(
+                    lead.created_at.strftime("%Y-%m-%d %H:%M") if lead.created_at else ""
+                ),
+                sanitize_excel_cell(lead.full_name),
+                # Validated E.164 (+ and digits only), so safe and readable unescaped.
+                lead.phone,
+                sanitize_excel_cell(lead.interested_trip_slug or ""),
+                lead.preferred_month or "",
+                sanitize_excel_cell(lead.group_size or ""),
+                sanitize_excel_cell(lead.source_channel),
+                sanitize_excel_cell(lead.source_page or ""),
+                sanitize_excel_cell(lead.lead_score),
+                sanitize_excel_cell(lead.status),
+                sanitize_excel_cell(lead.agent_notes or ""),
+                "Yes" if lead.google_sheet_synced_at else "No",
+            ]
+        )
+    for column, width in zip(
+        "ABCDEFGHIJKL", (18, 24, 16, 24, 10, 10, 16, 30, 8, 12, 40, 10), strict=True
+    ):
+        ws.column_dimensions[column].width = width
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    return buffer.getvalue()

@@ -36,6 +36,7 @@ from app.schemas.booking import (
     TravelerResponseSchema,
 )
 from app.schemas.public import PickupPointSchema
+from app.services.leads import convert_leads_for_booking
 from app.services.pricing import (
     PromoCodeError,
     advance_total_for,
@@ -606,6 +607,7 @@ async def create_seat_reservation(
     )
 
     db.add(booking)
+    await convert_leads_for_booking(db, booking.lead_phone)
     await db.commit()
 
     loaded = await _load_booking_with_relations(db, booking_id=booking.id)
