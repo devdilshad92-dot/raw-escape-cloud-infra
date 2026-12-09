@@ -10,6 +10,7 @@ from app.schemas.public import (
     MAX_GEAR_ITEMS,
     MAX_TRIP_PACKAGES,
     MAX_VIBE_BADGES,
+    AltitudeScaleSchema,
     BatchDiscoverySchema,
     BeginnerGuideSchema,
     CamelModel,
@@ -104,6 +105,8 @@ class _AdminSettingsFields(CamelModel):
     cost_splitter: CostSplitterSchema | None = None
     # Omit or send null to keep the default booking-pass hub settings.
     departure_hub: DepartureHubSchema | None = None
+    # Omit or send null to keep the default altitude landmark scale.
+    altitude_scale: AltitudeScaleSchema | None = None
 
 
 MAX_TRUST_BADGES = 8

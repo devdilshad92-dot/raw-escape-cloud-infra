@@ -87,4 +87,6 @@ class SiteSettings(TimestampMixin, Base):
     cost_splitter: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     # Booking-pass countdown, readiness progress, calendar links and emergency contacts.
     departure_hub: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Trek-page visual altitude benchmark scale ("See where this trek sits").
+    altitude_scale: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 

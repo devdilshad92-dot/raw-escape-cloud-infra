@@ -49,6 +49,7 @@ from app.schemas.admin_cms import (
 from app.schemas.public import (
     compact_how_to_reach,
     merge_vibe_badges,
+    resolve_altitude_scale,
     resolve_batch_discovery,
     resolve_cost_splitter,
     resolve_departure_hub,
@@ -115,6 +116,7 @@ def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
         live_weather=resolve_live_weather(row.live_weather),
         cost_splitter=resolve_cost_splitter(row.cost_splitter),
         departure_hub=resolve_departure_hub(row.departure_hub),
+        altitude_scale=resolve_altitude_scale(row.altitude_scale),
         social_gallery=(
             {k: v for k, v in row.social_gallery.items() if k != "moments"}
             if row.social_gallery

@@ -32,6 +32,7 @@ from app.schemas.public import (
     compact_how_to_reach,
     group_flat_packing_items,
     merge_vibe_badges,
+    resolve_altitude_scale,
     resolve_batch_discovery,
     resolve_cost_splitter,
     resolve_departure_hub,
@@ -88,6 +89,7 @@ def _map_site_settings(row: SiteSettings) -> SiteSettingsSchema:
         live_weather=resolve_live_weather(row.live_weather),
         cost_splitter=resolve_cost_splitter(row.cost_splitter),
         departure_hub=resolve_departure_hub(row.departure_hub),
+        altitude_scale=resolve_altitude_scale(row.altitude_scale),
         homepage_sections=[
             item["key"]
             for item in sorted(

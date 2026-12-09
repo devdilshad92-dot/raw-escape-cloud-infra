@@ -648,6 +648,68 @@ def resolve_departure_hub(raw: object) -> DepartureHubSchema:
             pass
     return DepartureHubSchema.model_validate(DEFAULT_DEPARTURE_HUB)
 
+
+MAX_ALTITUDE_LANDMARKS = 8
+
+
+class AltitudeLandmarkSchema(CamelModel):
+    """Named altitude reference point shown on the trek page visual elevation scale."""
+
+    name: str = Field(min_length=1, max_length=60)
+    altitude_m: int = Field(ge=0, le=9000)
+
+    _name = field_validator("name", mode="before")(_collapse_spaces)
+
+
+class AltitudeScaleSchema(CamelModel):
+    """CMS-configurable altitude comparison scale rendered on `/destinations/:slug`."""
+
+    enabled: bool = True
+    heading: str = Field(min_length=1, max_length=60)
+    subtitle: str = Field(default="", max_length=200)
+    landmarks: list[AltitudeLandmarkSchema] = Field(min_length=2, max_length=MAX_ALTITUDE_LANDMARKS)
+
+    _labels = field_validator("heading", mode="before")(_collapse_spaces)
+
+    @field_validator("subtitle", mode="before")
+    @classmethod
+    def strip_subtitle(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def sort_and_dedupe_landmarks(self) -> "AltitudeScaleSchema":
+        seen: set[str] = set()
+        for lm in self.landmarks:
+            key = lm.name.casefold()
+            if key in seen:
+                raise ValueError("Altitude landmark names must be unique.")
+            seen.add(key)
+        self.landmarks = sorted(self.landmarks, key=lambda lm: lm.altitude_m)
+        return self
+
+
+DEFAULT_ALTITUDE_SCALE: dict[str, Any] = {
+    "enabled": True,
+    "heading": "Elevation Benchmark Scale",
+    "subtitle": "Compare this trek's highest point against famous Himalayan and Ghats heights.",
+    "landmarks": [
+        {"name": "Sea Level", "altitude_m": 0},
+        {"name": "Munnar / Anamudi", "altitude_m": 2695},
+        {"name": "Kedarkantha Summit", "altitude_m": 3810},
+        {"name": "Everest Base Camp", "altitude_m": 5364},
+    ],
+}
+
+
+def resolve_altitude_scale(raw: object) -> AltitudeScaleSchema:
+    """Stored altitude scale settings, or the defaults when missing or no longer valid."""
+    if raw:
+        try:
+            return AltitudeScaleSchema.model_validate(raw)
+        except ValueError:
+            pass
+    return AltitudeScaleSchema.model_validate(DEFAULT_ALTITUDE_SCALE)
+
 class SiteSettingsSchema(CamelModel):
     site_title: str
     tagline: str
@@ -663,6 +725,7 @@ class SiteSettingsSchema(CamelModel):
     live_weather: LiveWeatherSchema | None = None
     cost_splitter: CostSplitterSchema | None = None
     departure_hub: DepartureHubSchema | None = None
+    altitude_scale: AltitudeScaleSchema | None = None
     # Visible homepage section keys, so menus on any page only link to sections that exist.
     homepage_sections: list[str] = []
 
