@@ -22,10 +22,25 @@ export type PackingListResult =
  *     Government ID
  *
  * Items before the first heading (including a plain list with no headings at all, the
- * older flat format) go into an "Essentials" group.
+ * older flat format) go into an "Essentials" group. A heading that repeats an earlier
+ * category (case-insensitive) adds to that group instead of starting a second one.
  */
+function sameCategory(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}
+
+/** Returns the existing group named `category`, or appends a new one. */
+function openGroup(groups: PackingCategory[], category: string): PackingCategory {
+  const existing = groups.find((g) => sameCategory(g.category, category));
+  if (existing) return existing;
+  const group = { category, items: [] as string[] };
+  groups.push(group);
+  return group;
+}
+
 export function parsePackingListText(text: string): PackingListResult {
   const groups: PackingCategory[] = [];
+  let current: PackingCategory | undefined;
   for (const raw of text.split('\n')) {
     const line = raw.trim();
     if (!line) continue;
@@ -38,14 +53,10 @@ export function parsePackingListText(text: string): PackingListResult {
           error: `Packing categories must be ${MAX_PACKING_CATEGORY_LENGTH} characters or fewer.`,
         };
       }
-      groups.push({ category, items: [] });
+      current = openGroup(groups, category);
       continue;
     }
-    let current = groups[groups.length - 1];
-    if (!current) {
-      current = { category: DEFAULT_PACKING_CATEGORY, items: [] };
-      groups.push(current);
-    }
+    if (!current) current = openGroup(groups, DEFAULT_PACKING_CATEGORY);
     if (line.length > MAX_PACKING_ITEM_LENGTH) {
       return {
         ok: false,
@@ -100,10 +111,12 @@ export function normalizePackingList(raw: unknown): PackingCategory[] {
       .filter((item): item is string => typeof item === 'string')
       .map((item) => item.trim())
       .filter(Boolean);
-    if (clean.length > 0) groups.push({ category: category.trim(), items: clean });
+    if (clean.length === 0) continue;
+    // Stored lists may repeat a category; show one group so keys and counts stay right.
+    openGroup(groups, category.trim()).items.push(...clean);
   }
   if (loose.length === 0) return groups;
-  const essentials = groups.find((g) => g.category === DEFAULT_PACKING_CATEGORY);
+  const essentials = groups.find((g) => sameCategory(g.category, DEFAULT_PACKING_CATEGORY));
   if (essentials) {
     essentials.items = [...loose, ...essentials.items];
     return groups;

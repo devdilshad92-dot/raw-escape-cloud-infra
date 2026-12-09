@@ -48,6 +48,37 @@ describe('backward-compatible packing lists', () => {
     });
   });
 
+  it('merges a loose line above "# Essentials" into that group', () => {
+    expect(
+      parsePackingListText('Sunscreen\n# Essentials\nHead torch\nWater bottle\n# Clothing\nFleece'),
+    ).toEqual({
+      ok: true,
+      value: [
+        { category: 'Essentials', items: ['Sunscreen', 'Head torch', 'Water bottle'] },
+        { category: 'Clothing', items: ['Fleece'] },
+      ],
+    });
+  });
+
+  it('merges repeated headings, ignoring case', () => {
+    expect(parsePackingListText('# Clothing\nFleece\n# Docs\nID\n# clothing\nGloves')).toEqual({
+      ok: true,
+      value: [
+        { category: 'Clothing', items: ['Fleece', 'Gloves'] },
+        { category: 'Docs', items: ['ID'] },
+      ],
+    });
+  });
+
+  it('merges stored groups that repeat a category', () => {
+    expect(
+      normalizePackingList([
+        { category: 'Essentials', items: ['Sunscreen'] },
+        { category: 'Essentials', items: ['Head torch', 'Water bottle'] },
+      ]),
+    ).toEqual([{ category: 'Essentials', items: ['Sunscreen', 'Head torch', 'Water bottle'] }]);
+  });
+
   it('renders a flat list as a checklist under Essentials', () => {
     render(<PackingChecklist bookingReference="RE-FLAT1" groups={FLAT} />);
     expect(screen.getByText('Essentials')).toBeInTheDocument();
