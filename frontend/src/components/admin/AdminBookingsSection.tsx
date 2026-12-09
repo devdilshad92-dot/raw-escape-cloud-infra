@@ -10,6 +10,7 @@ import type {
   AdminBookingSummary,
   BalancePaymentMethod,
 } from '../../types/admin';
+import { describeGearLine } from '../../utils/gear';
 
 interface AdminBookingsSectionProps {
   bookings: AdminBookingSummary[];
@@ -294,6 +295,15 @@ export function AdminBookingsSection({
                         {booking.packagePickupLocation
                           ? ` · ${booking.packagePickupLocation}`
                           : ''}
+                      </div>
+                    )}
+                    {booking.gearAddons && booking.gearAddons.length > 0 && (
+                      <div
+                        data-testid={`admin-booking-gear-${booking.publicReference}`}
+                        className="font-mono text-mono-sm text-on-surface-variant"
+                      >
+                        Gear: {booking.gearAddons.map(describeGearLine).join(', ')} (₹
+                        {(booking.addonsTotalInr ?? 0).toLocaleString('en-IN')})
                       </div>
                     )}
                   </td>
