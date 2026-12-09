@@ -92,6 +92,38 @@ export interface TripBatchCardData {
   imageUrl: string;
   imageAlt: string;
   categorySlugs: string[];
+  /** ISO dates; older API responses may omit them. */
+  startDate?: string | null;
+  endDate?: string | null;
+  difficulty?: string | null;
+  region?: string | null;
+  /** The trip's next departures (this one included), earliest first. */
+  datePills?: BatchDatePill[];
+}
+
+export interface BatchDatePill {
+  id: string;
+  startDate: string;
+  endDate: string;
+  seatsLeft: number;
+}
+
+/** CMS controls for the homepage Upcoming Batches section. */
+export interface BatchDiscovery {
+  showMonthFilter: boolean;
+  showRegionFilter: boolean;
+  showDifficultyFilter: boolean;
+  showCategoryPills: boolean;
+  showFreshnessBadge: boolean;
+  monthFilterLabel: string;
+  regionFilterLabel: string;
+  difficultyFilterLabel: string;
+  anyOptionLabel: string;
+  freshnessLabel: string;
+  datePillLimit: number;
+  primaryCtaLabel: string;
+  whatsappCtaEnabled: boolean;
+  whatsappCtaLabel: string;
 }
 
 export interface SocialMoment {
@@ -187,6 +219,10 @@ export interface LandingPageData {
   beginnerGuide?: BeginnerGuide | null;
   faqs?: Faq[];
   sections: LandingSectionConfig[];
+  /** Upcoming Batches controls; older API responses may omit it. */
+  batchDiscovery?: BatchDiscovery | null;
+  /** Latest change to any listed batch, for the freshness badge. */
+  batchesUpdatedAt?: string | null;
 }
 
 export type ServiceAvailabilityState = 'checking' | 'operational' | 'degraded' | 'unavailable';

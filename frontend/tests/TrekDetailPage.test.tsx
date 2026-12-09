@@ -111,6 +111,31 @@ describe('TrekDetailPage', () => {
     vi.restoreAllMocks();
   });
 
+  it('opens the departure named by ?batch= (homepage date pills link here)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/trips/netravathi-peak')) {
+        return new Response(JSON.stringify(MOCK_TRIP_DETAIL), { status: 200 });
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+    render(
+      <MotionConfig reducedMotion="user">
+        <MemoryRouter initialEntries={['/destinations/netravathi-peak?batch=batch-full']}>
+          <Routes>
+            <Route path="/destinations/:slug" element={<TrekDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </MotionConfig>,
+    );
+    // The full batch #37 is chosen over the first available one, so the bar offers the waitlist.
+    expect(await screen.findByRole('button', { name: 'Join Waitlist' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Book Now' })).not.toBeInTheDocument();
+  });
+
   it('renders gallery, itinerary accordion, inclusions, exclusions, pickup points, and batch selector', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowBackIcon,
   CancelCircleIcon,
@@ -76,6 +76,9 @@ function formatDateRange(startDate: string, endDate: string): string {
  */
 export function TrekDetailPage() {
   const { slug = '' } = useParams<{ slug: string }>();
+  const [searchParams] = useSearchParams();
+  // Date pills on the homepage link here with ?batch=<id> to open that departure.
+  const requestedBatchId = searchParams.get('batch');
 
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
   const [faqs, setFaqs] = useState<Faq[]>([]);
@@ -128,8 +131,12 @@ export function TrekDetailPage() {
         setTrip(tripData);
         setServiceStatus(statusData);
 
+        const requested = tripData.batches.find((batch) => batch.id === requestedBatchId);
         const firstAvailable =
-          tripData.batches.find((batch) => batch.seatsLeft > 0) ?? tripData.batches[0] ?? null;
+          requested ??
+          tripData.batches.find((batch) => batch.seatsLeft > 0) ??
+          tripData.batches[0] ??
+          null;
         setSelectedBatchId(firstAvailable ? firstAvailable.id : null);
         setExpandedDays(tripData.itinerary.length > 0 ? [tripData.itinerary[0].day] : []);
       } catch (err) {
@@ -145,7 +152,7 @@ export function TrekDetailPage() {
 
     void loadTrek();
     return () => controller.abort();
-  }, [slug, reloadNonce]);
+  }, [slug, reloadNonce, requestedBatchId]);
 
   // FAQs are supplementary: load them separately so a failure never blocks the trek page.
   useEffect(() => {

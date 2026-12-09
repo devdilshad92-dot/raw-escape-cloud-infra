@@ -8,6 +8,8 @@ interface HeroSectionProps {
   categories: CategoryFilter[];
   activeCategory: string;
   isLoading: boolean;
+  /** CMS toggle for the category filter pills; shown by default. */
+  showCategoryPills?: boolean;
   onSelectCategory: (slug: string) => void;
 }
 
@@ -20,6 +22,7 @@ export function HeroSection({
   activeCategory,
   isLoading,
   onSelectCategory,
+  showCategoryPills = true,
 }: HeroSectionProps) {
   const filterOptions: CategoryFilter[] = [
     { id: 'all', slug: 'all', label: 'All Trips' },
@@ -68,7 +71,7 @@ export function HeroSection({
         </motion.div>
       ) : null}
 
-      {categories.length > 0 ? (
+      {showCategoryPills && categories.length > 0 ? (
         <div role="group" aria-label="Filter expeditions" className="flex flex-wrap items-center gap-gutter-sm">
           {filterOptions.map((option) => {
             const isSelected = activeCategory === option.slug;

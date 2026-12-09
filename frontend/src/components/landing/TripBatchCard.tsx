@@ -1,18 +1,48 @@
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import type { TripBatchCardData } from '../../types/landing';
+import type { BatchDiscovery, TripBatchCardData } from '../../types/landing';
 import { SURFACE_ENTER_TRANSITION } from '../../styles/motion';
+import { formatDay } from '../../utils/batchFilters';
+import { buildTripEnquiryMessage, buildWhatsAppPrefillUrl } from '../../utils/whatsappPrefill';
+import { WhatsAppIcon } from '../common/Icons';
 import { PriceTag } from '../common/PriceTag';
 
 interface TripBatchCardProps {
   batch: TripBatchCardData;
   onReserve: (batch: TripBatchCardData) => void;
+  /** CMS card controls (date pills, button labels); older APIs may omit them. */
+  discovery?: BatchDiscovery | null;
+  whatsappUrl?: string | null;
+  siteTitle?: string | null;
 }
 
 /**
  * Expedition batch card displaying live seat availability and reserve action.
  */
-export function TripBatchCard({ batch, onReserve }: TripBatchCardProps) {
+export function TripBatchCard({
+  batch,
+  onReserve,
+  discovery,
+  whatsappUrl,
+  siteTitle,
+}: TripBatchCardProps) {
+  const datePills = (batch.datePills ?? []).slice(0, discovery?.datePillLimit ?? 0);
+  const whatsappHref =
+    discovery?.whatsappCtaEnabled && whatsappUrl
+      ? buildWhatsAppPrefillUrl(
+          whatsappUrl,
+          buildTripEnquiryMessage({
+            siteTitle,
+            tripTitle: batch.title,
+            batchDates:
+              batch.startDate && batch.endDate
+                ? `${formatDay(batch.startDate)} – ${formatDay(batch.endDate)}`
+                : null,
+            batchCode: batch.batchCode,
+            travellers: 1,
+          }),
+        )
+      : null;
   const safeTotal = Math.max(batch.totalSeats, 1);
   const fillPercent = Math.min(100, Math.max(0, Math.round((batch.seatsFilled / safeTotal) * 100)));
   const isSoldOut = batch.seatsLeft <= 0;
@@ -88,9 +118,35 @@ export function TripBatchCard({ batch, onReserve }: TripBatchCardProps) {
               />
             </div>
           </div>
+
+          {datePills.length > 0 && (
+            <ul aria-label={`${batch.title} departures`} className="flex flex-wrap gap-gutter-xs">
+              {datePills.map((pill) => {
+                const isThis = pill.id === batch.id;
+                return (
+                  <li key={pill.id}>
+                    <Link
+                      to={`/destinations/${batch.tripSlug}?batch=${encodeURIComponent(pill.id)}`}
+                      aria-current={isThis ? 'true' : undefined}
+                      aria-label={`${batch.title}, departs ${formatDay(pill.startDate)}${
+                        pill.seatsLeft <= 0 ? ', full' : `, ${pill.seatsLeft} seats left`
+                      }`}
+                      className={`inline-flex items-center min-h-[36px] px-gutter-md rounded-full border font-mono text-mono-sm tabular-nums transition-colors ${
+                        isThis
+                          ? 'border-primary bg-primary-container/40 text-on-surface'
+                          : 'border-outline-variant text-on-surface-variant hover:border-secondary'
+                      } ${pill.seatsLeft <= 0 ? 'line-through opacity-60' : ''}`}
+                    >
+                      {formatDay(pill.startDate)}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
 
-        <footer>
+        <footer className="flex flex-col sm:flex-row gap-gutter-sm">
           <button
             type="button"
             disabled={isSoldOut}
@@ -101,8 +157,19 @@ export function TripBatchCard({ batch, onReserve }: TripBatchCardProps) {
                 : 'w-full inline-flex items-center justify-center min-h-[48px] px-gutter-xl bg-primary text-on-primary rounded-md font-label text-label-lg hover:bg-secondary active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change'
             }
           >
-            {isSoldOut ? 'Batch Full' : 'Reserve Seat'}
+            {isSoldOut ? 'Batch Full' : (discovery?.primaryCtaLabel ?? 'Reserve Seat')}
           </button>
+          {whatsappHref && discovery && (
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="sm:w-auto w-full inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-lg rounded-md border border-success text-success font-label text-label-lg hover:bg-success hover:text-on-success transition-colors duration-state-change ease-state-change shrink-0"
+            >
+              <WhatsAppIcon className="w-5 h-5 shrink-0" />
+              {discovery.whatsappCtaLabel}
+            </a>
+          )}
         </footer>
       </div>
     </motion.article>

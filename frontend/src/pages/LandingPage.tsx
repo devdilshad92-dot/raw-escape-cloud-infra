@@ -90,6 +90,7 @@ export function LandingPage({
             activeCategory={activeCategory}
             isLoading={isLoading}
             onSelectCategory={setActiveCategory}
+            showCategoryPills={data?.batchDiscovery?.showCategoryPills ?? true}
           />
         );
       case 'upcoming_batches':
@@ -101,6 +102,10 @@ export function LandingPage({
             error={error}
             onRetry={onRetry}
             onReserve={setSelectedBatch}
+            discovery={data?.batchDiscovery}
+            batchesUpdatedAt={data?.batchesUpdatedAt}
+            whatsappUrl={data?.siteSettings.whatsappUrl}
+            siteTitle={data?.siteSettings.siteTitle}
           />
         );
       case 'social_gallery':
