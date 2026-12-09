@@ -77,11 +77,13 @@ not enough seats / idempotency key reused with a different payload (including a 
 
 | Method | Path | Auth | Success | Response | Notes |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/api/public/pricing/quote` | None | 200 / 404 / 429 | `PriceQuoteResponse` | Body `{ "batchId", "seatCount", "promoCode"? }`. Nothing is reserved. Rate limited per IP |
+| POST | `/api/public/pricing/quote` | None | 200 / 404 / 429 | `PriceQuoteResponse` | Body `{ "batchId", "seatCount", "promoCode"?, "packageId"? }`. Nothing is reserved. Rate limited per IP |
 
 The server prices every booking:
 
-1. **Subtotal.** Batch `priceInr` × `seatCount`.
+1. **Subtotal.** Per-seat price × `seatCount`. The per-seat price is the chosen package's
+   `priceInr` when the trip has packages (see [Trip packages](#trip-packages)), otherwise
+   the batch `priceInr`.
 2. **Group discount.** Applies when the trip has `groupDiscountMinSeats` and `groupDiscountPercent` set and `seatCount` is at least `groupDiscountMinSeats`. It is a percentage of the subtotal.
 3. **Promo discount.** Calculated on the amount left after the group discount.
    - A `PERCENT` promo may be capped by `maxDiscountInr`.
@@ -409,6 +411,37 @@ Trips accept two optional fields:
 
 `TripDetailSchema` and `AdminTripResponse` expose both. Public responses always list all four
 modes, with `null` for modes that have no note.
+
+### Trip packages
+
+Trips accept `packages`, up to 8 price tiers (for example one per pickup city):
+
+| Field | Rules |
+| --- | --- |
+| `id` | Optional on input; lowercase letters, digits and `-`, up to 40. Generated (`pkg-…`) when missing. Keep existing ids when editing so past bookings still match. Must be unique within the trip |
+| `name` | Required, 1–80 characters |
+| `pickupLocation` | Optional, up to 150 characters |
+| `priceInr` | Required per-seat price, at least 1 |
+| `originalPriceInr` | Optional reference price; must be greater than `priceInr` |
+| `advanceAmountInr` | Optional per-seat deposit; must be less than `priceInr` |
+| `notes` | Optional, up to 300 characters |
+
+`PATCH` replaces the whole list; `null` or `[]` removes all packages. `TripDetailSchema` and
+`AdminTripResponse` expose `packages`.
+
+When a trip has packages, `POST /api/public/pricing/quote` and `POST /api/public/bookings`
+require `packageId`:
+
+- A missing or unknown `packageId`, or a `packageId` on a trip without packages, returns
+  `422 invalid_package`. No seats are held.
+- The package's `priceInr` replaces the batch price for the subtotal, the group discount
+  and the promo checks (`minSubtotalInr`).
+- The package's `advanceAmountInr` sets the deposit. A package without one falls back to
+  the batch deposit.
+- The quote returns `packageId` and `packageName`.
+- The booking stores a snapshot (`packageId`, `packageName`, `packagePickupLocation`) that
+  later package edits do not change. Booking and admin booking responses expose it.
+- An idempotent replay must use the same `packageId`, otherwise it returns `409`.
 
 ### Packing lists
 
