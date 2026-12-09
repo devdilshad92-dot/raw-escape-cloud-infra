@@ -34,8 +34,21 @@ export function packagePriceLabels(item: TripPackage): {
   };
 }
 
-/** Checkout link for a batch, carrying the chosen package when there is one. */
-export function checkoutPath(batchId: string, packageId: string | null | undefined): string {
-  const base = `/book/${batchId}`;
-  return packageId ? `${base}?package=${encodeURIComponent(packageId)}` : base;
+export interface CheckoutPathOptions {
+  seats?: number;
+  gearParam?: string | null;
+}
+
+/** Checkout link for a batch, carrying package, traveller count, and optional gear selections. */
+export function checkoutPath(
+  batchId: string,
+  packageId: string | null | undefined,
+  options?: CheckoutPathOptions,
+): string {
+  const qs = new URLSearchParams();
+  if (packageId) qs.set('package', packageId);
+  if (options?.seats && options.seats > 1) qs.set('seats', String(options.seats));
+  if (options?.gearParam) qs.set('gear', options.gearParam);
+  const query = qs.toString();
+  return query ? `/book/${batchId}?${query}` : `/book/${batchId}`;
 }

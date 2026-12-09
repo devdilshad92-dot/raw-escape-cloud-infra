@@ -36,6 +36,7 @@ import { cheapestPackage, findPackage, formatInr } from '../utils/tripPackages';
 import { GearAddonSelector } from '../components/checkout/GearAddonSelector';
 import {
   addonsTotal,
+  decodeGearParam,
   estimateGearAddons,
   gearSelections,
   type GearQuantities,
@@ -81,6 +82,8 @@ export function CheckoutPage() {
   const { batchId = '' } = useParams<{ batchId: string }>();
   const [searchParams] = useSearchParams();
   const requestedPackageId = searchParams.get('package');
+  const requestedSeatsParam = searchParams.get('seats');
+  const requestedGearParam = searchParams.get('gear');
   const navigate = useNavigate();
 
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
@@ -166,6 +169,14 @@ export function CheckoutPage() {
           (findPackage(tripDetail.packages, requestedPackageId) ??
             cheapestPackage(tripDetail.packages))?.id ?? null,
         );
+        const parsedSeats = Number.parseInt(requestedSeatsParam ?? '', 10);
+        if (Number.isFinite(parsedSeats) && parsedSeats >= 1) {
+          setSeatCount(Math.min(Math.max(1, matchedBatch.seatsLeft), parsedSeats));
+        }
+        const prefilledGear = decodeGearParam(requestedGearParam, tripDetail.gearItems);
+        if (Object.keys(prefilledGear).length > 0) {
+          setGearQuantities(prefilledGear);
+        }
         if (tripDetail.pickupPoints.length > 0) {
           const first = tripDetail.pickupPoints[0];
           setPickupPoint(`${first.name} • ${first.time}`);
@@ -182,7 +193,7 @@ export function CheckoutPage() {
 
     void loadBatchContext();
     return () => controller.abort();
-  }, [batchId, reloadNonce, requestedPackageId]);
+  }, [batchId, reloadNonce, requestedPackageId, requestedSeatsParam, requestedGearParam]);
 
   const selectedPackage = findPackage(trip?.packages, packageId);
   const gear = useMemo(

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowBackIcon,
   CancelCircleIcon,
@@ -22,18 +22,24 @@ import { PackageSelector } from '../components/destinations/PackageSelector';
 import { GearRateCard } from '../components/destinations/GearRateCard';
 import { TripPackingList } from '../components/destinations/TripPackingList';
 import { TrekActionBar } from '../components/destinations/TrekActionBar';
+import { TrailWeatherCard } from '../components/destinations/TrailWeatherCard';
+import { AltitudeLandmarkScale } from '../components/destinations/AltitudeLandmarkScale';
+import { CostSplitterModal } from '../components/destinations/CostSplitterModal';
+import { TripQuestionsSection } from '../components/destinations/TripQuestionsSection';
 import {
   cheapestPackage,
   checkoutPath,
   findPackage,
   packagePriceLabels,
 } from '../utils/tripPackages';
+import { decodeGearParam, encodeGearParam, gearSelections, type GearQuantities } from '../utils/gear';
 import { buildTripEnquiryMessage, buildWhatsAppPrefillUrl } from '../utils/whatsappPrefill';
 import {
   fetchPublicServiceStatus,
   fetchPublicFaqs,
   fetchPublicSettings,
   fetchPublicTripDetail,
+  fetchPublicTripQuestions,
 } from '../services/landingApi';
 import { SURFACE_ENTER_TRANSITION } from '../styles/motion';
 import type {
@@ -43,6 +49,7 @@ import type {
   PublicServiceStatus,
   SiteSettings,
   TripDetail,
+  TripQuestionPublic,
 } from '../types/landing';
 import { Seo } from '../components/seo/Seo';
 import { getPublicSiteUrl } from '../utils/seo';
@@ -76,9 +83,16 @@ function formatDateRange(startDate: string, endDate: string): string {
  */
 export function TrekDetailPage() {
   const { slug = '' } = useParams<{ slug: string }>();
+  const [searchParams] = useSearchParams();
+  const requestedBatch = searchParams.get('batch');
+  const requestedPackage = searchParams.get('package');
+  const requestedTravellersParam = searchParams.get('travellers');
+  const requestedGearParam = searchParams.get('gear');
+  const requestedSplitParam = searchParams.get('split');
 
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
   const [faqs, setFaqs] = useState<Faq[]>([]);
+  const [questions, setQuestions] = useState<TripQuestionPublic[]>([]);
   const [trip, setTrip] = useState<TripDetail | null>(null);
   const [serviceStatus, setServiceStatus] = useState<PublicServiceStatus>(INITIAL_STATUS);
 
@@ -86,6 +100,8 @@ export function TrekDetailPage() {
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
   const [selectedPackageId, setSelectedPackageId] = useState<string | null>(null);
   const [travellers, setTravellers] = useState<number>(1);
+  const [gearQuantities, setGearQuantities] = useState<GearQuantities>({});
+  const [isSplitterOpen, setIsSplitterOpen] = useState<boolean>(false);
   const [expandedDays, setExpandedDays] = useState<number[]>([1]);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
 
@@ -128,9 +144,32 @@ export function TrekDetailPage() {
         setTrip(tripData);
         setServiceStatus(statusData);
 
+        const matchedBatch = requestedBatch
+          ? tripData.batches.find((batch) => batch.id === requestedBatch)
+          : undefined;
         const firstAvailable =
-          tripData.batches.find((batch) => batch.seatsLeft > 0) ?? tripData.batches[0] ?? null;
+          matchedBatch ??
+          tripData.batches.find((batch) => batch.seatsLeft > 0) ??
+          tripData.batches[0] ??
+          null;
         setSelectedBatchId(firstAvailable ? firstAvailable.id : null);
+
+        if (requestedPackage && findPackage(tripData.packages, requestedPackage)) {
+          setSelectedPackageId(requestedPackage);
+        }
+
+        const requestedTravellers = Number.parseInt(requestedTravellersParam ?? '', 10);
+        if (Number.isFinite(requestedTravellers) && requestedTravellers >= 1 && requestedTravellers <= 20) {
+          setTravellers(requestedTravellers);
+        }
+
+        const decodedGear = decodeGearParam(requestedGearParam, tripData.gearItems);
+        setGearQuantities(decodedGear);
+
+        if (requestedSplitParam === '1' && settingsData.costSplitter?.enabled) {
+          setIsSplitterOpen(true);
+        }
+
         setExpandedDays(tripData.itinerary.length > 0 ? [tripData.itinerary[0].day] : []);
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') {
@@ -145,7 +184,15 @@ export function TrekDetailPage() {
 
     void loadTrek();
     return () => controller.abort();
-  }, [slug, reloadNonce]);
+  }, [
+    slug,
+    reloadNonce,
+    requestedBatch,
+    requestedPackage,
+    requestedTravellersParam,
+    requestedGearParam,
+    requestedSplitParam,
+  ]);
 
   // FAQs are supplementary: load them separately so a failure never blocks the trek page.
   useEffect(() => {
@@ -155,6 +202,16 @@ export function TrekDetailPage() {
       .catch(() => setFaqs([]));
     return () => controller.abort();
   }, []);
+
+  // Community Q&A is also supplementary and safe to fail quietly.
+  useEffect(() => {
+    if (!slug) return;
+    const controller = new AbortController();
+    fetchPublicTripQuestions(slug, controller.signal)
+      .then((data) => setQuestions(Array.isArray(data) ? data : []))
+      .catch(() => setQuestions([]));
+    return () => controller.abort();
+  }, [slug]);
 
   useEffect(() => {
     if (!shareFeedback) {
@@ -482,6 +539,29 @@ export function TrekDetailPage() {
 
               <TrustBadges badges={siteSettings?.trustBadges} />
 
+              {siteSettings?.liveWeather &&
+                (siteSettings.liveWeather.enabled ||
+                  Boolean(trip.trailCondition) ||
+                  Boolean(trip.trailStatusNote)) && (
+                  <TrailWeatherCard
+                    tripSlug={trip.slug}
+                    config={siteSettings.liveWeather}
+                    trailCondition={trip.trailCondition}
+                    trailStatusNote={trip.trailStatusNote}
+                    hasWeatherLocation={trip.hasWeatherLocation}
+                  />
+                )}
+
+              {trip.maxAltitudeM &&
+                siteSettings?.altitudeScale &&
+                siteSettings.altitudeScale.enabled && (
+                  <AltitudeLandmarkScale
+                    tripTitle={trip.title}
+                    maxAltitudeM={trip.maxAltitudeM}
+                    config={siteSettings.altitudeScale}
+                  />
+                )}
+
               {trip.groupDiscountMinSeats && trip.groupDiscountPercent ? (
                 <p
                   data-testid="group-discount-note"
@@ -604,9 +684,9 @@ export function TrekDetailPage() {
                   </div>
                 )}
 
-                {whatsappHref && (
+                {(whatsappHref || (siteSettings?.costSplitter?.enabled && trip.batches.length > 0)) && (
                   <div
-                    aria-label="Ask about this trip on WhatsApp"
+                    aria-label="Group planning and WhatsApp actions"
                     role="group"
                     className="p-gutter-md rounded-lg border border-outline-variant bg-surface flex flex-wrap items-center justify-between gap-gutter-md"
                   >
@@ -639,14 +719,27 @@ export function TrekDetailPage() {
                         +
                       </button>
                     </div>
-                    <a
-                      href={whatsappHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="min-h-[44px] px-gutter-lg rounded-md bg-success text-on-success font-label text-label-lg inline-flex items-center justify-center"
-                    >
-                      Ask on WhatsApp
-                    </a>
+                    <div className="flex flex-wrap items-center gap-gutter-sm">
+                      {siteSettings?.costSplitter?.enabled && trip.batches.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setIsSplitterOpen(true)}
+                          className="min-h-[44px] px-gutter-lg rounded-md border border-primary text-primary hover:bg-primary-container/25 font-label text-label-lg inline-flex items-center justify-center"
+                        >
+                          {siteSettings.costSplitter.openLabel}
+                        </button>
+                      )}
+                      {whatsappHref && (
+                        <a
+                          href={whatsappHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="min-h-[44px] px-gutter-lg rounded-md bg-success text-on-success font-label text-label-lg inline-flex items-center justify-center"
+                        >
+                          Ask on WhatsApp
+                        </a>
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -851,6 +944,12 @@ export function TrekDetailPage() {
                 </section>
               )}
 
+              <TripQuestionsSection
+                tripSlug={trip.slug}
+                tripTitle={trip.title}
+                questions={questions}
+              />
+
               <BrochureDownload slug={trip.slug} tripTitle={trip.title} />
 
               <FaqAccordion faqs={faqs} idPrefix="trek-faq" />
@@ -872,13 +971,37 @@ export function TrekDetailPage() {
               originalPrice={activePrice?.originalPrice}
               action={
                 selectedBatch && selectedBatch.seatsLeft > 0
-                  ? { kind: 'book', href: checkoutPath(selectedBatch.id, selectedPackage?.id) }
+                  ? {
+                      kind: 'book',
+                      href: checkoutPath(selectedBatch.id, selectedPackage?.id, {
+                        seats: travellers,
+                        gearParam: encodeGearParam(gearSelections(trip.gearItems, gearQuantities)),
+                      }),
+                    }
                   : selectedBatch
                     ? { kind: 'waitlist' }
                     : { kind: 'browse' }
               }
               whatsappHref={whatsappHref}
             />
+
+            {siteSettings?.costSplitter && (
+              <CostSplitterModal
+                isOpen={isSplitterOpen}
+                onClose={() => setIsSplitterOpen(false)}
+                config={siteSettings.costSplitter}
+                trip={trip}
+                batches={trip.batches}
+                selectedBatchId={selectedBatch?.id ?? null}
+                onSelectBatch={setSelectedBatchId}
+                selectedPackage={selectedPackage}
+                onSelectPackage={setSelectedPackageId}
+                travellers={travellers}
+                onChangeTravellers={setTravellers}
+                gearQuantities={gearQuantities}
+                onChangeGearQuantities={setGearQuantities}
+              />
+            )}
           </>
         )}
       </main>
