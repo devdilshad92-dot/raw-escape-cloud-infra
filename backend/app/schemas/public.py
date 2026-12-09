@@ -1,6 +1,6 @@
 import secrets
 from datetime import date
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
@@ -253,19 +253,39 @@ DEFAULT_PACKING_CATEGORY = "Essentials"
 
 
 def group_flat_packing_items(value: object) -> object:
-    """Accept legacy flat packing lists: loose strings are gathered into one leading
-    "Essentials" group (merged into an existing group of that name); groups pass through."""
-    if not isinstance(value, list) or not any(isinstance(v, str) for v in value):
+    """Normalize packing lists before validation.
+
+    Legacy flat lists: loose strings are gathered into one leading "Essentials" group
+    (merged into an existing group of that name). Groups that repeat a category name
+    (case-insensitive) are merged into the first one, keeping item order.
+    """
+    if not isinstance(value, list):
         return value
     loose = [v for v in value if isinstance(v, str)]
-    # Copies, so stored JSON loaded on a model is never modified in place.
-    groups = [dict(v) if isinstance(v, dict) else v for v in value if not isinstance(v, str)]
-    for group in groups:
-        if isinstance(group, dict) and group.get("category") == DEFAULT_PACKING_CATEGORY:
-            items = group.get("items")
-            group["items"] = loose + (items if isinstance(items, list) else [])
-            return groups
-    return [{"category": DEFAULT_PACKING_CATEGORY, "items": loose}, *groups]
+    merged: list[object] = []
+    by_name: dict[str, dict[str, Any]] = {}
+    if loose:
+        essentials: dict[str, Any] = {"category": DEFAULT_PACKING_CATEGORY, "items": loose}
+        merged.append(essentials)
+        by_name[DEFAULT_PACKING_CATEGORY.lower()] = essentials
+    for entry in value:
+        if isinstance(entry, str):
+            continue
+        category = entry.get("category") if isinstance(entry, dict) else None
+        if not isinstance(category, str):
+            merged.append(entry)
+            continue
+        key = category.strip().lower()
+        items = entry.get("items")
+        items = list(items) if isinstance(items, list) else []
+        if key in by_name:
+            by_name[key]["items"].extend(items)
+            continue
+        # Copies, so stored JSON loaded on a model is never modified in place.
+        group = {**entry, "items": items}
+        merged.append(group)
+        by_name[key] = group
+    return merged
 
 
 class PackingCategorySchema(CamelModel):
