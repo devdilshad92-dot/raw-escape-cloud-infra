@@ -53,5 +53,13 @@ export function normalizeBatchDiscovery(
     }
     next[field] = label;
   }
+  if (value.fillingFastLabel !== undefined) {
+    const label = value.fillingFastLabel.split(/\s+/).filter(Boolean).join(' ');
+    if (!label) return { value: null, error: 'Scarcity badge text cannot be blank.' };
+    if (label.length > 30) {
+      return { value: null, error: 'Scarcity badge text must be 30 characters or fewer.' };
+    }
+    next.fillingFastLabel = label;
+  }
   return { value: next, error: null };
 }

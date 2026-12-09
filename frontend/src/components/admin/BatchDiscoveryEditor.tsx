@@ -47,6 +47,37 @@ export function BatchDiscoveryEditor({ value, onChange }: BatchDiscoveryEditorPr
         />
       </label>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+        <label className="flex flex-col gap-1">
+          <span className="font-label text-label-sm text-on-surface-variant">
+            Scarcity badge at or below this many seats left (0 hides it)
+          </span>
+          <input
+            type="number"
+            min={0}
+            max={50}
+            value={value.fillingFastSeats ?? 5}
+            onChange={(e) =>
+              set({
+                fillingFastSeats: Math.min(50, Math.max(0, Math.trunc(Number(e.target.value) || 0))),
+              })
+            }
+            className="min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md"
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="font-label text-label-sm text-on-surface-variant">
+            Scarcity badge text
+          </span>
+          <input
+            type="text"
+            maxLength={30}
+            value={value.fillingFastLabel ?? ''}
+            onChange={(e) => set({ fillingFastLabel: e.target.value })}
+            className="min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md"
+          />
+        </label>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
         {DISCOVERY_LABELS.map(([field, description, max]) => (
           <label key={field} className="flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">{description}</span>
