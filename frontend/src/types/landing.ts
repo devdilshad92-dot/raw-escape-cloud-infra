@@ -107,6 +107,13 @@ export interface TripQuestionSubmitResult {
   message: string;
 }
 
+export interface WhatsAppTemplatesConfig {
+  bookingConfirmed: string;
+  balanceReminder: string;
+  pickupDetails: string;
+  certificateReady: string;
+}
+
 export interface SiteSettings {
   siteTitle: string;
   tagline: string;
@@ -122,6 +129,7 @@ export interface SiteSettings {
   altitudeScale?: AltitudeScaleConfig | null;
   enableSquadReferrals?: boolean;
   referralDiscountInr?: number;
+  whatsappTemplates?: WhatsAppTemplatesConfig | null;
 }
 
 export interface AnnouncementBanner {

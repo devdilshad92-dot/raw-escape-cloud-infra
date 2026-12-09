@@ -115,6 +115,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
       altitudeScale: null,
       enableSquadReferrals: true,
       referralDiscountInr: 250,
+      whatsappTemplates: null,
     };
   }
 
@@ -150,6 +151,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
     altitudeScale: record.altitudeScale ?? null,
     enableSquadReferrals: record.enableSquadReferrals ?? true,
     referralDiscountInr: record.referralDiscountInr ?? 250,
+    whatsappTemplates: record.whatsappTemplates ?? null,
   };
 }
 

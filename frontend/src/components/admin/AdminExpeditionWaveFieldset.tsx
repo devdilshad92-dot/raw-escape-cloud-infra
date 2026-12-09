@@ -7,6 +7,7 @@ import type {
   DepartureHubConfig,
   LiveWeatherConfig,
   TrailCondition,
+  WhatsAppTemplatesConfig,
 } from '../../types/landing';
 
 interface AdminExpeditionWaveFieldsetProps {
@@ -72,6 +73,17 @@ const DEFAULT_ALTITUDE_SCALE: AltitudeScaleConfig = {
   ],
 };
 
+const DEFAULT_WHATSAPP_TEMPLATES: WhatsAppTemplatesConfig = {
+  bookingConfirmed:
+    'Hi {name}, your seat for {trip} ({date}) is confirmed! View your pass & checklist here: {passUrl}',
+  balanceReminder:
+    'Hi {name}, gentle reminder: ₹{balance} balance is pending for {trip} ({date}). View your pass: {passUrl}',
+  pickupDetails:
+    'Hi {name}, here are your boarding details for {trip} ({date}). Check pickup coordinates on your pass: {passUrl}',
+  certificateReady:
+    'Congrats {name}! Your completion certificate for {trip} is ready on your pass: {passUrl}',
+};
+
 const CONDITION_KEYS: TrailCondition[] = [
   'CLEAR',
   'SNOW_COVERED',
@@ -91,6 +103,11 @@ export function AdminExpeditionWaveFieldset({
   const splitter = draft.costSplitter ?? DEFAULT_SPLITTER;
   const hub = draft.departureHub ?? DEFAULT_HUB;
   const altitude = draft.altitudeScale ?? DEFAULT_ALTITUDE_SCALE;
+  const waTemplates = draft.whatsappTemplates ?? DEFAULT_WHATSAPP_TEMPLATES;
+
+  const updateWaTemplate = (field: keyof WhatsAppTemplatesConfig, value: string) => {
+    onChange({ whatsappTemplates: { ...waTemplates, [field]: value } });
+  };
 
   const updateWeather = (patch: Partial<LiveWeatherConfig>) => {
     onChange({ liveWeather: { ...weather, ...patch } });
@@ -382,6 +399,36 @@ export function AdminExpeditionWaveFieldset({
               className="w-28 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
             />
           </label>
+        </div>
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-gutter-sm pt-gutter-md border-t border-outline-variant">
+        <legend className="font-label text-label-lg text-on-surface">
+          Quick-WhatsApp Booking Templates
+        </legend>
+        <p className="font-body text-body-sm text-on-surface-variant">
+          Placeholders: {'{name}'}, {'{trip}'}, {'{date}'}, {'{balance}'}, {'{passUrl}'}.
+        </p>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
+          {(
+            [
+              ['bookingConfirmed', 'Booking Confirmed'],
+              ['balanceReminder', 'Balance Reminder'],
+              ['pickupDetails', 'Pickup Details'],
+              ['certificateReady', 'Certificate Ready'],
+            ] as const
+          ).map(([key, label]) => (
+            <label key={key} className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface-variant">{label}</span>
+              <textarea
+                rows={2}
+                maxLength={600}
+                value={waTemplates[key]}
+                onChange={(e) => updateWaTemplate(key, e.target.value)}
+                className="rounded-md border border-outline-variant bg-surface p-2 text-body-sm"
+              />
+            </label>
+          ))}
         </div>
       </fieldset>
     </div>

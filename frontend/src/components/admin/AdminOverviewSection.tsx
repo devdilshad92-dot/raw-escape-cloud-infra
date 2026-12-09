@@ -81,13 +81,14 @@ export function AdminOverviewSection({
 
         <div className="p-3.5 sm:p-gutter-lg rounded-lg bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-xs">
           <span className="font-label text-label-sm text-on-surface-variant">
-            Published Trips
+            Collected Revenue
           </span>
           <span className="font-mono text-headline-lg text-on-surface tabular-nums">
-            {trips.filter((t) => t.isPublished).length}
+            ₹{(telemetry?.collectedRevenueInr ?? confirmedRevenue).toLocaleString('en-IN')}
           </span>
           <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-            {trips.length} total • ₹{confirmedRevenue.toLocaleString('en-IN')} gross
+            Pending Balance: ₹{(telemetry?.pendingBalanceDueInr ?? 0).toLocaleString('en-IN')} •{' '}
+            {trips.filter((t) => t.isPublished).length} live trips
           </span>
         </div>
 

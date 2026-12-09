@@ -327,6 +327,9 @@ export function AdminDashboardPage() {
               {activeTab === 'bookings' && capabilities.canViewBookings && (
                 <AdminBookingsSection
                   bookings={bookings}
+                  batches={batches}
+                  trips={trips}
+                  whatsappTemplates={settings?.whatsappTemplates}
                   canUpdateStatus={capabilities.canUpdateBookingStatus}
                   canInitiateRefund={capabilities.canInitiateRefund}
                   canRecordBalance={capabilities.canRecordBalancePayments}

@@ -15,8 +15,9 @@ import type {
   SocialLink,
   TrailCondition,
   TripPackage,
+  WhatsAppTemplatesConfig,
 } from './landing';
-import type { GearAddon } from './booking';
+import type { GearAddon, GearSelection, TravelerInput } from './booking';
 
 /** Admin input for a gear rate-card row; omit `id` for a new row. */
 export type GearItemInput = Omit<GearItem, 'id'> & { id?: string };
@@ -83,6 +84,7 @@ export interface AdminSettingsPayload {
   altitudeScale?: AltitudeScaleConfig | null;
   enableSquadReferrals?: boolean;
   referralDiscountInr?: number;
+  whatsappTemplates?: WhatsAppTemplatesConfig | null;
 }
 
 export interface AdminSettingsRecord extends AdminSettingsPayload {
@@ -319,6 +321,8 @@ export interface AdminBatchUpdateInput {
   isPublished?: boolean;
 }
 
+export type BookingSource = 'WEBSITE' | 'WHATSAPP' | 'PHONE' | 'WALK_IN' | 'INSTAGRAM';
+
 export interface AdminBookingSummary {
   id: string;
   publicReference: string;
@@ -329,11 +333,19 @@ export interface AdminBookingSummary {
   groupDiscountInr?: number;
   promoCode?: string | null;
   promoDiscountInr?: number;
+  manualDiscountInr?: number;
+  manualDiscountReason?: string | null;
   totalAmountInr: number;
+  amountPaidInr?: number;
   paymentOption?: 'FULL' | 'ADVANCE';
   upfrontAmountInr?: number;
   balanceDueInr?: number;
   balancePaidAt?: string | null;
+  bookingSource?: BookingSource;
+  offlinePaymentNote?: string | null;
+  recordedByAdminId?: string | null;
+  checkedInAt?: string | null;
+  passAccessToken?: string | null;
   leadName: string;
   leadEmail: string;
   leadPhone: string;
@@ -355,6 +367,35 @@ export interface AdminBookingStatusUpdateInput {
 }
 
 export type BalancePaymentMethod = 'CASH' | 'UPI' | 'BANK_TRANSFER';
+
+export type OfflinePaymentMethod = 'UPI_DIRECT' | 'BANK_TRANSFER' | 'CASH';
+
+export interface AdminOfflineBookingCreateInput {
+  batchId: string;
+  bookingSource: Exclude<BookingSource, 'WEBSITE'>;
+  seatCount: number;
+  leadName: string;
+  leadEmail: string;
+  leadPhone: string;
+  pickupPoint?: string | null;
+  packageId?: string | null;
+  gear?: GearSelection[];
+  travelers?: TravelerInput[];
+  manualDiscountInr?: number;
+  manualDiscountReason?: string | null;
+  amountPaidInr: number;
+  paymentMethod: OfflinePaymentMethod;
+  offlinePaymentNote?: string | null;
+  allowOverbook?: boolean;
+  notes?: string | null;
+}
+
+export interface AdminRecordPaymentInput {
+  method: OfflinePaymentMethod | 'UPI';
+  amountInr: number;
+  reference?: string | null;
+  note?: string | null;
+}
 
 export interface BalancePaymentInput {
   method: BalancePaymentMethod;
@@ -415,6 +456,8 @@ export interface AdminTelemetry {
   s3PrivateConfigured: boolean;
   activeReservationsCount: number;
   confirmedBookingsCount: number;
+  collectedRevenueInr?: number;
+  pendingBalanceDueInr?: number;
   checkedAt: string;
 }
 

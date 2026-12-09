@@ -1,19 +1,29 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
+  downloadBookingsExport,
   fetchAdminBookings,
   initiateAdminRefund,
-  recordAdminBalancePayment,
+  recordAdminOfflinePayment,
+  toggleAdminBookingCheckIn,
   updateAdminBookingStatus,
 } from '../../services/adminCmsApi';
 import type {
+  AdminBatch,
   AdminBookingStatusUpdateInput,
   AdminBookingSummary,
+  AdminTrip,
   BalancePaymentMethod,
 } from '../../types/admin';
+import type { WhatsAppTemplatesConfig } from '../../types/landing';
+import { triggerBlobDownload } from '../../utils/download';
 import { describeGearLine } from '../../utils/gear';
+import { AdminOfflineBookingModal } from './AdminOfflineBookingModal';
 
 interface AdminBookingsSectionProps {
   bookings: AdminBookingSummary[];
+  batches?: AdminBatch[];
+  trips?: AdminTrip[];
+  whatsappTemplates?: WhatsAppTemplatesConfig | null;
   canUpdateStatus: boolean;
   canInitiateRefund: boolean;
   /** Record an advance booking's balance collected offline. */
@@ -26,6 +36,7 @@ const BOOKING_STATUS_FILTERS = [
   'ALL',
   'CONFIRMED',
   'COMPLETED',
+  'DROPPED',
   'RESERVED',
   'PAYMENT_PENDING',
   'PAYMENT_FAILED',
@@ -36,11 +47,31 @@ const BOOKING_STATUS_FILTERS = [
   'PARTIALLY_REFUNDED',
 ];
 
+const SOURCE_FILTERS = [
+  { value: 'ALL', label: 'All Channels' },
+  { value: 'WEBSITE', label: 'Website Only' },
+  { value: 'OFFLINE', label: 'Offline / WhatsApp' },
+];
+
+const FALLBACK_WA_TEMPLATES: WhatsAppTemplatesConfig = {
+  bookingConfirmed:
+    'Hi {name}, your seat for {trip} ({date}) is confirmed! View your pass & checklist here: {passUrl}',
+  balanceReminder:
+    'Hi {name}, gentle reminder: ₹{balance} balance is pending for {trip} ({date}). View your pass: {passUrl}',
+  pickupDetails:
+    'Hi {name}, here are your boarding details for {trip} ({date}). Check pickup coordinates on your pass: {passUrl}',
+  certificateReady:
+    'Congrats {name}! Your completion certificate for {trip} is ready on your pass: {passUrl}',
+};
+
 /**
- * Operational booking manifest, status override, and finance refund initiation view.
+ * Operational booking manifest, offline bookings, exports, check-in, and finance refund ledger.
  */
 export function AdminBookingsSection({
   bookings,
+  batches = [],
+  trips = [],
+  whatsappTemplates,
   canUpdateStatus,
   canInitiateRefund,
   canRecordBalance = false,
@@ -49,6 +80,8 @@ export function AdminBookingsSection({
 }: AdminBookingsSectionProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [sourceFilter, setSourceFilter] = useState('ALL');
+  const [isOfflineModalOpen, setIsOfflineModalOpen] = useState(false);
 
   const [statusTarget, setStatusTarget] = useState<AdminBookingSummary | null>(null);
   const [nextStatus, setNextStatus] = useState<AdminBookingStatusUpdateInput['status']>('CANCELLED');
@@ -60,22 +93,33 @@ export function AdminBookingsSection({
 
   const [balanceTarget, setBalanceTarget] = useState<AdminBookingSummary | null>(null);
   const [balanceMethod, setBalanceMethod] = useState<BalancePaymentMethod>('UPI');
+  const [balanceAmountInr, setBalanceAmountInr] = useState('');
   const [balanceReference, setBalanceReference] = useState('');
 
   const [isBusy, setIsBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const batchesById = useMemo(() => new Map(batches.map((b) => [b.id, b])), [batches]);
+  const tripsById = useMemo(() => new Map(trips.map((t) => [t.id, t])), [trips]);
+
   const filteredBookings = bookings.filter((b) => {
-    if (statusFilter !== 'ALL' && b.status !== statusFilter) {
+    if (statusFilter === 'DROPPED') {
+      if (b.status !== 'EXPIRED' && b.status !== 'PAYMENT_FAILED') return false;
+    } else if (statusFilter !== 'ALL' && b.status !== statusFilter) {
       return false;
     }
+    const src = b.bookingSource ?? 'WEBSITE';
+    if (sourceFilter === 'WEBSITE' && src !== 'WEBSITE') return false;
+    if (sourceFilter === 'OFFLINE' && src === 'WEBSITE') return false;
+
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
       return (
         b.publicReference.toLowerCase().includes(q) ||
         b.leadName.toLowerCase().includes(q) ||
-        b.leadEmail.toLowerCase().includes(q)
+        b.leadEmail.toLowerCase().includes(q) ||
+        b.leadPhone.toLowerCase().includes(q)
       );
     }
     return true;
@@ -88,6 +132,85 @@ export function AdminBookingsSection({
       const token = await getToken();
       if (!token) throw new Error('Administrator session expired.');
       const fresh = await fetchAdminBookings(token, {
+        status: statusFilter,
+        source: sourceFilter,
+        search: searchQuery,
+      });
+      onBookingsChange(fresh);
+      setFeedback(`Synced ${fresh.length} booking(s) from server.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load bookings.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleExport = async (format: 'xlsx' | 'pdf') => {
+    setError(null);
+    setIsBusy(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Administrator session expired.');
+      const blob = await downloadBookingsExport(token, format, {
+        status: statusFilter,
+        source: sourceFilter,
+        search: searchQuery,
+      });
+      triggerBlobDownload(
+        blob,
+        format === 'xlsx' ? 'raw-escape-bookings.xlsx' : 'raw-escape-manifest.pdf',
+      );
+      setFeedback(`Downloaded ${format.toUpperCase()} export.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `Unable to export ${format.toUpperCase()}.`);
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleToggleCheckIn = async (booking: AdminBookingSummary) => {
+    setError(null);
+    setIsBusy(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Administrator session expired.');
+      const updated = await toggleAdminBookingCheckIn(token, booking.id, !booking.checkedInAt);
+      onBookingsChange(bookings.map((b) => (b.id === updated.id ? updated : b)));
+      setFeedback(
+        updated.checkedInAt
+          ? `${updated.publicReference} checked in.`
+          : `Cleared check-in for ${updated.publicReference}.`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update check-in status.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const buildQuickWhatsAppHref = (booking: AdminBookingSummary): string => {
+    const templates = whatsappTemplates ?? FALLBACK_WA_TEMPLATES;
+    const rawTemplate =
+      booking.status === 'COMPLETED'
+        ? templates.certificateReady
+        : (booking.balanceDueInr ?? 0) > 0
+          ? templates.balanceReminder
+          : templates.bookingConfirmed;
+    const batch = batchesById.get(booking.batchId);
+    const trip = batch ? tripsById.get(batch.tripId) : undefined;
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const passUrl = booking.passAccessToken
+      ? `${origin}/booking/${booking.publicReference}?token=${encodeURIComponent(booking.passAccessToken)}`
+      : `${origin}/booking/${booking.publicReference}`;
+    const text = rawTemplate
+      .replaceAll('{name}', booking.leadName)
+      .replaceAll('{trip}', trip?.title ?? 'your trek')
+      .replaceAll('{date}', batch ? `${batch.startDate} – ${batch.endDate}` : 'upcoming dates')
+      .replaceAll('{balance}', (booking.balanceDueInr ?? 0).toLocaleString('en-IN'))
+      .replaceAll('{passUrl}', passUrl);
+    const digits = booking.leadPhone.replace(/[^\d]/g, '');
+    return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+  };
         status: statusFilter,
         search: searchQuery,
       });
@@ -132,21 +255,29 @@ export function AdminBookingsSection({
     event.preventDefault();
     if (!balanceTarget || !balanceTarget.balanceDueInr) return;
 
+    const parsedAmount = balanceAmountInr.trim()
+      ? Number.parseInt(balanceAmountInr.trim(), 10)
+      : balanceTarget.balanceDueInr;
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > balanceTarget.balanceDueInr) {
+      setError(`Payment amount must be between ₹1 and ₹${balanceTarget.balanceDueInr.toLocaleString('en-IN')}.`);
+      return;
+    }
     setError(null);
     setFeedback(null);
     setIsBusy(true);
     try {
       const token = await getToken();
       if (!token) throw new Error('Administrator session expired.');
-      const updated = await recordAdminBalancePayment(token, balanceTarget.id, {
+      const updated = await recordAdminOfflinePayment(token, balanceTarget.id, {
         method: balanceMethod,
-        amountInr: balanceTarget.balanceDueInr,
+        amountInr: parsedAmount,
         reference: balanceReference.trim() || null,
       });
       onBookingsChange(bookings.map((b) => (b.id === updated.id ? updated : b)));
       setBalanceTarget(null);
+      setBalanceAmountInr('');
       setBalanceReference('');
-      setFeedback(`Recorded the balance for ${updated.publicReference}.`);
+      setFeedback(`Recorded ₹${parsedAmount.toLocaleString('en-IN')} payment for ${updated.publicReference}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to record the balance payment.');
     } finally {
@@ -209,14 +340,42 @@ export function AdminBookingsSection({
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={isBusy}
-          onClick={handleRefreshFromServer}
-          className="min-h-[40px] px-gutter-md rounded-md border border-outline bg-surface font-label text-label-md"
-        >
-          Sync Bookings
-        </button>
+        <div className="flex flex-wrap items-center gap-gutter-xs">
+          {canUpdateStatus && batches.length > 0 && (
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => setIsOfflineModalOpen(true)}
+              className="min-h-[40px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-md"
+            >
+              + Offline Booking
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => void handleExport('xlsx')}
+            className="min-h-[40px] px-gutter-md rounded-md border border-outline bg-surface font-label text-label-md"
+          >
+            Export Excel
+          </button>
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => void handleExport('pdf')}
+            className="min-h-[40px] px-gutter-md rounded-md border border-outline bg-surface font-label text-label-md"
+          >
+            Manifest PDF
+          </button>
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={handleRefreshFromServer}
+            className="min-h-[40px] px-gutter-md rounded-md border border-outline bg-surface font-label text-label-md"
+          >
+            Sync Bookings
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-gutter-sm">
@@ -225,9 +384,22 @@ export function AdminBookingsSection({
           aria-label="Search bookings"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search reference, traveler name, or email..."
+          placeholder="Search reference, traveler name, email, or phone..."
           className="flex-1 min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md"
         />
+
+        <select
+          aria-label="Filter bookings by source"
+          value={sourceFilter}
+          onChange={(e) => setSourceFilter(e.target.value)}
+          className="min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm"
+        >
+          {SOURCE_FILTERS.map((sf) => (
+            <option key={sf.value} value={sf.value}>
+              {sf.label}
+            </option>
+          ))}
+        </select>
 
         <select
           aria-label="Filter bookings by status"
@@ -237,7 +409,7 @@ export function AdminBookingsSection({
         >
           {BOOKING_STATUS_FILTERS.map((st) => (
             <option key={st} value={st}>
-              {st}
+              {st === 'DROPPED' ? 'DROPPED / EXPIRED HOLDS' : st}
             </option>
           ))}
         </select>
@@ -279,7 +451,12 @@ export function AdminBookingsSection({
               filteredBookings.map((booking) => (
                 <tr key={booking.id}>
                   <td className="px-gutter-md py-gutter-sm font-mono text-primary">
-                    {booking.publicReference}
+                    <div>{booking.publicReference}</div>
+                    {booking.bookingSource && booking.bookingSource !== 'WEBSITE' && (
+                      <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-secondary-container text-on-secondary-container text-[10px]">
+                        {booking.bookingSource}
+                      </span>
+                    )}
                   </td>
                   <td className="px-gutter-md py-gutter-sm">
                     <div className="font-medium text-on-surface">{booking.leadName}</div>
@@ -321,25 +498,50 @@ export function AdminBookingsSection({
                         {booking.promoCode ? ` (${booking.promoCode})` : ' (group)'}
                       </div>
                     )}
-                    {booking.paymentOption === 'ADVANCE' && (
+                    {(booking.balanceDueInr ?? 0) > 0 && (
                       <div
                         data-testid={`booking-balance-${booking.publicReference}`}
-                        className={
-                          booking.balanceDueInr
-                            ? 'text-mono-sm text-error font-semibold'
-                            : 'text-mono-sm text-success'
-                        }
+                        className="text-mono-sm text-error font-semibold"
                       >
-                        {booking.balanceDueInr
-                          ? `Balance due ₹${booking.balanceDueInr.toLocaleString('en-IN')}`
-                          : 'Balance paid'}
+                        Balance due ₹{(booking.balanceDueInr ?? 0).toLocaleString('en-IN')}
+                      </div>
+                    )}
+                    {booking.paymentOption === 'ADVANCE' && (booking.balanceDueInr ?? 0) === 0 && (
+                      <div
+                        data-testid={`booking-balance-${booking.publicReference}`}
+                        className="text-mono-sm text-success"
+                      >
+                        Balance paid
                       </div>
                     )}
                   </td>
                   <td className="px-gutter-md py-gutter-sm font-mono">{booking.status}</td>
                   {(canUpdateStatus || canInitiateRefund || canRecordBalance) && (
                     <td className="px-gutter-md py-gutter-sm text-right">
-                      <div className="inline-flex items-center gap-gutter-xs">
+                      <div className="inline-flex flex-wrap justify-end items-center gap-gutter-xs">
+                        <a
+                          href={buildQuickWhatsAppHref(booking)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-2 py-1 rounded border border-success text-success font-label text-label-sm"
+                        >
+                          WhatsApp
+                        </a>
+                        {canUpdateStatus &&
+                          (booking.status === 'CONFIRMED' || booking.status === 'COMPLETED') && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleToggleCheckIn(booking)}
+                              className={`px-2 py-1 rounded border font-label text-label-sm ${
+                                booking.checkedInAt
+                                  ? 'border-primary bg-primary-container text-on-primary-container'
+                                  : 'border-outline-variant bg-surface text-on-surface'
+                              }`}
+                            >
+                              {booking.checkedInAt ? '✓ Checked In' : 'Check In'}
+                            </button>
+                          )}
                         {canUpdateStatus && booking.status === 'CONFIRMED' && (
                           <button
                             type="button"
@@ -390,6 +592,7 @@ export function AdminBookingsSection({
                               type="button"
                               onClick={() => {
                                 setBalanceTarget(booking);
+                                setBalanceAmountInr(String(booking.balanceDueInr ?? 0));
                                 setStatusTarget(null);
                                 setRefundTarget(null);
                               }}
@@ -471,6 +674,19 @@ export function AdminBookingsSection({
             transfer. It is saved as a separate payment record for finance.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm text-on-surface-variant">
+                Amount Received (₹)
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={balanceTarget.balanceDueInr ?? 0}
+                value={balanceAmountInr}
+                onChange={(e) => setBalanceAmountInr(e.target.value)}
+                className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm"
+              />
+            </label>
             <label className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">Method</span>
               <select
@@ -570,6 +786,17 @@ export function AdminBookingsSection({
           </div>
         </form>
       )}
+      <AdminOfflineBookingModal
+        isOpen={isOfflineModalOpen}
+        batches={batches}
+        trips={trips}
+        getToken={getToken}
+        onClose={() => setIsOfflineModalOpen(false)}
+        onCreated={(created) => {
+          onBookingsChange([created, ...bookings]);
+          setFeedback(`Created offline booking ${created.publicReference}.`);
+        }}
+      />
     </section>
   );
 }
