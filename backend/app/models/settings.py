@@ -81,4 +81,6 @@ class SiteSettings(TimestampMixin, Base):
     post_booking_addons: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     # Trek-page readiness quiz: questions, answer weights and per-difficulty results.
     readiness_check: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Trek-page weather card: toggle, labels and the public text for each trail condition.
+    live_weather: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 

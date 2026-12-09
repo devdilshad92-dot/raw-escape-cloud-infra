@@ -19,7 +19,7 @@ from app.models.promo_code import PromoCode, PromoDiscountType, promo_code_trips
 from app.models.review import Review
 from app.models.settings import SiteSettings
 from app.models.social_gallery import SocialGalleryItem
-from app.models.trip import Trip, trip_categories
+from app.models.trip import TrailCondition, Trip, trip_categories
 from app.models.waitlist import BatchWaitlistEntry
 
 __all__ = [
@@ -47,6 +47,7 @@ __all__ = [
     "TimestampMixin",
     "Traveler",
     "TrekCertificate",
+    "TrailCondition",
     "Trip",
     "WebhookEvent",
     "promo_code_trips",

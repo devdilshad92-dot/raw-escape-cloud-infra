@@ -33,6 +33,7 @@ from app.schemas.public import (
     group_flat_packing_items,
     merge_vibe_badges,
     resolve_batch_discovery,
+    resolve_live_weather,
     resolve_navigation,
     resolve_post_booking_addons,
     resolve_readiness_check,
@@ -82,6 +83,7 @@ def _map_site_settings(row: SiteSettings) -> SiteSettingsSchema:
         trek_comparison=resolve_trek_comparison(row.trek_comparison),
         post_booking_addons=resolve_post_booking_addons(row.post_booking_addons),
         readiness_check=resolve_readiness_check(row.readiness_check),
+        live_weather=resolve_live_weather(row.live_weather),
         homepage_sections=[
             item["key"]
             for item in sorted(
@@ -539,6 +541,9 @@ async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSche
         gallery_images=trip.gallery_images or [],
         itinerary=trip.itinerary or [],
         show_elevation_profile=trip.show_elevation_profile,
+        trail_condition=trip.trail_condition,
+        trail_status_note=trip.trail_status_note,
+        has_weather_location=trip.latitude is not None and trip.longitude is not None,
         inclusions=trip.inclusions or [],
         exclusions=trip.exclusions or [],
         pickup_points=trip.pickup_points or [],

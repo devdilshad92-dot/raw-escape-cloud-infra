@@ -20,6 +20,7 @@ from app.schemas.public import (
     HowToReachSchema,
     ItineraryDaySchema,
     LandingSectionConfigSchema,
+    LiveWeatherSchema,
     NavigationConfigSchema,
     PackingCategorySchema,
     PickupPointSchema,
@@ -95,6 +96,8 @@ class _AdminSettingsFields(CamelModel):
     post_booking_addons: PostBookingAddonsSchema | None = None
     # Omit or send null to keep the default readiness quiz.
     readiness_check: ReadinessCheckSchema | None = None
+    # Omit or send null to keep the default weather card settings.
+    live_weather: LiveWeatherSchema | None = None
 
 
 MAX_TRUST_BADGES = 8
@@ -310,6 +313,14 @@ def check_advance_below_price(advance: int | None, price: int | None) -> bool:
     return advance is None or (price is not None and 0 < advance < price)
 
 
+TrailConditionValue = Literal["CLEAR", "SNOW_COVERED", "MONSOON_LUSH", "PERMIT_LIMITED"]
+
+
+def check_weather_location_pair(latitude: float | None, longitude: float | None) -> None:
+    if (latitude is None) != (longitude is None):
+        raise ValueError("Set both latitude and longitude, or clear both.")
+
+
 def blank_to_none(value: object) -> object:
     """Trim free text; an empty value clears the field."""
     if isinstance(value, str):
@@ -341,6 +352,12 @@ class AdminTripCreateRequest(CamelModel):
     gallery_images: list[GalleryImageSchema] = Field(default_factory=list)
     itinerary: list[ItineraryDaySchema] = Field(default_factory=list)
     show_elevation_profile: bool = False
+    # Base-camp coordinates for the live weather card; both or neither.
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    trail_condition: TrailConditionValue | None = None
+    trail_status_note: str | None = Field(default=None, max_length=200)
+    _trail_note = field_validator("trail_status_note", mode="before")(blank_to_none)
     # Up to 4 short tags (24 characters each); blanks and repeats are dropped.
     vibe_badges: list[VibeBadge] = Field(default_factory=list, max_length=MAX_VIBE_BADGES)
     inclusions: list[str] = Field(default_factory=list)
@@ -371,6 +388,7 @@ class AdminTripCreateRequest(CamelModel):
     def validate_original_price(self) -> "AdminTripCreateRequest":
         _check_original_price(self.original_price_inr, self.base_price_inr, "basePriceInr")
         check_group_discount_pair(self.group_discount_min_seats, self.group_discount_percent)
+        check_weather_location_pair(self.latitude, self.longitude)
         return self
 
 
@@ -396,6 +414,13 @@ class AdminTripUpdateRequest(CamelModel):
     gallery_images: list[GalleryImageSchema] | None = None
     itinerary: list[ItineraryDaySchema] | None = None
     show_elevation_profile: bool | None = None
+    # Send both as null to remove the weather location.
+    latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude: float | None = Field(default=None, ge=-180, le=180)
+    # Send null to clear.
+    trail_condition: TrailConditionValue | None = None
+    trail_status_note: str | None = Field(default=None, max_length=200)
+    _trail_note = field_validator("trail_status_note", mode="before")(blank_to_none)
     # Replaces the list; null or [] clears it.
     vibe_badges: list[VibeBadge] | None = Field(default=None, max_length=MAX_VIBE_BADGES)
     inclusions: list[str] | None = None
@@ -434,6 +459,10 @@ class AdminTripResponse(CamelModel):
     region: str | None = None
     max_altitude_m: int | None = None
     show_elevation_profile: bool = False
+    latitude: float | None = None
+    longitude: float | None = None
+    trail_condition: TrailConditionValue | None = None
+    trail_status_note: str | None = None
     vibe_badges: list[str] = Field(default_factory=list)
     how_to_reach: HowToReachSchema | None = None
     cancellation_policy: str | None = None

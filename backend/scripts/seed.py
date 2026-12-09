@@ -16,6 +16,7 @@ from app.core.database import AsyncSessionLocal
 from app.models import Batch, Category, SiteSettings, SocialGalleryItem, Trip
 from app.schemas.public import (
     DEFAULT_BATCH_DISCOVERY,
+    DEFAULT_LIVE_WEATHER,
     DEFAULT_NAVIGATION,
     DEFAULT_POST_BOOKING_ADDONS,
     DEFAULT_READINESS_CHECK,
@@ -168,6 +169,11 @@ def _build_trip_seeds(today: date) -> list[dict[str, Any]]:
             "region": "Himalayas",
             "vibe_badges": ["Snow Trek", "Himalayan Summit"],
             "show_elevation_profile": True,
+            # Approximate Sankri base-camp coordinates for the dev weather card; edit in the CMS.
+            "latitude": 31.08,
+            "longitude": 78.18,
+            "trail_condition": "SNOW_COVERED",
+            "trail_status_note": "Microspikes recommended above Juda Ka Talab.",
             "duration_label": "5D/4N",
             "difficulty": "Moderate",
             "short_description": (
@@ -462,6 +468,7 @@ async def seed_database(session: AsyncSession) -> None:
             trek_comparison=copy.deepcopy(DEFAULT_TREK_COMPARISON),
             post_booking_addons=copy.deepcopy(DEFAULT_POST_BOOKING_ADDONS),
             readiness_check=copy.deepcopy(DEFAULT_READINESS_CHECK),
+            live_weather=copy.deepcopy(DEFAULT_LIVE_WEATHER),
         )
         session.add(settings)
     else:
@@ -478,6 +485,8 @@ async def seed_database(session: AsyncSession) -> None:
             settings.post_booking_addons = copy.deepcopy(DEFAULT_POST_BOOKING_ADDONS)
         if not settings.readiness_check:
             settings.readiness_check = copy.deepcopy(DEFAULT_READINESS_CHECK)
+        if not settings.live_weather:
+            settings.live_weather = copy.deepcopy(DEFAULT_LIVE_WEATHER)
 
     has_gallery_items = await session.scalar(select(SocialGalleryItem.id).limit(1))
     if has_gallery_items is None:
@@ -517,6 +526,12 @@ async def seed_database(session: AsyncSession) -> None:
                 trip.region = trip_data["region"]
             if not trip.vibe_badges and trip_data.get("vibe_badges"):
                 trip.vibe_badges = trip_data["vibe_badges"]
+            if trip.latitude is None and trip_data.get("latitude") is not None:
+                trip.latitude = trip_data["latitude"]
+                trip.longitude = trip_data["longitude"]
+            if trip.trail_condition is None and trip_data.get("trail_condition"):
+                trip.trail_condition = trip_data["trail_condition"]
+                trip.trail_status_note = trip_data.get("trail_status_note")
             has_figures = any(
                 isinstance(day, dict) and day.get("altitude_ft") is not None
                 for day in trip.itinerary or []

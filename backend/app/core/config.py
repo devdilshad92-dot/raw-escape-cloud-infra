@@ -71,6 +71,18 @@ class Settings(BaseSettings):
         description="How long notified waitlisters keep priority on reopened seats.",
     )
 
+    open_meteo_forecast_url: str = Field(
+        default="https://api.open-meteo.com/v1/forecast",
+        description="Open-Meteo forecast endpoint for the trek-page weather card.",
+    )
+    weather_cache_seconds: int = Field(
+        default=1800, ge=60, description="How long a base-camp forecast is reused per location."
+    )
+    weather_failure_cache_seconds: int = Field(
+        default=300, ge=10, description="How long to wait before retrying after a failed fetch."
+    )
+    weather_timeout_seconds: float = Field(default=4.0, gt=0, le=30)
+
     brochure_rate_limit_max_attempts: int = Field(
         default=10, ge=1, description="Brochure PDF renders allowed per client per window."
     )

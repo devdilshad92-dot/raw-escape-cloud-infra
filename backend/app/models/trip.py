@@ -1,4 +1,5 @@
 import uuid
+from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
@@ -6,6 +7,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -40,6 +42,15 @@ trip_categories = Table(
 )
 
 
+class TrailCondition(StrEnum):
+    """Admin-set trail status badge; the public label for each comes from site settings."""
+
+    CLEAR = "CLEAR"
+    SNOW_COVERED = "SNOW_COVERED"
+    MONSOON_LUSH = "MONSOON_LUSH"
+    PERMIT_LIMITED = "PERMIT_LIMITED"
+
+
 class Trip(TimestampMixin, Base):
     """CMS-managed trek or expedition catalog entry."""
 
@@ -59,6 +70,16 @@ class Trip(TimestampMixin, Base):
         CheckConstraint(
             "max_altitude_m IS NULL OR max_altitude_m BETWEEN 1 AND 9000",
             name="max_altitude_range",
+        ),
+        CheckConstraint(
+            "(latitude IS NULL AND longitude IS NULL)"
+            " OR (latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180)",
+            name="weather_location_pair",
+        ),
+        CheckConstraint(
+            "trail_condition IS NULL OR trail_condition IN"
+            " ('CLEAR', 'SNOW_COVERED', 'MONSOON_LUSH', 'PERMIT_LIMITED')",
+            name="valid_trail_condition",
         ),
     )
 
@@ -80,6 +101,12 @@ class Trip(TimestampMixin, Base):
     group_discount_percent: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Highest point reached, in metres; shown on trip pages and completion certificates.
     max_altitude_m: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Base-camp coordinates for the live weather card; both set or both null.
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Optional trail status badge and a short admin note shown with the weather card.
+    trail_condition: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    trail_status_note: Mapped[str | None] = mapped_column(String(200), nullable=True)
     cover_image_url: Mapped[str] = mapped_column(String(500), nullable=False)
     cover_image_alt: Mapped[str] = mapped_column(String(300), nullable=False)
 
