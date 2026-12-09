@@ -13,22 +13,32 @@ interface GearAddonSelectorProps {
   quantities: GearQuantities;
   disabled?: boolean;
   onChange: (key: string, quantity: number) => void;
+  /** Set when the selector is used outside checkout, which has its own heading and note. */
+  heading?: string;
+  note?: string;
+  headingId?: string;
 }
 
 /** Optional gear add-ons at checkout: a quantity stepper per item and mode it is offered in. */
-export function GearAddonSelector({ items, quantities, disabled = false, onChange }: GearAddonSelectorProps) {
+export function GearAddonSelector({
+  items,
+  quantities,
+  disabled = false,
+  onChange,
+  heading = 'Add Gear (optional)',
+  note = 'Charged in full with your first payment. Prices are per item for the whole trip.',
+  headingId = 'gear-addons-heading',
+}: GearAddonSelectorProps) {
   return (
     <div
       role="group"
-      aria-labelledby="gear-addons-heading"
+      aria-labelledby={headingId}
       className="flex flex-col gap-gutter-sm pt-gutter-xs border-t border-outline-variant"
     >
-      <h3 id="gear-addons-heading" className="font-label text-label-lg text-on-surface">
-        Add Gear (optional)
+      <h3 id={headingId} className="font-label text-label-lg text-on-surface">
+        {heading}
       </h3>
-      <p className="font-body text-body-sm text-on-surface-variant">
-        Charged in full with your first payment. Prices are per item for the whole trip.
-      </p>
+      {note && <p className="font-body text-body-sm text-on-surface-variant">{note}</p>}
       <ul className="flex flex-col gap-gutter-xs">
         {items.flatMap((item) =>
           (['RENT', 'BUY'] as GearMode[]).flatMap((mode) => {
