@@ -147,6 +147,9 @@ Each feature has backend tests, frontend tests, and API docs in `docs/api/endpoi
 - [x] Interactive visual Altitude Landmark Scale inside trip details with CMS-configurable peak benchmarks
 - [x] Trek community Q&A ("Ask an Expedition Leader") with rate-limited public submission and admin moderation queue
 - [x] "Bring Your Squad" auto-generated personal referral codes on confirmed passes with checkout discount redemption
+- [x] Hardened offline/WhatsApp manual booking (`POST /api/admin/bookings/offline` with `SELECT ... FOR UPDATE`), partial/full balance collection (`record-payment`), check-in toggle, and `pass_access_token` pass security
+- [x] Filtered Excel (`.xlsx` with formula-injection sanitization) and print-ready WeasyPrint PDF Field Manifest exports
+- [x] CMS quick-WhatsApp templates, Collected vs Pending Balance KPI split, and Dropped/Expired Holds filter
 
 ---
 

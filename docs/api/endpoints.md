@@ -521,6 +521,20 @@ Friends can send `referralCode` (or enter `SQUAD-...` in `promoCode`) on
 - Referral discount is subtracted after group and promo discounts and cannot reduce the
   discounted fare below ₹1.
 
+### Offline / WhatsApp manual bookings, check-in, exports & WhatsApp templates
+
+| Method | Path | Auth | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/admin/bookings/offline` | Bearer: `operations_manager` | 201 / 409 / 422 | `AdminBookingSummaryResponse` | Uses `SELECT ... FOR UPDATE` on batch; rejects overbook unless `allowOverbook: true` |
+| POST | `/api/admin/bookings/{bookingId}/record-payment` | Bearer: `operations_manager`, `finance_manager` | 200 / 404 / 409 | `AdminBookingSummaryResponse` | Partial or full offline balance collection (`CASH`, `UPI_DIRECT`, `BANK_TRANSFER`, `UPI`) |
+| PATCH | `/api/admin/bookings/{bookingId}/check-in` | Bearer: `operations_manager` | 200 / 404 / 409 | `AdminBookingSummaryResponse` | Body `{ "checkedIn": true \| false }`; stamps `checkedInAt` |
+| GET | `/api/admin/bookings/export.xlsx` | Bearer: `operations_manager`, `finance_manager` | 200 | `.xlsx` workbook | Filters: `batchId`, `status` (supports `DROPPED`), `source` (`ALL`\|`WEBSITE`\|`OFFLINE`), `search`; max 1,000 rows; formula-sanitized |
+| GET | `/api/admin/bookings/export.pdf` | Bearer: `operations_manager`, `finance_manager` | 200 | `application/pdf` | Print-ready A4 Trip Leader Field Manifest with emergency contacts, gear, and balance alerts |
+
+- Offline bookings (`bookingSource != "WEBSITE"`) are excluded from automatic reservation hold expiry and receive a random `passAccessToken` so `?token=...` pass links work without exposing unauthenticated PII.
+- `GET /api/system/telemetry` also returns `collectedRevenueInr` (sum of `CAPTURED` payments) and `pendingBalanceDueInr` (sum of `balanceDueInr` on `CONFIRMED`/`COMPLETED` bookings).
+- `/api/public/settings` and `PUT /api/admin/settings` expose `whatsappTemplates` (`bookingConfirmed`, `balanceReminder`, `pickupDetails`, `certificateReady`).
+
 ### Share Your Story (customer review submissions)
 
 `POST /api/public/reviews/submit` takes `{ "authorName" (2–120), "tripTitle"? (≤200),
