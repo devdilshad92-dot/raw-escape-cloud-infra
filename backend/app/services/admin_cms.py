@@ -7,7 +7,7 @@ from sqlalchemy import case, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.exceptions import ConflictError, NotFoundError, ValidationError
+from app.core.exceptions import AppError, ConflictError, NotFoundError
 from app.models import (
     AdminUser,
     AuditLog,
@@ -845,17 +845,19 @@ async def create_admin_offline_booking(
         seat_pricing = resolve_seat_pricing(batch, trip, payload.package_id)
         gear_pricing = price_gear(trip, payload.gear)
     except (PackageSelectionError, GearSelectionError) as exc:
-        raise ValidationError(str(exc)) from exc
+        raise AppError(str(exc), status_code=422, code="validation_error") from exc
 
     price = calculate_price(
-        trip,
+        trip=trip,
         unit_price_inr=seat_pricing.unit_price_inr,
         seat_count=payload.seat_count,
     )
     max_manual_discount = max(0, price.subtotal_inr - price.group_discount_inr)
     if payload.manual_discount_inr > max_manual_discount:
-        raise ValidationError(
-            f"manualDiscountInr cannot exceed the discounted fare (₹{max_manual_discount:,})."
+        raise AppError(
+            f"manualDiscountInr cannot exceed the discounted fare (₹{max_manual_discount:,}).",
+            status_code=422,
+            code="validation_error",
         )
 
     total_amount_inr = (
@@ -865,8 +867,10 @@ async def create_admin_offline_booking(
         + gear_pricing.total_inr
     )
     if payload.amount_paid_inr > total_amount_inr:
-        raise ValidationError(
-            f"amountPaidInr cannot exceed booking total (₹{total_amount_inr:,})."
+        raise AppError(
+            f"amountPaidInr cannot exceed booking total (₹{total_amount_inr:,}).",
+            status_code=422,
+            code="validation_error",
         )
 
     balance_due_inr = total_amount_inr - payload.amount_paid_inr
