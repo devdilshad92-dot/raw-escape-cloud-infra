@@ -190,7 +190,10 @@ class Booking(TimestampMixin, Base):
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     booking_source: Mapped[str] = mapped_column(
-        String(20), index=True, nullable=False, default=BookingSource.WEBSITE.value,
+        String(20),
+        index=True,
+        nullable=False,
+        default=BookingSource.WEBSITE.value,
         server_default=BookingSource.WEBSITE.value,
     )
     offline_payment_note: Mapped[str | None] = mapped_column(String(300), nullable=True)

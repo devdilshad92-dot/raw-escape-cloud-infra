@@ -14,6 +14,13 @@ from app.models.booking import (
 )
 from app.models.category import Category
 from app.models.certificate import TrekCertificate
+from app.models.enquiry_lead import (
+    EnquiryLead,
+    LeadGroupSize,
+    LeadScore,
+    LeadSourceChannel,
+    LeadStatus,
+)
 from app.models.faq import Faq
 from app.models.payment import Payment, PaymentPurpose, Refund, WebhookEvent
 from app.models.promo_code import PromoCode, PromoDiscountType, promo_code_trips
@@ -39,7 +46,12 @@ __all__ = [
     "BookingStatusHistory",
     "PaymentOption",
     "Category",
+    "EnquiryLead",
     "Faq",
+    "LeadGroupSize",
+    "LeadScore",
+    "LeadSourceChannel",
+    "LeadStatus",
     "Payment",
     "PaymentPurpose",
     "PromoCode",

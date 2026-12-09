@@ -81,9 +81,7 @@ class Refund(TimestampMixin, Base):
     """Refund request and completion record linked to a payment and booking."""
 
     __tablename__ = "refunds"
-    __table_args__ = (
-        CheckConstraint("amount_paise > 0", name="positive_refund_paise"),
-    )
+    __table_args__ = (CheckConstraint("amount_paise > 0", name="positive_refund_paise"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     booking_id: Mapped[uuid.UUID] = mapped_column(
@@ -131,4 +129,3 @@ class WebhookEvent(Base):
         server_default=func.now(),
         nullable=False,
     )
-
