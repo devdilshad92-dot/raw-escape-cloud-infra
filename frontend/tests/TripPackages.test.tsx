@@ -348,6 +348,8 @@ describe('package at checkout', () => {
     expect(
       screen.getByRole('link', { name: 'View booking pass (opens in a new tab)' }),
     ).toHaveAttribute('href', '/booking/RE-PKG12345?token=token');
+    // Inline WhatsApp help sits with the payment actions (the floating pill is hidden on phones).
+    expect(screen.getByRole('link', { name: 'Questions? WhatsApp us' })).toBeInTheDocument();
     const reserveCall = fetchSpy.mock.calls.find(
       ([url, init]) => String(url).endsWith('/api/public/bookings') && init?.method === 'POST',
     );

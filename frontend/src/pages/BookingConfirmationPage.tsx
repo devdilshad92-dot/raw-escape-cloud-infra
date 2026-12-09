@@ -8,6 +8,7 @@ import { Footer } from '../components/landing/Footer';
 import { Navbar } from '../components/landing/Navbar';
 import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
 import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
+import { PaymentHelpLink } from '../components/booking/PaymentHelpLink';
 import { fetchBookingByReference } from '../services/bookingApi';
 import { fetchPublicServiceStatus, fetchPublicSettings } from '../services/landingApi';
 import type { BookingReservation } from '../types/booking';
@@ -291,12 +292,18 @@ export function BookingConfirmationPage() {
               </button>
 
               {booking.status === 'RESERVED' || booking.status === 'PAYMENT_FAILED' ? (
-                <Link
-                  to={`/book/${booking.batch.id}`}
-                  className="min-h-[48px] px-gutter-lg rounded-md bg-secondary-container text-on-secondary-container font-label text-label-lg inline-flex items-center justify-center"
-                >
-                  Complete Payment
-                </Link>
+                <>
+                  <Link
+                    to={`/book/${booking.batch.id}`}
+                    className="min-h-[48px] px-gutter-lg rounded-md bg-secondary-container text-on-secondary-container font-label text-label-lg inline-flex items-center justify-center"
+                  >
+                    Complete Payment
+                  </Link>
+                  <PaymentHelpLink
+                    whatsappUrl={siteSettings?.whatsappUrl}
+                    bookingReference={booking.publicReference}
+                  />
+                </>
               ) : (
                 <Link
                   to="/destinations"

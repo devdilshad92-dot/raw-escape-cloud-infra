@@ -9,6 +9,7 @@ import { Footer } from '../components/landing/Footer';
 import { Navbar } from '../components/landing/Navbar';
 import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
 import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
+import { PaymentHelpLink } from '../components/booking/PaymentHelpLink';
 import {
   cancelBookingReservation,
   createBookingReservation,
@@ -1121,6 +1122,10 @@ export function CheckoutPage() {
                           >
                             {isCancelling ? 'Releasing Hold...' : 'Cancel Hold & Edit Details'}
                           </button>
+                          <PaymentHelpLink
+                            whatsappUrl={siteSettings?.whatsappUrl}
+                            bookingReference={reservation.publicReference}
+                          />
                         </div>
                       )}
                     </section>
