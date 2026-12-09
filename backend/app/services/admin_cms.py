@@ -193,6 +193,7 @@ def _to_trip_response(trip: Trip) -> AdminTripResponse:
         group_discount_percent=trip.group_discount_percent,
         cover_image_url=trip.cover_image_url,
         cover_image_alt=trip.cover_image_alt,
+        gallery_images=trip.gallery_images or [],
         category_ids=[c.id for c in trip.categories],
         is_featured=trip.is_featured,
         is_published=trip.is_published,
