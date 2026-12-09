@@ -159,3 +159,29 @@ def test_invalid_stored_slides_are_skipped() -> None:
     slides = stored_hero_slides([good, {"id": "broken"}, "nope"])
     assert [s.id for s in slides] == ["ok"]
     assert stored_hero_slides(None) == []
+
+
+@pytest.mark.asyncio
+async def test_batch_cards_carry_altitude_and_filling_fast_settings_default_on(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    db_session.add(SiteSettings(site_title="Raw Escape", tagline="", footer_summary=""))
+    await db_session.commit()
+    discovery = (await client.get("/api/public/landing")).json()["batchDiscovery"]
+    assert discovery["fillingFastSeats"] == 5
+    assert discovery["fillingFastLabel"] == "Filling Fast"
+
+    headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.CONTENT_MANAGER)
+    current = (await client.get("/api/admin/settings", headers=headers)).json()
+    res = await _put(
+        client,
+        headers,
+        batchDiscovery={**current["batchDiscovery"], "fillingFastSeats": 0,
+                        "fillingFastLabel": "  Last   seats "},
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["batchDiscovery"]["fillingFastLabel"] == "Last seats"
+    assert res.json()["batchDiscovery"]["fillingFastSeats"] == 0
+
+    bad = {**current["batchDiscovery"], "fillingFastSeats": 51}
+    assert (await _put(client, headers, batchDiscovery=bad)).status_code == 422

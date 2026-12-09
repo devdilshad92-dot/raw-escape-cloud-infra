@@ -893,6 +893,8 @@ class TripBatchCardSchema(CamelModel):
     end_date: date | None = None
     difficulty: str | None = None
     region: str | None = None
+    # Highest point of the trip, for the card's altitude metadata.
+    max_altitude_m: int | None = None
     # The trip's next departures (this one included), earliest first, at most 3.
     date_pills: list[BatchDatePillSchema] = []
     # This departure's badges, then the trip's, deduplicated (at most 4).
@@ -916,8 +918,12 @@ class BatchDiscoverySchema(CamelModel):
     primary_cta_label: str = Field(min_length=1, max_length=40)
     whatsapp_cta_enabled: bool = True
     whatsapp_cta_label: str = Field(min_length=1, max_length=40)
+    # Shimmering scarcity badge on cards with this many seats left or fewer; 0 hides it.
+    filling_fast_seats: int = Field(default=5, ge=0, le=50)
+    filling_fast_label: str = Field(default="Filling Fast", min_length=1, max_length=30)
 
     @field_validator(
+        "filling_fast_label",
         "month_filter_label",
         "region_filter_label",
         "difficulty_filter_label",
@@ -945,6 +951,8 @@ DEFAULT_BATCH_DISCOVERY: dict[str, Any] = {
     "freshness_label": "Batches updated",
     "date_pill_limit": MAX_DATE_PILLS,
     "primary_cta_label": "View Dates & Book",
+    "filling_fast_seats": 5,
+    "filling_fast_label": "Filling Fast",
     "whatsapp_cta_enabled": True,
     "whatsapp_cta_label": "WhatsApp",
 }

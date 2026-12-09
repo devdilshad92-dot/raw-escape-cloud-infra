@@ -317,6 +317,7 @@ only to sections that exist.
   - the `showFreshnessBadge` toggle and `freshnessLabel`;
   - `datePillLimit` (0–3);
   - the card buttons: `primaryCtaLabel`, `whatsappCtaEnabled` and `whatsappCtaLabel`.
+  - the scarcity badge: `fillingFastSeats` (0–50; cards with that many seats left or fewer, 0 hides it) and `fillingFastLabel` (default "Filling Fast"). Both default when omitted.
 - `batchesUpdatedAt` is the latest change to any listed batch.
 - Each card adds `startDate`, `endDate`, `difficulty`, `region` and `datePills`. The
   date pills are the trip's first three upcoming departures, including this one, with
@@ -554,7 +555,7 @@ and unique; `imageUrl` and the CTA links pass the same allow-list as the single 
 returns `422`.
 
 `GET /api/public/settings` adds `animationPreset`, `storiesLayout` and `galleryLayout`.
-`GET /api/public/landing` adds `heroSlides` and `heroAutoplayMs`. With no slides saved,
+`GET /api/public/landing` adds `heroSlides` and `heroAutoplayMs`. Batch cards also carry the trip's `maxAltitudeM`. With no slides saved,
 `heroSlides` holds one slide built from the single hero fields. `heroAutoplayMs` is `0`
 whenever there is only one slide. A stored slide that no longer validates is skipped.
 
