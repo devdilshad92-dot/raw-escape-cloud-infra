@@ -56,7 +56,7 @@ describe('AdminBookingsSection offline booking, check-in, WhatsApp templates & e
     const onBookingsChange = vi.fn((next: AdminBookingSummary[]) => {
       bookingsState = next;
     });
-    const downloadSpy = vi.spyOn(downloadUtils, 'triggerBlobDownload').mockImplementation(() => {});
+    const downloadSpy = vi.spyOn(downloadUtils, 'saveBlob').mockImplementation(() => {});
 
     const createdBooking: AdminBookingSummary = {
       id: 'bk-off-1',

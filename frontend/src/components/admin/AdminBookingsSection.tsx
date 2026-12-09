@@ -15,7 +15,7 @@ import type {
   BalancePaymentMethod,
 } from '../../types/admin';
 import type { WhatsAppTemplatesConfig } from '../../types/landing';
-import { triggerBlobDownload } from '../../utils/download';
+import { saveBlob } from '../../utils/download';
 import { describeGearLine } from '../../utils/gear';
 import { AdminOfflineBookingModal } from './AdminOfflineBookingModal';
 
@@ -156,7 +156,7 @@ export function AdminBookingsSection({
         source: sourceFilter,
         search: searchQuery,
       });
-      triggerBlobDownload(
+      saveBlob(
         blob,
         format === 'xlsx' ? 'raw-escape-bookings.xlsx' : 'raw-escape-manifest.pdf',
       );
