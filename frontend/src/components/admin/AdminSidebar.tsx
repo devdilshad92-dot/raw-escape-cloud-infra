@@ -102,9 +102,27 @@ export function AdminSidebar({
         </div>
       </aside>
 
+      <div className="sm:hidden px-3.5 py-2.5 bg-surface-container-low border-b border-outline-variant">
+        <label className="flex flex-col gap-1">
+          <span className="sr-only">Select admin section</span>
+          <select
+            aria-label="Select admin section"
+            value={activeTab}
+            onChange={(e) => onSelectTab(e.target.value as AdminTabKey)}
+            className="min-h-[44px] w-full rounded-md border border-outline bg-surface px-3 font-label text-label-md text-on-surface"
+          >
+            {allowedTabs.map((tab) => (
+              <option key={tab} value={tab}>
+                {TAB_LABELS[tab]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
       <nav
         aria-label="Mobile admin navigation"
-        className="lg:hidden px-page-margin py-gutter-sm bg-surface-container-low border-b border-outline-variant flex flex-wrap gap-gutter-xs"
+        className="hidden sm:flex lg:hidden items-center gap-2 overflow-x-auto whitespace-nowrap py-2.5 px-3 bg-surface-container-low border-b border-outline-variant"
       >
         {allowedTabs.map((tab) => {
           const isSelected = activeTab === tab;
@@ -116,8 +134,8 @@ export function AdminSidebar({
               onClick={() => onSelectTab(tab)}
               className={
                 isSelected
-                  ? 'px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary font-label text-label-sm'
-                  : 'px-gutter-md py-gutter-xs rounded-full bg-surface border border-outline-variant text-on-surface font-label text-label-sm'
+                  ? 'h-auto shrink-0 px-3 py-2 rounded-full bg-primary text-on-primary font-label text-label-sm whitespace-nowrap'
+                  : 'h-auto shrink-0 px-3 py-2 rounded-full bg-surface border border-outline-variant text-on-surface font-label text-label-sm whitespace-nowrap'
               }
             >
               {TAB_LABELS[tab]}

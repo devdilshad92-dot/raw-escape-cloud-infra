@@ -189,7 +189,7 @@ export function AdminDashboardPage() {
   }
 
   return (
-    <div className="min-h-screen flex bg-surface text-on-surface">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-surface text-on-surface overflow-x-hidden">
       <Seo title="Admin Dashboard" siteTitle={settings?.siteTitle} noindex />
       <AdminSidebar
         admin={admin}
@@ -201,7 +201,7 @@ export function AdminDashboardPage() {
       />
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 bg-surface/90 backdrop-blur-md border-b border-outline-variant px-page-margin md:px-gutter-xl py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+        <header className="sticky top-0 z-30 bg-surface/90 backdrop-blur-md border-b border-outline-variant px-3.5 sm:px-page-margin md:px-gutter-xl py-3 md:py-gutter-md flex flex-wrap items-center justify-between gap-3 md:gap-gutter-md">
           <div>
             <h1 className="font-headline text-title-lg text-on-surface">
               Operations &amp; CMS Console
@@ -241,7 +241,7 @@ export function AdminDashboardPage() {
           </div>
         </header>
 
-        <main className="flex-1 px-page-margin md:px-gutter-xl py-gutter-xl max-w-6xl w-full mx-auto flex flex-col gap-gutter-xl">
+        <main className="flex-1 px-3.5 sm:px-page-margin md:px-gutter-xl py-4 md:py-gutter-xl max-w-6xl w-full mx-auto flex flex-col gap-6 md:gap-gutter-xl">
           {loadError && (
             <div
               role="alert"
