@@ -748,6 +748,10 @@ def resolve_whatsapp_templates(raw: object) -> WhatsAppTemplatesSchema:
             pass
     return WhatsAppTemplatesSchema.model_validate(DEFAULT_WHATSAPP_TEMPLATES)
 
+AnimationPreset = Literal["NONE", "SUBTLE", "CINEMATIC"]
+SectionLayout = Literal["CAROUSEL", "GRID"]
+
+
 class SiteSettingsSchema(CamelModel):
     site_title: str
     tagline: str
@@ -767,6 +771,9 @@ class SiteSettingsSchema(CamelModel):
     enable_squad_referrals: bool = True
     referral_discount_inr: int = 250
     whatsapp_templates: WhatsAppTemplatesSchema | None = None
+    animation_preset: AnimationPreset = "CINEMATIC"
+    stories_layout: SectionLayout = "CAROUSEL"
+    gallery_layout: SectionLayout = "CAROUSEL"
     # Visible homepage section keys, so menus on any page only link to sections that exist.
     homepage_sections: list[str] = []
 
@@ -786,6 +793,62 @@ class HeroContentSchema(CamelModel):
     image_alt: str
     cta_label: str
     cta_href: str
+
+
+MAX_HERO_SLIDES = 8
+HERO_AUTOPLAY_MIN_MS = 2000
+HERO_AUTOPLAY_MAX_MS = 20000
+
+
+class HeroSlideSchema(CamelModel):
+    """One homepage hero slide; CTAs are optional but each label needs its link."""
+
+    id: str = Field(min_length=1, max_length=40, pattern=r"^[A-Za-z0-9_-]+$")
+    image_url: str = Field(min_length=1, max_length=500)
+    image_alt: str = Field(min_length=1, max_length=300)
+    badge_text: str = Field(default="", max_length=60)
+    headline: str = Field(min_length=1, max_length=240)
+    subheadline: str = Field(default="", max_length=1000)
+    primary_cta_label: str = Field(default="", max_length=80)
+    primary_cta_href: str = Field(default="", max_length=300)
+    secondary_cta_label: str = Field(default="", max_length=80)
+    secondary_cta_href: str = Field(default="", max_length=300)
+
+    _text = field_validator(
+        "image_alt",
+        "badge_text",
+        "headline",
+        "primary_cta_label",
+        "secondary_cta_label",
+        mode="before",
+    )(_collapse_spaces)
+
+    @field_validator("image_url", "subheadline", "primary_cta_href", "secondary_cta_href",
+                     mode="before")
+    @classmethod
+    def strip_text(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def check_cta_pairs(self) -> "HeroSlideSchema":
+        for which in ("primary", "secondary"):
+            label = getattr(self, f"{which}_cta_label")
+            href = getattr(self, f"{which}_cta_href")
+            if bool(label) != bool(href):
+                raise ValueError(f"The {which} button needs both a label and a link, or neither.")
+        return self
+
+
+def stored_hero_slides(raw: object) -> list[HeroSlideSchema]:
+    """Valid stored slides in order; a slide that no longer validates is skipped."""
+    slides: list[HeroSlideSchema] = []
+    if isinstance(raw, list):
+        for item in raw[:MAX_HERO_SLIDES]:
+            try:
+                slides.append(HeroSlideSchema.model_validate(item))
+            except ValueError:
+                continue
+    return slides
 
 
 class CategoryFilterSchema(CamelModel):
@@ -969,6 +1032,10 @@ class LandingPageResponse(CamelModel):
     site_settings: SiteSettingsSchema
     announcement: AnnouncementBannerSchema | None = None
     hero: HeroContentSchema | None = None
+    # Slides for the hero carousel; falls back to one slide built from `hero`.
+    hero_slides: list[HeroSlideSchema] = []
+    # Milliseconds per slide; 0 means no autoplay.
+    hero_autoplay_ms: int = 0
     categories: list[CategoryFilterSchema]
     upcoming_batches: list[TripBatchCardSchema]
     social_gallery: SocialGalleryConfigSchema | None = None

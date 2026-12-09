@@ -7,11 +7,15 @@ from pydantic import Field, field_validator, model_validator
 from app.core.url_safety import validate_link
 from app.schemas.booking import TravelerCreateSchema
 from app.schemas.public import (
+    HERO_AUTOPLAY_MAX_MS,
+    HERO_AUTOPLAY_MIN_MS,
     MAX_CANCELLATION_POLICY_LENGTH,
     MAX_GEAR_ITEMS,
+    MAX_HERO_SLIDES,
     MAX_TRIP_PACKAGES,
     MAX_VIBE_BADGES,
     AltitudeScaleSchema,
+    AnimationPreset,
     BatchDiscoverySchema,
     BeginnerGuideSchema,
     CamelModel,
@@ -22,6 +26,7 @@ from app.schemas.public import (
     GearItemInputSchema,
     GearItemSchema,
     GearSelectionSchema,
+    HeroSlideSchema,
     HowToReachSchema,
     ItineraryDaySchema,
     LandingSectionConfigSchema,
@@ -31,6 +36,7 @@ from app.schemas.public import (
     PickupPointSchema,
     PostBookingAddonsSchema,
     ReadinessCheckSchema,
+    SectionLayout,
     SocialLinkSchema,
     TrekComparisonSchema,
     TripPackageInputSchema,
@@ -114,6 +120,14 @@ class _AdminSettingsFields(CamelModel):
     enable_squad_referrals: bool = True
     referral_discount_inr: int = Field(default=250, ge=0, le=50000)
     whatsapp_templates: WhatsAppTemplatesSchema | None = None
+    # Site-wide motion level: NONE, SUBTLE or CINEMATIC.
+    animation_preset: AnimationPreset = "CINEMATIC"
+    # Hero carousel slides in display order; empty keeps the single hero above.
+    hero_slides: list[HeroSlideSchema] = Field(default_factory=list)
+    # Milliseconds per hero slide; 0 turns autoplay off.
+    hero_autoplay_ms: int = 5000
+    stories_layout: SectionLayout = "CAROUSEL"
+    gallery_layout: SectionLayout = "CAROUSEL"
 
 
 MAX_TRUST_BADGES = 8
@@ -166,6 +180,50 @@ class AdminSettingsUpdateRequest(_AdminSettingsFields):
         if len(cleaned) > MAX_TRUST_BADGES:
             raise ValueError(f"At most {MAX_TRUST_BADGES} trust badges are allowed.")
         return cleaned
+
+    @field_validator("hero_slides")
+    @classmethod
+    def validate_hero_slides(cls, slides: list[HeroSlideSchema]) -> list[HeroSlideSchema]:
+        if len(slides) > MAX_HERO_SLIDES:
+            raise ValueError(f"At most {MAX_HERO_SLIDES} hero slides are allowed.")
+        seen: set[str] = set()
+        for index, slide in enumerate(slides, start=1):
+            if slide.id in seen:
+                raise ValueError(f"Hero slide {index} repeats the id {slide.id}.")
+            seen.add(slide.id)
+            slide.image_url = (
+                validate_link(
+                    slide.image_url, allow_relative=True, field_label=f"Hero slide {index} image"
+                )
+                or ""
+            )
+            if not slide.image_url:
+                raise ValueError(f"Hero slide {index} needs an image.")
+            for which in ("primary", "secondary"):
+                href = getattr(slide, f"{which}_cta_href")
+                if href:
+                    setattr(
+                        slide,
+                        f"{which}_cta_href",
+                        validate_link(
+                            href,
+                            allow_relative=True,
+                            allow_anchor=True,
+                            field_label=f"Hero slide {index} {which} button link",
+                        )
+                        or "",
+                    )
+        return slides
+
+    @field_validator("hero_autoplay_ms")
+    @classmethod
+    def validate_hero_autoplay(cls, value: int) -> int:
+        if value != 0 and not HERO_AUTOPLAY_MIN_MS <= value <= HERO_AUTOPLAY_MAX_MS:
+            raise ValueError(
+                f"Hero autoplay must be 0 (off) or between {HERO_AUTOPLAY_MIN_MS} and "
+                f"{HERO_AUTOPLAY_MAX_MS} milliseconds."
+            )
+        return value
 
     @field_validator("social_links")
     @classmethod

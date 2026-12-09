@@ -54,6 +54,47 @@ CATEGORY_SEEDS: list[dict[str, Any]] = [
 ]
 
 
+# Demo hero carousel slides (editable in Admin → Site & Hero CMS).
+HERO_SLIDE_SEEDS: list[dict[str, str]] = [
+    {
+        "id": "netravathi",
+        "image_url": "https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&w=1600&q=80",
+        "image_alt": "Group of trekkers hiking along a misty green mountain ridge",
+        "badge_text": "Weekend Western Ghats",
+        "headline": "Let's escape | Raw world | Real peoples",
+        "subheadline": "Small-batch treks from Bengaluru with certified trek leaders.",
+        "primary_cta_label": "View Live Batches",
+        "primary_cta_href": "#upcoming-treks-heading",
+        "secondary_cta_label": "Explore Destinations",
+        "secondary_cta_href": "/destinations",
+    },
+    {
+        "id": "kedarkantha",
+        "image_url": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1600&q=80",
+        "image_alt": "Snow-covered Himalayan ridge under a clear blue sky",
+        "badge_text": "Winter Himalaya",
+        "headline": "Summit Kedarkantha in the snow",
+        "subheadline": "Six days above Sankri with Juda Ka Talab camp and 360° peak views.",
+        "primary_cta_label": "See the Trek",
+        "primary_cta_href": "/destinations/kedarkantha",
+        "secondary_cta_label": "",
+        "secondary_cta_href": "",
+    },
+    {
+        "id": "kodikuthimala",
+        "image_url": "https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=1600&q=80",
+        "image_alt": "Mountain lake framed by forested hills at golden hour",
+        "badge_text": "Kerala Highlands",
+        "headline": "Sunrise above the clouds at Kodikuthimala",
+        "subheadline": "A short Malappuram climb to one of Kerala's best sunrise viewpoints.",
+        "primary_cta_label": "See the Trek",
+        "primary_cta_href": "/destinations/kodikuthimala",
+        "secondary_cta_label": "",
+        "secondary_cta_href": "",
+    },
+]
+
+
 TRUST_BADGE_SEEDS: list[str] = [
     "Malayalam-speaking trek leaders",
     "Kerala & Bengaluru departures",
@@ -477,6 +518,7 @@ async def seed_database(session: AsyncSession) -> None:
             altitude_scale=copy.deepcopy(DEFAULT_ALTITUDE_SCALE),
             enable_squad_referrals=True,
             referral_discount_inr=250,
+            hero_slides=copy.deepcopy(HERO_SLIDE_SEEDS),
         )
         session.add(settings)
     else:
@@ -501,6 +543,8 @@ async def seed_database(session: AsyncSession) -> None:
             settings.departure_hub = copy.deepcopy(DEFAULT_DEPARTURE_HUB)
         if not settings.altitude_scale:
             settings.altitude_scale = copy.deepcopy(DEFAULT_ALTITUDE_SCALE)
+        if not settings.hero_slides:
+            settings.hero_slides = copy.deepcopy(HERO_SLIDE_SEEDS)
         if settings.referral_discount_inr is None:
             settings.referral_discount_inr = 250
 

@@ -535,6 +535,29 @@ Friends can send `referralCode` (or enter `SQUAD-...` in `promoCode`) on
 - `GET /api/system/telemetry` also returns `collectedRevenueInr` (sum of `CAPTURED` payments) and `pendingBalanceDueInr` (sum of `balanceDueInr` on `CONFIRMED`/`COMPLETED` bookings).
 - `/api/public/settings` and `PUT /api/admin/settings` expose `whatsappTemplates` (`bookingConfirmed`, `balanceReminder`, `pickupDetails`, `certificateReady`).
 
+### Hero carousel, motion preset and carousel layouts
+
+Stored on `site_settings` and saved with `PUT /api/admin/settings` (content managers and super admins).
+
+| Field | Values | Default |
+| --- | --- | --- |
+| `animationPreset` | `NONE`, `SUBTLE`, `CINEMATIC` | `CINEMATIC` |
+| `heroSlides` | up to 8 slides, in display order | `[]` |
+| `heroAutoplayMs` | `0` (off) or `2000`–`20000` | `5000` |
+| `storiesLayout` | `CAROUSEL`, `GRID` (traveller stories) | `CAROUSEL` |
+| `galleryLayout` | `CAROUSEL`, `GRID` (social gallery) | `CAROUSEL` |
+
+A slide is `{ id, imageUrl, imageAlt, badgeText, headline, subheadline, primaryCtaLabel,
+primaryCtaHref, secondaryCtaLabel, secondaryCtaHref }`. `id` is letters, digits, `-` or `_`
+and unique; `imageUrl` and the CTA links pass the same allow-list as the single hero (no
+`javascript:` and similar); each CTA needs both a label and a link, or neither. Invalid input
+returns `422`.
+
+`GET /api/public/settings` adds `animationPreset`, `storiesLayout` and `galleryLayout`.
+`GET /api/public/landing` adds `heroSlides` and `heroAutoplayMs`. With no slides saved,
+`heroSlides` holds one slide built from the single hero fields. `heroAutoplayMs` is `0`
+whenever there is only one slide. A stored slide that no longer validates is skipped.
+
 ### Share Your Story (customer review submissions)
 
 `POST /api/public/reviews/submit` takes `{ "authorName" (2–120), "tripTitle"? (≤200),

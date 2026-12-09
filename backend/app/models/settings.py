@@ -37,6 +37,15 @@ class SiteSettings(TimestampMixin, Base):
     __tablename__ = "site_settings"
     __table_args__ = (
         CheckConstraint("referral_discount_inr >= 0", name="non_negative_referral_discount"),
+        CheckConstraint(
+            "animation_preset IN ('NONE', 'SUBTLE', 'CINEMATIC')", name="valid_animation_preset"
+        ),
+        CheckConstraint(
+            "hero_autoplay_ms = 0 OR hero_autoplay_ms BETWEEN 2000 AND 20000",
+            name="valid_hero_autoplay_ms",
+        ),
+        CheckConstraint("stories_layout IN ('CAROUSEL', 'GRID')", name="valid_stories_layout"),
+        CheckConstraint("gallery_layout IN ('CAROUSEL', 'GRID')", name="valid_gallery_layout"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -101,4 +110,25 @@ class SiteSettings(TimestampMixin, Base):
     )
     # CMS-editable WhatsApp quick templates for Admin Bookings follow-ups.
     whatsapp_templates: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Site-wide motion level for reveals, hover effects and the hero slider.
+    animation_preset: Mapped[str] = mapped_column(
+        String(12), nullable=False, default="CINEMATIC", server_default="CINEMATIC"
+    )
+    # Homepage hero slider: [{"id", "image_url", "image_alt", "badge_text", "headline",
+    # "subheadline", "primary_cta_label", "primary_cta_href", "secondary_cta_label",
+    # "secondary_cta_href"}]. Empty falls back to the single hero fields above.
+    hero_slides: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, nullable=False, default=list, server_default="[]"
+    )
+    # Milliseconds per hero slide; 0 turns autoplay off.
+    hero_autoplay_ms: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=5000, server_default="5000"
+    )
+    # Traveller stories (reviews) and social gallery: swipeable carousel or grid.
+    stories_layout: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="CAROUSEL", server_default="CAROUSEL"
+    )
+    gallery_layout: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="CAROUSEL", server_default="CAROUSEL"
+    )
 
