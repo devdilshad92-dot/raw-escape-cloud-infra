@@ -12,6 +12,7 @@ from app.core.rate_limit import (
     certificate_verify_rate_limiter,
     login_rate_limiter,
     pricing_quote_rate_limiter,
+    question_submit_rate_limiter,
     review_submit_rate_limiter,
     waitlist_rate_limiter,
 )
@@ -29,6 +30,7 @@ def reset_rate_limiter() -> None:
     pricing_quote_rate_limiter.reset()
     waitlist_rate_limiter.reset()
     certificate_verify_rate_limiter.reset()
+    question_submit_rate_limiter.reset()
     review_submit_rate_limiter.reset()
 
 

@@ -70,6 +70,10 @@ class Settings(BaseSettings):
         default=3, ge=1, description="Public traveller story submissions per client per window."
     )
     review_submit_rate_limit_window_seconds: int = Field(default=3600, ge=1)
+    question_submit_rate_limit_max_attempts: int = Field(
+        default=5, ge=1, description="Public trek Q&A submissions per client per window."
+    )
+    question_submit_rate_limit_window_seconds: int = Field(default=3600, ge=1)
     waitlist_notify_grace_minutes: int = Field(
         default=120,
         ge=1,
