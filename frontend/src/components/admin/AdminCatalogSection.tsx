@@ -14,7 +14,13 @@ import type {
   AdminTripCreateInput,
   AdminTripUpdateInput,
 } from '../../types/admin';
-import type { PickupPoint, TrailCondition } from '../../types/landing';
+import type {
+  GalleryImage,
+  PickupPoint,
+  TrailCondition,
+  TripAvailabilityStatus,
+  TripSummary,
+} from '../../types/landing';
 import { MAX_VIBE_BADGES, parseVibeBadgesText, vibeBadgesToText } from '../../utils/vibeBadges';
 import {
   EMPTY_ITINERARY_DAY,
@@ -39,6 +45,12 @@ import { parseMaxAltitude } from '../../utils/altitude';
 import { parseReferencePrice } from '../../utils/referencePrice';
 import { BrochureStudioModal } from './BrochureStudioModal';
 import { S3UploadField } from './S3UploadField';
+import {
+  AdminTripCardPreview,
+  TripAvailabilityFields,
+  TripAvailabilityQuickSelect,
+  TripGalleryEditor,
+} from './TripSeasonGalleryEditors';
 import { TripPackagesEditor } from './TripPackagesEditor';
 import { GearItemsEditor } from './GearItemsEditor';
 import { parseGearDrafts, toGearDrafts, type GearDraft } from '../../utils/gearDraft';
@@ -111,6 +123,12 @@ interface TripDraftState {
   isFeatured: boolean;
   isPublished: boolean;
   structuredLoaded: boolean;
+  availabilityStatus: TripAvailabilityStatus;
+  reopensLabel: string;
+  seasonalNotice: string;
+  galleryImages: GalleryImage[];
+  /** False when an older API omitted the gallery, so saving must not overwrite it. */
+  galleryLoaded: boolean;
 }
 
 const EMPTY_TRIP_DRAFT: TripDraftState = {
@@ -149,7 +167,47 @@ const EMPTY_TRIP_DRAFT: TripDraftState = {
   isFeatured: false,
   isPublished: true,
   structuredLoaded: true,
+  availabilityStatus: 'ACTIVE',
+  reopensLabel: '',
+  seasonalNotice: '',
+  galleryImages: [],
+  galleryLoaded: true,
 };
+
+/** Storefront card data built from unsaved form values, for the live preview. */
+function draftCardPreview(draft: TripDraftState, categories: AdminCategory[]): TripSummary {
+  const price = Number(draft.basePriceInr) || 0;
+  const original = Number(draft.originalPriceInr) || null;
+  const altitude = Number(draft.maxAltitudeM) || null;
+  const badges = parseVibeBadgesText(draft.vibeBadgesText);
+  return {
+    id: draft.editingTripId ?? 'preview',
+    slug: draft.slug || 'preview',
+    title: draft.title || 'Untitled trek',
+    locationSummary: draft.locationSummary,
+    durationLabel: draft.durationLabel,
+    difficulty: draft.difficulty,
+    shortDescription: draft.shortDescription || null,
+    basePriceInr: price,
+    priceFormatted: `₹${price.toLocaleString('en-IN')}`,
+    originalPriceInr: original,
+    originalPriceFormatted: original ? `₹${original.toLocaleString('en-IN')}` : null,
+    coverImageUrl: draft.coverImageUrl,
+    coverImageAlt: draft.coverImageAlt,
+    isFeatured: draft.isFeatured,
+    categories: categories
+      .filter((cat) => draft.categoryIds.includes(cat.id))
+      .map((cat) => ({ id: cat.id, slug: cat.slug, label: cat.label })),
+    upcomingBatchesCount: 0,
+    nextBatchDate: null,
+    region: draft.region || null,
+    maxAltitudeM: altitude,
+    vibeBadges: badges.ok ? badges.value : [],
+    availabilityStatus: draft.availabilityStatus,
+    reopensLabel: draft.reopensLabel.trim() || null,
+    seasonalNotice: draft.seasonalNotice.trim() || null,
+  };
+}
 
 function parseLines(text: string): string[] {
   return text
@@ -299,6 +357,11 @@ export function AdminCatalogSection({
       isFeatured: trip.isFeatured,
       isPublished: trip.isPublished,
       structuredLoaded: false,
+      availabilityStatus: trip.availabilityStatus ?? 'ACTIVE',
+      reopensLabel: trip.reopensLabel ?? '',
+      seasonalNotice: trip.seasonalNotice ?? '',
+      galleryImages: trip.galleryImages ?? [],
+      galleryLoaded: trip.galleryImages !== undefined,
     };
 
     setTripDraft(baseDraft);
@@ -423,6 +486,16 @@ export function AdminCatalogSection({
       if (!token) throw new Error('Administrator session expired.');
 
       const validItinerary = itinerary.value;
+      const seasonPayload = {
+        availabilityStatus: tripDraft.availabilityStatus,
+        reopensLabel: tripDraft.reopensLabel.trim() || null,
+        seasonalNotice: tripDraft.seasonalNotice.trim() || null,
+      };
+      const galleryPayload: GalleryImage[] = tripDraft.galleryImages.map((image) => ({
+        url: image.url,
+        alt: image.alt.trim() || tripDraft.title.trim(),
+        caption: image.caption?.trim() || null,
+      }));
       if (tripDraft.editingTripId) {
         const patch: AdminTripUpdateInput = {
           title: tripDraft.title.trim(),
@@ -452,7 +525,9 @@ export function AdminCatalogSection({
           categoryIds: tripDraft.categoryIds,
           isFeatured: tripDraft.isFeatured,
           isPublished: tripDraft.isPublished,
+          ...seasonPayload,
         };
+        if (tripDraft.galleryLoaded) patch.galleryImages = galleryPayload;
         if (tripDraft.structuredLoaded) {
           patch.inclusions = parseLines(tripDraft.inclusionsText);
           patch.exclusions = parseLines(tripDraft.exclusionsText);
@@ -498,6 +573,8 @@ export function AdminCatalogSection({
           categoryIds: tripDraft.categoryIds,
           isFeatured: tripDraft.isFeatured,
           isPublished: tripDraft.isPublished,
+          ...seasonPayload,
+          galleryImages: galleryPayload,
         };
         const created = await createAdminTrip(token, payload);
         onTripsChange([...trips, created]);
@@ -506,6 +583,23 @@ export function AdminCatalogSection({
       setIsTripFormOpen(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save destination.');
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleQuickAvailability = async (trip: AdminTrip, status: TripAvailabilityStatus) => {
+    setError(null);
+    setStatusMessage(null);
+    setBusyAction(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Administrator session expired.');
+      const updated = await updateAdminTrip(token, trip.id, { availabilityStatus: status });
+      onTripsChange(trips.map((t) => (t.id === updated.id ? updated : t)));
+      setStatusMessage(`"${updated.title}" is now ${status.replace('_', ' ').toLowerCase()}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to change availability.');
     } finally {
       setBusyAction(false);
     }
@@ -729,7 +823,17 @@ export function AdminCatalogSection({
                     ₹{trip.basePriceInr.toLocaleString('en-IN')}
                   </td>
                   <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm">
-                    {trip.isPublished ? 'Published' : 'Draft'}
+                    <div className="flex flex-col items-start gap-1">
+                      {trip.isPublished ? 'Published' : 'Draft'}
+                      {canManageTrips && (
+                        <TripAvailabilityQuickSelect
+                          tripTitle={trip.title}
+                          status={trip.availabilityStatus ?? 'ACTIVE'}
+                          disabled={busyAction}
+                          onSelect={(status) => void handleQuickAvailability(trip, status)}
+                        />
+                      )}
+                    </div>
                   </td>
                   {canManageTrips && (
                     <td className="px-gutter-md py-gutter-sm text-right">
@@ -1075,6 +1179,27 @@ export function AdminCatalogSection({
                 }}
               />
             </div>
+
+            <TripAvailabilityFields
+              status={tripDraft.availabilityStatus}
+              reopensLabel={tripDraft.reopensLabel}
+              seasonalNotice={tripDraft.seasonalNotice}
+              onChange={(patch) => setTripDraft((p) => ({ ...p, ...patch }))}
+            />
+
+            {tripDraft.galleryLoaded && (
+              <TripGalleryEditor
+                images={tripDraft.galleryImages}
+                defaultAlt={tripDraft.title.trim()}
+                getToken={getToken}
+                onChange={(galleryImages) => setTripDraft((p) => ({ ...p, galleryImages }))}
+                onAppend={(image) =>
+                  setTripDraft((p) => ({ ...p, galleryImages: [...p.galleryImages, image] }))
+                }
+              />
+            )}
+
+            <AdminTripCardPreview trip={draftCardPreview(tripDraft, categories)} />
 
             <div className="flex flex-wrap gap-gutter-md">
               {categories.map((cat) => {
