@@ -1,6 +1,6 @@
 import secrets
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
@@ -105,6 +105,120 @@ def resolve_navigation(raw: object) -> NavigationConfigSchema:
     return NavigationConfigSchema.model_validate(DEFAULT_NAVIGATION)
 
 
+MAX_VIBE_BADGES = 4
+MAX_VIBE_BADGE_LENGTH = 24
+
+# One short "vibe" tag such as "Sunrise Summit" or "Women-Friendly".
+VibeBadge = Annotated[str, Field(min_length=1, max_length=MAX_VIBE_BADGE_LENGTH)]
+
+
+def clean_vibe_badges(value: object) -> object:
+    """Trim badges and drop blanks and case-insensitive repeats, keeping the admin's order."""
+    if not isinstance(value, list):
+        return value
+    cleaned: list[object] = []
+    seen: set[str] = set()
+    for item in value:
+        if not isinstance(item, str):
+            cleaned.append(item)  # left for field validation to reject
+            continue
+        text = " ".join(item.split())
+        if text and text.casefold() not in seen:
+            seen.add(text.casefold())
+            cleaned.append(text)
+    return cleaned
+
+
+def merge_vibe_badges(*sources: object) -> list[str]:
+    """Badges from stored lists (batch first, then trip), deduplicated and capped for cards."""
+    merged: list[str] = []
+    seen: set[str] = set()
+    for source in sources:
+        for item in source if isinstance(source, list) else []:
+            if not isinstance(item, str):
+                continue
+            text = " ".join(item.split())[:MAX_VIBE_BADGE_LENGTH]
+            if text and text.casefold() not in seen:
+                seen.add(text.casefold())
+                merged.append(text)
+    return merged[:MAX_VIBE_BADGES]
+
+
+ComparisonFieldKey = Literal[
+    "price",
+    "duration",
+    "difficulty",
+    "region",
+    "location",
+    "max_altitude",
+    "next_departure",
+    "upcoming_batches",
+    "vibe_badges",
+]
+COMPARISON_FIELD_KEYS: tuple[str, ...] = ComparisonFieldKey.__args__  # type: ignore[attr-defined]
+
+
+def _collapse_spaces(value: object) -> object:
+    return " ".join(value.split()) if isinstance(value, str) else value
+
+
+class ComparisonFieldSchema(CamelModel):
+    """One row of the trek comparison table; the key fixes which trip value it shows."""
+
+    key: ComparisonFieldKey
+    label: str = Field(min_length=1, max_length=40)
+
+    _label = field_validator("label", mode="before")(_collapse_spaces)
+
+
+class TrekComparisonSchema(CamelModel):
+    """Compare 2-3 treks side by side on the Destinations page."""
+
+    enabled: bool = True
+    # Button on each trip card, and the tray button that opens the comparison.
+    compare_label: str = Field(min_length=1, max_length=30)
+    open_label: str = Field(min_length=1, max_length=40)
+    max_trips: int = Field(default=3, ge=2, le=3)
+    fields: list[ComparisonFieldSchema] = Field(min_length=1, max_length=len(COMPARISON_FIELD_KEYS))
+
+    _labels = field_validator("compare_label", "open_label", mode="before")(_collapse_spaces)
+
+    @field_validator("fields")
+    @classmethod
+    def unique_fields(cls, fields: list[ComparisonFieldSchema]) -> list[ComparisonFieldSchema]:
+        keys = [field.key for field in fields]
+        if len(keys) != len(set(keys)):
+            raise ValueError("Each comparison field can appear only once.")
+        return fields
+
+
+DEFAULT_TREK_COMPARISON: dict[str, Any] = {
+    "enabled": True,
+    "compare_label": "Compare",
+    "open_label": "Compare treks",
+    "max_trips": 3,
+    "fields": [
+        {"key": "price", "label": "Price from"},
+        {"key": "duration", "label": "Duration"},
+        {"key": "difficulty", "label": "Difficulty"},
+        {"key": "max_altitude", "label": "Max altitude"},
+        {"key": "region", "label": "Region"},
+        {"key": "next_departure", "label": "Next departure"},
+        {"key": "vibe_badges", "label": "Vibe"},
+    ],
+}
+
+
+def resolve_trek_comparison(raw: object) -> TrekComparisonSchema:
+    """Stored comparison settings, or the defaults when missing or no longer valid."""
+    if raw:
+        try:
+            return TrekComparisonSchema.model_validate(raw)
+        except ValueError:
+            pass
+    return TrekComparisonSchema.model_validate(DEFAULT_TREK_COMPARISON)
+
+
 class SiteSettingsSchema(CamelModel):
     site_title: str
     tagline: str
@@ -114,6 +228,7 @@ class SiteSettingsSchema(CamelModel):
     social_links: list[SocialLinkSchema]
     trust_badges: list[str] = []
     navigation: NavigationConfigSchema | None = None
+    trek_comparison: TrekComparisonSchema | None = None
     # Visible homepage section keys, so menus on any page only link to sections that exist.
     homepage_sections: list[str] = []
 
@@ -179,6 +294,8 @@ class TripBatchCardSchema(CamelModel):
     region: str | None = None
     # The trip's next departures (this one included), earliest first, at most 3.
     date_pills: list[BatchDatePillSchema] = []
+    # This departure's badges, then the trip's, deduplicated (at most 4).
+    vibe_badges: list[str] = []
 
 
 class BatchDiscoverySchema(CamelModel):
@@ -344,6 +461,8 @@ class BatchAvailabilitySchema(CamelModel):
     seats_filled: int
     seats_left: int
     status: str
+    # Badges specific to this departure, e.g. "Full Moon Batch".
+    vibe_badges: list[str] = []
 
 
 class TripSummarySchema(CamelModel):
@@ -365,6 +484,8 @@ class TripSummarySchema(CamelModel):
     categories: list[CategoryFilterSchema]
     upcoming_batches_count: int
     next_batch_date: date | None = None
+    max_altitude_m: int | None = None
+    vibe_badges: list[str] = []
 
 
 class GalleryImageSchema(CamelModel):
@@ -628,7 +749,6 @@ class PickupPointSchema(CamelModel):
 
 class TripDetailSchema(TripSummarySchema):
     description: str | None = None
-    max_altitude_m: int | None = None
     # Automatic discount for bookings with at least this many seats, if configured.
     group_discount_min_seats: int | None = None
     group_discount_percent: int | None = None

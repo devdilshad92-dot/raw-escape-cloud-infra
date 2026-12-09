@@ -14,7 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import AsyncSessionLocal
 from app.models import Batch, Category, SiteSettings, SocialGalleryItem, Trip
-from app.schemas.public import DEFAULT_BATCH_DISCOVERY, DEFAULT_NAVIGATION
+from app.schemas.public import (
+    DEFAULT_BATCH_DISCOVERY,
+    DEFAULT_NAVIGATION,
+    DEFAULT_TREK_COMPARISON,
+)
 
 CATEGORY_SEEDS: list[dict[str, Any]] = [
     {
@@ -91,6 +95,7 @@ def _build_trip_seeds(today: date) -> list[dict[str, Any]]:
             "title": "Netravathi Peak Trek",
             "location_summary": "Chikmagalur, Western Ghats",
             "region": "Western Ghats",
+            "vibe_badges": ["Sunrise Summit", "Beginner-Friendly"],
             "duration_label": "2D/1N",
             "difficulty": "Moderate",
             "short_description": (
@@ -143,6 +148,7 @@ def _build_trip_seeds(today: date) -> list[dict[str, Any]]:
             "batches": [
                 {
                     "batch_code": "Batch #38",
+                    "vibe_badges": ["Full Moon Batch"],
                     "start_date": today + timedelta(days=5),
                     "end_date": today + timedelta(days=6),
                     "price_inr": 2599,
@@ -158,6 +164,7 @@ def _build_trip_seeds(today: date) -> list[dict[str, Any]]:
             "title": "Kedarkantha Trek",
             "location_summary": "Sankri, Uttarakhand",
             "region": "Himalayas",
+            "vibe_badges": ["Snow Trek", "Himalayan Summit"],
             "show_elevation_profile": True,
             "duration_label": "5D/4N",
             "difficulty": "Moderate",
@@ -240,6 +247,7 @@ def _build_trip_seeds(today: date) -> list[dict[str, Any]]:
             "title": "Kodikuthimala Sunrise Trek",
             "location_summary": "Malappuram, Kerala",
             "region": "Kerala",
+            "vibe_badges": ["Monsoon Greens"],
             "duration_label": "1D",
             "difficulty": "Easy",
             "short_description": (
@@ -288,6 +296,7 @@ def _build_trip_seeds(today: date) -> list[dict[str, Any]]:
             "title": "Wayanad Shola & Camp Trail",
             "location_summary": "Wayanad, Kerala",
             "region": "Kerala",
+            "vibe_badges": ["Monsoon Greens"],
             "duration_label": "2D/1N",
             "difficulty": "Moderate",
             "short_description": (
@@ -342,6 +351,7 @@ def _build_trip_seeds(today: date) -> list[dict[str, Any]]:
             "title": "South Goa Coastal Ridge & Camp",
             "location_summary": "Canacona, South Goa",
             "region": "Goa",
+            "vibe_badges": ["Beach Camping"],
             "duration_label": "3D/2N",
             "difficulty": "Easy",
             "short_description": (
@@ -447,6 +457,7 @@ async def seed_database(session: AsyncSession) -> None:
             trust_badges=list(TRUST_BADGE_SEEDS),
             navigation=copy.deepcopy(DEFAULT_NAVIGATION),
             batch_discovery=copy.deepcopy(DEFAULT_BATCH_DISCOVERY),
+            trek_comparison=copy.deepcopy(DEFAULT_TREK_COMPARISON),
         )
         session.add(settings)
     else:
@@ -457,6 +468,8 @@ async def seed_database(session: AsyncSession) -> None:
             settings.navigation = copy.deepcopy(DEFAULT_NAVIGATION)
         if not settings.batch_discovery:
             settings.batch_discovery = copy.deepcopy(DEFAULT_BATCH_DISCOVERY)
+        if not settings.trek_comparison:
+            settings.trek_comparison = copy.deepcopy(DEFAULT_TREK_COMPARISON)
 
     has_gallery_items = await session.scalar(select(SocialGalleryItem.id).limit(1))
     if has_gallery_items is None:
@@ -494,6 +507,8 @@ async def seed_database(session: AsyncSession) -> None:
             if trip.region is None and trip_data.get("region"):
                 # Backfill trips seeded before regions existed; admins edit them in the CMS.
                 trip.region = trip_data["region"]
+            if not trip.vibe_badges and trip_data.get("vibe_badges"):
+                trip.vibe_badges = trip_data["vibe_badges"]
             has_figures = any(
                 isinstance(day, dict) and day.get("altitude_ft") is not None
                 for day in trip.itinerary or []

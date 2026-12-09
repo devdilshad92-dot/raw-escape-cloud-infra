@@ -48,8 +48,10 @@ from app.schemas.admin_cms import (
 )
 from app.schemas.public import (
     compact_how_to_reach,
+    merge_vibe_badges,
     resolve_batch_discovery,
     resolve_navigation,
+    resolve_trek_comparison,
 )
 from app.services.booking import _as_utc, transition_booking_status
 from app.services.certificates import issue_certificates
@@ -102,6 +104,7 @@ def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
         beginner_guide=row.beginner_guide,
         navigation=resolve_navigation(row.navigation),
         batch_discovery=resolve_batch_discovery(row.batch_discovery),
+        trek_comparison=resolve_trek_comparison(row.trek_comparison),
         social_gallery=(
             {k: v for k, v in row.social_gallery.items() if k != "moments"}
             if row.social_gallery
@@ -130,6 +133,7 @@ def _to_trip_response(trip: Trip) -> AdminTripResponse:
         region=trip.region,
         max_altitude_m=trip.max_altitude_m,
         show_elevation_profile=trip.show_elevation_profile,
+        vibe_badges=merge_vibe_badges(trip.vibe_badges),
         how_to_reach=compact_how_to_reach(trip.how_to_reach),
         cancellation_policy=trip.cancellation_policy,
         packages=clean_packages(trip.packages),
@@ -166,6 +170,7 @@ def _to_batch_response(batch: Batch) -> AdminBatchResponse:
         seats_left=batch.seats_left,
         status=batch.status,
         is_published=batch.is_published,
+        vibe_badges=merge_vibe_badges(batch.vibe_badges),
         created_at=_as_utc(batch.created_at) or datetime.now(UTC),
         updated_at=_as_utc(batch.updated_at) or datetime.now(UTC),
     )
@@ -539,7 +544,7 @@ async def update_admin_trip(
         changes["how_to_reach"] = compact_how_to_reach(changes["how_to_reach"])
     if changes.get("show_elevation_profile", False) is None:
         changes.pop("show_elevation_profile")
-    for list_field in ("packages", "gear_items"):
+    for list_field in ("packages", "gear_items", "vibe_badges"):
         if list_field in changes and changes[list_field] is None:
             changes[list_field] = []
     if "category_ids" in changes:
@@ -666,6 +671,8 @@ async def update_admin_batch(
         raise NotFoundError("Batch was not found.")
 
     changes = payload.model_dump(exclude_unset=True)
+    if "vibe_badges" in changes and changes["vibe_badges"] is None:
+        changes["vibe_badges"] = []
     next_start = changes.get("start_date", batch.start_date)
     next_end = changes.get("end_date", batch.end_date)
     if next_end < next_start:

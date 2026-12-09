@@ -75,4 +75,6 @@ class SiteSettings(TimestampMixin, Base):
     navigation: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     # Homepage Upcoming Batches controls (filters, freshness badge, date pills, card buttons).
     batch_discovery: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Destinations-page trek comparison: toggle, button labels and table rows.
+    trek_comparison: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
