@@ -134,6 +134,29 @@ export interface PaymentOrder {
   keyId: string;
 }
 
+/** Razorpay order for gear added to a confirmed booking. */
+export interface AddonOrder extends PaymentOrder {
+  addons: GearAddon[];
+  addonsTotalInr: number;
+}
+
+export interface AddonVerifyInput {
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
+}
+
+export interface AddonVerifyResult {
+  bookingReference: string;
+  paymentStatus: string;
+  signatureVerified: boolean;
+  /** True once the gear is on the booking. */
+  addonsApplied: boolean;
+  gearAddons: GearAddon[];
+  addonsTotalInr: number;
+  totalAmountInr: number;
+}
+
 export interface PaymentVerifyInput {
   bookingReference: string;
   razorpayOrderId: string;

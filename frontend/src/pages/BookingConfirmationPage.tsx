@@ -9,10 +9,15 @@ import { Navbar } from '../components/landing/Navbar';
 import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
 import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
 import { PaymentHelpLink } from '../components/booking/PaymentHelpLink';
+import { PostBookingGearPanel } from '../components/booking/PostBookingGearPanel';
 import { fetchBookingByReference } from '../services/bookingApi';
-import { fetchPublicServiceStatus, fetchPublicSettings } from '../services/landingApi';
+import {
+  fetchPublicServiceStatus,
+  fetchPublicSettings,
+  fetchPublicTripDetail,
+} from '../services/landingApi';
 import type { BookingReservation } from '../types/booking';
-import type { PublicServiceStatus, SiteSettings } from '../types/landing';
+import type { GearItem, PublicServiceStatus, SiteSettings } from '../types/landing';
 import {
   buildGoogleCalendarUrl,
   downloadBookingPassPdf,
@@ -105,6 +110,24 @@ export function BookingConfirmationPage() {
   useEffect(() => {
     setLookupRef(bookingId.toUpperCase());
   }, [bookingId]);
+
+  // Gear can be added to a confirmed booking until the trek starts, when the CMS allows it.
+  const addonConfig = siteSettings?.postBookingAddons?.enabled ? siteSettings.postBookingAddons : null;
+  const todayIso = new Date().toLocaleDateString('en-CA');
+  const canAddGear = Boolean(
+    addonConfig && booking?.status === 'CONFIRMED' && booking.batch.startDate > todayIso,
+  );
+  const tripSlug = booking?.batch.tripSlug;
+  const [gearItems, setGearItems] = useState<GearItem[]>([]);
+
+  useEffect(() => {
+    if (!canAddGear || !tripSlug) return undefined;
+    const controller = new AbortController();
+    fetchPublicTripDetail(tripSlug, controller.signal)
+      .then((trip) => setGearItems(trip.gearItems ?? []))
+      .catch(() => setGearItems([]));
+    return () => controller.abort();
+  }, [canAddGear, tripSlug]);
 
   useEffect(() => {
     if (!bookingId || (!queryToken && !queryEmail)) {
@@ -313,6 +336,20 @@ export function BookingConfirmationPage() {
                 </Link>
               )}
             </section>
+
+            {canAddGear && addonConfig && gearItems.length > 0 && (
+              <PostBookingGearPanel
+                booking={booking}
+                config={addonConfig}
+                gearItems={gearItems}
+                auth={{
+                  token: queryToken ?? booking.lookupToken,
+                  email: authEmail || booking.leadEmail,
+                }}
+                siteTitle={siteSettings?.siteTitle}
+                onBookingUpdated={setBooking}
+              />
+            )}
 
             {booking.status === 'COMPLETED' && (
               <CertificateDownload

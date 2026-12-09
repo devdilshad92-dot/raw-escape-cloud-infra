@@ -25,6 +25,16 @@ export interface SiteSettings {
   homepageSections?: LandingSectionKey[];
   /** CMS-managed trek comparison on the Destinations page. */
   trekComparison?: TrekComparison | null;
+  /** Gear added and paid for on the booking pass after confirmation. */
+  postBookingAddons?: PostBookingAddons | null;
+}
+
+export interface PostBookingAddons {
+  enabled: boolean;
+  heading: string;
+  description: string;
+  payLabel: string;
+  successMessage: string;
 }
 
 /** Which trip value a comparison row shows; the label comes from the CMS. */

@@ -1,5 +1,9 @@
 import type {
+  AddonOrder,
+  AddonVerifyInput,
+  AddonVerifyResult,
   BookingCreateInput,
+  GearSelection,
   BookingReservation,
   PaymentOrder,
   PaymentVerifyInput,
@@ -115,6 +119,44 @@ export function createPaymentOrder(
       body: JSON.stringify({ bookingReference }),
     },
     'Unable to initiate payment order',
+  );
+}
+
+/**
+ * Open (or reuse) a Razorpay order for gear added to a confirmed booking.
+ */
+export function createAddonOrder(
+  bookingReference: string,
+  items: GearSelection[],
+  auth: { email?: string; token?: string | null },
+): Promise<AddonOrder> {
+  return requestJson<AddonOrder>(
+    `/api/public/bookings/${encodeURIComponent(bookingReference)}/addons/order${authQuery(auth)}`,
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items }),
+    },
+    'Unable to start the gear payment',
+  );
+}
+
+/**
+ * Verify a gear payment; the server adds the gear only after Razorpay reports the capture.
+ */
+export function verifyAddonPayment(
+  bookingReference: string,
+  payload: AddonVerifyInput,
+  auth: { email?: string; token?: string | null },
+): Promise<AddonVerifyResult> {
+  return requestJson<AddonVerifyResult>(
+    `/api/public/bookings/${encodeURIComponent(bookingReference)}/addons/verify${authQuery(auth)}`,
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    'Unable to verify the gear payment',
   );
 }
 
