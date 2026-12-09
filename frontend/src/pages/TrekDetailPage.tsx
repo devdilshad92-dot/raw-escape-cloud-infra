@@ -19,6 +19,7 @@ import { FaqAccordion } from '../components/landing/FaqAccordion';
 import { BrochureDownload } from '../components/destinations/BrochureDownload';
 import { WaitlistForm } from '../components/destinations/WaitlistForm';
 import { PackageSelector } from '../components/destinations/PackageSelector';
+import { GearRateCard } from '../components/destinations/GearRateCard';
 import {
   cheapestPackage,
   checkoutPath,
@@ -763,6 +764,10 @@ export function TrekDetailPage() {
                     )}
                   </div>
                 </section>
+              )}
+
+              {trip.gearItems && trip.gearItems.length > 0 && (
+                <GearRateCard items={trip.gearItems} />
               )}
 
               {trip.pickupPoints.length > 0 && (
