@@ -33,6 +33,13 @@ import type {
 import { Seo } from '../components/seo/Seo';
 import { usePriceQuote } from '../hooks/usePriceQuote';
 import { cheapestPackage, findPackage, formatInr } from '../utils/tripPackages';
+import { GearAddonSelector } from '../components/checkout/GearAddonSelector';
+import {
+  addonsTotal,
+  estimateGearAddons,
+  gearSelections,
+  type GearQuantities,
+} from '../utils/gear';
 
 type PaymentPhase =
   | 'idle'
@@ -99,6 +106,7 @@ export function CheckoutPage() {
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => generateIdempotencyKey());
   const [appliedPromo, setAppliedPromo] = useState<string | null>(null);
   const [packageId, setPackageId] = useState<string | null>(null);
+  const [gearQuantities, setGearQuantities] = useState<GearQuantities>({});
   const [paymentOption, setPaymentOption] = useState<PaymentOption>('FULL');
   const [formError, setFormError] = useState<string | null>(null);
   /** Input id of the field that failed validation, for aria-invalid and focus. */
@@ -177,14 +185,22 @@ export function CheckoutPage() {
   }, [batchId, reloadNonce, requestedPackageId]);
 
   const selectedPackage = findPackage(trip?.packages, packageId);
+  const gear = useMemo(
+    () => gearSelections(trip?.gearItems, gearQuantities),
+    [trip, gearQuantities],
+  );
 
   const { quote, isLoading: isQuoteLoading } = usePriceQuote({
     batchId: batch?.id ?? null,
     seatCount,
     promoCode: appliedPromo,
     packageId,
+    gear,
     enabled: Boolean(batch) && !reservation,
   });
+  // Server-priced lines once quoted; a local estimate until then.
+  const gearLines = quote?.gearAddons ?? estimateGearAddons(trip?.gearItems, gear);
+  const gearTotalInr = quote ? (quote.addonsTotalInr ?? 0) : addonsTotal(gearLines);
   const promoError = appliedPromo && quote?.promoError ? quote.promoError : null;
 
   // The deposit choice appears when the batch offers one, unless the live quote says the
@@ -192,14 +208,15 @@ export function CheckoutPage() {
   // A package's own deposit and price replace the batch's.
   const perSeatAdvanceInr = selectedPackage?.advanceAmountInr ?? batch?.advanceAmountInr ?? null;
   const unitPriceInr = selectedPackage?.priceInr ?? batch?.priceInr ?? 0;
+  // With a deposit, add-ons are charged up front alongside it.
   const advanceTotalInr = perSeatAdvanceInr
     ? quote
       ? (quote.advanceTotalInr ?? null)
       : perSeatAdvanceInr * seatCount < unitPriceInr * seatCount
-        ? perSeatAdvanceInr * seatCount
+        ? perSeatAdvanceInr * seatCount + gearTotalInr
         : null
     : null;
-  const quoteTotalInr = quote ? quote.totalInr : unitPriceInr * seatCount;
+  const quoteTotalInr = quote ? quote.totalInr : unitPriceInr * seatCount + gearTotalInr;
   const effectivePaymentOption: PaymentOption =
     advanceTotalInr !== null ? paymentOption : 'FULL';
 
@@ -211,6 +228,11 @@ export function CheckoutPage() {
   const handlePackageChange = (nextId: string) => {
     setPackageId(nextId);
     // The idempotency key is tied to the exact request, package included.
+    setIdempotencyKey(generateIdempotencyKey());
+  };
+
+  const handleGearChange = (key: string, quantity: number) => {
+    setGearQuantities((current) => ({ ...current, [key]: quantity }));
     setIdempotencyKey(generateIdempotencyKey());
   };
 
@@ -339,6 +361,7 @@ export function CheckoutPage() {
           promoCode: appliedPromo && !promoError ? appliedPromo : null,
           paymentOption: effectivePaymentOption,
           packageId,
+          gear,
         },
         idempotencyKey,
       );
@@ -802,6 +825,15 @@ export function CheckoutPage() {
                           </label>
                         )}
 
+                        {trip.gearItems && trip.gearItems.length > 0 && (
+                          <GearAddonSelector
+                            items={trip.gearItems}
+                            quantities={gearQuantities}
+                            disabled={isReserving}
+                            onChange={handleGearChange}
+                          />
+                        )}
+
                         {trip.pickupPoints.length > 0 && (
                           <label className="flex flex-col gap-gutter-xs">
                             <span className="font-label text-label-sm text-on-surface-variant">
@@ -1063,6 +1095,7 @@ export function CheckoutPage() {
                     quote={quote}
                     advanceTotalInr={effectivePaymentOption === 'ADVANCE' ? advanceTotalInr : null}
                     selectedPackage={selectedPackage}
+                    gearLines={gearLines}
                   />
                 </div>
               </div>

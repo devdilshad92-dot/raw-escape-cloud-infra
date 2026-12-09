@@ -1,4 +1,5 @@
-import type { BookingReservation, PriceQuote } from '../../types/booking';
+import type { BookingReservation, GearAddon, PriceQuote } from '../../types/booking';
+import { addonsTotal, describeGearLine } from '../../utils/gear';
 import type { BatchAvailability, TripDetail, TripPackage } from '../../types/landing';
 
 interface CheckoutSummaryCardProps {
@@ -12,6 +13,8 @@ interface CheckoutSummaryCardProps {
   advanceTotalInr?: number | null;
   /** Chosen trip package; its price replaces the batch price. */
   selectedPackage?: TripPackage | null;
+  /** Gear add-on lines chosen before reserving (server-priced once quoted). */
+  gearLines?: GearAddon[];
 }
 
 interface Breakdown {
@@ -63,7 +66,10 @@ export function CheckoutSummaryCard({
   quote = null,
   advanceTotalInr = null,
   selectedPackage = null,
+  gearLines = [],
 }: CheckoutSummaryCardProps) {
+  const addonLines = reservation ? (reservation.gearAddons ?? []) : gearLines;
+  const addonsInr = reservation ? (reservation.addonsTotalInr ?? 0) : addonsTotal(addonLines);
   // Per-seat price shown in the fare line: the package's when one is chosen.
   const unitPriceInr = selectedPackage ? selectedPackage.priceInr : batch.priceInr;
   const unitOriginalInr = selectedPackage
@@ -98,7 +104,7 @@ export function CheckoutSummaryCard({
           groupDiscountInr: 0,
           promoCode: null,
           promoDiscountInr: 0,
-          totalInr: unitPriceInr * activeSeatCount,
+          totalInr: unitPriceInr * activeSeatCount + addonsInr,
         };
   const totalFormatted = reservation ? reservation.totalFormatted : formatInr(breakdown.totalInr);
   // Deposit split: the reservation's own figures once reserved, else the chosen option.
@@ -208,6 +214,22 @@ export function CheckoutSummaryCard({
               −{formatInr(breakdown.promoDiscountInr)}
             </span>
           </div>
+        )}
+
+        {addonLines.length > 0 && (
+          <ul data-testid="checkout-gear-addons" className="flex flex-col gap-gutter-xs">
+            {addonLines.map((line) => (
+              <li
+                key={`${line.itemId}:${line.mode}`}
+                className="flex items-center justify-between gap-gutter-sm"
+              >
+                <span className="text-on-surface-variant">{describeGearLine(line)}</span>
+                <span className="font-mono text-on-surface tabular-nums">
+                  {formatInr(line.lineTotalInr)}
+                </span>
+              </li>
+            ))}
+          </ul>
         )}
 
         {showGroupHint && (

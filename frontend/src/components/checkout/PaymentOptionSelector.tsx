@@ -4,7 +4,7 @@ import type { PaymentOption } from '../../types/booking';
 interface PaymentOptionSelectorProps {
   value: PaymentOption;
   totalInr: number;
-  /** Deposit for the whole booking (per-seat advance × seats). */
+  /** Charged now with a deposit: per-seat advance × seats, plus any gear add-ons. */
   advanceTotalInr: number;
   disabled?: boolean;
   onChange: (option: PaymentOption) => void;
