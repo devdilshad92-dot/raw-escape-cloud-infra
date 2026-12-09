@@ -256,7 +256,7 @@ export function DestinationsPage() {
       />
 
       <main className="flex-1">
-        <div className="max-w-6xl mx-auto px-page-margin md:px-gutter-xl py-gutter-2xl flex flex-col gap-gutter-xl">
+        <div className="max-w-6xl mx-auto px-page-margin md:px-gutter-xl py-gutter-xl md:py-gutter-2xl flex flex-col gap-gutter-xl">
           <header className="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
             <div className="flex flex-col gap-gutter-xs">
               <nav aria-label="Breadcrumb" className="font-mono text-mono-sm text-on-surface-variant">
@@ -403,7 +403,7 @@ export function DestinationsPage() {
               ))}
             </div>
           ) : displayedTrips.length === 0 ? (
-            <div className="rounded-xl border border-outline-variant bg-surface-container-low p-gutter-2xl text-center flex flex-col items-center gap-gutter-md">
+            <div className="rounded-xl border border-outline-variant bg-surface-container-low p-gutter-xl md:p-gutter-2xl text-center flex flex-col items-center gap-gutter-md">
               <h2 className="font-headline text-title-lg text-on-surface">
                 No matching destinations found
               </h2>

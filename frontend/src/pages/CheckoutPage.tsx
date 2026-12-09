@@ -601,13 +601,13 @@ export function CheckoutPage() {
           <div
             aria-busy="true"
             aria-label="Loading checkout details"
-            className="max-w-5xl mx-auto px-page-margin md:px-gutter-xl py-gutter-2xl grid grid-cols-1 md:grid-cols-12 gap-gutter-xl"
+            className="max-w-5xl mx-auto px-page-margin md:px-gutter-xl py-gutter-xl md:py-gutter-2xl grid grid-cols-1 md:grid-cols-12 gap-gutter-xl"
           >
             <div className="md:col-span-7 h-96 rounded-xl bg-surface-container-low border border-outline-variant animate-pulse" />
             <div className="md:col-span-5 h-64 rounded-xl bg-surface-container-low border border-outline-variant animate-pulse" />
           </div>
         ) : loadError || !trip || !batch ? (
-          <div className="max-w-3xl mx-auto px-page-margin py-gutter-2xl">
+          <div className="max-w-3xl mx-auto px-page-margin py-gutter-xl md:py-gutter-2xl">
             <div
               role="alert"
               className="rounded-xl border border-error/30 bg-error-container/40 p-gutter-xl text-center flex flex-col items-center gap-gutter-md"

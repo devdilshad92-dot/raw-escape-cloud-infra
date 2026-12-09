@@ -275,7 +275,7 @@ export function TrekDetailPage() {
           <div
             aria-busy="true"
             aria-label="Loading trek details"
-            className="max-w-5xl w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-2xl flex flex-col gap-gutter-lg"
+            className="max-w-5xl w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-xl md:py-gutter-2xl flex flex-col gap-gutter-lg"
           >
             <div className="h-8 w-48 rounded bg-surface-container animate-pulse" />
             <div className="h-80 rounded-xl bg-surface-container-low border border-outline-variant animate-pulse" />
@@ -289,7 +289,7 @@ export function TrekDetailPage() {
             </div>
           </div>
         ) : error || !trip ? (
-          <div className="max-w-3xl w-full mx-auto px-page-margin py-gutter-2xl">
+          <div className="max-w-3xl w-full mx-auto px-page-margin py-gutter-xl md:py-gutter-2xl">
             <div
               role="alert"
               className="rounded-xl border border-error/30 bg-error-container/40 p-gutter-xl text-center flex flex-col items-center gap-gutter-md"
@@ -363,7 +363,7 @@ export function TrekDetailPage() {
               </div>
             )}
 
-            <div className="max-w-5xl w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-xl flex flex-col gap-gutter-2xl">
+            <div className="max-w-5xl w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-xl flex flex-col gap-gutter-xl md:gap-gutter-2xl">
               <header className="flex flex-col gap-gutter-md">
                 <div className="flex flex-wrap items-center gap-gutter-xs">
                   <span className="px-gutter-sm py-gutter-xs rounded bg-primary text-on-primary font-mono text-mono-sm">

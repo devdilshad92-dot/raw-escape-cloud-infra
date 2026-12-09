@@ -64,6 +64,7 @@ const config: Config = {
         'gutter-md': '12px',
         'gutter-lg': '16px',
         'gutter-xl': '24px',
+        'gutter-2xl': '32px',
         section: '32px',
         'page-margin': '16px',
       },
