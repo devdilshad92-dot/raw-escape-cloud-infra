@@ -711,6 +711,42 @@ def resolve_altitude_scale(raw: object) -> AltitudeScaleSchema:
     return AltitudeScaleSchema.model_validate(DEFAULT_ALTITUDE_SCALE)
 
 
+class EnquiryPageSchema(CamelModel):
+    """Copy for the /enquire qualification page and its unlocked state."""
+
+    heading: str = Field(min_length=1, max_length=120)
+    subtitle: str = Field(default="", max_length=300)
+    submit_label: str = Field(min_length=1, max_length=40)
+    success_heading: str = Field(min_length=1, max_length=120)
+    success_message: str = Field(default="", max_length=400)
+    brochure_cta_label: str = Field(min_length=1, max_length=40)
+    whatsapp_cta_label: str = Field(min_length=1, max_length=40)
+    # Pre-filled WhatsApp message; {name} and {trip} are replaced in the browser.
+    whatsapp_message: str = Field(min_length=1, max_length=300)
+
+
+DEFAULT_ENQUIRY_PAGE: dict[str, str] = {
+    "heading": "Find your trek",
+    "subtitle": "Tell us a little about your plans and unlock the brochure and prices instantly.",
+    "submit_label": "Unlock trek details",
+    "success_heading": "You're all set",
+    "success_message": "Download the brochure below, or chat with a trek specialist now.",
+    "brochure_cta_label": "Download brochure",
+    "whatsapp_cta_label": "Continue to WhatsApp specialist",
+    "whatsapp_message": "Hi, I'm {name} and I'd like details about {trip}.",
+}
+
+
+def resolve_enquiry_page(raw: object) -> EnquiryPageSchema:
+    """Stored /enquire copy, or the defaults when missing or no longer valid."""
+    if raw:
+        try:
+            return EnquiryPageSchema.model_validate(raw)
+        except ValueError:
+            pass
+    return EnquiryPageSchema.model_validate(DEFAULT_ENQUIRY_PAGE)
+
+
 class WhatsAppTemplatesSchema(CamelModel):
     """CMS-editable WhatsApp quick templates for Admin Bookings follow-ups."""
 
@@ -748,6 +784,7 @@ def resolve_whatsapp_templates(raw: object) -> WhatsAppTemplatesSchema:
             pass
     return WhatsAppTemplatesSchema.model_validate(DEFAULT_WHATSAPP_TEMPLATES)
 
+TripAvailabilityStatus = Literal["ACTIVE", "SEASONALLY_CLOSED", "HIDDEN"]
 AnimationPreset = Literal["NONE", "SUBTLE", "CINEMATIC"]
 SectionLayout = Literal["CAROUSEL", "GRID"]
 
@@ -770,8 +807,15 @@ class SiteSettingsSchema(CamelModel):
     altitude_scale: AltitudeScaleSchema | None = None
     enable_squad_referrals: bool = True
     referral_discount_inr: int = 250
-    whatsapp_templates: WhatsAppTemplatesSchema | None = None
+    # Admin quick-message templates are not public; they live on AdminSettingsResponse only.
     animation_preset: AnimationPreset = "CINEMATIC"
+    lead_popup_enabled: bool = True
+    lead_popup_delay_seconds: int = 6
+    lead_popup_badge: str = ""
+    lead_popup_title: str = ""
+    lead_popup_subtitle: str = ""
+    lead_popup_cta_label: str = ""
+    enquiry_page: EnquiryPageSchema | None = None
     stories_layout: SectionLayout = "CAROUSEL"
     gallery_layout: SectionLayout = "CAROUSEL"
     # Visible homepage section keys, so menus on any page only link to sections that exist.
@@ -1099,6 +1143,10 @@ class TripSummarySchema(CamelModel):
     next_batch_date: date | None = None
     max_altitude_m: int | None = None
     vibe_badges: list[str] = []
+    # ACTIVE or SEASONALLY_CLOSED (HIDDEN trips are never public).
+    availability_status: TripAvailabilityStatus = "ACTIVE"
+    reopens_label: str | None = None
+    seasonal_notice: str | None = None
 
 
 class GalleryImageSchema(CamelModel):

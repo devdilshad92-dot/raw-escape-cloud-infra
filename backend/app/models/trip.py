@@ -51,6 +51,19 @@ class TrailCondition(StrEnum):
     PERMIT_LIMITED = "PERMIT_LIMITED"
 
 
+class TripAvailability(StrEnum):
+    """Seasonal visibility, separate from `is_published` (the draft switch).
+
+    ACTIVE: listed and bookable. SEASONALLY_CLOSED: listed and browsable (itinerary, SEO) but
+    new bookings are refused. HIDDEN: off every public list and page; existing bookings,
+    passes and certificates keep working.
+    """
+
+    ACTIVE = "ACTIVE"
+    SEASONALLY_CLOSED = "SEASONALLY_CLOSED"
+    HIDDEN = "HIDDEN"
+
+
 class Trip(TimestampMixin, Base):
     """CMS-managed trek or expedition catalog entry."""
 
@@ -80,6 +93,10 @@ class Trip(TimestampMixin, Base):
             "trail_condition IS NULL OR trail_condition IN"
             " ('CLEAR', 'SNOW_COVERED', 'MONSOON_LUSH', 'PERMIT_LIMITED')",
             name="valid_trail_condition",
+        ),
+        CheckConstraint(
+            "availability_status IN ('ACTIVE', 'SEASONALLY_CLOSED', 'HIDDEN')",
+            name="valid_availability_status",
         ),
     )
 
@@ -135,6 +152,15 @@ class Trip(TimestampMixin, Base):
 
     is_featured: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    availability_status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default=TripAvailability.ACTIVE.value,
+        server_default=TripAvailability.ACTIVE.value,
+    )
+    # Public copy for closed trips, e.g. "Reopens October 2027".
+    reopens_label: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    seasonal_notice: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
     categories: Mapped[list["Category"]] = relationship(
         secondary=trip_categories,
@@ -143,4 +169,18 @@ class Trip(TimestampMixin, Base):
     batches: Mapped[list["Batch"]] = relationship(
         back_populates="trip",
         cascade="all, delete-orphan",
+    )
+
+
+def publicly_listed():  # noqa: ANN201 - SQLAlchemy boolean clause
+    """Trips that may appear on public pages (published and not hidden)."""
+    return (Trip.is_published.is_(True)) & (
+        Trip.availability_status != TripAvailability.HIDDEN.value
+    )
+
+
+def open_for_booking():  # noqa: ANN201 - SQLAlchemy boolean clause
+    """Trips whose batches may be listed as bookable and reserved."""
+    return (Trip.is_published.is_(True)) & (
+        Trip.availability_status == TripAvailability.ACTIVE.value
     )

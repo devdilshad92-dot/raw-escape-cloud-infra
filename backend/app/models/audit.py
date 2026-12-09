@@ -35,4 +35,3 @@ class AuditLog(Base):
     )
 
     actor_admin: Mapped["AdminUser | None"] = relationship(back_populates="audit_logs")
-

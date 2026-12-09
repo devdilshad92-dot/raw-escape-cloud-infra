@@ -1,5 +1,8 @@
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.api.router import api_router
@@ -8,6 +11,7 @@ from app.api.routes.system import health_router
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
+from app.services.media_storage import LOCAL_MEDIA_URL_PREFIX
 
 
 def create_app() -> FastAPI:
@@ -36,6 +40,14 @@ def create_app() -> FastAPI:
     application.include_router(seo_router)
     application.include_router(api_router)
 
+    if settings.uses_local_media:
+        # Local development only: staging/production store uploads in S3.
+        media_root = Path(settings.local_media_dir)
+        media_root.mkdir(parents=True, exist_ok=True)
+        application.mount(
+            LOCAL_MEDIA_URL_PREFIX, StaticFiles(directory=media_root), name="local-media"
+        )
+
     # /metrics should be network-restricted at reverse proxy / security group in production.
     Instrumentator().instrument(application).expose(
         application,
@@ -47,4 +59,3 @@ def create_app() -> FastAPI:
 
 
 app = create_app()
-

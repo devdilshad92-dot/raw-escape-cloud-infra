@@ -27,6 +27,9 @@ dependencies = [
   "httpx>=0.28.0",
   # Admin Excel (.xlsx) booking & manifest exports.
   "openpyxl>=3.1.5",
+  # Admin carousel photo uploads: multipart parsing, then EXIF strip / resize / WebP.
+  "python-multipart>=0.0.18",
+  "pillow>=11.0",
 ]
 
 [project.optional-dependencies]

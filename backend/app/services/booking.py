@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import get_settings
-from app.core.exceptions import ConflictError, NotFoundError
+from app.core.exceptions import AppError, ConflictError, NotFoundError
 from app.core.rate_limit import (
     booking_rate_limiter,
     booking_update_rate_limiter,
@@ -36,6 +36,7 @@ from app.schemas.booking import (
     TravelerResponseSchema,
 )
 from app.schemas.public import PickupPointSchema
+from app.services.leads import convert_leads_for_booking
 from app.services.pricing import (
     PromoCodeError,
     advance_total_for,
@@ -48,6 +49,7 @@ from app.services.pricing import (
     resolve_seat_pricing,
 )
 from app.services.public_catalog import clean_packing_list, format_inr
+from app.services.trip_availability import ensure_trip_open_for_booking
 
 logger = logging.getLogger(__name__)
 
@@ -146,9 +148,18 @@ async def _release_batch_reserved_seats(
 def _split_promo_and_referral(
     promo_code: str | None, referral_code: str | None
 ) -> tuple[str | None, str | None, bool]:
-    """Allow entering `SQUAD-...` codes into either `referralCode` or `promoCode`."""
+    """Allow entering `SQUAD-...` codes into either `referralCode` or `promoCode`.
+
+    A booking gets one discount code: a promo code or a squad referral, never both.
+    """
     if referral_code:
-        return promo_code, referral_code, False
+        if promo_code:
+            raise AppError(
+                "Use either a promo code or a squad referral code, not both.",
+                status_code=422,
+                code="discount_codes_conflict",
+            )
+        return None, referral_code, False
     if promo_code and promo_code.upper().startswith("SQUAD-"):
         return None, promo_code, True
     return promo_code, None, False
@@ -453,6 +464,7 @@ async def create_seat_reservation(
     batch = batch_res.scalar_one_or_none()
     if batch is None or not batch.is_published or not batch.trip.is_published:
         raise NotFoundError("Departure batch was not found.")
+    ensure_trip_open_for_booking(batch.trip)
 
     if batch.end_date < date.today():
         raise ConflictError("This departure batch has already ended.")
@@ -595,6 +607,7 @@ async def create_seat_reservation(
     )
 
     db.add(booking)
+    await convert_leads_for_booking(db, booking.lead_phone)
     await db.commit()
 
     loaded = await _load_booking_with_relations(db, booking_id=booking.id)
@@ -627,6 +640,7 @@ async def quote_booking_price(
     ).scalar_one_or_none()
     if batch is None or not batch.is_published or not batch.trip.is_published:
         raise NotFoundError("Departure batch was not found.")
+    ensure_trip_open_for_booking(batch.trip)
     seat_pricing = resolve_seat_pricing(batch, batch.trip, payload.package_id)
     gear = price_gear(batch.trip, payload.gear)
 

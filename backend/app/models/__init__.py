@@ -14,15 +14,23 @@ from app.models.booking import (
 )
 from app.models.category import Category
 from app.models.certificate import TrekCertificate
+from app.models.enquiry_lead import (
+    EnquiryLead,
+    LeadGroupSize,
+    LeadScore,
+    LeadSourceChannel,
+    LeadStatus,
+)
 from app.models.faq import Faq
 from app.models.payment import Payment, PaymentPurpose, Refund, WebhookEvent
 from app.models.promo_code import PromoCode, PromoDiscountType, promo_code_trips
 from app.models.review import Review
 from app.models.settings import SiteSettings
 from app.models.social_gallery import SocialGalleryItem
-from app.models.trip import TrailCondition, Trip, trip_categories
+from app.models.trip import TrailCondition, Trip, TripAvailability, trip_categories
 from app.models.trip_question import TripQuestion
 from app.models.waitlist import BatchWaitlistEntry
+from app.models.weather import WeatherForecastCache
 
 __all__ = [
     "AdminRole",
@@ -38,7 +46,12 @@ __all__ = [
     "BookingStatusHistory",
     "PaymentOption",
     "Category",
+    "EnquiryLead",
     "Faq",
+    "LeadGroupSize",
+    "LeadScore",
+    "LeadSourceChannel",
+    "LeadStatus",
     "Payment",
     "PaymentPurpose",
     "PromoCode",
@@ -51,8 +64,10 @@ __all__ = [
     "Traveler",
     "TrekCertificate",
     "TrailCondition",
+    "TripAvailability",
     "Trip",
     "TripQuestion",
+    "WeatherForecastCache",
     "WebhookEvent",
     "promo_code_trips",
     "trip_categories",

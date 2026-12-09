@@ -1,6 +1,6 @@
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, Integer, String, Text, true
+from sqlalchemy import JSON, Boolean, CheckConstraint, Integer, String, Text, false, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin
@@ -31,6 +31,14 @@ def with_default_sections(config: list[dict[str, Any]] | None) -> list[dict[str,
     return stored
 
 
+DEFAULT_LEAD_POPUP_BADGE = "Trek Concierge"
+DEFAULT_LEAD_POPUP_TITLE = "Plan your next trek with a specialist"
+DEFAULT_LEAD_POPUP_SUBTITLE = (
+    "Share your name and WhatsApp number and our team will send dates, prices and the brochure."
+)
+DEFAULT_LEAD_POPUP_CTA = "Get trek details"
+
+
 class SiteSettings(TimestampMixin, Base):
     """CMS-managed global site settings, hero, announcement bar, and landing layout."""
 
@@ -46,6 +54,9 @@ class SiteSettings(TimestampMixin, Base):
         ),
         CheckConstraint("stories_layout IN ('CAROUSEL', 'GRID')", name="valid_stories_layout"),
         CheckConstraint("gallery_layout IN ('CAROUSEL', 'GRID')", name="valid_gallery_layout"),
+        CheckConstraint(
+            "lead_popup_delay_seconds BETWEEN 0 AND 120", name="valid_lead_popup_delay_seconds"
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -56,9 +67,7 @@ class SiteSettings(TimestampMixin, Base):
     whatsapp_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     contact_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     contact_phone: Mapped[str | None] = mapped_column(String(40), nullable=True)
-    social_links: Mapped[list[dict[str, Any]]] = mapped_column(
-        JSON, nullable=False, default=list
-    )
+    social_links: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
 
     announcement_message: Mapped[str | None] = mapped_column(String(300), nullable=True)
     announcement_cta_label: Mapped[str | None] = mapped_column(String(80), nullable=True)
@@ -131,4 +140,42 @@ class SiteSettings(TimestampMixin, Base):
     gallery_layout: Mapped[str] = mapped_column(
         String(10), nullable=False, default="CAROUSEL", server_default="CAROUSEL"
     )
-
+    # Lead concierge popup (public copy) and lead integrations (admin-only).
+    lead_popup_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+    lead_popup_delay_seconds: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=6, server_default="6"
+    )
+    lead_popup_badge: Mapped[str] = mapped_column(
+        String(40),
+        nullable=False,
+        default=DEFAULT_LEAD_POPUP_BADGE,
+        server_default=DEFAULT_LEAD_POPUP_BADGE,
+    )
+    lead_popup_title: Mapped[str] = mapped_column(
+        String(120),
+        nullable=False,
+        default=DEFAULT_LEAD_POPUP_TITLE,
+        server_default=DEFAULT_LEAD_POPUP_TITLE,
+    )
+    lead_popup_subtitle: Mapped[str] = mapped_column(
+        String(300),
+        nullable=False,
+        default=DEFAULT_LEAD_POPUP_SUBTITLE,
+        server_default=DEFAULT_LEAD_POPUP_SUBTITLE,
+    )
+    lead_popup_cta_label: Mapped[str] = mapped_column(
+        String(40),
+        nullable=False,
+        default=DEFAULT_LEAD_POPUP_CTA,
+        server_default=DEFAULT_LEAD_POPUP_CTA,
+    )
+    # /enquire page copy; null keeps the defaults (see EnquiryPageSchema).
+    enquiry_page: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Shared secret ManyChat / Meta DM bots send in X-Webhook-Secret; never returned by the API.
+    social_webhook_secret: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    enable_google_sheets_sync: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    google_sheets_webhook_url: Mapped[str | None] = mapped_column(String(500), nullable=True)

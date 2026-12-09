@@ -37,3 +37,12 @@ class PresignedUploadResponse(CamelModel):
     visibility: Literal["public", "private"]
     public_url: str | None = None
 
+
+
+class CarouselImageUploadResponse(CamelModel):
+    """A processed (EXIF-free, oriented, <=1920px, WebP) public carousel photo."""
+
+    url: str
+    width: int
+    height: int
+    size_bytes: int

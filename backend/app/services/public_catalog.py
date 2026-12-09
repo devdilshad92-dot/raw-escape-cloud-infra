@@ -8,6 +8,7 @@ from sqlalchemy.orm import selectinload
 from app.core.exceptions import NotFoundError
 from app.models import Batch, Category, Review, SiteSettings, SocialGalleryItem, Trip
 from app.models.settings import with_default_sections
+from app.models.trip import TripAvailability, open_for_booking, publicly_listed
 from app.schemas.public import (
     MAX_DATE_PILLS,
     AnnouncementBannerSchema,
@@ -37,12 +38,12 @@ from app.schemas.public import (
     resolve_batch_discovery,
     resolve_cost_splitter,
     resolve_departure_hub,
+    resolve_enquiry_page,
     resolve_live_weather,
     resolve_navigation,
     resolve_post_booking_addons,
     resolve_readiness_check,
     resolve_trek_comparison,
-    resolve_whatsapp_templates,
     stored_hero_slides,
 )
 from app.services.faqs import list_public_faqs
@@ -95,8 +96,14 @@ def _map_site_settings(row: SiteSettings) -> SiteSettingsSchema:
         altitude_scale=resolve_altitude_scale(row.altitude_scale),
         enable_squad_referrals=row.enable_squad_referrals,
         referral_discount_inr=row.referral_discount_inr,
-        whatsapp_templates=resolve_whatsapp_templates(row.whatsapp_templates),
         animation_preset=row.animation_preset,
+        lead_popup_enabled=row.lead_popup_enabled,
+        lead_popup_delay_seconds=row.lead_popup_delay_seconds,
+        lead_popup_badge=row.lead_popup_badge,
+        lead_popup_title=row.lead_popup_title,
+        lead_popup_subtitle=row.lead_popup_subtitle,
+        lead_popup_cta_label=row.lead_popup_cta_label,
+        enquiry_page=resolve_enquiry_page(row.enquiry_page),
         stories_layout=row.stories_layout,
         gallery_layout=row.gallery_layout,
         homepage_sections=[
@@ -289,7 +296,7 @@ async def _upcoming_batch_rows(
         .options(selectinload(Batch.trip).selectinload(Trip.categories))
         .where(
             Batch.is_published.is_(True),
-            Trip.is_published.is_(True),
+            open_for_booking(),
             Batch.status.in_(["OPEN", "FULL"]),
             Batch.end_date >= today,
         )
@@ -444,6 +451,24 @@ async def get_landing_page_data(db: AsyncSession) -> LandingPageResponse:
     )
 
 
+def _availability_fields(trip: Trip) -> dict[str, Any]:
+    return {
+        "availability_status": trip.availability_status,
+        "reopens_label": trip.reopens_label,
+        "seasonal_notice": trip.seasonal_notice,
+    }
+
+
+def _is_bookable_batch(trip: Trip, batch: Batch, today: date) -> bool:
+    """A batch shown with seats: published, open or full, not over, on an ACTIVE trip."""
+    return (
+        trip.availability_status == TripAvailability.ACTIVE.value
+        and batch.is_published
+        and batch.status in {"OPEN", "FULL"}
+        and batch.end_date >= today
+    )
+
+
 async def list_public_trips(
     db: AsyncSession,
     *,
@@ -458,7 +483,7 @@ async def list_public_trips(
     stmt = (
         select(Trip)
         .options(selectinload(Trip.categories), selectinload(Trip.batches))
-        .where(Trip.is_published.is_(True))
+        .where(publicly_listed())
         .order_by(Trip.is_featured.desc(), Trip.title.asc())
     )
 
@@ -489,7 +514,7 @@ async def list_public_trips(
             [
                 b
                 for b in trip.batches
-                if b.is_published and b.status in {"OPEN", "FULL"} and b.end_date >= today
+                if _is_bookable_batch(trip, b, today)
             ],
             key=lambda b: b.start_date,
         )
@@ -518,6 +543,7 @@ async def list_public_trips(
                 next_batch_date=active_batches[0].start_date if active_batches else None,
                 max_altitude_m=trip.max_altitude_m,
                 vibe_badges=merge_vibe_badges(trip.vibe_badges),
+                **_availability_fields(trip),
             )
         )
     return summaries
@@ -529,7 +555,7 @@ async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSche
     result = await db.execute(
         select(Trip)
         .options(selectinload(Trip.categories), selectinload(Trip.batches))
-        .where(Trip.slug == slug, Trip.is_published.is_(True))
+        .where(Trip.slug == slug, publicly_listed())
     )
     trip = result.scalar_one_or_none()
     if trip is None:
@@ -539,7 +565,7 @@ async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSche
         [
             b
             for b in trip.batches
-            if b.is_published and b.status in {"OPEN", "FULL"} and b.end_date >= today
+            if _is_bookable_batch(trip, b, today)
         ],
         key=lambda b: b.start_date,
     )
@@ -556,6 +582,7 @@ async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSche
         description=trip.description,
         max_altitude_m=trip.max_altitude_m,
         vibe_badges=merge_vibe_badges(trip.vibe_badges),
+        **_availability_fields(trip),
         group_discount_min_seats=trip.group_discount_min_seats,
         group_discount_percent=trip.group_discount_percent,
         base_price_inr=trip.base_price_inr,

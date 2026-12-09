@@ -131,6 +131,19 @@ async def test_confirmed_booking_generates_squad_code_and_friend_redeems_discoun
     assert q_data["referralDiscountInr"] == 300
     assert q_data["totalInr"] == 2200
 
+    # A promo code and a referral code together are rejected (one discount code per booking).
+    stacked = await client.post(
+        "/api/public/pricing/quote",
+        json={
+            "batchId": str(batch.id),
+            "seatCount": 1,
+            "promoCode": "MONSOON10",
+            "referralCode": squad_code,
+        },
+    )
+    assert stacked.status_code == 422
+    assert stacked.json()["error"]["code"] == "discount_codes_conflict"
+
     # Self-referral attempt is blocked
     self_ref = await client.post(
         "/api/public/bookings",

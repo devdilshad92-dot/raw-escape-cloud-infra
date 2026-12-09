@@ -60,6 +60,7 @@ from app.schemas.public import (
     resolve_batch_discovery,
     resolve_cost_splitter,
     resolve_departure_hub,
+    resolve_enquiry_page,
     resolve_live_weather,
     resolve_navigation,
     resolve_post_booking_addons,
@@ -70,6 +71,7 @@ from app.schemas.public import (
 )
 from app.services.booking import _as_utc, transition_booking_status
 from app.services.certificates import issue_certificates
+from app.services.leads import convert_leads_for_booking
 from app.services.public_catalog import clean_gear_items, clean_packages
 
 
@@ -96,6 +98,16 @@ def _record_audit(
 def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
     return AdminSettingsResponse(
         id=row.id,
+        social_webhook_secret_set=bool(row.social_webhook_secret),
+        lead_popup_enabled=row.lead_popup_enabled,
+        lead_popup_delay_seconds=row.lead_popup_delay_seconds,
+        lead_popup_badge=row.lead_popup_badge,
+        lead_popup_title=row.lead_popup_title,
+        lead_popup_subtitle=row.lead_popup_subtitle,
+        lead_popup_cta_label=row.lead_popup_cta_label,
+        enquiry_page=resolve_enquiry_page(row.enquiry_page),
+        enable_google_sheets_sync=row.enable_google_sheets_sync,
+        google_sheets_webhook_url=row.google_sheets_webhook_url,
         site_title=row.site_title,
         tagline=row.tagline,
         logo_url=row.logo_url,
@@ -182,6 +194,9 @@ def _to_trip_response(trip: Trip) -> AdminTripResponse:
         category_ids=[c.id for c in trip.categories],
         is_featured=trip.is_featured,
         is_published=trip.is_published,
+        availability_status=trip.availability_status,
+        reopens_label=trip.reopens_label,
+        seasonal_notice=trip.seasonal_notice,
         created_at=_as_utc(trip.created_at) or datetime.now(UTC),
         updated_at=_as_utc(trip.updated_at) or datetime.now(UTC),
     )
@@ -224,6 +239,10 @@ async def upsert_admin_settings(
 ) -> AdminSettingsResponse:
     row = await db.scalar(select(SiteSettings).order_by(SiteSettings.id.asc()).limit(1))
     data = payload.model_dump(mode="json")
+    # Write-only secret: null keeps the stored value, "" clears it.
+    secret = data.pop("social_webhook_secret", None)
+    if secret is not None:
+        data["social_webhook_secret"] = secret or None
     if row is None:
         row = SiteSettings(**data)
         db.add(row)
@@ -577,6 +596,8 @@ async def update_admin_trip(
         changes["how_to_reach"] = compact_how_to_reach(changes["how_to_reach"])
     if changes.get("show_elevation_profile", False) is None:
         changes.pop("show_elevation_profile")
+    if changes.get("availability_status", "") is None:
+        changes.pop("availability_status")
     for list_field in ("packages", "gear_items", "vibe_badges"):
         if list_field in changes and changes[list_field] is None:
             changes[list_field] = []
@@ -920,6 +941,7 @@ async def create_admin_offline_booking(
     )
     db.add(booking)
     await db.flush()
+    await convert_leads_for_booking(db, booking.lead_phone)
 
     await ensure_squad_referral_code(db, booking)
 

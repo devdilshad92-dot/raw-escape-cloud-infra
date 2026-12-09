@@ -26,4 +26,3 @@ class Category(TimestampMixin, Base):
         secondary="trip_categories",
         back_populates="categories",
     )
-

@@ -10,7 +10,9 @@ from app.core.rate_limit import (
     booking_update_rate_limiter,
     brochure_rate_limiter,
     certificate_verify_rate_limiter,
+    lead_submit_rate_limiter,
     login_rate_limiter,
+    payment_rate_limiter,
     pricing_quote_rate_limiter,
     question_submit_rate_limiter,
     review_submit_rate_limiter,
@@ -32,6 +34,8 @@ def reset_rate_limiter() -> None:
     certificate_verify_rate_limiter.reset()
     question_submit_rate_limiter.reset()
     review_submit_rate_limiter.reset()
+    payment_rate_limiter.reset()
+    lead_submit_rate_limiter.reset()
 
 
 @pytest.fixture

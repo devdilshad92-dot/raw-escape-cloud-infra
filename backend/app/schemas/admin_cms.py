@@ -1,10 +1,17 @@
 import uuid
 from datetime import date, datetime
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator, model_validator
 
 from app.core.url_safety import validate_link
+from app.models.settings import (
+    DEFAULT_LEAD_POPUP_BADGE,
+    DEFAULT_LEAD_POPUP_CTA,
+    DEFAULT_LEAD_POPUP_SUBTITLE,
+    DEFAULT_LEAD_POPUP_TITLE,
+)
 from app.schemas.booking import TravelerCreateSchema
 from app.schemas.public import (
     HERO_AUTOPLAY_MAX_MS,
@@ -21,6 +28,7 @@ from app.schemas.public import (
     CamelModel,
     CostSplitterSchema,
     DepartureHubSchema,
+    EnquiryPageSchema,
     GalleryImageSchema,
     GearAddonSchema,
     GearItemInputSchema,
@@ -39,6 +47,7 @@ from app.schemas.public import (
     SectionLayout,
     SocialLinkSchema,
     TrekComparisonSchema,
+    TripAvailabilityStatus,
     TripPackageInputSchema,
     TripPackageSchema,
     VibeBadge,
@@ -52,6 +61,8 @@ from app.schemas.public import (
 )
 
 _HTTPS_URL_PATTERN = r"^https://\S+$"
+# Images may also be local-dev uploads served by the backend at /media (see carousel uploads).
+_IMAGE_URL_PATTERN = r"^(https://\S+|/media/[A-Za-z0-9/_.-]+)$"
 
 
 class SocialGalleryHeaderSchema(CamelModel):
@@ -128,6 +139,18 @@ class _AdminSettingsFields(CamelModel):
     hero_autoplay_ms: int = 5000
     stories_layout: SectionLayout = "CAROUSEL"
     gallery_layout: SectionLayout = "CAROUSEL"
+    # Lead concierge popup and /enquire page.
+    lead_popup_enabled: bool = True
+    lead_popup_delay_seconds: int = Field(default=6, ge=0, le=120)
+    lead_popup_badge: str = Field(default=DEFAULT_LEAD_POPUP_BADGE, min_length=1, max_length=40)
+    lead_popup_title: str = Field(default=DEFAULT_LEAD_POPUP_TITLE, min_length=1, max_length=120)
+    lead_popup_subtitle: str = Field(default=DEFAULT_LEAD_POPUP_SUBTITLE, max_length=300)
+    lead_popup_cta_label: str = Field(default=DEFAULT_LEAD_POPUP_CTA, min_length=1, max_length=40)
+    # Omit or send null to keep the default /enquire copy.
+    enquiry_page: EnquiryPageSchema | None = None
+    # Push each new lead to a Google Apps Script web app (script.google.com).
+    enable_google_sheets_sync: bool = False
+    google_sheets_webhook_url: str | None = Field(default=None, max_length=500)
 
 
 MAX_TRUST_BADGES = 8
@@ -141,6 +164,46 @@ class AdminSettingsUpdateRequest(_AdminSettingsFields):
     public site. Validation applies to input only, so a legacy stored value never blocks
     administrators from loading and fixing settings.
     """
+
+    # Write-only: omit or send null to keep the stored secret, "" to remove it.
+    social_webhook_secret: str | None = Field(default=None, max_length=128)
+
+    @field_validator("social_webhook_secret")
+    @classmethod
+    def validate_social_webhook_secret(cls, value: str | None) -> str | None:
+        if value is None or value == "":
+            return value
+        value = value.strip()
+        if len(value) < 24 or any(ch.isspace() for ch in value):
+            raise ValueError("The social webhook secret must be at least 24 characters, no spaces.")
+        return value
+
+    @field_validator("google_sheets_webhook_url")
+    @classmethod
+    def validate_google_sheets_url(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        url = urlsplit(value.strip())
+        # Only Apps Script web apps: the backend posts lead data here, so no arbitrary hosts.
+        if (
+            url.scheme != "https"
+            or url.hostname != "script.google.com"
+            or url.port is not None
+            or not url.path.startswith("/macros/s/")
+            or url.username
+            or url.password
+        ):
+            raise ValueError(
+                "Use the Google Apps Script web app URL "
+                "(https://script.google.com/macros/s/.../exec)."
+            )
+        return url.geturl()
+
+    @model_validator(mode="after")
+    def validate_sheets_sync(self) -> "AdminSettingsUpdateRequest":
+        if self.enable_google_sheets_sync and not self.google_sheets_webhook_url:
+            raise ValueError("Add the Google Sheets web app URL before turning sync on.")
+        return self
 
     @field_validator("whatsapp_url")
     @classmethod
@@ -237,11 +300,13 @@ class AdminSettingsUpdateRequest(_AdminSettingsFields):
 
 class AdminSettingsResponse(_AdminSettingsFields):
     id: int
+    # The secret itself is never returned; this says whether one is stored.
+    social_webhook_secret_set: bool = False
     updated_at: datetime
 
 
 class AdminSocialGalleryItemCreateRequest(CamelModel):
-    image_url: str = Field(min_length=9, max_length=500, pattern=_HTTPS_URL_PATTERN)
+    image_url: str = Field(min_length=9, max_length=500, pattern=_IMAGE_URL_PATTERN)
     image_alt: str = Field(min_length=1, max_length=300)
     caption: str = Field(default="", max_length=300)
     post_url: str = Field(min_length=9, max_length=500, pattern=_HTTPS_URL_PATTERN)
@@ -251,7 +316,7 @@ class AdminSocialGalleryItemCreateRequest(CamelModel):
 
 class AdminSocialGalleryItemUpdateRequest(CamelModel):
     image_url: str | None = Field(
-        default=None, min_length=9, max_length=500, pattern=_HTTPS_URL_PATTERN
+        default=None, min_length=9, max_length=500, pattern=_IMAGE_URL_PATTERN
     )
     image_alt: str | None = Field(default=None, min_length=1, max_length=300)
     caption: str | None = Field(default=None, max_length=300)
@@ -403,6 +468,14 @@ def blank_to_none(value: object) -> object:
     return value
 
 
+def clean_optional_line(value: object) -> object:
+    """Collapse whitespace in optional one-line copy; blank becomes null."""
+    if isinstance(value, str):
+        cleaned = " ".join(value.split())
+        return cleaned or None
+    return value
+
+
 class AdminTripCreateRequest(CamelModel):
     slug: str = Field(min_length=2, max_length=120, pattern=r"^[a-z0-9-]+$")
     title: str = Field(min_length=2, max_length=200)
@@ -449,6 +522,12 @@ class AdminTripCreateRequest(CamelModel):
     category_ids: list[uuid.UUID] = Field(default_factory=list)
     is_featured: bool = False
     is_published: bool = True
+    availability_status: TripAvailabilityStatus = "ACTIVE"
+    reopens_label: str | None = Field(default=None, max_length=80)
+    seasonal_notice: str | None = Field(default=None, max_length=500)
+    _clean_season = field_validator("reopens_label", "seasonal_notice", mode="before")(
+        clean_optional_line
+    )
 
     _clean_policy = field_validator("cancellation_policy", mode="before")(
         clean_cancellation_policy
@@ -513,6 +592,13 @@ class AdminTripUpdateRequest(CamelModel):
     category_ids: list[uuid.UUID] | None = None
     is_featured: bool | None = None
     is_published: bool | None = None
+    availability_status: TripAvailabilityStatus | None = None
+    # Send null (or blank) to clear.
+    reopens_label: str | None = Field(default=None, max_length=80)
+    seasonal_notice: str | None = Field(default=None, max_length=500)
+    _clean_season = field_validator("reopens_label", "seasonal_notice", mode="before")(
+        clean_optional_line
+    )
 
     _clean_policy = field_validator("cancellation_policy", mode="before")(
         clean_cancellation_policy
@@ -553,6 +639,9 @@ class AdminTripResponse(CamelModel):
     category_ids: list[uuid.UUID]
     is_featured: bool
     is_published: bool
+    availability_status: TripAvailabilityStatus = "ACTIVE"
+    reopens_label: str | None = None
+    seasonal_notice: str | None = None
     created_at: datetime
     updated_at: datetime
 

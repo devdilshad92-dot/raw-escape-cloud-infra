@@ -428,23 +428,13 @@ async def _handle_payment_captured(db: AsyncSession, body: dict[str, Any]) -> st
         # Gear added after booking: never touches seats or the booking status.
         return await handle_addon_webhook_capture(db, order_id=order_id, entity=entity)
 
-    payment_res = await db.execute(
-        select(Payment).where(Payment.provider_order_id == order_id).with_for_update()
-    )
-    payment = payment_res.scalar_one_or_none()
-    if payment is None:
+    locked = await _lock_booking_then_payment(db, order_id)
+    if locked is None:
         return "IGNORED"
+    booking, payment = locked
 
     if amount != payment.amount_paise or currency != payment.currency:
         return "IGNORED"
-
-    booking_res = await db.execute(
-        select(Booking)
-        .options(selectinload(Booking.status_history))
-        .where(Booking.id == payment.booking_id)
-        .with_for_update()
-    )
-    booking = booking_res.scalar_one()
 
     await _confirm_captured_payment(
         db,
@@ -459,28 +449,52 @@ async def _handle_payment_captured(db: AsyncSession, body: dict[str, Any]) -> st
     return "PROCESSED"
 
 
+async def _lock_booking_then_payment(
+    db: AsyncSession, order_id: str
+) -> tuple[Booking, Payment] | None:
+    """Lock a webhook's booking, then its payment row.
+
+    Every path that changes a booking and its payments (verify, add-ons, refunds, webhooks)
+    takes the booking lock first; locking the payment first here could deadlock against a
+    concurrent verify call for the same order.
+    """
+    booking_id = await db.scalar(
+        select(Payment.booking_id).where(Payment.provider_order_id == order_id)
+    )
+    if booking_id is None:
+        return None
+    booking = (
+        await db.execute(
+            select(Booking)
+            .options(selectinload(Booking.status_history))
+            .where(Booking.id == booking_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+    payment = (
+        await db.execute(
+            select(Payment)
+            .where(Payment.provider_order_id == order_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+    return booking, payment
+
+
 async def _handle_payment_failed(db: AsyncSession, body: dict[str, Any]) -> str:
     entity = body.get("payload", {}).get("payment", {}).get("entity", {})
     order_id = entity.get("order_id")
     if not order_id:
         return "IGNORED"
 
-    payment_res = await db.execute(
-        select(Payment).where(Payment.provider_order_id == order_id).with_for_update()
-    )
-    payment = payment_res.scalar_one_or_none()
-    if payment is None:
+    locked = await _lock_booking_then_payment(db, order_id)
+    if locked is None:
         return "IGNORED"
+    booking, payment = locked
     if payment.purpose == PaymentPurpose.ADDONS.value:
         return handle_addon_webhook_failure(payment, entity)
-
-    booking_res = await db.execute(
-        select(Booking)
-        .options(selectinload(Booking.status_history))
-        .where(Booking.id == payment.booking_id)
-        .with_for_update()
-    )
-    booking = booking_res.scalar_one()
 
     # Guard against out-of-order failure arriving after a successful capture.
     if payment.status == "CAPTURED" or booking.status == BookingStatus.CONFIRMED.value:
@@ -554,6 +568,9 @@ async def _handle_refund_event(
     booking = booking_res.scalar_one()
     payment = await db.get(Payment, refund.payment_id)
     assert payment is not None
+    if payment.purpose == PaymentPurpose.ADDONS.value:
+        # A gear refund is money back for extras; the booking and its seats are unchanged.
+        return "PROCESSED"
 
     all_refunds_res = await db.execute(
         select(Refund).where(Refund.payment_id == payment.id, Refund.status == "PROCESSED")
@@ -593,6 +610,96 @@ async def _handle_refund_event(
     return "PROCESSED"
 
 
+def _allocated_refund_paise(booking: Booking, payment: Payment) -> int:
+    """Refunds already requested or processed against one payment."""
+    return sum(
+        r.amount_paise
+        for r in booking.refunds
+        if r.payment_id == payment.id and r.status in {"PENDING", "PROCESSED"}
+    )
+
+
+def _refund_response(refund: Refund) -> RefundResponse:
+    return RefundResponse(
+        id=str(refund.id),
+        booking_id=refund.booking_id,
+        payment_id=refund.payment_id,
+        provider_refund_id=refund.provider_refund_id,
+        amount_paise=refund.amount_paise,
+        status=refund.status,
+        reason=refund.reason,
+        processed_at=_as_utc(refund.processed_at),
+    )
+
+
+async def _initiate_gear_refund(
+    db: AsyncSession,
+    *,
+    booking: Booking,
+    payload: RefundCreateRequest,
+    admin: AdminUser,
+    gateway: RazorpayGateway,
+) -> RefundResponse:
+    """Refund a captured gear (ADDONS) payment on the locked booking.
+
+    Allowed whatever the booking status, since gear paid after a cancellation must go back.
+    The booking status and seats are untouched; the Refund row is the financial record.
+    """
+    payment = next((p for p in booking.payments if p.id == payload.payment_id), None)
+    if payment is None:
+        raise NotFoundError("Payment was not found on this booking.")
+    if payment.purpose != PaymentPurpose.ADDONS.value:
+        raise ConflictError("Use the booking refund (no paymentId) for the booking payment.")
+    if payment.status != "CAPTURED" or not payment.provider_payment_id:
+        raise ConflictError("Only a captured gear payment can be refunded.")
+
+    remaining_paise = payment.amount_paise - _allocated_refund_paise(booking, payment)
+    if remaining_paise <= 0:
+        raise ConflictError("This gear payment has already been fully refunded or is pending.")
+    refund_amount = payload.amount_paise if payload.amount_paise is not None else remaining_paise
+    if refund_amount > remaining_paise:
+        raise ConflictError(
+            f"Requested refund exceeds remaining refundable amount ({remaining_paise} paise)."
+        )
+
+    gw_refund = await gateway.create_refund(
+        payment_id=payment.provider_payment_id,
+        amount_paise=refund_amount,
+        notes={
+            "booking_reference": booking.public_reference,
+            "reason": payload.reason,
+            "purpose": PaymentPurpose.ADDONS.value,
+        },
+    )
+    refund = Refund(
+        booking_id=booking.id,
+        payment_id=payment.id,
+        provider_refund_id=str(gw_refund["id"]),
+        amount_paise=refund_amount,
+        status="PENDING",
+        reason=payload.reason,
+        requested_by_admin_id=admin.id,
+    )
+    booking.refunds.append(refund)
+    db.add(
+        AuditLog(
+            actor_admin_id=admin.id,
+            action="refund.requested",
+            resource_type="booking",
+            resource_id=str(booking.id),
+            details={
+                "refund_amount_paise": refund_amount,
+                "reason": payload.reason,
+                "payment_id": str(payment.id),
+                "purpose": PaymentPurpose.ADDONS.value,
+            },
+        )
+    )
+    await db.commit()
+    await db.refresh(refund)
+    return _refund_response(refund)
+
+
 async def initiate_admin_refund(
     db: AsyncSession,
     *,
@@ -617,6 +724,11 @@ async def initiate_admin_refund(
     if booking is None:
         raise NotFoundError("Booking was not found.")
 
+    if payload.payment_id is not None:
+        return await _initiate_gear_refund(
+            db, booking=booking, payload=payload, admin=admin, gateway=gateway
+        )
+
     if booking.status not in {
         BookingStatus.CONFIRMED.value,
         BookingStatus.PARTIALLY_REFUNDED.value,
@@ -637,9 +749,7 @@ async def initiate_admin_refund(
     if captured_payment is None or captured_payment.provider_payment_id is None:
         raise ConflictError("No captured payment record found for this booking.")
 
-    allocated_refunds = sum(
-        r.amount_paise for r in booking.refunds if r.status in {"PENDING", "PROCESSED"}
-    )
+    allocated_refunds = _allocated_refund_paise(booking, captured_payment)
     remaining_paise = captured_payment.amount_paise - allocated_refunds
     if remaining_paise <= 0:
         raise ConflictError("Payment has already been fully refunded or has a pending refund.")

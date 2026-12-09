@@ -559,6 +559,97 @@ returns `422`.
 `heroSlides` holds one slide built from the single hero fields. `heroAutoplayMs` is `0`
 whenever there is only one slide. A stored slide that no longer validates is skipped.
 
+### Seasonal trip availability
+
+Trips carry `availabilityStatus` (`ACTIVE` default, `SEASONALLY_CLOSED`, `HIDDEN`), an optional
+`reopensLabel` (up to 80 chars, e.g. "Reopens October 2027") and `seasonalNotice` (up to 500).
+They are set on `POST /api/admin/trips` and `PATCH /api/admin/trips/{id}` (a one-field PATCH is
+the quick status toggle; blank text clears).
+
+| Status | Public lists, search, sitemap, brochure | Trip page | New reservations, quotes, waitlist |
+| --- | --- | --- | --- |
+| `ACTIVE` | listed | shown with batches | allowed |
+| `SEASONALLY_CLOSED` | listed, `upcomingBatchesCount: 0` | shown, `batches: []` | `409`, message includes `reopensLabel` |
+| `HIDDEN` | removed | `404` | `404` |
+
+Existing booking passes, payments and certificates keep working for hidden or closed trips.
+Public trip summaries and details include `availabilityStatus`, `reopensLabel` and
+`seasonalNotice`.
+
+### Enquiry leads, lead popup and Google Sheets sync
+
+`POST /api/public/leads` (`202 {"received": true}`; rate-limited per IP,
+`LEAD_SUBMIT_RATE_LIMIT_*`):
+
+```json
+{ "fullName": "Anu Thomas", "phone": "98450 12345", "interestedTripSlug": "kedarkantha",
+  "preferredMonth": 1, "groupSize": "4-6", "sourceChannel": "ENQUIRE_LINK",
+  "campaignSource": "instagram", "sourcePage": "/enquire?source=instagram" }
+```
+
+- `sourceChannel`: `WEBSITE_POPUP` (default), `ENQUIRE_LINK`, `SEASON_NOTIFY`. `campaignSource`
+  (`instagram`, `whatsapp`, `meta_ad`) overrides it to `INSTAGRAM` / `WHATSAPP` / `META_AD`.
+- `phone` is normalised to E.164 (Indian mobiles may omit `+91`; other countries need `+`).
+  Invalid numbers and obvious junk (`9999999999`, `1234567890`, two-digit patterns) get `422`.
+- `groupSize`: `1`, `2-3`, `4-6`, `7+`; `preferredMonth`: 1–12. An unknown trip slug is dropped.
+- The same phone within 24 hours updates the earlier lead (fills blanks, score only rises)
+  instead of creating a new one.
+- Score: trek +2, month +1, group size 0–3, `/enquire` or social channel +1. `HOT` at 5+,
+  `WARM` at 2+, else `LOW`.
+
+`POST /api/webhooks/social-leads`: the same body with `sourceChannel` `INSTAGRAM`, `WHATSAPP`
+or `META_AD`, for ManyChat / Meta DM bots. Requires header `X-Webhook-Secret` equal to the
+admin-set `socialWebhookSecret` (`401` otherwise, including when no secret is set).
+
+Admin (operations manager or super admin):
+
+- `GET /api/admin/leads?score=HOT|WARM|LOW&status=NEW|CONTACTED|CONVERTED|CLOSED&search=`
+- `PATCH /api/admin/leads/{id}` with `{ "status"?, "agentNotes"? }`
+- `GET /api/admin/leads/export.xlsx` (same filters; formula-looking text is escaped)
+
+When an online reservation or an offline booking is created, `NEW` / `CONTACTED` leads with
+the same phone become `CONVERTED`.
+
+Site settings (`PUT /api/admin/settings`):
+
+| Field | Notes | Default |
+| --- | --- | --- |
+| `leadPopupEnabled` | | `true` |
+| `leadPopupDelaySeconds` | 0–120 | `6` |
+| `leadPopupBadge`, `leadPopupTitle`, `leadPopupSubtitle`, `leadPopupCtaLabel` | popup copy | seeded text |
+| `enquiryPage` | `/enquire` copy: `heading`, `subtitle`, `submitLabel`, `successHeading`, `successMessage`, `brochureCtaLabel`, `whatsappCtaLabel`, `whatsappMessage` (`{name}`, `{trip}`) | defaults |
+| `socialWebhookSecret` | write-only, 24+ chars; omit/null keeps, `""` clears; responses show `socialWebhookSecretSet` | unset |
+| `enableGoogleSheetsSync` | needs a URL | `false` |
+| `googleSheetsWebhookUrl` | must be `https://script.google.com/macros/s/.../exec` | unset |
+
+The popup fields and `enquiryPage` are public; the secret, the Sheets URL and the sync switch
+are admin-only. With sync on, each new lead (not dedupe updates) is POSTed as JSON to the
+Apps Script URL in a background task (8 s timeout, redirects not followed); a `2xx` or Apps
+Script's `302` sets `googleSheetSyncedAt`.
+
+### Carousel photo upload
+
+`POST /api/admin/uploads/carousel-image` (multipart field `file`; content manager, operations
+manager or super admin) → `201 { url, width, height, sizeBytes }`.
+
+- JPEG, PNG, WebP or AVIF up to 10 MB (`S3_MAX_UPLOAD_BYTES`); the bytes must match the
+  declared type (`415` otherwise, `413` when too large or over 40 megapixels).
+- The EXIF orientation is applied, all metadata (GPS, camera) is dropped, images wider than
+  1920 px are scaled down, and the result is stored as WebP under `public/carousel/`.
+- Stored in `S3_PUBLIC_BUCKET` (URL via `S3_PUBLIC_CDN_BASE_URL` when set). In local
+  development without a bucket, files go to `LOCAL_MEDIA_DIR` and are served at `/media/...`;
+  social gallery and slide image fields accept those `/media/` paths.
+
+### Payment changes in this release
+
+- A booking takes one discount code: sending both `promoCode` and `referralCode` returns `422`
+  `discount_codes_conflict` (a `SQUAD-` code typed into `promoCode` still counts as a referral).
+- `POST /api/public/payments/order|verify` and the gear add-on `order|verify` routes are
+  rate-limited per IP (`PAYMENT_RATE_LIMIT_*`, `429` with `Retry-After`).
+- `POST /api/admin/bookings/{id}/refund` accepts `paymentId` to refund a captured gear
+  (`ADDONS`) payment in any booking status; it never changes the booking status or seats.
+  Refundable amounts are tracked per payment.
+
 ### Share Your Story (customer review submissions)
 
 `POST /api/public/reviews/submit` takes `{ "authorName" (2–120), "tripTitle"? (≤200),

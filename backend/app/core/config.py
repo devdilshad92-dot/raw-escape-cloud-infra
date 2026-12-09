@@ -58,6 +58,18 @@ class Settings(BaseSettings):
     )
     pricing_quote_rate_limit_window_seconds: int = Field(default=60, ge=1)
 
+    payment_rate_limit_max_attempts: int = Field(
+        default=20,
+        ge=1,
+        description="Payment and gear add-on order/verify calls per client.",
+    )
+    payment_rate_limit_window_seconds: int = Field(default=600, ge=1)
+
+    lead_submit_rate_limit_max_attempts: int = Field(
+        default=5, ge=1, description="Enquiry/lead form submissions per client."
+    )
+    lead_submit_rate_limit_window_seconds: int = Field(default=3600, ge=1)
+
     waitlist_rate_limit_max_attempts: int = Field(
         default=5, ge=1, description="Sold-out waitlist sign-ups allowed per client per window."
     )
@@ -110,6 +122,13 @@ class Settings(BaseSettings):
     s3_public_cdn_base_url: str = Field(default="", description="Optional public CDN base URL.")
     s3_presigned_expire_seconds: int = Field(default=300, ge=60, le=900)
     s3_max_upload_bytes: int = Field(default=10 * 1024 * 1024, ge=1024)
+    local_media_dir: str = Field(
+        default="media",
+        description=(
+            "Local-dev fallback for server-processed uploads when S3_PUBLIC_BUCKET is unset; "
+            "served at /media. Production must use S3 so containers stay stateless."
+        ),
+    )
 
     public_site_url: str = Field(
         default="http://localhost:3000",
@@ -133,6 +152,11 @@ class Settings(BaseSettings):
         ):
             raise ValueError("PUBLIC_SITE_URL must be an https:// origin in staging/production.")
         return self
+
+    @property
+    def uses_local_media(self) -> bool:
+        """Processed uploads go to a local folder only in local dev without an S3 bucket."""
+        return not self.s3_public_bucket and self.app_env not in {"staging", "production"}
 
 
 @lru_cache(maxsize=1)

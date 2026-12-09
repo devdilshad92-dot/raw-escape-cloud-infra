@@ -55,4 +55,3 @@ class AdminUser(TimestampMixin, Base):
 
     role: Mapped["AdminRole"] = relationship(back_populates="users")
     audit_logs: Mapped[list["AuditLog"]] = relationship(back_populates="actor_admin")
-
