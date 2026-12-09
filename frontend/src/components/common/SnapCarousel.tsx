@@ -30,7 +30,8 @@ const DRAG_THRESHOLD_PX = 6;
 export function SnapCarousel({
   label,
   children,
-  itemClassName = 'basis-[85%] sm:basis-[calc(50%-8px)] lg:basis-[calc(33.333%-11px)]',
+  // Phones peek the next card (84vw, centred snap); wider screens show 2–3 per view.
+  itemClassName = 'basis-[84vw] sm:basis-[calc(50%-8px)] lg:basis-[calc(33.333%-11px)]',
   testId,
 }: SnapCarouselProps) {
   const preset = useMotionPreset();
@@ -133,7 +134,7 @@ export function SnapCarousel({
           <li
             key={index}
             aria-label={`${index + 1} of ${count}`}
-            className={`snap-start shrink-0 grow-0 ${itemClassName}`}
+            className={`snap-center sm:snap-start shrink-0 grow-0 ${itemClassName}`}
           >
             {slide}
           </li>

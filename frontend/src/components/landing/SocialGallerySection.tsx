@@ -102,7 +102,7 @@ export function SocialGallerySection({
         <SnapCarousel
           label="Trail photos"
           testId="gallery-carousel"
-          itemClassName="basis-[72%] sm:basis-[calc(40%-10px)] lg:basis-[calc(25%-12px)]"
+          itemClassName="basis-[84vw] sm:basis-[calc(40%-10px)] lg:basis-[calc(25%-12px)]"
         >
           {gallery.moments.map((moment) => (
             <MomentTile key={moment.id} moment={moment} captionAlwaysVisible />

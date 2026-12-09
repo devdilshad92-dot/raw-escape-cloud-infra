@@ -95,7 +95,7 @@ export function HeroCarousel({ slides, autoplayMs }: HeroCarouselProps) {
       onPointerCancel={() => {
         pointerStartX.current = null;
       }}
-      className="relative -mx-page-margin md:mx-0 overflow-hidden md:rounded-2xl bg-scrim aspect-[4/5] sm:aspect-[16/10] md:aspect-[21/9] min-h-[420px] md:min-h-[460px] touch-pan-y select-none shadow-card"
+      className="relative -mx-page-margin md:mx-0 overflow-hidden md:rounded-2xl bg-scrim min-h-[80dvh] sm:min-h-[420px] sm:aspect-[16/10] md:aspect-[21/9] md:min-h-[460px] touch-pan-y select-none shadow-card"
     >
       <div aria-live={isRunning ? 'off' : 'polite'} className="absolute inset-0">
         {slides.map((slide, index) => {

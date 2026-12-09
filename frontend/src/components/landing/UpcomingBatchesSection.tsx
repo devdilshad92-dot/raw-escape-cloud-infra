@@ -186,7 +186,11 @@ export function UpcomingBatchesSection({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 items-stretch gap-gutter-xl">
+        // Phones: a swipe track that peeks the next card; md and up: the grid.
+        <div
+          data-testid="upcoming-track"
+          className="scrollbar-none -mx-page-margin px-page-margin flex gap-gutter-md overflow-x-auto snap-x snap-mandatory scroll-px-page-margin overscroll-x-contain *:w-[84vw] *:shrink-0 *:snap-center md:mx-0 md:px-0 md:grid md:grid-cols-2 lg:grid-cols-3 md:items-stretch md:gap-gutter-xl md:overflow-visible md:*:w-auto"
+        >
           <AnimatePresence mode="popLayout">
             {visible.map((batch, index) => (
               <TripBatchCard
