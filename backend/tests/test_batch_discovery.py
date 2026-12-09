@@ -126,7 +126,13 @@ async def test_admin_saves_batch_discovery_and_rejects_bad_values(
     )
     assert res.status_code == 200, res.text
     saved = res.json()["batchDiscovery"]
-    assert saved == {**config, "monthFilterLabel": "When"}
+    # Fields the client omitted come back with their defaults.
+    assert saved == {
+        **config,
+        "monthFilterLabel": "When",
+        "fillingFastSeats": 5,
+        "fillingFastLabel": "Filling Fast",
+    }
 
     for bad in ({**config, "datePillLimit": 4}, {**config, "primaryCtaLabel": "  "}):
         res = await client.put(

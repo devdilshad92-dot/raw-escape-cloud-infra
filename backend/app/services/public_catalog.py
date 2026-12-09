@@ -154,6 +154,7 @@ def _map_batch_card(
         end_date=batch.end_date,
         difficulty=trip.difficulty,
         region=trip.region,
+        max_altitude_m=trip.max_altitude_m,
         date_pills=date_pills or [],
         vibe_badges=merge_vibe_badges(batch.vibe_badges, trip.vibe_badges),
     )
