@@ -688,7 +688,7 @@ export function CheckoutPage() {
                     >
                       <section
                         aria-labelledby="traveler-details-heading"
-                        className="p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-md"
+                        className="p-3.5 sm:p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-md"
                       >
                         <h2
                           id="traveler-details-heading"
@@ -752,7 +752,7 @@ export function CheckoutPage() {
 
                       <section
                         aria-labelledby="group-pickup-heading"
-                        className="p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-md"
+                        className="p-3.5 sm:p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-md"
                       >
                         <h2
                           id="group-pickup-heading"
@@ -941,7 +941,7 @@ export function CheckoutPage() {
 
                       <section
                         aria-labelledby="emergency-heading"
-                        className="p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-md"
+                        className="p-3.5 sm:p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-md"
                       >
                         <h2
                           id="emergency-heading"
@@ -1010,7 +1010,7 @@ export function CheckoutPage() {
                   ) : (
                     <section
                       aria-label="Seat hold and payment"
-                      className="p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-lg"
+                      className="p-3.5 sm:p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-lg"
                     >
                       <div className="flex flex-col gap-gutter-xs">
                         <span className="font-mono text-mono-sm text-secondary uppercase tracking-wide">

@@ -533,7 +533,7 @@ export function TrekDetailPage() {
                 </div>
 
                 {trip.batches.length === 0 ? (
-                  <div className="p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low">
+                  <div className="p-3.5 sm:p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low">
                     <p className="font-body text-body-md text-on-surface-variant">
                       No upcoming departure dates are currently open for online booking.
                     </p>
@@ -557,8 +557,8 @@ export function TrekDetailPage() {
                           onClick={() => setSelectedBatchId(batch.id)}
                           className={
                             isSelected
-                              ? 'text-left p-gutter-lg rounded-lg border-2 border-primary bg-primary-container/25 flex flex-col gap-gutter-sm transition-colors'
-                              : 'text-left p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low hover:border-secondary transition-colors flex flex-col gap-gutter-sm'
+                              ? 'text-left p-3.5 sm:p-gutter-lg rounded-lg border-2 border-primary bg-primary-container/25 flex flex-col gap-gutter-sm transition-colors'
+                              : 'text-left p-3.5 sm:p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low hover:border-secondary transition-colors flex flex-col gap-gutter-sm'
                           }
                         >
                           <div className="flex items-center justify-between gap-gutter-sm">
@@ -726,7 +726,7 @@ export function TrekDetailPage() {
                   aria-label="Inclusions and exclusions"
                   className="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg"
                 >
-                  <div className="p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low flex flex-col gap-gutter-md">
+                  <div className="p-3.5 sm:p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low flex flex-col gap-gutter-md">
                     <h2 className="font-headline text-title-lg text-on-surface">
                       What&apos;s Included
                     </h2>
@@ -746,7 +746,7 @@ export function TrekDetailPage() {
                     )}
                   </div>
 
-                  <div className="p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low flex flex-col gap-gutter-md">
+                  <div className="p-3.5 sm:p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low flex flex-col gap-gutter-md">
                     <h2 className="font-headline text-title-lg text-on-surface">
                       What&apos;s Excluded
                     </h2>
@@ -837,7 +837,7 @@ export function TrekDetailPage() {
               {trip.cancellationPolicy && (
                 <section
                   aria-labelledby="cancellation-policy-heading"
-                  className="flex flex-col gap-gutter-sm p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low"
+                  className="flex flex-col gap-gutter-sm p-3.5 sm:p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low"
                 >
                   <h2
                     id="cancellation-policy-heading"

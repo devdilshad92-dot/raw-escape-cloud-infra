@@ -89,7 +89,7 @@ export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
       aria-label="Digital Adventure Pass"
       className="rounded-xl overflow-hidden border border-outline-variant bg-surface-container-low shadow-sm"
     >
-      <div className="bg-primary text-on-primary p-gutter-lg md:p-gutter-xl flex items-start justify-between gap-gutter-md">
+      <div className="bg-primary text-on-primary p-3.5 sm:p-gutter-lg md:p-gutter-xl flex items-start justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
           <span className="font-mono text-mono-sm text-secondary-container uppercase tracking-wider">
             {siteTitle ? `${siteTitle} • Digital Pass` : 'Digital Adventure Pass'}
@@ -134,7 +134,7 @@ export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
         </div>
       </div>
 
-      <dl className="p-gutter-lg md:p-gutter-xl grid grid-cols-1 sm:grid-cols-2 gap-gutter-lg">
+      <dl className="p-3.5 sm:p-gutter-lg md:p-gutter-xl grid grid-cols-1 sm:grid-cols-2 gap-gutter-lg">
         <div className="flex flex-col gap-gutter-xs">
           <dt className="font-label text-label-sm text-on-surface-variant">Lead Traveler</dt>
           <dd className="font-headline text-title-md text-on-surface">{booking.leadName}</dd>

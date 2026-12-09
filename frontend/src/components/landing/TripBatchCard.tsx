@@ -38,7 +38,7 @@ export function TripBatchCard({ batch, onReserve }: TripBatchCardProps) {
         </span>
       </div>
 
-      <div className="p-gutter-lg flex-1 flex flex-col justify-between gap-gutter-md">
+      <div className="p-3.5 sm:p-gutter-lg flex-1 flex flex-col justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-md">
           <header className="flex items-start justify-between gap-gutter-sm">
             <div className="flex flex-col gap-gutter-xs">

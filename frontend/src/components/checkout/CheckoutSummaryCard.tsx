@@ -127,7 +127,7 @@ export function CheckoutSummaryCard({
   return (
     <aside
       aria-label="Booking summary"
-      className="p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-lg md:sticky md:top-24"
+      className="p-3.5 sm:p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-lg md:sticky md:top-24"
     >
       <div className="flex items-center gap-gutter-md border-b border-outline-variant pb-gutter-md">
         <img
