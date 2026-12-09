@@ -34,6 +34,8 @@ import { normalizeCostSplitter } from '../../utils/costSplitterDraft';
 import { DepartureHubEditor } from './DepartureHubEditor';
 import { normalizeDepartureHub } from '../../utils/departureHubDraft';
 import { AdminExpeditionWaveFieldset } from './AdminExpeditionWaveFieldset';
+import { AdminHeroLivePreview } from './AdminHeroLivePreview';
+import { AdminLeadSettingsFieldset } from './AdminLeadSettingsFieldset';
 import { AdminHeroMotionFieldset } from './AdminHeroMotionFieldset';
 import { normalizeHeroSlides, validateHeroAutoplay } from '../../utils/heroSlidesDraft';
 import { isSafeCtaLink } from '../../utils/urlSafety';
@@ -190,6 +192,19 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
     heroAutoplayMs: record.heroAutoplayMs ?? 5000,
     storiesLayout: record.storiesLayout ?? 'CAROUSEL',
     galleryLayout: record.galleryLayout ?? 'CAROUSEL',
+    // PUT replaces every field, so lead settings must round-trip or they reset to defaults.
+    leadPopupEnabled: record.leadPopupEnabled,
+    leadPopupDelaySeconds: record.leadPopupDelaySeconds,
+    leadPopupBadge: record.leadPopupBadge,
+    leadPopupTitle: record.leadPopupTitle,
+    leadPopupSubtitle: record.leadPopupSubtitle,
+    leadPopupCtaLabel: record.leadPopupCtaLabel,
+    enquiryPage: record.enquiryPage ?? null,
+    sectionCopy: record.sectionCopy ?? null,
+    enableGoogleSheetsSync: record.enableGoogleSheetsSync,
+    googleSheetsWebhookUrl: record.googleSheetsWebhookUrl ?? '',
+    // Write-only: undefined keeps the stored secret.
+    socialWebhookSecret: undefined,
   };
 }
 
@@ -416,6 +431,12 @@ export function AdminSiteSettingsSection({
         referralDiscountInr: draft.referralDiscountInr,
         whatsappTemplates: draft.whatsappTemplates,
         heroSlides: heroSlides.value,
+        leadPopupBadge: draft.leadPopupBadge?.trim(),
+        leadPopupTitle: draft.leadPopupTitle?.trim(),
+        leadPopupSubtitle: draft.leadPopupSubtitle?.trim(),
+        leadPopupCtaLabel: draft.leadPopupCtaLabel?.trim(),
+        googleSheetsWebhookUrl: draft.googleSheetsWebhookUrl?.trim() || null,
+        socialWebhookSecret: draft.socialWebhookSecret?.trim() ?? undefined,
       };
 
       const saved = await updateAdminSettings(token, payload);
@@ -668,8 +689,11 @@ export function AdminSiteSettingsSection({
 
         <AdminHeroMotionFieldset
           draft={draft}
+          getToken={getToken}
           onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
         />
+
+        <AdminHeroLivePreview draft={draft} />
 
         <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
           <legend className="font-label text-label-lg text-on-surface">
@@ -905,6 +929,12 @@ export function AdminSiteSettingsSection({
 
         <AdminExpeditionWaveFieldset
           draft={draft}
+          onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+        />
+
+        <AdminLeadSettingsFieldset
+          draft={draft}
+          secretIsSet={settings?.socialWebhookSecretSet ?? false}
           onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
         />
 
