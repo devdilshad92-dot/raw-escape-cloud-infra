@@ -45,10 +45,9 @@ export function checkoutPath(
   packageId: string | null | undefined,
   options?: CheckoutPathOptions,
 ): string {
-  const qs = new URLSearchParams();
-  if (packageId) qs.set('package', packageId);
-  if (options?.seats && options.seats > 1) qs.set('seats', String(options.seats));
-  if (options?.gearParam) qs.set('gear', options.gearParam);
-  const query = qs.toString();
-  return query ? `/book/${batchId}?${query}` : `/book/${batchId}`;
+  const parts: string[] = [];
+  if (packageId) parts.push(`package=${encodeURIComponent(packageId)}`);
+  if (options?.seats && options.seats > 1) parts.push(`seats=${encodeURIComponent(String(options.seats))}`);
+  if (options?.gearParam) parts.push(`gear=${encodeURIComponent(options.gearParam)}`);
+  return parts.length > 0 ? `/book/${batchId}?${parts.join('&')}` : `/book/${batchId}`;
 }
