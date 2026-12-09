@@ -1,8 +1,5 @@
-import type { AdminSettingsPayload } from "../../types/admin";
-import type {
-  AltitudeScaleConfig,
-  WhatsAppTemplatesConfig,
-} from "../../types/landing";
+import type { AdminSettingsPayload } from '../../types/admin';
+import type { AltitudeScaleConfig, WhatsAppTemplatesConfig } from '../../types/landing';
 
 interface AdminExpeditionWaveFieldsetProps {
   draft: AdminSettingsPayload;
@@ -16,19 +13,12 @@ const MIN_LANDMARKS = 2;
  * Altitude landmark scale, squad referral rewards and WhatsApp quick-message templates.
  * The API always returns these blocks (defaults included), so `null` only means "not loaded".
  */
-export function AdminExpeditionWaveFieldset({
-  draft,
-  onChange,
-}: AdminExpeditionWaveFieldsetProps) {
+export function AdminExpeditionWaveFieldset({ draft, onChange }: AdminExpeditionWaveFieldsetProps) {
   const altitude = draft.altitudeScale;
   const waTemplates = draft.whatsappTemplates;
 
-  const updateWaTemplate = (
-    field: keyof WhatsAppTemplatesConfig,
-    value: string,
-  ) => {
-    if (waTemplates)
-      onChange({ whatsappTemplates: { ...waTemplates, [field]: value } });
+  const updateWaTemplate = (field: keyof WhatsAppTemplatesConfig, value: string) => {
+    if (waTemplates) onChange({ whatsappTemplates: { ...waTemplates, [field]: value } });
   };
 
   const updateAltitude = (patch: Partial<AltitudeScaleConfig>) => {
@@ -43,8 +33,7 @@ export function AdminExpeditionWaveFieldset({
         </legend>
         {!altitude ? (
           <p className="font-body text-body-md text-on-surface-variant">
-            The default landmark scale is in use. Publish these settings once to
-            start editing it.
+            The default landmark scale is in use. Publish these settings once to start editing it.
           </p>
         ) : (
           <>
@@ -55,8 +44,7 @@ export function AdminExpeditionWaveFieldset({
                 onChange={(e) => updateAltitude({ enabled: e.target.checked })}
               />
               <span className="font-body text-body-md text-on-surface">
-                Render visual altitude benchmark scale when trip max altitude is
-                set
+                Render visual altitude benchmark scale when trip max altitude is set
               </span>
             </label>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
@@ -120,10 +108,7 @@ export function AdminExpeditionWaveFieldset({
                           i === idx
                             ? {
                                 ...item,
-                                altitudeM: Math.max(
-                                  0,
-                                  Number.parseInt(e.target.value || "0", 10),
-                                ),
+                                altitudeM: Math.max(0, Number.parseInt(e.target.value || '0', 10)),
                               }
                             : item,
                         ),
@@ -136,9 +121,7 @@ export function AdminExpeditionWaveFieldset({
                     disabled={altitude.landmarks.length <= MIN_LANDMARKS}
                     onClick={() =>
                       updateAltitude({
-                        landmarks: altitude.landmarks.filter(
-                          (_, i) => i !== idx,
-                        ),
+                        landmarks: altitude.landmarks.filter((_, i) => i !== idx),
                       })
                     }
                     className="sm:col-span-2 min-h-[38px] font-mono text-mono-sm text-error disabled:opacity-40"
@@ -153,10 +136,7 @@ export function AdminExpeditionWaveFieldset({
                   disabled={altitude.landmarks.length >= MAX_LANDMARKS}
                   onClick={() =>
                     updateAltitude({
-                      landmarks: [
-                        ...altitude.landmarks,
-                        { name: "", altitudeM: 0 },
-                      ],
+                      landmarks: [...altitude.landmarks, { name: '', altitudeM: 0 }],
                     })
                   }
                   className="min-h-[36px] px-gutter-md rounded-md border border-outline bg-surface font-label text-label-sm disabled:opacity-50"
@@ -178,9 +158,7 @@ export function AdminExpeditionWaveFieldset({
             <input
               type="checkbox"
               checked={draft.enableSquadReferrals ?? false}
-              onChange={(e) =>
-                onChange({ enableSquadReferrals: e.target.checked })
-              }
+              onChange={(e) => onChange({ enableSquadReferrals: e.target.checked })}
             />
             <span className="font-body text-body-md text-on-surface">
               Generate personal referral codes for confirmed bookings
@@ -197,10 +175,7 @@ export function AdminExpeditionWaveFieldset({
               value={draft.referralDiscountInr ?? 0}
               onChange={(e) =>
                 onChange({
-                  referralDiscountInr: Math.max(
-                    0,
-                    Number.parseInt(e.target.value || "0", 10),
-                  ),
+                  referralDiscountInr: Math.max(0, Number.parseInt(e.target.value || '0', 10)),
                 })
               }
               className="w-28 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
@@ -214,23 +189,20 @@ export function AdminExpeditionWaveFieldset({
           Quick-WhatsApp Booking Templates
         </legend>
         <p className="font-body text-body-md text-on-surface-variant">
-          Placeholders: {"{name}"}, {"{trip}"}, {"{date}"}, {"{balance}"},{" "}
-          {"{passUrl}"}.
+          Placeholders: {'{name}'}, {'{trip}'}, {'{date}'}, {'{balance}'}, {'{passUrl}'}.
         </p>
         {waTemplates && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
             {(
               [
-                ["bookingConfirmed", "Booking Confirmed"],
-                ["balanceReminder", "Balance Reminder"],
-                ["pickupDetails", "Pickup Details"],
-                ["certificateReady", "Certificate Ready"],
+                ['bookingConfirmed', 'Booking Confirmed'],
+                ['balanceReminder', 'Balance Reminder'],
+                ['pickupDetails', 'Pickup Details'],
+                ['certificateReady', 'Certificate Ready'],
               ] as const
             ).map(([key, label]) => (
               <label key={key} className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface-variant">
-                  {label}
-                </span>
+                <span className="font-label text-label-sm text-on-surface-variant">{label}</span>
                 <textarea
                   rows={2}
                   maxLength={600}
