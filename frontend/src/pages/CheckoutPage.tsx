@@ -513,7 +513,7 @@ export function CheckoutPage() {
             contact: reservation.leadPhone,
           },
           theme: {
-            color: '#1B3B2B',
+            color: '#143326',
           },
           handler: async (gatewayPayload) => {
             setPaymentPhase('verifying');

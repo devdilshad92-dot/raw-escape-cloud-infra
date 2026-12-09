@@ -285,7 +285,7 @@ export function BookingConfirmationPage() {
             >
               <button
                 type="button"
-                onClick={() => downloadBookingPassPdf(booking, siteSettings?.siteTitle)}
+                onClick={() => void downloadBookingPassPdf(booking, siteSettings?.siteTitle)}
                 className="min-h-[48px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 transition-colors"
               >
                 Download PDF Pass

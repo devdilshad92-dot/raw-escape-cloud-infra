@@ -6,6 +6,7 @@ import { BookingConfirmationPage } from '../src/pages/BookingConfirmationPage';
 import * as passExports from '../src/utils/passExports';
 import type { BookingReservation } from '../src/types/booking';
 import type { SiteSettings } from '../src/types/landing';
+import * as passPdf from '../src/utils/passPdf';
 
 const MOCK_SETTINGS: SiteSettings = {
   siteTitle: 'Raw Escape',
@@ -201,7 +202,7 @@ describe('BookingConfirmationPage', () => {
     expect(gcalUrl).toContain('https://calendar.google.com/calendar/render?');
     expect(gcalUrl).toContain('dates=20261219%2F20261221');
 
-    const pdfDoc = passExports.buildBookingPdfDocument(CONFIRMED_BOOKING, 'Raw Escape');
+    const pdfDoc = passPdf.buildBookingPdfDocument(CONFIRMED_BOOKING, 'Raw Escape');
     expect(pdfDoc.output().startsWith('%PDF-')).toBe(true);
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
@@ -215,7 +216,7 @@ describe('BookingConfirmationPage', () => {
       return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
     });
 
-    const pdfSpy = vi.spyOn(passExports, 'downloadBookingPassPdf').mockImplementation(() => {});
+    const pdfSpy = vi.spyOn(passExports, 'downloadBookingPassPdf').mockResolvedValue(undefined);
     const icsSpy = vi.spyOn(passExports, 'downloadCalendarIcs').mockImplementation(() => {});
 
     renderConfirmation('/booking/RE-CONFIRM99?token=signed-tok');
