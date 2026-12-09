@@ -23,6 +23,7 @@ from app.models.social_gallery import SocialGalleryItem
 from app.models.trip import TrailCondition, Trip, trip_categories
 from app.models.trip_question import TripQuestion
 from app.models.waitlist import BatchWaitlistEntry
+from app.models.weather import WeatherForecastCache
 
 __all__ = [
     "AdminRole",
@@ -53,6 +54,7 @@ __all__ = [
     "TrailCondition",
     "Trip",
     "TripQuestion",
+    "WeatherForecastCache",
     "WebhookEvent",
     "promo_code_trips",
     "trip_categories",

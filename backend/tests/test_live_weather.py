@@ -254,3 +254,35 @@ async def test_admin_edits_weather_card_text(
 def test_invalid_stored_settings_fall_back_to_defaults() -> None:
     assert resolve_live_weather(None).enabled is True
     assert resolve_live_weather({"enabled": False}).heading == DEFAULT_LIVE_WEATHER["heading"]
+
+
+@pytest.mark.asyncio
+async def test_forecast_is_shared_across_workers_through_the_database(
+    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from app.models import WeatherForecastCache
+
+    calls = _fake_forecast(monkeypatch, FORECAST)
+    await _setup(client, db_session, latitude=31.0812, longitude=78.1849)
+    url = "/api/public/trips/weather-trek/weather"
+    first = (await client.get(url)).json()
+
+    # A second worker has an empty memory cache but finds the stored forecast.
+    open_meteo.clear_forecast_cache()
+    assert (await client.get(url)).json() == first
+    assert calls == [(31.08, 78.18)]
+
+    # Once the stored copy expires, the next worker fetches and refreshes it.
+    db_session.expire_all()
+    row = await db_session.get(WeatherForecastCache, (31.08, 78.18))
+    assert row is not None
+    row.expires_at = datetime.now(UTC) - timedelta(seconds=1)
+    await db_session.commit()
+    open_meteo.clear_forecast_cache()
+    assert (await client.get(url)).json()["available"] is True
+    assert len(calls) == 2
+    db_session.expire_all()
+    row = await db_session.get(WeatherForecastCache, (31.08, 78.18))
+    assert row is not None and row.expires_at.replace(tzinfo=UTC) > datetime.now(UTC)
