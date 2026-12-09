@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps.auth import require_roles
+from app.api.deps.rate_limit import limit_payment_calls
 from app.core.database import get_db
 from app.integrations.razorpay.client import RazorpayGateway, get_razorpay_gateway
 from app.models import AdminRoleSlug, AdminUser
@@ -31,6 +32,7 @@ admin_payments_router = APIRouter(prefix="/admin/bookings", tags=["admin-payment
 
 @public_payments_router.post(
     "/order",
+    dependencies=[Depends(limit_payment_calls)],
     response_model=PaymentOrderResponse,
     status_code=status.HTTP_201_CREATED,
 )
@@ -51,7 +53,11 @@ async def create_order(
     )
 
 
-@public_payments_router.post("/verify", response_model=PaymentVerifyResponse)
+@public_payments_router.post(
+    "/verify",
+    response_model=PaymentVerifyResponse,
+    dependencies=[Depends(limit_payment_calls)],
+)
 async def verify_payment(
     payload: PaymentVerifyRequest,
     db: Annotated[AsyncSession, Depends(get_db)],

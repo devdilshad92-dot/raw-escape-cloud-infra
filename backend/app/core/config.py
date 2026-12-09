@@ -58,6 +58,18 @@ class Settings(BaseSettings):
     )
     pricing_quote_rate_limit_window_seconds: int = Field(default=60, ge=1)
 
+    payment_rate_limit_max_attempts: int = Field(
+        default=20,
+        ge=1,
+        description="Payment and gear add-on order/verify calls per client.",
+    )
+    payment_rate_limit_window_seconds: int = Field(default=600, ge=1)
+
+    lead_submit_rate_limit_max_attempts: int = Field(
+        default=5, ge=1, description="Enquiry/lead form submissions per client."
+    )
+    lead_submit_rate_limit_window_seconds: int = Field(default=3600, ge=1)
+
     waitlist_rate_limit_max_attempts: int = Field(
         default=5, ge=1, description="Sold-out waitlist sign-ups allowed per client per window."
     )

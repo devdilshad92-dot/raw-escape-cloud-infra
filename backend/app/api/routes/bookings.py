@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps.rate_limit import limit_payment_calls
 from app.core.database import get_db
 from app.integrations.razorpay.client import RazorpayGateway, get_razorpay_gateway
 from app.integrations.whatsapp.client import NotificationGateway, get_notification_service
@@ -125,6 +126,7 @@ async def save_emergency_contacts(
 
 @bookings_router.post(
     "/{public_reference}/addons/order",
+    dependencies=[Depends(limit_payment_calls)],
     response_model=AddonOrderResponse,
     status_code=status.HTTP_201_CREATED,
 )
@@ -149,6 +151,7 @@ async def create_gear_addon_order(
 
 @bookings_router.post(
     "/{public_reference}/addons/verify",
+    dependencies=[Depends(limit_payment_calls)],
     response_model=AddonVerifyResponse,
 )
 async def verify_gear_addon_payment(
