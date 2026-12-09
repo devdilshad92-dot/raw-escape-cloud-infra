@@ -12,7 +12,6 @@ import {
 import { Footer } from '../components/landing/Footer';
 import { Navbar } from '../components/landing/Navbar';
 import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
-import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
 import { PriceTag } from '../components/common/PriceTag';
 import { TrustBadges } from '../components/common/TrustBadges';
 import { FaqAccordion } from '../components/landing/FaqAccordion';
