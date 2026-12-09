@@ -5,6 +5,8 @@ interface FooterProps {
   siteSettings: SiteSettings | null;
   serviceStatus: PublicServiceStatus;
   onOpenStatusDrawer: () => void;
+  /** Leave room on phones for the floating WhatsApp button so it never covers footer links. */
+  clearFloatingButton?: boolean;
 }
 
 const STATUS_BADGE_LABELS: Record<PublicServiceStatus['state'], string> = {
@@ -24,10 +26,20 @@ const STATUS_DOT_CLASSES: Record<PublicServiceStatus['state'], string> = {
 /**
  * Footer displaying CMS-managed brand details, social links, and public service availability.
  */
-export function Footer({ siteSettings, serviceStatus, onOpenStatusDrawer }: FooterProps) {
+export function Footer({
+  siteSettings,
+  serviceStatus,
+  onOpenStatusDrawer,
+  clearFloatingButton = false,
+}: FooterProps) {
   return (
     <footer className="border-t border-outline-variant bg-surface">
-      <div className="max-w-6xl mx-auto px-page-margin md:px-gutter-xl py-gutter-xl flex flex-col md:flex-row items-center justify-between gap-gutter-md">
+      <div
+        data-testid="footer-content"
+        className={`max-w-6xl mx-auto px-page-margin md:px-gutter-xl pt-gutter-xl ${
+          clearFloatingButton ? 'pb-24 md:pb-gutter-xl' : 'pb-gutter-xl'
+        } flex flex-col md:flex-row items-center justify-between gap-gutter-md`}
+      >
         <p className="font-body text-label-sm text-on-surface-variant text-center md:text-left">
           {siteSettings?.footerSummary ?? 'Expedition Booking Platform'}
         </p>

@@ -440,6 +440,7 @@ export function DestinationsPage() {
         siteSettings={siteSettings}
         serviceStatus={serviceStatus}
         onOpenStatusDrawer={() => setIsStatusDrawerOpen(true)}
+        clearFloatingButton={Boolean(siteSettings?.whatsappUrl)}
       />
 
       <FilterDrawer

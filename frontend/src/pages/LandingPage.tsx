@@ -153,6 +153,7 @@ export function LandingPage({
         siteSettings={data?.siteSettings ?? null}
         serviceStatus={serviceStatus}
         onOpenStatusDrawer={() => setIsStatusDrawerOpen(true)}
+        clearFloatingButton={Boolean(data?.siteSettings.whatsappUrl)}
       />
 
       <WhatsAppFloat whatsappUrl={data?.siteSettings.whatsappUrl ?? null} />
