@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { BookingReservation } from '../../types/booking';
 import { CheckIcon } from '../common/Icons';
 import { QrCodeBadge } from './QrCodeBadge';
+import { describeGearLine } from '../../utils/gear';
 
 interface BookingPassCardProps {
   booking: BookingReservation;
@@ -199,6 +200,29 @@ export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
             </dd>
           )}
         </div>
+        {booking.gearAddons && booking.gearAddons.length > 0 && (
+          <div className="sm:col-span-2 flex flex-col gap-gutter-xs pt-gutter-sm border-t border-outline-variant">
+            <dt className="font-label text-label-sm text-on-surface-variant">Gear Add-ons</dt>
+            <dd data-testid="pass-gear">
+              <ul className="flex flex-col gap-1 font-body text-body-md text-on-surface">
+                {booking.gearAddons.map((line) => (
+                  <li
+                    key={`${line.itemId}:${line.mode}`}
+                    className="flex items-center justify-between gap-gutter-sm"
+                  >
+                    <span>{describeGearLine(line)}</span>
+                    <span className="font-mono tabular-nums">
+                      ₹{line.lineTotalInr.toLocaleString('en-IN')}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 font-body text-body-sm text-on-surface-variant">
+                Collect your gear from the trip captain at pickup.
+              </p>
+            </dd>
+          </div>
+        )}
         {booking.travelers.length > 0 && (
           <div className="sm:col-span-2 flex flex-col gap-gutter-xs pt-gutter-sm border-t border-outline-variant">
             <dt className="font-label text-label-sm text-on-surface-variant">
