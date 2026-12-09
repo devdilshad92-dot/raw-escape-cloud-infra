@@ -24,6 +24,7 @@ from app.schemas.public import (
     PackingCategorySchema,
     PickupPointSchema,
     PostBookingAddonsSchema,
+    ReadinessCheckSchema,
     SocialLinkSchema,
     TrekComparisonSchema,
     TripPackageInputSchema,
@@ -92,6 +93,8 @@ class _AdminSettingsFields(CamelModel):
     trek_comparison: TrekComparisonSchema | None = None
     # Omit or send null to keep the defaults (add-ons after booking switched off).
     post_booking_addons: PostBookingAddonsSchema | None = None
+    # Omit or send null to keep the default readiness quiz.
+    readiness_check: ReadinessCheckSchema | None = None
 
 
 MAX_TRUST_BADGES = 8

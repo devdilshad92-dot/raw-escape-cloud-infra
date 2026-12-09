@@ -18,6 +18,7 @@ from app.schemas.public import (
     DEFAULT_BATCH_DISCOVERY,
     DEFAULT_NAVIGATION,
     DEFAULT_POST_BOOKING_ADDONS,
+    DEFAULT_READINESS_CHECK,
     DEFAULT_TREK_COMPARISON,
 )
 
@@ -460,6 +461,7 @@ async def seed_database(session: AsyncSession) -> None:
             batch_discovery=copy.deepcopy(DEFAULT_BATCH_DISCOVERY),
             trek_comparison=copy.deepcopy(DEFAULT_TREK_COMPARISON),
             post_booking_addons=copy.deepcopy(DEFAULT_POST_BOOKING_ADDONS),
+            readiness_check=copy.deepcopy(DEFAULT_READINESS_CHECK),
         )
         session.add(settings)
     else:
@@ -474,6 +476,8 @@ async def seed_database(session: AsyncSession) -> None:
             settings.trek_comparison = copy.deepcopy(DEFAULT_TREK_COMPARISON)
         if not settings.post_booking_addons:
             settings.post_booking_addons = copy.deepcopy(DEFAULT_POST_BOOKING_ADDONS)
+        if not settings.readiness_check:
+            settings.readiness_check = copy.deepcopy(DEFAULT_READINESS_CHECK)
 
     has_gallery_items = await session.scalar(select(SocialGalleryItem.id).limit(1))
     if has_gallery_items is None:

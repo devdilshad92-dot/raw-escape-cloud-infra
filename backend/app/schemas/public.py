@@ -258,6 +258,206 @@ def resolve_post_booking_addons(raw: object) -> PostBookingAddonsSchema:
     return PostBookingAddonsSchema.model_validate(DEFAULT_POST_BOOKING_ADDONS)
 
 
+def _collapse_spaces_or_none(value: object) -> object:
+    if isinstance(value, str):
+        return " ".join(value.split()) or None
+    return value
+
+
+MAX_READINESS_QUESTIONS = 8
+MAX_READINESS_OPTIONS = 5
+MAX_READINESS_ADVICE = 8
+MAX_READINESS_WEIGHT = 10
+
+
+class ReadinessOptionSchema(CamelModel):
+    label: str = Field(min_length=1, max_length=80)
+    # Points this answer adds; higher means better prepared.
+    weight: int = Field(ge=0, le=MAX_READINESS_WEIGHT)
+
+    _label = field_validator("label", mode="before")(_collapse_spaces)
+
+
+class ReadinessQuestionSchema(CamelModel):
+    question: str = Field(min_length=1, max_length=160)
+    options: list[ReadinessOptionSchema] = Field(min_length=2, max_length=MAX_READINESS_OPTIONS)
+
+    _question = field_validator("question", mode="before")(_collapse_spaces)
+
+
+class ReadinessAdviceSchema(CamelModel):
+    """Result thresholds and messages for one trip difficulty (null = every other trip)."""
+
+    difficulty: str | None = Field(default=None, max_length=40)
+    # Score (percent of the best possible answers) needed for each result.
+    ready_min_percent: int = Field(ge=0, le=100)
+    borderline_min_percent: int = Field(ge=0, le=100)
+    ready_message: str = Field(min_length=1, max_length=300)
+    borderline_message: str = Field(min_length=1, max_length=300)
+    not_ready_message: str = Field(min_length=1, max_length=300)
+
+    _difficulty = field_validator("difficulty", mode="before")(_collapse_spaces_or_none)
+    _messages = field_validator(
+        "ready_message", "borderline_message", "not_ready_message", mode="before"
+    )(_collapse_spaces)
+
+    @model_validator(mode="after")
+    def thresholds_in_order(self) -> "ReadinessAdviceSchema":
+        if self.borderline_min_percent > self.ready_min_percent:
+            raise ValueError("The borderline score cannot be above the ready score.")
+        return self
+
+
+class ReadinessCheckSchema(CamelModel):
+    """"Check Your Trek Readiness" quiz on the trek page, scored in the browser."""
+
+    enabled: bool = True
+    heading: str = Field(min_length=1, max_length=60)
+    intro: str = Field(default="", max_length=300)
+    submit_label: str = Field(min_length=1, max_length=40)
+    retake_label: str = Field(min_length=1, max_length=40)
+    ready_title: str = Field(min_length=1, max_length=60)
+    borderline_title: str = Field(min_length=1, max_length=60)
+    not_ready_title: str = Field(min_length=1, max_length=60)
+    questions: list[ReadinessQuestionSchema] = Field(
+        min_length=1, max_length=MAX_READINESS_QUESTIONS
+    )
+    advice: list[ReadinessAdviceSchema] = Field(min_length=1, max_length=MAX_READINESS_ADVICE)
+
+    _labels = field_validator(
+        "heading",
+        "submit_label",
+        "retake_label",
+        "ready_title",
+        "borderline_title",
+        "not_ready_title",
+        mode="before",
+    )(_collapse_spaces)
+
+    @field_validator("intro", mode="before")
+    @classmethod
+    def strip_intro(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("advice")
+    @classmethod
+    def one_default_and_unique_difficulties(
+        cls, advice: list[ReadinessAdviceSchema]
+    ) -> list[ReadinessAdviceSchema]:
+        if sum(1 for item in advice if item.difficulty is None) != 1:
+            raise ValueError("Add exactly one default result (with no difficulty).")
+        named = [item.difficulty.casefold() for item in advice if item.difficulty]
+        if len(named) != len(set(named)):
+            raise ValueError("Each difficulty can have only one result entry.")
+        return advice
+
+    @model_validator(mode="after")
+    def questions_can_score(self) -> "ReadinessCheckSchema":
+        if all(max(o.weight for o in q.options) == 0 for q in self.questions):
+            raise ValueError("At least one answer needs a weight above 0.")
+        return self
+
+
+DEFAULT_READINESS_CHECK: dict[str, Any] = {
+    "enabled": True,
+    "heading": "Check Your Trek Readiness",
+    "intro": "Answer four quick questions to see how prepared you are for this trek.",
+    "submit_label": "See my result",
+    "retake_label": "Start again",
+    "ready_title": "You're ready",
+    "borderline_title": "Almost there",
+    "not_ready_title": "Build up first",
+    "questions": [
+        {
+            "question": "How often do you exercise?",
+            "options": [
+                {"label": "Rarely", "weight": 0},
+                {"label": "Once or twice a week", "weight": 2},
+                {"label": "Three or more times a week", "weight": 3},
+            ],
+        },
+        {
+            "question": "Can you walk 10 km in a day?",
+            "options": [
+                {"label": "Not yet", "weight": 0},
+                {"label": "Yes, with long breaks", "weight": 2},
+                {"label": "Yes, comfortably", "weight": 3},
+            ],
+        },
+        {
+            "question": "Have you trekked or hiked before?",
+            "options": [
+                {"label": "Never", "weight": 0},
+                {"label": "Once or twice", "weight": 2},
+                {"label": "Several times", "weight": 3},
+            ],
+        },
+        {
+            "question": "How do you feel climbing several floors of stairs?",
+            "options": [
+                {"label": "Out of breath quickly", "weight": 0},
+                {"label": "Fine with a short rest", "weight": 2},
+                {"label": "Comfortable", "weight": 3},
+            ],
+        },
+    ],
+    "advice": [
+        {
+            "difficulty": None,
+            "ready_min_percent": 60,
+            "borderline_min_percent": 35,
+            "ready_message": "You have a good base for this trek. Keep walking regularly until "
+            "departure.",
+            "borderline_message": "You can do this with some preparation. Add two or three "
+            "brisk walks or stair sessions a week before departure.",
+            "not_ready_message": "Start with an easier trek, or train for four to six weeks "
+            "first. Message us and we'll suggest a plan.",
+        },
+        {
+            "difficulty": "Easy",
+            "ready_min_percent": 40,
+            "borderline_min_percent": 15,
+            "ready_message": "This trek suits you well. Bring good shoes and enjoy it.",
+            "borderline_message": "You'll manage this easy trek. A few walks beforehand will "
+            "make it more enjoyable.",
+            "not_ready_message": "Even easy treks involve hours of walking. Try a few longer "
+            "walks first, or message us for advice.",
+        },
+        {
+            "difficulty": "Moderate",
+            "ready_min_percent": 60,
+            "borderline_min_percent": 35,
+            "ready_message": "You're well prepared for a moderate trek. Keep your routine "
+            "going until departure.",
+            "borderline_message": "A moderate trek is within reach. Train with stairs or "
+            "inclines two or three times a week for the next few weeks.",
+            "not_ready_message": "This trek may feel hard right now. Build stamina for six "
+            "weeks, or pick an easy trek first.",
+        },
+        {
+            "difficulty": "Difficult",
+            "ready_min_percent": 80,
+            "borderline_min_percent": 60,
+            "ready_message": "You have the fitness and experience this trek needs.",
+            "borderline_message": "This is a demanding trek. Train for endurance and climbing "
+            "over the next six weeks and talk to us about the route.",
+            "not_ready_message": "We recommend completing a moderate trek before this one. "
+            "Message us and we'll help you choose.",
+        },
+    ],
+}
+
+
+def resolve_readiness_check(raw: object) -> ReadinessCheckSchema:
+    """Stored readiness quiz, or the defaults when missing or no longer valid."""
+    if raw:
+        try:
+            return ReadinessCheckSchema.model_validate(raw)
+        except ValueError:
+            pass
+    return ReadinessCheckSchema.model_validate(DEFAULT_READINESS_CHECK)
+
+
 class SiteSettingsSchema(CamelModel):
     site_title: str
     tagline: str
@@ -269,6 +469,7 @@ class SiteSettingsSchema(CamelModel):
     navigation: NavigationConfigSchema | None = None
     trek_comparison: TrekComparisonSchema | None = None
     post_booking_addons: PostBookingAddonsSchema | None = None
+    readiness_check: ReadinessCheckSchema | None = None
     # Visible homepage section keys, so menus on any page only link to sections that exist.
     homepage_sections: list[str] = []
 

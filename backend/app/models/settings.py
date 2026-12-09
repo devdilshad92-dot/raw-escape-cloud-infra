@@ -79,4 +79,6 @@ class SiteSettings(TimestampMixin, Base):
     trek_comparison: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     # Gear add-ons paid for after booking: toggle and the booking-pass panel text.
     post_booking_addons: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Trek-page readiness quiz: questions, answer weights and per-difficulty results.
+    readiness_check: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
