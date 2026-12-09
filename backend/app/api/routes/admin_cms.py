@@ -18,6 +18,9 @@ from app.schemas.admin_cms import (
     AdminCategoryCreateRequest,
     AdminCategoryResponse,
     AdminCategoryUpdateRequest,
+    AdminCheckInUpdateRequest,
+    AdminOfflineBookingCreateRequest,
+    AdminRecordPaymentRequest,
     AdminReviewCreateRequest,
     AdminReviewResponse,
     AdminReviewUpdateRequest,
@@ -34,6 +37,7 @@ from app.schemas.admin_cms import (
 from app.services.admin_cms import (
     create_admin_batch,
     create_admin_category,
+    create_admin_offline_booking,
     create_admin_review,
     create_admin_social_gallery_item,
     create_admin_trip,
@@ -50,6 +54,8 @@ from app.services.admin_cms import (
     list_admin_trips,
     list_audit_logs,
     record_admin_balance_payment,
+    record_admin_payment,
+    toggle_admin_booking_checkin,
     update_admin_batch,
     update_admin_booking_status,
     update_admin_category,
@@ -302,10 +308,31 @@ async def admin_patch_batch(
 async def admin_list_bookings(
     db: Annotated[AsyncSession, Depends(get_db)],
     _admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+    batch_id: Annotated[uuid.UUID | None, Query(alias="batchId")] = None,
     status_filter: Annotated[str | None, Query(alias="status", max_length=30)] = None,
+    source: Annotated[str | None, Query(max_length=20)] = None,
     search: Annotated[str | None, Query(max_length=120)] = None,
 ) -> list[AdminBookingSummaryResponse]:
-    return await list_admin_bookings(db, status_filter=status_filter, search=search)
+    return await list_admin_bookings(
+        db,
+        batch_id=batch_id,
+        status_filter=status_filter,
+        source=source,
+        search=search,
+    )
+
+
+@admin_cms_router.post(
+    "/bookings/offline",
+    response_model=AdminBookingSummaryResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_create_offline_booking(
+    payload: AdminOfflineBookingCreateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+) -> AdminBookingSummaryResponse:
+    return await create_admin_offline_booking(db, payload, admin=admin)
 
 
 @admin_cms_router.patch(
@@ -336,6 +363,32 @@ async def admin_record_balance_payment(
     admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
 ) -> AdminBookingSummaryResponse:
     return await record_admin_balance_payment(db, booking_id, payload, admin=admin)
+
+
+@admin_cms_router.post(
+    "/bookings/{booking_id}/record-payment",
+    response_model=AdminBookingSummaryResponse,
+)
+async def admin_record_offline_payment(
+    booking_id: uuid.UUID,
+    payload: AdminRecordPaymentRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+) -> AdminBookingSummaryResponse:
+    return await record_admin_payment(db, booking_id, payload, admin=admin)
+
+
+@admin_cms_router.patch(
+    "/bookings/{booking_id}/check-in",
+    response_model=AdminBookingSummaryResponse,
+)
+async def admin_toggle_booking_checkin(
+    booking_id: uuid.UUID,
+    payload: AdminCheckInUpdateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+) -> AdminBookingSummaryResponse:
+    return await toggle_admin_booking_checkin(db, booking_id, payload, admin=admin)
 
 
 @admin_cms_router.get("/audit-logs", response_model=list[AuditLogResponse])

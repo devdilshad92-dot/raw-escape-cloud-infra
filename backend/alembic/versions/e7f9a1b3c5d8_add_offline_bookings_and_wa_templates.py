@@ -6,15 +6,16 @@ Create Date: 2026-12-09 22:00:00.000000
 
 """
 
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision: str = "e7f9a1b3c5d8"
-down_revision: Union[str, Sequence[str], None] = "d6e8f0a2b4c7"
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | Sequence[str] | None = "d6e8f0a2b4c7"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
@@ -62,7 +63,12 @@ def upgrade() -> None:
         sa.Column("pass_access_token", sa.String(length=64), nullable=True),
     )
 
-    op.create_index(op.f("ix_bookings_booking_source"), "bookings", ["booking_source"], unique=False)
+    op.create_index(
+        op.f("ix_bookings_booking_source"),
+        "bookings",
+        ["booking_source"],
+        unique=False,
+    )
     op.create_index(
         op.f("ix_bookings_recorded_by_admin_id"),
         "bookings",

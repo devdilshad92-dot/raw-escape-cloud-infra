@@ -710,6 +710,44 @@ def resolve_altitude_scale(raw: object) -> AltitudeScaleSchema:
             pass
     return AltitudeScaleSchema.model_validate(DEFAULT_ALTITUDE_SCALE)
 
+
+class WhatsAppTemplatesSchema(CamelModel):
+    """CMS-editable WhatsApp quick templates for Admin Bookings follow-ups."""
+
+    booking_confirmed: str = Field(min_length=1, max_length=600)
+    balance_reminder: str = Field(min_length=1, max_length=600)
+    pickup_details: str = Field(min_length=1, max_length=600)
+    certificate_ready: str = Field(min_length=1, max_length=600)
+
+
+DEFAULT_WHATSAPP_TEMPLATES: dict[str, str] = {
+    "booking_confirmed": (
+        "Hi {name}, your seat for {trip} ({date}) is confirmed! "
+        "View your pass & checklist here: {passUrl}"
+    ),
+    "balance_reminder": (
+        "Hi {name}, gentle reminder: ₹{balance} balance is pending for {trip} ({date}). "
+        "View your pass: {passUrl}"
+    ),
+    "pickup_details": (
+        "Hi {name}, here are your boarding details for {trip} ({date}). "
+        "Check pickup coordinates on your pass: {passUrl}"
+    ),
+    "certificate_ready": (
+        "Congrats {name}! Your completion certificate for {trip} is ready on your pass: {passUrl}"
+    ),
+}
+
+
+def resolve_whatsapp_templates(raw: object) -> WhatsAppTemplatesSchema:
+    """Stored WhatsApp templates, or the defaults when missing or invalid."""
+    if raw:
+        try:
+            return WhatsAppTemplatesSchema.model_validate(raw)
+        except ValueError:
+            pass
+    return WhatsAppTemplatesSchema.model_validate(DEFAULT_WHATSAPP_TEMPLATES)
+
 class SiteSettingsSchema(CamelModel):
     site_title: str
     tagline: str
@@ -728,6 +766,7 @@ class SiteSettingsSchema(CamelModel):
     altitude_scale: AltitudeScaleSchema | None = None
     enable_squad_referrals: bool = True
     referral_discount_inr: int = 250
+    whatsapp_templates: WhatsAppTemplatesSchema | None = None
     # Visible homepage section keys, so menus on any page only link to sections that exist.
     homepage_sections: list[str] = []
 

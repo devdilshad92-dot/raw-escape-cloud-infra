@@ -1,3 +1,4 @@
+import hmac
 import logging
 import secrets
 import uuid
@@ -15,7 +16,15 @@ from app.core.rate_limit import (
     pricing_quote_rate_limiter,
 )
 from app.core.security import create_booking_lookup_token, verify_booking_lookup_token
-from app.models import Batch, Booking, BookingStatus, BookingStatusHistory, SiteSettings, Traveler
+from app.models import (
+    Batch,
+    Booking,
+    BookingSource,
+    BookingStatus,
+    BookingStatusHistory,
+    SiteSettings,
+    Traveler,
+)
 from app.schemas.booking import (
     BookingBatchSummarySchema,
     BookingCreateRequest,
@@ -349,6 +358,7 @@ async def release_expired_reservations(
         .options(selectinload(Booking.status_history))
         .where(
             Booking.status.in_(_EXPIRABLE_STATUSES),
+            Booking.booking_source == BookingSource.WEBSITE.value,
             Booking.reserved_until.is_not(None),
             Booking.reserved_until <= current_time,
         )
@@ -558,6 +568,7 @@ async def create_seat_reservation(
         package_pickup_location=package_pickup,
         whatsapp_opt_in=payload.whatsapp_opt_in,
         reserved_until=hold_until,
+        pass_access_token=secrets.token_urlsafe(24),
         notes=payload.notes,
     )
 
@@ -697,8 +708,13 @@ def _is_authorized_for_booking(
     email: str | None,
     lookup_token: str | None,
 ) -> bool:
-    if lookup_token and verify_booking_lookup_token(lookup_token, booking.public_reference):
-        return True
+    if lookup_token:
+        if verify_booking_lookup_token(lookup_token, booking.public_reference):
+            return True
+        if booking.pass_access_token and hmac.compare_digest(
+            lookup_token, booking.pass_access_token
+        ):
+            return True
     return bool(email and email.strip().lower() == booking.lead_email.lower())
 
 

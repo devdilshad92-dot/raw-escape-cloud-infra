@@ -41,6 +41,7 @@ from app.schemas.public import (
     resolve_post_booking_addons,
     resolve_readiness_check,
     resolve_trek_comparison,
+    resolve_whatsapp_templates,
 )
 from app.services.faqs import list_public_faqs
 
@@ -92,6 +93,7 @@ def _map_site_settings(row: SiteSettings) -> SiteSettingsSchema:
         altitude_scale=resolve_altitude_scale(row.altitude_scale),
         enable_squad_referrals=row.enable_squad_referrals,
         referral_discount_inr=row.referral_discount_inr,
+        whatsapp_templates=resolve_whatsapp_templates(row.whatsapp_templates),
         homepage_sections=[
             item["key"]
             for item in sorted(

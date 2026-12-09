@@ -6,6 +6,7 @@ from app.models.base import Base, TimestampMixin
 from app.models.batch import Batch
 from app.models.booking import (
     Booking,
+    BookingSource,
     BookingStatus,
     BookingStatusHistory,
     PaymentOption,
@@ -32,6 +33,7 @@ __all__ = [
     "Batch",
     "BatchWaitlistEntry",
     "Booking",
+    "BookingSource",
     "BookingStatus",
     "BookingStatusHistory",
     "PaymentOption",
