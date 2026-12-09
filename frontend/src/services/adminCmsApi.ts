@@ -18,6 +18,10 @@ import type {
   AdminRecordPaymentInput,
   AdminRefundResponse,
   AdminFaq,
+  AdminLead,
+  AdminLeadFilters,
+  AdminLeadUpdateInput,
+  CarouselImageUpload,
   AdminFaqCreateInput,
   AdminFaqUpdateInput,
   AdminReview,
@@ -59,7 +63,10 @@ export async function adminRequest(
     headers: {
       Accept: 'application/json',
       Authorization: `Bearer ${accessToken}`,
-      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+      // Multipart bodies need the browser to set the boundary itself.
+      ...(init.body && !(init.body instanceof FormData)
+        ? { 'Content-Type': 'application/json' }
+        : {}),
       ...(init.headers ?? {}),
     },
   });
@@ -627,4 +634,62 @@ export function deleteAdminQuestion(token: string, questionId: string): Promise<
     { method: 'DELETE' },
     'Unable to remove community question',
   );
+}
+
+/** Direct carousel photo upload: the API strips EXIF, auto-orients, resizes and stores WebP. */
+export function uploadCarouselImage(token: string, file: File): Promise<CarouselImageUpload> {
+  const body = new FormData();
+  body.append('file', file);
+  return adminFetch<CarouselImageUpload>(
+    '/api/admin/uploads/carousel-image',
+    token,
+    { method: 'POST', body },
+    'Unable to upload the photo',
+  );
+}
+
+function leadQuery(filters: AdminLeadFilters): string {
+  const qs = new URLSearchParams();
+  if (filters.score) qs.set('score', filters.score);
+  if (filters.status) qs.set('status', filters.status);
+  if (filters.search?.trim()) qs.set('search', filters.search.trim());
+  const query = qs.toString();
+  return query ? `?${query}` : '';
+}
+
+/** Enquiry leads (Operations / Super Admin). */
+export function fetchAdminLeads(
+  token: string,
+  filters: AdminLeadFilters = {},
+  signal?: AbortSignal,
+): Promise<AdminLead[]> {
+  return adminFetch<AdminLead[]>(
+    `/api/admin/leads${leadQuery(filters)}`,
+    token,
+    { signal },
+    'Unable to load leads',
+  );
+}
+
+export function updateAdminLead(
+  token: string,
+  leadId: string,
+  payload: AdminLeadUpdateInput,
+): Promise<AdminLead> {
+  return adminFetch<AdminLead>(
+    `/api/admin/leads/${encodeURIComponent(leadId)}`,
+    token,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    'Unable to update the lead',
+  );
+}
+
+export async function exportAdminLeads(token: string, filters: AdminLeadFilters = {}): Promise<Blob> {
+  const response = await adminRequest(
+    `/api/admin/leads/export.xlsx${leadQuery(filters)}`,
+    token,
+    {},
+    'Unable to export leads',
+  );
+  return await response.blob();
 }

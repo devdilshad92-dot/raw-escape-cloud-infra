@@ -272,6 +272,7 @@ export interface AdminTrip {
   groupDiscountPercent?: number | null;
   coverImageUrl: string;
   coverImageAlt: string;
+  galleryImages?: GalleryImage[];
   categoryIds: string[];
   isFeatured: boolean;
   isPublished: boolean;
@@ -658,4 +659,10 @@ export interface CarouselImageUpload {
   width: number;
   height: number;
   sizeBytes: number;
+}
+
+export interface AdminLeadFilters {
+  score?: LeadScore;
+  status?: LeadStatus;
+  search?: string;
 }

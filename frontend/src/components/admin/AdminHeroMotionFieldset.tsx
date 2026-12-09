@@ -1,10 +1,13 @@
 import type { AdminSettingsPayload } from '../../types/admin';
 import type { AnimationPreset, HeroSlide, SectionLayout } from '../../types/landing';
+import { CarouselImageUploader } from './CarouselImageUploader';
 import { MAX_HERO_SLIDES, emptyHeroSlide, moveHeroSlide } from '../../utils/heroSlidesDraft';
 
 interface AdminHeroMotionFieldsetProps {
   draft: AdminSettingsPayload;
   onChange: (patch: Partial<AdminSettingsPayload>) => void;
+  /** When set, each slide gets a direct photo uploader. */
+  getToken?: () => Promise<string | null>;
 }
 
 const INPUT_CLASS =
@@ -42,7 +45,7 @@ const SLIDE_FIELDS: [SlideTextField, string, number][] = [
  * Hero carousel slides, slide timing, the site-wide motion preset and the stories/gallery
  * layouts. Validation mirrors the API and runs on publish (`normalizeHeroSlides`).
  */
-export function AdminHeroMotionFieldset({ draft, onChange }: AdminHeroMotionFieldsetProps) {
+export function AdminHeroMotionFieldset({ draft, onChange, getToken }: AdminHeroMotionFieldsetProps) {
   const slides = draft.heroSlides ?? [];
   const autoplaySeconds = (draft.heroAutoplayMs ?? 0) / 1000;
 
@@ -188,6 +191,13 @@ export function AdminHeroMotionFieldset({ draft, onChange }: AdminHeroMotionFiel
                 </label>
               ))}
             </div>
+            {getToken && (
+              <CarouselImageUploader
+                label={`Upload slide ${index + 1} photo`}
+                getToken={getToken}
+                onUploaded={(image) => updateSlide(index, 'imageUrl', image.url)}
+              />
+            )}
           </li>
         ))}
       </ol>
