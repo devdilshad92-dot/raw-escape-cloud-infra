@@ -114,6 +114,32 @@ function renderPage(overrides: Partial<Parameters<typeof LandingPage>[0]> = {}) 
 }
 
 describe('LandingPage', () => {
+  it('scrolls to the section named in the URL hash once the page has loaded', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      render(
+        <MotionConfig reducedMotion="user">
+          <MemoryRouter initialEntries={['/#upcoming-batches']}>
+            <LandingPage
+              data={FIXTURE_DATA}
+              isLoading={false}
+              error={null}
+              serviceStatus={OPERATIONAL_STATUS}
+              onRetry={vi.fn()}
+              onRefreshStatus={vi.fn()}
+            />
+          </MemoryRouter>
+        </MotionConfig>,
+      );
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView.mock.contexts[0]).toHaveAttribute('id', 'upcoming-batches');
+    } finally {
+      // jsdom has no scrollIntoView; remove the stub so other tests see the real environment.
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
+
   it('renders CMS sections, batch cards, seat progressbars, gallery, and WhatsApp link', () => {
     renderPage();
 

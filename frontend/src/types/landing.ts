@@ -19,6 +19,38 @@ export interface SiteSettings {
   socialLinks: SocialLink[];
   /** CMS-managed trust labels; older API responses may omit it. */
   trustBadges?: string[];
+  /** CMS-managed header menu; older API responses may omit it. */
+  navigation?: NavigationConfig | null;
+  /** Visible homepage section keys in display order. */
+  homepageSections?: LandingSectionKey[];
+}
+
+/** Where a header link points; the label and placement come from the CMS. */
+export type NavLinkKey =
+  | 'home'
+  | 'upcoming_treks'
+  | 'destinations'
+  | 'beginner_guide'
+  | 'traveller_stories'
+  | 'faqs'
+  | 'verify_certificate';
+
+export interface NavLink {
+  key: NavLinkKey;
+  label: string;
+  showOnDesktop: boolean;
+  showOnMobile: boolean;
+}
+
+export interface NavCta {
+  enabled: boolean;
+  label: string;
+}
+
+export interface NavigationConfig {
+  links: NavLink[];
+  desktopCta: NavCta;
+  whatsappCta: NavCta;
 }
 
 export interface AnnouncementBanner {

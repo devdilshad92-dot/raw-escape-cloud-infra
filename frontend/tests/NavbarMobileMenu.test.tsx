@@ -5,17 +5,34 @@ import { Navbar } from '../src/components/landing/Navbar';
 import type {
   CategoryFilter,
   LandingSectionKey,
+  NavigationConfig,
   PublicServiceStatus,
   SiteSettings,
 } from '../src/types/landing';
+import { resolveNavLinks } from '../src/utils/navigation';
 
-const SETTINGS: SiteSettings = {
-  siteTitle: 'Raw Escape',
-  tagline: 'Tours & Expeditions',
-  footerSummary: 'Raw Escape',
-  whatsappUrl: 'https://wa.me/910000000000',
-  socialLinks: [],
+// Labels differ from any built-in text to prove the menu comes from the CMS.
+const NAVIGATION: NavigationConfig = {
+  links: [
+    { key: 'home', label: 'Start', showOnDesktop: false, showOnMobile: true },
+    { key: 'upcoming_treks', label: 'Departures', showOnDesktop: false, showOnMobile: true },
+    { key: 'destinations', label: 'All Trails', showOnDesktop: true, showOnMobile: true },
+    { key: 'beginner_guide', label: 'First Trek?', showOnDesktop: false, showOnMobile: true },
+    { key: 'traveller_stories', label: 'Stories', showOnDesktop: false, showOnMobile: true },
+    { key: 'faqs', label: 'Help', showOnDesktop: true, showOnMobile: true },
+    { key: 'verify_certificate', label: 'Certificates', showOnDesktop: false, showOnMobile: true },
+  ],
+  desktopCta: { enabled: true, label: 'Find a Trek' },
+  whatsappCta: { enabled: true, label: 'Message Us' },
 };
+
+const ALL_SECTIONS: LandingSectionKey[] = [
+  'hero',
+  'upcoming_batches',
+  'beginner_guide',
+  'reviews',
+  'faqs',
+];
 
 const STATUS: PublicServiceStatus = {
   state: 'operational',
@@ -28,23 +45,36 @@ const CATEGORIES: CategoryFilter[] = [
   { id: 'c2', slug: 'himalayan', label: 'Himalayan Treks' },
 ];
 
+function settings(overrides: Partial<SiteSettings> = {}): SiteSettings {
+  return {
+    siteTitle: 'Raw Escape',
+    tagline: 'Tours & Expeditions',
+    footerSummary: 'Raw Escape',
+    whatsappUrl: 'https://wa.me/910000000000',
+    socialLinks: [],
+    navigation: NAVIGATION,
+    homepageSections: ALL_SECTIONS,
+    ...overrides,
+  };
+}
+
 function renderNavbar(
   overrides: {
-    sections?: LandingSectionKey[];
+    siteSettings?: SiteSettings;
+    isHomepage?: boolean;
     onSelectCategory?: (slug: string) => void;
     onOpenStatusDrawer?: () => void;
-    categories?: CategoryFilter[];
   } = {},
 ) {
   return render(
     <MemoryRouter>
       <Navbar
-        siteSettings={SETTINGS}
-        categories={overrides.categories ?? CATEGORIES}
+        siteSettings={overrides.siteSettings ?? settings()}
+        categories={CATEGORIES}
         serviceStatus={STATUS}
         onSelectCategory={overrides.onSelectCategory}
         onOpenStatusDrawer={overrides.onOpenStatusDrawer ?? vi.fn()}
-        sections={overrides.sections}
+        isHomepage={overrides.isHomepage}
       />
     </MemoryRouter>,
   );
@@ -57,12 +87,36 @@ function openMenu() {
   return button;
 }
 
+const mobileNav = () => screen.getByRole('navigation', { name: 'Mobile navigation' });
+
+describe('resolveNavLinks', () => {
+  it('keeps CMS order and labels, and filters by placement and visible sections', () => {
+    const homepageSections: LandingSectionKey[] = ['upcoming_batches', 'faqs'];
+    const options = { isHomepage: false, homepageSections };
+    expect(
+      resolveNavLinks(NAVIGATION, { ...options, placement: 'mobile' } as const).map((l) => [
+        l.label,
+        l.href,
+      ]),
+    ).toEqual([
+      ['Start', '/'],
+      ['Departures', '/#upcoming-batches'],
+      ['All Trails', '/destinations'],
+      ['Help', '/#faqs'],
+      ['Certificates', '/verify-certificate'],
+    ]);
+    expect(
+      resolveNavLinks(NAVIGATION, { ...options, placement: 'desktop' } as const).map(
+        (l) => l.label,
+      ),
+    ).toEqual(['All Trails', 'Help']);
+    expect(resolveNavLinks(null, { ...options, placement: 'mobile' } as const)).toEqual([]);
+  });
+});
+
 describe('<Navbar> mobile menu', () => {
-  it('opens from the hamburger with navigation, enabled sections, categories and WhatsApp', () => {
-    renderNavbar({
-      sections: ['hero', 'upcoming_batches', 'beginner_guide', 'reviews', 'faqs'],
-      onSelectCategory: vi.fn(),
-    });
+  it('opens from the hamburger with the CMS links, categories and WhatsApp button', () => {
+    renderNavbar({ isHomepage: true, onSelectCategory: vi.fn() });
     expect(screen.queryByRole('navigation', { name: 'Mobile navigation' })).not.toBeInTheDocument();
 
     const button = openMenu();
@@ -71,52 +125,54 @@ describe('<Navbar> mobile menu', () => {
     const menu = document.getElementById(button.getAttribute('aria-controls') ?? '');
     expect(menu).not.toBeNull();
 
-    const nav = within(menu!).getByRole('navigation', { name: 'Mobile navigation' });
-    expect(within(nav).getByRole('link', { name: 'All Destinations' })).toHaveAttribute(
-      'href',
-      '/destinations',
-    );
-    expect(within(nav).getByRole('link', { name: 'Upcoming Treks' })).toHaveAttribute(
-      'href',
-      '#upcoming-batches',
-    );
-    expect(within(nav).getByRole('link', { name: 'New to Trekking' })).toHaveAttribute(
-      'href',
-      '#beginner-guide',
-    );
-    expect(within(nav).getByRole('link', { name: 'Traveller Stories' })).toHaveAttribute(
-      'href',
-      '#traveller-stories',
-    );
-    expect(within(nav).getByRole('link', { name: 'FAQs' })).toHaveAttribute('href', '#faqs');
-    expect(within(nav).getByRole('link', { name: 'Verify Certificate' })).toHaveAttribute(
-      'href',
-      '/verify-certificate',
-    );
+    // Homepage: sections are same-page anchors and the Home link is dropped.
+    expect(
+      within(mobileNav())
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['Departures', '#upcoming-batches'],
+      ['All Trails', '/destinations'],
+      ['First Trek?', '#beginner-guide'],
+      ['Stories', '#traveller-stories'],
+      ['Help', '#faqs'],
+      ['Certificates', '/verify-certificate'],
+    ]);
 
     const categories = within(menu!).getByRole('list', { name: 'Trek categories' });
     expect(within(categories).getByRole('link', { name: 'Weekend Treks' })).toBeInTheDocument();
-    expect(within(categories).getByRole('link', { name: 'Himalayan Treks' })).toBeInTheDocument();
 
-    const whatsapp = within(menu!).getByRole('link', { name: 'Chat on WhatsApp' });
+    const whatsapp = within(menu!).getByRole('link', { name: 'Message Us' });
     expect(whatsapp).toHaveAttribute('href', 'https://wa.me/910000000000');
-    // The last thing in the menu is the full-width WhatsApp button.
     expect(menu!.lastElementChild).toBe(whatsapp);
   });
 
-  it('hides homepage sections the layout turns off', () => {
-    renderNavbar({ sections: ['hero', 'upcoming_batches', 'faqs'] });
+  it('hides links the CMS keeps off phones and sections the homepage hides', () => {
+    renderNavbar({
+      siteSettings: settings({
+        homepageSections: ['hero', 'upcoming_batches', 'faqs'],
+        navigation: {
+          ...NAVIGATION,
+          links: NAVIGATION.links.map((link) =>
+            link.key === 'verify_certificate' ? { ...link, showOnMobile: false } : link,
+          ),
+          whatsappCta: { enabled: false, label: 'Message Us' },
+        },
+      }),
+    });
     openMenu();
-    expect(screen.getByRole('link', { name: 'FAQs' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'New to Trekking' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Traveller Stories' })).not.toBeInTheDocument();
+    const nav = mobileNav();
+    expect(within(nav).getByRole('link', { name: 'Help' })).toHaveAttribute('href', '/#faqs');
+    expect(within(nav).queryByRole('link', { name: 'First Trek?' })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: 'Stories' })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: 'Certificates' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Message Us' })).not.toBeInTheDocument();
   });
 
-  it('offers Home and category links on pages without the homepage layout', () => {
+  it('offers Home and category links on other pages', () => {
     renderNavbar();
     openMenu();
-    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
-    expect(screen.queryByRole('link', { name: 'Upcoming Treks' })).not.toBeInTheDocument();
+    expect(within(mobileNav()).getByRole('link', { name: 'Start' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: 'Weekend Treks' })).toHaveAttribute(
       'href',
       '/destinations?category=weekend',
@@ -125,7 +181,7 @@ describe('<Navbar> mobile menu', () => {
 
   it('filters by category and closes when a category is picked', () => {
     const onSelectCategory = vi.fn();
-    renderNavbar({ sections: ['upcoming_batches'], onSelectCategory });
+    renderNavbar({ isHomepage: true, onSelectCategory });
     openMenu();
     const categories = screen.getByRole('list', { name: 'Trek categories' });
     fireEvent.click(within(categories).getByRole('link', { name: 'Himalayan Treks' }));
@@ -137,10 +193,10 @@ describe('<Navbar> mobile menu', () => {
   });
 
   it('closes on a link click, Escape and an outside tap', () => {
-    renderNavbar({ sections: ['faqs'] });
+    renderNavbar({ isHomepage: true });
 
     openMenu();
-    fireEvent.click(screen.getByRole('link', { name: 'FAQs' }));
+    fireEvent.click(within(mobileNav()).getByRole('link', { name: 'Help' }));
     expect(screen.queryByRole('navigation', { name: 'Mobile navigation' })).not.toBeInTheDocument();
 
     const button = openMenu();
@@ -157,15 +213,30 @@ describe('<Navbar> mobile menu', () => {
     const onOpenStatusDrawer = vi.fn();
     renderNavbar({ onOpenStatusDrawer });
     openMenu();
-    fireEvent.click(
-      within(screen.getByRole('navigation', { name: 'Mobile navigation' })).getByRole('button', {
-        name: 'Service Status',
-      }),
-    );
+    fireEvent.click(within(mobileNav()).getByRole('button', { name: 'Service Status' }));
     expect(onOpenStatusDrawer).toHaveBeenCalledOnce();
-    expect(screen.getByRole('button', { name: 'Open menu' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
+  });
+});
+
+describe('<Navbar> desktop', () => {
+  it('shows the desktop links and button from the CMS', () => {
+    renderNavbar();
+    const primary = screen.getByRole('navigation', { name: 'Primary navigation' });
+    expect(within(primary).getByRole('link', { name: 'All Trails' })).toBeInTheDocument();
+    expect(within(primary).getByRole('link', { name: 'Help' })).toBeInTheDocument();
+    expect(within(primary).queryByRole('link', { name: 'Departures' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Find a Trek' })).toHaveAttribute(
+      'href',
+      '/destinations',
     );
+  });
+
+  it('drops the desktop button when the CMS turns it off', () => {
+    renderNavbar({
+      siteSettings: settings({
+        navigation: { ...NAVIGATION, desktopCta: { enabled: false, label: 'Find a Trek' } },
+      }),
+    });
+    expect(screen.queryByRole('link', { name: 'Find a Trek' })).not.toBeInTheDocument();
   });
 });

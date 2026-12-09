@@ -1,4 +1,5 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { TrustBadges } from '../components/common/TrustBadges';
 import { AnnouncementBar } from '../components/landing/AnnouncementBar';
 import { Footer } from '../components/landing/Footer';
@@ -51,6 +52,13 @@ export function LandingPage({
   onRefreshStatus,
 }: LandingPageProps) {
   const [activeCategory, setActiveCategory] = useState<string>('all');
+  const { hash } = useLocation();
+
+  // Menu links from other pages arrive as /#section; jump there once sections render.
+  useEffect(() => {
+    if (isLoading || !hash) return;
+    document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView?.();
+  }, [isLoading, hash]);
   const [isStatusDrawerOpen, setIsStatusDrawerOpen] = useState<boolean>(false);
   const [selectedBatch, setSelectedBatch] = useState<TripBatchCardData | null>(null);
 
@@ -131,7 +139,7 @@ export function LandingPage({
         serviceStatus={serviceStatus}
         onSelectCategory={setActiveCategory}
         onOpenStatusDrawer={() => setIsStatusDrawerOpen(true)}
-        sections={orderedSections.map((section) => section.key)}
+        isHomepage
       />
 
       <main className="flex-1 w-full max-w-6xl mx-auto flex flex-col gap-section px-page-margin md:px-gutter-xl py-gutter-lg md:py-gutter-xl">

@@ -1,11 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import type {
-  CategoryFilter,
-  LandingSectionKey,
-  PublicServiceStatus,
-  SiteSettings,
-} from '../../types/landing';
+import type { CategoryFilter, PublicServiceStatus, SiteSettings } from '../../types/landing';
+import { resolveNavLinks, type ResolvedNavLink } from '../../utils/navigation';
 import { CloseIcon, MenuIcon, RawEscapeMark, WhatsAppIcon } from '../common/Icons';
 
 interface NavbarProps {
@@ -14,20 +10,33 @@ interface NavbarProps {
   serviceStatus: PublicServiceStatus;
   onSelectCategory?: (slug: string) => void;
   onOpenStatusDrawer: () => void;
-  /**
-   * Visible homepage sections, in layout order. Only the homepage passes these; the mobile
-   * menu then links to the enabled sections on the same page.
-   */
-  sections?: LandingSectionKey[];
+  /** The homepage links its sections as same-page anchors; other pages use `/#…`. */
+  isHomepage?: boolean;
 }
 
-/** Homepage sections the mobile menu can jump to, with their anchor ids. */
-const SECTION_LINKS: Partial<Record<LandingSectionKey, { href: string; label: string }>> = {
-  upcoming_batches: { href: '#upcoming-batches', label: 'Upcoming Treks' },
-  beginner_guide: { href: '#beginner-guide', label: 'New to Trekking' },
-  reviews: { href: '#traveller-stories', label: 'Traveller Stories' },
-  faqs: { href: '#faqs', label: 'FAQs' },
-};
+const DESKTOP_LINK_CLASS =
+  'font-label text-label-lg text-on-surface hover:text-secondary transition-colors duration-state-change ease-state-change';
+
+/** Renders a CMS menu link: same-page anchors as `<a>`, routes through the router. */
+function MenuLink({
+  link,
+  className,
+  onClick,
+}: {
+  link: ResolvedNavLink;
+  className: string;
+  onClick?: () => void;
+}) {
+  return link.isAnchor ? (
+    <a href={link.href} onClick={onClick} className={className}>
+      {link.label}
+    </a>
+  ) : (
+    <Link to={link.href} onClick={onClick} className={className}>
+      {link.label}
+    </Link>
+  );
+}
 
 const CATEGORY_CHIP_CLASS =
   'inline-flex items-center min-h-[40px] px-gutter-md rounded-full border border-outline-variant font-label text-label-md text-on-surface hover:bg-surface-container';
@@ -51,7 +60,7 @@ export function Navbar({
   serviceStatus,
   onSelectCategory,
   onOpenStatusDrawer,
-  sections,
+  isHomepage = false,
 }: NavbarProps) {
   const navCategories = categories.slice(0, 2);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -83,10 +92,12 @@ export function Navbar({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [isMenuOpen]);
 
-  const sectionLinks = (sections ?? []).flatMap((key) => {
-    const link = SECTION_LINKS[key];
-    return link ? [link] : [];
-  });
+  const navigation = siteSettings?.navigation;
+  const linkOptions = { isHomepage, homepageSections: siteSettings?.homepageSections };
+  const desktopLinks = resolveNavLinks(navigation, { ...linkOptions, placement: 'desktop' });
+  const mobileLinks = resolveNavLinks(navigation, { ...linkOptions, placement: 'mobile' });
+  const whatsappCta =
+    navigation?.whatsappCta.enabled && siteSettings?.whatsappUrl ? navigation.whatsappCta : null;
 
   return (
     <div
@@ -131,12 +142,9 @@ export function Navbar({
         </Link>
 
         <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-gutter-xl">
-          <Link
-            to="/destinations"
-            className="font-label text-label-lg text-on-surface hover:text-secondary transition-colors duration-state-change ease-state-change"
-          >
-            Destinations
-          </Link>
+          {desktopLinks.map((link) => (
+            <MenuLink key={link.key} link={link} className={DESKTOP_LINK_CLASS} />
+          ))}
           {onSelectCategory
             ? navCategories.map((category) => (
                 <a
@@ -163,12 +171,14 @@ export function Navbar({
         </nav>
 
         <div className="flex items-center gap-gutter-sm">
-          <Link
-            to="/destinations"
-            className="hidden md:inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-secondary transition-colors duration-state-change ease-state-change"
-          >
-            Explore Treks
-          </Link>
+          {navigation?.desktopCta.enabled && (
+            <Link
+              to="/destinations"
+              className="hidden md:inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-secondary transition-colors duration-state-change ease-state-change"
+            >
+              {navigation.desktopCta.label}
+            </Link>
+          )}
           <button
             ref={menuButtonRef}
             type="button"
@@ -190,27 +200,14 @@ export function Navbar({
           className="md:hidden relative max-w-6xl mx-auto mt-gutter-sm max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl bg-surface border border-outline-variant shadow-xl p-gutter-md flex flex-col gap-gutter-md"
         >
           <nav aria-label="Mobile navigation" className="flex flex-col gap-gutter-xs">
-            <Link to="/destinations" onClick={() => closeMenu()} className={MENU_LINK_CLASS}>
-              All Destinations
-            </Link>
-            {sections === undefined && (
-              <Link to="/" onClick={() => closeMenu()} className={MENU_LINK_CLASS}>
-                Home
-              </Link>
-            )}
-            {sectionLinks.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
+            {mobileLinks.map((link) => (
+              <MenuLink
+                key={link.key}
+                link={link}
                 onClick={() => closeMenu()}
                 className={MENU_LINK_CLASS}
-              >
-                {link.label}
-              </a>
+              />
             ))}
-            <Link to="/verify-certificate" onClick={() => closeMenu()} className={MENU_LINK_CLASS}>
-              Verify Certificate
-            </Link>
             <button
               type="button"
               onClick={() => {
@@ -235,7 +232,7 @@ export function Navbar({
               <ul aria-label="Trek categories" className="flex flex-wrap gap-gutter-xs px-gutter-xs">
                 {categories.map((category) => (
                   <li key={category.id}>
-                    {onSelectCategory && sections ? (
+                    {onSelectCategory && isHomepage ? (
                       // Homepage: filter the upcoming batches and jump to them.
                       <a
                         href="#upcoming-batches"
@@ -273,7 +270,7 @@ export function Navbar({
             </div>
           )}
 
-          {siteSettings?.whatsappUrl && (
+          {whatsappCta && siteSettings?.whatsappUrl && (
             <a
               href={siteSettings.whatsappUrl}
               target="_blank"
@@ -282,7 +279,7 @@ export function Navbar({
               className="w-full min-h-[48px] inline-flex items-center justify-center gap-gutter-sm rounded-md bg-success text-on-success font-label text-label-lg hover:bg-primary transition-colors duration-state-change ease-state-change"
             >
               <WhatsAppIcon className="w-5 h-5 shrink-0" />
-              Chat on WhatsApp
+              {whatsappCta.label}
             </a>
           )}
         </div>
