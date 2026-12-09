@@ -23,6 +23,8 @@ interface Breakdown {
   groupDiscountInr: number;
   promoCode: string | null;
   promoDiscountInr: number;
+  referralCode: string | null;
+  referralDiscountInr: number;
   totalInr: number;
 }
 
@@ -33,6 +35,8 @@ function reservationBreakdown(reservation: BookingReservation): Breakdown {
     groupDiscountInr: reservation.groupDiscountInr ?? 0,
     promoCode: reservation.promoCode ?? null,
     promoDiscountInr: reservation.promoDiscountInr ?? 0,
+    referralCode: reservation.referralCodeUsed ?? null,
+    referralDiscountInr: reservation.referralDiscountInr ?? 0,
     totalInr: reservation.totalAmountInr,
   };
 }
@@ -96,6 +100,8 @@ export function CheckoutSummaryCard({
           groupDiscountInr: quote.groupDiscountInr,
           promoCode: quote.promoCode,
           promoDiscountInr: quote.promoDiscountInr,
+          referralCode: quote.referralCode ?? null,
+          referralDiscountInr: quote.referralDiscountInr ?? 0,
           totalInr: quote.totalInr,
         }
       : {
@@ -104,6 +110,8 @@ export function CheckoutSummaryCard({
           groupDiscountInr: 0,
           promoCode: null,
           promoDiscountInr: 0,
+          referralCode: null,
+          referralDiscountInr: 0,
           totalInr: unitPriceInr * activeSeatCount + addonsInr,
         };
   const totalFormatted = reservation ? reservation.totalFormatted : formatInr(breakdown.totalInr);
@@ -212,6 +220,20 @@ export function CheckoutSummaryCard({
             </span>
             <span className="font-mono text-success tabular-nums">
               −{formatInr(breakdown.promoDiscountInr)}
+            </span>
+          </div>
+        )}
+
+        {breakdown.referralDiscountInr > 0 && (
+          <div
+            data-testid="checkout-referral-discount"
+            className="flex items-center justify-between gap-gutter-sm"
+          >
+            <span className="text-on-surface-variant">
+              Squad referral <span className="font-mono">{breakdown.referralCode}</span>
+            </span>
+            <span className="font-mono text-success tabular-nums">
+              −{formatInr(breakdown.referralDiscountInr)}
             </span>
           </div>
         )}

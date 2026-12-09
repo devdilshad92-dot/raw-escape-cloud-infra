@@ -84,6 +84,9 @@ export function CheckoutPage() {
   const requestedPackageId = searchParams.get('package');
   const requestedSeatsParam = searchParams.get('seats');
   const requestedGearParam = searchParams.get('gear');
+  const requestedReferralParam = (searchParams.get('ref') ?? searchParams.get('referral'))
+    ?.trim()
+    .toUpperCase() || null;
   const navigate = useNavigate();
 
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
@@ -108,6 +111,7 @@ export function CheckoutPage() {
   const [whatsappOptIn, setWhatsappOptIn] = useState<boolean>(false);
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => generateIdempotencyKey());
   const [appliedPromo, setAppliedPromo] = useState<string | null>(null);
+  const [appliedReferral, setAppliedReferral] = useState<string | null>(requestedReferralParam);
   const [packageId, setPackageId] = useState<string | null>(null);
   const [gearQuantities, setGearQuantities] = useState<GearQuantities>({});
   const [paymentOption, setPaymentOption] = useState<PaymentOption>('FULL');
@@ -205,6 +209,7 @@ export function CheckoutPage() {
     batchId: batch?.id ?? null,
     seatCount,
     promoCode: appliedPromo,
+    referralCode: appliedReferral,
     packageId,
     gear,
     enabled: Boolean(batch) && !reservation,
@@ -213,6 +218,7 @@ export function CheckoutPage() {
   const gearLines = quote?.gearAddons ?? estimateGearAddons(trip?.gearItems, gear);
   const gearTotalInr = quote ? (quote.addonsTotalInr ?? 0) : addonsTotal(gearLines);
   const promoError = appliedPromo && quote?.promoError ? quote.promoError : null;
+  const referralError = appliedReferral && quote?.referralError ? quote.referralError : null;
 
   // The deposit choice appears when the batch offers one, unless the live quote says the
   // deposit would not be below the discounted total.
@@ -255,6 +261,16 @@ export function CheckoutPage() {
 
   const handleRemovePromo = () => {
     setAppliedPromo(null);
+    setIdempotencyKey(generateIdempotencyKey());
+  };
+
+  const handleApplyReferral = (code: string) => {
+    setAppliedReferral(code);
+    setIdempotencyKey(generateIdempotencyKey());
+  };
+
+  const handleRemoveReferral = () => {
+    setAppliedReferral(null);
     setIdempotencyKey(generateIdempotencyKey());
   };
 
@@ -370,6 +386,7 @@ export function CheckoutPage() {
           idempotencyKey,
           // Skip a code the live quote already rejected; the server re-checks any code sent.
           promoCode: appliedPromo && !promoError ? appliedPromo : null,
+          ...(appliedReferral && !referralError ? { referralCode: appliedReferral } : {}),
           paymentOption: effectivePaymentOption,
           packageId,
           gear,
@@ -804,6 +821,24 @@ export function CheckoutPage() {
                           onApply={handleApplyPromo}
                           onRemove={handleRemovePromo}
                         />
+
+                        {(siteSettings?.enableSquadReferrals || appliedReferral) && (
+                          <PromoCodeField
+                            label="Squad referral code (optional)"
+                            placeholder="e.g. SQUAD-A1B2C3"
+                            appliedCode={appliedReferral}
+                            discountFormatted={
+                              quote && (quote.referralDiscountInr ?? 0) > 0
+                                ? `₹${(quote.referralDiscountInr ?? 0).toLocaleString('en-IN')}`
+                                : null
+                            }
+                            error={referralError}
+                            isChecking={isQuoteLoading}
+                            disabled={isReserving}
+                            onApply={handleApplyReferral}
+                            onRemove={handleRemoveReferral}
+                          />
+                        )}
 
                         {advanceTotalInr !== null && (
                           <PaymentOptionSelector

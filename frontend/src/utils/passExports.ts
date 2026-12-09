@@ -37,16 +37,31 @@ export function buildCalendarIcsContent(
   const dtStart = toCompactDate(booking.batch.startDate);
   const dtEnd = addOneDayCompact(booking.batch.endDate);
   const summary = `${booking.batch.tripTitle} (${booking.batch.batchCode})`;
+  const meetingLabel = booking.meetingPoint
+    ? [
+        `${booking.meetingPoint.name} (${booking.meetingPoint.time})`,
+        booking.meetingPoint.location,
+        booking.meetingPoint.latitude != null && booking.meetingPoint.longitude != null
+          ? `https://maps.google.com/?q=${booking.meetingPoint.latitude},${booking.meetingPoint.longitude}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' — ')
+    : null;
+  const locationText = meetingLabel ?? booking.batch.locationSummary;
   const description = [
     `Booking Reference: ${booking.publicReference}`,
     `Status: ${booking.status}`,
     `Lead Traveler: ${booking.leadName}`,
     `Seats Reserved: ${booking.seatCount}`,
     `Pickup Point: ${booking.pickupPoint ?? 'To be coordinated'}`,
+    meetingLabel ? `Meeting Point: ${meetingLabel}` : null,
     `Total Amount: ${booking.totalFormatted}`,
-  ].join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 
-  return [
+  const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     `PRODID:-//${escapeIcsText(siteTitle)}//Trek Booking Pass//EN`,
@@ -58,13 +73,17 @@ export function buildCalendarIcsContent(
     `DTSTART;VALUE=DATE:${dtStart}`,
     `DTEND;VALUE=DATE:${dtEnd}`,
     `SUMMARY:${escapeIcsText(summary)}`,
-    `LOCATION:${escapeIcsText(booking.batch.locationSummary)}`,
+    `LOCATION:${escapeIcsText(locationText)}`,
     `DESCRIPTION:${escapeIcsText(description)}`,
-    'STATUS:CONFIRMED',
-    'END:VEVENT',
-    'END:VCALENDAR',
-    '',
-  ].join('\r\n');
+  ];
+  if (
+    booking.meetingPoint?.latitude != null &&
+    booking.meetingPoint?.longitude != null
+  ) {
+    lines.push(`GEO:${booking.meetingPoint.latitude};${booking.meetingPoint.longitude}`);
+  }
+  lines.push('STATUS:CONFIRMED', 'END:VEVENT', 'END:VCALENDAR', '');
+  return lines.join('\r\n');
 }
 
 /**
@@ -76,11 +95,18 @@ export function buildGoogleCalendarUrl(
 ): string {
   const start = toCompactDate(booking.batch.startDate);
   const end = addOneDayCompact(booking.batch.endDate);
+  const meetingCoords =
+    booking.meetingPoint?.latitude != null && booking.meetingPoint?.longitude != null
+      ? ` (${booking.meetingPoint.latitude}, ${booking.meetingPoint.longitude})`
+      : '';
+  const location = booking.meetingPoint
+    ? `${booking.meetingPoint.name}${booking.meetingPoint.location ? `, ${booking.meetingPoint.location}` : ''}${meetingCoords}`
+    : booking.batch.locationSummary;
   const params = new URLSearchParams({
     action: 'TEMPLATE',
     text: `${siteTitle}: ${booking.batch.tripTitle} (${booking.batch.batchCode})`,
     dates: `${start}/${end}`,
-    location: booking.batch.locationSummary,
+    location,
     details: `Booking Ref: ${booking.publicReference} | Seats: ${booking.seatCount} | Pickup: ${
       booking.pickupPoint ?? 'TBA'
     }`,

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BookingPassCard } from '../components/booking/BookingPassCard';
+import { DepartureCountdownHub } from '../components/booking/DepartureCountdownHub';
 import { PackingChecklist } from '../components/booking/PackingChecklist';
+import { SquadReferralCard } from '../components/booking/SquadReferralCard';
 import { CertificateDownload } from '../components/certificates/CertificateDownload';
 import { ArrowBackIcon, RefreshIcon } from '../components/common/Icons';
 import { Footer } from '../components/landing/Footer';
@@ -67,6 +69,7 @@ export function BookingConfirmationPage() {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [isStatusDrawerOpen, setIsStatusDrawerOpen] = useState<boolean>(false);
+  const [packingPercent, setPackingPercent] = useState<number | null>(null);
 
   const refreshStatus = useCallback(async () => {
     setServiceStatus({
@@ -307,6 +310,31 @@ export function BookingConfirmationPage() {
               )}
             </section>
 
+            {booking.status === 'CONFIRMED' && siteSettings?.departureHub?.enabled && (
+              <DepartureCountdownHub
+                booking={booking}
+                config={siteSettings.departureHub}
+                siteTitle={siteSettings.siteTitle}
+                auth={{
+                  token: queryToken ?? booking.lookupToken,
+                  email: authEmail || booking.leadEmail,
+                }}
+                packingPercent={packingPercent}
+                onBookingUpdated={(updated) => setBooking(updated)}
+              />
+            )}
+
+            {booking.status === 'CONFIRMED' &&
+              siteSettings?.enableSquadReferrals !== false &&
+              booking.squadReferralCode && (
+                <SquadReferralCard
+                  squadReferralCode={booking.squadReferralCode}
+                  referralDiscountInr={siteSettings?.referralDiscountInr ?? 250}
+                  tripTitle={booking.batch.tripTitle}
+                  batchId={booking.batch.id}
+                />
+              )}
+
             {booking.status === 'COMPLETED' && (
               <CertificateDownload
                 publicReference={booking.publicReference}
@@ -323,6 +351,7 @@ export function BookingConfirmationPage() {
                 key={booking.publicReference}
                 bookingReference={booking.publicReference}
                 groups={booking.packingList}
+                onProgressChange={setPackingPercent}
               />
             )}
           </>
