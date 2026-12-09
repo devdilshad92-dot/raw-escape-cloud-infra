@@ -50,7 +50,12 @@ export function GearAddonSelector({
             return [
               <li
                 key={key}
-                className="flex flex-wrap items-center justify-between gap-gutter-sm p-gutter-sm rounded-md bg-surface"
+                data-selected={quantity > 0}
+                className={`flex flex-wrap items-center justify-between gap-gutter-sm p-gutter-md rounded-xl border transition-[box-shadow,background-color,border-color] duration-state-change ${
+                  quantity > 0
+                    ? 'border-primary ring-2 ring-primary bg-primary/[0.04]'
+                    : 'border-stone-200/70 bg-surface-container-lowest'
+                }`}
               >
                 <span className="flex flex-col">
                   <span className="font-body text-body-md text-on-surface">{label}</span>
@@ -65,7 +70,7 @@ export function GearAddonSelector({
                     aria-label={`Fewer: ${label}`}
                     disabled={disabled || quantity <= 0}
                     onClick={() => onChange(key, quantity - 1)}
-                    className="w-9 h-9 rounded-md border border-outline-variant bg-surface-container-low disabled:opacity-40"
+                    className="w-9 h-9 rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary active:scale-95 transition-transform disabled:opacity-40"
                   >
                     −
                   </button>
@@ -81,7 +86,7 @@ export function GearAddonSelector({
                     aria-label={`More: ${label}`}
                     disabled={disabled || quantity >= MAX_GEAR_QUANTITY}
                     onClick={() => onChange(key, quantity + 1)}
-                    className="w-9 h-9 rounded-md border border-outline-variant bg-surface-container-low disabled:opacity-40"
+                    className="w-9 h-9 rounded-full border border-outline-variant bg-surface-container-lowest hover:border-primary active:scale-95 transition-transform disabled:opacity-40"
                   >
                     +
                   </button>

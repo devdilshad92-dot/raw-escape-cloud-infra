@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Clock, Gauge, MapPin, Mountain, Tag, type LucideIcon } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowBackIcon,
@@ -28,6 +29,8 @@ import { ReadinessCheckWidget } from '../components/destinations/ReadinessCheckW
 import { TrailWeatherCard } from '../components/destinations/TrailWeatherCard';
 import { AltitudeLandmarkScale } from '../components/destinations/AltitudeLandmarkScale';
 import { TripQuestionsSection } from '../components/destinations/TripQuestionsSection';
+import { TrekGallery } from '../components/destinations/TrekGallery';
+import { MotionReveal } from '../components/motion/MotionReveal';
 import { CostSplitterDrawer } from '../components/destinations/CostSplitterDrawer';
 import { parseGearParam, parseTravellersParam } from '../utils/costSplit';
 import type { GearQuantities } from '../utils/gear';
@@ -101,7 +104,6 @@ export function TrekDetailPage() {
   const [trip, setTrip] = useState<TripDetail | null>(null);
   const [serviceStatus, setServiceStatus] = useState<PublicServiceStatus>(INITIAL_STATUS);
 
-  const [selectedImageIdx, setSelectedImageIdx] = useState<number>(0);
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
   const [selectedPackageId, setSelectedPackageId] = useState<string | null>(null);
   const [travellers, setTravellers] = useState<number>(1);
@@ -132,7 +134,6 @@ export function TrekDetailPage() {
     setIsLoading(true);
     setError(null);
     setIsNotFound(false);
-    setSelectedImageIdx(0);
 
     async function loadTrek() {
       try {
@@ -244,6 +245,42 @@ export function TrekDetailPage() {
       ? { price: trip.priceFormatted, originalPrice: trip.originalPriceFormatted ?? null }
       : null;
   const packagePrice = selectedPackage ? packagePriceLabels(selectedPackage) : null;
+  const specs: {
+    key: string;
+    icon: LucideIcon;
+    label: string;
+    value: ReactNode;
+    testId?: string;
+  }[] = trip
+    ? [
+        { key: 'duration', icon: Clock, label: 'Duration', value: trip.durationLabel },
+        { key: 'difficulty', icon: Gauge, label: 'Difficulty', value: trip.difficulty },
+        ...(trip.maxAltitudeM
+          ? [
+              {
+                key: 'altitude',
+                icon: Mountain,
+                label: 'Max Altitude',
+                value: formatAltitude(trip.maxAltitudeM),
+                testId: 'trip-max-altitude',
+              },
+            ]
+          : []),
+        { key: 'region', icon: MapPin, label: 'Region', value: trip.locationSummary },
+        {
+          key: 'price',
+          icon: Tag,
+          label: 'Starting From',
+          value: (
+            <PriceTag
+              price={startingPrice?.price ?? trip.priceFormatted}
+              originalPrice={startingPrice?.originalPrice}
+              className="flex items-baseline gap-gutter-xs"
+            />
+          ),
+        },
+      ]
+    : [];
   // Per-seat price that applies to the current choice: the package price replaces batch prices.
   const activePrice = packagePrice
     ? packagePrice
@@ -294,7 +331,6 @@ export function TrekDetailPage() {
     }
   };
 
-  const activePhoto = gallery[selectedImageIdx] ?? gallery[0] ?? null;
 
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface">
@@ -439,99 +475,35 @@ export function TrekDetailPage() {
                 <VibeBadges badges={trip.vibeBadges} label={`${trip.title} highlights`} />
               </header>
 
-              {activePhoto && (
-                <section aria-label="Trek photo gallery" className="flex flex-col gap-gutter-sm">
-                  <div className="relative aspect-[16/9] w-full rounded-xl overflow-hidden bg-surface-container border border-outline-variant">
-                    <motion.img
-                      key={activePhoto.url}
-                      initial={{ opacity: 0.6 }}
-                      animate={{ opacity: 1 }}
-                      transition={SURFACE_ENTER_TRANSITION}
-                      src={activePhoto.url}
-                      alt={activePhoto.alt}
-                      className="w-full h-full object-cover"
-                    />
-                    {activePhoto.caption && (
-                      <p className="absolute bottom-3 left-3 px-gutter-md py-gutter-xs rounded bg-scrim/70 text-surface font-body text-body-sm">
-                        {activePhoto.caption}
-                      </p>
-                    )}
-                  </div>
+              <TrekGallery photos={gallery} tripTitle={trip.title} />
 
-                  {gallery.length > 1 && (
-                    <div className="flex gap-gutter-sm overflow-x-auto pb-1">
-                      {gallery.map((photo, index) => {
-                        const isSelected = index === selectedImageIdx;
-                        return (
-                          <button
-                            key={`${photo.url}-${index}`}
-                            type="button"
-                            aria-pressed={isSelected}
-                            aria-label={`View gallery image ${index + 1}: ${photo.alt}`}
-                            onClick={() => setSelectedImageIdx(index)}
-                            className={
-                              isSelected
-                                ? 'w-24 h-16 shrink-0 rounded-md overflow-hidden border-2 border-primary'
-                                : 'w-24 h-16 shrink-0 rounded-md overflow-hidden border border-outline-variant opacity-75 hover:opacity-100 transition-opacity'
-                            }
-                          >
-                            <img
-                              src={photo.url}
-                              alt={photo.alt}
-                              className="w-full h-full object-cover"
-                            />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </section>
-              )}
-
-              <section
-                aria-label="Quick trek specs"
-                className={`grid grid-cols-2 gap-gutter-md ${trip.maxAltitudeM ? 'md:grid-cols-3 lg:grid-cols-5' : 'md:grid-cols-4'}`}
-              >
-                <div className="p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant">
-                  <p className="font-mono text-mono-sm text-on-surface-variant">Duration</p>
-                  <p className="font-headline text-title-md text-on-surface mt-1">
-                    {trip.durationLabel}
-                  </p>
-                </div>
-                <div className="p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant">
-                  <p className="font-mono text-mono-sm text-on-surface-variant">Difficulty</p>
-                  <p className="font-headline text-title-md text-on-surface mt-1">
-                    {trip.difficulty}
-                  </p>
-                </div>
-                {trip.maxAltitudeM ? (
-                  <div className="p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant">
-                    <p className="font-mono text-mono-sm text-on-surface-variant">Max Altitude</p>
-                    <p
-                      data-testid="trip-max-altitude"
-                      className="font-headline text-title-md text-on-surface mt-1"
+              <MotionReveal>
+                <dl
+                  aria-label="Quick trek specs"
+                  className="grid grid-cols-2 gap-gutter-sm md:flex md:gap-0 md:divide-x md:divide-stone-200 md:rounded-2xl md:border md:border-stone-200/70 md:bg-surface-container-lowest md:shadow-card"
+                >
+                  {specs.map(({ key, icon: Icon, label, value, testId }) => (
+                    <div
+                      key={key}
+                      className={`flex items-center gap-gutter-md rounded-2xl border border-stone-200/70 bg-surface-container-lowest p-gutter-md md:flex-1 md:rounded-none md:border-0 md:bg-transparent md:px-gutter-lg md:py-gutter-lg ${
+                        key === 'price' ? 'col-span-2 md:col-span-1' : ''
+                      }`}
                     >
-                      {formatAltitude(trip.maxAltitudeM)}
-                    </p>
-                  </div>
-                ) : null}
-                <div className="p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant">
-                  <p className="font-mono text-mono-sm text-on-surface-variant">Region</p>
-                  <p className="font-headline text-title-md text-on-surface mt-1">
-                    {trip.locationSummary}
-                  </p>
-                </div>
-                <div className="p-gutter-md rounded-lg bg-surface-container-low border border-outline-variant">
-                  <p className="font-mono text-mono-sm text-on-surface-variant">Starting From</p>
-                  <div className="mt-1">
-                    <PriceTag
-                      price={startingPrice?.price ?? trip.priceFormatted}
-                      originalPrice={startingPrice?.originalPrice}
-                      className="flex flex-col items-start"
-                    />
-                  </div>
-                </div>
-              </section>
+                      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-container/60 text-primary">
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <div className="flex min-w-0 flex-col">
+                        <dt className="font-label text-label-sm uppercase tracking-[0.12em] text-on-surface-variant">
+                          {label}
+                        </dt>
+                        <dd data-testid={testId} className="font-title text-title-md text-on-surface tabular-nums">
+                          {value}
+                        </dd>
+                      </div>
+                    </div>
+                  ))}
+                </dl>
+              </MotionReveal>
 
               <TrustBadges badges={siteSettings?.trustBadges} />
 
@@ -746,7 +718,7 @@ export function TrekDetailPage() {
               ) : null}
 
               <section aria-labelledby="itinerary-heading" className="flex flex-col gap-gutter-md">
-                <h2 id="itinerary-heading" className="font-headline text-headline-md text-on-surface">
+                <h2 id="itinerary-heading" className="font-display text-headline-lg text-on-surface tracking-tight">
                   Day-by-Day Itinerary
                 </h2>
 
@@ -755,53 +727,68 @@ export function TrekDetailPage() {
                     Detailed itinerary schedule will be shared upon batch confirmation.
                   </p>
                 ) : (
-                  <div className="flex flex-col gap-gutter-sm">
-                    {trip.itinerary.map((item) => {
+                  <ol className="relative flex flex-col gap-gutter-md">
+                    {trip.itinerary.map((item, index) => {
                       const isExpanded = expandedDays.includes(item.day);
+                      const isLast = index === trip.itinerary.length - 1;
                       return (
-                        <article
-                          key={item.day}
-                          className="rounded-lg border border-outline-variant bg-surface-container-low overflow-hidden"
-                        >
-                          <button
-                            type="button"
-                            aria-expanded={isExpanded}
-                            onClick={() => toggleItineraryDay(item.day)}
-                            className="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left hover:bg-surface-container transition-colors"
-                          >
-                            <div className="flex items-center gap-gutter-md">
-                              <span className="px-gutter-sm py-gutter-xs rounded bg-primary-container text-on-primary-container font-mono text-mono-sm shrink-0">
-                                Day {item.day}
-                              </span>
-                              <h3 className="font-headline text-title-md text-on-surface">
-                                {item.title}
-                              </h3>
-                            </div>
-                            <ExpandMoreIcon
-                              className={`w-5 h-5 text-on-surface-variant shrink-0 transition-transform duration-200 ${
-                                isExpanded ? 'rotate-180' : 'rotate-0'
-                              }`}
+                        <MotionReveal as="li" key={item.day} index={index} className="relative flex gap-gutter-md md:gap-gutter-lg">
+                          {/* Trail line joining this milestone to the next one. */}
+                          {!isLast && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute left-5 top-10 -bottom-gutter-md w-px -translate-x-1/2 bg-gradient-to-b from-primary/50 to-stone-300"
                             />
-                          </button>
-                          <AnimatePresence initial={false}>
-                            {isExpanded && (
-                              <motion.div
-                                initial={{ opacity: 0, y: -4 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, y: -4 }}
-                                transition={SURFACE_ENTER_TRANSITION}
-                                className="px-gutter-lg pb-gutter-lg pt-gutter-xs border-t border-outline-variant/60"
-                              >
-                                <p className="font-body text-body-md text-on-surface-variant">
-                                  {item.description}
-                                </p>
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
-                        </article>
+                          )}
+                          <span
+                            aria-hidden="true"
+                            className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-display text-title-md tabular-nums ring-4 ring-surface transition-colors ${
+                              isExpanded ? 'bg-pine-gradient text-on-primary' : 'bg-surface-container-lowest text-primary border border-primary/40'
+                            }`}
+                          >
+                            {item.day}
+                          </span>
+                          <article className="flex-1 min-w-0 rounded-2xl border border-stone-200/70 bg-surface-container-lowest shadow-card overflow-hidden">
+                            <button
+                              type="button"
+                              aria-expanded={isExpanded}
+                              onClick={() => toggleItineraryDay(item.day)}
+                              className="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left hover:bg-surface-container-low transition-colors"
+                            >
+                              <div className="flex flex-col gap-0.5 min-w-0">
+                                <span className="font-label text-label-sm uppercase tracking-[0.14em] text-accent-ink">
+                                  Day {item.day}
+                                </span>
+                                <h3 className="font-display text-title-lg text-on-surface tracking-tight">
+                                  {item.title}
+                                </h3>
+                              </div>
+                              <ExpandMoreIcon
+                                className={`w-5 h-5 text-on-surface-variant shrink-0 transition-transform duration-200 ${
+                                  isExpanded ? 'rotate-180' : 'rotate-0'
+                                }`}
+                              />
+                            </button>
+                            <AnimatePresence initial={false}>
+                              {isExpanded && (
+                                <motion.div
+                                  initial={{ opacity: 0, y: -4 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  exit={{ opacity: 0, y: -4 }}
+                                  transition={SURFACE_ENTER_TRANSITION}
+                                  className="px-gutter-lg pb-gutter-lg pt-gutter-xs border-t border-stone-200/70"
+                                >
+                                  <p className="font-body text-body-md text-on-surface-variant">
+                                    {item.description}
+                                  </p>
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
+                          </article>
+                        </MotionReveal>
                       );
                     })}
-                  </div>
+                  </ol>
                 )}
               </section>
 

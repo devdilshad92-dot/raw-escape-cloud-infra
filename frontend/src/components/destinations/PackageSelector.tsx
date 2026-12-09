@@ -23,8 +23,8 @@ export function PackageSelector({ packages, selectedId, onSelect, labelledBy }: 
             data-testid={`package-${item.id}`}
             className={
               isSelected
-                ? 'cursor-pointer p-gutter-md rounded-lg border-2 border-primary bg-primary-container/25 flex flex-col gap-1 transition-colors focus-within:ring-2 focus-within:ring-primary'
-                : 'cursor-pointer p-gutter-md rounded-lg border border-outline-variant bg-surface-container-low hover:border-secondary flex flex-col gap-1 transition-colors focus-within:ring-2 focus-within:ring-primary'
+                ? 'cursor-pointer p-gutter-lg rounded-2xl border border-primary ring-2 ring-primary bg-primary/[0.04] shadow-card flex flex-col gap-1 transition-[box-shadow,background-color,border-color] duration-state-change focus-within:ring-offset-2 focus-within:ring-offset-surface active:scale-[0.99]'
+                : 'cursor-pointer p-gutter-lg rounded-2xl border border-stone-200/70 bg-surface-container-lowest shadow-card hover:border-primary/50 hover:shadow-card-hover flex flex-col gap-1 transition-[box-shadow,background-color,border-color] duration-state-change focus-within:ring-2 focus-within:ring-primary active:scale-[0.99]'
             }
           >
             <input
