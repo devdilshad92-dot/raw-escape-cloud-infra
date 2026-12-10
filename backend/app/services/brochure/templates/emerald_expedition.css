@@ -1,0 +1,14 @@
+/* Emerald Expedition: deep forest emerald on warm alabaster with terracotta gold. */
+:root {
+  --primary: #143326;
+  --primary-ink: #F7F5F0;
+  --on-accent: #1F1408;
+  --accent-ink: #9A5A22;
+  --ink: #1B2620;
+  --muted: #5E6A62;
+  --paper: #F7F5F0;
+  --panel: #FFFFFF;
+  --rule: #E4DDD0;
+  --cover-shade: linear-gradient(180deg, rgba(20, 51, 38, 0.2) 0%, rgba(20, 51, 38, 0.94) 72%);
+}
+.cover { background: linear-gradient(160deg, #1E4635 0%, #143326 70%); }

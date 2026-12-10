@@ -1,0 +1,17 @@
+/* Desert Royal: palace maroon and sandstone with burnished gold. */
+:root {
+  --primary: #5A2318;
+  --primary-ink: #FBF4E8;
+  --on-accent: #1E1405;
+  --accent-ink: #8A5F17;
+  --ink: #2E1B14;
+  --muted: #6E5A4E;
+  --paper: #FBF4E8;
+  --panel: #FFFDF8;
+  --rule: #E8D7B9;
+  --cover-shade: linear-gradient(180deg, rgba(90, 35, 24, 0.15) 0%, rgba(58, 20, 12, 0.94) 72%);
+}
+.cover { background: linear-gradient(160deg, #6E2D1F 0%, #4A1C13 75%); }
+.masthead-title, .cover-title { letter-spacing: 0.01em; }
+.day-badge { border-radius: 8mm 8mm 2mm 2mm; }
+.masthead { border-bottom-style: double; border-bottom-width: 1.2mm; }

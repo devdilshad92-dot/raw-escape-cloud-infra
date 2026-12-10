@@ -8,11 +8,22 @@ from datetime import date
 from typing import Any
 
 from app.models import Batch, Review, SiteSettings, Trip
-from app.schemas.brochure import AdminBrochureRequest, BrochureBatchDate
+from app.schemas.brochure import (
+    MAGAZINE_TEMPLATES,
+    AdminBrochureRequest,
+    BrochureBatchDate,
+    clean_hotel_details,
+    clean_trip_highlights,
+    resolve_brochure_cancellation_policy,
+    resolve_brochure_sections,
+    theme_template_key,
+)
 from app.services.public_catalog import clean_packing_list, format_inr
 
 MAX_BROCHURE_REVIEWS = 3
 MAX_GALLERY_IMAGES = 2
+# Magazine layouts use two collage photos on the cover and up to three itinerary frames.
+MAX_MAGAZINE_GALLERY_IMAGES = 5
 
 
 @dataclass(frozen=True)
@@ -27,6 +38,27 @@ class TemplateStyle:
 
 
 TEMPLATE_STYLES: dict[str, TemplateStyle] = {
+    "emerald_expedition": TemplateStyle(
+        key="emerald_expedition",
+        label="Emerald Expedition",
+        display_font="Fraunces",
+        body_font="Plus Jakarta Sans",
+        accent="#C67D3B",
+    ),
+    "desert_royal": TemplateStyle(
+        key="desert_royal",
+        label="Desert Royal",
+        display_font="Fraunces",
+        body_font="Plus Jakarta Sans",
+        accent="#B8862F",
+    ),
+    "alpine_snow": TemplateStyle(
+        key="alpine_snow",
+        label="Alpine Snow",
+        display_font="Fraunces",
+        body_font="Plus Jakarta Sans",
+        accent="#2F6F9F",
+    ),
     "editorial_heritage": TemplateStyle(
         key="editorial_heritage",
         label="Editorial Heritage",
@@ -93,6 +125,67 @@ def _paragraphs(text: str | None) -> list[str]:
 
 def _reference(original: int | None, active: int) -> str | None:
     return format_inr(original) if original is not None and original > active else None
+
+
+def resolve_show(trip: Trip, options: AdminBrochureRequest) -> dict[str, bool]:
+    """Per-request toggles win; otherwise the trip's saved brochure sections apply."""
+    saved = resolve_brochure_sections(trip.brochure_sections)
+
+    def pick(override: bool | None, default: bool) -> bool:
+        return default if override is None else override
+
+    return {
+        "highlights": pick(options.show_highlights, saved.highlights),
+        "itinerary": pick(options.show_itinerary, saved.itinerary),
+        "hotels": pick(options.show_hotels, saved.hotels),
+        "inclusions": pick(options.show_inclusions, saved.inclusions_exclusions),
+        "packing_list": pick(options.show_packing_list, saved.packing_list),
+        "pricing": pick(options.show_pricing, saved.pricing_and_qr),
+        "booking_qr": pick(options.show_booking_qr, saved.pricing_and_qr),
+        "terms": pick(options.show_terms, saved.terms_and_cancellation),
+        "pickup_points": options.show_pickup_points,
+        "batches": options.show_batches,
+        "reviews": options.show_reviews,
+        "trust_badges": options.show_trust_badges,
+    }
+
+
+def _meal_line(meals: Any) -> str:
+    return " • ".join(m for m in meals if isinstance(m, str)) if isinstance(meals, list) else ""
+
+
+def _number(value: Any) -> str | None:
+    if isinstance(value, bool) or not isinstance(value, int | float) or value <= 0:
+        return None
+    return f"{value:,.0f}" if float(value).is_integer() else f"{value:,.1f}"
+
+
+def _phones(settings_row: SiteSettings | None) -> list[str]:
+    if settings_row is None:
+        return []
+    phones = [p for p in (settings_row.brochure_phones or []) if isinstance(p, str) and p]
+    return phones or ([settings_row.contact_phone] if settings_row.contact_phone else [])
+
+
+def _website(settings_row: SiteSettings | None, site_url: str) -> dict[str, str] | None:
+    url = (settings_row.brochure_website if settings_row else None) or site_url
+    if not url or not url.startswith("https://"):
+        return None
+    label = url.removeprefix("https://").removeprefix("www.").rstrip("/")
+    return {"url": url, "label": label}
+
+
+def _cancellation(trip: Trip, settings_row: SiteSettings | None) -> dict[str, Any] | None:
+    """A trip's own policy replaces the site-wide brochure policy."""
+    own = _paragraphs(trip.cancellation_policy)
+    if own:
+        return {"intro": "", "paragraphs": own, "items": []}
+    policy = resolve_brochure_cancellation_policy(
+        settings_row.brochure_cancellation_policy if settings_row else None
+    )
+    if policy is None:
+        return None
+    return {"intro": policy.intro, "paragraphs": [], "items": policy.items}
 
 
 def _live_batches(batches: list[Batch], today: date) -> list[dict[str, Any]]:
@@ -165,7 +258,10 @@ def build_brochure_context(
     is_custom_quote: bool,
 ) -> tuple[dict[str, Any], BrochureImages]:
     """Return template variables plus the image URLs the renderer should resolve."""
-    style = TEMPLATE_STYLES[options.template]
+    template_key = options.template or theme_template_key(trip.brochure_theme)
+    style = TEMPLATE_STYLES[template_key]
+    is_magazine = template_key in MAGAZINE_TEMPLATES
+    show = resolve_show(trip, options)
 
     active_price = (
         options.custom_price_inr if options.custom_price_inr is not None else trip.base_price_inr
@@ -204,7 +300,7 @@ def build_brochure_context(
                 if isinstance(img, dict)
             )
             if url
-        ][:MAX_GALLERY_IMAGES],
+        ][: MAX_MAGAZINE_GALLERY_IMAGES if is_magazine else MAX_GALLERY_IMAGES],
     )
 
     site = {
@@ -223,6 +319,27 @@ def build_brochure_context(
 
     context: dict[str, Any] = {
         "template": style.key,
+        "is_magazine": is_magazine,
+        "cover_layout": options.cover_layout or trip.brochure_cover_layout,
+        "terms": [
+            t
+            for t in ((settings_row.brochure_terms_and_conditions if settings_row else None) or [])
+            if isinstance(t, str) and t
+        ],
+        "cancellation": _cancellation(trip, settings_row),
+        "contact": {
+            "phones": _phones(settings_row),
+            "email": (settings_row.brochure_email or settings_row.contact_email)
+            if settings_row
+            else None,
+            "website": _website(settings_row, site_url),
+        },
+        "watermark_opacity": settings_row.brochure_watermark_opacity if settings_row else 0.06,
+        "quote_valid_until": (
+            f"{options.quote_valid_until.day} {options.quote_valid_until:%B %Y}"
+            if options.quote_valid_until
+            else None
+        ),
         "style": style,
         "accent": options.accent_color_hex or style.accent,
         "site": site,
@@ -241,6 +358,10 @@ def build_brochure_context(
                         "day": int(d.get("day", 0)),
                         "title": d.get("title", ""),
                         "description": d.get("description", ""),
+                        "stay": d.get("stay") if isinstance(d.get("stay"), str) else None,
+                        "meals": _meal_line(d.get("meals")),
+                        "altitude_ft": _number(d.get("altitude_ft")),
+                        "distance_km": _number(d.get("distance_km")),
                     }
                     for d in (trip.itinerary or [])
                     if isinstance(d, dict)
@@ -259,6 +380,11 @@ def build_brochure_context(
                 if isinstance(p, dict)
             ],
             "packing_list": clean_packing_list(trip.packing_list),
+            "destination": trip.region or trip.title,
+            "route_label": trip.route_label,
+            "tagline": trip.brochure_tagline or trip.short_description,
+            "highlights": clean_trip_highlights(trip.trip_highlights),
+            "hotels": clean_hotel_details(trip.hotel_details),
         },
         "price": {
             "amount": format_inr(active_price),
@@ -278,15 +404,6 @@ def build_brochure_context(
         "is_custom_quote": is_custom_quote,
         "booking_url": booking_url,
         "generated_on": f"{today.day} {today:%B %Y}",
-        "show": {
-            "itinerary": options.show_itinerary,
-            "inclusions": options.show_inclusions,
-            "pickup_points": options.show_pickup_points,
-            "packing_list": options.show_packing_list,
-            "batches": options.show_batches,
-            "reviews": options.show_reviews,
-            "trust_badges": options.show_trust_badges,
-            "booking_qr": options.show_booking_qr,
-        },
+        "show": show,
     }
     return context, images

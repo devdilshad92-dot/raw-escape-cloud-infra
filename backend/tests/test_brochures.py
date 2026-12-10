@@ -105,6 +105,15 @@ def _fake_trip(**overrides: object) -> SimpleNamespace:
         "exclusions": [],
         "pickup_points": [],
         "packing_list": [],
+        "region": None,
+        "cancellation_policy": None,
+        "brochure_theme": "EMERALD_EXPEDITION",
+        "brochure_cover_layout": "EDITORIAL_COLLAGE",
+        "route_label": None,
+        "brochure_tagline": None,
+        "trip_highlights": [],
+        "hotel_details": [],
+        "brochure_sections": None,
     }
     values.update(overrides)
     return SimpleNamespace(**values)

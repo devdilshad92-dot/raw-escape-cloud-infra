@@ -8,7 +8,7 @@ from app.schemas.public import CamelModel
 
 # Magazine themes are saved per trip (uppercase in the database, lowercase as template keys);
 # the three classic templates stay available in the studio and through `?template=`.
-MagazineOrClassicTemplate = Literal[
+BrochureTemplate = Literal[
     "emerald_expedition",
     "desert_royal",
     "alpine_snow",
@@ -18,9 +18,7 @@ MagazineOrClassicTemplate = Literal[
 ]
 MAGAZINE_TEMPLATES: tuple[str, ...] = ("emerald_expedition", "desert_royal", "alpine_snow")
 CLASSIC_TEMPLATES: tuple[str, ...] = ("editorial_heritage", "alpine_minimal", "midnight_expedition")
-BROCHURE_TEMPLATES: tuple[str, ...] = CLASSIC_TEMPLATES
-BrochureTemplate = Literal["editorial_heritage", "alpine_minimal", "midnight_expedition"]
-DEFAULT_BROCHURE_TEMPLATE: BrochureTemplate = "editorial_heritage"
+BROCHURE_TEMPLATES: tuple[str, ...] = MAGAZINE_TEMPLATES + CLASSIC_TEMPLATES
 
 BrochureThemeValue = Literal["EMERALD_EXPEDITION", "DESERT_ROYAL", "ALPINE_SNOW"]
 BrochureCoverLayoutValue = Literal["FULL_BLEED", "EDITORIAL_COLLAGE"]
@@ -28,10 +26,10 @@ DEFAULT_BROCHURE_THEME: BrochureThemeValue = "EMERALD_EXPEDITION"
 DEFAULT_BROCHURE_COVER_LAYOUT: BrochureCoverLayoutValue = "EDITORIAL_COLLAGE"
 
 
-def theme_template_key(theme: str | None) -> str:
+def theme_template_key(theme: str | None) -> BrochureTemplate:
     """Map a saved trip theme (e.g. "DESERT_ROYAL") to its template key."""
     key = (theme or DEFAULT_BROCHURE_THEME).lower()
-    return key if key in MAGAZINE_TEMPLATES else "emerald_expedition"
+    return key if key in MAGAZINE_TEMPLATES else "emerald_expedition"  # type: ignore[return-value]
 
 
 # Vector icons the template can draw next to a highlight (see brochure/icons.py).
@@ -196,7 +194,9 @@ class BrochureBatchDate(CamelModel):
 class AdminBrochureRequest(CamelModel):
     """Per-quote customization for an admin-generated brochure. Nothing here is persisted."""
 
-    template: BrochureTemplate = DEFAULT_BROCHURE_TEMPLATE
+    # null uses the trip's saved theme / cover layout.
+    template: BrochureTemplate | None = None
+    cover_layout: BrochureCoverLayoutValue | None = None
     accent_color_hex: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
     cover_image_url: str | None = Field(default=None, max_length=500)
     prepared_for: str | None = Field(default=None, max_length=120)
@@ -205,15 +205,23 @@ class AdminBrochureRequest(CamelModel):
     custom_batch_dates: list[BrochureBatchDate] = Field(default_factory=list, max_length=12)
     group_size: int | None = Field(default=None, ge=1, le=500)
     custom_note: str | None = Field(default=None, max_length=1500)
+    # Printed on personalised quotes: "Quote valid until 31 Jan 2027".
+    quote_valid_until: date | None = None
 
-    show_itinerary: bool = True
-    show_inclusions: bool = True
+    # Section toggles: null uses the trip's saved brochure sections.
+    show_highlights: bool | None = None
+    show_itinerary: bool | None = None
+    show_hotels: bool | None = None
+    show_inclusions: bool | None = None
+    show_packing_list: bool | None = None
+    show_pricing: bool | None = None
+    show_terms: bool | None = None
+    show_booking_qr: bool | None = None
+    # Studio-only extras (always on unless switched off here).
     show_pickup_points: bool = True
-    show_packing_list: bool = True
     show_batches: bool = True
     show_reviews: bool = True
     show_trust_badges: bool = True
-    show_booking_qr: bool = True
 
     @field_validator("prepared_for", "custom_note", mode="before")
     @classmethod
