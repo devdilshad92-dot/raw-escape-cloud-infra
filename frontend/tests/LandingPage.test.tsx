@@ -269,7 +269,10 @@ describe('LandingPage', () => {
     expect(strip).toHaveTextContent('Malayalam-speaking trek leaders');
     expect(strip).toHaveTextContent('Kerala departures');
     const main = screen.getByRole('main');
-    expect(main.children[1]).toBe(strip);
+    // Grouped with the hero (one block), so it is not spaced like a full section.
+    const heroBlock = main.children[0];
+    expect(heroBlock.children[1]).toBe(strip);
+    expect(strip.previousElementSibling?.tagName).toBe('SECTION');
 
     rerender(
       <MotionConfig reducedMotion="user">

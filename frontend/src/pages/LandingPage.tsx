@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { TrustBadges } from '../components/common/TrustBadges';
 import { AnnouncementBar } from '../components/landing/AnnouncementBar';
@@ -165,10 +165,12 @@ export function LandingPage({
         {!orderedSections.some((section) => section.key === 'hero') && trustStrip}
         {orderedSections.map((section) =>
           section.key === 'hero' ? (
-            <Fragment key={section.key}>
+            // One block, so the thin trust strip hugs the hero instead of getting a full
+            // section's gap, hairline and top padding on both sides.
+            <div key={section.key} className="flex flex-col gap-gutter-lg">
               {renderSection(section.key)}
               {trustStrip}
-            </Fragment>
+            </div>
           ) : (
             renderSection(section.key)
           ),
