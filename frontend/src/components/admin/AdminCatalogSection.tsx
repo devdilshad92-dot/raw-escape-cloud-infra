@@ -73,6 +73,7 @@ import { GearItemsEditor } from './GearItemsEditor';
 import { FieldLabel } from './InfoTip';
 import { parseGearDrafts, toGearDrafts, type GearDraft } from '../../utils/gearDraft';
 import { parsePackageDrafts, toPackageDrafts, type PackageDraft } from '../../utils/packageDraft';
+import { StudioFormHeader } from './AdminFormPrimitives';
 
 
 /** Pickup row being edited; coordinates stay as typed until saved. */
@@ -996,20 +997,21 @@ export function AdminCatalogSection({
           <form
             onSubmit={handleSaveTrip}
             aria-label="Destination editor"
-            className={`${paneClass('editor', tripPane)} ${tripPane === 'editor' ? 'flex' : ''} min-w-0 pb-24 xl:pb-0 p-gutter-md md:p-gutter-lg rounded-lg border border-primary/40 bg-surface flex-col gap-gutter-md`}
+            className={`${paneClass('editor', tripPane)} ${tripPane === 'editor' ? 'flex' : ''} min-w-0 pb-24 xl:pb-0 studio-card flex-col`}
           >
-            <div className="flex items-center justify-between border-b border-outline-variant pb-2">
-              <h3 className="font-headline text-title-lg text-on-surface">
-                {tripDraft.editingTripId ? `Edit ${tripDraft.title}` : 'New Destination'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setIsTripFormOpen(false)}
-                className="font-label text-label-md text-on-surface-variant"
-              >
-                Cancel
-              </button>
-            </div>
+            <StudioFormHeader
+              eyebrow="Categories & trips"
+              title={tripDraft.editingTripId ? `Edit ${tripDraft.title}` : 'New Destination'}
+              action={
+                <button
+                  type="button"
+                  onClick={() => setIsTripFormOpen(false)}
+                  className="font-label text-label-md text-on-surface-variant"
+                >
+                  Cancel
+                </button>
+              }
+            />
 
             <StudioSubTabs
               label="Destination editor sections"
