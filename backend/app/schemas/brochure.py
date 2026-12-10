@@ -6,8 +6,8 @@ from pydantic import Field, field_validator, model_validator
 from app.core.url_safety import validate_link
 from app.schemas.public import CamelModel
 
-# Magazine themes are saved per trip (uppercase in the database, lowercase as template keys);
-# the three classic templates stay available in the studio and through `?template=`.
+# Every template can be saved as a trip's theme (uppercase in the database, lowercase as the
+# template key). Magazine templates share magazine.html.j2; the classic three use brochure.html.j2.
 BrochureTemplate = Literal[
     "emerald_expedition",
     "desert_royal",
@@ -15,12 +15,36 @@ BrochureTemplate = Literal[
     "editorial_heritage",
     "alpine_minimal",
     "midnight_expedition",
+    "coastal_monsoon",
+    "himalayan_sunrise",
+    "misty_highlands",
+    "nomad_journal",
 ]
-MAGAZINE_TEMPLATES: tuple[str, ...] = ("emerald_expedition", "desert_royal", "alpine_snow")
+MAGAZINE_TEMPLATES: tuple[str, ...] = (
+    "emerald_expedition",
+    "desert_royal",
+    "alpine_snow",
+    "coastal_monsoon",
+    "himalayan_sunrise",
+    "misty_highlands",
+    "nomad_journal",
+)
 CLASSIC_TEMPLATES: tuple[str, ...] = ("editorial_heritage", "alpine_minimal", "midnight_expedition")
 BROCHURE_TEMPLATES: tuple[str, ...] = MAGAZINE_TEMPLATES + CLASSIC_TEMPLATES
 
-BrochureThemeValue = Literal["EMERALD_EXPEDITION", "DESERT_ROYAL", "ALPINE_SNOW"]
+BrochureThemeValue = Literal[
+    "EMERALD_EXPEDITION",
+    "DESERT_ROYAL",
+    "ALPINE_SNOW",
+    "EDITORIAL_HERITAGE",
+    "ALPINE_MINIMAL",
+    "MIDNIGHT_EXPEDITION",
+    "COASTAL_MONSOON",
+    "HIMALAYAN_SUNRISE",
+    "MISTY_HIGHLANDS",
+    "NOMAD_JOURNAL",
+]
+BROCHURE_THEMES: tuple[str, ...] = tuple(key.upper() for key in BROCHURE_TEMPLATES)
 BrochureCoverLayoutValue = Literal["FULL_BLEED", "EDITORIAL_COLLAGE"]
 DEFAULT_BROCHURE_THEME: BrochureThemeValue = "EMERALD_EXPEDITION"
 DEFAULT_BROCHURE_COVER_LAYOUT: BrochureCoverLayoutValue = "EDITORIAL_COLLAGE"
@@ -29,7 +53,7 @@ DEFAULT_BROCHURE_COVER_LAYOUT: BrochureCoverLayoutValue = "EDITORIAL_COLLAGE"
 def theme_template_key(theme: str | None) -> BrochureTemplate:
     """Map a saved trip theme (e.g. "DESERT_ROYAL") to its template key."""
     key = (theme or DEFAULT_BROCHURE_THEME).lower()
-    return key if key in MAGAZINE_TEMPLATES else "emerald_expedition"  # type: ignore[return-value]
+    return key if key in BROCHURE_TEMPLATES else "emerald_expedition"  # type: ignore[return-value]
 
 
 # Vector icons the template can draw next to a highlight (see brochure/icons.py).
@@ -207,6 +231,12 @@ class AdminBrochureRequest(CamelModel):
     custom_note: str | None = Field(default=None, max_length=1500)
     # Printed on personalised quotes: "Quote valid until 31 Jan 2027".
     quote_valid_until: date | None = None
+    # Cover copy for this render only; null uses the trip's brochure tagline / route label.
+    cover_tagline: str | None = Field(default=None, max_length=200)
+    route_label: str | None = Field(default=None, max_length=200)
+    # Logo watermark behind the itinerary: off, or an opacity overriding the site default.
+    show_watermark: bool = True
+    watermark_opacity: float | None = Field(default=None, ge=0, le=0.3)
 
     # Section toggles: null uses the trip's saved brochure sections.
     show_highlights: bool | None = None
@@ -223,7 +253,7 @@ class AdminBrochureRequest(CamelModel):
     show_reviews: bool = True
     show_trust_badges: bool = True
 
-    @field_validator("prepared_for", "custom_note", mode="before")
+    @field_validator("prepared_for", "custom_note", "cover_tagline", "route_label", mode="before")
     @classmethod
     def strip_text(cls, value: object) -> object:
         if isinstance(value, str):
