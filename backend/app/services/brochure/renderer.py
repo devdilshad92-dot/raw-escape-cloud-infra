@@ -38,6 +38,8 @@ _FONT_FACES: tuple[tuple[str, str, str, str], ...] = (
     ("Cormorant Garamond", "CormorantGaramond-Variable.ttf", "300 700", "100%"),
     ("Instrument Sans", "InstrumentSans-Variable.ttf", "400 700", "75% 100%"),
     ("Mulish", "Mulish-Variable.ttf", "200 1000", "100%"),
+    ("Fraunces", "Fraunces-Variable.ttf", "100 900", "100%"),
+    ("Plus Jakarta Sans", "PlusJakartaSans-Variable.ttf", "200 800", "100%"),
 )
 
 
@@ -52,7 +54,7 @@ def _jinja_env() -> Environment:
     )
 
 
-@lru_cache(maxsize=8)
+@lru_cache(maxsize=16)
 def _read_css(name: str) -> str:
     return (TEMPLATES_DIR / name).read_text(encoding="utf-8")
 
