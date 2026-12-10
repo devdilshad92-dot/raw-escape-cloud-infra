@@ -23,6 +23,7 @@ import type { WhatsAppTemplatesConfig } from '../../types/landing';
 import { saveBlob } from '../../utils/download';
 import { describeGearLine } from '../../utils/gear';
 import { paginateItems, TablePagination } from './TablePagination';
+import { TravelerIdPhotoLinks } from './TravelerIdPhotoLinks';
 import {
   ADMIN_TABLE_ACTION_BTN,
   ADMIN_TABLE_TD,
@@ -1491,6 +1492,7 @@ export function AdminBookingsSection({
               />
             </label>
           </div>
+          <TravelerIdPhotoLinks booking={rosterTarget} getToken={getToken} />
 
           <div className="flex flex-col gap-2">
             {rosterRows.map((row, idx) => (

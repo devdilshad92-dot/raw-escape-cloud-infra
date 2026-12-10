@@ -801,3 +801,17 @@ export function fetchAdminReferralSources(
     'Unable to load referral sources',
   );
 }
+
+/** Short-lived presigned GET URL for a traveller's private ID photo (Ops / Super Admin). */
+export function fetchTravelerIdPhotoUrl(
+  token: string,
+  bookingId: string,
+  travelerId: string,
+): Promise<{ viewUrl: string; expiresInSeconds: number }> {
+  return adminFetch<{ viewUrl: string; expiresInSeconds: number }>(
+    `/api/admin/bookings/${encodeURIComponent(bookingId)}/travelers/${encodeURIComponent(travelerId)}/id-photo-url`,
+    token,
+    { method: 'GET' },
+    'Unable to open the ID photo',
+  );
+}

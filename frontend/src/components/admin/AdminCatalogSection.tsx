@@ -161,6 +161,7 @@ interface TripDraftState {
   categoryIds: string[];
   itinerary: ItineraryDayDraft[];
   showElevationProfile: boolean;
+  requiresPermit: boolean;
   pickupPoints: PickupPointDraft[];
   packages: PackageDraft[];
   gearItems: GearDraft[];
@@ -213,6 +214,7 @@ const EMPTY_TRIP_DRAFT: TripDraftState = {
   categoryIds: [],
   itinerary: [{ ...EMPTY_ITINERARY_DAY }],
   showElevationProfile: false,
+  requiresPermit: false,
   pickupPoints: [{ ...EMPTY_PICKUP }],
   packages: [],
   gearItems: [],
@@ -430,6 +432,7 @@ export function AdminCatalogSection({
       categoryIds: trip.categoryIds,
       itinerary: [],
       showElevationProfile: trip.showElevationProfile ?? false,
+      requiresPermit: trip.requiresPermit ?? false,
       pickupPoints: [],
       packages: toPackageDrafts(trip.packages),
       gearItems: toGearDrafts(trip.gearItems),
@@ -602,6 +605,7 @@ export function AdminCatalogSection({
           vibeBadges: vibeBadges.value,
           maxAltitudeM: altitude.value,
           showElevationProfile: tripDraft.showElevationProfile,
+          requiresPermit: tripDraft.requiresPermit,
           latitude: coordinates.latitude,
           longitude: coordinates.longitude,
           trailCondition: tripDraft.trailCondition || null,
@@ -647,6 +651,7 @@ export function AdminCatalogSection({
           vibeBadges: vibeBadges.value,
           maxAltitudeM: altitude.value,
           showElevationProfile: tripDraft.showElevationProfile,
+          requiresPermit: tripDraft.requiresPermit,
           latitude: coordinates.latitude,
           longitude: coordinates.longitude,
           trailCondition: tripDraft.trailCondition || null,
@@ -1559,6 +1564,16 @@ export function AdminCatalogSection({
                       }
                     />
                     Show Elevation &amp; Distance Profile
+                  </label>
+                  <label className="flex items-center gap-gutter-xs font-body text-body-sm text-on-surface">
+                    <input
+                      type="checkbox"
+                      checked={tripDraft.requiresPermit}
+                      onChange={(e) =>
+                        setTripDraft((p) => ({ ...p, requiresPermit: e.target.checked }))
+                      }
+                    />
+                    Forest permit trek (ask travellers for ID photos)
                   </label>
                   <button
                     type="button"

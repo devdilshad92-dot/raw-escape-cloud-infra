@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { recordAdminBalancePayment, toggleAdminForestPermit } from '../../services/adminCmsApi';
 import type { AdminBookingSummary, BalancePaymentMethod } from '../../types/admin';
 import { rosterWhatsAppUrl } from '../../utils/rosterLink';
+import { TravelerIdPhotoLinks } from './TravelerIdPhotoLinks';
 import { formatInr } from '../../utils/tripPackages';
 
 const BALANCE_METHODS: Array<{ value: BalancePaymentMethod; label: string }> = [
@@ -141,6 +142,7 @@ export function AdminBookingRosterCard({
       >
         Send Roster Link on WhatsApp
       </a>
+      <TravelerIdPhotoLinks booking={booking} getToken={getToken} />
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-700">
           {error}
