@@ -1,16 +1,11 @@
-import { Monitor, Smartphone } from 'lucide-react';
 import { useState } from 'react';
 import type { AdminSettingsPayload } from '../../types/admin';
-import type { HeroContent } from '../../types/landing';
+import type { AnnouncementBanner, HeroContent } from '../../types/landing';
+import { LANDING_SECTION_LABELS, orderedVisibleSections } from '../../utils/landingPreview';
+import { AnnouncementBar } from '../landing/AnnouncementBar';
 import { HeroSection } from '../landing/HeroSection';
+import { AdminPreviewDevice, type PreviewViewport } from './AdminPreviewDevice';
 import { LivePreviewFrame } from './LivePreviewFrame';
-
-type Viewport = 'desktop' | 'mobile';
-
-const VIEWPORTS: { key: Viewport; label: string; width: number | '100%'; height: number }[] = [
-  { key: 'desktop', label: 'Desktop', width: '100%', height: 560 },
-  { key: 'mobile', label: 'Mobile 390px', width: 390, height: 760 },
-];
 
 /** Unsaved hero fields as the public `HeroContent`, or null when nothing is filled in yet. */
 function draftHero(draft: AdminSettingsPayload): HeroContent | null {
@@ -18,65 +13,104 @@ function draftHero(draft: AdminSettingsPayload): HeroContent | null {
   return {
     headline: draft.heroHeadline ?? '',
     subheadline: draft.heroSubheadline ?? '',
-    imageUrl: draft.heroImageUrl ?? '',
+    imageUrl: draft.heroImageUrl?.trim() ?? '',
     imageAlt: draft.heroImageAlt ?? '',
     ctaLabel: draft.heroCtaLabel ?? '',
     ctaHref: draft.heroCtaHref ?? '',
   };
 }
 
+/** Unsaved announcement strip, mirroring the public `AnnouncementBanner`. */
+function draftAnnouncement(draft: AdminSettingsPayload): AnnouncementBanner | null {
+  const message = draft.announcementMessage?.trim();
+  if (!draft.announcementVisible || !message) return null;
+  return {
+    id: 'preview',
+    message,
+    ctaLabel: draft.announcementCtaLabel?.trim() ?? '',
+    ctaHref: draft.announcementCtaHref?.trim() ?? '',
+    isVisible: true,
+  };
+}
+
+function SectionPlaceholder({ label }: { label: string }) {
+  return (
+    <div
+      data-testid="preview-section"
+      className="rounded-xl border border-dashed border-outline-variant bg-surface-container-low px-gutter-md py-gutter-lg flex flex-col gap-gutter-xs"
+    >
+      <span className="font-label text-[11px] uppercase tracking-[0.2em] text-champagne-ink">{label}</span>
+      <span className="h-2.5 w-3/4 rounded-full bg-surface-container" />
+      <span className="h-2.5 w-1/2 rounded-full bg-surface-container" />
+    </div>
+  );
+}
+
 /**
- * The real storefront `HeroSection`, fed by the unsaved draft, in a desktop or 390px phone
- * viewport so editors see slides, copy and buttons before publishing.
+ * The real storefront announcement bar and `HeroSection`, fed by the unsaved draft, followed by
+ * the homepage blocks in their draft order. Runs in a 390×844 phone (default) or desktop frame
+ * and follows the draft motion preset.
  */
-export function AdminHeroLivePreview({ draft }: { draft: AdminSettingsPayload }) {
-  const [viewport, setViewport] = useState<Viewport>('mobile');
-  const active = VIEWPORTS.find((option) => option.key === viewport) ?? VIEWPORTS[0];
-  const slides = (draft.heroSlides ?? []).filter((slide) => slide.imageUrl.trim());
+export function AdminHeroLivePreview({
+  draft,
+  className = '',
+}: {
+  draft: AdminSettingsPayload;
+  className?: string;
+}) {
+  const [viewport, setViewport] = useState<PreviewViewport>('mobile');
+  // Slides without an image cannot render yet; trim so pasted URLs with spaces still load.
+  const slides = (draft.heroSlides ?? [])
+    .map((slide) => ({ ...slide, imageUrl: slide.imageUrl.trim() }))
+    .filter((slide) => slide.imageUrl);
+  const sections = orderedVisibleSections(draft);
+  const label = viewport === 'mobile' ? 'Mobile 390px' : 'Desktop';
 
   return (
-    <section
-      aria-label="Hero live preview"
-      data-testid="hero-live-preview"
-      className="flex flex-col gap-gutter-sm pt-gutter-md border-t border-outline-variant"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-        <h3 className="font-label text-label-lg text-on-surface">Live preview (unsaved)</h3>
-        <div role="group" aria-label="Preview viewport" className="inline-flex rounded-full border border-outline-variant p-0.5">
-          {VIEWPORTS.map((option) => (
-            <button
-              key={option.key}
-              type="button"
-              aria-pressed={viewport === option.key}
-              onClick={() => setViewport(option.key)}
-              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 font-label text-label-sm transition-colors ${
-                viewport === option.key ? 'bg-primary text-on-primary' : 'text-on-surface hover:bg-surface-container'
-              }`}
-            >
-              {option.key === 'desktop' ? (
-                <Monitor className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Smartphone className="h-4 w-4" aria-hidden="true" />
+    <div data-testid="hero-live-preview" className={`flex flex-col min-h-0 ${className}`.trim()}>
+      <AdminPreviewDevice
+        heading="Live preview (unsaved)"
+        viewport={viewport}
+        onViewportChange={setViewport}
+        className="flex-1"
+      >
+        {(screen) => (
+          <LivePreviewFrame
+            // A new frame per viewport so the iframe's own media queries start fresh.
+            key={viewport}
+            title={`Hero preview, ${label}`}
+            width={screen.width}
+            height={screen.height}
+            motionPreset={draft.animationPreset ?? 'CINEMATIC'}
+          >
+            <AnnouncementBar announcement={draftAnnouncement(draft)} />
+            <div className="px-page-margin md:px-gutter-xl py-gutter-md flex flex-col gap-gutter-lg">
+              {sections.length === 0 && (
+                <p className="font-body text-body-md text-on-surface-variant">
+                  Every homepage section is hidden.
+                </p>
               )}
-              {option.label}
-            </button>
-          ))}
-        </div>
-      </div>
-      <LivePreviewFrame title={`Hero preview, ${active.label}`} width={active.width} height={active.height}>
-        <div className="px-page-margin md:px-gutter-xl py-gutter-md">
-          <HeroSection
-            hero={draftHero(draft)}
-            heroSlides={slides}
-            heroAutoplayMs={draft.heroAutoplayMs ?? 0}
-            categories={[]}
-            activeCategory="all"
-            isLoading={false}
-            showCategoryPills={false}
-            onSelectCategory={() => undefined}
-          />
-        </div>
-      </LivePreviewFrame>
-    </section>
+              {sections.map((section) =>
+                section.key === 'hero' ? (
+                  <HeroSection
+                    key="hero"
+                    hero={draftHero(draft)}
+                    heroSlides={slides}
+                    heroAutoplayMs={draft.heroAutoplayMs ?? 0}
+                    categories={[]}
+                    activeCategory="all"
+                    isLoading={false}
+                    showCategoryPills={false}
+                    onSelectCategory={() => undefined}
+                  />
+                ) : (
+                  <SectionPlaceholder key={section.key} label={LANDING_SECTION_LABELS[section.key] ?? section.key} />
+                ),
+              )}
+            </div>
+          </LivePreviewFrame>
+        )}
+      </AdminPreviewDevice>
+    </div>
   );
 }
