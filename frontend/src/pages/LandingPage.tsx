@@ -13,6 +13,7 @@ import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
 import { SocialGallerySection } from '../components/landing/SocialGallerySection';
 import { UpcomingBatchesSection } from '../components/landing/UpcomingBatchesSection';
 import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
+import { SummitTrailHeroAccent } from '../components/SummitTrailHeroAccent';
 import type {
   LandingPageData,
   LandingSectionConfig,
@@ -170,6 +171,7 @@ export function LandingPage({
             <div key={section.key} className="flex flex-col gap-gutter-lg">
               {renderSection(section.key)}
               {trustStrip}
+              <SummitTrailHeroAccent className="mt-2" />
             </div>
           ) : (
             renderSection(section.key)
