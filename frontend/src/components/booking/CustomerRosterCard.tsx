@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { saveCustomerRoster } from '../../services/bookingApi';
+import { TravelerIdPhotoUpload } from './TravelerIdPhotoUpload';
 import type { BookingReservation, IdProofType } from '../../types/booking';
 
 const ID_PROOF_TYPES: IdProofType[] = ['Aadhaar', 'PAN', 'Driving License'];
@@ -46,6 +47,10 @@ export function CustomerRosterCard({ booking, shareToken, onUpdated }: CustomerR
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const requiresPermit = Boolean(booking.batch?.requiresPermit);
+  const [photoIds, setPhotoIds] = useState<Set<string>>(
+    () => new Set(booking.travelers.filter((t) => t.idPhotoUploaded).map((t) => t.id)),
+  );
   const today = new Date().toISOString().slice(0, 10);
 
   const update = (idx: number, patch: Partial<RosterRow>) => {
@@ -113,6 +118,7 @@ export function CustomerRosterCard({ booking, shareToken, onUpdated }: CustomerR
       </div>
       <p className="mt-1 text-sm text-on-surface-variant">
         Needed for forest permits. ID numbers are hidden after saving.
+        {requiresPermit && ' Save new travellers first, then add a clear photo of each ID.'}
       </p>
 
       <form onSubmit={handleSubmit} className="mt-4 space-y-3">
@@ -192,6 +198,19 @@ export function CustomerRosterCard({ booking, shareToken, onUpdated }: CustomerR
                 />
               </label>
             </div>
+            {requiresPermit && row.travelerId && (
+              <TravelerIdPhotoUpload
+                bookingReference={booking.publicReference}
+                travelerId={row.travelerId}
+                travelerLabel={row.fullName || `Traveller ${idx + 1}`}
+                shareToken={shareToken}
+                uploaded={photoIds.has(row.travelerId)}
+                onUploaded={() => {
+                  const id = row.travelerId as string;
+                  setPhotoIds((prev) => new Set(prev).add(id));
+                }}
+              />
+            )}
           </fieldset>
         ))}
 

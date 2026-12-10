@@ -275,6 +275,8 @@ export interface AdminTrip {
   maxAltitudeM?: number | null;
   /** Draws the Elevation & Distance Profile on the trek page. */
   showElevationProfile?: boolean;
+  /** Forest-permit trek: travellers upload an ID photo from their booking link. */
+  requiresPermit?: boolean;
   latitude?: number | null;
   longitude?: number | null;
   trailCondition?: TrailCondition | null;
@@ -350,6 +352,7 @@ export interface AdminTripCreateInput {
   itinerary?: ItineraryDay[];
   /** Draw the Elevation & Distance Profile from the itinerary's altitude/distance figures. */
   showElevationProfile?: boolean;
+  requiresPermit?: boolean;
   /** Base-camp coordinates for the weather card; set both or neither (null clears). */
   latitude?: number | null;
   longitude?: number | null;
@@ -449,6 +452,7 @@ export interface AdminTravelerSummary {
   idProofType?: IdProofType | string | null;
   idProofNumber?: string | null;
   forestPermitTaken?: boolean;
+  idPhotoUploaded?: boolean;
 }
 
 export interface AdminBookingSummary {

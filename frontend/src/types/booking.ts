@@ -70,6 +70,8 @@ export interface TravelerRecord {
   forestPermitTaken?: boolean;
   emergencyContactName: string | null;
   emergencyContactPhone: string | null;
+  /** True once an ID photo is stored for forest permits; the file itself is never public. */
+  idPhotoUploaded?: boolean;
 }
 
 export interface BookingStatusHistoryEntry {
@@ -89,6 +91,8 @@ export interface BookingBatchSummary {
   endDate: string;
   locationSummary: string;
   durationLabel: string;
+  /** Forest-permit trek: travellers are asked for an ID photo. */
+  requiresPermit?: boolean;
 }
 
 export interface BookingReservation {

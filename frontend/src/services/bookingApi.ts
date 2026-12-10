@@ -305,3 +305,44 @@ export function saveCustomerRoster(
     'Unable to save your group details',
   );
 }
+
+interface IdPhotoUploadUrl {
+  uploadUrl: string;
+  objectKey: string;
+  expiresInSeconds: number;
+}
+
+/**
+ * Upload one traveller's ID photo on a permit trek: the API issues a presigned PUT for a
+ * server-chosen private key, the browser PUTs straight to S3, then the key is confirmed.
+ */
+export async function uploadTravelerIdPhoto(
+  bookingReference: string,
+  travelerId: string,
+  token: string,
+  photo: Blob,
+): Promise<void> {
+  const base = `/api/public/bookings/${encodeURIComponent(bookingReference)}/travelers/${encodeURIComponent(travelerId)}/id-photo`;
+  const query = `?token=${encodeURIComponent(token)}`;
+  const issued = await requestJson<IdPhotoUploadUrl>(
+    `${base}/upload-url${query}`,
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contentType: photo.type, fileSize: photo.size }),
+    },
+    'Unable to start the ID photo upload',
+  );
+  const put = await apiFetch(issued.uploadUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': photo.type },
+    body: photo,
+  });
+  if (!put.ok) throw new Error('ID photo upload failed. Check your connection and try again.');
+  const confirmed = await apiFetch(`${API_BASE_URL}${base}${query}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ objectKey: issued.objectKey }),
+  });
+  if (!confirmed.ok) throw await toApiError(confirmed, 'Unable to save the ID photo');
+}
