@@ -52,6 +52,13 @@ import {
   TripGalleryEditor,
 } from './TripSeasonGalleryEditors';
 import { TripPackagesEditor } from './TripPackagesEditor';
+import { TripBrochureCustomizer } from './TripBrochureCustomizer';
+import {
+  EMPTY_BROCHURE_DRAFT,
+  parseBrochureDraft,
+  toBrochureDraft,
+  type BrochureCustomizerDraft,
+} from '../../utils/brochureCustomizer';
 import { GearItemsEditor } from './GearItemsEditor';
 import { parseGearDrafts, toGearDrafts, type GearDraft } from '../../utils/gearDraft';
 import { parsePackageDrafts, toPackageDrafts, type PackageDraft } from '../../utils/packageDraft';
@@ -129,6 +136,7 @@ interface TripDraftState {
   galleryImages: GalleryImage[];
   /** False when an older API omitted the gallery, so saving must not overwrite it. */
   galleryLoaded: boolean;
+  brochure: BrochureCustomizerDraft;
 }
 
 const EMPTY_TRIP_DRAFT: TripDraftState = {
@@ -172,6 +180,7 @@ const EMPTY_TRIP_DRAFT: TripDraftState = {
   seasonalNotice: '',
   galleryImages: [],
   galleryLoaded: true,
+  brochure: EMPTY_BROCHURE_DRAFT,
 };
 
 /** Storefront card data built from unsaved form values, for the live preview. */
@@ -362,6 +371,7 @@ export function AdminCatalogSection({
       seasonalNotice: trip.seasonalNotice ?? '',
       galleryImages: trip.galleryImages ?? [],
       galleryLoaded: trip.galleryImages !== undefined,
+      brochure: toBrochureDraft(trip),
     };
 
     setTripDraft(baseDraft);
@@ -436,6 +446,11 @@ export function AdminCatalogSection({
     const itinerary = parseItineraryDrafts(tripDraft.itinerary);
     if (!itinerary.ok) {
       setError(itinerary.error);
+      return;
+    }
+    const brochure = parseBrochureDraft(tripDraft.brochure);
+    if (!brochure.ok) {
+      setError(brochure.error);
       return;
     }
     const altitude = parseMaxAltitude(tripDraft.maxAltitudeM);
@@ -526,6 +541,7 @@ export function AdminCatalogSection({
           isFeatured: tripDraft.isFeatured,
           isPublished: tripDraft.isPublished,
           ...seasonPayload,
+          ...brochure.value,
         };
         if (tripDraft.galleryLoaded) patch.galleryImages = galleryPayload;
         if (tripDraft.structuredLoaded) {
@@ -574,6 +590,7 @@ export function AdminCatalogSection({
           isFeatured: tripDraft.isFeatured,
           isPublished: tripDraft.isPublished,
           ...seasonPayload,
+          ...brochure.value,
           galleryImages: galleryPayload,
         };
         const created = await createAdminTrip(token, payload);
@@ -1606,6 +1623,14 @@ export function AdminCatalogSection({
                 <span className="font-label text-label-md">Featured on Explore</span>
               </label>
             </div>
+
+            <TripBrochureCustomizer
+              draft={tripDraft.brochure}
+              onChange={(brochure) => setTripDraft((p) => ({ ...p, brochure }))}
+              savedSlug={tripDraft.editingTripId ? tripDraft.slug : null}
+              canGenerate={canGenerateBrochures}
+              getToken={getToken}
+            />
 
             <div className="flex justify-end">
               <button
