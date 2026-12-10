@@ -17,8 +17,9 @@ Rules (documented in `docs/api/endpoints.md`):
   discounted, and are added after discounts: payable total = discounted fare + add-ons.
 * When the chosen package (or else the batch, or else the trip default) sets a per-seat
   advance deposit, checkout may collect `advance × seats` instead of the fare, provided
-  that is less than the discounted fare. Add-ons are always charged online with the first payment, so an advance
-  booking pays `advance × seats + add-ons` now; the rest of the fare is the balance due.
+  that is less than the discounted fare. Add-ons are always charged online with the first
+  payment, so an advance booking pays `advance × seats + add-ons` now; the rest of the
+  fare is the balance due.
 """
 
 import uuid
