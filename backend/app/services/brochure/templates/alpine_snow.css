@@ -10,6 +10,8 @@
   --paper-clear: rgba(246, 249, 252, 0);
   --panel: #FFFFFF;
   --rule: #DCE5EE;
+  --hairline: #9FB1C6;
+  --hairline-soft: rgba(159, 177, 198, 0.6);
   --cover-bg: #27466F;
   --cover-fade: #FFFFFF;
   --cover-fade-soft: rgba(255, 255, 255, 0.78);
