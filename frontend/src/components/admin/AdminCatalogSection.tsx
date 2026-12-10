@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   createAdminCategory,
   createAdminTrip,
@@ -47,6 +47,10 @@ import { parseMaxAltitude } from '../../utils/altitude';
 import { parseReferencePrice } from '../../utils/referencePrice';
 import { BrochureStudioModal } from './BrochureStudioModal';
 import { S3UploadField } from './S3UploadField';
+import { StickySaveBar, StudioPaneSwitch, StudioSubTabs, StudioTabPanel, type SubTab } from './StudioControls';
+import { AdminPreviewDevice, type PreviewViewport } from './AdminPreviewDevice';
+import { paneClass, type StudioPane } from '../../utils/studioPane';
+import type { BrochureTemplateKey } from '../../types/brochure';
 import {
   AdminTripCardPreview,
   TripAvailabilityFields,
@@ -94,7 +98,19 @@ interface AdminCatalogSectionProps {
   getToken: () => Promise<string | null>;
   onCategoriesChange: (next: AdminCategory[]) => void;
   onTripsChange: (next: AdminTrip[]) => void;
+  /** CMS "Top Pick" brochure edition and badge label for the template pickers. */
+  featuredTemplate?: BrochureTemplateKey | null;
+  featuredBadgeLabel?: string | null;
 }
+
+type TripTab = 'basics' | 'itinerary' | 'gallery' | 'brochure';
+
+const TRIP_TABS: SubTab<TripTab>[] = [
+  { key: 'basics', label: 'Basics & Off-Season' },
+  { key: 'itinerary', label: 'Itinerary' },
+  { key: 'gallery', label: 'Gallery & Pricing' },
+  { key: 'brochure', label: 'PDF Brochure' },
+];
 
 interface TripDraftState {
   editingTripId: string | null;
@@ -239,8 +255,14 @@ export function AdminCatalogSection({
   getToken,
   onCategoriesChange,
   onTripsChange,
+  featuredTemplate = null,
+  featuredBadgeLabel = null,
 }: AdminCatalogSectionProps) {
   const [brochureTrip, setBrochureTrip] = useState<AdminTrip | null>(null);
+  const [tripTab, setTripTab] = useState<TripTab>('basics');
+  const [tripPane, setTripPane] = useState<StudioPane>('editor');
+  const [tripViewport, setTripViewport] = useState<PreviewViewport>('mobile');
+  const tripTabIds = useId().replace(/:/g, '');
   // Category form state
   const [catSlug, setCatSlug] = useState('');
   const [catLabel, setCatLabel] = useState('');
@@ -915,9 +937,13 @@ export function AdminCatalogSection({
         </div>
 
         {isTripFormOpen && (
+          <div className="mt-gutter-md flex flex-col gap-gutter-sm">
+            <StudioPaneSwitch value={tripPane} onChange={setTripPane} />
+            <div className="flex flex-col xl:grid xl:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] xl:items-start gap-gutter-lg">
           <form
             onSubmit={handleSaveTrip}
-            className="mt-gutter-md p-gutter-lg rounded-lg border border-primary/40 bg-surface flex flex-col gap-gutter-md"
+            aria-label="Destination editor"
+            className={`${paneClass('editor', tripPane)} ${tripPane === 'editor' ? 'flex' : ''} min-w-0 pb-24 xl:pb-0 p-gutter-md md:p-gutter-lg rounded-lg border border-primary/40 bg-surface flex-col gap-gutter-md`}
           >
             <div className="flex items-center justify-between border-b border-outline-variant pb-2">
               <h3 className="font-headline text-title-lg text-on-surface">
@@ -932,765 +958,807 @@ export function AdminCatalogSection({
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface-variant">Slug</span>
-                <input
-                  type="text"
-                  disabled={Boolean(tripDraft.editingTripId)}
-                  value={tripDraft.slug}
-                  onChange={(e) => setTripDraft((p) => ({ ...p, slug: e.target.value }))}
-                  placeholder="netravathi-peak"
-                  className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm disabled:opacity-60"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface-variant">Title</span>
-                <input
-                  type="text"
-                  required
-                  value={tripDraft.title}
-                  onChange={(e) => setTripDraft((p) => ({ ...p, title: e.target.value }))}
-                  className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface-variant">Location</span>
-                <input
-                  type="text"
-                  required
-                  value={tripDraft.locationSummary}
-                  onChange={(e) => setTripDraft((p) => ({ ...p, locationSummary: e.target.value }))}
-                  className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md"
-                />
-              </label>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-xs">
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">Duration</span>
-                  <input
-                    type="text"
-                    required
-                    value={tripDraft.durationLabel}
-                    onChange={(e) =>
-                      setTripDraft((p) => ({ ...p, durationLabel: e.target.value }))
-                    }
-                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">
-                    Difficulty
-                  </span>
-                  <input
-                    type="text"
-                    required
-                    value={tripDraft.difficulty}
-                    onChange={(e) => setTripDraft((p) => ({ ...p, difficulty: e.target.value }))}
-                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">
-                    Region (optional, for the homepage filter)
-                  </span>
-                  <input
-                    type="text"
-                    maxLength={80}
-                    value={tripDraft.region}
-                    placeholder="e.g. Western Ghats"
-                    onChange={(e) => setTripDraft((p) => ({ ...p, region: e.target.value }))}
-                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">
-                    Vibe badges (comma-separated, up to {MAX_VIBE_BADGES})
-                  </span>
-                  <input
-                    type="text"
-                    value={tripDraft.vibeBadgesText}
-                    placeholder="e.g. Sunrise Summit, Beginner-Friendly"
-                    onChange={(e) => setTripDraft((p) => ({ ...p, vibeBadgesText: e.target.value }))}
-                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">
-                    Max Altitude (m, optional)
-                  </span>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={tripDraft.maxAltitudeM}
-                    onChange={(e) => setTripDraft((p) => ({ ...p, maxAltitudeM: e.target.value }))}
-                    placeholder="e.g. 3810"
-                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">
-                    Base-camp latitude (weather, optional)
-                  </span>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={tripDraft.latitude}
-                    onChange={(e) => setTripDraft((p) => ({ ...p, latitude: e.target.value }))}
-                    placeholder="e.g. 31.08"
-                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">
-                    Base-camp longitude (weather, optional)
-                  </span>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={tripDraft.longitude}
-                    onChange={(e) => setTripDraft((p) => ({ ...p, longitude: e.target.value }))}
-                    placeholder="e.g. 78.18"
-                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">
-                    Trail condition
-                  </span>
-                  <select
-                    value={tripDraft.trailCondition}
-                    onChange={(e) =>
-                      setTripDraft((p) => ({
-                        ...p,
-                        trailCondition: e.target.value as TrailCondition | '',
-                      }))
-                    }
-                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-md"
-                  >
-                    <option value="">None</option>
-                    <option value="CLEAR">Clear</option>
-                    <option value="SNOW_COVERED">Snow covered</option>
-                    <option value="MONSOON_LUSH">Monsoon lush</option>
-                    <option value="PERMIT_LIMITED">Permit limited</option>
-                  </select>
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">
-                    Trail status note (optional)
-                  </span>
-                  <input
-                    type="text"
-                    maxLength={MAX_TRAIL_NOTE_LENGTH}
-                    value={tripDraft.trailStatusNote}
-                    onChange={(e) => setTripDraft((p) => ({ ...p, trailStatusNote: e.target.value }))}
-                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-md"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">
-                    Base Price
-                  </span>
-                  <input
-                    type="number"
-                    min={0}
-                    required
-                    value={tripDraft.basePriceInr}
-                    onChange={(e) =>
-                      setTripDraft((p) => ({ ...p, basePriceInr: e.target.value }))
-                    }
-                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">
-                    Was Price (optional)
-                  </span>
-                  <input
-                    type="number"
-                    min={1}
-                    inputMode="numeric"
-                    value={tripDraft.originalPriceInr}
-                    placeholder="Blank = none"
-                    onChange={(e) =>
-                      setTripDraft((p) => ({ ...p, originalPriceInr: e.target.value }))
-                    }
-                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">
-                    Group Discount: Min Seats
-                  </span>
-                  <input
-                    type="number"
-                    min={2}
-                    max={20}
-                    inputMode="numeric"
-                    value={tripDraft.groupDiscountMinSeats}
-                    placeholder="Blank = none"
-                    onChange={(e) =>
-                      setTripDraft((p) => ({ ...p, groupDiscountMinSeats: e.target.value }))
-                    }
-                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">
-                    Group Discount %
-                  </span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={50}
-                    inputMode="numeric"
-                    value={tripDraft.groupDiscountPercent}
-                    placeholder="Blank = none"
-                    onChange={(e) =>
-                      setTripDraft((p) => ({ ...p, groupDiscountPercent: e.target.value }))
-                    }
-                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
-                  />
-                </label>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md items-start">
-              <div className="flex flex-col gap-2">
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">
-                    Cover Image URL
-                  </span>
-                  <input
-                    type="text"
-                    required
-                    value={tripDraft.coverImageUrl}
-                    onChange={(e) =>
-                      setTripDraft((p) => ({ ...p, coverImageUrl: e.target.value }))
-                    }
-                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">
-                    Cover Alt Text
-                  </span>
-                  <input
-                    type="text"
-                    value={tripDraft.coverImageAlt}
-                    onChange={(e) =>
-                      setTripDraft((p) => ({ ...p, coverImageAlt: e.target.value }))
-                    }
-                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-sm"
-                  />
-                </label>
-              </div>
-              <S3UploadField
-                category="trip_cover"
-                label="Upload Cover Image to S3"
-                getToken={getToken}
-                onUploaded={(res) => {
-                  if (res.publicUrl) {
-                    setTripDraft((p) => ({ ...p, coverImageUrl: res.publicUrl! }));
-                  }
-                }}
-              />
-            </div>
-
-            <TripAvailabilityFields
-              status={tripDraft.availabilityStatus}
-              reopensLabel={tripDraft.reopensLabel}
-              seasonalNotice={tripDraft.seasonalNotice}
-              onChange={(patch) => setTripDraft((p) => ({ ...p, ...patch }))}
+            <StudioSubTabs
+              label="Destination editor sections"
+              tabs={TRIP_TABS}
+              value={tripTab}
+              onChange={setTripTab}
+              idBase={tripTabIds}
             />
 
-            {tripDraft.galleryLoaded && (
-              <TripGalleryEditor
-                images={tripDraft.galleryImages}
-                defaultAlt={tripDraft.title.trim()}
-                getToken={getToken}
-                onChange={(galleryImages) => setTripDraft((p) => ({ ...p, galleryImages }))}
-                onAppend={(image) =>
-                  setTripDraft((p) => ({ ...p, galleryImages: [...p.galleryImages, image] }))
-                }
-              />
-            )}
+            <StudioTabPanel idBase={tripTabIds} tabKey="basics" active={tripTab === 'basics'} className="gap-gutter-md">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">Slug</span>
+                  <input
+                    type="text"
+                    disabled={Boolean(tripDraft.editingTripId)}
+                    value={tripDraft.slug}
+                    onChange={(e) => setTripDraft((p) => ({ ...p, slug: e.target.value }))}
+                    placeholder="netravathi-peak"
+                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm disabled:opacity-60"
+                  />
+                </label>
 
-            <AdminTripCardPreview trip={draftCardPreview(tripDraft, categories)} />
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">Title</span>
+                  <input
+                    type="text"
+                    required
+                    value={tripDraft.title}
+                    onChange={(e) => setTripDraft((p) => ({ ...p, title: e.target.value }))}
+                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md"
+                  />
+                </label>
 
-            <div className="flex flex-wrap gap-gutter-md">
-              {categories.map((cat) => {
-                const checked = tripDraft.categoryIds.includes(cat.id);
-                return (
-                  <label key={cat.id} className="inline-flex items-center gap-2 text-body-sm">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">Location</span>
+                  <input
+                    type="text"
+                    required
+                    value={tripDraft.locationSummary}
+                    onChange={(e) => setTripDraft((p) => ({ ...p, locationSummary: e.target.value }))}
+                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md"
+                  />
+                </label>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-xs">
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">Duration</span>
                     <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() =>
-                        setTripDraft((p) => ({
-                          ...p,
-                          categoryIds: checked
-                            ? p.categoryIds.filter((id) => id !== cat.id)
-                            : [...p.categoryIds, cat.id],
-                        }))
+                      type="text"
+                      required
+                      value={tripDraft.durationLabel}
+                      onChange={(e) =>
+                        setTripDraft((p) => ({ ...p, durationLabel: e.target.value }))
                       }
-                      className="w-4 h-4 accent-primary"
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
                     />
-                    <span>{cat.label}</span>
                   </label>
-                );
-              })}
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface-variant">
-                  Inclusions (one per line)
-                </span>
-                <textarea
-                  rows={3}
-                  value={tripDraft.inclusionsText}
-                  onChange={(e) =>
-                    setTripDraft((p) => ({
-                      ...p,
-                      structuredLoaded: true,
-                      inclusionsText: e.target.value,
-                    }))
-                  }
-                  className="rounded-md border border-outline-variant bg-surface p-2 font-body text-body-sm"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface-variant">
-                  Exclusions (one per line)
-                </span>
-                <textarea
-                  rows={3}
-                  value={tripDraft.exclusionsText}
-                  onChange={(e) =>
-                    setTripDraft((p) => ({
-                      ...p,
-                      structuredLoaded: true,
-                      exclusionsText: e.target.value,
-                    }))
-                  }
-                  className="rounded-md border border-outline-variant bg-surface p-2 font-body text-body-sm"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1 md:col-span-2">
-                <span className="font-label text-label-sm text-on-surface-variant">
-                  Packing List (start each group with &quot;# Category&quot;, then one item per
-                  line)
-                </span>
-                <textarea
-                  rows={6}
-                  value={tripDraft.packingText}
-                  placeholder={'# Clothing\nFleece jacket\n# Documents\nGovernment ID'}
-                  onChange={(e) =>
-                    setTripDraft((p) => ({
-                      ...p,
-                      structuredLoaded: true,
-                      packingText: e.target.value,
-                    }))
-                  }
-                  className="rounded-md border border-outline-variant bg-surface p-2 font-mono text-mono-sm"
-                />
-              </label>
-
-              <fieldset className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
-                <legend className="font-label text-label-sm text-on-surface-variant mb-1">
-                  How to Reach (optional; leave a mode blank to hide it)
-                </legend>
-                {TRAVEL_MODES.map((mode) => (
-                  <label key={mode.key} className="flex flex-col gap-1">
+                  <label className="flex flex-col gap-1">
                     <span className="font-label text-label-sm text-on-surface-variant">
-                      {mode.label}
+                      Difficulty
                     </span>
-                    <textarea
-                      rows={2}
-                      maxLength={MAX_TRAVEL_NOTE_LENGTH}
-                      value={tripDraft.travelNotes[mode.key]}
+                    <input
+                      type="text"
+                      required
+                      value={tripDraft.difficulty}
+                      onChange={(e) => setTripDraft((p) => ({ ...p, difficulty: e.target.value }))}
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      Region (optional, for the homepage filter)
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={tripDraft.region}
+                      placeholder="e.g. Western Ghats"
+                      onChange={(e) => setTripDraft((p) => ({ ...p, region: e.target.value }))}
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      Vibe badges (comma-separated, up to {MAX_VIBE_BADGES})
+                    </span>
+                    <input
+                      type="text"
+                      value={tripDraft.vibeBadgesText}
+                      placeholder="e.g. Sunrise Summit, Beginner-Friendly"
+                      onChange={(e) => setTripDraft((p) => ({ ...p, vibeBadgesText: e.target.value }))}
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      Max Altitude (m, optional)
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={tripDraft.maxAltitudeM}
+                      onChange={(e) => setTripDraft((p) => ({ ...p, maxAltitudeM: e.target.value }))}
+                      placeholder="e.g. 3810"
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      Base-camp latitude (weather, optional)
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={tripDraft.latitude}
+                      onChange={(e) => setTripDraft((p) => ({ ...p, latitude: e.target.value }))}
+                      placeholder="e.g. 31.08"
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      Base-camp longitude (weather, optional)
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={tripDraft.longitude}
+                      onChange={(e) => setTripDraft((p) => ({ ...p, longitude: e.target.value }))}
+                      placeholder="e.g. 78.18"
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      Trail condition
+                    </span>
+                    <select
+                      value={tripDraft.trailCondition}
                       onChange={(e) =>
                         setTripDraft((p) => ({
                           ...p,
-                          travelNotes: { ...p.travelNotes, [mode.key]: e.target.value },
+                          trailCondition: e.target.value as TrailCondition | '',
                         }))
                       }
-                      className="rounded-md border border-outline-variant bg-surface p-2 font-body text-body-sm"
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-md"
+                    >
+                      <option value="">None</option>
+                      <option value="CLEAR">Clear</option>
+                      <option value="SNOW_COVERED">Snow covered</option>
+                      <option value="MONSOON_LUSH">Monsoon lush</option>
+                      <option value="PERMIT_LIMITED">Permit limited</option>
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      Trail status note (optional)
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={MAX_TRAIL_NOTE_LENGTH}
+                      value={tripDraft.trailStatusNote}
+                      onChange={(e) => setTripDraft((p) => ({ ...p, trailStatusNote: e.target.value }))}
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-md"
                     />
                   </label>
-                ))}
-              </fieldset>
-
-              <label className="flex flex-col gap-1 md:col-span-2">
-                <span className="font-label text-label-sm text-on-surface-variant">
-                  Cancellation Policy (optional)
-                </span>
-                <textarea
-                  rows={4}
-                  maxLength={MAX_CANCELLATION_POLICY_LENGTH}
-                  value={tripDraft.cancellationPolicy}
-                  onChange={(e) => setTripDraft((p) => ({ ...p, cancellationPolicy: e.target.value }))}
-                  className="rounded-md border border-outline-variant bg-surface p-2 font-body text-body-sm"
-                />
-              </label>
-            </div>
-
-            <div className="flex flex-col gap-gutter-sm pt-2 border-t border-outline-variant">
-              <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-                <span className="font-label text-label-md text-on-surface">
-                  Itinerary Days
-                </span>
-                <label className="flex items-center gap-gutter-xs font-body text-body-sm text-on-surface">
-                  <input
-                    type="checkbox"
-                    checked={tripDraft.showElevationProfile}
-                    onChange={(e) =>
-                      setTripDraft((p) => ({ ...p, showElevationProfile: e.target.checked }))
-                    }
-                  />
-                  Show Elevation &amp; Distance Profile
-                </label>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setTripDraft((p) => ({
-                      ...p,
-                      structuredLoaded: true,
-                      itinerary: [
-                        ...p.itinerary,
-                        { ...EMPTY_ITINERARY_DAY },
-                      ],
-                    }))
-                  }
-                  className="font-mono text-mono-sm text-primary hover:underline"
-                >
-                  + Add Day
-                </button>
+                </div>
               </div>
-              {tripDraft.itinerary.map((dayItem, idx) => (
-                <div
-                  key={idx}
-                  className="grid grid-cols-1 md:grid-cols-12 gap-gutter-xs items-start"
-                >
-                  <input
-                    type="text"
-                    placeholder={`Day ${idx + 1} title`}
-                    value={dayItem.title}
+              <TripAvailabilityFields
+                status={tripDraft.availabilityStatus}
+                reopensLabel={tripDraft.reopensLabel}
+                seasonalNotice={tripDraft.seasonalNotice}
+                onChange={(patch) => setTripDraft((p) => ({ ...p, ...patch }))}
+              />
+              <div className="flex flex-wrap gap-gutter-md">
+                {categories.map((cat) => {
+                  const checked = tripDraft.categoryIds.includes(cat.id);
+                  return (
+                    <label key={cat.id} className="inline-flex items-center gap-2 text-body-sm">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setTripDraft((p) => ({
+                            ...p,
+                            categoryIds: checked
+                              ? p.categoryIds.filter((id) => id !== cat.id)
+                              : [...p.categoryIds, cat.id],
+                          }))
+                        }
+                        className="w-4 h-4 accent-primary"
+                      />
+                      <span>{cat.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Inclusions (one per line)
+                  </span>
+                  <textarea
+                    rows={3}
+                    value={tripDraft.inclusionsText}
                     onChange={(e) =>
                       setTripDraft((p) => ({
                         ...p,
                         structuredLoaded: true,
-                        itinerary: p.itinerary.map((d, i) =>
-                          i === idx ? { ...d, title: e.target.value } : d,
-                        ),
+                        inclusionsText: e.target.value,
                       }))
                     }
-                    className="md:col-span-3 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                    className="rounded-md border border-outline-variant bg-surface p-2 font-body text-body-sm"
                   />
-                  <input
-                    type="text"
-                    placeholder="Day activities description"
-                    value={dayItem.description}
+                </label>
+
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Exclusions (one per line)
+                  </span>
+                  <textarea
+                    rows={3}
+                    value={tripDraft.exclusionsText}
                     onChange={(e) =>
                       setTripDraft((p) => ({
                         ...p,
                         structuredLoaded: true,
-                        itinerary: p.itinerary.map((d, i) =>
-                          i === idx ? { ...d, description: e.target.value } : d,
-                        ),
+                        exclusionsText: e.target.value,
                       }))
                     }
-                    className="md:col-span-4 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                    className="rounded-md border border-outline-variant bg-surface p-2 font-body text-body-sm"
                   />
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    max={MAX_DAY_ALTITUDE_FT}
-                    step={1}
-                    aria-label={`Day ${idx + 1} highest altitude (ft)`}
-                    placeholder="Altitude ft"
-                    value={dayItem.altitudeText}
+                </label>
+
+                <label className="flex flex-col gap-1 md:col-span-2">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Packing List (start each group with &quot;# Category&quot;, then one item per
+                    line)
+                  </span>
+                  <textarea
+                    rows={6}
+                    value={tripDraft.packingText}
+                    placeholder={'# Clothing\nFleece jacket\n# Documents\nGovernment ID'}
                     onChange={(e) =>
                       setTripDraft((p) => ({
                         ...p,
                         structuredLoaded: true,
-                        itinerary: p.itinerary.map((d, i) =>
-                          i === idx ? { ...d, altitudeText: e.target.value } : d,
-                        ),
+                        packingText: e.target.value,
                       }))
                     }
-                    className="md:col-span-2 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                    className="rounded-md border border-outline-variant bg-surface p-2 font-mono text-mono-sm"
                   />
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    max={MAX_DAY_DISTANCE_KM}
-                    step={0.1}
-                    aria-label={`Day ${idx + 1} distance walked (km)`}
-                    placeholder="Km walked"
-                    value={dayItem.distanceText}
-                    onChange={(e) =>
-                      setTripDraft((p) => ({
-                        ...p,
-                        structuredLoaded: true,
-                        itinerary: p.itinerary.map((d, i) =>
-                          i === idx ? { ...d, distanceText: e.target.value } : d,
-                        ),
-                      }))
-                    }
-                    className="md:col-span-2 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                </label>
+
+                <fieldset className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
+                  <legend className="font-label text-label-sm text-on-surface-variant mb-1">
+                    How to Reach (optional; leave a mode blank to hide it)
+                  </legend>
+                  {TRAVEL_MODES.map((mode) => (
+                    <label key={mode.key} className="flex flex-col gap-1">
+                      <span className="font-label text-label-sm text-on-surface-variant">
+                        {mode.label}
+                      </span>
+                      <textarea
+                        rows={2}
+                        maxLength={MAX_TRAVEL_NOTE_LENGTH}
+                        value={tripDraft.travelNotes[mode.key]}
+                        onChange={(e) =>
+                          setTripDraft((p) => ({
+                            ...p,
+                            travelNotes: { ...p.travelNotes, [mode.key]: e.target.value },
+                          }))
+                        }
+                        className="rounded-md border border-outline-variant bg-surface p-2 font-body text-body-sm"
+                      />
+                    </label>
+                  ))}
+                </fieldset>
+
+                <label className="flex flex-col gap-1 md:col-span-2">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Cancellation Policy (optional)
+                  </span>
+                  <textarea
+                    rows={4}
+                    maxLength={MAX_CANCELLATION_POLICY_LENGTH}
+                    value={tripDraft.cancellationPolicy}
+                    onChange={(e) => setTripDraft((p) => ({ ...p, cancellationPolicy: e.target.value }))}
+                    className="rounded-md border border-outline-variant bg-surface p-2 font-body text-body-sm"
                   />
+                </label>
+              </div>
+              <div className="flex flex-col gap-gutter-sm pt-2 border-t border-outline-variant">
+                <div className="flex items-center justify-between">
+                  <span className="font-label text-label-md text-on-surface">
+                    Pickup Points
+                  </span>
                   <button
                     type="button"
                     onClick={() =>
                       setTripDraft((p) => ({
                         ...p,
                         structuredLoaded: true,
-                        itinerary: p.itinerary.filter((_, i) => i !== idx),
+                        pickupPoints: [...p.pickupPoints, { ...EMPTY_PICKUP }],
                       }))
                     }
-                    className="md:col-span-1 min-h-[38px] font-mono text-mono-sm text-error"
+                    className="font-mono text-mono-sm text-primary hover:underline"
                   >
-                    Remove
+                    + Add Pickup
                   </button>
-                  <div className="md:col-span-12 flex flex-wrap items-center gap-x-gutter-md gap-y-1">
+                </div>
+                {tripDraft.pickupPoints.map((pt, idx) => (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-1 md:grid-cols-12 gap-gutter-xs items-start"
+                  >
                     <input
                       type="text"
-                      maxLength={MAX_DAY_STAY_LENGTH}
-                      aria-label={`Day ${idx + 1} overnight stay`}
-                      placeholder="Overnight stay (e.g. Houseboat)"
-                      value={dayItem.stay}
+                      aria-label={`Pickup ${idx + 1} name`}
+                      placeholder="Stop name"
+                      value={pt.name}
+                      onChange={(e) =>
+                        setTripDraft((p) => ({
+                          ...p,
+                          structuredLoaded: true,
+                          pickupPoints: p.pickupPoints.map((item, i) =>
+                            i === idx ? { ...item, name: e.target.value } : item,
+                          ),
+                        }))
+                      }
+                      className="md:col-span-4 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                    />
+                    <input
+                      type="text"
+                      aria-label={`Pickup ${idx + 1} time`}
+                      placeholder="Time (e.g. 09:30 PM)"
+                      value={pt.time}
+                      onChange={(e) =>
+                        setTripDraft((p) => ({
+                          ...p,
+                          structuredLoaded: true,
+                          pickupPoints: p.pickupPoints.map((item, i) =>
+                            i === idx ? { ...item, time: e.target.value } : item,
+                          ),
+                        }))
+                      }
+                      className="md:col-span-3 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                    />
+                    <input
+                      type="text"
+                      aria-label={`Pickup ${idx + 1} landmark`}
+                      placeholder="Landmark (optional)"
+                      value={pt.location ?? ''}
+                      onChange={(e) =>
+                        setTripDraft((p) => ({
+                          ...p,
+                          structuredLoaded: true,
+                          pickupPoints: p.pickupPoints.map((item, i) =>
+                            i === idx ? { ...item, location: e.target.value } : item,
+                          ),
+                        }))
+                      }
+                      className="md:col-span-4 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTripDraft((p) => ({
+                          ...p,
+                          structuredLoaded: true,
+                          pickupPoints: p.pickupPoints.filter((_, i) => i !== idx),
+                        }))
+                      }
+                      aria-label={`Remove pickup ${idx + 1}`}
+                      className="md:col-span-1 min-h-[38px] font-mono text-mono-sm text-error"
+                    >
+                      Remove
+                    </button>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      aria-label={`Pickup ${idx + 1} latitude (optional)`}
+                      placeholder="Latitude (optional)"
+                      value={pt.latitudeText}
+                      onChange={(e) =>
+                        setTripDraft((p) => ({
+                          ...p,
+                          structuredLoaded: true,
+                          pickupPoints: p.pickupPoints.map((item, i) =>
+                            i === idx ? { ...item, latitudeText: e.target.value } : item,
+                          ),
+                        }))
+                      }
+                      className="md:col-span-3 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                    />
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      aria-label={`Pickup ${idx + 1} longitude (optional)`}
+                      placeholder="Longitude (optional)"
+                      value={pt.longitudeText}
+                      onChange={(e) =>
+                        setTripDraft((p) => ({
+                          ...p,
+                          structuredLoaded: true,
+                          pickupPoints: p.pickupPoints.map((item, i) =>
+                            i === idx ? { ...item, longitudeText: e.target.value } : item,
+                          ),
+                        }))
+                      }
+                      className="md:col-span-3 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                    />
+                    <span className="md:col-span-6 self-center font-body text-label-sm text-on-surface-variant">
+                      Coordinates add a map link to booking passes and calendar invites.
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-gutter-lg">
+                <label className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={tripDraft.isPublished}
+                    onChange={(e) =>
+                      setTripDraft((p) => ({ ...p, isPublished: e.target.checked }))
+                    }
+                    className="w-4 h-4 accent-primary"
+                  />
+                  <span className="font-label text-label-md">Published</span>
+                </label>
+                <label className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={tripDraft.isFeatured}
+                    onChange={(e) =>
+                      setTripDraft((p) => ({ ...p, isFeatured: e.target.checked }))
+                    }
+                    className="w-4 h-4 accent-primary"
+                  />
+                  <span className="font-label text-label-md">Featured on Explore</span>
+                </label>
+              </div>
+            </StudioTabPanel>
+
+            <StudioTabPanel idBase={tripTabIds} tabKey="itinerary" active={tripTab === 'itinerary'} className="gap-gutter-md">
+              <div className="flex flex-col gap-gutter-sm pt-2 border-t border-outline-variant">
+                <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+                  <span className="font-label text-label-md text-on-surface">
+                    Itinerary Days
+                  </span>
+                  <label className="flex items-center gap-gutter-xs font-body text-body-sm text-on-surface">
+                    <input
+                      type="checkbox"
+                      checked={tripDraft.showElevationProfile}
+                      onChange={(e) =>
+                        setTripDraft((p) => ({ ...p, showElevationProfile: e.target.checked }))
+                      }
+                    />
+                    Show Elevation &amp; Distance Profile
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTripDraft((p) => ({
+                        ...p,
+                        structuredLoaded: true,
+                        itinerary: [
+                          ...p.itinerary,
+                          { ...EMPTY_ITINERARY_DAY },
+                        ],
+                      }))
+                    }
+                    className="font-mono text-mono-sm text-primary hover:underline"
+                  >
+                    + Add Day
+                  </button>
+                </div>
+                {tripDraft.itinerary.map((dayItem, idx) => (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-1 md:grid-cols-12 gap-gutter-xs items-start"
+                  >
+                    <input
+                      type="text"
+                      placeholder={`Day ${idx + 1} title`}
+                      value={dayItem.title}
                       onChange={(e) =>
                         setTripDraft((p) => ({
                           ...p,
                           structuredLoaded: true,
                           itinerary: p.itinerary.map((d, i) =>
-                            i === idx ? { ...d, stay: e.target.value } : d,
+                            i === idx ? { ...d, title: e.target.value } : d,
                           ),
                         }))
                       }
-                      className="min-h-[38px] min-w-[14rem] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                      className="md:col-span-3 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
                     />
-                    <fieldset className="flex flex-wrap items-center gap-x-gutter-sm">
-                      <legend className="sr-only">Day {idx + 1} meals included</legend>
-                      {ITINERARY_MEALS.map((meal) => (
-                        <label key={meal} className="inline-flex items-center gap-1 min-h-[38px] font-body text-body-sm">
-                          <input
-                            type="checkbox"
-                            checked={dayItem.meals.includes(meal)}
-                            onChange={(e) =>
-                              setTripDraft((p) => ({
-                                ...p,
-                                structuredLoaded: true,
-                                itinerary: p.itinerary.map((d, i) =>
-                                  i === idx
-                                    ? {
-                                        ...d,
-                                        meals: e.target.checked
-                                          ? [...d.meals, meal]
-                                          : d.meals.filter((m) => m !== meal),
-                                      }
-                                    : d,
-                                ),
-                              }))
-                            }
-                          />
-                          {meal}
-                        </label>
-                      ))}
-                    </fieldset>
+                    <input
+                      type="text"
+                      placeholder="Day activities description"
+                      value={dayItem.description}
+                      onChange={(e) =>
+                        setTripDraft((p) => ({
+                          ...p,
+                          structuredLoaded: true,
+                          itinerary: p.itinerary.map((d, i) =>
+                            i === idx ? { ...d, description: e.target.value } : d,
+                          ),
+                        }))
+                      }
+                      className="md:col-span-4 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                    />
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={MAX_DAY_ALTITUDE_FT}
+                      step={1}
+                      aria-label={`Day ${idx + 1} highest altitude (ft)`}
+                      placeholder="Altitude ft"
+                      value={dayItem.altitudeText}
+                      onChange={(e) =>
+                        setTripDraft((p) => ({
+                          ...p,
+                          structuredLoaded: true,
+                          itinerary: p.itinerary.map((d, i) =>
+                            i === idx ? { ...d, altitudeText: e.target.value } : d,
+                          ),
+                        }))
+                      }
+                      className="md:col-span-2 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                    />
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      max={MAX_DAY_DISTANCE_KM}
+                      step={0.1}
+                      aria-label={`Day ${idx + 1} distance walked (km)`}
+                      placeholder="Km walked"
+                      value={dayItem.distanceText}
+                      onChange={(e) =>
+                        setTripDraft((p) => ({
+                          ...p,
+                          structuredLoaded: true,
+                          itinerary: p.itinerary.map((d, i) =>
+                            i === idx ? { ...d, distanceText: e.target.value } : d,
+                          ),
+                        }))
+                      }
+                      className="md:col-span-2 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTripDraft((p) => ({
+                          ...p,
+                          structuredLoaded: true,
+                          itinerary: p.itinerary.filter((_, i) => i !== idx),
+                        }))
+                      }
+                      className="md:col-span-1 min-h-[38px] font-mono text-mono-sm text-error"
+                    >
+                      Remove
+                    </button>
+                    <div className="md:col-span-12 flex flex-wrap items-center gap-x-gutter-md gap-y-1">
+                      <input
+                        type="text"
+                        maxLength={MAX_DAY_STAY_LENGTH}
+                        aria-label={`Day ${idx + 1} overnight stay`}
+                        placeholder="Overnight stay (e.g. Houseboat)"
+                        value={dayItem.stay}
+                        onChange={(e) =>
+                          setTripDraft((p) => ({
+                            ...p,
+                            structuredLoaded: true,
+                            itinerary: p.itinerary.map((d, i) =>
+                              i === idx ? { ...d, stay: e.target.value } : d,
+                            ),
+                          }))
+                        }
+                        className="min-h-[38px] min-w-[14rem] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                      />
+                      <fieldset className="flex flex-wrap items-center gap-x-gutter-sm">
+                        <legend className="sr-only">Day {idx + 1} meals included</legend>
+                        {ITINERARY_MEALS.map((meal) => (
+                          <label key={meal} className="inline-flex items-center gap-1 min-h-[38px] font-body text-body-sm">
+                            <input
+                              type="checkbox"
+                              checked={dayItem.meals.includes(meal)}
+                              onChange={(e) =>
+                                setTripDraft((p) => ({
+                                  ...p,
+                                  structuredLoaded: true,
+                                  itinerary: p.itinerary.map((d, i) =>
+                                    i === idx
+                                      ? {
+                                          ...d,
+                                          meals: e.target.checked
+                                            ? [...d.meals, meal]
+                                            : d.meals.filter((m) => m !== meal),
+                                        }
+                                      : d,
+                                  ),
+                                }))
+                              }
+                            />
+                            {meal}
+                          </label>
+                        ))}
+                      </fieldset>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
-
-            <TripPackagesEditor
-              packages={tripDraft.packages}
-              onChange={(packages) => setTripDraft((p) => ({ ...p, packages }))}
-            />
-
-            <GearItemsEditor
-              items={tripDraft.gearItems}
-              onChange={(gearItems) => setTripDraft((p) => ({ ...p, gearItems }))}
-            />
-
-            <div className="flex flex-col gap-gutter-sm pt-2 border-t border-outline-variant">
-              <div className="flex items-center justify-between">
-                <span className="font-label text-label-md text-on-surface">
-                  Pickup Points
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setTripDraft((p) => ({
-                      ...p,
-                      structuredLoaded: true,
-                      pickupPoints: [...p.pickupPoints, { ...EMPTY_PICKUP }],
-                    }))
-                  }
-                  className="font-mono text-mono-sm text-primary hover:underline"
-                >
-                  + Add Pickup
-                </button>
+                ))}
               </div>
-              {tripDraft.pickupPoints.map((pt, idx) => (
-                <div
-                  key={idx}
-                  className="grid grid-cols-1 md:grid-cols-12 gap-gutter-xs items-start"
-                >
-                  <input
-                    type="text"
-                    aria-label={`Pickup ${idx + 1} name`}
-                    placeholder="Stop name"
-                    value={pt.name}
-                    onChange={(e) =>
-                      setTripDraft((p) => ({
-                        ...p,
-                        structuredLoaded: true,
-                        pickupPoints: p.pickupPoints.map((item, i) =>
-                          i === idx ? { ...item, name: e.target.value } : item,
-                        ),
-                      }))
-                    }
-                    className="md:col-span-4 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
-                  />
-                  <input
-                    type="text"
-                    aria-label={`Pickup ${idx + 1} time`}
-                    placeholder="Time (e.g. 09:30 PM)"
-                    value={pt.time}
-                    onChange={(e) =>
-                      setTripDraft((p) => ({
-                        ...p,
-                        structuredLoaded: true,
-                        pickupPoints: p.pickupPoints.map((item, i) =>
-                          i === idx ? { ...item, time: e.target.value } : item,
-                        ),
-                      }))
-                    }
-                    className="md:col-span-3 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
-                  />
-                  <input
-                    type="text"
-                    aria-label={`Pickup ${idx + 1} landmark`}
-                    placeholder="Landmark (optional)"
-                    value={pt.location ?? ''}
-                    onChange={(e) =>
-                      setTripDraft((p) => ({
-                        ...p,
-                        structuredLoaded: true,
-                        pickupPoints: p.pickupPoints.map((item, i) =>
-                          i === idx ? { ...item, location: e.target.value } : item,
-                        ),
-                      }))
-                    }
-                    className="md:col-span-4 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setTripDraft((p) => ({
-                        ...p,
-                        structuredLoaded: true,
-                        pickupPoints: p.pickupPoints.filter((_, i) => i !== idx),
-                      }))
-                    }
-                    aria-label={`Remove pickup ${idx + 1}`}
-                    className="md:col-span-1 min-h-[38px] font-mono text-mono-sm text-error"
-                  >
-                    Remove
-                  </button>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    aria-label={`Pickup ${idx + 1} latitude (optional)`}
-                    placeholder="Latitude (optional)"
-                    value={pt.latitudeText}
-                    onChange={(e) =>
-                      setTripDraft((p) => ({
-                        ...p,
-                        structuredLoaded: true,
-                        pickupPoints: p.pickupPoints.map((item, i) =>
-                          i === idx ? { ...item, latitudeText: e.target.value } : item,
-                        ),
-                      }))
-                    }
-                    className="md:col-span-3 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
-                  />
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    aria-label={`Pickup ${idx + 1} longitude (optional)`}
-                    placeholder="Longitude (optional)"
-                    value={pt.longitudeText}
-                    onChange={(e) =>
-                      setTripDraft((p) => ({
-                        ...p,
-                        structuredLoaded: true,
-                        pickupPoints: p.pickupPoints.map((item, i) =>
-                          i === idx ? { ...item, longitudeText: e.target.value } : item,
-                        ),
-                      }))
-                    }
-                    className="md:col-span-3 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
-                  />
-                  <span className="md:col-span-6 self-center font-body text-label-sm text-on-surface-variant">
-                    Coordinates add a map link to booking passes and calendar invites.
-                  </span>
+            </StudioTabPanel>
+
+            <StudioTabPanel idBase={tripTabIds} tabKey="gallery" active={tripTab === 'gallery'} className="gap-gutter-md">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md items-start">
+                <div className="flex flex-col gap-2">
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      Cover Image URL
+                    </span>
+                    <input
+                      type="text"
+                      required
+                      value={tripDraft.coverImageUrl}
+                      onChange={(e) =>
+                        setTripDraft((p) => ({ ...p, coverImageUrl: e.target.value }))
+                      }
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      Cover Alt Text
+                    </span>
+                    <input
+                      type="text"
+                      value={tripDraft.coverImageAlt}
+                      onChange={(e) =>
+                        setTripDraft((p) => ({ ...p, coverImageAlt: e.target.value }))
+                      }
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-sm"
+                    />
+                  </label>
                 </div>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-gutter-lg">
-              <label className="inline-flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={tripDraft.isPublished}
-                  onChange={(e) =>
-                    setTripDraft((p) => ({ ...p, isPublished: e.target.checked }))
-                  }
-                  className="w-4 h-4 accent-primary"
+                <S3UploadField
+                  category="trip_cover"
+                  label="Upload Cover Image to S3"
+                  getToken={getToken}
+                  onUploaded={(res) => {
+                    if (res.publicUrl) {
+                      setTripDraft((p) => ({ ...p, coverImageUrl: res.publicUrl! }));
+                    }
+                  }}
                 />
-                <span className="font-label text-label-md">Published</span>
-              </label>
-              <label className="inline-flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={tripDraft.isFeatured}
-                  onChange={(e) =>
-                    setTripDraft((p) => ({ ...p, isFeatured: e.target.checked }))
+              </div>
+              {tripDraft.galleryLoaded && (
+                <TripGalleryEditor
+                  images={tripDraft.galleryImages}
+                  defaultAlt={tripDraft.title.trim()}
+                  getToken={getToken}
+                  onChange={(galleryImages) => setTripDraft((p) => ({ ...p, galleryImages }))}
+                  onAppend={(image) =>
+                    setTripDraft((p) => ({ ...p, galleryImages: [...p.galleryImages, image] }))
                   }
-                  className="w-4 h-4 accent-primary"
                 />
-                <span className="font-label text-label-md">Featured on Explore</span>
-              </label>
-            </div>
+              )}
+              <fieldset className="flex flex-col gap-gutter-xs">
+                <legend className="font-label text-label-lg text-on-surface mb-1">Pricing</legend>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-xs">
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      Base Price
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      required
+                      value={tripDraft.basePriceInr}
+                      onChange={(e) =>
+                        setTripDraft((p) => ({ ...p, basePriceInr: e.target.value }))
+                      }
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      Was Price (optional)
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      inputMode="numeric"
+                      value={tripDraft.originalPriceInr}
+                      placeholder="Blank = none"
+                      onChange={(e) =>
+                        setTripDraft((p) => ({ ...p, originalPriceInr: e.target.value }))
+                      }
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      Group Discount: Min Seats
+                    </span>
+                    <input
+                      type="number"
+                      min={2}
+                      max={20}
+                      inputMode="numeric"
+                      value={tripDraft.groupDiscountMinSeats}
+                      placeholder="Blank = none"
+                      onChange={(e) =>
+                        setTripDraft((p) => ({ ...p, groupDiscountMinSeats: e.target.value }))
+                      }
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      Group Discount %
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={50}
+                      inputMode="numeric"
+                      value={tripDraft.groupDiscountPercent}
+                      placeholder="Blank = none"
+                      onChange={(e) =>
+                        setTripDraft((p) => ({ ...p, groupDiscountPercent: e.target.value }))
+                      }
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                    />
+                  </label>
+                </div>
+              </fieldset>
+              <TripPackagesEditor
+                packages={tripDraft.packages}
+                onChange={(packages) => setTripDraft((p) => ({ ...p, packages }))}
+              />
 
-            <TripBrochureCustomizer
-              draft={tripDraft.brochure}
-              onChange={(brochure) => setTripDraft((p) => ({ ...p, brochure }))}
-              savedSlug={tripDraft.editingTripId ? tripDraft.slug : null}
-              canGenerate={canGenerateBrochures}
-              getToken={getToken}
-            />
+              <GearItemsEditor
+                items={tripDraft.gearItems}
+                onChange={(gearItems) => setTripDraft((p) => ({ ...p, gearItems }))}
+              />
+            </StudioTabPanel>
 
-            <div className="flex justify-end">
+            <StudioTabPanel idBase={tripTabIds} tabKey="brochure" active={tripTab === 'brochure'} className="gap-gutter-md">
+              <TripBrochureCustomizer
+                draft={tripDraft.brochure}
+                onChange={(brochure) => setTripDraft((p) => ({ ...p, brochure }))}
+                savedSlug={tripDraft.editingTripId ? tripDraft.slug : null}
+                canGenerate={canGenerateBrochures}
+                getToken={getToken}
+                featuredTemplate={featuredTemplate}
+                featuredBadgeLabel={featuredBadgeLabel}
+                alwaysOpen
+              />
+            </StudioTabPanel>
+
+            <StickySaveBar>
+              <button
+                type="button"
+                onClick={() => setIsTripFormOpen(false)}
+                className="min-h-[44px] px-gutter-md rounded-full border border-outline-variant bg-surface font-label text-label-md text-on-surface"
+              >
+                Discard
+              </button>
               <button
                 type="submit"
                 disabled={busyAction}
-                className="min-h-[44px] px-gutter-xl rounded-md bg-primary text-on-primary font-label text-label-lg"
+                className="min-h-[44px] px-gutter-xl rounded-full bg-primary text-on-primary font-label text-label-lg"
               >
                 {busyAction ? 'Saving...' : 'Save Destination'}
               </button>
-            </div>
+            </StickySaveBar>
           </form>
+
+            <aside
+              aria-label="Destination live preview"
+              className={`${paneClass('preview', tripPane)} ${tripPane === 'preview' ? 'flex' : ''} flex-col min-w-0 xl:sticky xl:top-4 xl:h-[calc(100vh-5.5rem)] p-gutter-sm md:p-gutter-md rounded-lg border border-outline-variant bg-surface-container-low`}
+            >
+              <AdminPreviewDevice
+                heading="Live preview (unsaved)"
+                viewport={tripViewport}
+                onViewportChange={setTripViewport}
+                className="flex-1"
+              >
+                {() => (
+                  <div className="h-full overflow-y-auto p-gutter-md bg-background">
+                    <AdminTripCardPreview trip={draftCardPreview(tripDraft, categories)} />
+                  </div>
+                )}
+              </AdminPreviewDevice>
+            </aside>
+            </div>
+          </div>
         )}
       </section>
 
@@ -1698,6 +1766,8 @@ export function AdminCatalogSection({
         trip={brochureTrip}
         getToken={getToken}
         onClose={() => setBrochureTrip(null)}
+        featuredTemplate={featuredTemplate}
+        featuredBadgeLabel={featuredBadgeLabel}
       />
     </div>
   );
