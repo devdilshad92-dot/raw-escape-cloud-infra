@@ -1,12 +1,14 @@
 import { useId, useState } from 'react';
 import { downloadCustomBrochure } from '../../services/brochureApi';
 import {
-  BROCHURE_TEMPLATES,
   HIGHLIGHT_ICONS,
+  templateTheme,
+  themeTemplateKey,
   type BrochureCoverLayout,
-  type BrochureTheme,
+  type BrochureTemplateKey,
   type HighlightIcon,
 } from '../../types/brochure';
+import { BrochureTemplatePicker } from '../brochure/BrochureTemplatePicker';
 import {
   BROCHURE_SECTION_LABELS,
   CUSTOMIZER_LIMITS,
@@ -29,16 +31,15 @@ interface TripBrochureCustomizerProps {
   /** Whether this admin may render brochure PDFs (content or operations roles). */
   canGenerate: boolean;
   getToken: () => Promise<string | null>;
+  /** CMS "Top Pick" edition and its badge label. */
+  featuredTemplate?: BrochureTemplateKey | null;
+  featuredBadgeLabel?: string | null;
+  /** Render open with no disclosure (used when the editor gives it its own sub-tab). */
+  alwaysOpen?: boolean;
 }
 
 const INPUT_CLASS =
   'min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm';
-
-const THEMES: { theme: BrochureTheme; key: string }[] = [
-  { theme: 'EMERALD_EXPEDITION', key: 'emerald_expedition' },
-  { theme: 'DESERT_ROYAL', key: 'desert_royal' },
-  { theme: 'ALPINE_SNOW', key: 'alpine_snow' },
-];
 
 const COVER_LAYOUTS: { value: BrochureCoverLayout; label: string; hint: string }[] = [
   { value: 'EDITORIAL_COLLAGE', label: 'Editorial collage', hint: 'Duration and route banner with up to four gallery photos' },
@@ -61,6 +62,9 @@ export function TripBrochureCustomizer({
   savedSlug,
   canGenerate,
   getToken,
+  featuredTemplate,
+  featuredBadgeLabel,
+  alwaysOpen = false,
 }: TripBrochureCustomizerProps) {
   const baseId = useId();
   const [quote, setQuote] = useState<ClientQuoteDraft>(EMPTY_CLIENT_QUOTE);
@@ -105,6 +109,7 @@ export function TripBrochureCustomizer({
   return (
     <details
       data-testid="brochure-customizer"
+      open={alwaysOpen || undefined}
       className="group rounded-md border border-outline-variant bg-surface-container-low"
     >
       <summary className="flex items-center justify-between gap-gutter-sm min-h-[48px] px-gutter-md cursor-pointer font-label text-label-lg text-on-surface">
@@ -115,43 +120,13 @@ export function TripBrochureCustomizer({
       </summary>
 
       <div className="flex flex-col gap-gutter-md p-gutter-md border-t border-outline-variant">
-        <fieldset className="flex flex-col gap-gutter-xs">
-          <legend className="font-label text-label-lg text-on-surface mb-1">Visual theme</legend>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-xs">
-            {THEMES.map(({ theme, key }) => {
-              const option = BROCHURE_TEMPLATES.find((t) => t.key === key);
-              const selected = draft.theme === theme;
-              return (
-                <label
-                  key={theme}
-                  className={`flex flex-col gap-1 p-gutter-sm rounded-md border cursor-pointer ${
-                    selected ? 'border-primary ring-2 ring-primary/30 bg-surface' : 'border-outline-variant bg-surface'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name={`${baseId}-theme`}
-                    value={theme}
-                    checked={selected}
-                    onChange={() => set('theme', theme)}
-                    className="sr-only"
-                  />
-                  <span className="flex gap-1" aria-hidden="true">
-                    {option?.swatch.map((colour) => (
-                      <span
-                        key={colour}
-                        className="w-5 h-5 rounded-sm border border-outline-variant"
-                        style={{ background: colour }}
-                      />
-                    ))}
-                  </span>
-                  <span className="font-label text-label-lg text-on-surface">{option?.label ?? theme}</span>
-                  <span className="font-body text-body-sm text-on-surface-variant">{option?.description}</span>
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
+        <BrochureTemplatePicker
+          legend="Visual theme"
+          value={themeTemplateKey(draft.theme)}
+          onChange={(key) => set('theme', templateTheme(key))}
+          featured={featuredTemplate}
+          badgeLabel={featuredBadgeLabel}
+        />
 
         <fieldset className="flex flex-col gap-gutter-xs">
           <legend className="font-label text-label-lg text-on-surface mb-1">Cover layout</legend>
