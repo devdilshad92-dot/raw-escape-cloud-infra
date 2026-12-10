@@ -15,9 +15,9 @@ Rules (documented in `docs/api/endpoints.md`):
   cancelled unpaid reservations free the use automatically.
 * Gear add-ons are priced from the trip's rate card (`unit × quantity` per line), are never
   discounted, and are added after discounts: payable total = discounted fare + add-ons.
-* When the chosen package (or else the batch) sets a per-seat advance deposit, checkout
-  may collect `advance × seats` instead of the fare, provided that is less than the
-  discounted fare. Add-ons are always charged online with the first payment, so an advance
+* When the chosen package (or else the batch, or else the trip default) sets a per-seat
+  advance deposit, checkout may collect `advance × seats` instead of the fare, provided
+  that is less than the discounted fare. Add-ons are always charged online with the first payment, so an advance
   booking pays `advance × seats + add-ons` now; the rest of the fare is the balance due.
 """
 
@@ -105,20 +105,23 @@ def resolve_seat_pricing(batch: Batch, trip: Trip, package_id: str | None) -> Se
     """Pick the per-seat price for a booking.
 
     A trip with packages requires a valid `package_id`; the package then sets the price and,
-    when it defines one, the deposit (otherwise the batch deposit still applies). A trip
+    when it defines one, the deposit. The deposit falls back to the batch's, then the
+    trip-wide default; `advance_total_for` drops it when it is not below the fare. A trip
     without packages uses the batch price and rejects any `package_id`.
     """
     packages = clean_packages(trip.packages)
     if not packages:
         if package_id:
             raise PackageSelectionError("This trip has no packages to choose from.")
-        return SeatPricing(batch.price_inr, batch.advance_amount_inr)
+        return SeatPricing(batch.price_inr, batch.advance_amount_inr or trip.advance_amount_inr)
     if not package_id:
         raise PackageSelectionError("Choose a package for this trip.")
     package = next((p for p in packages if p["id"] == package_id), None)
     if package is None:
         raise PackageSelectionError("That package is no longer available. Choose another.")
-    advance = package.get("advance_amount_inr") or batch.advance_amount_inr
+    advance = (
+        package.get("advance_amount_inr") or batch.advance_amount_inr or trip.advance_amount_inr
+    )
     return SeatPricing(package["price_inr"], advance, package)
 
 
