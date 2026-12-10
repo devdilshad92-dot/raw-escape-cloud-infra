@@ -59,7 +59,7 @@ export function EditorialHeading({
           // plus a small end padding and normal tracking gives the overhang its own room.
           <em
             className={`inline-block pe-[0.08em] tracking-normal font-normal italic ${
-              dark ? 'text-champagne' : 'text-champagne-ink'
+              dark ? 'text-champagne' : 'text-secondary'
             }`}
           >
             {emphasis}

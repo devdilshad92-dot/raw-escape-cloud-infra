@@ -346,7 +346,10 @@ describe('package at checkout', () => {
 
     await screen.findByText('Complete Payment for RE-PKG12345');
     expect(
-      screen.getByRole('link', { name: 'View booking pass (opens in a new tab)' }),
+      screen.queryByRole('link', { name: 'View booking pass (opens in a new tab)' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'View reservation status (opens in a new tab)' }),
     ).toHaveAttribute('href', '/booking/RE-PKG12345?token=token');
     // Inline WhatsApp help sits with the payment actions (the floating pill is hidden on phones).
     expect(screen.getByRole('link', { name: 'Questions? WhatsApp us' })).toBeInTheDocument();

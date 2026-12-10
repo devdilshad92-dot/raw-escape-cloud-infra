@@ -1038,14 +1038,20 @@ export function CheckoutPage() {
                           <strong className="text-on-surface">{reservation.leadName}</strong> (
                           {reservation.leadEmail}).
                         </p>
-                        {/* New tab, so this page keeps the hold and the payment step. */}
+                        {/* Show booking pass only once confirmed; while unpaid, offer a subtle status link. */}
                         <a
                           href={`/booking/${reservation.publicReference}${buildBookingLookupQuery(reservation)}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="self-start font-label text-label-md text-primary underline underline-offset-2 hover:text-secondary"
+                          className={
+                            reservation.status === 'CONFIRMED'
+                              ? 'self-start font-label text-label-md text-primary underline underline-offset-2 hover:text-secondary'
+                              : 'self-start font-body text-body-sm text-on-surface-variant underline underline-offset-2 hover:text-on-surface'
+                          }
                         >
-                          View booking pass (opens in a new tab)
+                          {reservation.status === 'CONFIRMED'
+                            ? 'View booking pass (opens in a new tab)'
+                            : 'View reservation status (opens in a new tab)'}
                         </a>
                       </div>
 

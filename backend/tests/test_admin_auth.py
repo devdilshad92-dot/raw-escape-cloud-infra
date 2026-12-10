@@ -44,7 +44,7 @@ def test_argon2_password_hashing_and_prod_secret_validation() -> None:
     assert verify_password("WrongPass123!", hashed) is False
 
     with pytest.raises(ValueError, match="JWT_SECRET_KEY"):
-        Settings(app_env="production")
+        Settings(app_env="production", _env_file=None)
 
 
 @pytest.mark.asyncio

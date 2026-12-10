@@ -490,7 +490,7 @@ export function AdminSiteSettingsSection({
             className="font-display text-headline-md text-on-surface tracking-normal [font-kerning:normal]"
           >
             Global Site Settings{' '}
-            <em className="inline-block px-[0.14em] font-normal italic text-champagne-ink">&amp;</em>{' '}
+            <em className="inline-block px-[0.14em] font-normal italic text-secondary">&amp;</em>{' '}
             Landing Builder
           </h2>
           <p className="font-body text-body-md text-on-surface-variant">
