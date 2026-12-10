@@ -13,6 +13,10 @@
   --paper: #F7F5F0;
   --panel: #FFFFFF;
   --rule: #E4DDD0;
+  /* Collector's edition hairlines: 0.75pt champagne gold (themes may retint). */
+  --hairline: #B8894A;
+  --hairline-soft: rgba(184, 137, 74, 0.45);
+  --hair: 0.75pt;
   --cover-shade: linear-gradient(180deg, rgba(10, 24, 18, 0.25) 0%, rgba(10, 24, 18, 0.92) 70%);
   --watermark-opacity: 0.06;
   --paper-clear: rgba(247, 245, 240, 0);
@@ -40,10 +44,10 @@
 /* Inner pages. Margin boxes carry the running chrome: flight-path doodle (top left), logo
    (top right) and the contact bar with folio (bottom). */
 @page flow {
-  margin: 30mm 16mm 26mm;
+  margin: 32mm 20mm 28mm;
   @top-left { content: element(run-head-left); vertical-align: bottom; padding-bottom: 4mm; }
   @top-right { content: element(run-head-right); vertical-align: bottom; padding-bottom: 5mm; }
-  @bottom-center { content: element(run-foot); vertical-align: bottom; padding-bottom: 9mm; width: 178mm; }
+  @bottom-center { content: element(run-foot); vertical-align: bottom; padding-bottom: 9mm; width: 170mm; }
 }
 * { box-sizing: border-box; }
 
@@ -377,7 +381,7 @@ s { opacity: 0.6; font-weight: 400; }
 .sec-itinerary, .sec-stay, .sec-pricing, .sec-legal { break-before: page; }
 
 /* Landscape band closing the itinerary: bleeds to the trim and fades up into the paper. */
-.band-photo { position: relative; margin: 8mm -16mm 0; height: 78mm; break-inside: avoid; }
+.band-photo { position: relative; margin: 10mm -20mm 0; height: 78mm; break-inside: avoid; }
 .band-photo img { display: block; width: 100%; height: 78mm; object-fit: cover; }
 .band-fade {
   position: absolute;
@@ -395,14 +399,14 @@ s { opacity: 0.6; font-weight: 400; }
   margin: 0 0 5mm 8mm;
   padding: 1.8mm;
   background: #FFFFFF;
-  border: 0.25mm solid var(--rule);
+  border: var(--hair) solid var(--hairline-soft);
   border-radius: 2mm;
 }
 .legal-photo img { display: block; width: 100%; height: 150mm; object-fit: cover; border-radius: 1mm; }
 
 /* Masthead: solid "Travel" block beside a script word, tags underneath (as on the printed
    brochures), with the trip name as a small kicker above. */
-.masthead { margin-bottom: 7mm; break-after: avoid; }
+.masthead { margin-bottom: 9mm; padding-bottom: 4mm; border-bottom: var(--hair) solid var(--hairline); break-after: avoid; }
 .masthead-kicker {
   margin: 0 0 2mm;
   font-family: var(--condensed);
@@ -436,8 +440,29 @@ s { opacity: 0.6; font-weight: 400; }
 }
 .mh-dot { padding: 0 2mm; color: var(--accent); }
 
-.lede { font-family: var(--display); font-size: 13pt; line-height: 1.45; color: var(--primary); }
-.body-copy { text-align: justify; }
+/* Editorial pull-quote: light display serif closed by a champagne hairline. */
+.lede {
+  margin: 0 0 6mm;
+  padding: 0 0 4.2mm;
+  border-bottom: var(--hair) solid var(--hairline);
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 14pt;
+  line-height: 1.45;
+  color: var(--primary);
+}
+/* Drop cap on the overview's first paragraph (a real span: WeasyPrint floats it reliably). */
+.has-drop-cap { min-height: 11mm; }
+.drop-cap {
+  float: left;
+  margin: 0.4mm 2.2mm 0 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 34pt;
+  line-height: 0.82;
+  color: var(--accent-ink);
+}
+.body-copy { text-align: justify; margin-bottom: 3mm; }
 
 /* Framed photo rail floated beside the opening of the itinerary. */
 .photo-rail { float: right; width: 58mm; margin: 0 0 4mm 7mm; }
@@ -445,7 +470,7 @@ s { opacity: 0.6; font-weight: 400; }
   margin: 0 0 3.5mm;
   padding: 1.6mm;
   background: #FFFFFF;
-  border: 0.25mm solid var(--rule);
+  border: var(--hair) solid var(--hairline-soft);
   border-radius: 1.5mm;
 }
 .rail-photo img { display: block; width: 100%; height: 36mm; object-fit: cover; border-radius: 0.8mm; }
@@ -453,8 +478,8 @@ s { opacity: 0.6; font-weight: 400; }
 .photo-rail-1 .rail-photo img { height: 72mm; }
 
 /* Timeline: dashed flight line with aeroplane markers and an accent day pill. */
-.timeline { position: relative; margin-left: 4mm; padding-left: 9mm; border-left: 0.45mm dashed var(--accent); }
-.day { position: relative; margin-bottom: 5mm; break-inside: avoid; }
+.timeline { position: relative; margin-left: 4mm; padding-left: 9mm; border-left: var(--hair) solid var(--hairline); }
+.day { position: relative; margin-bottom: 6mm; break-inside: avoid; }
 .day-marker {
   position: absolute;
   left: -13.5mm;
@@ -475,9 +500,9 @@ s { opacity: 0.6; font-weight: 400; }
   background: var(--accent);
   color: var(--on-accent);
   font-family: var(--condensed);
-  font-size: 9.5pt;
+  font-size: 9pt;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
 }
 .day-title {
@@ -488,7 +513,7 @@ s { opacity: 0.6; font-weight: 400; }
   text-transform: uppercase;
   color: var(--primary);
 }
-.day-text { margin: 0 0 1.5mm; text-align: justify; }
+.day-text { margin: 0 0 1.5mm; }
 .day-meta { display: flex; flex-wrap: wrap; gap: 1.6mm; margin-top: 1.5mm; }
 .meta-chip {
   display: flex;
@@ -497,7 +522,7 @@ s { opacity: 0.6; font-weight: 400; }
   padding: 0.8mm 2.4mm;
   border-radius: 10mm;
   background: var(--panel);
-  border: 0.25mm solid var(--rule);
+  border: var(--hair) solid var(--hairline-soft);
   font-size: 7.5pt;
   font-weight: 600;
   color: var(--accent-ink);
@@ -505,7 +530,7 @@ s { opacity: 0.6; font-weight: 400; }
 }
 .meta-chip .icon { width: 3mm; height: 3mm; }
 
-.block { margin-bottom: 7mm; }
+.block { margin-bottom: 9mm; }
 .pill-title {
   display: table;
   margin-bottom: 3.5mm;
@@ -524,13 +549,13 @@ s { opacity: 0.6; font-weight: 400; }
 .script-inline { font-family: var(--script); font-weight: 400; font-size: 1.9em; line-height: 1; letter-spacing: 0; text-transform: none; display: block; color: var(--accent-ink); }
 
 /* Inclusions beside a stack of tilted polaroids. */
-.incl-layout { display: flex; gap: 8mm; margin-bottom: 7mm; }
+.incl-layout { display: flex; gap: 8mm; margin-bottom: 9mm; }
 .polaroids { flex: none; width: 62mm; padding-top: 3mm; }
 .polaroid {
   margin: 0 0 -6mm;
   padding: 2mm 2mm 7mm;
   background: #FFFFFF;
-  border: 0.25mm solid var(--rule);
+  border: var(--hair) solid var(--hairline-soft);
   border-radius: 1mm;
 }
 .polaroid img { display: block; width: 100%; height: 40mm; object-fit: cover; }
@@ -547,11 +572,11 @@ s { opacity: 0.6; font-weight: 400; }
 /* Hotel cards: big night count, property in the display serif. */
 .hotel-grid { display: flex; flex-wrap: wrap; gap: 3.5mm; }
 .hotel-card {
-  width: 87mm;
+  width: 83mm;
   display: flex;
   align-items: stretch;
   background: var(--panel);
-  border: 0.25mm solid var(--rule);
+  border: var(--hair) solid var(--hairline-soft);
   border-radius: 2.5mm;
   overflow: hidden;
   break-inside: avoid;
@@ -571,7 +596,7 @@ s { opacity: 0.6; font-weight: 400; }
 .hotel-body { flex: 1; display: flex; flex-direction: column; gap: 0.6mm; padding: 3mm 3.5mm; min-width: 0; }
 .hotel-city { display: flex; align-items: center; gap: 1.2mm; font-family: var(--condensed); font-size: 8.5pt; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent-ink); }
 .hotel-name { font-family: var(--display); font-size: 12pt; font-weight: 600; line-height: 1.2; color: var(--primary); }
-.hotel-basis { align-self: flex-start; margin-top: 0.8mm; padding: 0.5mm 2.2mm; border-radius: 10mm; background: var(--paper); border: 0.25mm solid var(--rule); font-size: 7.5pt; font-weight: 600; color: var(--muted); }
+.hotel-basis { align-self: flex-start; margin-top: 0.8mm; padding: 0.5mm 2.2mm; border-radius: 10mm; background: var(--paper); border: var(--hair) solid var(--hairline-soft); font-size: 7.5pt; font-weight: 600; color: var(--muted); }
 
 .data-table { width: 100%; border-collapse: collapse; font-size: 8.8pt; background: var(--panel); border-radius: 2mm; }
 .data-table th {
@@ -585,15 +610,15 @@ s { opacity: 0.6; font-weight: 400; }
   background: var(--primary);
   padding: 2mm 3mm;
 }
-.data-table td { padding: 2.2mm 3mm; border-bottom: 0.25mm solid var(--rule); }
+.data-table td { padding: 2.2mm 3mm; border-bottom: var(--hair) solid var(--hairline-soft); }
 .data-table tr { break-inside: avoid; }
 .sold-out td { color: var(--muted); }
 
 .packing-grid { display: flex; flex-wrap: wrap; gap: 4mm 8mm; }
-.packing-group { width: 84mm; padding: 3mm 4mm; background: var(--panel); border: 0.25mm solid var(--rule); border-radius: 2mm; break-inside: avoid; }
+.packing-group { width: 81mm; padding: 3mm 4mm; background: var(--panel); border: var(--hair) solid var(--hairline-soft); border-radius: 2mm; break-inside: avoid; }
 .packing-group h4 { font-family: var(--condensed); font-size: 9pt; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent-ink); margin-bottom: 1.5mm; }
 .checklist li { display: flex; align-items: center; gap: 2mm; margin-bottom: 1.2mm; }
-.box { flex: none; width: 3.4mm; height: 3.4mm; border: 0.35mm solid var(--primary); border-radius: 0.8mm; }
+.box { flex: none; width: 3.4mm; height: 3.4mm; border: var(--hair) solid var(--primary); border-radius: 0.8mm; }
 
 /* Pricing and booking. */
 .price-row { display: flex; gap: 6mm; align-items: flex-start; margin-bottom: 7mm; break-inside: avoid; }
@@ -603,7 +628,7 @@ s { opacity: 0.6; font-weight: 400; }
   background: var(--primary);
   color: var(--primary-ink);
   border-radius: 4mm;
-  border-bottom: 1.4mm solid var(--accent);
+  border: var(--hair) solid var(--hairline);
 }
 .price-for { font-size: 9pt; margin-bottom: 3mm; }
 .price-label { margin: 0; font-family: var(--condensed); font-size: 9pt; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; opacity: 0.85; }
@@ -613,7 +638,7 @@ s { opacity: 0.6; font-weight: 400; }
 .price-table { width: 100%; border-collapse: collapse; }
 .price-table th { text-align: left; font-weight: 500; font-size: 9pt; padding: 2mm 0; opacity: 0.85; }
 .price-table td { text-align: right; font-family: var(--condensed), var(--body); font-size: 14pt; font-weight: 700; letter-spacing: 0.04em; padding: 2mm 0; }
-.price-table th, .price-table td { border-top: 0.25mm solid rgba(255, 255, 255, 0.2); }
+.price-table th, .price-table td { border-top: var(--hair) solid rgba(255, 255, 255, 0.18); }
 .price-total td { font-family: var(--poster); font-size: 20pt; font-weight: 400; color: var(--accent); }
 .price-note { margin: 3mm 0 0; font-size: 8.5pt; opacity: 0.9; }
 .qr-card {
@@ -625,8 +650,7 @@ s { opacity: 0.6; font-weight: 400; }
   align-items: center;
   text-align: center;
   background: var(--panel);
-  border: 0.25mm solid var(--rule);
-  border-top: 1.4mm solid var(--accent);
+  border: var(--hair) solid var(--hairline);
   border-radius: 4mm;
 }
 .qr-card img { width: 38mm; height: 38mm; margin-bottom: 2mm; }
@@ -634,11 +658,11 @@ s { opacity: 0.6; font-weight: 400; }
 .qr-url { font-size: 6.5pt; color: var(--muted); word-break: break-all; }
 
 .badges { display: flex; flex-wrap: wrap; gap: 2mm; margin-bottom: 6mm; }
-.badges li { display: flex; align-items: center; gap: 1.4mm; padding: 1.2mm 3mm; border: 0.3mm solid var(--rule); border-radius: 10mm; background: var(--panel); font-size: 8pt; font-weight: 600; white-space: nowrap; }
+.badges li { display: flex; align-items: center; gap: 1.4mm; padding: 1.2mm 3mm; border: var(--hair) solid var(--hairline-soft); border-radius: 10mm; background: var(--panel); font-size: 8pt; font-weight: 600; white-space: nowrap; }
 .badge-mark { width: 3.2mm; height: 3.2mm; color: var(--accent-ink); stroke-width: 2.4; }
 
 .reviews { display: flex; gap: 5mm; }
-.review { flex: 1; margin: 0; padding: 4mm 5mm; border-left: 1mm solid var(--accent); background: var(--panel); border-radius: 0 2.5mm 2.5mm 0; break-inside: avoid; }
+.review { flex: 1; margin: 0; padding: 4mm 5mm; border: var(--hair) solid var(--hairline-soft); background: var(--panel); border-radius: 2.5mm; break-inside: avoid; }
 .review blockquote { margin: 0 0 2mm; font-family: var(--display); font-style: italic; font-size: 10.5pt; line-height: 1.4; }
 .review figcaption { font-size: 8pt; font-weight: 600; }
 .verified { display: block; font-weight: 500; font-size: 7pt; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-ink); }
@@ -649,7 +673,7 @@ s { opacity: 0.6; font-weight: 400; }
   gap: 6mm;
   padding: 5mm 6mm;
   background: var(--panel);
-  border: 0.25mm solid var(--rule);
+  border: var(--hair) solid var(--hairline-soft);
   border-radius: 4mm;
   break-inside: avoid;
 }

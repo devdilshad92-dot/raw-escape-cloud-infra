@@ -215,6 +215,15 @@ def test_inner_pages_carry_running_chrome_mastheads_and_photography() -> None:
     assert '<aside class="legal-photo">' in flow
 
 
+def test_overview_opens_with_a_drop_cap_that_keeps_the_text_whole() -> None:
+    trip = _customised_trip(description="Walk the ridge at dawn.\n\nSecond paragraph.")
+    _, html = _render(trip, AdminBrochureRequest())
+
+    assert '<span class="drop-cap">W</span>alk the ridge at dawn.' in html
+    assert html.count('class="drop-cap"') == 1
+    assert '<p class="body-copy">Second paragraph.</p>' in html
+
+
 def test_inner_pages_skip_photography_without_images() -> None:
     _, html = _render(
         _customised_trip(gallery_images=[], cover_image_url=None), AdminBrochureRequest()
