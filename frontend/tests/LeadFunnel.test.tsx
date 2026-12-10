@@ -185,6 +185,14 @@ describe('LeadCapturePopup', () => {
     expect(window.localStorage.getItem(LEAD_POPUP_STORAGE_KEY)).toBe('submitted');
   });
 
+  it('shows a decorative monogram crest built from the CMS site title', () => {
+    renderPopup({ ...SETTINGS, siteTitle: 'raw escape tours' });
+    act(() => vi.advanceTimersByTime(6000));
+    const crest = screen.getByTestId('lead-popup-crest');
+    expect(crest).toHaveAttribute('aria-hidden', 'true');
+    expect(crest).toHaveTextContent('RE');
+  });
+
   it('stays away once dismissed', () => {
     const { unmount } = renderPopup();
     act(() => vi.advanceTimersByTime(6000));

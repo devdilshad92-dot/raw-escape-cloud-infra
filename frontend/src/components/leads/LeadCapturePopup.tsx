@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type PointerEvent }
 import { useLocation } from 'react-router-dom';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { submitLead } from '../../services/landingApi';
+import { LUXE_EASE } from '../../styles/motion';
 import type { SiteSettings } from '../../types/landing';
 import { phoneError } from '../../utils/phone';
 
@@ -25,6 +26,16 @@ function suppress(reason: 'dismissed' | 'submitted'): void {
   } catch {
     // Private mode: the popup may show again next visit, which is acceptable.
   }
+}
+
+/** Up to two initials from the CMS site title, for the concierge crest. */
+function monogramOf(siteTitle: string | null | undefined): string {
+  return (siteTitle ?? '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]!.toUpperCase())
+    .join('');
 }
 
 interface LeadCapturePopupProps {
@@ -51,6 +62,7 @@ export function LeadCapturePopup({ settings, tripSlug }: LeadCapturePopupProps) 
   const [dragY, setDragY] = useState(0);
 
   const enabled = Boolean(settings?.leadPopupEnabled && settings.leadPopupTitle);
+  const monogram = monogramOf(settings?.siteTitle);
   const delayMs = Math.max(0, settings?.leadPopupDelaySeconds ?? 0) * 1000;
 
   useEffect(() => {
@@ -128,8 +140,8 @@ export function LeadCapturePopup({ settings, tripSlug }: LeadCapturePopupProps) 
           initial={{ opacity: 0, y: 48 }}
           animate={{ opacity: 1, y: dragY }}
           exit={{ opacity: 0, y: 48 }}
-          transition={{ type: 'spring', stiffness: 380, damping: 34 }}
-          className="fixed z-40 inset-x-0 bottom-0 md:inset-x-auto md:right-6 md:bottom-6 md:w-[380px] rounded-t-3xl md:rounded-3xl border border-stone-200/70 bg-surface/95 backdrop-blur-md shadow-glass pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+          transition={dragY !== 0 ? { duration: 0 } : { duration: 0.6, ease: LUXE_EASE }}
+          className="fixed z-40 inset-x-0 bottom-0 md:inset-x-auto md:right-6 md:bottom-6 md:w-[380px] rounded-t-3xl md:rounded-3xl border border-champagne/30 bg-surface/95 backdrop-blur-md shadow-glass pb-[max(1.25rem,env(safe-area-inset-bottom))]"
         >
           <div
             aria-hidden="true"
@@ -140,17 +152,17 @@ export function LeadCapturePopup({ settings, tripSlug }: LeadCapturePopupProps) 
             onPointerCancel={onHandleUp}
             className="md:hidden flex justify-center pt-3 pb-1 touch-none cursor-grab"
           >
-            <span className="h-1.5 w-10 rounded-full bg-stone-300" />
+            <span className="h-1 w-10 rounded-full bg-champagne/40" />
           </div>
-          <div className="px-5 pt-2 md:pt-5 flex flex-col gap-3">
+          <div className="px-6 pt-2 md:pt-6 flex flex-col gap-4">
             <div className="flex items-start justify-between gap-3">
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 {settings.leadPopupBadge && (
-                  <span className="self-start rounded-full bg-accent-container px-3 py-1 font-label text-label-sm uppercase tracking-[0.12em] text-accent-ink">
+                  <span className="self-start font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-champagne-ink">
                     {settings.leadPopupBadge}
                   </span>
                 )}
-                <h2 id={titleId} className="font-display text-headline-sm text-on-surface text-balance">
+                <h2 id={titleId} className="font-display text-headline-md font-normal tracking-tight text-on-surface text-balance">
                   {isDone && page ? page.successHeading : settings.leadPopupTitle}
                 </h2>
               </div>
@@ -164,6 +176,15 @@ export function LeadCapturePopup({ settings, tripSlug }: LeadCapturePopupProps) 
               </button>
             </div>
 
+            {/* Monogram crest divider between the greeting and the form. */}
+            <div aria-hidden="true" data-testid="lead-popup-crest" className="flex items-center gap-3">
+              <span className="h-px flex-1 bg-champagne/40" />
+              <span className="inline-flex h-8 min-w-8 px-1 items-center justify-center rounded-full border border-champagne/60 font-display text-label-sm italic text-champagne-ink">
+                {monogram || '✦'}
+              </span>
+              <span className="h-px flex-1 bg-champagne/40" />
+            </div>
+
             {isDone ? (
               <p role="status" className="font-body text-body-md text-on-surface-variant">
                 {page?.successMessage}
@@ -171,7 +192,7 @@ export function LeadCapturePopup({ settings, tripSlug }: LeadCapturePopupProps) 
             ) : (
               <>
                 {settings.leadPopupSubtitle && (
-                  <p className="font-body text-body-md text-on-surface-variant">
+                  <p className="font-body text-body-md leading-relaxed text-on-surface-variant">
                     {settings.leadPopupSubtitle}
                   </p>
                 )}
@@ -184,7 +205,7 @@ export function LeadCapturePopup({ settings, tripSlug }: LeadCapturePopupProps) 
                       maxLength={120}
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      className="min-h-[48px] rounded-xl border border-stone-200 bg-surface-container-lowest px-3 font-body text-body-md focus:outline-none focus:ring-2 focus:ring-primary"
+                      className="min-h-[48px] rounded-xl border border-stone-300/60 bg-surface-container-lowest px-3 font-body text-body-md focus:outline-none focus:ring-2 focus:ring-primary"
                     />
                   </label>
                   <label className="flex flex-col gap-1">
@@ -198,7 +219,7 @@ export function LeadCapturePopup({ settings, tripSlug }: LeadCapturePopupProps) 
                       maxLength={32}
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      className="min-h-[48px] rounded-xl border border-stone-200 bg-surface-container-lowest px-3 font-body text-body-md tabular-nums focus:outline-none focus:ring-2 focus:ring-primary"
+                      className="min-h-[48px] rounded-xl border border-stone-300/60 bg-surface-container-lowest px-3 font-body text-body-md tabular-nums focus:outline-none focus:ring-2 focus:ring-primary"
                     />
                   </label>
                   {error && (
@@ -209,7 +230,7 @@ export function LeadCapturePopup({ settings, tripSlug }: LeadCapturePopupProps) 
                   <button
                     type="submit"
                     disabled={isSending}
-                    className="min-h-[48px] rounded-full bg-pine-gradient text-on-primary font-label text-label-lg shadow-card active:scale-[0.98] transition-transform disabled:opacity-60"
+                    className="min-h-[48px] rounded-full bg-primary text-on-primary font-label text-label-lg tracking-[0.04em] ring-1 ring-inset ring-champagne/40 shadow-card active:scale-[0.98] transition-transform disabled:opacity-60"
                   >
                     {isSending ? 'Sending…' : settings.leadPopupCtaLabel}
                   </button>
@@ -222,7 +243,7 @@ export function LeadCapturePopup({ settings, tripSlug }: LeadCapturePopupProps) 
                 href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full border border-stone-300 font-label text-label-md text-on-surface hover:bg-surface-container active:scale-[0.98] transition-transform"
+                className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full border border-champagne/40 font-label text-label-md text-on-surface hover:bg-surface-container active:scale-[0.98] transition-transform"
               >
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
                 {page.whatsappCtaLabel}
