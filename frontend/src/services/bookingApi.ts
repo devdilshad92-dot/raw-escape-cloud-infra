@@ -6,11 +6,13 @@ import type {
   EmergencyContactInput,
   GearSelection,
   BookingReservation,
+  CustomerRosterTravelerInput,
   PaymentOrder,
   PaymentVerifyInput,
   PaymentVerifyResult,
   PriceQuote,
   PriceQuoteInput,
+  SafetyProfileUpdateInput,
   WaitlistJoinInput,
   WaitlistJoinResult,
 } from '../types/booking';
@@ -237,3 +239,69 @@ export function joinBatchWaitlist(
   );
 }
 
+/** Save emergency contact, blood group, medical notes, waiver, and co-traveler details. */
+export function saveSafetyProfile(
+  bookingReference: string,
+  payload: SafetyProfileUpdateInput,
+  auth: { email?: string; token?: string | null },
+): Promise<BookingReservation> {
+  return requestJson<BookingReservation>(
+    `/api/public/bookings/${encodeURIComponent(bookingReference)}/safety-profile${authQuery(auth)}`,
+    {
+      method: 'PUT',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    'Unable to save safety profile',
+  );
+}
+
+/** Create a Razorpay order for the remaining advance balance due on a confirmed booking. */
+export function createBalanceOrder(
+  bookingReference: string,
+  auth: { email?: string; token?: string | null },
+): Promise<PaymentOrder> {
+  return requestJson<PaymentOrder>(
+    `/api/public/bookings/${encodeURIComponent(bookingReference)}/balance/order${authQuery(auth)}`,
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    },
+    'Unable to initialize balance payment',
+  );
+}
+
+/** Verify Razorpay balance payment signature and clear remaining balance due. */
+export function verifyBalancePayment(
+  bookingReference: string,
+  payload: AddonVerifyInput,
+  auth: { email?: string; token?: string | null },
+): Promise<BookingReservation> {
+  return requestJson<BookingReservation>(
+    `/api/public/bookings/${encodeURIComponent(bookingReference)}/balance/verify${authQuery(auth)}`,
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    'Unable to verify balance payment',
+  );
+}
+
+
+/** Customer adds or edits co-travellers via the booking share link (token required). */
+export function saveCustomerRoster(
+  bookingReference: string,
+  travelers: CustomerRosterTravelerInput[],
+  token: string,
+): Promise<BookingReservation> {
+  return requestJson<BookingReservation>(
+    `/api/public/bookings/${encodeURIComponent(bookingReference)}/roster?token=${encodeURIComponent(token)}`,
+    {
+      method: 'PUT',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ travelers }),
+    },
+    'Unable to save your group details',
+  );
+}

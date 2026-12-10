@@ -220,7 +220,7 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
   return (
     <section
       aria-labelledby="social-gallery-heading"
-      className="p-3.5 sm:p-gutter-lg md:p-gutter-xl rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-lg"
+      className="bg-white border border-stone-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-outline-variant pb-gutter-md">
         <div>
@@ -259,7 +259,7 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
           ref={formRef}
           onSubmit={handleSave}
           aria-label={draft.editingId ? 'Edit gallery photo' : 'Add gallery photo'}
-          className="scroll-mt-24 studio-card flex flex-col"
+          className="scroll-mt-24 border-t border-stone-200/60 pt-6 flex flex-col space-y-6"
         >
           <StudioFormHeader eyebrow="Social gallery" title={<>
             {draft.editingId ? 'Edit Photo' : 'Add Photo'}

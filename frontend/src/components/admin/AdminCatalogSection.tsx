@@ -73,7 +73,16 @@ import { GearItemsEditor } from './GearItemsEditor';
 import { FieldLabel } from './InfoTip';
 import { parseGearDrafts, toGearDrafts, type GearDraft } from '../../utils/gearDraft';
 import { parsePackageDrafts, toPackageDrafts, type PackageDraft } from '../../utils/packageDraft';
-import { StudioFormHeader } from './AdminFormPrimitives';
+import {
+  ADMIN_TABLE_ACTION_BTN,
+  ADMIN_TABLE_TD,
+  ADMIN_TABLE_TH,
+  ADMIN_TABLE_THEAD_ROW,
+  ADMIN_TABLE_TR,
+  ADMIN_TABLE_WRAP,
+  statusBadgeClass,
+  StudioFormHeader,
+} from './AdminFormPrimitives';
 
 
 /** Pickup row being edited; coordinates stay as typed until saved. */
@@ -730,7 +739,7 @@ export function AdminCatalogSection({
       {/* Categories Section */}
       <section
         aria-labelledby="categories-mgr-heading"
-        className="p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-md"
+        className="bg-white border border-stone-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
       >
         <h2 id="categories-mgr-heading" className="font-headline text-title-lg text-on-surface">
           Trip Categories
@@ -852,7 +861,7 @@ export function AdminCatalogSection({
       {/* Trips & Itineraries Manager */}
       <section
         aria-labelledby="trips-mgr-heading"
-        className="p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-md"
+        className="bg-white border border-stone-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-gutter-md">
           <div>
@@ -874,52 +883,55 @@ export function AdminCatalogSection({
           )}
         </div>
 
-        <div className="overflow-x-auto rounded-md border border-outline-variant bg-surface">
+        <div className={ADMIN_TABLE_WRAP}>
+          <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-outline-variant bg-surface-container-low font-label text-label-sm text-on-surface-variant">
-                <th className="px-gutter-md py-gutter-sm">Title</th>
-                <th className="px-gutter-md py-gutter-sm">Region</th>
-                <th className="px-gutter-md py-gutter-sm">Duration</th>
-                <th className="px-gutter-md py-gutter-sm">Base Price</th>
-                <th className="px-gutter-md py-gutter-sm">Visibility</th>
-                {canManageTrips && <th className="px-gutter-md py-gutter-sm text-right">Actions</th>}
+              <tr className={ADMIN_TABLE_THEAD_ROW}>
+                <th className={ADMIN_TABLE_TH}>Title</th>
+                <th className={ADMIN_TABLE_TH}>Region</th>
+                <th className={ADMIN_TABLE_TH}>Duration</th>
+                <th className={ADMIN_TABLE_TH}>Base Price</th>
+                <th className={ADMIN_TABLE_TH}>Visibility</th>
+                {canManageTrips && <th className={`${ADMIN_TABLE_TH} text-right`}>Actions</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-outline-variant font-body text-body-md">
+            <tbody className="divide-y divide-stone-100 font-body text-body-md">
               {trips.length === 0 && (
                 <tr>
                   <td
                     colSpan={canManageTrips ? 6 : 5}
-                    className="px-gutter-md py-gutter-lg text-center text-on-surface-variant"
+                    className="px-5 py-8 text-center text-stone-500"
                   >
                     No destinations yet.{canManageTrips ? ' Use Add Destination to create the first trip.' : ''}
                   </td>
                 </tr>
               )}
               {trips.map((trip) => (
-                <tr key={trip.id}>
-                  <td className="px-gutter-md py-gutter-sm font-headline text-title-sm text-on-surface">
+                <tr key={trip.id} className={ADMIN_TABLE_TR}>
+                  <td className={`${ADMIN_TABLE_TD} font-headline text-title-sm text-on-surface`}>
                     {trip.title}
                   </td>
-                  <td className="px-gutter-md py-gutter-sm text-on-surface-variant">
+                  <td className={`${ADMIN_TABLE_TD} text-stone-600`}>
                     {trip.locationSummary}
                   </td>
-                  <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm">
+                  <td className={`${ADMIN_TABLE_TD} font-mono text-mono-sm`}>
                     {trip.durationLabel}
                   </td>
-                  <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm tabular-nums">
+                  <td className={`${ADMIN_TABLE_TD} font-mono text-mono-sm tabular-nums`}>
                     {trip.originalPriceInr != null && (
-                      <s className="block text-on-surface-variant">
+                      <s className="block text-stone-400">
                         <span className="sr-only">Reference price </span>₹
                         {trip.originalPriceInr.toLocaleString('en-IN')}
                       </s>
                     )}
                     ₹{trip.basePriceInr.toLocaleString('en-IN')}
                   </td>
-                  <td className="px-gutter-md py-gutter-sm font-mono text-mono-sm">
-                    <div className="flex flex-col items-start gap-1">
-                      {trip.isPublished ? 'Published' : 'Draft'}
+                  <td className={`${ADMIN_TABLE_TD} font-mono text-mono-sm`}>
+                    <div className="flex flex-col items-start gap-1.5">
+                      <span className={statusBadgeClass(trip.isPublished ? 'PUBLISHED' : 'DRAFT')}>
+                        {trip.isPublished ? 'Published' : 'Draft'}
+                      </span>
                       {canManageTrips && (
                         <TripAvailabilityQuickSelect
                           tripTitle={trip.title}
@@ -931,12 +943,12 @@ export function AdminCatalogSection({
                     </div>
                   </td>
                   {canManageTrips && (
-                    <td className="px-gutter-md py-gutter-sm text-right">
-                      <div className="inline-flex items-center gap-gutter-xs">
+                    <td className={`${ADMIN_TABLE_TD} text-right`}>
+                      <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => openEditTripForm(trip)}
-                          className="px-gutter-sm py-1 rounded border border-outline-variant bg-surface-container-low font-label text-label-sm"
+                          className={ADMIN_TABLE_ACTION_BTN}
                         >
                           Edit
                         </button>
@@ -945,7 +957,7 @@ export function AdminCatalogSection({
                             type="button"
                             onClick={() => setBrochureTrip(trip)}
                             aria-label={`Open brochure studio for "${trip.title}"`}
-                            className="px-gutter-sm py-1 rounded border border-outline-variant bg-surface-container-low font-label text-label-sm"
+                            className={ADMIN_TABLE_ACTION_BTN}
                           >
                             Brochure
                           </button>
@@ -957,7 +969,7 @@ export function AdminCatalogSection({
                               disabled={busyAction}
                               onClick={() => void handleDeleteTrip(trip)}
                               aria-label={`Confirm delete destination "${trip.title}"`}
-                              className="px-gutter-sm py-1 rounded bg-error text-on-error font-label text-label-sm"
+                              className="inline-flex items-center justify-center rounded-lg bg-error px-2.5 py-1.5 text-xs font-medium text-on-error"
                             >
                               Confirm
                             </button>
@@ -965,7 +977,7 @@ export function AdminCatalogSection({
                               type="button"
                               disabled={busyAction}
                               onClick={() => setPendingDelete(null)}
-                              className="px-gutter-sm py-1 rounded border border-outline-variant font-label text-label-sm"
+                              className={ADMIN_TABLE_ACTION_BTN}
                             >
                               Keep
                             </button>
@@ -976,7 +988,7 @@ export function AdminCatalogSection({
                             disabled={busyAction}
                             onClick={() => setPendingDelete({ kind: 'trip', id: trip.id })}
                             aria-label={`Delete destination "${trip.title}"`}
-                            className="px-gutter-sm py-1 rounded bg-error-container text-on-error-container font-label text-label-sm"
+                            className="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:border-rose-400 transition-colors"
                           >
                             Delete
                           </button>
@@ -988,16 +1000,17 @@ export function AdminCatalogSection({
               ))}
             </tbody>
           </table>
+          </div>
         </div>
 
         {isTripFormOpen && (
-          <div ref={tripFormRef} className="scroll-mt-24 mt-gutter-md flex flex-col gap-gutter-sm">
+          <div ref={tripFormRef} className="scroll-mt-24 mt-2 pt-8 border-t border-stone-200/60 flex flex-col gap-4">
             <StudioPaneSwitch value={tripPane} onChange={setTripPane} />
-            <div className="flex flex-col xl:grid xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start gap-gutter-lg">
+            <div className="flex flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start gap-8">
           <form
             onSubmit={handleSaveTrip}
             aria-label="Destination editor"
-            className={`${paneClass('editor', tripPane)} ${tripPane === 'editor' ? 'flex' : ''} min-w-0 pb-24 xl:pb-0 studio-card flex-col`}
+            className={`${paneClass('editor', tripPane)} ${tripPane === 'editor' ? 'flex' : ''} min-w-0 pb-24 xl:pb-8 flex-col space-y-6`}
           >
             <StudioFormHeader
               eyebrow="Categories & trips"
@@ -1366,7 +1379,7 @@ export function AdminCatalogSection({
                   />
                 </label>
               </div>
-              <div className="flex flex-col gap-gutter-sm pt-2 border-t border-outline-variant">
+              <div className="flex flex-col gap-gutter-sm pt-4 border-t border-stone-200/60">
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-label-sm text-on-surface-variant">
                     Reporting Time (optional, e.g. 6:30 AM at Prince Chowk, near Dehradun
@@ -1532,7 +1545,7 @@ export function AdminCatalogSection({
             </StudioTabPanel>
 
             <StudioTabPanel idBase={tripTabIds} tabKey="itinerary" active={tripTab === 'itinerary'} className="gap-gutter-md">
-              <div className="flex flex-col gap-gutter-sm pt-2 border-t border-outline-variant">
+              <div className="flex flex-col gap-gutter-sm pt-4 border-t border-stone-200/60">
                 <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
                   <span className="font-label text-label-md text-on-surface">
                     Itinerary Days
@@ -1907,16 +1920,15 @@ export function AdminCatalogSection({
 
             <aside
               aria-label="Destination live preview"
-              className={`${paneClass('preview', tripPane)} ${tripPane === 'preview' ? 'flex' : ''} flex-col min-w-0 xl:sticky xl:top-4 xl:h-[calc(100vh-5.5rem)] p-gutter-sm md:p-gutter-md rounded-lg border border-outline-variant bg-surface-container-low`}
+              className={`${paneClass('preview', tripPane)} ${tripPane === 'preview' ? 'flex' : ''} flex-col min-w-0 w-full max-w-[320px] mx-auto xl:mx-0 xl:sticky xl:top-20`}
             >
               <AdminPreviewDevice
                 heading="Live preview (unsaved)"
                 viewport={tripViewport}
                 onViewportChange={setTripViewport}
-                className="flex-1"
               >
                 {() => (
-                  <div className="h-full overflow-y-auto p-gutter-md bg-background">
+                  <div className="p-4 bg-background">
                     <AdminTripCardPreview trip={draftCardPreview(tripDraft, categories)} />
                   </div>
                 )}

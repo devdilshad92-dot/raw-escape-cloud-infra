@@ -13,7 +13,14 @@ import { PostBookingGearPanel } from '../components/booking/PostBookingGearPanel
 import { DepartureHub } from '../components/booking/DepartureHub';
 import { EmergencyContactsForm } from '../components/booking/EmergencyContactsForm';
 import { SquadReferralCard } from '../components/booking/SquadReferralCard';
-import { fetchBookingByReference } from '../services/bookingApi';
+import { TravelerSafetyWaiverCard } from '../components/booking/TravelerSafetyWaiverCard';
+import { CustomerRosterCard } from '../components/booking/CustomerRosterCard';
+import {
+  createBalanceOrder,
+  fetchBookingByReference,
+  verifyBalancePayment,
+} from '../services/bookingApi';
+import { openRazorpayCheckout } from '../services/razorpayCheckout';
 import {
   fetchPublicServiceStatus,
   fetchPublicSettings,
@@ -75,6 +82,9 @@ export function BookingConfirmationPage() {
   );
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [isPayingBalance, setIsPayingBalance] = useState<boolean>(false);
+  const [balanceMessage, setBalanceMessage] = useState<string | null>(null);
+  const [balanceError, setBalanceError] = useState<string | null>(null);
   const [isStatusDrawerOpen, setIsStatusDrawerOpen] = useState<boolean>(false);
   const [packingProgress, setPackingProgress] = useState<{ packed: number; total: number }>({
     packed: 0,
@@ -352,6 +362,130 @@ export function BookingConfirmationPage() {
                 </Link>
               )}
             </section>
+
+            {booking.status === 'CONFIRMED' && (booking.balanceDueInr ?? 0) > 0 && (
+              <section
+                aria-label="Remaining balance payment"
+                className="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-4 sm:p-5 flex flex-col gap-3"
+              >
+                <div className="flex flex-col gap-1">
+                  <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-[#B45309]">
+                    Balance Due Before Departure
+                  </p>
+                  <p className="font-body text-sm text-[#0B1F17]">
+                    Clear your remaining trek balance online anytime before boarding.
+                  </p>
+                </div>
+                {balanceError && (
+                  <p role="alert" className="font-body text-sm font-medium text-rose-700">
+                    {balanceError}
+                  </p>
+                )}
+                {balanceMessage && (
+                  <p role="status" className="font-body text-sm font-medium text-[#1E4635]">
+                    {balanceMessage}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  disabled={isPayingBalance}
+                  onClick={async () => {
+                    setBalanceError(null);
+                    setBalanceMessage(null);
+                    setIsPayingBalance(true);
+                    const auth = {
+                      token: queryToken ?? booking.lookupToken,
+                      email: authEmail || booking.leadEmail,
+                    };
+                    try {
+                      const order = await createBalanceOrder(booking.publicReference, auth);
+                      const opened = await openRazorpayCheckout({
+                        key: order.keyId,
+                        amount: order.amountPaise,
+                        currency: order.currency,
+                        name: siteSettings?.siteTitle || 'Raw Escape',
+                        description: `Remaining balance for ${booking.publicReference}`,
+                        order_id: order.orderId,
+                        prefill: {
+                          name: booking.leadName,
+                          email: booking.leadEmail,
+                          contact: booking.leadPhone,
+                        },
+                        theme: { color: '#1E4635' },
+                        modal: {
+                          ondismiss: () => {
+                            setIsPayingBalance(false);
+                          },
+                        },
+                        handler: async (response) => {
+                          try {
+                            const updated = await verifyBalancePayment(
+                              booking.publicReference,
+                              {
+                                razorpayOrderId: response.razorpay_order_id,
+                                razorpayPaymentId: response.razorpay_payment_id,
+                                razorpaySignature: response.razorpay_signature,
+                              },
+                              auth,
+                            );
+                            setBooking(updated);
+                            setBalanceMessage('Remaining balance paid! Your pass is now settled in full.');
+                          } catch (verifyErr) {
+                            setBalanceError(
+                              verifyErr instanceof Error
+                                ? verifyErr.message
+                                : 'Unable to verify balance payment.',
+                            );
+                          } finally {
+                            setIsPayingBalance(false);
+                          }
+                        },
+                      });
+                      if (!opened) {
+                        setBalanceError(
+                          'Unable to load Razorpay Checkout. Please allow checkout.razorpay.com and retry.',
+                        );
+                        setIsPayingBalance(false);
+                      }
+                    } catch (err) {
+                      setBalanceError(
+                        err instanceof Error ? err.message : 'Unable to start balance payment.',
+                      );
+                      setIsPayingBalance(false);
+                    }
+                  }}
+                  className="min-h-[48px] w-full rounded-xl bg-[#1E4635] px-5 font-label text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#0B1F17] disabled:opacity-60"
+                >
+                  {isPayingBalance
+                    ? 'Preparing Razorpay Checkout...'
+                    : `Pay Remaining Balance (₹${(booking.balanceDueInr ?? 0).toLocaleString('en-IN')}) via UPI / Card`}
+                </button>
+              </section>
+            )}
+
+            {(booking.status === 'CONFIRMED' || booking.status === 'RESERVED') &&
+              booking.batch.startDate > todayIso &&
+              (queryToken ?? booking.lookupToken) && (
+                <CustomerRosterCard
+                  key={`roster-${booking.publicReference}`}
+                  booking={booking}
+                  shareToken={(queryToken ?? booking.lookupToken) as string}
+                  onUpdated={setBooking}
+                />
+              )}
+
+            {(booking.status === 'CONFIRMED' || booking.status === 'RESERVED') &&
+              booking.batch.startDate >= todayIso && (
+                <TravelerSafetyWaiverCard
+                  key={`safety-${booking.publicReference}`}
+                  booking={booking}
+                  auth={{
+                    token: queryToken ?? booking.lookupToken,
+                    email: authEmail || booking.leadEmail,
+                  }}
+                  onUpdated={setBooking}
+                />
+              )}
 
             {showHub && hubConfig && (
               <DepartureHub

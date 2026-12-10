@@ -28,6 +28,7 @@ class PaymentPurpose(StrEnum):
 
     BOOKING = "BOOKING"
     ADDONS = "ADDONS"
+    BALANCE = "BALANCE"
 
 
 class Payment(TimestampMixin, Base):
@@ -38,7 +39,9 @@ class Payment(TimestampMixin, Base):
         CheckConstraint("amount_paise > 0", name="positive_amount_paise"),
         CheckConstraint("fee_paise >= 0", name="non_negative_fee_paise"),
         CheckConstraint("tax_paise >= 0", name="non_negative_tax_paise"),
-        CheckConstraint("purpose IN ('BOOKING', 'ADDONS')", name="valid_payment_purpose"),
+        CheckConstraint(
+            "purpose IN ('BOOKING', 'ADDONS', 'BALANCE')", name="valid_payment_purpose"
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)

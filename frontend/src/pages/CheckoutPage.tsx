@@ -59,6 +59,7 @@ type PaymentPhase =
 
 interface CoTravelerDraft {
   fullName: string;
+  phone: string;
   age: string;
 }
 
@@ -182,7 +183,9 @@ export function CheckoutPage() {
           appliedSeatsParam.current = true;
           const seats = requestedSeats(requestedSeatsParam, Math.min(matchedBatch.seatsLeft, 20));
           setSeatCount(seats);
-          setCoTravelers(Array.from({ length: seats - 1 }, () => ({ fullName: '', age: '' })));
+          setCoTravelers(
+            Array.from({ length: seats - 1 }, () => ({ fullName: '', phone: '', age: '' })),
+          );
           setGearQuantities(parseGearParam(requestedGearParam, tripDetail.gearItems));
         }
         // Keep the package chosen on the trek page when it still exists, else the cheapest.
@@ -298,6 +301,7 @@ export function CheckoutPage() {
       if (prev.length > needed) return prev.slice(0, needed);
       const added = Array.from({ length: needed - prev.length }, () => ({
         fullName: '',
+        phone: '',
         age: '',
       }));
       return [...prev, ...added];
@@ -347,6 +351,13 @@ export function CheckoutPage() {
         failField(`checkout-participant-${i}`, `Please enter full name for Participant ${i + 2}.`);
         return;
       }
+      if (coTravelers[i].phone.replace(/[^\d]/g, '').length < 7) {
+        failField(
+          `checkout-participant-phone-${i}`,
+          `Please enter a valid phone number for Participant ${i + 2}.`,
+        );
+        return;
+      }
     }
 
     const travelers: TravelerInput[] = [
@@ -360,6 +371,7 @@ export function CheckoutPage() {
         const parsedAge = co.age.trim() ? Number(co.age.trim()) : null;
         return {
           fullName: co.fullName.trim(),
+          phone: co.phone.trim(),
           age: parsedAge && !Number.isNaN(parsedAge) ? parsedAge : null,
         };
       }),
@@ -755,10 +767,22 @@ export function CheckoutPage() {
                               value={leadPhone}
                               onChange={(e) => setLeadPhone(e.target.value)}
                               placeholder="+91 98450 00000"
-                              className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-body-md text-on-surface tabular-nums aria-[invalid=true]:border-error"
+                              className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-[16px] text-on-surface tabular-nums aria-[invalid=true]:border-error"
                             />
                           </label>
                         </div>
+
+                        <label className="flex min-h-[44px] items-center gap-gutter-sm pt-1 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={whatsappOptIn}
+                            onChange={(e) => setWhatsappOptIn(e.target.checked)}
+                            className="h-4 w-4 shrink-0 rounded border-outline accent-primary"
+                          />
+                          <span className="font-body text-body-sm text-on-surface-variant">
+                            Send booking confirmations and boarding reminders to my WhatsApp number.
+                          </span>
+                        </label>
                       </section>
 
                       <section
@@ -904,50 +928,91 @@ export function CheckoutPage() {
                         )}
 
                         {coTravelers.length > 0 && (
-                          <div className="flex flex-col gap-gutter-sm pt-gutter-xs border-t border-outline-variant">
-                            <h3 className="font-label text-label-lg text-on-surface">
-                              Co-Traveler Details
-                            </h3>
-                            {coTravelers.map((traveler, index) => (
-                              <div
-                                key={index}
-                                className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm"
-                              >
-                                <label className="sm:col-span-2 flex flex-col gap-1">
-                                  <span className="font-label text-label-sm text-on-surface-variant">
-                                    Participant {index + 2} Full Name
-                                  </span>
-                                  <input
-                                    type="text"
-                                    required
-                                    id={`checkout-participant-${index}`}
-                                    aria-invalid={invalidFieldId === `checkout-participant-${index}`}
-                                    aria-describedby={invalidFieldId === `checkout-participant-${index}` ? 'checkout-form-error' : undefined}
-                                    value={traveler.fullName}
-                                    onChange={(e) =>
-                                      handleCoTravelerChange(index, 'fullName', e.target.value)
-                                    }
-                                    placeholder={`Participant ${index + 2} name`}
-                                    className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface aria-[invalid=true]:border-error"
-                                  />
-                                </label>
-                                <label className="flex flex-col gap-1">
-                                  <span className="font-label text-label-sm text-on-surface-variant">
-                                    Age (Optional)
-                                  </span>
-                                  <input
-                                    type="number"
-                                    min={1}
-                                    max={120}
-                                    value={traveler.age}
-                                    onChange={(e) =>
-                                      handleCoTravelerChange(index, 'age', e.target.value)
-                                    }
-                                    className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-body-md text-on-surface"
-                                  />
-                                </label>
-                              </div>
-                            ))}
+                          <div className="flex flex-col gap-3 pt-gutter-xs border-t border-outline-variant">
+                            <div>
+                              <h3 className="font-label text-label-lg text-on-surface">
+                                Co-Traveler Details
+                              </h3>
+                              <p className="font-body text-xs text-on-surface-variant">
+                                Required for forest check-post permits &amp; group boarding
+                              </p>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-3">
+                              {coTravelers.map((traveler, index) => (
+                                <div
+                                  key={index}
+                                  className="grid grid-cols-1 gap-3 rounded-xl border border-stone-200/80 bg-surface p-3.5"
+                                >
+                                  <p className="font-label text-xs font-semibold uppercase tracking-wider text-[#1E4635]">
+                                    Co-Traveler {index + 2}
+                                  </p>
+                                  <label className="flex flex-col gap-1">
+                                    <span className="font-label text-label-sm text-on-surface-variant">
+                                      Participant {index + 2} Full Name
+                                    </span>
+                                    <input
+                                      type="text"
+                                      required
+                                      id={`checkout-participant-${index}`}
+                                      aria-invalid={invalidFieldId === `checkout-participant-${index}`}
+                                      aria-describedby={
+                                        invalidFieldId === `checkout-participant-${index}`
+                                          ? 'checkout-form-error'
+                                          : undefined
+                                      }
+                                      value={traveler.fullName}
+                                      onChange={(e) =>
+                                        handleCoTravelerChange(index, 'fullName', e.target.value)
+                                      }
+                                      placeholder={`Participant ${index + 2} name`}
+                                      className="w-full min-h-[44px] rounded-lg border border-outline-variant bg-surface px-3.5 font-body text-[16px] text-on-surface aria-[invalid=true]:border-error"
+                                    />
+                                  </label>
+                                  <label className="flex flex-col gap-1">
+                                    <span className="font-label text-label-sm text-on-surface-variant">
+                                      Participant {index + 2} Phone Number
+                                    </span>
+                                    <input
+                                      type="tel"
+                                      required
+                                      id={`checkout-participant-phone-${index}`}
+                                      aria-invalid={
+                                        invalidFieldId === `checkout-participant-phone-${index}`
+                                      }
+                                      aria-describedby={
+                                        invalidFieldId === `checkout-participant-phone-${index}`
+                                          ? 'checkout-form-error'
+                                          : undefined
+                                      }
+                                      value={traveler.phone}
+                                      onChange={(e) =>
+                                        handleCoTravelerChange(index, 'phone', e.target.value)
+                                      }
+                                      placeholder={`Participant ${index + 2} phone`}
+                                      className="w-full min-h-[44px] rounded-lg border border-outline-variant bg-surface px-3.5 font-mono text-[16px] text-on-surface tabular-nums aria-[invalid=true]:border-error"
+                                    />
+                                  </label>
+                                  <label className="flex flex-col gap-1">
+                                    <span className="font-label text-label-sm text-on-surface-variant">
+                                      Age (Optional)
+                                    </span>
+                                    <input
+                                      type="number"
+                                      inputMode="numeric"
+                                      min={1}
+                                      max={120}
+                                      value={traveler.age}
+                                      onChange={(e) =>
+                                        handleCoTravelerChange(index, 'age', e.target.value)
+                                      }
+                                      placeholder="e.g. 26"
+                                      className="w-full min-h-[44px] rounded-lg border border-outline-variant bg-surface px-3.5 font-mono text-[16px] text-on-surface"
+                                    />
+                                  </label>
+                                </div>
+                              ))}
+                            </div>
                           </div>
                         )}
                       </section>
@@ -960,7 +1025,7 @@ export function CheckoutPage() {
                           id="emergency-heading"
                           className="font-headline text-title-lg text-on-surface"
                         >
-                          Emergency Contact &amp; Updates
+                          Emergency Contact
                         </h2>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
                           <label className="flex flex-col gap-gutter-xs">
@@ -971,7 +1036,7 @@ export function CheckoutPage() {
                               type="text"
                               value={emergencyName}
                               onChange={(e) => setEmergencyName(e.target.value)}
-                              className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+                              className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-[16px] text-on-surface"
                             />
                           </label>
                           <label className="flex flex-col gap-gutter-xs">
@@ -982,22 +1047,10 @@ export function CheckoutPage() {
                               type="tel"
                               value={emergencyPhone}
                               onChange={(e) => setEmergencyPhone(e.target.value)}
-                              className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-body-md text-on-surface tabular-nums"
+                              className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-[16px] text-on-surface tabular-nums"
                             />
                           </label>
                         </div>
-
-                        <label className="flex items-start gap-gutter-sm pt-1 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={whatsappOptIn}
-                            onChange={(e) => setWhatsappOptIn(e.target.checked)}
-                            className="mt-1 w-4 h-4 rounded border-outline accent-primary"
-                          />
-                          <span className="font-body text-body-sm text-on-surface-variant">
-                            Send booking confirmations and boarding reminders to my WhatsApp number.
-                          </span>
-                        </label>
                       </section>
 
                       {formError && (

@@ -1,0 +1,201 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import type { AdminFinanceEntry, FinanceEntryKind } from '../../types/admin';
+import { FINANCE_CATEGORY_LABELS, todayIso } from '../../utils/financeLedger';
+
+function paiseToInput(paise: number): string {
+  return paise % 100 === 0 ? String(paise / 100) : (paise / 100).toFixed(2);
+}
+
+const AMOUNT_RE = /^\d{1,8}(\.\d{1,2})?$/;
+
+export interface FinanceEntryDraft {
+  kind: FinanceEntryKind;
+  category: string;
+  amountInr: string;
+  entryDate: string;
+  note: string | null;
+}
+
+interface AdminFinanceEntryFormProps {
+  /** Kinds this form may log; more than one shows the Expense / Margin toggle. */
+  kinds: FinanceEntryKind[];
+  editing?: AdminFinanceEntry | null;
+  isSaving: boolean;
+  onSubmit: (draft: FinanceEntryDraft) => Promise<boolean>;
+  onCancelEdit?: () => void;
+}
+
+const CHIP =
+  'min-h-[44px] rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary';
+const INPUT =
+  'min-h-[44px] w-full rounded-xl border border-outline-variant bg-white px-3 text-base text-on-surface focus:border-secondary focus:outline-none focus:ring-2 focus:ring-secondary/30';
+
+/** Tap-chip ledger entry form: category chip, amount, date (defaults to today), optional note. */
+export function AdminFinanceEntryForm({
+  kinds,
+  editing = null,
+  isSaving,
+  onSubmit,
+  onCancelEdit,
+}: AdminFinanceEntryFormProps) {
+  const [kind, setKind] = useState<FinanceEntryKind>(kinds[0]);
+  const [category, setCategory] = useState<string>(
+    Object.keys(FINANCE_CATEGORY_LABELS[kinds[0]])[0],
+  );
+  const [amount, setAmount] = useState('');
+  const [entryDate, setEntryDate] = useState(todayIso);
+  const [note, setNote] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!editing) return;
+    setKind(editing.kind);
+    setCategory(editing.category);
+    setAmount(paiseToInput(editing.amountPaise));
+    setEntryDate(editing.entryDate);
+    setNote(editing.note ?? '');
+    setError(null);
+  }, [editing]);
+
+  const switchKind = (next: FinanceEntryKind) => {
+    setKind(next);
+    setCategory(Object.keys(FINANCE_CATEGORY_LABELS[next])[0]);
+  };
+
+  const reset = () => {
+    setAmount('');
+    setNote('');
+    setEntryDate(todayIso());
+    setError(null);
+  };
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    const cleaned = amount.replace(/[,\s₹]/g, '');
+    if (!AMOUNT_RE.test(cleaned) || Number(cleaned) <= 0) {
+      setError('Enter an amount in ₹, e.g. 2500 or 2500.50.');
+      return;
+    }
+    setError(null);
+    const ok = await onSubmit({
+      kind,
+      category,
+      amountInr: cleaned,
+      entryDate,
+      note: note.trim() || null,
+    });
+    if (ok) reset();
+  };
+
+  const kindLabel: Record<FinanceEntryKind, string> = {
+    EXPENSE: 'Expense',
+    MARGIN: 'Ancillary Margin',
+    OVERHEAD: 'Overhead',
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-3" aria-label="Log finance entry">
+      {kinds.length > 1 && !editing && (
+        <div role="radiogroup" aria-label="Entry type" className="grid grid-cols-2 gap-2">
+          {kinds.map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={kind === k}
+              onClick={() => switchKind(k)}
+              className={`${CHIP} ${
+                kind === k
+                  ? 'border-primary bg-primary text-on-primary'
+                  : 'border-outline-variant bg-white text-on-surface'
+              }`}
+            >
+              {kindLabel[k]}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div role="radiogroup" aria-label="Category" className="flex flex-wrap gap-2">
+        {Object.entries(FINANCE_CATEGORY_LABELS[kind]).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={category === value}
+            onClick={() => setCategory(value)}
+            className={`${CHIP} ${
+              category === value
+                ? 'border-secondary bg-secondary text-white'
+                : 'border-champagne/50 bg-[#FAF8F5] text-on-surface'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <label className="block text-xs font-semibold text-on-surface-variant">
+          Amount (₹)
+          <input
+            className={`${INPUT} mt-1 tabular-nums`}
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder="0"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            aria-invalid={Boolean(error)}
+            required
+          />
+        </label>
+        <label className="block text-xs font-semibold text-on-surface-variant">
+          Date
+          <input
+            type="date"
+            className={`${INPUT} mt-1`}
+            value={entryDate}
+            onChange={(e) => setEntryDate(e.target.value || todayIso())}
+            required
+          />
+        </label>
+      </div>
+      <label className="block text-xs font-semibold text-on-surface-variant">
+        Note (optional)
+        <input
+          className={`${INPUT} mt-1`}
+          maxLength={300}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Bill no., vendor…"
+        />
+      </label>
+      {error && (
+        <p role="alert" className="text-sm font-medium text-red-700">
+          {error}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          disabled={isSaving}
+          className="min-h-[48px] flex-1 rounded-xl bg-primary px-4 text-base font-semibold text-on-primary disabled:opacity-60"
+        >
+          {isSaving ? 'Saving…' : editing ? 'Update entry' : `Add ${kindLabel[kind]}`}
+        </button>
+        {editing && onCancelEdit && (
+          <button
+            type="button"
+            onClick={() => {
+              reset();
+              onCancelEdit();
+            }}
+            className="min-h-[48px] rounded-xl border border-outline-variant px-4 text-base font-semibold text-on-surface"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}

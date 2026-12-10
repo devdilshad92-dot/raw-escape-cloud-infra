@@ -136,7 +136,7 @@ export function StudioTabPanel({ idBase, tabKey, active, children, className = '
       role="tabpanel"
       aria-labelledby={`${idBase}-tab-${tabKey}`}
       data-active={active}
-      className={`${active ? 'flex' : 'hidden'} flex-col gap-gutter-lg ${className}`.trim()}
+      className={`${active ? 'flex' : 'hidden'} flex-col space-y-6 ${className}`.trim()}
     >
       {children}
     </div>
@@ -156,7 +156,7 @@ export function StickySaveBar({ children, className = '' }: StickySaveBarProps) 
   return (
     <div
       data-testid="sticky-save-bar"
-      className={`fixed xl:sticky inset-x-0 bottom-0 z-30 xl:z-10 xl:-mx-6 border-t border-outline-variant bg-surface/95 backdrop-blur-md shadow-[0_-8px_20px_-12px_rgba(11,31,23,0.25)] px-3.5 sm:px-gutter-lg py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-wrap items-center justify-end gap-gutter-sm ${className}`.trim()}
+      className={`fixed xl:sticky inset-x-0 bottom-0 z-30 xl:z-10 xl:-mx-8 border-t border-stone-200/60 bg-white/95 backdrop-blur-md shadow-[0_-8px_20px_-12px_rgba(11,31,23,0.18)] px-3.5 sm:px-8 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-wrap items-center justify-end gap-gutter-sm ${className}`.trim()}
     >
       {children}
     </div>

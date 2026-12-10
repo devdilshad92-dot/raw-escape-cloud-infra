@@ -1,10 +1,12 @@
 import type { AdminBatch, AdminBookingSummary, AdminTelemetry, AdminTrip } from '../../types/admin';
+import { AdminFinancePnlPanel } from './AdminFinancePnlPanel';
 
 interface AdminOverviewSectionProps {
   trips: AdminTrip[];
   batches: AdminBatch[];
   bookings: AdminBookingSummary[];
   telemetry: AdminTelemetry | null;
+  getToken?: () => Promise<string | null>;
   onOpenTelemetry: () => void;
 }
 
@@ -16,6 +18,7 @@ export function AdminOverviewSection({
   batches,
   bookings,
   telemetry,
+  getToken,
   onOpenTelemetry,
 }: AdminOverviewSectionProps) {
   const totalCapacity = batches.reduce((acc, batch) => acc + batch.totalSeats, 0);
@@ -112,6 +115,8 @@ export function AdminOverviewSection({
           </span>
         </div>
       </div>
+
+      {getToken && <AdminFinancePnlPanel getToken={getToken} mode="summary" />}
     </section>
   );
 }

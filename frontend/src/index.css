@@ -272,10 +272,10 @@
     @apply border-secondary/60;
   }
   .admin-studio label:has(> input:is([type='checkbox'], [type='radio']):checked):not(.studio-raw) {
-    @apply border-primary bg-primary text-cream-50;
+    @apply border-[#1E4635] bg-[#EAF2EE] text-[#0B1F17] font-semibold;
   }
   .admin-studio label:has(> input:is([type='checkbox'], [type='radio']):checked):not(.studio-raw)::before {
-    @apply border-champagne bg-champagne;
+    @apply border-[#1E4635] bg-[#1E4635];
   }
   .admin-studio label:has(> input:is([type='checkbox'], [type='radio']):focus-visible):not(.studio-raw) {
     @apply outline outline-2 outline-offset-2 outline-secondary;
@@ -306,11 +306,11 @@
 
   /* Elevated studio form card, header and action footer. */
   .admin-studio .studio-card {
-    @apply rounded-2xl border border-stone-200/80 bg-white/95 p-4 shadow-sm sm:p-6;
-    row-gap: 1.25rem;
+    @apply rounded-2xl border border-stone-200/80 bg-white p-6 shadow-sm sm:p-8;
+    row-gap: 1.5rem;
   }
   .admin-studio .studio-actions {
-    @apply flex flex-wrap items-center justify-end gap-2.5 border-t border-stone-200/80 pt-4;
+    @apply flex flex-wrap items-center justify-end gap-2.5 border-t border-stone-200/60 pt-5;
   }
 }
 

@@ -2,15 +2,22 @@ import { AdminAuthError } from './adminAuthApi';
 import { apiFetch, toApiError } from './apiError';
 import type {
   AdminBatch,
+  AdminBatchFinanceResponse,
   AdminWaitlistEntry,
   BalancePaymentInput,
   AdminBatchCreateInput,
   AdminBatchUpdateInput,
+  AdminBookingRosterUpdateInput,
   AdminBookingStatusUpdateInput,
   AdminBookingSummary,
   AdminCategory,
   AdminCategoryCreateInput,
   AdminCategoryUpdateInput,
+  AdminFinancePnlResponse,
+  AdminForestPermitUpdateInput,
+  AdminFinanceEntry,
+  AdminFinanceEntryCreateInput,
+  AdminFinanceEntryUpdateInput,
   AdminOfflineBookingCreateInput,
   AdminPromoCode,
   AdminPromoCodeCreateInput,
@@ -362,10 +369,11 @@ export function updateAdminBatch(
 /** Bookings & Refunds */
 export function fetchAdminBookings(
   token: string,
-  params: { batchId?: string; status?: string; source?: string; search?: string } = {},
+  params: { tripId?: string; batchId?: string; status?: string; source?: string; search?: string } = {},
   signal?: AbortSignal,
 ): Promise<AdminBookingSummary[]> {
   const query = new URLSearchParams();
+  if (params.tripId) query.set('tripId', params.tripId);
   if (params.batchId) query.set('batchId', params.batchId);
   if (params.status && params.status !== 'ALL') query.set('status', params.status);
   if (params.source && params.source !== 'ALL') query.set('source', params.source);
@@ -420,9 +428,10 @@ export function toggleAdminBookingCheckIn(
 export async function downloadBookingsExport(
   token: string,
   format: 'xlsx' | 'pdf',
-  params: { batchId?: string; status?: string; source?: string; search?: string } = {},
+  params: { tripId?: string; batchId?: string; status?: string; source?: string; search?: string } = {},
 ): Promise<Blob> {
   const query = new URLSearchParams();
+  if (params.tripId) query.set('tripId', params.tripId);
   if (params.batchId) query.set('batchId', params.batchId);
   if (params.status && params.status !== 'ALL') query.set('status', params.status);
   if (params.source && params.source !== 'ALL') query.set('source', params.source);
@@ -692,4 +701,103 @@ export async function exportAdminLeads(token: string, filters: AdminLeadFilters 
     'Unable to export leads',
   );
   return await response.blob();
+}
+
+export function toggleAdminForestPermit(
+  token: string,
+  bookingId: string,
+  payload: AdminForestPermitUpdateInput,
+): Promise<AdminBookingSummary> {
+  return adminFetch<AdminBookingSummary>(
+    `/api/admin/bookings/${encodeURIComponent(bookingId)}/forest-permit`,
+    token,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    'Unable to update forest permit status',
+  );
+}
+
+export function updateAdminBookingRoster(
+  token: string,
+  bookingId: string,
+  payload: AdminBookingRosterUpdateInput,
+): Promise<AdminBookingSummary> {
+  return adminFetch<AdminBookingSummary>(
+    `/api/admin/bookings/${encodeURIComponent(bookingId)}/roster`,
+    token,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    'Unable to update traveler roster',
+  );
+}
+
+export function fetchAdminFinancePnl(
+  token: string,
+  month?: string,
+  signal?: AbortSignal,
+): Promise<AdminFinancePnlResponse> {
+  const qs = month ? `?month=${encodeURIComponent(month)}` : '';
+  return adminFetch<AdminFinancePnlResponse>(
+    `/api/admin/finance/pnl${qs}`,
+    token,
+    { signal },
+    'Unable to load batch expense & monthly P&L summary',
+  );
+}
+
+export function fetchAdminBatchFinance(
+  token: string,
+  batchId: string,
+  signal?: AbortSignal,
+): Promise<AdminBatchFinanceResponse> {
+  return adminFetch<AdminBatchFinanceResponse>(
+    `/api/admin/finance/batches/${encodeURIComponent(batchId)}`,
+    token,
+    { signal },
+    'Unable to load batch profit & expenses',
+  );
+}
+
+export function createAdminFinanceEntry(
+  token: string,
+  payload: AdminFinanceEntryCreateInput,
+): Promise<AdminFinanceEntry> {
+  return adminFetch<AdminFinanceEntry>(
+    '/api/admin/finance/entries',
+    token,
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Unable to save entry',
+  );
+}
+
+export function updateAdminFinanceEntry(
+  token: string,
+  entryId: string,
+  payload: AdminFinanceEntryUpdateInput,
+): Promise<AdminFinanceEntry> {
+  return adminFetch<AdminFinanceEntry>(
+    `/api/admin/finance/entries/${encodeURIComponent(entryId)}`,
+    token,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+    'Unable to update entry',
+  );
+}
+
+export function deleteAdminFinanceEntry(token: string, entryId: string): Promise<void> {
+  return adminFetch<void>(
+    `/api/admin/finance/entries/${encodeURIComponent(entryId)}`,
+    token,
+    { method: 'DELETE' },
+    'Unable to delete entry',
+  );
+}
+
+export function fetchAdminReferralSources(
+  token: string,
+  signal?: AbortSignal,
+): Promise<string[]> {
+  return adminFetch<string[]>(
+    '/api/admin/bookings/referral-sources',
+    token,
+    { signal },
+    'Unable to load referral sources',
+  );
 }

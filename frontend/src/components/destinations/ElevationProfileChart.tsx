@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import type { ItineraryDay } from '../../types/landing';
 import { buildElevationProfile, formatFeet, formatKm } from '../../utils/elevationProfile';
 
@@ -15,6 +16,7 @@ interface ElevationProfileChartProps {
 export function ElevationProfileChart({ itinerary }: ElevationProfileChartProps) {
   const profile = useMemo(() => buildElevationProfile(itinerary), [itinerary]);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const prefersReducedMotion = useReducedMotion() ?? false;
 
   if (!profile) return null;
   const { points, ticks, baselineY, highestFt, totalDistanceKm, tableDays } = profile;
@@ -70,13 +72,16 @@ export function ElevationProfileChart({ itinerary }: ElevationProfileChartProps)
                 className="absolute inset-0 h-full w-full overflow-visible"
               >
                 <path d={area} className="fill-primary/10" />
-                <path
+                <motion.path
                   d={line}
                   fill="none"
                   strokeWidth={2}
                   strokeLinejoin="round"
                   strokeLinecap="round"
                   vectorEffect="non-scaling-stroke"
+                  initial={prefersReducedMotion ? false : { pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 1.0, ease: [0.22, 1, 0.36, 1] }}
                   className="stroke-primary"
                 />
               </svg>
@@ -98,13 +103,16 @@ export function ElevationProfileChart({ itinerary }: ElevationProfileChartProps)
                   }`}
                   style={{ left: `${point.x}%`, top: `${point.y}%` }}
                   onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => setActiveIndex((prev) => (prev === index ? null : index))}
                   onFocus={() => setActiveIndex(index)}
                   onBlur={() => setActiveIndex(null)}
                   className="group absolute flex h-8 w-8 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                 >
                   <span
-                    className={`block rounded-full border-2 border-surface bg-primary transition-transform motion-reduce:transition-none ${
-                      activeIndex === index ? 'h-3.5 w-3.5' : 'h-2.5 w-2.5'
+                    className={`block rounded-full border-2 border-surface transition-transform motion-reduce:transition-none ${
+                      activeIndex === index
+                        ? 'h-4 w-4 bg-accent ring-4 ring-accent/25'
+                        : 'h-2.5 w-2.5 bg-primary'
                     }`}
                   />
                 </button>

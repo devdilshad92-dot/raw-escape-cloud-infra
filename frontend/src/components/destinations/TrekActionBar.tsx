@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { PriceTag } from '../common/PriceTag';
 import { WhatsAppIcon } from '../common/Icons';
@@ -33,18 +34,23 @@ export function TrekActionBar({
   action,
   whatsappHref,
 }: TrekActionBarProps) {
+  const prefersReducedMotion = useReducedMotion() ?? false;
+
   return (
-    <div
+    <motion.div
       role="region"
       aria-label="Price and booking actions"
       data-testid="trek-action-bar"
-      className="sticky bottom-0 z-30 border-t border-outline-variant bg-surface/95 backdrop-blur-md shadow-[0_-4px_20px_rgba(0,0,0,0.06)] pb-[env(safe-area-inset-bottom)]"
+      initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: prefersReducedMotion ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }}
+      className="sticky bottom-0 z-30 border-t border-champagne/30 bg-[#0B1F17]/95 text-[#FAF8F5] md:border-outline-variant md:bg-surface/95 md:text-on-surface backdrop-blur-md shadow-[0_-4px_20px_rgba(0,0,0,0.12)] pb-[env(safe-area-inset-bottom)]"
     >
       <div className="max-w-5xl mx-auto px-page-margin md:px-gutter-xl py-gutter-sm md:py-gutter-md flex items-center justify-between gap-gutter-sm md:gap-gutter-md">
         <div className="flex min-w-0 flex-col">
           <span
             data-testid="trek-action-context"
-            className="truncate font-mono text-mono-sm text-on-surface-variant"
+            className="truncate font-mono text-mono-sm text-[#FAF8F5]/75 md:text-on-surface-variant"
           >
             {contextLabel}
           </span>
@@ -53,9 +59,9 @@ export function TrekActionBar({
               price={price}
               originalPrice={originalPrice}
               className="inline-flex items-baseline gap-gutter-xs"
-              priceClassName="font-mono text-title-lg md:text-headline-sm text-primary tabular-nums"
+              priceClassName="font-mono text-title-lg md:text-headline-sm text-[#FAF8F5] md:text-primary tabular-nums"
             />
-            <span className="font-body text-body-sm text-on-surface-variant">/ seat</span>
+            <span className="font-body text-body-sm text-[#FAF8F5]/75 md:text-on-surface-variant">/ seat</span>
           </span>
         </div>
 
@@ -73,7 +79,7 @@ export function TrekActionBar({
             </a>
           )}
           {action.kind === 'book' ? (
-            <Link to={action.href} className={`${PRIMARY} bg-primary text-on-primary hover:bg-primary/90`}>
+            <Link to={action.href} className={`${PRIMARY} bg-accent text-on-accent md:bg-primary md:text-on-primary hover:opacity-95`}>
               Book Now
             </Link>
           ) : action.kind === 'waitlist' ? (
@@ -91,6 +97,6 @@ export function TrekActionBar({
           )}
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AdminBatchesSection } from '../components/admin/AdminBatchesSection';
 import { AdminBookingsSection } from '../components/admin/AdminBookingsSection';
+import { AdminOfflineBookingDesk } from '../components/admin/AdminOfflineBookingDesk';
 import { AdminCatalogSection } from '../components/admin/AdminCatalogSection';
 import { AdminOverviewSection } from '../components/admin/AdminOverviewSection';
 import { AdminNavDrawer, AdminSidebar } from '../components/admin/AdminSidebar';
@@ -22,6 +23,13 @@ import {
   TablePagination,
 } from '../components/admin/TablePagination';
 import { S3UploadField } from '../components/admin/S3UploadField';
+import {
+  ADMIN_TABLE_TD,
+  ADMIN_TABLE_TH,
+  ADMIN_TABLE_THEAD_ROW,
+  ADMIN_TABLE_TR,
+  ADMIN_TABLE_WRAP,
+} from '../components/admin/AdminFormPrimitives';
 import { useAdminAuth } from '../context/adminAuthStore';
 import { ApiError } from '../services/apiError';
 import {
@@ -259,7 +267,7 @@ export function AdminDashboardPage() {
               <MenuIcon className="w-5 h-5" />
             </button>
             <div className="min-w-0">
-              <p className="font-label text-[10px] leading-4 uppercase tracking-[0.2em] text-champagne-ink truncate">
+              <p className="font-label text-[10px] leading-4 uppercase font-semibold tracking-[0.14em] text-[#1E4635] truncate">
                 {ADMIN_TAB_LABELS[activeTab]}
               </p>
               <h1 className="font-headline text-title-md xl:text-title-lg text-on-surface truncate">
@@ -332,6 +340,7 @@ export function AdminDashboardPage() {
                   batches={batches}
                   bookings={bookings}
                   telemetry={telemetry}
+                  getToken={getValidAccessToken}
                   onOpenTelemetry={() => setIsTelemetryDrawerOpen(true)}
                 />
               )}
@@ -397,6 +406,22 @@ export function AdminDashboardPage() {
                   canRecordBalance={capabilities.canRecordBalancePayments}
                   getToken={getValidAccessToken}
                   onBookingsChange={setBookings}
+                  onOpenOfflineDesk={
+                    capabilities.canCreateOfflineBookings && allowedTabs.includes('offline')
+                      ? () => setActiveTab('offline')
+                      : undefined
+                  }
+                />
+              )}
+
+              {activeTab === 'offline' && capabilities.canCreateOfflineBookings && (
+                <AdminOfflineBookingDesk
+                  batches={batches}
+                  trips={trips}
+                  bookings={bookings}
+                  getToken={getValidAccessToken}
+                  onBookingsChange={setBookings}
+                  canRecordBalance={capabilities.canRecordBalancePayments}
                 />
               )}
 
@@ -417,8 +442,8 @@ export function AdminDashboardPage() {
                   aria-labelledby="s3-media-heading"
                   className="studio-card flex flex-col"
                 >
-                  <div className="flex flex-col gap-1 border-b border-champagne/30 pb-4">
-                    <p className="font-label text-[11px] font-semibold uppercase tracking-[0.16em] text-champagne-ink">
+                  <div className="flex flex-col gap-1 border-b border-stone-200/60 pb-4">
+                    <p className="font-label text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1E4635]">
                       S3 media
                     </p>
                     <h2 id="s3-media-heading" className="font-headline text-headline-md text-on-surface">
@@ -490,7 +515,7 @@ export function AdminDashboardPage() {
               {activeTab === 'audit' && capabilities.canViewAuditLogs && (
                 <section
                   aria-labelledby="audit-logs-heading"
-                  className="p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-md"
+                  className="bg-white border border-stone-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
                 >
                   <h2 id="audit-logs-heading" className="font-headline text-headline-md text-on-surface">
                     Administrative Audit Log
@@ -501,22 +526,35 @@ export function AdminDashboardPage() {
                     </p>
                   ) : (
                     <>
-                      <ul className="divide-y divide-outline-variant rounded-md border border-outline-variant bg-surface">
-                        {paginateItems(auditLogs, auditPage, auditPageSize).map((entry) => (
-                          <li
-                            key={entry.id}
-                            className="p-gutter-md flex flex-wrap items-center justify-between gap-2 font-mono text-mono-sm"
-                          >
-                            <span>
-                              {entry.action} ({entry.resourceType}
-                              {entry.resourceId ? `:${entry.resourceId}` : ''})
-                            </span>
-                            <span className="text-on-surface-variant">
-                              {new Date(entry.createdAt).toLocaleString('en-IN')}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
+                      <div className={ADMIN_TABLE_WRAP}>
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left border-collapse">
+                            <thead>
+                              <tr className={ADMIN_TABLE_THEAD_ROW}>
+                                <th className={ADMIN_TABLE_TH}>Action</th>
+                                <th className={ADMIN_TABLE_TH}>Resource</th>
+                                <th className={`${ADMIN_TABLE_TH} text-right`}>Timestamp</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-stone-100 font-mono text-mono-sm">
+                              {paginateItems(auditLogs, auditPage, auditPageSize).map((entry) => (
+                                <tr key={entry.id} className={ADMIN_TABLE_TR}>
+                                  <td className={`${ADMIN_TABLE_TD} font-semibold text-[#0B1F17]`}>
+                                    {entry.action}
+                                  </td>
+                                  <td className={`${ADMIN_TABLE_TD} text-stone-600`}>
+                                    {entry.resourceType}
+                                    {entry.resourceId ? `:${entry.resourceId}` : ''}
+                                  </td>
+                                  <td className={`${ADMIN_TABLE_TD} text-right text-stone-500`}>
+                                    {new Date(entry.createdAt).toLocaleString('en-IN')}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
                       <TablePagination
                         totalItems={auditLogs.length}
                         currentPage={auditPage}

@@ -1,6 +1,7 @@
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import type { CategoryFilter, HeroContent, HeroSlide } from '../../types/landing';
 import { HeroCarousel } from './HeroCarousel';
+import { useMotionPreset } from '../../hooks/useMotionPreset';
 
 interface HeroSectionProps {
   hero: HeroContent | null;
@@ -53,10 +54,23 @@ export function HeroSection({
         : [];
   const autoplayMs = slides.length > 1 ? heroAutoplayMs : 0;
 
+  const preset = useMotionPreset();
+  const prefersReducedMotion = useReducedMotion() ?? false;
+  const reduceMotion = prefersReducedMotion || preset === 'NONE';
+
   const filterOptions: CategoryFilter[] = [
     { id: 'all', slug: 'all', label: allTripsLabel ?? '' },
     ...categories,
   ];
+
+  const handleCategoryClick = (slug: string) => {
+    onSelectCategory(slug);
+    const target = document.getElementById('upcoming-treks-heading');
+    target?.scrollIntoView?.({
+      behavior: reduceMotion ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  };
 
   return (
     <section aria-label="Featured expedition" className="flex flex-col gap-gutter-lg">
@@ -78,15 +92,23 @@ export function HeroSection({
                 key={option.id}
                 type="button"
                 aria-pressed={isSelected}
-                whileTap={{ scale: 0.96 }}
-                onClick={() => onSelectCategory(option.slug)}
+                whileTap={reduceMotion ? undefined : { scale: 0.96 }}
+                onClick={() => handleCategoryClick(option.slug)}
                 className={
                   isSelected
-                    ? 'inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded-full bg-secondary text-on-secondary font-label text-label-lg shrink-0 transition-colors duration-state-change ease-state-change'
-                    : 'inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded-full bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-lg shrink-0 hover:bg-surface-container transition-colors duration-state-change ease-state-change'
+                    ? 'relative inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded-full text-on-secondary font-label text-label-lg shrink-0 transition-colors duration-state-change ease-state-change'
+                    : 'relative inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded-full bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-lg shrink-0 hover:bg-surface-container transition-colors duration-state-change ease-state-change'
                 }
               >
-                {option.label}
+                {isSelected && (
+                  <motion.span
+                    layoutId={reduceMotion ? undefined : 'hero-category-pill-active'}
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full bg-secondary shadow-sm"
+                  />
+                )}
+                <span className="relative z-10">{option.label}</span>
               </motion.button>
             );
           })}

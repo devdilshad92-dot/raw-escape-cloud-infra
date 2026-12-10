@@ -42,12 +42,12 @@ export function BrochureTemplatePicker({
           return (
             <label
               key={option.key}
-              className={`relative flex flex-col gap-1.5 p-2 rounded-lg border cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-primary ${
+              className={`studio-raw relative flex flex-col items-center rounded-2xl p-4 border bg-white text-center cursor-pointer transition-all focus-within:ring-2 focus-within:ring-[#1E4635] ${
                 selected
-                  ? 'border-primary bg-surface ring-1 ring-primary/40'
+                  ? 'border-[#1E4635] ring-1 ring-[#1E4635]/40 shadow-sm'
                   : isFeatured
-                    ? 'border-champagne/70 bg-surface hover:bg-surface-container-low'
-                    : 'border-outline-variant bg-surface hover:bg-surface-container-low'
+                    ? 'border-[#C5A059] hover:border-[#1E4635]/60'
+                    : 'border-stone-200/85 hover:border-stone-300'
               }`}
             >
               <input
@@ -56,28 +56,28 @@ export function BrochureTemplatePicker({
                 value={option.key}
                 checked={selected}
                 onChange={() => onChange(option.key)}
-                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                className="sr-only"
               />
               <span
                 aria-hidden="true"
-                className="relative h-16 rounded border border-outline-variant overflow-hidden flex flex-col"
+                className="relative w-full h-16 rounded-xl border border-stone-200/80 overflow-hidden flex flex-col"
                 style={{ background: option.swatch[0] }}
               >
                 <span className="h-[55%]" style={{ background: option.swatch[1] }} />
                 <span className="mx-1.5 mt-1.5 h-[3px] w-8 rounded-full" style={{ background: option.swatch[2] }} />
                 <span className="mx-1.5 mt-1 h-[2px] w-12 rounded-full opacity-40" style={{ background: option.swatch[1] }} />
                 {selected && (
-                  <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-primary text-on-primary text-[10px] leading-4 text-center">
+                  <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-[#1E4635] text-white text-[10px] leading-4 text-center">
                     ✓
                   </span>
                 )}
               </span>
-              <span className="flex flex-wrap items-center gap-1 min-w-0">
-                <span className="font-label text-label-sm text-on-surface leading-tight">{option.label}</span>
-                {isFeatured && <TopPickBadge label={label} />}
+              <span className="text-xs font-semibold text-[#0B1F17] mt-2.5 text-center leading-tight">
+                {option.label}
               </span>
+              {isFeatured && <TopPickBadge label={label} className="mt-1.5" />}
               {!compact && (
-                <span className="font-body text-[12px] leading-4 text-on-surface-variant">
+                <span className="mt-1 font-body text-[11px] leading-4 text-stone-500 text-center">
                   {option.description}
                 </span>
               )}

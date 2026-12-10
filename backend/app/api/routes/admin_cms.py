@@ -11,14 +11,21 @@ from app.models import AdminRoleSlug, AdminUser
 from app.schemas.admin_cms import (
     AdminBalancePaymentRequest,
     AdminBatchCreateRequest,
+    AdminBatchFinanceResponse,
     AdminBatchResponse,
     AdminBatchUpdateRequest,
+    AdminBookingRosterUpdateRequest,
     AdminBookingStatusUpdateRequest,
     AdminBookingSummaryResponse,
     AdminCategoryCreateRequest,
     AdminCategoryResponse,
     AdminCategoryUpdateRequest,
     AdminCheckInUpdateRequest,
+    AdminFinanceEntryCreateRequest,
+    AdminFinanceEntryResponse,
+    AdminFinanceEntryUpdateRequest,
+    AdminFinancePnlResponse,
+    AdminForestPermitUpdateRequest,
     AdminOfflineBookingCreateRequest,
     AdminRecordPaymentRequest,
     AdminReviewCreateRequest,
@@ -53,10 +60,13 @@ from app.services.admin_cms import (
     list_admin_social_gallery_items,
     list_admin_trips,
     list_audit_logs,
+    list_referral_sources,
     record_admin_balance_payment,
     record_admin_payment,
     toggle_admin_booking_checkin,
+    toggle_admin_forest_permit,
     update_admin_batch,
+    update_admin_booking_roster,
     update_admin_booking_status,
     update_admin_category,
     update_admin_review,
@@ -68,6 +78,13 @@ from app.services.booking_exports import (
     build_bookings_xlsx,
     build_manifest_pdf,
     load_export_bookings,
+)
+from app.services.finance import (
+    create_finance_entry,
+    delete_finance_entry,
+    get_batch_finance,
+    get_finance_pnl,
+    update_finance_entry,
 )
 from app.services.waitlist import trigger_waitlist_notifications
 
@@ -313,6 +330,7 @@ async def admin_patch_batch(
 async def admin_export_bookings_xlsx(
     db: Annotated[AsyncSession, Depends(get_db)],
     _admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+    trip_id: Annotated[uuid.UUID | None, Query(alias="tripId")] = None,
     batch_id: Annotated[uuid.UUID | None, Query(alias="batchId")] = None,
     status_filter: Annotated[str | None, Query(alias="status", max_length=30)] = None,
     source: Annotated[str | None, Query(max_length=20)] = None,
@@ -320,6 +338,7 @@ async def admin_export_bookings_xlsx(
 ) -> Response:
     bookings = await load_export_bookings(
         db,
+        trip_id=trip_id,
         batch_id=batch_id,
         status_filter=status_filter,
         source=source,
@@ -337,6 +356,7 @@ async def admin_export_bookings_xlsx(
 async def admin_export_bookings_pdf(
     db: Annotated[AsyncSession, Depends(get_db)],
     _admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+    trip_id: Annotated[uuid.UUID | None, Query(alias="tripId")] = None,
     batch_id: Annotated[uuid.UUID | None, Query(alias="batchId")] = None,
     status_filter: Annotated[str | None, Query(alias="status", max_length=30)] = None,
     source: Annotated[str | None, Query(max_length=20)] = None,
@@ -344,6 +364,7 @@ async def admin_export_bookings_pdf(
 ) -> Response:
     bookings = await load_export_bookings(
         db,
+        trip_id=trip_id,
         batch_id=batch_id,
         status_filter=status_filter,
         source=source,
@@ -361,6 +382,7 @@ async def admin_export_bookings_pdf(
 async def admin_list_bookings(
     db: Annotated[AsyncSession, Depends(get_db)],
     _admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+    trip_id: Annotated[uuid.UUID | None, Query(alias="tripId")] = None,
     batch_id: Annotated[uuid.UUID | None, Query(alias="batchId")] = None,
     status_filter: Annotated[str | None, Query(alias="status", max_length=30)] = None,
     source: Annotated[str | None, Query(max_length=20)] = None,
@@ -368,11 +390,22 @@ async def admin_list_bookings(
 ) -> list[AdminBookingSummaryResponse]:
     return await list_admin_bookings(
         db,
+        trip_id=trip_id,
         batch_id=batch_id,
         status_filter=status_filter,
         source=source,
         search=search,
     )
+
+
+@admin_cms_router.get("/bookings/referral-sources", response_model=list[str])
+async def admin_list_referral_sources(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+    limit: Annotated[int, Query(ge=1, le=30)] = 12,
+) -> list[str]:
+    """Most recently used lead/referral sources, for quick-tap chips."""
+    return await list_referral_sources(db, limit=limit)
 
 
 @admin_cms_router.post(
@@ -442,6 +475,83 @@ async def admin_toggle_booking_checkin(
     admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
 ) -> AdminBookingSummaryResponse:
     return await toggle_admin_booking_checkin(db, booking_id, payload, admin=admin)
+
+
+@admin_cms_router.patch(
+    "/bookings/{booking_id}/forest-permit",
+    response_model=AdminBookingSummaryResponse,
+)
+async def admin_toggle_forest_permit(
+    booking_id: uuid.UUID,
+    payload: AdminForestPermitUpdateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+) -> AdminBookingSummaryResponse:
+    return await toggle_admin_forest_permit(db, booking_id, payload, admin=admin)
+
+
+@admin_cms_router.patch(
+    "/bookings/{booking_id}/roster",
+    response_model=AdminBookingSummaryResponse,
+)
+async def admin_update_booking_roster(
+    booking_id: uuid.UUID,
+    payload: AdminBookingRosterUpdateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+) -> AdminBookingSummaryResponse:
+    return await update_admin_booking_roster(db, booking_id, payload, admin=admin)
+
+
+@admin_cms_router.get("/finance/pnl", response_model=AdminFinancePnlResponse)
+async def admin_get_finance_pnl(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+    month: Annotated[str | None, Query(max_length=7)] = None,
+) -> AdminFinancePnlResponse:
+    return await get_finance_pnl(db, month=month)
+
+
+@admin_cms_router.get("/finance/batches/{batch_id}", response_model=AdminBatchFinanceResponse)
+async def admin_get_batch_finance(
+    batch_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+) -> AdminBatchFinanceResponse:
+    return await get_batch_finance(db, batch_id)
+
+
+@admin_cms_router.post(
+    "/finance/entries",
+    response_model=AdminFinanceEntryResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_create_finance_entry(
+    payload: AdminFinanceEntryCreateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+) -> AdminFinanceEntryResponse:
+    return await create_finance_entry(db, payload, admin=admin)
+
+
+@admin_cms_router.patch("/finance/entries/{entry_id}", response_model=AdminFinanceEntryResponse)
+async def admin_update_finance_entry(
+    entry_id: uuid.UUID,
+    payload: AdminFinanceEntryUpdateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+) -> AdminFinanceEntryResponse:
+    return await update_finance_entry(db, entry_id, payload, admin=admin)
+
+
+@admin_cms_router.delete("/finance/entries/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def admin_delete_finance_entry(
+    entry_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+) -> Response:
+    await delete_finance_entry(db, entry_id, admin=admin)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @admin_cms_router.get("/audit-logs", response_model=list[AuditLogResponse])

@@ -1,5 +1,6 @@
 export type AdminTabKey =
   | 'overview'
+  | 'offline'
   | 'cms'
   | 'gallery'
   | 'reviews'
@@ -29,6 +30,8 @@ export interface AdminRoleCapabilities {
   canViewBatches: boolean;
   canManageBatches: boolean;
   canViewBookings: boolean;
+  /** Mirrors the ops-only guard on POST /api/admin/bookings/offline. */
+  canCreateOfflineBookings: boolean;
   canUpdateBookingStatus: boolean;
   canInitiateRefund: boolean;
   canRecordBalancePayments: boolean;
@@ -64,6 +67,7 @@ export function getRoleCapabilities(role: string): AdminRoleCapabilities {
     canViewBatches: isSuper || isOps || isFinance,
     canManageBatches: isSuper || isOps,
     canViewBookings: isSuper || isOps || isFinance,
+    canCreateOfflineBookings: isSuper || isOps,
     canUpdateBookingStatus: isSuper || isOps,
     canInitiateRefund: isSuper || isFinance,
     canRecordBalancePayments: isSuper || isOps || isFinance,
@@ -80,6 +84,7 @@ export function getAllowedTabs(role: string): AdminTabKey[] {
   const caps = getRoleCapabilities(role);
   const tabs: AdminTabKey[] = [];
   if (caps.canViewTelemetry) tabs.push('overview');
+  if (caps.canCreateOfflineBookings) tabs.push('offline');
   if (caps.canManageSettings) tabs.push('cms');
   if (caps.canManageSocialGallery) tabs.push('gallery');
   if (caps.canManageReviews) tabs.push('reviews');

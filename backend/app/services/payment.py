@@ -26,6 +26,7 @@ from app.models import (
     Refund,
     WebhookEvent,
 )
+from app.schemas.booking import BalanceVerifyRequest, BookingReservationResponse
 from app.schemas.payment import (
     PaymentOrderResponse,
     PaymentVerifyRequest,
@@ -38,6 +39,8 @@ from app.services.addons import handle_addon_webhook_capture, handle_addon_webho
 from app.services.booking import (
     _as_utc,
     _is_authorized_for_booking,
+    _load_booking_with_relations,
+    _map_booking_response,
     _release_batch_reserved_seats,
     release_expired_reservations,
     transition_booking_status,
@@ -698,6 +701,141 @@ async def _initiate_gear_refund(
     await db.commit()
     await db.refresh(refund)
     return _refund_response(refund)
+
+
+async def create_balance_order(
+    db: AsyncSession,
+    *,
+    booking_reference: str,
+    gateway: RazorpayGateway,
+    email: str | None = None,
+    lookup_token: str | None = None,
+) -> PaymentOrderResponse:
+    """Create (or reuse) a Razorpay order for the remaining balance on a confirmed booking."""
+    settings = get_settings()
+    booking = await _load_booking_with_relations(
+        db, public_reference=booking_reference.strip().upper(), for_update=True
+    )
+    if booking is None or not _is_authorized_for_booking(
+        booking, email=email, lookup_token=lookup_token
+    ):
+        raise NotFoundError("Booking was not found.")
+    if booking.status != BookingStatus.CONFIRMED.value:
+        raise ConflictError("Balance can only be paid on a confirmed booking.")
+    if booking.balance_due_inr <= 0:
+        raise ConflictError("No remaining balance is due on this booking.")
+
+    amount_paise = booking.balance_due_inr * 100
+    payments_res = await db.execute(select(Payment).where(Payment.booking_id == booking.id))
+    for existing in payments_res.scalars().all():
+        if (
+            existing.purpose == PaymentPurpose.BALANCE.value
+            and existing.status == "CREATED"
+            and existing.amount_paise == amount_paise
+        ):
+            return PaymentOrderResponse(
+                payment_id=str(existing.id),
+                booking_reference=booking.public_reference,
+                provider=existing.provider,
+                order_id=existing.provider_order_id,
+                amount_paise=existing.amount_paise,
+                currency=existing.currency,
+                key_id=settings.razorpay_key_id,
+            )
+
+    order = await gateway.create_order(
+        amount_paise=amount_paise,
+        currency=booking.currency,
+        receipt=f"{booking.public_reference}-BAL",
+        notes={"booking_reference": booking.public_reference, "purpose": "balance_due"},
+    )
+    payment = Payment(
+        booking_id=booking.id,
+        provider="razorpay",
+        provider_order_id=str(order["id"]),
+        amount_paise=amount_paise,
+        currency=booking.currency,
+        status="CREATED",
+        purpose=PaymentPurpose.BALANCE.value,
+    )
+    db.add(payment)
+    await db.commit()
+    await db.refresh(payment)
+    return PaymentOrderResponse(
+        payment_id=str(payment.id),
+        booking_reference=booking.public_reference,
+        provider=payment.provider,
+        order_id=payment.provider_order_id,
+        amount_paise=payment.amount_paise,
+        currency=payment.currency,
+        key_id=settings.razorpay_key_id,
+    )
+
+
+async def verify_balance_payment(
+    db: AsyncSession,
+    *,
+    booking_reference: str,
+    payload: BalanceVerifyRequest,
+    gateway: RazorpayGateway,
+    email: str | None = None,
+    lookup_token: str | None = None,
+) -> BookingReservationResponse:
+    """Verify Razorpay signature and capture status, then clear remaining balance_due_inr."""
+    settings = get_settings()
+    booking = await _load_booking_with_relations(
+        db, public_reference=booking_reference.strip().upper(), for_update=True
+    )
+    if booking is None or not _is_authorized_for_booking(
+        booking, email=email, lookup_token=lookup_token
+    ):
+        raise NotFoundError("Booking was not found.")
+
+    payment_res = await db.execute(
+        select(Payment).where(
+            Payment.booking_id == booking.id,
+            Payment.purpose == PaymentPurpose.BALANCE.value,
+            Payment.provider_order_id == payload.razorpay_order_id,
+        )
+    )
+    payment = payment_res.scalar_one_or_none()
+    if payment is None:
+        raise NotFoundError("Matching balance payment order was not found for this booking.")
+
+    if not verify_razorpay_payment_signature(
+        order_id=payload.razorpay_order_id,
+        payment_id=payload.razorpay_payment_id,
+        signature=payload.razorpay_signature,
+        key_secret=settings.razorpay_key_secret,
+    ):
+        raise UnauthorizedError("Invalid payment signature.")
+    payment.signature_verified = True
+
+    if payment.status != "CAPTURED":
+        gateway_payment = await gateway.fetch_payment(payload.razorpay_payment_id)
+        gw_status = str(gateway_payment.get("status", "")).lower()
+        if (
+            gw_status == "captured"
+            and gateway_payment.get("order_id") == payment.provider_order_id
+            and gateway_payment.get("amount") == payment.amount_paise
+        ):
+            payment.status = "CAPTURED"
+            payment.provider_payment_id = payload.razorpay_payment_id
+            payment.fee_paise = int(gateway_payment.get("fee") or 0)
+            payment.tax_paise = int(gateway_payment.get("tax") or 0)
+            payment.captured_at = datetime.now(UTC)
+            booking.balance_due_inr = 0
+            booking.balance_paid_at = datetime.now(UTC)
+        elif gw_status == "authorized" and payment.status == "CREATED":
+            payment.status = "AUTHORIZED"
+            payment.provider_payment_id = payload.razorpay_payment_id
+        else:
+            raise ConflictError("Balance payment is not captured yet by Razorpay.")
+
+    await db.commit()
+    refreshed = await _load_booking_with_relations(db, booking_id=booking.id)
+    assert refreshed is not None
+    return _map_booking_response(refreshed, include_lookup_token=False)
 
 
 async def initiate_admin_refund(

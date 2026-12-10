@@ -16,12 +16,13 @@ Notification rules (documented in `docs/api/endpoints.md`):
 
 import logging
 import uuid
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.clock import today_ist
 from app.core.config import get_settings
 from app.core.exceptions import ConflictError, NotFoundError
 from app.core.rate_limit import waitlist_rate_limiter
@@ -61,7 +62,7 @@ async def join_waitlist(
     if batch is None or not batch.is_published or not batch.trip.is_published:
         raise NotFoundError("Departure batch was not found.")
     ensure_trip_open_for_booking(batch.trip)
-    if batch.end_date < date.today() or batch.status not in {"OPEN", "FULL"}:
+    if batch.start_date < today_ist() or batch.status not in {"OPEN", "FULL"}:
         raise ConflictError("This departure is no longer taking bookings or waitlist sign-ups.")
     if batch.seats_left >= payload.seats_requested:
         raise ConflictError("Seats are available for this departure. Please book directly.")
@@ -103,7 +104,7 @@ async def _claim_entries(
         batch is None
         or batch.seats_left <= 0
         or batch.status not in {"OPEN", "FULL"}
-        or batch.end_date < date.today()
+        or batch.start_date < today_ist()
     ):
         await db.rollback()
         return None, []

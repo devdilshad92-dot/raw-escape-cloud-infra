@@ -157,7 +157,10 @@ describe('<AdminBatchesSection> deposits', () => {
       createdAt: '2026-12-09T00:00:00Z',
       updatedAt: '2026-12-09T00:00:00Z',
     };
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(created, 201));
+    // Fresh Response per call: the embedded P&L panel also fetches on mount.
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => jsonResponse(created, 201));
     const onBatchesChange = vi.fn();
     render(
       <AdminBatchesSection
@@ -176,12 +179,14 @@ describe('<AdminBatchesSection> deposits', () => {
     fireEvent.change(deposit, { target: { value: '2599' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add Batch' }));
     expect(await screen.findByText(/lower than the selling price/)).toBeInTheDocument();
-    expect(fetchSpy).not.toHaveBeenCalled();
+    // The embedded P&L panel may GET /finance/pnl; no batch write may be sent.
+    expect(fetchSpy.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0);
 
     fireEvent.change(deposit, { target: { value: '1000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add Batch' }));
     expect(await screen.findByText('Created NP-99.')).toBeInTheDocument();
-    expect(JSON.parse(String(fetchSpy.mock.calls[0][1]?.body))).toMatchObject({
+    const batchPost = fetchSpy.mock.calls.find(([, init]) => init?.method === 'POST');
+    expect(JSON.parse(String(batchPost?.[1]?.body))).toMatchObject({
       advanceAmountInr: 1000,
       priceInr: 2599,
     });

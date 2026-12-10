@@ -34,9 +34,9 @@ export function AdminBrochureBrandingFieldset({ draft, onChange }: AdminBrochure
   return (
     <fieldset
       aria-labelledby={`${id}-legend`}
-      className="flex flex-col gap-gutter-sm p-gutter-md rounded-md border border-outline-variant"
+      className="flex flex-col gap-gutter-sm pt-6 border-t border-stone-200/60"
     >
-      <legend id={`${id}-legend`} className="font-headline text-title-md text-on-surface px-1">
+      <legend id={`${id}-legend`} className="font-headline text-title-md text-on-surface">
         Brochure Branding
       </legend>
       <p className="font-body text-body-sm text-on-surface-variant">
@@ -44,7 +44,7 @@ export function AdminBrochureBrandingFieldset({ draft, onChange }: AdminBrochure
         replaces the one below on that trip&apos;s brochure.
       </p>
 
-      <div data-testid="featured-brochure-settings" className="flex flex-col gap-gutter-sm p-gutter-sm rounded-md bg-surface border border-champagne/50">
+      <div data-testid="featured-brochure-settings" className="flex flex-col gap-gutter-sm p-gutter-sm rounded-md bg-surface border border-[#1E4635]/25">
         <BrochureTemplatePicker
           legend="Recommended edition (Top Pick)"
           value={themeTemplateKey(draft.featuredBrochureTemplate)}

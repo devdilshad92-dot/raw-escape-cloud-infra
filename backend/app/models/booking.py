@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
@@ -7,6 +7,7 @@ from sqlalchemy import (
     JSON,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Integer,
@@ -197,6 +198,10 @@ class Booking(TimestampMixin, Base):
         server_default=BookingSource.WEBSITE.value,
     )
     offline_payment_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    lead_referral_source: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    forest_permit_taken: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     recorded_by_admin_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("admin_users.id", ondelete="SET NULL"),
@@ -205,6 +210,11 @@ class Booking(TimestampMixin, Base):
     )
     checked_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     pass_access_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    blood_group: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    medical_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    waiver_accepted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     batch: Mapped["Batch"] = relationship()
     travelers: Mapped[list["Traveler"]] = relationship(
@@ -242,8 +252,14 @@ class Traveler(TimestampMixin, Base):
     )
     full_name: Mapped[str] = mapped_column(String(150), nullable=False)
     age: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    dob: Mapped[date | None] = mapped_column(Date, nullable=True)
     gender: Mapped[str | None] = mapped_column(String(32), nullable=True)
     phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    id_proof_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    id_proof_number: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    forest_permit_taken: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     emergency_contact_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
     emergency_contact_phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
     medical_notes: Mapped[str | None] = mapped_column(Text, nullable=True)

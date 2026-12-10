@@ -33,7 +33,7 @@ export function TripAvailabilityFields({
   onChange,
 }: TripAvailabilityFieldsProps) {
   return (
-    <fieldset className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm rounded-lg border border-outline-variant p-gutter-md">
+    <fieldset className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm pt-6 border-t border-stone-200/60">
       <legend className="px-1 font-label text-label-lg text-on-surface">Season &amp; availability</legend>
       <label className="flex flex-col gap-1 md:col-span-2">
         <span className={LABEL_CLASS}>Availability</span>
@@ -96,7 +96,7 @@ export function TripGalleryEditor({ images, defaultAlt, getToken, onChange, onAp
   };
 
   return (
-    <fieldset data-testid="trip-gallery-editor" className="flex flex-col gap-gutter-sm rounded-lg border border-outline-variant p-gutter-md">
+    <fieldset data-testid="trip-gallery-editor" className="flex flex-col gap-gutter-sm pt-6 border-t border-stone-200/60">
       <legend className="px-1 font-label text-label-lg text-on-surface">
         Gallery photos ({images.length})
       </legend>
@@ -216,7 +216,7 @@ export function TripAvailabilityQuickSelect({
         status === 'ACTIVE'
           ? 'border-success/50 text-success'
           : status === 'SEASONALLY_CLOSED'
-            ? 'border-accent text-accent-ink'
+            ? 'border-[#1E4635] text-[#1E4635]'
             : 'border-outline-variant text-on-surface-variant'
       }`}
     >

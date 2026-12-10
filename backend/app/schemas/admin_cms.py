@@ -1,5 +1,6 @@
 import uuid
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -841,6 +842,18 @@ class AdminBatchResponse(CamelModel):
     updated_at: datetime
 
 
+class AdminTravelerSummary(CamelModel):
+    id: uuid.UUID
+    full_name: str
+    age: int | None = None
+    dob: date | None = None
+    gender: str | None = None
+    phone: str | None = None
+    id_proof_type: str | None = None
+    id_proof_number: str | None = None
+    forest_permit_taken: bool = False
+
+
 class AdminBookingSummaryResponse(CamelModel):
     id: uuid.UUID
     public_reference: str
@@ -860,6 +873,8 @@ class AdminBookingSummaryResponse(CamelModel):
     balance_due_inr: int = 0
     balance_paid_at: datetime | None = None
     booking_source: str = "WEBSITE"
+    lead_referral_source: str | None = None
+    forest_permit_taken: bool = False
     offline_payment_note: str | None = None
     recorded_by_admin_id: uuid.UUID | None = None
     checked_in_at: datetime | None = None
@@ -873,6 +888,7 @@ class AdminBookingSummaryResponse(CamelModel):
     package_pickup_location: str | None = None
     gear_addons: list[GearAddonSchema] = Field(default_factory=list)
     addons_total_inr: int = 0
+    travelers: list[AdminTravelerSummary] = Field(default_factory=list)
     reserved_until: datetime | None = None
     confirmed_at: datetime | None = None
     created_at: datetime
@@ -906,15 +922,18 @@ class AdminOfflineBookingCreateRequest(CamelModel):
 
     batch_id: uuid.UUID
     booking_source: Literal["WHATSAPP", "PHONE", "WALK_IN", "INSTAGRAM"] = "WHATSAPP"
+    lead_referral_source: str | None = Field(default=None, max_length=80)
     seat_count: int = Field(ge=1, le=20)
     lead_name: str = Field(min_length=2, max_length=150)
-    lead_email: str = Field(min_length=5, max_length=255)
+    # Optional so a WhatsApp booking can be logged in seconds; stored as "" when omitted.
+    lead_email: str = Field(default="", max_length=255)
     lead_phone: str = Field(min_length=7, max_length=32)
     pickup_point: str | None = Field(default=None, max_length=150)
     package_id: str | None = Field(default=None, max_length=40)
     gear: list[GearSelectionSchema] = Field(default_factory=list, max_length=MAX_GEAR_ITEMS * 2)
     _unique_gear = field_validator("gear")(check_unique_gear_lines)
-    travelers: list[TravelerCreateSchema] = Field(default_factory=list)
+    # Partial rosters are fine; the customer completes the rest via the share link.
+    travelers: list[TravelerCreateSchema] = Field(default_factory=list, max_length=20)
     manual_discount_inr: int = Field(default=0, ge=0, le=500000)
     manual_discount_reason: str | None = Field(default=None, max_length=200)
     amount_paid_inr: int = Field(default=0, ge=0)
@@ -927,6 +946,8 @@ class AdminOfflineBookingCreateRequest(CamelModel):
     @classmethod
     def normalize_lead_email(cls, value: str) -> str:
         normalized = value.strip().lower()
+        if not normalized:
+            return ""
         local, sep, domain = normalized.partition("@")
         if not sep or not local or "." not in domain:
             raise ValueError("Enter a valid email address.")
@@ -940,7 +961,13 @@ class AdminOfflineBookingCreateRequest(CamelModel):
             raise ValueError("Field cannot be blank.")
         return cleaned
 
-    @field_validator("manual_discount_reason", "offline_payment_note", "pickup_point", "notes")
+    @field_validator(
+        "manual_discount_reason",
+        "offline_payment_note",
+        "pickup_point",
+        "notes",
+        "lead_referral_source",
+    )
     @classmethod
     def blank_text_is_none(cls, value: str | None) -> str | None:
         if value is None:
@@ -949,8 +976,8 @@ class AdminOfflineBookingCreateRequest(CamelModel):
 
     @model_validator(mode="after")
     def validate_travelers(self) -> "AdminOfflineBookingCreateRequest":
-        if self.travelers and len(self.travelers) != self.seat_count:
-            raise ValueError("When traveler details are supplied, count must match seatCount.")
+        if len(self.travelers) > self.seat_count:
+            raise ValueError("Traveler rows cannot exceed seatCount.")
         return self
 
 
@@ -972,6 +999,153 @@ class AdminRecordPaymentRequest(CamelModel):
 
 class AdminCheckInUpdateRequest(CamelModel):
     checked_in: bool
+
+
+class AdminForestPermitUpdateRequest(CamelModel):
+    """Toggle forest permit status on a booking or an individual traveler."""
+
+    forest_permit_taken: bool
+    traveler_id: uuid.UUID | None = None
+
+
+class AdminTravelerRosterItem(CamelModel):
+    id: uuid.UUID | None = None
+    full_name: str = Field(min_length=2, max_length=150)
+    phone: str | None = Field(default=None, max_length=32)
+    age: int | None = Field(default=None, ge=1, le=120)
+    dob: date | None = None
+    id_proof_type: Literal["Aadhaar", "PAN", "Driving License"] | None = None
+    id_proof_number: str | None = Field(default=None, max_length=64)
+    forest_permit_taken: bool = False
+
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def collapse_name(cls, value: object) -> object:
+        return " ".join(value.split()) if isinstance(value, str) else value
+
+    @field_validator("phone", "id_proof_number", mode="before")
+    @classmethod
+    def blank_str_is_none(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+
+class AdminBookingRosterUpdateRequest(CamelModel):
+    """Update lead referral source, forest permit status, and full co-traveler roster."""
+
+    lead_referral_source: str | None = Field(default=None, max_length=80)
+    forest_permit_taken: bool | None = None
+    travelers: list[AdminTravelerRosterItem] = Field(default_factory=list, max_length=20)
+
+    @field_validator("lead_referral_source", mode="before")
+    @classmethod
+    def blank_referral_is_none(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+
+class AdminFinanceEntryBase(CamelModel):
+    """Shared validation for itemized ledger lines; amounts are rupees with up to 2 decimals."""
+
+    amount_inr: Decimal = Field(gt=0, le=Decimal("10000000"), max_digits=10, decimal_places=2)
+    entry_date: date | None = None
+    note: str | None = Field(default=None, max_length=300)
+
+    @field_validator("note", mode="before")
+    @classmethod
+    def blank_note_is_none(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+
+class AdminFinanceEntryCreateRequest(AdminFinanceEntryBase):
+    """Log one expense, ancillary margin, or monthly overhead line."""
+
+    kind: Literal["EXPENSE", "MARGIN", "OVERHEAD"]
+    category: str = Field(min_length=2, max_length=32)
+    batch_id: uuid.UUID | None = None
+
+
+class AdminFinanceEntryUpdateRequest(CamelModel):
+    """Edit an existing ledger line; kind and batch are fixed once logged."""
+
+    category: str | None = Field(default=None, min_length=2, max_length=32)
+    amount_inr: Decimal | None = Field(
+        default=None, gt=0, le=Decimal("10000000"), max_digits=10, decimal_places=2
+    )
+    entry_date: date | None = None
+    note: str | None = Field(default=None, max_length=300)
+
+    @field_validator("note", mode="before")
+    @classmethod
+    def blank_note_is_none(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+
+class AdminFinanceEntryResponse(CamelModel):
+    id: uuid.UUID
+    kind: str
+    category: str
+    batch_id: uuid.UUID | None = None
+    amount_paise: int
+    entry_date: date
+    note: str | None = None
+    created_by_admin_id: uuid.UUID | None = None
+    updated_by_admin_id: uuid.UUID | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class AdminBatchPnlRow(CamelModel):
+    """Batch P&L in paise: (collected - refunded) + margins - expenses."""
+
+    batch_id: uuid.UUID
+    trip_id: uuid.UUID
+    trip_title: str
+    batch_code: str
+    start_date: date
+    end_date: date
+    status: str
+    booked_seats: int
+    total_seats: int
+    collected_paise: int
+    refunded_paise: int
+    margin_paise: int
+    expense_paise: int
+    expense_by_category_paise: dict[str, int] = Field(default_factory=dict)
+    net_profit_paise: int
+
+
+class AdminBatchFinanceResponse(CamelModel):
+    pnl: AdminBatchPnlRow
+    entries: list[AdminFinanceEntryResponse]
+
+
+class AdminMonthlyPnlSummary(CamelModel):
+    """Monthly P&L in paise, bucketed by IST calendar month of each transaction."""
+
+    month: str
+    collected_paise: int
+    refunded_paise: int
+    margin_paise: int
+    expense_paise: int
+    overhead_paise: int
+    overhead_by_category_paise: dict[str, int] = Field(default_factory=dict)
+    net_profit_paise: int
+    has_activity: bool
+
+
+class AdminFinancePnlResponse(CamelModel):
+    month: str
+    summary: AdminMonthlyPnlSummary
+    previous: AdminMonthlyPnlSummary
+    batches: list[AdminBatchPnlRow]
+    overheads: list[AdminFinanceEntryResponse]
 
 
 class AuditLogResponse(CamelModel):

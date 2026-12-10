@@ -9,18 +9,22 @@ from app.core.database import get_db
 from app.integrations.razorpay.client import RazorpayGateway, get_razorpay_gateway
 from app.integrations.whatsapp.client import NotificationGateway, get_notification_service
 from app.schemas.booking import (
+    BalanceVerifyRequest,
     BookingCancelRequest,
     BookingCreateRequest,
     BookingReservationResponse,
+    CustomerRosterUpdateRequest,
     EmergencyContactsUpdateRequest,
     PriceQuoteRequest,
     PriceQuoteResponse,
+    SafetyProfileUpdateRequest,
 )
 from app.schemas.payment import (
     AddonOrderRequest,
     AddonOrderResponse,
     AddonVerifyRequest,
     AddonVerifyResponse,
+    PaymentOrderResponse,
 )
 from app.services.addons import create_addon_order, verify_addon_payment
 from app.services.booking import (
@@ -28,8 +32,11 @@ from app.services.booking import (
     create_seat_reservation,
     get_booking_by_reference,
     quote_booking_price,
+    update_customer_roster,
     update_emergency_contacts,
+    update_safety_profile,
 )
+from app.services.payment import create_balance_order, verify_balance_payment
 from app.services.waitlist import trigger_waitlist_notifications
 
 bookings_router = APIRouter(prefix="/public/bookings", tags=["bookings"])
@@ -102,6 +109,27 @@ async def cancel_reservation(
 
 
 @bookings_router.put(
+    "/{public_reference}/roster",
+    response_model=BookingReservationResponse,
+)
+async def save_customer_roster(
+    public_reference: str,
+    payload: CustomerRosterUpdateRequest,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    token: Annotated[str | None, Query(max_length=1024)] = None,
+) -> BookingReservationResponse:
+    """Customer adds or edits co-travellers via the booking share link (token required)."""
+    return await update_customer_roster(
+        db,
+        public_reference.strip().upper(),
+        payload,
+        share_token=token,
+        client_ip=request.client.host if request.client else None,
+    )
+
+
+@bookings_router.put(
     "/{public_reference}/emergency-contacts",
     response_model=BookingReservationResponse,
 )
@@ -164,6 +192,76 @@ async def verify_gear_addon_payment(
 ) -> AddonVerifyResponse:
     """Add the gear once the signature checks out and Razorpay reports the capture."""
     return await verify_addon_payment(
+        db,
+        booking_reference=public_reference,
+        payload=payload,
+        gateway=gateway,
+        email=email,
+        lookup_token=token,
+    )
+
+
+@bookings_router.put(
+    "/{public_reference}/safety-profile",
+    response_model=BookingReservationResponse,
+)
+async def save_safety_profile(
+    public_reference: str,
+    payload: SafetyProfileUpdateRequest,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    email: Annotated[str | None, Query(max_length=255)] = None,
+    token: Annotated[str | None, Query(max_length=1024)] = None,
+) -> BookingReservationResponse:
+    """Save emergency contact, blood group, medical notes, waiver, and co-traveler details."""
+    return await update_safety_profile(
+        db,
+        public_reference.strip().upper(),
+        payload,
+        email=email,
+        lookup_token=token,
+        client_ip=request.client.host if request.client else None,
+    )
+
+
+@bookings_router.post(
+    "/{public_reference}/balance/order",
+    dependencies=[Depends(limit_payment_calls)],
+    response_model=PaymentOrderResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_booking_balance_order(
+    public_reference: str,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    gateway: Annotated[RazorpayGateway, Depends(get_razorpay_gateway)],
+    email: Annotated[str | None, Query(max_length=255)] = None,
+    token: Annotated[str | None, Query(max_length=1024)] = None,
+) -> PaymentOrderResponse:
+    """Create a Razorpay order for the remaining balance due on an advance booking."""
+    return await create_balance_order(
+        db,
+        booking_reference=public_reference,
+        gateway=gateway,
+        email=email,
+        lookup_token=token,
+    )
+
+
+@bookings_router.post(
+    "/{public_reference}/balance/verify",
+    dependencies=[Depends(limit_payment_calls)],
+    response_model=BookingReservationResponse,
+)
+async def verify_booking_balance_payment(
+    public_reference: str,
+    payload: BalanceVerifyRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    gateway: Annotated[RazorpayGateway, Depends(get_razorpay_gateway)],
+    email: Annotated[str | None, Query(max_length=255)] = None,
+    token: Annotated[str | None, Query(max_length=1024)] = None,
+) -> BookingReservationResponse:
+    """Verify Razorpay signature and capture status, then mark balance due as paid."""
+    return await verify_balance_payment(
         db,
         booking_reference=public_reference,
         payload=payload,

@@ -51,7 +51,7 @@ describe('AdminBookingsSection offline booking, check-in, WhatsApp templates & e
     vi.restoreAllMocks();
   });
 
-  it('creates an offline booking, toggles check-in, builds token-gated WhatsApp link, and exports xlsx/pdf', async () => {
+  it('links to the offline desk, toggles check-in, builds token-gated WhatsApp link, and exports xlsx/pdf', async () => {
     let bookingsState: AdminBookingSummary[] = [];
     const onBookingsChange = vi.fn((next: AdminBookingSummary[]) => {
       bookingsState = next;
@@ -99,7 +99,9 @@ describe('AdminBookingsSection offline booking, check-in, WhatsApp templates & e
       return new Response(JSON.stringify([]), { status: 200 });
     });
 
-    const { rerender } = render(
+    bookingsState = [createdBooking];
+    const onOpenOfflineDesk = vi.fn();
+    render(
       <AdminBookingsSection
         bookings={bookingsState}
         batches={SAMPLE_BATCHES}
@@ -115,43 +117,15 @@ describe('AdminBookingsSection offline booking, check-in, WhatsApp templates & e
         canRecordBalance
         getToken={async () => 'admin-tok'}
         onBookingsChange={onBookingsChange}
+        onOpenOfflineDesk={onOpenOfflineDesk}
       />,
     );
 
-    // Open offline booking modal & submit
-    fireEvent.click(screen.getByRole('button', { name: '+ Offline Booking' }));
-    expect(screen.getByTestId('offline-booking-modal')).toBeInTheDocument();
-
-    fireEvent.change(screen.getByLabelText('Lead Name'), { target: { value: 'Kiran Nair' } });
-    fireEvent.change(screen.getByLabelText('Lead Email'), {
-      target: { value: 'kiran@example.com' },
-    });
-    fireEvent.change(screen.getByLabelText('Lead Phone'), { target: { value: '+919800001234' } });
-    fireEvent.change(screen.getByLabelText('Amount Paid Now (₹)'), { target: { value: '4000' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create Offline Booking' }));
-
-    await waitFor(() => {
-      expect(onBookingsChange).toHaveBeenCalledWith([createdBooking]);
-    });
-
-    rerender(
-      <AdminBookingsSection
-        bookings={bookingsState}
-        batches={SAMPLE_BATCHES}
-        trips={SAMPLE_TRIPS}
-        whatsappTemplates={{
-          bookingConfirmed: 'Confirmed {name}: {passUrl}',
-          balanceReminder: 'Hi {name}, balance ₹{balance} for {trip}: {passUrl}',
-          pickupDetails: 'Pickup {trip}',
-          certificateReady: 'Cert {name}',
-        }}
-        canUpdateStatus
-        canInitiateRefund
-        canRecordBalance
-        getToken={async () => 'admin-tok'}
-        onBookingsChange={onBookingsChange}
-      />,
-    );
+    // The shortcut jumps to the dedicated Offline Booking desk instead of a modal.
+    expect(screen.getByRole('button', { name: '+ New Offline Booking' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '+ New Offline Booking' }));
+    expect(onOpenOfflineDesk).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('offline-booking-modal')).not.toBeInTheDocument();
 
     expect(screen.getByText('RE-OFF900')).toBeInTheDocument();
     expect(screen.getByText('WHATSAPP')).toBeInTheDocument();
@@ -162,7 +136,7 @@ describe('AdminBookingsSection offline booking, check-in, WhatsApp templates & e
     // Toggle check-in
     fireEvent.click(screen.getByRole('button', { name: 'Check In' }));
     await waitFor(() => {
-      expect(onBookingsChange).toHaveBeenCalledTimes(2);
+      expect(onBookingsChange).toHaveBeenCalledTimes(1);
     });
 
     // Exports

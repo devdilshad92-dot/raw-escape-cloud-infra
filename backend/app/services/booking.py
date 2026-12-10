@@ -8,6 +8,7 @@ from sqlalchemy import case, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.clock import today_ist
 from app.core.config import get_settings
 from app.core.exceptions import AppError, ConflictError, NotFoundError
 from app.core.rate_limit import (
@@ -26,13 +27,16 @@ from app.models import (
     Traveler,
 )
 from app.schemas.booking import (
+    ID_MASK_CHAR,
     BookingBatchSummarySchema,
     BookingCreateRequest,
     BookingReservationResponse,
     BookingStatusHistorySchema,
+    CustomerRosterUpdateRequest,
     EmergencyContactsUpdateRequest,
     PriceQuoteRequest,
     PriceQuoteResponse,
+    SafetyProfileUpdateRequest,
     TravelerResponseSchema,
 )
 from app.schemas.public import PickupPointSchema
@@ -238,6 +242,19 @@ def _meeting_point(booking: Booking, pickup_points: object) -> PickupPointSchema
     return None
 
 
+def mask_id_number(value: str | None) -> str | None:
+    """Hide a government ID number except its last few characters (public responses only)."""
+    if not value:
+        return None
+    compact = value.replace(" ", "")
+    visible = 4 if len(compact) >= 8 else 2 if len(compact) > 2 else 0
+    return ID_MASK_CHAR * (len(compact) - visible) + compact[len(compact) - visible :]
+
+
+def _keeps_stored_id(value: str | None) -> bool:
+    return value is not None and ID_MASK_CHAR in value
+
+
 def _map_booking_response(
     booking: Booking,
     *,
@@ -253,12 +270,11 @@ def _map_booking_response(
         id=str(booking.id),
         public_reference=booking.public_reference,
         lookup_token=(
-            create_booking_lookup_token(booking.public_reference)
-            if include_lookup_token
-            else None
+            create_booking_lookup_token(booking.public_reference) if include_lookup_token else None
         ),
         status=booking.status,
         seat_count=booking.seat_count,
+        forest_permit_taken=booking.forest_permit_taken,
         unit_price_inr=booking.unit_price_inr,
         subtotal_inr=booking.subtotal_inr,
         group_discount_percent=booking.group_discount_percent,
@@ -286,6 +302,9 @@ def _map_booking_response(
         gear_addons=booking.gear_addons or [],
         addons_total_inr=booking.addons_total_inr,
         whatsapp_opt_in=booking.whatsapp_opt_in,
+        blood_group=booking.blood_group,
+        medical_notes=booking.medical_notes,
+        waiver_accepted_at=_as_utc(booking.waiver_accepted_at),
         reserved_until=_as_utc(booking.reserved_until),
         confirmed_at=_as_utc(booking.confirmed_at),
         cancelled_at=_as_utc(booking.cancelled_at),
@@ -306,8 +325,12 @@ def _map_booking_response(
                 id=str(traveler.id),
                 full_name=traveler.full_name,
                 age=traveler.age,
+                dob=traveler.dob,
                 gender=traveler.gender,
                 phone=traveler.phone,
+                id_proof_type=traveler.id_proof_type,
+                id_proof_number=mask_id_number(traveler.id_proof_number),
+                forest_permit_taken=traveler.forest_permit_taken,
                 emergency_contact_name=traveler.emergency_contact_name,
                 emergency_contact_phone=traveler.emergency_contact_phone,
             )
@@ -384,9 +407,7 @@ async def release_expired_reservations(
         return 0
 
     batch_ids = sorted({b.batch_id for b in stale_bookings}, key=str)
-    batches_res = await db.execute(
-        select(Batch).where(Batch.id.in_(batch_ids)).with_for_update()
-    )
+    batches_res = await db.execute(select(Batch).where(Batch.id.in_(batch_ids)).with_for_update())
     batches_by_id = {b.id: b for b in batches_res.scalars().all()}
 
     expired_count = 0
@@ -466,8 +487,8 @@ async def create_seat_reservation(
         raise NotFoundError("Departure batch was not found.")
     ensure_trip_open_for_booking(batch.trip)
 
-    if batch.end_date < date.today():
-        raise ConflictError("This departure batch has already ended.")
+    if batch.start_date < today_ist():
+        raise ConflictError("This departure batch has already departed.")
     if batch.status not in {"OPEN", "FULL"}:
         raise ConflictError(f"Batch is currently {batch.status} and not accepting bookings.")
 
@@ -538,9 +559,7 @@ async def create_seat_reservation(
     )
     if update_res.first() is None:
         await db.refresh(batch)
-        raise ConflictError(
-            f"Only {batch.seats_left} seat(s) remaining for {batch.batch_code}."
-        )
+        raise ConflictError(f"Only {batch.seats_left} seat(s) remaining for {batch.batch_code}.")
 
     now = datetime.now(UTC)
     hold_until = now + timedelta(minutes=settings.reservation_hold_minutes)
@@ -589,8 +608,11 @@ async def create_seat_reservation(
             Traveler(
                 full_name=traveler.full_name,
                 age=traveler.age,
+                dob=traveler.dob,
                 gender=traveler.gender,
                 phone=traveler.phone,
+                id_proof_type=traveler.id_proof_type,
+                id_proof_number=traveler.id_proof_number,
                 emergency_contact_name=traveler.emergency_contact_name,
                 emergency_contact_phone=traveler.emergency_contact_phone,
                 medical_notes=traveler.medical_notes,
@@ -798,6 +820,70 @@ async def cancel_booking_reservation(
     return _map_booking_response(refreshed, include_lookup_token=False)
 
 
+async def update_safety_profile(
+    db: AsyncSession,
+    public_reference: str,
+    payload: SafetyProfileUpdateRequest,
+    *,
+    email: str | None,
+    lookup_token: str | None,
+    client_ip: str | None,
+) -> BookingReservationResponse:
+    """Save emergency contact, blood group, medical notes, waiver, and co-traveler details."""
+    settings = get_settings()
+    booking_update_rate_limiter.check(
+        f"booking-update:{client_ip or 'unknown'}",
+        max_attempts=settings.booking_update_rate_limit_max_attempts,
+        window_seconds=settings.booking_update_rate_limit_window_seconds,
+    )
+    booking = await _load_booking_with_relations(
+        db, public_reference=public_reference, for_update=True
+    )
+    if booking is None or not _is_authorized_for_booking(
+        booking, email=email, lookup_token=lookup_token
+    ):
+        raise NotFoundError("Booking was not found.")
+    if booking.status not in {BookingStatus.CONFIRMED.value, BookingStatus.RESERVED.value}:
+        raise ConflictError("Safety profile can only be updated on active bookings.")
+    if booking.batch.start_date < date.today():
+        raise ConflictError("This trek has already started. Message us to update safety details.")
+
+    booking.blood_group = payload.blood_group
+    cleaned_notes = payload.medical_notes.strip() if payload.medical_notes else None
+    booking.medical_notes = cleaned_notes or None
+    if payload.waiver_accepted:
+        if booking.waiver_accepted_at is None:
+            booking.waiver_accepted_at = datetime.now(UTC)
+    else:
+        booking.waiver_accepted_at = None
+
+    travelers_by_id = {t.id: t for t in booking.travelers}
+    for item in payload.travelers:
+        traveler = travelers_by_id.get(item.traveler_id)
+        if traveler is None:
+            raise NotFoundError("Traveller was not found on this booking.")
+        traveler.full_name = item.full_name
+        if item.phone is not None:
+            traveler.phone = item.phone.strip() or traveler.phone
+        traveler.age = item.age
+        traveler.dob = item.dob
+        traveler.id_proof_type = item.id_proof_type
+        if not _keeps_stored_id(item.id_proof_number):
+            traveler.id_proof_number = item.id_proof_number
+
+    for idx, traveler in enumerate(booking.travelers):
+        if idx == 0 or not traveler.emergency_contact_name:
+            traveler.emergency_contact_name = payload.emergency_contact_name
+            traveler.emergency_contact_phone = payload.emergency_contact_phone
+        if idx == 0:
+            traveler.medical_notes = booking.medical_notes
+
+    await db.commit()
+    refreshed = await _load_booking_with_relations(db, booking_id=booking.id)
+    assert refreshed is not None
+    return _map_booking_response(refreshed, include_lookup_token=False)
+
+
 async def update_emergency_contacts(
     db: AsyncSession,
     public_reference: str,
@@ -841,6 +927,90 @@ async def update_emergency_contacts(
         len(payload.contacts),
     )
 
+    refreshed = await _load_booking_with_relations(db, booking_id=booking.id)
+    assert refreshed is not None
+    return _map_booking_response(refreshed, include_lookup_token=False)
+
+
+_ROSTER_EDITABLE_STATUSES = {BookingStatus.CONFIRMED.value, BookingStatus.RESERVED.value}
+
+
+async def update_customer_roster(
+    db: AsyncSession,
+    public_reference: str,
+    payload: CustomerRosterUpdateRequest,
+    *,
+    share_token: str | None,
+    client_ip: str | None,
+) -> BookingReservationResponse:
+    """Let a customer add or edit co-travellers via the booking share link.
+
+    Authorized only by the signed lookup token or the booking's random pass token (never
+    by email alone). Only names, DOB and ID proof can change; permit status, payment,
+    capacity and referral fields are not part of the payload. ID numbers are never logged.
+    """
+    settings = get_settings()
+    booking_update_rate_limiter.check(
+        f"booking-update:{client_ip or 'unknown'}",
+        max_attempts=settings.booking_update_rate_limit_max_attempts,
+        window_seconds=settings.booking_update_rate_limit_window_seconds,
+    )
+    booking = await _load_booking_with_relations(
+        db, public_reference=public_reference, for_update=True
+    )
+    if (
+        booking is None
+        or not share_token
+        or not _is_authorized_for_booking(booking, email=None, lookup_token=share_token)
+    ):
+        raise NotFoundError("Booking was not found.")
+    if booking.status not in _ROSTER_EDITABLE_STATUSES:
+        raise ConflictError("The traveller roster can only be edited on an active booking.")
+    if booking.batch.start_date <= today_ist():
+        raise ConflictError("This trek has already started. Message us to update travellers.")
+
+    existing = {t.id: t for t in booking.travelers}
+    seen: set[uuid.UUID] = set()
+    new_rows = 0
+    for item in payload.travelers:
+        if item.traveler_id is None:
+            new_rows += 1
+            continue
+        if item.traveler_id not in existing or item.traveler_id in seen:
+            raise NotFoundError("Traveller was not found on this booking.")
+        seen.add(item.traveler_id)
+    if len(existing) + new_rows > booking.seat_count:
+        raise ConflictError(
+            f"This booking has {booking.seat_count} seat(s); remove a row or ask us to add seats."
+        )
+
+    for item in payload.travelers:
+        if item.traveler_id is None:
+            if _keeps_stored_id(item.id_proof_number):
+                raise AppError("Enter the full ID number for new travellers.", status_code=422)
+            booking.travelers.append(
+                Traveler(
+                    full_name=item.full_name,
+                    dob=item.dob,
+                    id_proof_type=item.id_proof_type,
+                    id_proof_number=item.id_proof_number,
+                )
+            )
+            continue
+        traveler = existing[item.traveler_id]
+        traveler.full_name = item.full_name
+        traveler.dob = item.dob
+        traveler.id_proof_type = item.id_proof_type
+        if not _keeps_stored_id(item.id_proof_number):
+            traveler.id_proof_number = item.id_proof_number
+
+    await db.commit()
+    logger.info(
+        "Customer roster updated for booking %s (%d rows, %d new)",
+        booking.public_reference,
+        len(payload.travelers),
+        new_rows,
+    )
     refreshed = await _load_booking_with_relations(db, booking_id=booking.id)
     assert refreshed is not None
     return _map_booking_response(refreshed, include_lookup_token=False)

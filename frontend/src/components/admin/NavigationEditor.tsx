@@ -50,7 +50,7 @@ export function NavigationEditor({ value, onChange }: NavigationEditorProps) {
           <li
             key={row.key}
             data-testid={`nav-row-${row.key}`}
-            className="flex flex-col gap-gutter-xs p-gutter-md rounded-md border border-outline-variant bg-surface"
+            className="flex flex-col gap-gutter-xs py-4 border-b border-stone-200/60 last:border-b-0"
           >
             <span className="font-label text-label-sm text-on-surface-variant">
               {DESTINATIONS[row.key]}

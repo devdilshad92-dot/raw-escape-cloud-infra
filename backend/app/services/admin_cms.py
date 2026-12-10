@@ -3,7 +3,7 @@ import uuid
 from datetime import UTC, date, datetime
 from typing import Any
 
-from sqlalchemy import case, or_, select, update
+from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -31,12 +31,14 @@ from app.schemas.admin_cms import (
     AdminBatchCreateRequest,
     AdminBatchResponse,
     AdminBatchUpdateRequest,
+    AdminBookingRosterUpdateRequest,
     AdminBookingStatusUpdateRequest,
     AdminBookingSummaryResponse,
     AdminCategoryCreateRequest,
     AdminCategoryResponse,
     AdminCategoryUpdateRequest,
     AdminCheckInUpdateRequest,
+    AdminForestPermitUpdateRequest,
     AdminOfflineBookingCreateRequest,
     AdminRecordPaymentRequest,
     AdminReviewCreateRequest,
@@ -829,15 +831,34 @@ def _to_admin_booking_summary(booking: Booking) -> AdminBookingSummaryResponse:
     return summary
 
 
+async def _reload_booking_for_summary(db: AsyncSession, booking_id: uuid.UUID) -> Booking:
+    booking = (
+        await db.execute(
+            select(Booking)
+            .options(selectinload(Booking.travelers))
+            .where(Booking.id == booking_id)
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+    return booking
+
+
 async def list_admin_bookings(
     db: AsyncSession,
     *,
+    trip_id: uuid.UUID | None = None,
     batch_id: uuid.UUID | None = None,
     status_filter: str | None = None,
     source: str | None = None,
     search: str | None = None,
 ) -> list[AdminBookingSummaryResponse]:
-    stmt = select(Booking).order_by(Booking.created_at.desc())
+    stmt = (
+        select(Booking)
+        .options(selectinload(Booking.travelers))
+        .order_by(Booking.created_at.desc())
+    )
+    if trip_id is not None:
+        stmt = stmt.where(Booking.batch.has(Batch.trip_id == trip_id))
     if batch_id is not None:
         stmt = stmt.where(Booking.batch_id == batch_id)
     if status_filter:
@@ -868,6 +889,28 @@ async def list_admin_bookings(
         )
     result = await db.execute(stmt)
     return [_to_admin_booking_summary(b) for b in result.scalars().all()]
+
+
+async def list_referral_sources(db: AsyncSession, *, limit: int = 12) -> list[str]:
+    """Distinct lead/referral sources ordered by most recent use (case-insensitive dedupe)."""
+    rows = await db.execute(
+        select(Booking.lead_referral_source, func.max(Booking.created_at).label("last_used"))
+        .where(Booking.lead_referral_source.is_not(None))
+        .group_by(Booking.lead_referral_source)
+        .order_by(func.max(Booking.created_at).desc())
+        .limit(limit * 3)
+    )
+    seen: set[str] = set()
+    sources: list[str] = []
+    for source, _ in rows.all():
+        key = source.strip().casefold()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        sources.append(source.strip())
+        if len(sources) == limit:
+            break
+    return sources
 
 
 async def create_admin_offline_booking(
@@ -973,6 +1016,7 @@ async def create_admin_offline_booking(
         confirmed_at=now,
         notes=payload.notes,
         booking_source=payload.booking_source,
+        lead_referral_source=payload.lead_referral_source,
         offline_payment_note=payload.offline_payment_note,
         recorded_by_admin_id=admin.id,
         pass_access_token=secrets.token_urlsafe(24),
@@ -990,8 +1034,11 @@ async def create_admin_offline_booking(
                     booking_id=booking.id,
                     full_name=item.full_name,
                     age=item.age,
+                    dob=item.dob,
                     gender=item.gender,
                     phone=item.phone,
+                    id_proof_type=item.id_proof_type,
+                    id_proof_number=item.id_proof_number,
                     emergency_contact_name=item.emergency_contact_name,
                     emergency_contact_phone=item.emergency_contact_phone,
                     medical_notes=item.medical_notes,
@@ -1050,8 +1097,8 @@ async def create_admin_offline_booking(
         },
     )
     await db.commit()
-    await db.refresh(booking)
-    return _to_admin_booking_summary(booking)
+    refreshed = await _reload_booking_for_summary(db, booking.id)
+    return _to_admin_booking_summary(refreshed)
 
 
 async def update_admin_booking_status(
@@ -1146,8 +1193,8 @@ async def update_admin_booking_status(
         details={"from": previous, "to": target.value, "reason": payload.reason},
     )
     await db.commit()
-    await db.refresh(booking)
-    return _to_admin_booking_summary(booking)
+    refreshed = await _reload_booking_for_summary(db, booking.id)
+    return _to_admin_booking_summary(refreshed)
 
 
 async def record_admin_balance_payment(
@@ -1207,8 +1254,8 @@ async def record_admin_balance_payment(
         },
     )
     await db.commit()
-    await db.refresh(booking)
-    return _to_admin_booking_summary(booking)
+    refreshed = await _reload_booking_for_summary(db, booking.id)
+    return _to_admin_booking_summary(refreshed)
 
 
 async def record_admin_payment(
@@ -1272,8 +1319,8 @@ async def record_admin_payment(
         },
     )
     await db.commit()
-    await db.refresh(booking)
-    return _to_admin_booking_summary(booking)
+    refreshed = await _reload_booking_for_summary(db, booking.id)
+    return _to_admin_booking_summary(refreshed)
 
 
 async def toggle_admin_booking_checkin(
@@ -1307,8 +1354,122 @@ async def toggle_admin_booking_checkin(
         details={"checked_in": payload.checked_in},
     )
     await db.commit()
-    await db.refresh(booking)
-    return _to_admin_booking_summary(booking)
+    refreshed = await _reload_booking_for_summary(db, booking.id)
+    return _to_admin_booking_summary(refreshed)
+
+
+async def toggle_admin_forest_permit(
+    db: AsyncSession,
+    booking_id: uuid.UUID,
+    payload: AdminForestPermitUpdateRequest,
+    *,
+    admin: AdminUser,
+) -> AdminBookingSummaryResponse:
+    """Toggle forest permit status on a booking or an individual traveler."""
+    booking = (
+        await db.execute(
+            select(Booking)
+            .options(selectinload(Booking.travelers))
+            .where(Booking.id == booking_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+    if booking is None:
+        raise NotFoundError("Booking was not found.")
+
+    if payload.traveler_id is not None:
+        target = next((t for t in booking.travelers if t.id == payload.traveler_id), None)
+        if target is None:
+            raise NotFoundError("Traveler was not found on this booking.")
+        target.forest_permit_taken = payload.forest_permit_taken
+        booking.forest_permit_taken = bool(booking.travelers) and all(
+            t.forest_permit_taken for t in booking.travelers
+        )
+    else:
+        booking.forest_permit_taken = payload.forest_permit_taken
+        for t in booking.travelers:
+            t.forest_permit_taken = payload.forest_permit_taken
+
+    _record_audit(
+        db,
+        admin=admin,
+        action="booking.forest_permit_updated",
+        resource_type="booking",
+        resource_id=str(booking.id),
+        details={
+            "forest_permit_taken": payload.forest_permit_taken,
+            "traveler_id": str(payload.traveler_id) if payload.traveler_id else None,
+        },
+    )
+    await db.commit()
+    refreshed = await _reload_booking_for_summary(db, booking.id)
+    return _to_admin_booking_summary(refreshed)
+
+
+async def update_admin_booking_roster(
+    db: AsyncSession,
+    booking_id: uuid.UUID,
+    payload: AdminBookingRosterUpdateRequest,
+    *,
+    admin: AdminUser,
+) -> AdminBookingSummaryResponse:
+    """Update lead referral source, forest permit status, and co-traveler roster."""
+    booking = (
+        await db.execute(
+            select(Booking)
+            .options(selectinload(Booking.travelers))
+            .where(Booking.id == booking_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+    if booking is None:
+        raise NotFoundError("Booking was not found.")
+
+    booking.lead_referral_source = payload.lead_referral_source
+    if payload.forest_permit_taken is not None:
+        booking.forest_permit_taken = payload.forest_permit_taken
+
+    existing_by_id = {t.id: t for t in booking.travelers}
+    for item in payload.travelers:
+        if item.id is not None and item.id in existing_by_id:
+            t = existing_by_id[item.id]
+            t.full_name = item.full_name
+            t.phone = item.phone
+            t.age = item.age
+            t.dob = item.dob
+            t.id_proof_type = item.id_proof_type
+            t.id_proof_number = item.id_proof_number
+            t.forest_permit_taken = item.forest_permit_taken
+        else:
+            db.add(
+                Traveler(
+                    booking_id=booking.id,
+                    full_name=item.full_name,
+                    phone=item.phone,
+                    age=item.age,
+                    dob=item.dob,
+                    id_proof_type=item.id_proof_type,
+                    id_proof_number=item.id_proof_number,
+                    forest_permit_taken=item.forest_permit_taken,
+                )
+            )
+
+    _record_audit(
+        db,
+        admin=admin,
+        action="booking.roster_updated",
+        resource_type="booking",
+        resource_id=str(booking.id),
+        details={
+            "lead_referral_source": payload.lead_referral_source,
+            "traveler_count": len(payload.travelers),
+        },
+    )
+    await db.commit()
+    refreshed = await _reload_booking_for_summary(db, booking.id)
+    return _to_admin_booking_summary(refreshed)
 
 
 async def list_audit_logs(db: AsyncSession, *, limit: int = 100) -> list[AuditLogResponse]:

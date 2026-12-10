@@ -39,7 +39,7 @@ function SectionPlaceholder({ label }: { label: string }) {
       data-testid="preview-section"
       className="rounded-xl border border-dashed border-outline-variant bg-surface-container-low px-gutter-md py-gutter-lg flex flex-col gap-gutter-xs"
     >
-      <span className="font-label text-[11px] uppercase tracking-[0.2em] text-champagne-ink">{label}</span>
+      <span className="font-label text-[11px] uppercase font-semibold tracking-[0.14em] text-[#1E4635]">{label}</span>
       <span className="h-2.5 w-3/4 rounded-full bg-surface-container" />
       <span className="h-2.5 w-1/2 rounded-full bg-surface-container" />
     </div>

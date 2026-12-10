@@ -1,0 +1,151 @@
+import { useState } from 'react';
+import { recordAdminBalancePayment, toggleAdminForestPermit } from '../../services/adminCmsApi';
+import type { AdminBookingSummary, BalancePaymentMethod } from '../../types/admin';
+import { rosterWhatsAppUrl } from '../../utils/rosterLink';
+import { formatInr } from '../../utils/tripPackages';
+
+const BALANCE_METHODS: Array<{ value: BalancePaymentMethod; label: string }> = [
+  { value: 'UPI', label: 'UPI' },
+  { value: 'CASH', label: 'Cash' },
+  { value: 'BANK_TRANSFER', label: 'Bank' },
+];
+
+interface AdminBookingRosterCardProps {
+  booking: AdminBookingSummary;
+  tripTitle: string | null;
+  batchLabel: string | null;
+  getToken: () => Promise<string | null>;
+  onUpdated: (booking: AdminBookingSummary) => void;
+  canTogglePermit: boolean;
+  canRecordBalance: boolean;
+}
+
+/**
+ * Stacked, phone-friendly booking card with 1-tap actions: WhatsApp roster link,
+ * forest permit toggle, and balance collection. The server re-checks every action.
+ */
+export function AdminBookingRosterCard({
+  booking,
+  tripTitle,
+  batchLabel,
+  getToken,
+  onUpdated,
+  canTogglePermit,
+  canRecordBalance,
+}: AdminBookingRosterCardProps) {
+  const [busy, setBusy] = useState<'permit' | 'balance' | null>(null);
+  const [pickMethod, setPickMethod] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const permit = Boolean(booking.forestPermitTaken);
+  const balance = booking.balanceDueInr ?? 0;
+  const isActive = booking.status === 'CONFIRMED';
+  const rosterCount = booking.travelers?.length ?? 0;
+
+  const run = async (kind: 'permit' | 'balance', action: (token: string) => Promise<AdminBookingSummary>) => {
+    setBusy(kind);
+    setError(null);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Session expired. Sign in again.');
+      onUpdated(await action(token));
+      setPickMethod(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Update failed.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <article
+      className="rounded-2xl border border-champagne/40 bg-white p-4"
+      data-testid={`roster-card-${booking.publicReference}`}
+    >
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-base font-semibold text-on-surface">{booking.leadName}</p>
+          <p className="text-xs text-on-surface-variant">
+            <span className="font-mono">{booking.publicReference}</span> · {booking.seatCount} seat(s) ·{' '}
+            roster {rosterCount}/{booking.seatCount}
+            {booking.leadReferralSource ? ` · via ${booking.leadReferralSource}` : ''}
+          </p>
+          {(tripTitle || batchLabel) && (
+            <p className="truncate text-xs text-on-surface-variant">
+              {[tripTitle, batchLabel].filter(Boolean).join(' · ')}
+            </p>
+          )}
+        </div>
+        <span className="rounded-full bg-surface-container-low px-2 py-1 text-[11px] font-semibold uppercase text-on-surface-variant">
+          {booking.status}
+        </span>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          disabled={!canTogglePermit || busy !== null}
+          aria-pressed={permit}
+          onClick={() =>
+            void run('permit', (token) =>
+              toggleAdminForestPermit(token, booking.id, { forestPermitTaken: !permit }),
+            )
+          }
+          className={`min-h-[48px] rounded-xl px-3 text-sm font-semibold transition-colors disabled:opacity-60 ${
+            permit ? 'bg-[#1E4635] text-white' : 'border border-accent bg-accent-container text-on-accent-container'
+          }`}
+        >
+          {busy === 'permit' ? 'Saving…' : permit ? 'Permit Taken ✓' : 'Permit: Pending'}
+        </button>
+        {balance > 0 ? (
+          <button
+            type="button"
+            disabled={!canRecordBalance || !isActive || busy !== null}
+            onClick={() => setPickMethod((v) => !v)}
+            aria-expanded={pickMethod}
+            className="min-h-[48px] rounded-xl border border-champagne bg-[#FAF8F5] px-3 text-sm font-semibold text-[#1E4635] disabled:opacity-60"
+          >
+            Balance {formatInr(balance)} → Mark Paid
+          </button>
+        ) : (
+          <span className="flex min-h-[48px] items-center justify-center rounded-xl bg-secondary-container px-3 text-sm font-semibold text-secondary">
+            Paid in full ✓
+          </span>
+        )}
+      </div>
+
+      {pickMethod && balance > 0 && (
+        <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label="Collected via">
+          {BALANCE_METHODS.map((m) => (
+            <button
+              key={m.value}
+              type="button"
+              disabled={busy !== null}
+              onClick={() =>
+                void run('balance', (token) =>
+                  recordAdminBalancePayment(token, booking.id, { method: m.value, amountInr: balance }),
+                )
+              }
+              className="min-h-[44px] rounded-xl bg-primary text-sm font-semibold text-on-primary disabled:opacity-60"
+            >
+              {busy === 'balance' ? '…' : `${m.label} ✓`}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <a
+        href={rosterWhatsAppUrl(booking, tripTitle)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-2 flex min-h-[48px] items-center justify-center rounded-xl border border-[#1E4635] text-sm font-semibold text-[#1E4635]"
+      >
+        Send Roster Link on WhatsApp
+      </a>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+    </article>
+  );
+}

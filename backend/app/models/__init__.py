@@ -22,6 +22,7 @@ from app.models.enquiry_lead import (
     LeadStatus,
 )
 from app.models.faq import Faq
+from app.models.finance import FINANCE_CATEGORIES, FinanceEntry, FinanceEntryKind
 from app.models.payment import Payment, PaymentPurpose, Refund, WebhookEvent
 from app.models.promo_code import PromoCode, PromoDiscountType, promo_code_trips
 from app.models.review import Review
@@ -48,6 +49,9 @@ __all__ = [
     "Category",
     "EnquiryLead",
     "Faq",
+    "FINANCE_CATEGORIES",
+    "FinanceEntry",
+    "FinanceEntryKind",
     "LeadGroupSize",
     "LeadScore",
     "LeadSourceChannel",

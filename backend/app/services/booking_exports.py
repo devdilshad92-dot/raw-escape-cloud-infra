@@ -60,6 +60,7 @@ def _amount_paid(booking: Booking) -> int:
 async def load_export_bookings(
     db: AsyncSession,
     *,
+    trip_id: uuid.UUID | None = None,
     batch_id: uuid.UUID | None = None,
     status_filter: str | None = None,
     source: str | None = None,
@@ -75,6 +76,8 @@ async def load_export_bookings(
         .order_by(Booking.created_at.desc())
         .limit(MAX_EXPORT_ROWS)
     )
+    if trip_id is not None:
+        stmt = stmt.where(Booking.batch.has(Batch.trip_id == trip_id))
     if batch_id is not None:
         stmt = stmt.where(Booking.batch_id == batch_id)
     if status_filter:
@@ -135,6 +138,9 @@ def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
         "Collected (INR)",
         "Balance Due (INR)",
         "Checked In",
+        "Blood Group",
+        "Waiver Status",
+        "Medical Notes",
         "Notes",
     ]
     ws1.append(headers1)
@@ -174,6 +180,9 @@ def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
                 paid,
                 b.balance_due_inr,
                 "Yes" if b.checked_in_at else "No",
+                sanitize_excel_cell(b.blood_group or ""),
+                "Signed" if b.waiver_accepted_at else "Pending",
+                sanitize_excel_cell(b.medical_notes or ""),
                 sanitize_excel_cell(b.offline_payment_note or b.notes or ""),
             ]
         )
@@ -244,6 +253,9 @@ def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
         "Phone",
         "Emergency Contact",
         "Emergency Phone",
+        "Blood Group",
+        "Medical Notes",
+        "Waiver Status",
         "Pickup Point",
         "Gear Rentals",
         "Balance Due (INR)",
@@ -259,6 +271,9 @@ def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
         batch_code = b.batch.batch_code if b.batch else ""
         gear_text = _gear_summary(b)
         travelers = b.travelers or []
+        waiver_status = "Signed" if b.waiver_accepted_at else "Pending"
+        blood_group = sanitize_excel_cell(b.blood_group or "")
+        booking_medical = sanitize_excel_cell(b.medical_notes or "")
         if not travelers:
             ws2.append(
                 [
@@ -271,6 +286,9 @@ def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
                     sanitize_excel_cell(b.lead_phone),
                     "",
                     "",
+                    blood_group,
+                    booking_medical,
+                    waiver_status,
                     sanitize_excel_cell(b.pickup_point or ""),
                     sanitize_excel_cell(gear_text),
                     b.balance_due_inr,
@@ -291,6 +309,9 @@ def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
                     sanitize_excel_cell(t.phone or b.lead_phone),
                     sanitize_excel_cell(t.emergency_contact_name or ""),
                     sanitize_excel_cell(t.emergency_contact_phone or ""),
+                    blood_group,
+                    sanitize_excel_cell(t.medical_notes or b.medical_notes or ""),
+                    waiver_status,
                     sanitize_excel_cell(b.pickup_point or ""),
                     sanitize_excel_cell(gear_text),
                     b.balance_due_inr,
@@ -327,14 +348,25 @@ def build_manifest_pdf(bookings: list[Booking]) -> bytes:
         else:
             balance_badge = '<span class="paid">Paid</span>'
 
+        waiver_badge = (
+            "<span class='paid'>Waiver: Signed</span>"
+            if b.waiver_accepted_at
+            else "<span class='due'>Waiver: Pending</span>"
+        )
+        blood_text = html.escape(b.blood_group or "—")
+        medical_text = html.escape(b.medical_notes or "")
+
         traveler_lines = []
-        for t in b.travelers or []:
+        for idx, t in enumerate(b.travelers or []):
             ec_name = html.escape(t.emergency_contact_name or "Missing")
             ec_phone = html.escape(t.emergency_contact_phone or "—")
             t_name = html.escape(t.full_name)
+            t_age = f", {t.age}y" if t.age else ""
             t_phone = html.escape(t.phone or b.lead_phone)
+            role_tag = "Lead" if idx == 0 else f"Co-Traveler {idx + 1}"
             traveler_lines.append(
-                f"<div><strong>{t_name}</strong> ({t_phone})<br/>"
+                f"<div><strong>{t_name}{t_age}</strong> "
+                f"<small>[{role_tag}]</small> ({t_phone})<br/>"
                 f"<small>EC: {ec_name} · {ec_phone}</small></div>"
             )
         if not traveler_lines:
@@ -342,6 +374,12 @@ def build_manifest_pdf(bookings: list[Booking]) -> bytes:
                 f"<div><strong>{html.escape(b.lead_name)}</strong> "
                 f"({html.escape(b.lead_phone)})</div>"
             )
+        traveler_lines.append(
+            f"<div style='margin-top:3px'><small>Blood: <strong>{blood_text}</strong> · "
+            f"{waiver_badge}</small></div>"
+        )
+        if medical_text:
+            traveler_lines.append(f"<div><small>Medical: {medical_text}</small></div>")
 
         rows_html.append(
             f"<tr>"

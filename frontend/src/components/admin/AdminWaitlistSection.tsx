@@ -2,6 +2,15 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { deleteAdminWaitlistEntry, fetchAdminWaitlist } from '../../services/adminCmsApi';
 import type { AdminWaitlistEntry } from '../../types/admin';
 import { describeWaitlistStatus } from '../../utils/waitlistStatus';
+import {
+  ADMIN_TABLE_ACTION_BTN,
+  ADMIN_TABLE_TD,
+  ADMIN_TABLE_TH,
+  ADMIN_TABLE_THEAD_ROW,
+  ADMIN_TABLE_TR,
+  ADMIN_TABLE_WRAP,
+  statusBadgeClass,
+} from './AdminFormPrimitives';
 
 interface AdminWaitlistSectionProps {
   getToken: () => Promise<string | null>;
@@ -133,11 +142,11 @@ export function AdminWaitlistSection({ getToken }: AdminWaitlistSectionProps) {
         groups.map((group) => (
           <div
             key={group.batchId}
-            className="rounded-md border border-outline-variant bg-surface overflow-x-auto"
+            className={ADMIN_TABLE_WRAP}
           >
-            <div className="flex flex-wrap items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm bg-surface-container-low border-b border-outline-variant">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm px-5 py-3.5 bg-[#F7F5F0] border-b border-stone-200/80">
               <h3 className="font-headline text-title-sm text-on-surface">{group.label}</h3>
-              <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+              <span className="font-mono text-mono-sm text-stone-600 tabular-nums">
                 {group.entries.length} waiting ·{' '}
                 {group.entries.reduce((sum, e) => sum + e.seatsRequested, 0)} seats wanted ·{' '}
                 {group.seatsLeft} free now
@@ -146,43 +155,48 @@ export function AdminWaitlistSection({ getToken }: AdminWaitlistSectionProps) {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-outline-variant font-label text-label-sm text-on-surface-variant">
-                    <th className="px-gutter-md py-gutter-sm">Traveller</th>
-                    <th className="px-gutter-md py-gutter-sm">Seats</th>
-                    <th className="px-gutter-md py-gutter-sm">Joined</th>
-                    <th className="px-gutter-md py-gutter-sm">Status</th>
-                    <th className="px-gutter-md py-gutter-sm text-right">Actions</th>
+                  <tr className={ADMIN_TABLE_THEAD_ROW}>
+                    <th className={ADMIN_TABLE_TH}>Traveller</th>
+                    <th className={ADMIN_TABLE_TH}>Seats</th>
+                    <th className={ADMIN_TABLE_TH}>Joined</th>
+                    <th className={ADMIN_TABLE_TH}>Status</th>
+                    <th className={`${ADMIN_TABLE_TH} text-right`}>Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-outline-variant font-body text-body-sm">
-                  {group.entries.map((entry) => (
-                    <tr key={entry.id}>
-                      <td className="px-gutter-md py-gutter-sm">
+                <tbody className="divide-y divide-stone-100 font-body text-body-sm">
+                  {group.entries.map((entry) => {
+                    const statusText = describeWaitlistStatus(entry);
+                    return (
+                    <tr key={entry.id} className={ADMIN_TABLE_TR}>
+                      <td className={ADMIN_TABLE_TD}>
                         <div className="font-medium text-on-surface">{entry.name}</div>
-                        <div className="font-mono text-mono-sm text-on-surface-variant">
+                        <div className="font-mono text-mono-sm text-stone-500">
                           {entry.email} • {entry.phone}
                         </div>
                       </td>
-                      <td className="px-gutter-md py-gutter-sm font-mono tabular-nums">
+                      <td className={`${ADMIN_TABLE_TD} font-mono tabular-nums`}>
                         {entry.seatsRequested}
                       </td>
-                      <td className="px-gutter-md py-gutter-sm text-on-surface-variant">
+                      <td className={`${ADMIN_TABLE_TD} text-stone-600`}>
                         {dateFormatter.format(new Date(entry.createdAt))}
                       </td>
-                      <td className="px-gutter-md py-gutter-sm">{describeWaitlistStatus(entry)}</td>
-                      <td className="px-gutter-md py-gutter-sm text-right">
+                      <td className={ADMIN_TABLE_TD}>
+                        <span className={statusBadgeClass(statusText)}>{statusText}</span>
+                      </td>
+                      <td className={`${ADMIN_TABLE_TD} text-right`}>
                         <button
                           type="button"
                           disabled={busyId === entry.id}
                           onClick={() => void handleRemove(entry)}
                           aria-label={`Remove ${entry.name} from waitlist`}
-                          className="px-gutter-sm py-1 rounded border border-outline-variant font-label text-label-sm"
+                          className={ADMIN_TABLE_ACTION_BTN}
                         >
                           Remove
                         </button>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

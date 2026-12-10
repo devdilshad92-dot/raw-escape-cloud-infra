@@ -6,8 +6,8 @@ export type PreviewViewport = 'mobile' | 'desktop';
 export const PHONE_VIEWPORT = { width: 390, height: 844 } as const;
 /** Desktop preview height; its width follows the pane. */
 export const DESKTOP_PREVIEW_HEIGHT = 720;
-/** Phone bezel padding (px) on each side of the 390px screen. */
-const BEZEL = 10;
+/** Compact floating preview card max width (px). */
+const CARD_MAX_WIDTH = 320;
 
 interface AdminPreviewDeviceProps {
   /** Heading shown above the frame, e.g. "Live preview (unsaved)". */
@@ -32,22 +32,20 @@ export function AdminPreviewDevice({
 }: AdminPreviewDeviceProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
-  const phoneWidth = PHONE_VIEWPORT.width + BEZEL * 2;
-  const phoneHeight = PHONE_VIEWPORT.height + BEZEL * 2;
+  const cardWidth = PHONE_VIEWPORT.width;
+  const cardHeight = PHONE_VIEWPORT.height;
 
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage || typeof ResizeObserver === 'undefined') return undefined;
     const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
+      const { width } = entry.contentRect;
       if (width <= 0) return;
-      const byWidth = width / phoneWidth;
-      const byHeight = height > 200 ? height / phoneHeight : 1;
-      setScale(Math.min(1, byWidth, byHeight));
+      setScale(Math.min(1, Math.min(width, CARD_MAX_WIDTH) / cardWidth));
     });
     observer.observe(stage);
     return () => observer.disconnect();
-  }, [phoneWidth, phoneHeight]);
+  }, [cardWidth]);
 
   return (
     <section
@@ -79,32 +77,26 @@ export function AdminPreviewDevice({
         </div>
       </div>
 
-      <div ref={stageRef} className="relative flex-1 min-h-0 overflow-hidden flex justify-center">
+      <div ref={stageRef} className="relative flex justify-center">
         {viewport === 'mobile' ? (
-          <div style={{ width: phoneWidth * scale, height: phoneHeight * scale }} className="shrink-0">
+          <div style={{ width: cardWidth * scale, height: cardHeight * scale }} className="w-full max-w-[320px] shrink-0">
             <div
               data-testid="phone-frame"
               style={{
-                width: phoneWidth,
-                height: phoneHeight,
-                padding: BEZEL,
+                width: cardWidth,
+                height: cardHeight,
                 transform: `scale(${scale})`,
                 transformOrigin: '0 0',
               }}
-              className="rounded-[2.75rem] bg-primary shadow-card ring-1 ring-champagne/40"
+              className="rounded-2xl bg-white shadow-[0_14px_40px_-14px_rgba(11,31,23,0.18)] overflow-hidden"
             >
-              <div className="h-full w-full overflow-hidden rounded-[2.2rem] bg-background">
+              <div className="h-full w-full overflow-y-auto bg-background">
                 {children(PHONE_VIEWPORT)}
               </div>
             </div>
           </div>
         ) : (
-          <div className="w-full h-full min-h-[24rem] flex flex-col rounded-xl border border-outline-variant bg-background shadow-card overflow-hidden">
-            <div aria-hidden="true" className="flex items-center gap-1.5 px-3 h-7 bg-surface-container-low border-b border-outline-variant">
-              <span className="w-2.5 h-2.5 rounded-full bg-outline-variant" />
-              <span className="w-2.5 h-2.5 rounded-full bg-outline-variant" />
-              <span className="w-2.5 h-2.5 rounded-full bg-outline-variant" />
-            </div>
+          <div className="w-full max-w-[320px] h-[520px] flex flex-col rounded-2xl bg-white shadow-[0_14px_40px_-14px_rgba(11,31,23,0.18)] overflow-hidden">
             <div className="flex-1 min-h-0 overflow-auto">
               {children({ width: '100%', height: DESKTOP_PREVIEW_HEIGHT })}
             </div>

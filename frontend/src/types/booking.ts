@@ -18,11 +18,16 @@ export interface GearAddon extends GearSelection {
  * Domain contracts matching FastAPI CamelModel booking & payment schemas.
  */
 
+export type IdProofType = 'Aadhaar' | 'PAN' | 'Driving License';
+
 export interface TravelerInput {
   fullName: string;
   age?: number | null;
+  dob?: string | null;
   gender?: string | null;
   phone?: string | null;
+  idProofType?: IdProofType | null;
+  idProofNumber?: string | null;
   emergencyContactName?: string | null;
   emergencyContactPhone?: string | null;
   medicalNotes?: string | null;
@@ -57,8 +62,12 @@ export interface TravelerRecord {
   id: string;
   fullName: string;
   age: number | null;
+  dob?: string | null;
   gender: string | null;
   phone: string | null;
+  idProofType?: IdProofType | string | null;
+  idProofNumber?: string | null;
+  forestPermitTaken?: boolean;
   emergencyContactName: string | null;
   emergencyContactPhone: string | null;
 }
@@ -88,6 +97,8 @@ export interface BookingReservation {
   lookupToken: string | null;
   status: string;
   seatCount: number;
+  /** Booking-level forest permit status (read-only for customers). */
+  forestPermitTaken?: boolean;
   unitPriceInr: number;
   /** Price breakdown fixed at reservation time: total = subtotal − discounts. */
   subtotalInr?: number;
@@ -116,6 +127,9 @@ export interface BookingReservation {
   gearAddons?: GearAddon[];
   addonsTotalInr?: number;
   whatsappOptIn: boolean;
+  bloodGroup?: string | null;
+  medicalNotes?: string | null;
+  waiverAcceptedAt?: string | null;
   reservedUntil: string | null;
   confirmedAt: string | null;
   cancelledAt: string | null;
@@ -146,6 +160,27 @@ export interface PaymentOrder {
 export interface AddonOrder extends PaymentOrder {
   addons: GearAddon[];
   addonsTotalInr: number;
+}
+
+export interface SafetyProfileTravelerInput {
+  travelerId: string;
+  fullName: string;
+  phone?: string | null;
+  age?: number | null;
+  dob?: string | null;
+  idProofType?: IdProofType | null;
+  idProofNumber?: string | null;
+}
+
+export type BloodGroupOption = 'A+' | 'A-' | 'B+' | 'B-' | 'O+' | 'O-' | 'AB+' | 'AB-';
+
+export interface SafetyProfileUpdateInput {
+  emergencyContactName: string;
+  emergencyContactPhone: string;
+  bloodGroup?: BloodGroupOption | null;
+  medicalNotes?: string | null;
+  waiverAccepted: boolean;
+  travelers: SafetyProfileTravelerInput[];
 }
 
 export interface AddonVerifyInput {
@@ -242,4 +277,14 @@ export interface EmergencyContactInput {
   travelerId: string;
   name: string;
   phone: string;
+}
+
+/** A co-traveller row a customer adds/edits from the booking share link. */
+export interface CustomerRosterTravelerInput {
+  travelerId?: string | null;
+  fullName: string;
+  dob?: string | null;
+  idProofType?: IdProofType | null;
+  /** Masked values (containing •) keep the stored number unchanged. */
+  idProofNumber?: string | null;
 }

@@ -24,7 +24,7 @@ const STATUSES: LeadStatus[] = ['NEW', 'CONTACTED', 'CONVERTED', 'CLOSED'];
 
 const SCORE_CLASS: Record<LeadScore, string> = {
   HOT: 'bg-error-container text-on-error-container',
-  WARM: 'bg-accent-container text-accent-ink',
+  WARM: 'bg-amber-50 text-[#1E4635] border border-amber-200/80',
   LOW: 'bg-surface-container text-on-surface-variant',
 };
 
@@ -136,7 +136,7 @@ export function AdminLeadsSection({ getToken }: AdminLeadsSectionProps) {
   return (
     <section
       aria-labelledby={headingId}
-      className="p-gutter-lg md:p-gutter-xl rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-lg"
+      className="bg-white border border-stone-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div>
@@ -242,7 +242,7 @@ export function AdminLeadsSection({ getToken }: AdminLeadsSectionProps) {
               <li
                 key={lead.id}
                 data-testid="lead-row"
-                className="flex flex-col gap-gutter-sm rounded-lg border border-outline-variant bg-surface p-gutter-md"
+                className="flex flex-col gap-gutter-sm rounded-2xl border border-stone-200/85 bg-white p-5 shadow-[0_2px_12px_rgba(11,31,23,0.04)] hover:border-stone-300 transition-colors"
               >
                 <div className="flex flex-wrap items-start justify-between gap-gutter-sm">
                   <div className="flex flex-col gap-0.5">

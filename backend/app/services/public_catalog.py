@@ -5,6 +5,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.clock import today_ist
 from app.core.exceptions import NotFoundError
 from app.models import Batch, Category, Review, SiteSettings, SocialGalleryItem, Trip
 from app.models.settings import with_default_sections
@@ -293,7 +294,7 @@ async def _upcoming_batch_rows(
     trip_slug: str | None = None,
     category_slug: str | None = None,
 ) -> list[Batch]:
-    today = date.today()
+    today = today_ist()
     stmt = (
         select(Batch)
         .join(Batch.trip)
@@ -302,7 +303,8 @@ async def _upcoming_batch_rows(
             Batch.is_published.is_(True),
             open_for_booking(),
             Batch.status.in_(["OPEN", "FULL"]),
-            Batch.end_date >= today,
+            # Departed batches are never offered as bookable departures.
+            Batch.start_date >= today,
         )
         .order_by(Batch.start_date.asc(), Batch.batch_code.asc())
     )
@@ -377,9 +379,7 @@ async def get_landing_page_data(db: AsyncSession) -> LandingPageResponse:
     categories = await list_public_categories(db)
     batch_rows = await _upcoming_batch_rows(db)
     upcoming_batches = _map_batch_cards(batch_rows)
-    batches_updated_at = max(
-        (b.updated_at for b in batch_rows if b.updated_at), default=None
-    )
+    batches_updated_at = max((b.updated_at for b in batch_rows if b.updated_at), default=None)
 
     announcement = None
     if settings_row.announcement_message:
@@ -437,9 +437,7 @@ async def get_landing_page_data(db: AsyncSession) -> LandingPageResponse:
         hero=hero,
         hero_slides=hero_slides,
         hero_autoplay_ms=settings_row.hero_autoplay_ms if len(hero_slides) > 1 else 0,
-        categories=[
-            CategoryFilterSchema(id=c.id, slug=c.slug, label=c.label) for c in categories
-        ],
+        categories=[CategoryFilterSchema(id=c.id, slug=c.slug, label=c.label) for c in categories],
         upcoming_batches=upcoming_batches,
         batch_discovery=resolve_batch_discovery(settings_row.batch_discovery),
         batches_updated_at=batches_updated_at,
@@ -464,12 +462,12 @@ def _availability_fields(trip: Trip) -> dict[str, Any]:
 
 
 def _is_bookable_batch(trip: Trip, batch: Batch, today: date) -> bool:
-    """A batch shown with seats: published, open or full, not over, on an ACTIVE trip."""
+    """A batch shown with seats: published, open or full, not yet departed, on an ACTIVE trip."""
     return (
         trip.availability_status == TripAvailability.ACTIVE.value
         and batch.is_published
         and batch.status in {"OPEN", "FULL"}
-        and batch.end_date >= today
+        and batch.start_date >= today
     )
 
 
@@ -483,7 +481,7 @@ async def list_public_trips(
     max_price: int | None = None,
 ) -> list[TripSummarySchema]:
     """Return published trips filtered by optional discovery criteria."""
-    today = date.today()
+    today = today_ist()
     stmt = (
         select(Trip)
         .options(selectinload(Trip.categories), selectinload(Trip.batches))
@@ -515,11 +513,7 @@ async def list_public_trips(
     summaries: list[TripSummarySchema] = []
     for trip in trips:
         active_batches = sorted(
-            [
-                b
-                for b in trip.batches
-                if _is_bookable_batch(trip, b, today)
-            ],
+            [b for b in trip.batches if _is_bookable_batch(trip, b, today)],
             key=lambda b: b.start_date,
         )
         summaries.append(
@@ -557,7 +551,7 @@ async def list_public_trips(
 
 async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSchema:
     """Return full trip detail, itinerary, inclusions/exclusions, and upcoming batches."""
-    today = date.today()
+    today = today_ist()
     result = await db.execute(
         select(Trip)
         .options(selectinload(Trip.categories), selectinload(Trip.batches))
@@ -568,11 +562,7 @@ async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSche
         raise NotFoundError(f"Trip '{slug}' was not found.")
 
     active_batches = sorted(
-        [
-            b
-            for b in trip.batches
-            if _is_bookable_batch(trip, b, today)
-        ],
+        [b for b in trip.batches if _is_bookable_batch(trip, b, today)],
         key=lambda b: b.start_date,
     )
 
@@ -624,4 +614,3 @@ async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSche
         gear_items=clean_gear_items(trip.gear_items),
         batches=[_map_batch_availability(b) for b in active_batches],
     )
-

@@ -33,7 +33,7 @@ function Brand({ siteTitle }: { siteTitle?: string | null }) {
         <span className="font-headline text-title-sm text-on-surface leading-tight truncate">
           {siteTitle ?? 'Operations CMS'}
         </span>
-        <span className="font-label text-[10px] uppercase tracking-[0.2em] text-champagne-ink leading-tight">
+        <span className="font-label text-[10px] uppercase font-semibold tracking-[0.14em] text-[#1E4635] leading-tight">
           Admin Studio
         </span>
       </div>

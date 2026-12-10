@@ -14,7 +14,16 @@ import {
   draftFromPromo,
 } from '../../utils/promoCodeForm';
 import { DEFAULT_PAGE_SIZE, paginateItems, TablePagination } from './TablePagination';
-import { StudioFormHeader } from './AdminFormPrimitives';
+import {
+  ADMIN_TABLE_ACTION_BTN,
+  ADMIN_TABLE_TD,
+  ADMIN_TABLE_TH,
+  ADMIN_TABLE_THEAD_ROW,
+  ADMIN_TABLE_TR,
+  ADMIN_TABLE_WRAP,
+  statusBadgeClass,
+  StudioFormHeader,
+} from './AdminFormPrimitives';
 
 interface AdminPromoCodesSectionProps {
   getToken: () => Promise<string | null>;
@@ -449,20 +458,21 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
         </p>
       ) : (
         <>
-        <div className="overflow-x-auto rounded-md border border-outline-variant bg-surface">
+        <div className={ADMIN_TABLE_WRAP}>
+          <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-outline-variant bg-surface-container-low font-label text-label-sm text-on-surface-variant">
-                <th className="px-gutter-md py-gutter-sm">Code</th>
-                <th className="px-gutter-md py-gutter-sm">Discount</th>
-                <th className="px-gutter-md py-gutter-sm">Conditions</th>
-                <th className="px-gutter-md py-gutter-sm">Validity</th>
-                <th className="px-gutter-md py-gutter-sm">Uses</th>
-                <th className="px-gutter-md py-gutter-sm">Status</th>
-                <th className="px-gutter-md py-gutter-sm text-right">Actions</th>
+              <tr className={ADMIN_TABLE_THEAD_ROW}>
+                <th className={ADMIN_TABLE_TH}>Code</th>
+                <th className={ADMIN_TABLE_TH}>Discount</th>
+                <th className={ADMIN_TABLE_TH}>Conditions</th>
+                <th className={ADMIN_TABLE_TH}>Validity</th>
+                <th className={ADMIN_TABLE_TH}>Uses</th>
+                <th className={ADMIN_TABLE_TH}>Status</th>
+                <th className={`${ADMIN_TABLE_TH} text-right`}>Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-outline-variant font-body text-body-sm">
+            <tbody className="divide-y divide-stone-100 font-body text-body-sm">
               {paginateItems(items, currentPage, pageSize).map((promo) => {
                 const conditions = [
                   promo.minSeats > 1 ? `${promo.minSeats}+ travellers` : null,
@@ -474,35 +484,36 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
                     ? promo.tripIds.map((id) => tripTitles.get(id) ?? '1 trip').join(', ')
                     : 'All trips',
                 ].filter(Boolean);
+                const status = statusLabel(promo, now);
                 return (
-                  <tr key={promo.id}>
-                    <td className="px-gutter-md py-gutter-sm">
+                  <tr key={promo.id} className={ADMIN_TABLE_TR}>
+                    <td className={ADMIN_TABLE_TD}>
                       <span className="font-mono text-label-lg text-on-surface">{promo.code}</span>
                       {promo.description && (
-                        <span className="block text-on-surface-variant">{promo.description}</span>
+                        <span className="block text-stone-500">{promo.description}</span>
                       )}
                     </td>
-                    <td className="px-gutter-md py-gutter-sm">{describePromoDiscount(promo)}</td>
-                    <td className="px-gutter-md py-gutter-sm text-on-surface-variant">
+                    <td className={ADMIN_TABLE_TD}>{describePromoDiscount(promo)}</td>
+                    <td className={`${ADMIN_TABLE_TD} text-stone-600`}>
                       {conditions.join(' · ')}
                     </td>
-                    <td className="px-gutter-md py-gutter-sm text-on-surface-variant">
+                    <td className={`${ADMIN_TABLE_TD} text-stone-600`}>
                       {validityLabel(promo)}
                     </td>
-                    <td className="px-gutter-md py-gutter-sm font-mono tabular-nums">
+                    <td className={`${ADMIN_TABLE_TD} font-mono tabular-nums`}>
                       {promo.uses}
                       {promo.maxUses !== null ? ` / ${promo.maxUses}` : ''}
                     </td>
-                    <td className="px-gutter-md py-gutter-sm font-mono">
-                      {statusLabel(promo, now)}
+                    <td className={ADMIN_TABLE_TD}>
+                      <span className={statusBadgeClass(status)}>{status}</span>
                     </td>
-                    <td className="px-gutter-md py-gutter-sm text-right">
-                      <div className="inline-flex flex-wrap justify-end gap-gutter-xs">
+                    <td className={`${ADMIN_TABLE_TD} text-right`}>
+                      <div className="inline-flex flex-wrap justify-end gap-1.5">
                         <button
                           type="button"
                           onClick={() => openEdit(promo)}
                           aria-label={`Edit ${promo.code}`}
-                          className="px-gutter-sm py-1 rounded border border-outline-variant font-label text-label-sm"
+                          className={ADMIN_TABLE_ACTION_BTN}
                         >
                           Edit
                         </button>
@@ -511,7 +522,7 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
                           disabled={busyId === promo.id}
                           onClick={() => void handleToggleActive(promo)}
                           aria-label={`${promo.isActive ? 'Pause' : 'Activate'} ${promo.code}`}
-                          className="px-gutter-sm py-1 rounded border border-outline-variant font-label text-label-sm"
+                          className={ADMIN_TABLE_ACTION_BTN}
                         >
                           {promo.isActive ? 'Pause' : 'Activate'}
                         </button>
@@ -522,14 +533,14 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
                               disabled={busyId === promo.id}
                               onClick={() => void handleDelete(promo)}
                               aria-label={`Confirm delete ${promo.code}`}
-                              className="px-gutter-sm py-1 rounded bg-error text-on-error font-label text-label-sm"
+                              className="inline-flex items-center justify-center rounded-lg bg-error px-2.5 py-1.5 text-xs font-medium text-on-error"
                             >
                               Confirm
                             </button>
                             <button
                               type="button"
                               onClick={() => setPendingDeleteId(null)}
-                              className="px-gutter-sm py-1 rounded border border-outline-variant font-label text-label-sm"
+                              className={ADMIN_TABLE_ACTION_BTN}
                             >
                               Keep
                             </button>
@@ -539,7 +550,7 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
                             type="button"
                             onClick={() => setPendingDeleteId(promo.id)}
                             aria-label={`Delete ${promo.code}`}
-                            className="px-gutter-sm py-1 rounded bg-error-container text-on-error-container font-label text-label-sm"
+                            className="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:border-rose-400 transition-colors"
                           >
                             Delete
                           </button>
@@ -551,6 +562,7 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
               })}
             </tbody>
           </table>
+          </div>
         </div>
         <TablePagination
           totalItems={items.length}

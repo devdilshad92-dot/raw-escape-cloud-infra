@@ -482,7 +482,7 @@ export function AdminSiteSettingsSection({
     >
       <div className="flex flex-wrap items-end justify-between gap-gutter-md">
         <div className="flex flex-col gap-1">
-          <p className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-champagne-ink">
+          <p className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.14em] text-[#1E4635]">
             Site &amp; Hero CMS
           </p>
           <h2
@@ -500,7 +500,7 @@ export function AdminSiteSettingsSection({
         {isDirty && (
           <span
             data-testid="unsaved-indicator"
-            className="inline-flex items-center gap-1.5 rounded-full border border-champagne/60 bg-surface px-3 py-1 font-label text-label-sm text-champagne-ink"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#1E4635]/25 bg-white px-3 py-1 font-label text-label-sm font-semibold text-[#1E4635]"
           >
             <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-accent" />
             Unsaved changes
@@ -520,11 +520,11 @@ export function AdminSiteSettingsSection({
 
       <StudioPaneSwitch value={pane} onChange={setPane} />
 
-      <div className="flex flex-col xl:grid xl:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] xl:items-start gap-gutter-lg">
+      <div className="flex flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start gap-8">
         <form
           onSubmit={handleSubmit}
           aria-label="Site settings editor"
-          className={`${paneClass('editor', pane)} ${pane === 'editor' ? 'flex' : ''} flex-col gap-gutter-lg min-w-0 pb-24 xl:pb-0 studio-card`}
+          className={`${paneClass('editor', pane)} ${pane === 'editor' ? 'flex' : ''} flex-col space-y-6 min-w-0 pb-24 xl:pb-8 studio-card`}
         >
           <StudioSubTabs
             label="Site settings sections"
@@ -625,7 +625,7 @@ export function AdminSiteSettingsSection({
                 }}
               />
             </div>
-            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-stone-200/60">
               <legend className="font-label text-label-lg text-on-surface">Trust Badges</legend>
               <p className="font-body text-body-sm text-on-surface-variant">
                 Short reasons to book with you, shown on the homepage and every trek page (up to{' '}
@@ -672,7 +672,7 @@ export function AdminSiteSettingsSection({
                 </button>
               </div>
             </fieldset>
-            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-stone-200/60">
               <legend className="font-label text-label-lg text-on-surface">Header Menu</legend>
               <NavigationEditor
                 value={draft.navigation}
@@ -775,7 +775,7 @@ export function AdminSiteSettingsSection({
                   setDraft((p) => ({ ...p, announcementMessage: e.target.value }))
                 }
                 placeholder="Announcement bar message..."
-                className="w-full min-h-[40px] rounded-md border border-outline-variant bg-surface-container-low px-gutter-md font-mono text-mono-sm text-on-surface"
+                className="w-full min-h-[40px] rounded-md border border-stone-200/80 bg-white px-gutter-md font-mono text-mono-sm text-on-surface"
               />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
                 <input
@@ -785,7 +785,7 @@ export function AdminSiteSettingsSection({
                   value={draft.announcementCtaLabel ?? ''}
                   onChange={(e) => setDraft((p) => ({ ...p, announcementCtaLabel: e.target.value }))}
                   placeholder="Link label (optional)"
-                  className="w-full min-h-[40px] rounded-md border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface"
+                  className="w-full min-h-[40px] rounded-md border border-stone-200/80 bg-white px-gutter-md font-body text-body-md text-on-surface"
                 />
                 <input
                   type="text"
@@ -794,7 +794,7 @@ export function AdminSiteSettingsSection({
                   value={draft.announcementCtaHref ?? ''}
                   onChange={(e) => setDraft((p) => ({ ...p, announcementCtaHref: e.target.value }))}
                   placeholder="/destinations or https://"
-                  className="w-full min-h-[40px] rounded-md border border-outline-variant bg-surface-container-low px-gutter-md font-mono text-mono-sm text-on-surface"
+                  className="w-full min-h-[40px] rounded-md border border-stone-200/80 bg-white px-gutter-md font-mono text-mono-sm text-on-surface"
                 />
               </div>
             </div>
@@ -855,7 +855,7 @@ export function AdminSiteSettingsSection({
                 })}
               </ol>
             </fieldset>
-            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-stone-200/60">
               <legend className="font-label text-label-lg text-on-surface">
                 Social Gallery Section
               </legend>
@@ -905,7 +905,7 @@ export function AdminSiteSettingsSection({
                 </label>
               </div>
             </fieldset>
-            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-stone-200/60">
               <legend className="font-label text-label-lg text-on-surface">
                 New to Trekking? Guide
               </legend>
@@ -967,7 +967,7 @@ export function AdminSiteSettingsSection({
                 ))}
               </ol>
             </fieldset>
-            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-stone-200/60">
               <legend className="font-label text-label-lg text-on-surface">
                 Upcoming Batches Filters &amp; Cards
               </legend>
@@ -977,7 +977,7 @@ export function AdminSiteSettingsSection({
               />
             </fieldset>
 
-            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-stone-200/60">
               <legend className="font-label text-label-lg text-on-surface">Trek Comparison</legend>
               <TrekComparisonEditor
                 value={draft.trekComparison}
@@ -985,7 +985,7 @@ export function AdminSiteSettingsSection({
               />
             </fieldset>
 
-            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-stone-200/60">
               <legend className="font-label text-label-lg text-on-surface">Add Gear After Booking</legend>
               <PostBookingAddonsEditor
                 value={draft.postBookingAddons}
@@ -993,7 +993,7 @@ export function AdminSiteSettingsSection({
               />
             </fieldset>
 
-            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-stone-200/60">
               <legend className="font-label text-label-lg text-on-surface">Trek Readiness Check</legend>
               <ReadinessCheckEditor
                 value={draft.readinessCheck}
@@ -1001,7 +1001,7 @@ export function AdminSiteSettingsSection({
               />
             </fieldset>
 
-            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-stone-200/60">
               <legend className="font-label text-label-lg text-on-surface">
                 Trail Conditions &amp; Mountain Weather
               </legend>
@@ -1011,7 +1011,7 @@ export function AdminSiteSettingsSection({
               />
             </fieldset>
 
-            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-stone-200/60">
               <legend className="font-label text-label-lg text-on-surface">Split Cost with Friends</legend>
               <CostSplitterEditor
                 value={draft.costSplitter}
@@ -1019,7 +1019,7 @@ export function AdminSiteSettingsSection({
               />
             </fieldset>
 
-            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-stone-200/60">
               <legend className="font-label text-label-lg text-on-surface">
                 Booking Pass: Countdown &amp; Readiness
               </legend>
@@ -1060,9 +1060,9 @@ export function AdminSiteSettingsSection({
 
         <aside
           aria-label="Live preview pane"
-          className={`${paneClass('preview', pane)} ${pane === 'preview' ? 'flex h-[calc(100dvh-10rem)]' : ''} flex-col min-w-0 xl:sticky xl:top-4 xl:h-[calc(100vh-5.5rem)] p-gutter-sm md:p-gutter-md rounded-xl bg-surface-container-low border border-outline-variant`}
+          className={`${paneClass('preview', pane)} ${pane === 'preview' ? 'flex' : ''} flex-col min-w-0 w-full max-w-[320px] mx-auto xl:mx-0 xl:sticky xl:top-20`}
         >
-          <AdminHeroLivePreview draft={draft} className="flex-1" />
+          <AdminHeroLivePreview draft={draft} />
         </aside>
       </div>
     </section>

@@ -56,7 +56,7 @@ export function InfoTip({ label, children }: InfoTipProps) {
         <span
           id={panelId}
           role="note"
-          className="absolute left-0 top-full z-40 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-champagne/40 bg-surface-container-lowest p-3 font-body text-body-sm text-on-surface shadow-lg"
+          className="absolute left-0 top-full z-40 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-stone-200 bg-surface-container-lowest p-3 font-body text-body-sm text-on-surface shadow-lg"
         >
           {children}
         </span>

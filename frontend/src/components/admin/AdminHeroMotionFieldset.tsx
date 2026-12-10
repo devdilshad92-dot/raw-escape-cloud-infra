@@ -58,7 +58,7 @@ export function AdminHeroMotionFieldset({ draft, onChange, getToken }: AdminHero
   return (
     <fieldset
       data-testid="hero-motion-fieldset"
-      className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant"
+      className="flex flex-col gap-gutter-md pt-6 border-t border-stone-200/60"
     >
       <legend className="font-label text-label-lg text-on-surface">
         Hero Carousel, Motion &amp; Layouts
@@ -136,7 +136,7 @@ export function AdminHeroMotionFieldset({ draft, onChange, getToken }: AdminHero
           <li
             key={slide.id}
             data-testid={`admin-hero-slide-${index}`}
-            className="flex flex-col gap-gutter-sm p-gutter-md rounded-lg border border-outline-variant bg-surface"
+            className="flex flex-col gap-gutter-sm py-5 border-b border-stone-200/60 last:border-b-0"
           >
             <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
               <span className="font-label text-label-md text-on-surface">

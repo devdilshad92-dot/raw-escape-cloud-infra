@@ -13,7 +13,7 @@ import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
 import { SocialGallerySection } from '../components/landing/SocialGallerySection';
 import { UpcomingBatchesSection } from '../components/landing/UpcomingBatchesSection';
 import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
-import { SummitTrailHeroAccent } from '../components/SummitTrailHeroAccent';
+import { ExpeditionPreloader } from '../components/ExpeditionPreloader';
 import type {
   LandingPageData,
   LandingSectionConfig,
@@ -141,6 +141,7 @@ export function LandingPage({
 
   return (
     <div id="top" className="min-h-screen flex flex-col bg-surface text-on-surface font-body">
+      <ExpeditionPreloader />
       <Seo
         title={data?.siteSettings.tagline}
         siteTitle={data?.siteSettings.siteTitle}
@@ -171,7 +172,6 @@ export function LandingPage({
             <div key={section.key} className="flex flex-col gap-gutter-lg">
               {renderSection(section.key)}
               {trustStrip}
-              <SummitTrailHeroAccent className="mt-2" />
             </div>
           ) : (
             renderSection(section.key)

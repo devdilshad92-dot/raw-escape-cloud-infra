@@ -36,7 +36,7 @@ import type {
   SectionCopy,
   TripAvailabilityStatus,
 } from './landing';
-import type { GearAddon, GearSelection, TravelerInput } from './booking';
+import type { GearAddon, GearSelection, IdProofType, TravelerInput } from './booking';
 
 /** Admin input for a gear rate-card row; omit `id` for a new row. */
 export type GearItemInput = Omit<GearItem, 'id'> & { id?: string };
@@ -439,6 +439,18 @@ export interface AdminBatchUpdateInput {
   vibeBadges?: string[];
 }
 
+export interface AdminTravelerSummary {
+  id: string;
+  fullName: string;
+  age?: number | null;
+  dob?: string | null;
+  gender?: string | null;
+  phone?: string | null;
+  idProofType?: IdProofType | string | null;
+  idProofNumber?: string | null;
+  forestPermitTaken?: boolean;
+}
+
 export interface AdminBookingSummary {
   id: string;
   publicReference: string;
@@ -467,10 +479,13 @@ export interface AdminBookingSummary {
   manualDiscountReason?: string | null;
   amountPaidInr?: number;
   bookingSource?: BookingSource;
+  leadReferralSource?: string | null;
+  forestPermitTaken?: boolean;
   offlinePaymentNote?: string | null;
   recordedByAdminId?: string | null;
   checkedInAt?: string | null;
   passAccessToken?: string | null;
+  travelers?: AdminTravelerSummary[];
   reservedUntil: string | null;
   confirmedAt: string | null;
   createdAt: string;
@@ -491,6 +506,7 @@ export type OfflinePaymentMethod = 'UPI_DIRECT' | 'BANK_TRANSFER' | 'CASH';
 export interface AdminOfflineBookingCreateInput {
   batchId: string;
   bookingSource: Exclude<BookingSource, 'WEBSITE'>;
+  leadReferralSource?: string | null;
   seatCount: number;
   leadName: string;
   leadEmail: string;
@@ -521,6 +537,105 @@ export interface BalancePaymentInput {
   amountInr: number;
   reference?: string | null;
   note?: string | null;
+}
+
+export interface AdminForestPermitUpdateInput {
+  forestPermitTaken: boolean;
+  travelerId?: string | null;
+}
+
+export interface AdminTravelerRosterItemInput {
+  id?: string | null;
+  fullName: string;
+  phone?: string | null;
+  age?: number | null;
+  dob?: string | null;
+  idProofType?: IdProofType | null;
+  idProofNumber?: string | null;
+  forestPermitTaken: boolean;
+}
+
+export interface AdminBookingRosterUpdateInput {
+  leadReferralSource?: string | null;
+  forestPermitTaken?: boolean | null;
+  travelers: AdminTravelerRosterItemInput[];
+}
+
+export type FinanceEntryKind = 'EXPENSE' | 'MARGIN' | 'OVERHEAD';
+
+export interface AdminFinanceEntryCreateInput {
+  kind: FinanceEntryKind;
+  category: string;
+  batchId?: string | null;
+  /** Rupees as a decimal string or number (max 2 decimals); the server stores paise. */
+  amountInr: string | number;
+  entryDate?: string | null;
+  note?: string | null;
+}
+
+export interface AdminFinanceEntryUpdateInput {
+  category?: string;
+  amountInr?: string | number;
+  entryDate?: string;
+  note?: string | null;
+}
+
+export interface AdminFinanceEntry {
+  id: string;
+  kind: FinanceEntryKind;
+  category: string;
+  batchId: string | null;
+  amountPaise: number;
+  entryDate: string;
+  note: string | null;
+  createdByAdminId: string | null;
+  updatedByAdminId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** All money fields are integer paise, computed server-side from persisted records. */
+export interface AdminBatchPnlRow {
+  batchId: string;
+  tripId: string;
+  tripTitle: string;
+  batchCode: string;
+  startDate: string;
+  endDate: string;
+  status: string;
+  bookedSeats: number;
+  totalSeats: number;
+  collectedPaise: number;
+  refundedPaise: number;
+  marginPaise: number;
+  expensePaise: number;
+  expenseByCategoryPaise: Record<string, number>;
+  netProfitPaise: number;
+}
+
+export interface AdminBatchFinanceResponse {
+  pnl: AdminBatchPnlRow;
+  entries: AdminFinanceEntry[];
+}
+
+export interface AdminMonthlyPnlSummary {
+  month: string;
+  collectedPaise: number;
+  refundedPaise: number;
+  marginPaise: number;
+  expensePaise: number;
+  overheadPaise: number;
+  overheadByCategoryPaise: Record<string, number>;
+  netProfitPaise: number;
+  hasActivity: boolean;
+}
+
+export interface AdminFinancePnlResponse {
+  month: string;
+  summary: AdminMonthlyPnlSummary;
+  previous: AdminMonthlyPnlSummary;
+  batches: AdminBatchPnlRow[];
+  overheads: AdminFinanceEntry[];
 }
 
 export interface RefundCreateInput {

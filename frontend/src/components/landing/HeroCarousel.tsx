@@ -1,4 +1,6 @@
+import { motion, useReducedMotion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { SummitTrailHeroAccent } from '../SummitTrailHeroAccent';
 import {
   useCallback,
   useEffect,
@@ -30,6 +32,8 @@ function isExternal(href: string): boolean {
  */
 export function HeroCarousel({ slides, autoplayMs }: HeroCarouselProps) {
   const preset = useMotionPreset();
+  const prefersReducedMotion = useReducedMotion() ?? false;
+  const reduceMotion = prefersReducedMotion || preset === 'NONE';
   const [active, setActive] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
   const [hasFocus, setHasFocus] = useState(false);
@@ -95,14 +99,14 @@ export function HeroCarousel({ slides, autoplayMs }: HeroCarouselProps) {
       onPointerCancel={() => {
         pointerStartX.current = null;
       }}
-      className="relative -mx-page-margin md:mx-0 overflow-hidden md:rounded-2xl bg-scrim min-h-[80dvh] sm:min-h-[420px] sm:aspect-[16/10] md:aspect-[21/9] md:min-h-[460px] touch-pan-y select-none shadow-card"
+      className="relative -mx-page-margin md:mx-0 overflow-hidden md:rounded-2xl bg-scrim min-h-[72svh] sm:min-h-[420px] sm:aspect-[16/10] md:aspect-[21/9] md:min-h-[460px] touch-pan-y select-none shadow-card"
     >
       <div aria-live={isRunning ? 'off' : 'polite'} className="absolute inset-0">
         {slides.map((slide, index) => {
           const isActive = index === active;
           const Heading = isActive ? 'h1' : 'p';
           return (
-            <div
+            <motion.div
               key={slide.id}
               role="group"
               aria-roledescription="slide"
@@ -111,40 +115,68 @@ export function HeroCarousel({ slides, autoplayMs }: HeroCarouselProps) {
               inert={!isActive}
               data-testid={`hero-slide-${index}`}
               data-active={isActive}
-              style={{ transitionDuration: `${fadeMs}ms` }}
-              className={`absolute inset-0 transition-opacity ease-surface-enter ${
-                isActive ? 'opacity-100 z-10' : 'opacity-0 z-0'
-              }`}
+              initial={false}
+              animate={{ opacity: isActive ? 1 : 0 }}
+              transition={{ duration: reduceMotion ? 0 : fadeMs / 1000, ease: [0.22, 1, 0.36, 1] }}
+              className={`absolute inset-0 ${isActive ? 'z-10' : 'z-0 pointer-events-none'}`}
             >
-              <img
-                // Re-keying restarts the Ken Burns drift each time a slide comes back.
+              <motion.img
+                // Re-keying restarts the subtle Ken Burns settle on initial mount & slide switch.
                 key={isActive ? `${slide.id}-on` : `${slide.id}-off`}
                 src={slide.imageUrl}
                 alt={slide.imageAlt}
                 draggable={false}
                 loading={index === 0 ? 'eager' : 'lazy'}
                 fetchPriority={index === 0 ? 'high' : 'auto'}
-                className={`absolute inset-0 h-full w-full object-cover ${
-                  isActive ? 'motion-ken-burns' : ''
-                }`}
+                initial={reduceMotion || !isActive ? false : { scale: 1.07 }}
+                animate={{ scale: isActive ? 1 : 1.04 }}
+                transition={{
+                  duration: reduceMotion ? 0 : 1.4,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                className="absolute inset-0 h-full w-full object-cover will-change-transform"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-scrim/85 via-scrim/35 to-transparent" />
-              <div className="absolute inset-x-0 bottom-0 px-page-margin pb-16 sm:px-20 sm:pb-20 md:px-20 lg:px-24 md:pb-section flex flex-col gap-gutter-md max-w-4xl">
+              <div
+                key={isActive ? `${slide.id}-copy-on` : `${slide.id}-copy-off`}
+                className="absolute inset-x-0 bottom-0 px-page-margin pb-20 sm:px-20 sm:pb-24 md:px-20 lg:px-24 md:pb-28 flex flex-col gap-gutter-md max-w-4xl"
+              >
                 {slide.badgeText && (
-                  <span className="self-start inline-flex items-center rounded-full border border-white/25 bg-white/15 backdrop-blur-md px-gutter-md py-1 font-label text-label-sm uppercase tracking-[0.14em] text-white">
+                  <motion.span
+                    initial={reduceMotion || !isActive ? false : { opacity: 0, y: 18 }}
+                    animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.55, delay: reduceMotion ? 0 : 0.08, ease: [0.22, 1, 0.36, 1] }}
+                    className="self-start inline-flex items-center rounded-full border border-white/25 bg-white/15 backdrop-blur-md px-gutter-md py-1 font-label text-label-sm uppercase tracking-[0.14em] text-white"
+                  >
                     {slide.badgeText}
-                  </span>
+                  </motion.span>
                 )}
-                <Heading className="font-display text-display-lg-mobile md:text-display-xl text-white tracking-tight text-balance">
-                  {slide.headline}
-                </Heading>
+                <motion.div
+                  initial={reduceMotion || !isActive ? false : { opacity: 0, y: 18 }}
+                  animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
+                  transition={{ duration: reduceMotion ? 0 : 0.65, delay: reduceMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <Heading className="font-display text-display-lg-mobile md:text-display-xl text-white tracking-tight text-balance">
+                    {slide.headline}
+                  </Heading>
+                </motion.div>
                 {slide.subheadline && (
-                  <p className="font-body text-body-lg text-white/90 text-pretty max-w-xl">
+                  <motion.p
+                    initial={reduceMotion || !isActive ? false : { opacity: 0, y: 18 }}
+                    animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.65, delay: reduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+                    className="font-body text-body-lg text-white/90 text-pretty max-w-xl"
+                  >
                     {slide.subheadline}
-                  </p>
+                  </motion.p>
                 )}
                 {(slide.primaryCtaLabel || slide.secondaryCtaLabel) && (
-                  <div className="flex flex-col sm:flex-row gap-gutter-sm pt-gutter-xs">
+                  <motion.div
+                    initial={reduceMotion || !isActive ? false : { opacity: 0, y: 18 }}
+                    animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.65, delay: reduceMotion ? 0 : 0.32, ease: [0.22, 1, 0.36, 1] }}
+                    className="flex flex-col sm:flex-row gap-gutter-sm pt-gutter-xs"
+                  >
                     {slide.primaryCtaLabel && slide.primaryCtaHref && (
                       <a
                         href={slide.primaryCtaHref}
@@ -167,12 +199,17 @@ export function HeroCarousel({ slides, autoplayMs }: HeroCarouselProps) {
                         {slide.secondaryCtaLabel}
                       </a>
                     )}
-                  </div>
+                  </motion.div>
                 )}
               </div>
-            </div>
+            </motion.div>
           );
         })}
+      </div>
+
+      {/* Integrated bottom-horizon mountain ridge & climbing hiker silhouette */}
+      <div className="absolute inset-x-0 bottom-0 z-[15] pointer-events-none">
+        <SummitTrailHeroAccent variant="hero-horizon" />
       </div>
 
       {count > 1 && (

@@ -11,7 +11,7 @@ interface AdminLeadSettingsFieldsetProps {
 const INPUT_CLASS =
   'min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 text-body-md';
 const LABEL_CLASS = 'font-label text-label-sm text-on-surface-variant';
-const GROUP_CLASS = 'flex flex-col gap-gutter-sm pt-gutter-md border-t border-outline-variant';
+const GROUP_CLASS = 'flex flex-col gap-gutter-sm pt-6 border-t border-stone-200/60';
 
 const ENQUIRY_FIELDS: [keyof EnquiryPageCopy, string, number][] = [
   ['heading', 'Heading', 120],

@@ -58,6 +58,7 @@ export function TripBatchCard({
   const safeTotal = Math.max(batch.totalSeats, 1);
   const fillPercent = Math.min(100, Math.max(0, Math.round((batch.seatsFilled / safeTotal) * 100)));
   const isSoldOut = batch.seatsLeft <= 0;
+  const isLowSeats = !isSoldOut && batch.seatsLeft <= 4;
 
   const fillingFastSeats = discovery?.fillingFastSeats ?? 0;
   const isFillingFast =
@@ -184,7 +185,27 @@ export function TripBatchCard({
 
             <div className="flex flex-col gap-gutter-xs">
               <div className="flex items-center justify-between gap-gutter-sm">
-                <span className="font-mono text-mono-sm text-secondary tabular-nums">
+                <span
+                  className={`inline-flex items-center gap-1.5 font-mono text-mono-sm tabular-nums ${
+                    isLowSeats ? 'text-accent-ink font-medium' : 'text-secondary'
+                  }`}
+                >
+                  {isLowSeats && (
+                    <motion.span
+                      aria-hidden="true"
+                      animate={
+                        preset === 'NONE'
+                          ? undefined
+                          : { scale: [1, 1.45, 1], opacity: [0.9, 0.35, 0.9] }
+                      }
+                      transition={
+                        preset === 'NONE'
+                          ? undefined
+                          : { duration: 1.8, repeat: Infinity, ease: 'easeInOut' }
+                      }
+                      className="inline-block h-2 w-2 rounded-full bg-accent"
+                    />
+                  )}
                   {isSoldOut ? 'Batch full' : `${batch.seatsLeft} seats left`}
                 </span>
                 <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">

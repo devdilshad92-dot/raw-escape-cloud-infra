@@ -1,25 +1,38 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, Clock, IndianRupee, MoreHorizontal, Users } from 'lucide-react';
 import {
   downloadBookingsExport,
   fetchAdminBookings,
   initiateAdminRefund,
   recordAdminOfflinePayment,
   toggleAdminBookingCheckIn,
+  toggleAdminForestPermit,
+  updateAdminBookingRoster,
   updateAdminBookingStatus,
 } from '../../services/adminCmsApi';
 import type {
   AdminBatch,
   AdminBookingStatusUpdateInput,
   AdminBookingSummary,
+  AdminTravelerRosterItemInput,
   AdminTrip,
   BalancePaymentMethod,
 } from '../../types/admin';
+import type { IdProofType } from '../../types/booking';
 import type { WhatsAppTemplatesConfig } from '../../types/landing';
 import { saveBlob } from '../../utils/download';
 import { describeGearLine } from '../../utils/gear';
-import { AdminOfflineBookingModal } from './AdminOfflineBookingModal';
-import { DEFAULT_PAGE_SIZE, paginateItems, TablePagination } from './TablePagination';
-import { StudioFormHeader } from './AdminFormPrimitives';
+import { paginateItems, TablePagination } from './TablePagination';
+import {
+  ADMIN_TABLE_ACTION_BTN,
+  ADMIN_TABLE_TD,
+  ADMIN_TABLE_TH,
+  ADMIN_TABLE_THEAD_ROW,
+  ADMIN_TABLE_TR,
+  ADMIN_TABLE_WRAP,
+  statusBadgeClass,
+  StudioFormHeader,
+} from './AdminFormPrimitives';
 
 interface AdminBookingsSectionProps {
   bookings: AdminBookingSummary[];
@@ -32,6 +45,8 @@ interface AdminBookingsSectionProps {
   canRecordBalance?: boolean;
   getToken: () => Promise<string | null>;
   onBookingsChange: (next: AdminBookingSummary[]) => void;
+  /** Jump to the dedicated Offline Booking (WhatsApp Desk) section. */
+  onOpenOfflineDesk?: () => void;
 }
 
 const BOOKING_STATUS_FILTERS = [
@@ -55,6 +70,59 @@ const SOURCE_FILTERS = [
   { value: 'OFFLINE', label: 'Offline / WhatsApp' },
 ];
 
+const STATUS_PILLS = [
+  { value: 'ALL', label: 'All' },
+  { value: 'CONFIRMED', label: 'Confirmed' },
+  { value: 'RESERVED', label: 'Reserved' },
+  { value: 'EXPIRED', label: 'Expired' },
+  { value: 'CANCELLED', label: 'Cancelled' },
+] as const;
+
+const BOOKINGS_PAGE_SIZE_OPTIONS = [15, 30, 50, 100] as const;
+
+function formatBatchShortDate(isoDate: string): string {
+  const parsed = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  return parsed.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+
+function getCollectedAmountInr(booking: AdminBookingSummary): number {
+  if (typeof booking.amountPaidInr === 'number') {
+    return booking.amountPaidInr;
+  }
+  const isPaidStatus =
+    booking.status === 'CONFIRMED' ||
+    booking.status === 'COMPLETED' ||
+    booking.status === 'PARTIALLY_REFUNDED' ||
+    booking.status === 'REFUND_PENDING' ||
+    booking.status === 'REFUNDED' ||
+    (booking.bookingSource !== undefined && booking.bookingSource !== 'WEBSITE');
+  if (!isPaidStatus) return 0;
+  return Math.max(0, booking.totalAmountInr - (booking.balanceDueInr ?? 0));
+}
+
+function useIsMobileViewport(): boolean {
+  const [isMobile, setIsMobile] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return window.matchMedia('(max-width: 767px)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = () => setIsMobile(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return isMobile;
+}
+
 /**
  * Operational booking manifest, offline bookings, exports, check-in, and finance refund ledger.
  */
@@ -68,13 +136,25 @@ export function AdminBookingsSection({
   canRecordBalance = false,
   getToken,
   onBookingsChange,
+  onOpenOfflineDesk,
 }: AdminBookingsSectionProps) {
   const [searchQuery, setSearchQuery] = useState('');
+  const [tripFilter, setTripFilter] = useState('ALL');
+  const [batchFilter, setBatchFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [sourceFilter, setSourceFilter] = useState('ALL');
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const [isOfflineModalOpen, setIsOfflineModalOpen] = useState(false);
+  const [pageSize, setPageSize] = useState<number>(BOOKINGS_PAGE_SIZE_OPTIONS[0]);
+  const [permitPendingOnly, setPermitPendingOnly] = useState(false);
+  const isMobileViewport = useIsMobileViewport();
+  const [openMenuBookingId, setOpenMenuBookingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openMenuBookingId) return;
+    const handleDocClick = () => setOpenMenuBookingId(null);
+    document.addEventListener('click', handleDocClick);
+    return () => document.removeEventListener('click', handleDocClick);
+  }, [openMenuBookingId]);
 
   const [statusTarget, setStatusTarget] = useState<AdminBookingSummary | null>(null);
   const [nextStatus, setNextStatus] = useState<AdminBookingStatusUpdateInput['status']>('CANCELLED');
@@ -89,14 +169,38 @@ export function AdminBookingsSection({
   const [balanceAmountInr, setBalanceAmountInr] = useState('');
   const [balanceReference, setBalanceReference] = useState('');
 
+  const [rosterTarget, setRosterTarget] = useState<AdminBookingSummary | null>(null);
+  const [rosterReferral, setRosterReferral] = useState('');
+  const [rosterRows, setRosterRows] = useState<AdminTravelerRosterItemInput[]>([]);
+
   const [isBusy, setIsBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const batchesById = useMemo(() => new Map(batches.map((b) => [b.id, b])), [batches]);
   const tripsById = useMemo(() => new Map(trips.map((t) => [t.id, t])), [trips]);
+  const activeTrips = useMemo(() => trips.filter((t) => t.isPublished), [trips]);
+  const availableBatches = useMemo(() => {
+    const activeTripIds = new Set(activeTrips.map((t) => t.id));
+    return batches
+      .filter((b) =>
+        tripFilter !== 'ALL'
+          ? b.tripId === tripFilter
+          : activeTripIds.size > 0
+            ? activeTripIds.has(b.tripId)
+            : true,
+      )
+      .sort((a, b) => a.startDate.localeCompare(b.startDate));
+  }, [batches, activeTrips, tripFilter]);
 
-  const filteredBookings = bookings.filter((b) => {
+  const scopedBookings = bookings.filter((b) => {
+    if (tripFilter !== 'ALL') {
+      const batch = batchesById.get(b.batchId);
+      if (!batch || batch.tripId !== tripFilter) return false;
+    }
+    if (batchFilter !== 'ALL' && b.batchId !== batchFilter) {
+      return false;
+    }
     if (statusFilter === 'DROPPED') {
       if (b.status !== 'EXPIRED' && b.status !== 'PAYMENT_FAILED') return false;
     } else if (statusFilter !== 'ALL' && b.status !== statusFilter) {
@@ -118,6 +222,52 @@ export function AdminBookingsSection({
     return true;
   });
 
+  /** Seat-level forest permit progress for the active trip/batch/status/search scope. */
+  const permitProgress = useMemo(() => {
+    let taken = 0;
+    let total = 0;
+    for (const b of scopedBookings) {
+      if (b.status !== 'CONFIRMED' && b.status !== 'COMPLETED') continue;
+      total += b.seatCount;
+      if (b.forestPermitTaken) taken += b.seatCount;
+    }
+    return { taken, total, pending: total - taken };
+  }, [scopedBookings]);
+
+  const filteredBookings = permitPendingOnly
+    ? scopedBookings.filter(
+        (b) => (b.status === 'CONFIRMED' || b.status === 'COMPLETED') && !b.forestPermitTaken,
+      )
+    : scopedBookings;
+
+  const kpis = useMemo(() => {
+    let confirmedSeats = 0;
+    let collectedAmountInr = 0;
+    let pendingBalanceInr = 0;
+    let checkedInCount = 0;
+    let eligibleCheckInCount = 0;
+
+    for (const b of filteredBookings) {
+      collectedAmountInr += getCollectedAmountInr(b);
+      if (b.status === 'CONFIRMED' || b.status === 'COMPLETED') {
+        confirmedSeats += b.seatCount;
+        pendingBalanceInr += b.balanceDueInr ?? 0;
+        eligibleCheckInCount += 1;
+        if (b.checkedInAt) {
+          checkedInCount += 1;
+        }
+      }
+    }
+
+    return {
+      confirmedSeats,
+      collectedAmountInr,
+      pendingBalanceInr,
+      checkedInCount,
+      eligibleCheckInCount,
+    };
+  }, [filteredBookings]);
+
   const paginatedBookings = paginateItems(filteredBookings, currentPage, pageSize);
 
   /** Reload bookings; only a manual sync announces itself, so action messages stay visible. */
@@ -128,6 +278,8 @@ export function AdminBookingsSection({
       const token = await getToken();
       if (!token) throw new Error('Administrator session expired.');
       const fresh = await fetchAdminBookings(token, {
+        tripId: tripFilter !== 'ALL' ? tripFilter : undefined,
+        batchId: batchFilter !== 'ALL' ? batchFilter : undefined,
         status: statusFilter,
         source: sourceFilter,
         search: searchQuery,
@@ -148,6 +300,8 @@ export function AdminBookingsSection({
       const token = await getToken();
       if (!token) throw new Error('Administrator session expired.');
       const blob = await downloadBookingsExport(token, format, {
+        tripId: tripFilter !== 'ALL' ? tripFilter : undefined,
+        batchId: batchFilter !== 'ALL' ? batchFilter : undefined,
         status: statusFilter,
         source: sourceFilter,
         search: searchQuery,
@@ -179,6 +333,107 @@ export function AdminBookingsSection({
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update check-in status.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleToggleForestPermit = async (
+    booking: AdminBookingSummary,
+    travelerId?: string,
+    currentVal?: boolean,
+  ) => {
+    setError(null);
+    setIsBusy(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Administrator session expired.');
+      const nextVal = travelerId ? !currentVal : !booking.forestPermitTaken;
+      const updated = await toggleAdminForestPermit(token, booking.id, {
+        forestPermitTaken: nextVal,
+        travelerId: travelerId ?? null,
+      });
+      onBookingsChange(bookings.map((b) => (b.id === updated.id ? updated : b)));
+      if (rosterTarget?.id === updated.id) {
+        setRosterTarget(updated);
+      }
+      setFeedback(
+        nextVal
+          ? `Forest permit marked Taken for ${updated.publicReference}.`
+          : `Forest permit marked Pending for ${updated.publicReference}.`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update forest permit status.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const openRosterEditor = (booking: AdminBookingSummary) => {
+    const existing = booking.travelers ?? [];
+    const totalRows = Math.max(booking.seatCount, existing.length);
+    const rows: AdminTravelerRosterItemInput[] = Array.from({ length: totalRows }, (_, idx) => {
+      const t = existing[idx];
+      if (t) {
+        return {
+          id: t.id,
+          fullName: t.fullName,
+          phone: t.phone ?? '',
+          age: t.age ?? null,
+          dob: t.dob ?? '',
+          idProofType: (t.idProofType as IdProofType | null | undefined) ?? null,
+          idProofNumber: t.idProofNumber ?? '',
+          forestPermitTaken: Boolean(t.forestPermitTaken),
+        };
+      }
+      return {
+        id: null,
+        fullName: idx === 0 ? booking.leadName : `${booking.leadName} (Guest ${idx + 1})`,
+        phone: idx === 0 ? booking.leadPhone : '',
+        age: null,
+        dob: '',
+        idProofType: null,
+        idProofNumber: '',
+        forestPermitTaken: Boolean(booking.forestPermitTaken),
+      };
+    });
+    setRosterTarget(booking);
+    setRosterReferral(booking.leadReferralSource ?? '');
+    setRosterRows(rows);
+    setStatusTarget(null);
+    setRefundTarget(null);
+    setBalanceTarget(null);
+  };
+
+  const handleSaveRoster = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rosterTarget) return;
+    setError(null);
+    setIsBusy(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Administrator session expired.');
+      const allPermitsTaken =
+        rosterRows.length > 0 && rosterRows.every((r) => Boolean(r.forestPermitTaken));
+      const updated = await updateAdminBookingRoster(token, rosterTarget.id, {
+        leadReferralSource: rosterReferral.trim() || null,
+        forestPermitTaken: allPermitsTaken,
+        travelers: rosterRows.map((r) => ({
+          id: r.id ?? null,
+          fullName: r.fullName.trim(),
+          phone: r.phone?.trim() || null,
+          age: r.age ?? null,
+          dob: r.dob?.trim() || null,
+          idProofType: r.idProofType ?? null,
+          idProofNumber: r.idProofNumber?.trim() || null,
+          forestPermitTaken: Boolean(r.forestPermitTaken),
+        })),
+      });
+      onBookingsChange(bookings.map((b) => (b.id === updated.id ? updated : b)));
+      setRosterTarget(null);
+      setFeedback(`Updated group roster & permit details for ${updated.publicReference}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save group roster.');
     } finally {
       setIsBusy(false);
     }
@@ -317,7 +572,7 @@ export function AdminBookingsSection({
   return (
     <section
       aria-labelledby="bookings-mgr-heading"
-      className="p-3.5 sm:p-gutter-lg md:p-gutter-xl rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-lg"
+      className="bg-white border border-stone-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div>
@@ -330,14 +585,13 @@ export function AdminBookingsSection({
         </div>
 
         <div className="flex flex-wrap items-center gap-gutter-xs">
-          {canUpdateStatus && batches.length > 0 && (
+          {onOpenOfflineDesk && (
             <button
               type="button"
-              disabled={isBusy}
-              onClick={() => setIsOfflineModalOpen(true)}
-              className="min-h-[40px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-md"
+              onClick={onOpenOfflineDesk}
+              className="min-h-[44px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-lg"
             >
-              + Offline Booking
+              + New Offline Booking
             </button>
           )}
           <button
@@ -367,51 +621,227 @@ export function AdminBookingsSection({
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-gutter-sm">
-        <input
-          type="search"
-          aria-label="Search bookings"
-          value={searchQuery}
-          onChange={(e) => {
-            setSearchQuery(e.target.value);
-            setCurrentPage(1);
-          }}
-          placeholder="Search reference, traveler name, email, or phone..."
-          className="flex-1 min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md"
-        />
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
+          <input
+            type="search"
+            aria-label="Search bookings"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(1);
+            }}
+            placeholder="Search reference, traveler name, email, or phone..."
+            className="flex-1 min-w-[220px] min-h-[42px] rounded-xl border border-stone-200 bg-white px-3.5 font-body text-sm text-[#0B1F17] placeholder:text-stone-400 focus:border-[#1E4635] focus:outline-none"
+          />
 
-        <select
-          aria-label="Filter bookings by source"
-          value={sourceFilter}
-          onChange={(e) => {
-            setSourceFilter(e.target.value);
-            setCurrentPage(1);
-          }}
-          className="min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm"
-        >
-          {SOURCE_FILTERS.map((sf) => (
-            <option key={sf.value} value={sf.value}>
-              {sf.label}
-            </option>
-          ))}
-        </select>
+          <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:items-center gap-2.5 shrink-0">
+            <select
+              aria-label="Filter bookings by trip"
+              value={tripFilter}
+              onChange={(e) => {
+                const nextTrip = e.target.value;
+                setTripFilter(nextTrip);
+                if (
+                  nextTrip !== 'ALL' &&
+                  batchFilter !== 'ALL' &&
+                  batchesById.get(batchFilter)?.tripId !== nextTrip
+                ) {
+                  setBatchFilter('ALL');
+                }
+                setCurrentPage(1);
+              }}
+              className="min-h-[42px] rounded-xl border border-stone-200 bg-white px-3 font-mono text-xs text-[#0B1F17] focus:border-[#1E4635] focus:outline-none"
+            >
+              <option value="ALL">All Trips</option>
+              {activeTrips.map((trip) => (
+                <option key={trip.id} value={trip.id}>
+                  {trip.title}
+                </option>
+              ))}
+            </select>
 
-        <select
-          aria-label="Filter bookings by status"
-          value={statusFilter}
-          onChange={(e) => {
-            setStatusFilter(e.target.value);
-            setCurrentPage(1);
-          }}
-          className="min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm"
-        >
-          {BOOKING_STATUS_FILTERS.map((st) => (
-            <option key={st} value={st}>
-              {st === 'DROPPED' ? 'DROPPED / EXPIRED HOLDS' : st}
-            </option>
-          ))}
-        </select>
+            <select
+              aria-label="Filter bookings by batch"
+              value={batchFilter}
+              onChange={(e) => {
+                setBatchFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="min-h-[42px] rounded-xl border border-stone-200 bg-white px-3 font-mono text-xs text-[#0B1F17] focus:border-[#1E4635] focus:outline-none"
+            >
+              <option value="ALL">All Batches</option>
+              {availableBatches.map((batch) => {
+                const trip = tripsById.get(batch.tripId);
+                const dateLabel = formatBatchShortDate(batch.startDate);
+                return (
+                  <option key={batch.id} value={batch.id}>
+                    {tripFilter === 'ALL' && trip
+                      ? `${trip.title} • ${dateLabel} (${batch.batchCode})`
+                      : `${dateLabel} (${batch.batchCode})`}
+                  </option>
+                );
+              })}
+            </select>
+
+            <select
+              aria-label="Filter bookings by source"
+              value={sourceFilter}
+              onChange={(e) => {
+                setSourceFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="min-h-[42px] rounded-xl border border-stone-200 bg-white px-3 font-mono text-xs text-[#0B1F17] focus:border-[#1E4635] focus:outline-none"
+            >
+              {SOURCE_FILTERS.map((sf) => (
+                <option key={sf.value} value={sf.value}>
+                  {sf.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Quick status filters">
+            {STATUS_PILLS.map((pill) => {
+              const isActive = statusFilter === pill.value;
+              return (
+                <button
+                  key={pill.value}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter(pill.value);
+                    setCurrentPage(1);
+                  }}
+                  className={
+                    isActive
+                      ? 'rounded-full bg-[#1E4635] px-3.5 py-1.5 font-label text-xs font-semibold text-white shadow-xs transition-colors'
+                      : 'rounded-full border border-stone-200 bg-white px-3.5 py-1.5 font-label text-xs font-medium text-stone-600 hover:border-[#1E4635]/40 hover:text-[#0B1F17] transition-colors'
+                  }
+                >
+                  {pill.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <select
+            aria-label="Filter bookings by status"
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="min-h-[34px] rounded-full border border-stone-200 bg-white px-3 font-mono text-xs text-stone-700 focus:border-[#1E4635] focus:outline-none"
+          >
+            {BOOKING_STATUS_FILTERS.map((st) => (
+              <option key={st} value={st}>
+                {st === 'ALL'
+                  ? 'All Statuses'
+                  : st === 'DROPPED'
+                    ? 'DROPPED / EXPIRED HOLDS'
+                    : st}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
+
+      <div
+        data-testid="bookings-kpi-strip"
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"
+      >
+        <div className="bg-white border border-stone-200/80 border-l-4 border-l-[#1E4635] rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(11,31,23,0.03)] flex items-start justify-between gap-3">
+          <div>
+            <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-[#1E4635]">
+              Confirmed Seats
+            </p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-[#0B1F17]">
+              {kpis.confirmedSeats}
+            </p>
+            <p className="mt-0.5 font-body text-xs text-stone-500">Active trekkers booked</p>
+          </div>
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EAF2EE] text-[#1E4635]">
+            <Users className="h-4 w-4" aria-hidden="true" />
+          </span>
+        </div>
+
+        <div className="bg-white border border-stone-200/80 border-l-4 border-l-[#1E4635] rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(11,31,23,0.03)] flex items-start justify-between gap-3">
+          <div>
+            <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-[#1E4635]">
+              Collected Amount
+            </p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-[#0B1F17]">
+              ₹{kpis.collectedAmountInr.toLocaleString('en-IN')}
+            </p>
+            <p className="mt-0.5 font-body text-xs text-stone-500">Online &amp; offline receipts</p>
+          </div>
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EAF2EE] text-[#1E4635]">
+            <IndianRupee className="h-4 w-4" aria-hidden="true" />
+          </span>
+        </div>
+
+        <div className="bg-white border border-stone-200/80 border-l-4 border-l-[#C5A059] rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(11,31,23,0.03)] flex items-start justify-between gap-3">
+          <div>
+            <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-[#1E4635]">
+              Pending Balance Due
+            </p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-[#1E4635]">
+              ₹{kpis.pendingBalanceInr.toLocaleString('en-IN')}
+            </p>
+            <p className="mt-0.5 font-body text-xs text-stone-500">Remaining advance dues</p>
+          </div>
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-[#1E4635]">
+            <Clock className="h-4 w-4" aria-hidden="true" />
+          </span>
+        </div>
+
+        <div className="bg-white border border-stone-200/80 border-l-4 border-l-[#1E4635] rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(11,31,23,0.03)] flex items-start justify-between gap-3">
+          <div>
+            <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-[#1E4635]">
+              Checked-In
+            </p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-[#0B1F17]">
+              {kpis.checkedInCount} / {kpis.eligibleCheckInCount}
+            </p>
+            <p className="mt-0.5 font-body text-xs text-stone-500">Verified at basecamp</p>
+          </div>
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EAF2EE] text-[#1E4635]">
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+          </span>
+        </div>
+      </div>
+
+      {permitProgress.total > 0 && (
+        <div
+          data-testid="permit-progress"
+          className="flex flex-wrap items-center gap-2 rounded-2xl border border-champagne/40 bg-[#FAF8F5] p-3"
+        >
+          <p className="mr-auto text-sm font-semibold text-on-surface">
+            Permits:{' '}
+            <span className="tabular-nums">
+              {permitProgress.taken} / {permitProgress.total}
+            </span>{' '}
+            Taken • <span className="tabular-nums text-[#1E4635]">{permitProgress.pending}</span> Pending
+          </p>
+          <button
+            type="button"
+            aria-pressed={permitPendingOnly}
+            onClick={() => {
+              setPermitPendingOnly((v) => !v);
+              setCurrentPage(1);
+            }}
+            className={`min-h-[44px] rounded-full px-4 text-sm font-semibold ${
+              permitPendingOnly
+                ? 'bg-primary text-on-primary'
+                : 'border border-champagne bg-white text-primary'
+            }`}
+          >
+            {permitPendingOnly ? 'Showing Pending Permits ✕' : 'Show Pending Permits Only'}
+          </button>
+        </div>
+      )}
 
       {feedback && (
         <p role="status" className="font-body text-body-md text-success">
@@ -424,43 +854,202 @@ export function AdminBookingsSection({
         </p>
       )}
 
-      <div className="overflow-x-auto rounded-md border border-outline-variant bg-surface">
+      {isMobileViewport ? (
+        <div data-testid="mobile-field-roster" className="flex flex-col gap-3">
+          {filteredBookings.length === 0 ? (
+            <div className="rounded-2xl border border-stone-200 bg-white px-5 py-8 text-center text-stone-500">
+              No matching bookings found.
+            </div>
+          ) : (
+            paginatedBookings.map((booking) => {
+              const batch = batchesById.get(booking.batchId);
+              const trip = batch ? tripsById.get(batch.tripId) : undefined;
+              const showCheckIn =
+                canUpdateStatus &&
+                (booking.status === 'CONFIRMED' || booking.status === 'COMPLETED');
+              const showRecordBalance =
+                canRecordBalance &&
+                booking.status === 'CONFIRMED' &&
+                (booking.balanceDueInr ?? 0) > 0;
+              return (
+                <article
+                  key={booking.id}
+                  data-testid={`mobile-roster-card-${booking.publicReference}`}
+                  className="rounded-2xl border border-stone-200/85 bg-white p-4 shadow-sm flex flex-col gap-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-mono text-xs font-semibold text-[#1E4635]">
+                        {booking.publicReference}
+                        {booking.bookingSource && booking.bookingSource !== 'WEBSITE'
+                          ? ` · ${booking.bookingSource}`
+                          : ''}
+                        {booking.leadReferralSource ? ` · Lead: ${booking.leadReferralSource}` : ''}
+                      </p>
+                      <h3 className="font-body text-base font-semibold text-[#0B1F17] truncate">
+                        {booking.leadName}
+                      </h3>
+                      <p className="font-mono text-xs text-stone-500 truncate">
+                        {booking.leadPhone}
+                      </p>
+                    </div>
+                    <span className={statusBadgeClass(booking.status)}>{booking.status}</span>
+                  </div>
+
+                  {(trip || batch) && (
+                    <div>
+                      <span
+                        data-testid={`admin-booking-trip-batch-${booking.publicReference}`}
+                        className="inline-flex items-center rounded-full border border-[#1E4635]/20 bg-[#EAF2EE]/70 px-2.5 py-0.5 font-label text-[11px] font-medium text-[#0B1F17]"
+                      >
+                        {trip ? trip.title : batch?.batchCode}
+                        {batch ? ` • ${formatBatchShortDate(batch.startDate)}` : ''}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between border-y border-stone-100 py-2 text-xs font-mono tabular-nums">
+                    <span className="text-stone-600">{booking.seatCount} Seat(s)</span>
+                    <span className="font-semibold text-[#0B1F17]">
+                      ₹{booking.totalAmountInr.toLocaleString('en-IN')}
+                    </span>
+                    {(booking.balanceDueInr ?? 0) > 0 ? (
+                      <span className="font-semibold text-[#1E4635]">
+                        Due ₹{(booking.balanceDueInr ?? 0).toLocaleString('en-IN')}
+                      </span>
+                    ) : (
+                      <span className="text-[#1E4635]">Settled</span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2">
+                    {showCheckIn && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleToggleCheckIn(booking)}
+                        className={
+                          booking.checkedInAt
+                            ? 'min-h-[44px] w-full rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-sm font-semibold text-emerald-800'
+                            : 'min-h-[44px] w-full rounded-xl bg-[#1E4635] px-3 text-sm font-semibold text-white'
+                        }
+                      >
+                        {booking.checkedInAt ? 'Checked In ✓' : 'Check In'}
+                      </button>
+                    )}
+                    {canUpdateStatus && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleToggleForestPermit(booking)}
+                          className={
+                            booking.forestPermitTaken
+                              ? 'min-h-[44px] rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800'
+                              : 'min-h-[44px] rounded-xl border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-800'
+                          }
+                        >
+                          {booking.forestPermitTaken ? 'Permit Taken ✓' : 'Permit Pending'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openRosterEditor(booking)}
+                          className="min-h-[44px] rounded-xl border border-stone-300 bg-stone-50 px-3 text-xs font-semibold text-[#0B1F17]"
+                        >
+                          Roster ({booking.travelers?.length ?? booking.seatCount})
+                        </button>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-2 gap-2">
+                      {showRecordBalance && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBalanceTarget(booking);
+                            setBalanceAmountInr(String(booking.balanceDueInr ?? 0));
+                            setStatusTarget(null);
+                            setRefundTarget(null);
+                          }}
+                          className="min-h-[44px] rounded-xl border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-[#1E4635]"
+                        >
+                          Record Balance
+                        </button>
+                      )}
+                      {whatsappTemplates && (
+                        <a
+                          href={buildQuickWhatsAppHref(booking, whatsappTemplates)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`min-h-[44px] inline-flex items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 text-xs font-semibold text-[#1E4635] ${showRecordBalance ? '' : 'col-span-2'}`}
+                        >
+                          WhatsApp
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })
+          )}
+        </div>
+      ) : (
+      <div className={ADMIN_TABLE_WRAP}>
+        <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-outline-variant bg-surface-container-low font-label text-label-sm text-on-surface-variant">
-              <th className="px-gutter-md py-gutter-sm">Reference</th>
-              <th className="px-gutter-md py-gutter-sm">Lead Traveler</th>
-              <th className="px-gutter-md py-gutter-sm">Seats</th>
-              <th className="px-gutter-md py-gutter-sm">Amount</th>
-              <th className="px-gutter-md py-gutter-sm">Status</th>
+            <tr className={ADMIN_TABLE_THEAD_ROW}>
+              <th className={ADMIN_TABLE_TH}>Reference</th>
+              <th className={ADMIN_TABLE_TH}>Lead Traveler</th>
+              <th className={ADMIN_TABLE_TH}>Seats</th>
+              <th className={ADMIN_TABLE_TH}>Amount</th>
+              <th className={ADMIN_TABLE_TH}>Status</th>
               {(canUpdateStatus || canInitiateRefund || canRecordBalance) && (
-                <th className="px-gutter-md py-gutter-sm text-right">Actions</th>
+                <th className={`${ADMIN_TABLE_TH} text-right`}>Actions</th>
               )}
             </tr>
           </thead>
-          <tbody className="divide-y divide-outline-variant font-body text-body-sm">
+          <tbody className="divide-y divide-stone-100 font-body text-body-sm">
             {filteredBookings.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-gutter-md py-gutter-lg text-center text-on-surface-variant">
+                <td colSpan={6} className="px-5 py-8 text-center text-stone-500">
                   No matching bookings found.
                 </td>
               </tr>
             ) : (
-              paginatedBookings.map((booking) => (
-                <tr key={booking.id}>
-                  <td className="px-gutter-md py-gutter-sm font-mono text-primary">
+              paginatedBookings.map((booking) => {
+                const batch = batchesById.get(booking.batchId);
+                const trip = batch ? tripsById.get(batch.tripId) : undefined;
+                return (
+                <tr key={booking.id} className={ADMIN_TABLE_TR}>
+                  <td className={`${ADMIN_TABLE_TD} font-mono text-primary`}>
                     <div>{booking.publicReference}</div>
                     {booking.bookingSource && booking.bookingSource !== 'WEBSITE' && (
                       <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-secondary-container text-on-secondary-container text-[10px]">
                         {booking.bookingSource}
                       </span>
                     )}
+                    {booking.leadReferralSource && (
+                      <div className="mt-0.5 text-[11px] font-label text-secondary">
+                        Lead: {booking.leadReferralSource}
+                      </div>
+                    )}
                   </td>
-                  <td className="px-gutter-md py-gutter-sm">
+                  <td className={ADMIN_TABLE_TD}>
                     <div className="font-medium text-on-surface">{booking.leadName}</div>
                     <div className="font-mono text-mono-sm text-on-surface-variant">
                       {booking.leadEmail} • {booking.leadPhone}
                     </div>
+                    {(trip || batch) && (
+                      <div className="mt-1">
+                        <span
+                          data-testid={`admin-booking-trip-batch-${booking.publicReference}`}
+                          className="inline-flex items-center rounded-full border border-[#1E4635]/20 bg-[#EAF2EE]/70 px-2.5 py-0.5 font-label text-[11px] font-medium text-[#0B1F17]"
+                        >
+                          {trip ? trip.title : batch?.batchCode}
+                          {batch ? ` • ${formatBatchShortDate(batch.startDate)}` : ''}
+                        </span>
+                      </div>
+                    )}
                     {booking.packageName && (
                       <div
                         data-testid={`admin-booking-package-${booking.publicReference}`}
@@ -482,10 +1071,10 @@ export function AdminBookingsSection({
                       </div>
                     )}
                   </td>
-                  <td className="px-gutter-md py-gutter-sm font-mono tabular-nums">
+                  <td className={`${ADMIN_TABLE_TD} font-mono tabular-nums`}>
                     {booking.seatCount}
                   </td>
-                  <td className="px-gutter-md py-gutter-sm font-mono tabular-nums">
+                  <td className={`${ADMIN_TABLE_TD} font-mono tabular-nums`}>
                     ₹{booking.totalAmountInr.toLocaleString('en-IN')}
                     {(booking.groupDiscountInr ?? 0) + (booking.promoDiscountInr ?? 0) > 0 && (
                       <div className="text-mono-sm text-on-surface-variant">
@@ -513,19 +1102,66 @@ export function AdminBookingsSection({
                       </div>
                     )}
                   </td>
-                  <td className="px-gutter-md py-gutter-sm font-mono">{booking.status}</td>
-                  {(canUpdateStatus || canInitiateRefund || canRecordBalance) && (
-                    <td className="px-gutter-md py-gutter-sm text-right">
-                      <div className="inline-flex flex-wrap justify-end items-center gap-gutter-xs">
+                  <td className={ADMIN_TABLE_TD}>
+                    <div className="flex flex-col items-start gap-1">
+                      <span className={statusBadgeClass(booking.status)}>{booking.status}</span>
+                      {canUpdateStatus ? (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleToggleForestPermit(booking)}
+                          className={
+                            booking.forestPermitTaken
+                              ? 'inline-flex items-center rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-100'
+                              : 'inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 hover:bg-amber-100'
+                          }
+                          title="Toggle Forest Permit Status"
+                        >
+                          {booking.forestPermitTaken ? 'Permit Taken ✓' : 'Permit Pending'}
+                        </button>
+                      ) : (
+                        <span className="text-[10px] font-mono text-on-surface-variant">
+                          {booking.forestPermitTaken ? 'Permit Taken' : 'Permit Pending'}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  {(canUpdateStatus || canInitiateRefund || canRecordBalance) && (() => {
+                    const showComplete = canUpdateStatus && booking.status === 'CONFIRMED';
+                    const showRecordBalance =
+                      canRecordBalance &&
+                      booking.status === 'CONFIRMED' &&
+                      (booking.balanceDueInr ?? 0) > 0;
+                    const showRefund = canInitiateRefund && booking.status === 'CONFIRMED';
+                    const showCancel =
+                      canUpdateStatus &&
+                      booking.status !== 'CANCELLED' &&
+                      booking.status !== 'COMPLETED';
+                    const hasMoreActions =
+                      showComplete || showRecordBalance || showRefund || showCancel;
+                    const isMenuOpen = openMenuBookingId === booking.id;
+
+                    return (
+                    <td className={`${ADMIN_TABLE_TD} text-right`}>
+                      <div className="inline-flex items-center justify-end gap-1.5">
                         {whatsappTemplates && (
                           <a
                             href={buildQuickWhatsAppHref(booking, whatsappTemplates)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="px-2 py-1 rounded border border-success text-success font-label text-label-sm"
+                            className="inline-flex items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-xs font-medium text-[#1E4635] hover:border-[#1E4635] transition-colors"
                           >
                             WhatsApp
                           </a>
+                        )}
+                        {canUpdateStatus && (
+                          <button
+                            type="button"
+                            onClick={() => openRosterEditor(booking)}
+                            className={ADMIN_TABLE_ACTION_BTN}
+                          >
+                            Roster ({booking.travelers?.length ?? booking.seatCount})
+                          </button>
                         )}
                         {canUpdateStatus &&
                           (booking.status === 'CONFIRMED' || booking.status === 'COMPLETED') && (
@@ -533,101 +1169,137 @@ export function AdminBookingsSection({
                               type="button"
                               disabled={isBusy}
                               onClick={() => void handleToggleCheckIn(booking)}
-                              className={`px-2 py-1 rounded border font-label text-label-sm ${
+                              className={
                                 booking.checkedInAt
-                                  ? 'border-primary bg-primary-container text-on-primary-container'
-                                  : 'border-outline-variant bg-surface text-on-surface'
-                              }`}
+                                  ? 'inline-flex items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition-colors'
+                                  : ADMIN_TABLE_ACTION_BTN
+                              }
                             >
-                              {booking.checkedInAt ? '✓ Checked In' : 'Check In'}
+                              {booking.checkedInAt ? 'Checked In ✓' : 'Check In'}
                             </button>
                           )}
-                        {canUpdateStatus && booking.status === 'CONFIRMED' && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setStatusTarget(booking);
-                              setNextStatus('COMPLETED');
-                              setRefundTarget(null);
-                            }}
-                            className="px-2 py-1 rounded border border-success text-success font-label text-label-sm"
-                          >
-                            Mark Completed
-                          </button>
-                        )}
                         {canUpdateStatus &&
                           booking.status !== 'CONFIRMED' &&
                           booking.status !== 'COMPLETED' && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setStatusTarget(booking);
-                              setNextStatus('CONFIRMED');
-                              setRefundTarget(null);
-                            }}
-                            className="px-2 py-1 rounded border border-outline-variant bg-surface-container-low font-label text-label-sm"
-                          >
-                            Confirm
-                          </button>
-                        )}
-                        {canUpdateStatus &&
-                          booking.status !== 'CANCELLED' &&
-                          booking.status !== 'COMPLETED' && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setStatusTarget(booking);
-                              setNextStatus('CANCELLED');
-                              setRefundTarget(null);
-                            }}
-                            className="px-2 py-1 rounded bg-error-container text-on-error-container font-label text-label-sm"
-                          >
-                            Cancel
-                          </button>
-                        )}
-                        {canRecordBalance &&
-                          booking.status === 'CONFIRMED' &&
-                          (booking.balanceDueInr ?? 0) > 0 && (
                             <button
                               type="button"
                               onClick={() => {
-                                setBalanceTarget(booking);
-                                setBalanceAmountInr(String(booking.balanceDueInr ?? 0));
-                                setStatusTarget(null);
+                                setStatusTarget(booking);
+                                setNextStatus('CONFIRMED');
                                 setRefundTarget(null);
                               }}
-                              className="px-2 py-1 rounded border border-primary text-primary font-label text-label-sm"
+                              className={ADMIN_TABLE_ACTION_BTN}
                             >
-                              Record Balance
+                              Confirm
                             </button>
                           )}
-                        {canInitiateRefund && booking.status === 'CONFIRMED' && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setRefundTarget(booking);
-                              setRefundAmountInr('');
-                              setStatusTarget(null);
-                            }}
-                            className="px-2 py-1 rounded bg-secondary-container text-on-secondary-container font-label text-label-sm"
-                          >
-                            Refund
-                          </button>
+
+                        {hasMoreActions && (
+                          <div className="relative">
+                            <button
+                              type="button"
+                              aria-label={`More actions for ${booking.publicReference}`}
+                              aria-expanded={isMenuOpen}
+                              aria-haspopup="menu"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenMenuBookingId(isMenuOpen ? null : booking.id);
+                              }}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-600 hover:border-[#1E4635] hover:text-[#1E4635] transition-colors"
+                            >
+                              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                            </button>
+
+                            {isMenuOpen && (
+                              <div
+                                role="menu"
+                                onClick={(e) => e.stopPropagation()}
+                                className="absolute right-0 top-full z-30 mt-1.5 w-44 rounded-xl border border-stone-200 bg-white p-1.5 shadow-lg text-left"
+                              >
+                                {showComplete && (
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setStatusTarget(booking);
+                                      setNextStatus('COMPLETED');
+                                      setRefundTarget(null);
+                                      setOpenMenuBookingId(null);
+                                    }}
+                                    className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#0B1F17] hover:bg-stone-100"
+                                  >
+                                    Mark Completed
+                                  </button>
+                                )}
+                                {showRecordBalance && (
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setBalanceTarget(booking);
+                                      setBalanceAmountInr(String(booking.balanceDueInr ?? 0));
+                                      setStatusTarget(null);
+                                      setRefundTarget(null);
+                                      setOpenMenuBookingId(null);
+                                    }}
+                                    className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#0B1F17] hover:bg-stone-100"
+                                  >
+                                    Record Balance
+                                  </button>
+                                )}
+                                {showRefund && (
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setRefundTarget(booking);
+                                      setRefundAmountInr('');
+                                      setStatusTarget(null);
+                                      setOpenMenuBookingId(null);
+                                    }}
+                                    className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#0B1F17] hover:bg-stone-100"
+                                  >
+                                    Refund
+                                  </button>
+                                )}
+                                {showCancel && (
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => {
+                                      setStatusTarget(booking);
+                                      setNextStatus('CANCELLED');
+                                      setRefundTarget(null);
+                                      setOpenMenuBookingId(null);
+                                    }}
+                                    className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                                  >
+                                    Cancel
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         )}
                       </div>
                     </td>
-                  )}
+                    );
+                  })()}
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>
+        </div>
       </div>
+      )}
 
       <TablePagination
         totalItems={filteredBookings.length}
         currentPage={currentPage}
         pageSize={pageSize}
+        pageSizeOptions={BOOKINGS_PAGE_SIZE_OPTIONS}
         onPageChange={setCurrentPage}
         onPageSizeChange={setPageSize}
       />
@@ -635,7 +1307,7 @@ export function AdminBookingsSection({
       {statusTarget && (
         <form
           onSubmit={handleStatusSubmit}
-          className="studio-card flex flex-col"
+          className="border-t border-stone-200/60 pt-6 flex flex-col space-y-6"
         >
           <StudioFormHeader eyebrow="Booking status" titleClassName="text-title-md" title={<>
             Update {statusTarget.publicReference} → {nextStatus}
@@ -671,7 +1343,7 @@ export function AdminBookingsSection({
         <form
           aria-label={`Record balance for ${balanceTarget.publicReference}`}
           onSubmit={handleBalanceSubmit}
-          className="studio-card flex flex-col"
+          className="border-t border-stone-200/60 pt-6 flex flex-col space-y-6"
         >
           <StudioFormHeader eyebrow="Balance payment" titleClassName="text-title-md" title={<>
             Record ₹{(balanceTarget.balanceDueInr ?? 0).toLocaleString('en-IN')} balance for{' '}
@@ -742,7 +1414,7 @@ export function AdminBookingsSection({
       {refundTarget && (
         <form
           onSubmit={handleRefundSubmit}
-          className="studio-card flex flex-col"
+          className="border-t border-stone-200/60 pt-6 flex flex-col space-y-6"
         >
           <StudioFormHeader eyebrow="Refund" titleClassName="text-title-md" title={<>
             Initiate Refund for {refundTarget.publicReference} (Paid online ₹
@@ -794,17 +1466,144 @@ export function AdminBookingsSection({
           </div>
         </form>
       )}
-      <AdminOfflineBookingModal
-        isOpen={isOfflineModalOpen}
-        batches={batches}
-        trips={trips}
-        getToken={getToken}
-        onClose={() => setIsOfflineModalOpen(false)}
-        onCreated={(created) => {
-          onBookingsChange([created, ...bookings]);
-          setFeedback(`Created offline booking ${created.publicReference}.`);
-        }}
-      />
+      {rosterTarget && (
+        <form
+          onSubmit={handleSaveRoster}
+          className="p-gutter-lg rounded-lg bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-md"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-headline text-title-md text-on-surface">
+                Group Roster &amp; Forest Permits — {rosterTarget.publicReference}
+              </h3>
+              <p className="font-body text-xs text-on-surface-variant">
+                Edit lead referral source, traveler DOB, ID proofs, and per-traveler forest permits.
+              </p>
+            </div>
+            <label className="flex items-center gap-2 text-xs">
+              <span className="font-label text-on-surface-variant">Lead / Referral:</span>
+              <input
+                type="text"
+                value={rosterReferral}
+                onChange={(e) => setRosterReferral(e.target.value)}
+                placeholder="Shibil / Thasni / Instagram"
+                className="min-h-[36px] rounded border border-outline-variant bg-surface px-2 text-xs"
+              />
+            </label>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            {rosterRows.map((row, idx) => (
+              <div
+                key={row.id ?? `new-${idx}`}
+                className="grid grid-cols-1 sm:grid-cols-6 gap-2 rounded-md border border-outline-variant bg-surface p-2.5 items-center"
+              >
+                <input
+                  type="text"
+                  required
+                  value={row.fullName}
+                  onChange={(e) =>
+                    setRosterRows((prev) =>
+                      prev.map((item, i) => (i === idx ? { ...item, fullName: e.target.value } : item)),
+                    )
+                  }
+                  placeholder={`Traveler ${idx + 1} Name`}
+                  className="min-h-[38px] rounded border border-outline-variant px-2 text-xs"
+                />
+                <input
+                  type="tel"
+                  value={row.phone ?? ''}
+                  onChange={(e) =>
+                    setRosterRows((prev) =>
+                      prev.map((item, i) => (i === idx ? { ...item, phone: e.target.value } : item)),
+                    )
+                  }
+                  placeholder="Phone"
+                  className="min-h-[38px] rounded border border-outline-variant px-2 text-xs font-mono"
+                />
+                <input
+                  type="date"
+                  value={row.dob ?? ''}
+                  onChange={(e) =>
+                    setRosterRows((prev) =>
+                      prev.map((item, i) => (i === idx ? { ...item, dob: e.target.value } : item)),
+                    )
+                  }
+                  aria-label={`Roster Traveler ${idx + 1} DOB`}
+                  className="min-h-[38px] rounded border border-outline-variant px-2 text-xs font-mono"
+                />
+                <select
+                  value={row.idProofType ?? ''}
+                  onChange={(e) =>
+                    setRosterRows((prev) =>
+                      prev.map((item, i) =>
+                        i === idx
+                          ? { ...item, idProofType: (e.target.value || null) as IdProofType | null }
+                          : item,
+                      ),
+                    )
+                  }
+                  className="min-h-[38px] rounded border border-outline-variant bg-surface px-2 text-xs"
+                >
+                  <option value="">ID Proof Type</option>
+                  <option value="Aadhaar">Aadhaar</option>
+                  <option value="PAN">PAN</option>
+                  <option value="Driving License">Driving License</option>
+                </select>
+                <input
+                  type="text"
+                  value={row.idProofNumber ?? ''}
+                  onChange={(e) =>
+                    setRosterRows((prev) =>
+                      prev.map((item, i) =>
+                        i === idx ? { ...item, idProofNumber: e.target.value } : item,
+                      ),
+                    )
+                  }
+                  placeholder="ID Number"
+                  className="min-h-[38px] rounded border border-outline-variant px-2 text-xs font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRosterRows((prev) =>
+                      prev.map((item, i) =>
+                        i === idx
+                          ? { ...item, forestPermitTaken: !item.forestPermitTaken }
+                          : item,
+                      ),
+                    )
+                  }
+                  className={
+                    row.forestPermitTaken
+                      ? 'min-h-[38px] rounded border border-emerald-300 bg-emerald-50 px-2 text-xs font-semibold text-emerald-800'
+                      : 'min-h-[38px] rounded border border-amber-300 bg-amber-50 px-2 text-xs font-semibold text-amber-800'
+                  }
+                >
+                  {row.forestPermitTaken ? 'Permit Taken ✓' : 'Permit Pending'}
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="studio-actions">
+            <button
+              type="submit"
+              disabled={isBusy}
+              className="min-h-[40px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-md"
+            >
+              {isBusy ? 'Saving...' : 'Save Roster & Permits'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRosterTarget(null)}
+              className="min-h-[40px] px-gutter-md rounded-md border border-outline-variant font-label text-label-md"
+            >
+              Close
+            </button>
+          </div>
+        </form>
+      )}
     </section>
   );
 }

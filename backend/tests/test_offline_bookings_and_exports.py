@@ -256,7 +256,7 @@ async def test_excel_formula_sanitization_and_pdf_manifest_export(
     ws1 = wb["Bookings & Revenue"]
     # Sanitized leading single quote prevents spreadsheet execution
     assert ws1.cell(row=2, column=7).value == "'=CMD|'/C calc'!A0"
-    assert ws1.cell(row=2, column=18).value == "'@SUM(1,1)"
+    assert ws1.cell(row=2, column=21).value == "'@SUM(1,1)"
 
     pdf_res = await client.get(
         "/api/admin/bookings/export.pdf?source=OFFLINE", headers=ops_headers
@@ -292,3 +292,85 @@ async def test_cms_whatsapp_templates_roundtrip(
     public = await client.get("/api/public/settings")
     assert public.status_code == 200
     assert "whatsappTemplates" not in public.json()
+
+
+@pytest.mark.asyncio
+async def test_safety_profile_manifest_export_and_self_serve_balance(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    _, batch = await _seed_trip_and_batch(db_session)
+    ops_headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.OPERATIONS_MANAGER)
+
+    created = await client.post(
+        "/api/admin/bookings/offline",
+        headers=ops_headers,
+        json={
+            "batchId": str(batch.id),
+            "bookingSource": "WHATSAPP",
+            "seatCount": 2,
+            "leadName": "Meera Krishnan",
+            "leadEmail": "meera@example.com",
+            "leadPhone": "+919845001122",
+            "packageId": "pkg-blr",
+            "amountPaidInr": 3000,
+            "paymentMethod": "UPI_DIRECT",
+        },
+    )
+    assert created.status_code == 201
+    booking = created.json()
+    ref = booking["publicReference"]
+    lookup_res = await client.get(f"/api/public/bookings/{ref}?email=meera@example.com")
+    assert lookup_res.status_code == 200
+    co_traveler_id = lookup_res.json()["travelers"][0]["id"]
+
+    # Save safety profile, blood group, medical notes, waiver, and co-traveler details
+    safety_res = await client.put(
+        f"/api/public/bookings/{ref}/safety-profile?email=meera@example.com",
+        json={
+            "emergencyContactName": "Suresh Krishnan",
+            "emergencyContactPhone": "+919845009999",
+            "bloodGroup": "O+",
+            "medicalNotes": "Mild dust allergy",
+            "waiverAccepted": True,
+            "travelers": [
+                {
+                    "travelerId": co_traveler_id,
+                    "fullName": "Arjun Krishnan",
+                    "age": 29,
+                }
+            ],
+        },
+    )
+    assert safety_res.status_code == 200
+    safety_data = safety_res.json()
+    assert safety_data["bloodGroup"] == "O+"
+    assert safety_data["medicalNotes"] == "Mild dust allergy"
+    assert safety_data["waiverAcceptedAt"] is not None
+    assert safety_data["travelers"][0]["fullName"] == "Arjun Krishnan"
+    assert safety_data["travelers"][0]["age"] == 29
+
+    # Export Excel includes Blood Group, Waiver Status, Medical Notes, and Co-Traveler
+    xlsx_res = await client.get("/api/admin/bookings/export.xlsx", headers=ops_headers)
+    assert xlsx_res.status_code == 200
+    wb = openpyxl.load_workbook(io.BytesIO(xlsx_res.content))
+    ws2 = wb["Traveller Manifest"]
+    headers = [ws2.cell(row=1, column=c).value for c in range(1, ws2.max_column + 1)]
+    assert "Blood Group" in headers
+    assert "Waiver Status" in headers
+    assert "Medical Notes" in headers
+    manifest_names = [ws2.cell(row=r, column=4).value for r in range(2, ws2.max_row + 1)]
+    assert "Arjun Krishnan" in manifest_names
+
+    # Export PDF renders cleanly
+    pdf_res = await client.get("/api/admin/bookings/export.pdf", headers=ops_headers)
+    assert pdf_res.status_code == 200
+    assert pdf_res.content.startswith(b"%PDF-")
+
+    # Self-serve balance order creation
+    bal_order_res = await client.post(
+        f"/api/public/bookings/{ref}/balance/order?email=meera@example.com"
+    )
+    assert bal_order_res.status_code == 201
+    bal_order = bal_order_res.json()
+    assert bal_order["amountPaise"] == booking["balanceDueInr"] * 100
+    assert bal_order["orderId"]

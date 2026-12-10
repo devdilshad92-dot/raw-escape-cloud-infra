@@ -27,7 +27,7 @@ export function AdminExpeditionWaveFieldset({ draft, onChange }: AdminExpedition
 
   return (
     <div className="flex flex-col gap-gutter-lg pt-gutter-md border-t border-outline-variant">
-      <fieldset className="flex flex-col gap-gutter-sm pt-gutter-md border-t border-outline-variant">
+      <fieldset className="flex flex-col gap-gutter-sm pt-6 border-t border-stone-200/60">
         <legend className="font-label text-label-lg text-on-surface">
           Elevation Benchmark Scale (Altitude Landmarks)
         </legend>
@@ -149,7 +149,7 @@ export function AdminExpeditionWaveFieldset({ draft, onChange }: AdminExpedition
         )}
       </fieldset>
 
-      <fieldset className="flex flex-col gap-gutter-sm pt-gutter-md border-t border-outline-variant">
+      <fieldset className="flex flex-col gap-gutter-sm pt-6 border-t border-stone-200/60">
         <legend className="font-label text-label-lg text-on-surface">
           Bring Your Squad Auto-Referral Codes
         </legend>
@@ -184,7 +184,7 @@ export function AdminExpeditionWaveFieldset({ draft, onChange }: AdminExpedition
         </div>
       </fieldset>
 
-      <fieldset className="flex flex-col gap-gutter-sm pt-gutter-md border-t border-outline-variant">
+      <fieldset className="flex flex-col gap-gutter-sm pt-6 border-t border-stone-200/60">
         <legend className="font-label text-label-lg text-on-surface">
           Quick-WhatsApp Booking Templates
         </legend>

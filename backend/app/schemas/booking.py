@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.public import (
     MAX_GEAR_ITEMS,
@@ -20,11 +20,21 @@ class TravelerCreateSchema(CamelModel):
 
     full_name: str = Field(min_length=2, max_length=150)
     age: int | None = Field(default=None, ge=1, le=120)
+    dob: date | None = None
     gender: str | None = Field(default=None, max_length=32)
     phone: str | None = Field(default=None, max_length=32)
+    id_proof_type: Literal["Aadhaar", "PAN", "Driving License"] | None = None
+    id_proof_number: str | None = Field(default=None, max_length=64)
     emergency_contact_name: str | None = Field(default=None, max_length=150)
     emergency_contact_phone: str | None = Field(default=None, max_length=32)
     medical_notes: str | None = Field(default=None, max_length=500)
+
+    @field_validator("id_proof_number", mode="before")
+    @classmethod
+    def blank_id_number_is_none(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
 
 
 class BookingCreateRequest(CamelModel):
@@ -91,8 +101,12 @@ class TravelerResponseSchema(CamelModel):
     id: str
     full_name: str
     age: int | None = None
+    dob: date | None = None
     gender: str | None = None
     phone: str | None = None
+    id_proof_type: str | None = None
+    id_proof_number: str | None = None
+    forest_permit_taken: bool = False
     emergency_contact_name: str | None = None
     emergency_contact_phone: str | None = None
 
@@ -124,6 +138,7 @@ class BookingReservationResponse(CamelModel):
     lookup_token: str | None = None
     status: str
     seat_count: int
+    forest_permit_taken: bool = False
     unit_price_inr: int
     subtotal_inr: int
     group_discount_percent: int | None = None
@@ -153,6 +168,9 @@ class BookingReservationResponse(CamelModel):
     gear_addons: list[GearAddonSchema] = Field(default_factory=list)
     addons_total_inr: int = 0
     whatsapp_opt_in: bool
+    blood_group: str | None = None
+    medical_notes: str | None = None
+    waiver_accepted_at: datetime | None = None
     reserved_until: datetime | None = None
     confirmed_at: datetime | None = None
     cancelled_at: datetime | None = None
@@ -256,3 +274,104 @@ class EmergencyContactsUpdateRequest(CamelModel):
         if len(ids) != len(set(ids)):
             raise ValueError("Each traveller can appear only once.")
         return contacts
+
+
+class SafetyProfileTravelerUpdate(CamelModel):
+    """Co-traveler name, phone, age, DOB, and ID proof editable from the booking pass."""
+
+    traveler_id: uuid.UUID
+    full_name: str = Field(min_length=2, max_length=150)
+    phone: str | None = Field(default=None, max_length=32)
+    age: int | None = Field(default=None, ge=1, le=120)
+    dob: date | None = None
+    id_proof_type: Literal["Aadhaar", "PAN", "Driving License"] | None = None
+    id_proof_number: str | None = Field(default=None, max_length=64)
+
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def collapse_full_name(cls, value: object) -> object:
+        return " ".join(value.split()) if isinstance(value, str) else value
+
+    @field_validator("id_proof_number", mode="before")
+    @classmethod
+    def blank_id_number_is_none(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
+
+
+class SafetyProfileUpdateRequest(CamelModel):
+    """Traveler safety, medical waiver, and co-traveler details saved on BookingStatusPage."""
+
+    emergency_contact_name: str = Field(min_length=2, max_length=150)
+    emergency_contact_phone: str = Field(min_length=7, max_length=32)
+    blood_group: Literal["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"] | None = None
+    medical_notes: str | None = Field(default=None, max_length=500)
+    waiver_accepted: bool = False
+    travelers: list[SafetyProfileTravelerUpdate] = Field(default_factory=list, max_length=20)
+
+    @field_validator("emergency_contact_name", mode="before")
+    @classmethod
+    def collapse_ec_name(cls, value: object) -> object:
+        return " ".join(value.split()) if isinstance(value, str) else value
+
+    @field_validator("emergency_contact_phone")
+    @classmethod
+    def check_ec_phone(cls, value: str) -> str:
+        cleaned = value.strip()
+        digits = sum(ch.isdigit() for ch in cleaned)
+        if not set(cleaned) <= _PHONE_CHARS or digits < 7:
+            raise ValueError("Enter a valid phone number.")
+        return cleaned
+
+
+class BalanceVerifyRequest(CamelModel):
+    """Razorpay callback payload to verify a self-serve remaining-balance payment."""
+
+    razorpay_order_id: str = Field(min_length=4, max_length=120)
+    razorpay_payment_id: str = Field(min_length=4, max_length=120)
+    razorpay_signature: str = Field(min_length=10, max_length=256)
+
+
+ID_MASK_CHAR = "\u2022"
+
+
+class CustomerRosterTravelerInput(CamelModel):
+    """One co-traveller row a customer may add or edit via the booking share link.
+
+    Extra keys (permit status, payment, referral, seats...) are rejected outright.
+    An `idProofNumber` that still contains the mask character keeps the stored number.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    traveler_id: uuid.UUID | None = None
+    full_name: str = Field(min_length=2, max_length=150)
+    dob: date | None = None
+    id_proof_type: Literal["Aadhaar", "PAN", "Driving License"] | None = None
+    id_proof_number: str | None = Field(default=None, max_length=64)
+
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def collapse_full_name(cls, value: object) -> object:
+        return " ".join(value.split()) if isinstance(value, str) else value
+
+    @field_validator("id_proof_number", mode="before")
+    @classmethod
+    def normalize_id_number(cls, value: object) -> object:
+        if isinstance(value, str):
+            return " ".join(value.split()).upper() or None
+        return value
+
+    @field_validator("dob")
+    @classmethod
+    def dob_in_past(cls, value: date | None) -> date | None:
+        if value is not None and (value >= date.today() or value.year < 1900):
+            raise ValueError("Enter a valid date of birth.")
+        return value
+
+
+class CustomerRosterUpdateRequest(CamelModel):
+    model_config = ConfigDict(extra="forbid")
+
+    travelers: list[CustomerRosterTravelerInput] = Field(min_length=1, max_length=20)
