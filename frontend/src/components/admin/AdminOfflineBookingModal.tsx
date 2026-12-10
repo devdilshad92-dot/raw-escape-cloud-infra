@@ -16,6 +16,7 @@ import {
   type GearQuantities,
 } from '../../utils/gear';
 import { formatInr } from '../../utils/tripPackages';
+import { StudioFormHeader } from './AdminFormPrimitives';
 
 interface AdminOfflineBookingModalProps {
   isOpen: boolean;
@@ -154,25 +155,24 @@ export function AdminOfflineBookingModal({
       data-testid="offline-booking-modal"
       className="fixed inset-0 z-50 bg-scrim/60 flex items-end sm:items-center justify-center p-0 sm:p-gutter-md"
     >
-      <div className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-surface border border-outline-variant shadow-xl p-3.5 sm:p-gutter-lg flex flex-col gap-gutter-md">
-        <div className="flex items-start justify-between gap-gutter-md border-b border-outline-variant pb-gutter-sm">
-          <div>
-            <h3 id="offline-booking-heading" className="font-headline text-headline-sm text-on-surface">
-              New Offline / WhatsApp Booking
-            </h3>
-            <p className="font-body text-body-sm text-on-surface-variant">
-              Allocates batch seats atomically with row-level locking and generates a pass token.
-            </p>
-          </div>
-          <button
-            type="button"
-            aria-label="Close offline booking modal"
-            onClick={onClose}
-            className="min-h-[40px] min-w-[40px] rounded-md border border-outline-variant text-on-surface-variant"
-          >
-            ✕
-          </button>
-        </div>
+      <div className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white border border-stone-200/80 shadow-xl p-4 sm:p-6 flex flex-col gap-gutter-md">
+        <StudioFormHeader
+          eyebrow="Offline booking"
+          titleId="offline-booking-heading"
+          titleClassName="text-headline-sm"
+          title="New Offline / WhatsApp Booking"
+          description="Allocates batch seats atomically with row-level locking and generates a pass token."
+          action={
+            <button
+              type="button"
+              aria-label="Close offline booking modal"
+              onClick={onClose}
+              className="min-h-[40px] min-w-[40px] rounded-full border border-outline-variant text-on-surface-variant"
+            >
+              ✕
+            </button>
+          }
+        />
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
           {error && (
@@ -249,7 +249,7 @@ export function AdminOfflineBookingModal({
             </label>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">Lead Name</span>
               <input
@@ -327,7 +327,7 @@ export function AdminOfflineBookingModal({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">
                 Manual Discount (₹)
@@ -364,7 +364,7 @@ export function AdminOfflineBookingModal({
             </label>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">
                 Amount Paid Now (₹)
@@ -417,7 +417,7 @@ export function AdminOfflineBookingModal({
             <span>Allow overbook if batch seats are full</span>
           </label>
 
-          <div className="flex justify-end gap-gutter-sm">
+          <div className="studio-actions">
             <button
               type="button"
               onClick={onClose}
