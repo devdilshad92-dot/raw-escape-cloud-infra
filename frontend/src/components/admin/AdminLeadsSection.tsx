@@ -3,6 +3,7 @@ import { useCallback, useEffect, useId, useState } from 'react';
 import { exportAdminLeads, fetchAdminLeads, updateAdminLead } from '../../services/adminCmsApi';
 import type { AdminLead, AdminLeadFilters, LeadScore, LeadStatus } from '../../types/admin';
 import { saveBlob } from '../../utils/download';
+import { DEFAULT_PAGE_SIZE, paginateItems, TablePagination } from './TablePagination';
 
 interface AdminLeadsSectionProps {
   getToken: () => Promise<string | null>;
@@ -65,6 +66,8 @@ export function AdminLeadsSection({ getToken }: AdminLeadsSectionProps) {
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [leads, setLeads] = useState<AdminLead[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -163,7 +166,10 @@ export function AdminLeadsSection({ getToken }: AdminLeadsSectionProps) {
               key={option.key}
               type="button"
               aria-pressed={filterKey === option.key}
-              onClick={() => setFilterKey(option.key)}
+              onClick={() => {
+                setFilterKey(option.key);
+                setCurrentPage(1);
+              }}
               className={`shrink-0 min-h-[36px] rounded-full border px-gutter-md font-label text-label-md transition-colors active:scale-[0.98] ${
                 filterKey === option.key
                   ? 'border-primary bg-primary text-on-primary'
@@ -179,6 +185,7 @@ export function AdminLeadsSection({ getToken }: AdminLeadsSectionProps) {
           onSubmit={(event) => {
             event.preventDefault();
             setAppliedSearch(search.trim());
+            setCurrentPage(1);
           }}
           className="flex items-center gap-gutter-xs"
         >
@@ -221,8 +228,9 @@ export function AdminLeadsSection({ getToken }: AdminLeadsSectionProps) {
           No leads match this filter yet.
         </p>
       ) : (
-        <ul className="flex flex-col gap-gutter-sm" aria-label="Leads">
-          {leads.map((lead) => {
+        <>
+          <ul className="flex flex-col gap-gutter-sm" aria-label="Leads">
+            {paginateItems(leads, currentPage, pageSize).map((lead) => {
             const details = [
               lead.interestedTripSlug,
               monthName(lead.preferredMonth),
@@ -304,6 +312,14 @@ export function AdminLeadsSection({ getToken }: AdminLeadsSectionProps) {
             );
           })}
         </ul>
+          <TablePagination
+            totalItems={leads.length}
+            currentPage={currentPage}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+          />
+        </>
       )}
     </section>
   );

@@ -13,6 +13,7 @@ import {
   describePromoDiscount,
   draftFromPromo,
 } from '../../utils/promoCodeForm';
+import { DEFAULT_PAGE_SIZE, paginateItems, TablePagination } from './TablePagination';
 
 interface AdminPromoCodesSectionProps {
   getToken: () => Promise<string | null>;
@@ -55,6 +56,8 @@ function statusLabel(promo: AdminPromoCode, now: number): string {
 export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSectionProps) {
   const headingId = useId();
   const [items, setItems] = useState<AdminPromoCode[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [draft, setDraft] = useState<PromoDraft>(EMPTY_PROMO_DRAFT);
@@ -431,6 +434,7 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
           No promo codes yet. Use New Promo Code to create one.
         </p>
       ) : (
+        <>
         <div className="overflow-x-auto rounded-md border border-outline-variant bg-surface">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -445,7 +449,7 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant font-body text-body-sm">
-              {items.map((promo) => {
+              {paginateItems(items, currentPage, pageSize).map((promo) => {
                 const conditions = [
                   promo.minSeats > 1 ? `${promo.minSeats}+ travellers` : null,
                   promo.minSubtotalInr
@@ -534,6 +538,14 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
             </tbody>
           </table>
         </div>
+        <TablePagination
+          totalItems={items.length}
+          currentPage={currentPage}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={setPageSize}
+        />
+      </>
       )}
     </section>
   );

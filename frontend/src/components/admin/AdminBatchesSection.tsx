@@ -3,6 +3,7 @@ import { createAdminBatch, updateAdminBatch } from '../../services/adminCmsApi';
 import type { AdminBatch, AdminTrip, BatchStatus } from '../../types/admin';
 import { parseAdvanceDeposit, parseReferencePrice } from '../../utils/referencePrice';
 import { MAX_VIBE_BADGES, parseVibeBadgesText, vibeBadgesToText } from '../../utils/vibeBadges';
+import { DEFAULT_PAGE_SIZE, paginateItems, TablePagination } from './TablePagination';
 
 interface AdminBatchesSectionProps {
   batches: AdminBatch[];
@@ -43,6 +44,8 @@ export function AdminBatchesSection({
   const [editStatus, setEditStatus] = useState<BatchStatus>('OPEN');
 
   const [isBusy, setIsBusy] = useState<boolean>(false);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -330,7 +333,7 @@ export function AdminBatchesSection({
                 </td>
               </tr>
             )}
-            {batches.map((batch) => (
+            {paginateItems(batches, currentPage, pageSize).map((batch) => (
               <tr key={batch.id}>
                 <td className="px-gutter-md py-gutter-sm font-medium text-on-surface">
                   {tripTitleMap.get(batch.tripId) ?? batch.tripId}
@@ -387,6 +390,14 @@ export function AdminBatchesSection({
           </tbody>
         </table>
       </div>
+
+      <TablePagination
+        totalItems={batches.length}
+        currentPage={currentPage}
+        pageSize={pageSize}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={setPageSize}
+      />
 
       {editingBatchId && canManageBatches && (
         <form

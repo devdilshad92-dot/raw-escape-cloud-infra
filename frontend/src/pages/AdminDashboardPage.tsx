@@ -16,6 +16,11 @@ import { AdminLeadsSection } from '../components/admin/AdminLeadsSection';
 import { AdminWaitlistSection } from '../components/admin/AdminWaitlistSection';
 import { AdminSocialGallerySection } from '../components/admin/AdminSocialGallerySection';
 import { AdminTelemetryDrawer } from '../components/admin/AdminTelemetryDrawer';
+import {
+  DEFAULT_PAGE_SIZE,
+  paginateItems,
+  TablePagination,
+} from '../components/admin/TablePagination';
 import { S3UploadField } from '../components/admin/S3UploadField';
 import { useAdminAuth } from '../context/adminAuthStore';
 import { ApiError } from '../services/apiError';
@@ -83,6 +88,8 @@ export function AdminDashboardPage() {
   const [bookings, setBookings] = useState<AdminBookingSummary[]>([]);
   const [telemetry, setTelemetry] = useState<AdminTelemetry | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditPageSize, setAuditPageSize] = useState(DEFAULT_PAGE_SIZE);
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -490,22 +497,31 @@ export function AdminDashboardPage() {
                       No audit events recorded yet.
                     </p>
                   ) : (
-                    <ul className="divide-y divide-outline-variant rounded-md border border-outline-variant bg-surface">
-                      {auditLogs.map((entry) => (
-                        <li
-                          key={entry.id}
-                          className="p-gutter-md flex flex-wrap items-center justify-between gap-2 font-mono text-mono-sm"
-                        >
-                          <span>
-                            {entry.action} ({entry.resourceType}
-                            {entry.resourceId ? `:${entry.resourceId}` : ''})
-                          </span>
-                          <span className="text-on-surface-variant">
-                            {new Date(entry.createdAt).toLocaleString('en-IN')}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                    <>
+                      <ul className="divide-y divide-outline-variant rounded-md border border-outline-variant bg-surface">
+                        {paginateItems(auditLogs, auditPage, auditPageSize).map((entry) => (
+                          <li
+                            key={entry.id}
+                            className="p-gutter-md flex flex-wrap items-center justify-between gap-2 font-mono text-mono-sm"
+                          >
+                            <span>
+                              {entry.action} ({entry.resourceType}
+                              {entry.resourceId ? `:${entry.resourceId}` : ''})
+                            </span>
+                            <span className="text-on-surface-variant">
+                              {new Date(entry.createdAt).toLocaleString('en-IN')}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      <TablePagination
+                        totalItems={auditLogs.length}
+                        currentPage={auditPage}
+                        pageSize={auditPageSize}
+                        onPageChange={setAuditPage}
+                        onPageSizeChange={setAuditPageSize}
+                      />
+                    </>
                   )}
                 </section>
               )}

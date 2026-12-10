@@ -18,6 +18,7 @@ import type { WhatsAppTemplatesConfig } from '../../types/landing';
 import { saveBlob } from '../../utils/download';
 import { describeGearLine } from '../../utils/gear';
 import { AdminOfflineBookingModal } from './AdminOfflineBookingModal';
+import { DEFAULT_PAGE_SIZE, paginateItems, TablePagination } from './TablePagination';
 
 interface AdminBookingsSectionProps {
   bookings: AdminBookingSummary[];
@@ -70,6 +71,8 @@ export function AdminBookingsSection({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [sourceFilter, setSourceFilter] = useState('ALL');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [isOfflineModalOpen, setIsOfflineModalOpen] = useState(false);
 
   const [statusTarget, setStatusTarget] = useState<AdminBookingSummary | null>(null);
@@ -113,6 +116,8 @@ export function AdminBookingsSection({
     }
     return true;
   });
+
+  const paginatedBookings = paginateItems(filteredBookings, currentPage, pageSize);
 
   /** Reload bookings; only a manual sync announces itself, so action messages stay visible. */
   const handleRefreshFromServer = async (announce = false) => {
@@ -366,7 +371,10 @@ export function AdminBookingsSection({
           type="search"
           aria-label="Search bookings"
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
+          onChange={(e) => {
+            setSearchQuery(e.target.value);
+            setCurrentPage(1);
+          }}
           placeholder="Search reference, traveler name, email, or phone..."
           className="flex-1 min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md"
         />
@@ -374,7 +382,10 @@ export function AdminBookingsSection({
         <select
           aria-label="Filter bookings by source"
           value={sourceFilter}
-          onChange={(e) => setSourceFilter(e.target.value)}
+          onChange={(e) => {
+            setSourceFilter(e.target.value);
+            setCurrentPage(1);
+          }}
           className="min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm"
         >
           {SOURCE_FILTERS.map((sf) => (
@@ -387,7 +398,10 @@ export function AdminBookingsSection({
         <select
           aria-label="Filter bookings by status"
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setCurrentPage(1);
+          }}
           className="min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm"
         >
           {BOOKING_STATUS_FILTERS.map((st) => (
@@ -431,7 +445,7 @@ export function AdminBookingsSection({
                 </td>
               </tr>
             ) : (
-              filteredBookings.map((booking) => (
+              paginatedBookings.map((booking) => (
                 <tr key={booking.id}>
                   <td className="px-gutter-md py-gutter-sm font-mono text-primary">
                     <div>{booking.publicReference}</div>
@@ -608,6 +622,14 @@ export function AdminBookingsSection({
           </tbody>
         </table>
       </div>
+
+      <TablePagination
+        totalItems={filteredBookings.length}
+        currentPage={currentPage}
+        pageSize={pageSize}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={setPageSize}
+      />
 
       {statusTarget && (
         <form
