@@ -1,7 +1,11 @@
 import { motion } from 'framer-motion';
 import { Clock, MapPin, Mountain } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { SURFACE_ENTER_TRANSITION } from '../../styles/motion';
+import {
+  CINEMATIC_REVEAL_TRANSITION,
+  REVEAL_FLOAT_PX,
+  SURFACE_ENTER_TRANSITION,
+} from '../../styles/motion';
 import { useMotionPreset } from '../../hooks/useMotionPreset';
 import { formatAltitude } from '../../utils/altitude';
 import { CheckIcon } from '../common/Icons';
@@ -68,10 +72,10 @@ export function CatalogTripCard({ trip, compare }: CatalogTripCardProps) {
   return (
     <motion.article
       layout={preset !== 'NONE'}
-      initial={preset === 'NONE' ? false : { opacity: 0, y: preset === 'CINEMATIC' ? 20 : 8 }}
+      initial={preset === 'NONE' ? false : { opacity: 0, y: REVEAL_FLOAT_PX[preset] }}
       animate={{ opacity: 1, y: 0 }}
       exit={preset === 'NONE' ? undefined : { opacity: 0, y: -8 }}
-      transition={SURFACE_ENTER_TRANSITION}
+      transition={preset === 'CINEMATIC' ? CINEMATIC_REVEAL_TRANSITION : SURFACE_ENTER_TRANSITION}
       className="h-full"
     >
       <div className="group motion-lift h-full flex flex-col rounded-2xl overflow-hidden bg-surface-container-lowest border border-stone-200/70 shadow-card hover:shadow-card-hover">
@@ -80,7 +84,7 @@ export function CatalogTripCard({ trip, compare }: CatalogTripCardProps) {
             src={trip.coverImageUrl}
             alt={trip.coverImageAlt}
             loading="lazy"
-            className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            className="w-full h-full object-cover transition-transform duration-1000 ease-luxe group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-scrim/45 via-transparent to-scrim/10" />
           <span className="absolute top-gutter-md left-gutter-md inline-flex items-center rounded-full border border-white/25 bg-scrim/40 backdrop-blur-md px-gutter-sm py-0.5 font-label text-label-sm text-white">

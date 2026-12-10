@@ -134,7 +134,7 @@ const config: Config = {
         'pine-gradient': 'linear-gradient(135deg, #0B1F17 0%, #1E4635 100%)',
       },
       transitionDuration: {
-        reveal: '700ms',
+        reveal: '850ms',
         'state-change': '100ms',
         'surface-enter': '250ms',
         'surface-exit': '150ms',
@@ -146,6 +146,8 @@ const config: Config = {
       },
       transitionTimingFunction: {
         'state-change': 'ease-out',
+        // Silky luxury ease for reveals and image zooms (no overshoot).
+        luxe: 'cubic-bezier(0.22, 1, 0.36, 1)',
         'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
         'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
       },

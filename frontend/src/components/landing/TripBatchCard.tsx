@@ -2,7 +2,11 @@ import { motion } from 'framer-motion';
 import { Clock, MapPin, Mountain } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { BatchDiscovery, TripBatchCardData } from '../../types/landing';
-import { SURFACE_ENTER_TRANSITION } from '../../styles/motion';
+import {
+  CINEMATIC_REVEAL_TRANSITION,
+  REVEAL_FLOAT_PX,
+  SURFACE_ENTER_TRANSITION,
+} from '../../styles/motion';
 import { formatDay } from '../../utils/batchFilters';
 import { formatAltitude } from '../../utils/altitude';
 import { useMotionPreset } from '../../hooks/useMotionPreset';
@@ -87,12 +91,12 @@ export function TripBatchCard({
   return (
     <motion.article
       layout={preset !== 'NONE'}
-      initial={preset === 'NONE' ? false : { opacity: 0, y: preset === 'CINEMATIC' ? 24 : 10 }}
+      initial={preset === 'NONE' ? false : { opacity: 0, y: REVEAL_FLOAT_PX[preset] }}
       animate={{ opacity: 1, y: 0 }}
       exit={preset === 'NONE' ? undefined : { opacity: 0, y: -8 }}
       transition={{
-        ...SURFACE_ENTER_TRANSITION,
-        duration: preset === 'CINEMATIC' ? 0.6 : 0.3,
+        ...(preset === 'CINEMATIC' ? CINEMATIC_REVEAL_TRANSITION : SURFACE_ENTER_TRANSITION),
+        duration: preset === 'CINEMATIC' ? 0.8 : 0.3,
         delay: preset === 'NONE' ? 0 : Math.min(index, 6) * (preset === 'CINEMATIC' ? 0.08 : 0.04),
       }}
       className="h-full"
@@ -104,7 +108,7 @@ export function TripBatchCard({
             src={batch.imageUrl}
             alt={batch.imageAlt}
             loading="lazy"
-            className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            className="w-full h-full object-cover transition-transform duration-1000 ease-luxe group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-scrim/45 via-transparent to-scrim/10" />
 

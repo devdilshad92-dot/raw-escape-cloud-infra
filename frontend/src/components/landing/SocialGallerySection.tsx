@@ -30,7 +30,7 @@ function MomentTile({
         alt={moment.imageAlt}
         loading="lazy"
         draggable={false}
-        className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+        className="w-full h-full object-cover transition-transform duration-1000 ease-luxe group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
       />
       <div
         className={`absolute inset-0 flex flex-col justify-end gap-gutter-xs p-gutter-md bg-gradient-to-t from-scrim/80 via-scrim/20 to-transparent transition-opacity duration-surface-enter ${
