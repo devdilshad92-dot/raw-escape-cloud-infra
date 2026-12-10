@@ -557,6 +557,10 @@ export interface TripSummary {
   priceFormatted: string;
   originalPriceInr?: number | null;
   originalPriceFormatted?: string | null;
+  /** Trip-wide default per-seat advance; a package or batch deposit takes precedence. */
+  advanceAmountInr?: number | null;
+  /** Display-only badge copy such as "Group Discount Available". */
+  groupDiscountLabel?: string | null;
   coverImageUrl: string;
   coverImageAlt: string;
   isFeatured: boolean;
@@ -660,6 +664,10 @@ export interface TripDetail extends TripSummary {
   inclusions: string[];
   exclusions: string[];
   pickupPoints: PickupPoint[];
+  /** e.g. "6:30 AM at Prince Chowk, near Dehradun Railway Station". */
+  reportingTimeLabel?: string | null;
+  /** Malayalam itinerary & inclusions summary for the bilingual WhatsApp share. */
+  malayalamSummary?: string | null;
   packingList?: PackingCategory[];
   /** Price tiers; when non-empty the package price replaces the batch price. */
   packages?: TripPackage[];

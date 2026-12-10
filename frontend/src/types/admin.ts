@@ -289,6 +289,10 @@ export interface AdminTrip {
   originalPriceInr: number | null;
   groupDiscountMinSeats?: number | null;
   groupDiscountPercent?: number | null;
+  advanceAmountInr?: number | null;
+  groupDiscountLabel?: string | null;
+  reportingTimeLabel?: string | null;
+  malayalamSummary?: string | null;
   coverImageUrl: string;
   coverImageAlt: string;
   galleryImages?: GalleryImage[];
@@ -332,6 +336,14 @@ export interface AdminTripCreateInput {
   /** Set both or neither; null clears them on update. */
   groupDiscountMinSeats?: number | null;
   groupDiscountPercent?: number | null;
+  /** Trip-wide default per-seat advance, below basePriceInr; null clears it on update. */
+  advanceAmountInr?: number | null;
+  /** Badge copy up to 80 characters; blank or null clears it. */
+  groupDiscountLabel?: string | null;
+  /** Up to 200 characters; blank or null clears it. */
+  reportingTimeLabel?: string | null;
+  /** Up to 6000 characters; line breaks are kept; blank or null clears it. */
+  malayalamSummary?: string | null;
   coverImageUrl: string;
   coverImageAlt: string;
   galleryImages?: GalleryImage[];
