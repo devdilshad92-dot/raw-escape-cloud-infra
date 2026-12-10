@@ -162,6 +162,43 @@ def _inflated(pdf: bytes) -> bytes:
     return b"\n".join(chunks)
 
 
+def test_full_bleed_cover_matches_the_brand_layout() -> None:
+    _, html = _render(
+        _customised_trip(brochure_cover_layout="FULL_BLEED"), AdminBrochureRequest()
+    )
+    cover = html[html.index('<section class="cover'):html.index('<main class="flow">')]
+
+    assert '<span class="cover-script">Explore</span>' in cover
+    assert '<h1 class="cover-title">Kashmir</h1>' in cover
+    assert "size-xl" in cover
+    assert 'href="tel:+919847000000"' in cover
+    assert 'href="mailto:trips@rawescape.in"' in cover
+    assert 'href="https://rawescape.in">https://rawescape.in</a>' in cover
+    assert "Srinagar → Gulmarg → Pahalgam" in cover
+    assert 'class="book-pill"' in cover
+    assert "cover-band" not in cover
+
+
+def test_collage_cover_adds_duration_banner_and_up_to_four_thumbnails() -> None:
+    trip = _customised_trip(
+        gallery_images=[{"url": f"https://img.example.com/{i}.jpg"} for i in range(6)],
+    )
+    _, html = _render(trip, AdminBrochureRequest())
+    cover = html[html.index('<section class="cover'):html.index('<main class="flow">')]
+
+    assert '<p class="cover-duration">6D/5N</p>' in cover
+    assert 'class="cover-route-banner"' in cover
+    assert "cover-thumbs-4" in cover
+    assert cover.count('<img src="https://img.example.com/') == 4
+
+
+def test_long_destination_names_step_down_the_wordmark_size() -> None:
+    _, html = _render(
+        _customised_trip(region="Spiti Valley and Beyond"), AdminBrochureRequest()
+    )
+    assert "cover-wordmark size-sm" in html
+
+
 # ---------------------------------------------------------------- content mapping
 
 
@@ -268,7 +305,7 @@ def test_personalised_quote_prints_client_group_total_and_validity() -> None:
     assert "Your Quotation" in html
     assert "31 January 2027" in html
     assert "Includes a private houseboat night." in html
-    assert "Personalised Quotation" in html
+    assert "Personalised quotation · Prepared for Anika &amp; friends" in html
 
 
 def test_validity_date_alone_counts_as_a_custom_quote() -> None:
