@@ -15,6 +15,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin
+from app.models.trip import BrochureTheme
 
 DEFAULT_SECTIONS_CONFIG: list[dict[str, Any]] = [
     {"key": "hero", "visible": True, "order": 1},
@@ -71,6 +72,12 @@ class SiteSettings(TimestampMixin, Base):
         CheckConstraint(
             "brochure_watermark_opacity BETWEEN 0 AND 0.3",
             name="valid_brochure_watermark_opacity",
+        ),
+        CheckConstraint(
+            "featured_brochure_template IN ("
+            + ", ".join(f"'{theme.value}'" for theme in BrochureTheme)
+            + ")",
+            name="valid_featured_brochure_template",
         ),
     )
 
@@ -208,4 +215,14 @@ class SiteSettings(TimestampMixin, Base):
     brochure_website: Mapped[str | None] = mapped_column(String(255), nullable=True)
     brochure_watermark_opacity: Mapped[float] = mapped_column(
         Float, nullable=False, default=0.06, server_default=text("0.06")
+    )
+    # The brochure template recommended to customers and admins ("Top Pick" ribbon).
+    featured_brochure_template: Mapped[str] = mapped_column(
+        String(30),
+        nullable=False,
+        default=BrochureTheme.EMERALD_EXPEDITION.value,
+        server_default=BrochureTheme.EMERALD_EXPEDITION.value,
+    )
+    featured_brochure_badge_label: Mapped[str] = mapped_column(
+        String(40), nullable=False, default="Top Pick", server_default="Top Pick"
     )

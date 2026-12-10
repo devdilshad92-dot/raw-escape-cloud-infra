@@ -108,6 +108,8 @@ def _map_site_settings(row: SiteSettings) -> SiteSettingsSchema:
         section_copy=resolve_section_copy(row.section_copy),
         stories_layout=row.stories_layout,
         gallery_layout=row.gallery_layout,
+        featured_brochure_template=row.featured_brochure_template,
+        featured_brochure_badge_label=row.featured_brochure_badge_label,
         homepage_sections=[
             item["key"]
             for item in sorted(

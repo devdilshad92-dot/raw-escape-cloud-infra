@@ -179,10 +179,18 @@ class _AdminSettingsFields(CamelModel):
     brochure_email: str | None = Field(default=None, max_length=255)
     brochure_website: str | None = Field(default=None, max_length=255)
     brochure_watermark_opacity: float = Field(default=0.06, ge=0, le=0.3)
+    # Recommended brochure edition, shown with the badge label in every template picker.
+    featured_brochure_template: BrochureThemeValue = DEFAULT_BROCHURE_THEME
+    featured_brochure_badge_label: str = Field(default="Top Pick", min_length=1, max_length=40)
 
     _brochure_lists = field_validator(
         "brochure_terms_and_conditions", "brochure_phones", mode="before"
     )(clean_text_list)
+
+    @field_validator("featured_brochure_badge_label", mode="before")
+    @classmethod
+    def collapse_badge_label(cls, value: object) -> object:
+        return " ".join(value.split()) if isinstance(value, str) else value
 
     @field_validator("brochure_terms_and_conditions")
     @classmethod

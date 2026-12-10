@@ -1,0 +1,28 @@
+/* Himalayan Sunrise: twilight indigo and warm saffron mist with champagne gold. */
+:root {
+  --primary: #2A2856;
+  --primary-ink: #FBF3E6;
+  --on-accent: #22180A;
+  --accent-ink: #8A5E26;
+  --ink: #1F1D3A;
+  --muted: #5F5B73;
+  --paper: #FBF3E6;
+  --paper-clear: rgba(251, 243, 230, 0);
+  --panel: #FFFDF8;
+  --rule: #EBDCC4;
+  --hairline: #C9A46A;
+  --hairline-soft: rgba(201, 164, 106, 0.5);
+  --cover-bg: #2A2856;
+  --cover-fade: #FBEBD6;
+  --cover-fade-soft: rgba(251, 235, 214, 0.82);
+  --cover-fade-clear: rgba(251, 235, 214, 0);
+  --cover-title: #2A2856;
+  --cover-body: #45406A;
+  --cover-script: #F0A848;
+  --cover-on-script: #22180A;
+  --display: "Cormorant Garamond", "Fraunces", serif;
+}
+/* Dawn-lit serif: airy Cormorant headings with wide-tracked mastheads. */
+h1, h2, h3, h4 { font-weight: 600; }
+.masthead-title { letter-spacing: 0.04em; }
+.day-badge { border-radius: 10mm 10mm 2mm 2mm; }

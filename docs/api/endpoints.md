@@ -962,9 +962,13 @@ subject to the category.
 `template` is optional. Without it the trip's saved `brochureTheme` is used. Accepted
 values:
 
-- Magazine themes: `emerald_expedition`, `desert_royal`, `alpine_snow`. These match the
-  saved `brochureTheme` values `EMERALD_EXPEDITION`, `DESERT_ROYAL`, `ALPINE_SNOW`.
-- Classic templates: `editorial_heritage`, `alpine_minimal`, `midnight_expedition`.
+- Magazine themes: `emerald_expedition`, `desert_royal`, `alpine_snow`, `coastal_monsoon`,
+  `himalayan_sunrise`, `misty_highlands`, `nomad_journal`.
+- Classic templates: `editorial_heritage`, `alpine_minimal`, `midnight_expedition`. These
+  ignore the cover layout, cover tagline/route overrides and the watermark.
+
+Every template key matches a saved `brochureTheme` value in uppercase, for example
+`nomad_journal` ↔ `NOMAD_JOURNAL`.
 
 `custom-brochure.pdf` is the same as the id-based admin PDF, addressed by slug, for
 personalised client quotes. It works for draft and hidden trips. Responses are
@@ -974,7 +978,7 @@ personalised client quotes. It works for draft and hidden trips. Responses are
 
 | Field | Rule |
 | --- | --- |
-| `brochureTheme` | `EMERALD_EXPEDITION` (default), `DESERT_ROYAL`, `ALPINE_SNOW`. `null` in a `PATCH` keeps the current value |
+| `brochureTheme` | Any of the ten templates in uppercase; `EMERALD_EXPEDITION` is the default. `null` in a `PATCH` keeps the current value |
 | `brochureCoverLayout` | `EDITORIAL_COLLAGE` (default: cover photo with a duration and route banner and up to four gallery thumbnails) or `FULL_BLEED` (single photo with the route and a Book Now pill). Both use the Raw Escape poster style: script "Explore" over the destination (`region`, else `title`), phones at the top, email and website at the foot. `null` keeps the current value |
 | `routeLabel`, `brochureTagline` | At most 200 characters each; whitespace collapsed; blank clears. The tagline falls back to `shortDescription` |
 | `tripHighlights` | Up to 6 `{ icon, label (≤40), value (≤60) }`. `icon` is one of `mountain`, `users`, `calendar`, `bed`, `clock`, `route`, `sun`, `snowflake`, `compass`, `tent`, `camera`, `utensils` |
@@ -1007,6 +1011,8 @@ which replaces the whole settings record, so clients must send them back on ever
 | `brochureEmail` | Falls back to `contactEmail` |
 | `brochureWebsite` | `https://` link. Falls back to `PUBLIC_SITE_URL` |
 | `brochureWatermarkOpacity` | 0–0.3, default 0.06. The watermark is the logo, or the site title when no logo is set |
+| `featuredBrochureTemplate` | Any uppercase theme, default `EMERALD_EXPEDITION`. Marked as the recommended edition in the public and admin template pickers. Also returned by `GET /api/public/settings` |
+| `featuredBrochureBadgeLabel` | 1–40 characters, default `Top Pick`; whitespace collapsed. Also public |
 
 **Public brochure.** Only published, non-hidden trips are available; any other slug returns `404`.
 The brochure is built from live data:
@@ -1025,6 +1031,9 @@ of quote overrides. Every field is optional, and nothing is saved.
 | `template` | As above; `null` uses the trip's saved theme |
 | `coverLayout` | `FULL_BLEED` or `EDITORIAL_COLLAGE`; `null` uses the trip's saved layout |
 | `quoteValidUntil` | `YYYY-MM-DD`; printed as "Valid until" on the quotation |
+| `coverTagline`, `routeLabel` | At most 200 characters; replace the trip's tagline and route on this render only |
+| `showWatermark` | Default `true`; `false` drops the logo watermark |
+| `watermarkOpacity` | 0–0.3; overrides `brochureWatermarkOpacity` for this render (0 hides it) |
 | `accentColorHex` | `#RRGGBB`; defaults to the template's accent |
 | `coverImageUrl` | `https://` only, at most 500 characters; defaults to the trip cover |
 | `preparedFor` | At most 120 characters; shown on the cover and in the file name |

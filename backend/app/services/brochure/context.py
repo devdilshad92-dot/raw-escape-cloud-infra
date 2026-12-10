@@ -80,6 +80,34 @@ TEMPLATE_STYLES: dict[str, TemplateStyle] = {
         body_font="Instrument Sans",
         accent="#C9A45C",
     ),
+    "coastal_monsoon": TemplateStyle(
+        key="coastal_monsoon",
+        label="Coastal Monsoon",
+        display_font="Fraunces",
+        body_font="Plus Jakarta Sans",
+        accent="#D98A55",
+    ),
+    "himalayan_sunrise": TemplateStyle(
+        key="himalayan_sunrise",
+        label="Himalayan Sunrise",
+        display_font="Cormorant Garamond",
+        body_font="Plus Jakarta Sans",
+        accent="#C9A46A",
+    ),
+    "misty_highlands": TemplateStyle(
+        key="misty_highlands",
+        label="Misty Highlands",
+        display_font="Instrument Sans",
+        body_font="Mulish",
+        accent="#B06A3B",
+    ),
+    "nomad_journal": TemplateStyle(
+        key="nomad_journal",
+        label="Nomad Journal",
+        display_font="Cormorant Garamond",
+        body_font="Plus Jakarta Sans",
+        accent="#B5832E",
+    ),
 }
 
 
@@ -147,6 +175,7 @@ def resolve_show(trip: Trip, options: AdminBrochureRequest) -> dict[str, bool]:
         "batches": options.show_batches,
         "reviews": options.show_reviews,
         "trust_badges": options.show_trust_badges,
+        "watermark": options.show_watermark,
     }
 
 
@@ -334,7 +363,11 @@ def build_brochure_context(
             else None,
             "website": _website(settings_row, site_url),
         },
-        "watermark_opacity": settings_row.brochure_watermark_opacity if settings_row else 0.06,
+        "watermark_opacity": (
+            options.watermark_opacity
+            if options.watermark_opacity is not None
+            else (settings_row.brochure_watermark_opacity if settings_row else 0.06)
+        ),
         "quote_valid_until": (
             f"{options.quote_valid_until.day} {options.quote_valid_until:%B %Y}"
             if options.quote_valid_until
@@ -386,8 +419,8 @@ def build_brochure_context(
                 for v in (getattr(trip, "vibe_badges", None) or [])
                 if isinstance(v, str) and v.strip()
             ][:4],
-            "route_label": trip.route_label,
-            "tagline": trip.brochure_tagline or trip.short_description,
+            "route_label": options.route_label or trip.route_label,
+            "tagline": options.cover_tagline or trip.brochure_tagline or trip.short_description,
             "highlights": clean_trip_highlights(trip.trip_highlights),
             "hotels": clean_hotel_details(trip.hotel_details),
         },

@@ -1,4 +1,5 @@
-{#- Magazine brochure (Emerald Expedition, Desert Royal, Alpine Snow).
+{#- Magazine brochure (Emerald Expedition, Desert Royal, Alpine Snow, Coastal Monsoon,
+    Himalayan Sunrise, Misty Highlands, Nomad Journal).
     Every business value comes from the CMS context; only layout and interface labels live here. -#}
 {% macro svg(name, cls="icon") -%}
 <svg class="{{ cls }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ icon(name) }}</svg>
@@ -126,9 +127,11 @@
   <span class="foot-folio"></span>
   <span class="foot-side foot-right">{% if contact.website %}<a href="{{ contact.website.url }}">{{ contact.website.url }}</a>{% endif %}</span>
 </div>
+{% if show.watermark and watermark_opacity > 0 %}
 <div class="watermark" aria-hidden="true">
   {% if images.logo %}<img src="{{ images.logo }}" alt="">{% elif site.title %}<span>{{ site.title }}</span>{% endif %}
 </div>
+{% endif %}
 
 {# ====================== Overview + itinerary ====================== #}
 <section class="sec-itinerary">

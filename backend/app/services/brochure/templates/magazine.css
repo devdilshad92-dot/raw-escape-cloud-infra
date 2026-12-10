@@ -1,5 +1,6 @@
-/* Magazine brochure layout shared by the Emerald Expedition, Desert Royal and Alpine Snow
-   themes. Themes only set the colour variables below. WeasyPrint renders this to A4; the
+/* Magazine brochure layout shared by the seven magazine themes (Emerald Expedition, Desert
+   Royal, Alpine Snow, Coastal Monsoon, Himalayan Sunrise, Misty Highlands, Nomad Journal).
+   Themes set the colour and type variables below plus a few signature accents. WeasyPrint renders this to A4; the
    @media screen block at the end emulates pages for the admin live preview. */
 
 :root {

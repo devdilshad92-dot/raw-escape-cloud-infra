@@ -1,0 +1,27 @@
+/* Coastal Monsoon: deep Arabian teal on warm driftwood sand with coral gold. */
+:root {
+  --primary: #0E4A4F;
+  --primary-ink: #F8F1E6;
+  --on-accent: #2A1206;
+  --accent-ink: #9A4A22;
+  --ink: #15292B;
+  --muted: #5A6A68;
+  --paper: #F8F1E6;
+  --paper-clear: rgba(248, 241, 230, 0);
+  --panel: #FFFCF6;
+  --rule: #E6D9C3;
+  --hairline: #C9A06A;
+  --hairline-soft: rgba(201, 160, 106, 0.5);
+  --cover-bg: #0E4A4F;
+  --cover-fade: #F8F1E6;
+  --cover-fade-soft: rgba(248, 241, 230, 0.82);
+  --cover-fade-clear: rgba(248, 241, 230, 0);
+  --cover-title: #0E4A4F;
+  --cover-body: #2C4B4C;
+  --cover-script: #E39A6A;
+  --cover-on-script: #2A1206;
+}
+/* Tide-line rhythm: softer rounded badges and a wave-dotted masthead rule. */
+.day-badge { border-radius: 50%; }
+.masthead { border-bottom-style: dotted; border-bottom-width: 0.9mm; }
+.masthead-title { letter-spacing: 0.02em; }

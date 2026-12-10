@@ -1,0 +1,29 @@
+/* Nomad Journal: warm espresso leather on raw parchment with antique ochre. */
+:root {
+  --primary: #3B2A20;
+  --primary-ink: #F4ECDC;
+  --on-accent: #1E1405;
+  --accent-ink: #855A17;
+  --ink: #2B2019;
+  --muted: #6B5D50;
+  --paper: #F4ECDC;
+  --paper-clear: rgba(244, 236, 220, 0);
+  --panel: #FBF6EC;
+  --rule: #E2D5BC;
+  --hairline: #A9823F;
+  --hairline-soft: rgba(169, 130, 63, 0.5);
+  --cover-bg: #3B2A20;
+  --cover-fade: #F2E8D5;
+  --cover-fade-soft: rgba(242, 232, 213, 0.82);
+  --cover-fade-clear: rgba(242, 232, 213, 0);
+  --cover-title: #3B2A20;
+  --cover-body: #574537;
+  --cover-script: #C9963E;
+  --cover-on-script: #1E1405;
+  --display: "Cormorant Garamond", "Fraunces", serif;
+}
+/* Field-journal binding: double ruled mastheads and stamped square day badges. */
+.masthead { border-bottom-style: double; border-bottom-width: 1.2mm; }
+.masthead-title { letter-spacing: 0.01em; }
+.day-badge { border-radius: 0; }
+h1, h2, h3, h4 { font-weight: 600; }

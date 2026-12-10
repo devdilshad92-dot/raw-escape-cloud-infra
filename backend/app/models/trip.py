@@ -70,6 +70,13 @@ class BrochureTheme(StrEnum):
     EMERALD_EXPEDITION = "EMERALD_EXPEDITION"
     DESERT_ROYAL = "DESERT_ROYAL"
     ALPINE_SNOW = "ALPINE_SNOW"
+    EDITORIAL_HERITAGE = "EDITORIAL_HERITAGE"
+    ALPINE_MINIMAL = "ALPINE_MINIMAL"
+    MIDNIGHT_EXPEDITION = "MIDNIGHT_EXPEDITION"
+    COASTAL_MONSOON = "COASTAL_MONSOON"
+    HIMALAYAN_SUNRISE = "HIMALAYAN_SUNRISE"
+    MISTY_HIGHLANDS = "MISTY_HIGHLANDS"
+    NOMAD_JOURNAL = "NOMAD_JOURNAL"
 
 
 class BrochureCoverLayout(StrEnum):
@@ -114,7 +121,9 @@ class Trip(TimestampMixin, Base):
             name="valid_availability_status",
         ),
         CheckConstraint(
-            "brochure_theme IN ('EMERALD_EXPEDITION', 'DESERT_ROYAL', 'ALPINE_SNOW')",
+            "brochure_theme IN ("
+            + ", ".join(f"'{theme.value}'" for theme in BrochureTheme)
+            + ")",
             name="valid_brochure_theme",
         ),
         CheckConstraint(
