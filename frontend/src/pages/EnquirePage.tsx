@@ -386,7 +386,7 @@ export function EnquirePage() {
                   {GROUP_SIZES.map((size) => (
                     <label
                       key={size}
-                      className={`flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border font-label text-label-md transition-colors active:scale-[0.98] ${
+                      className={`relative flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border font-label text-label-md transition-colors active:scale-[0.98] focus-within:ring-2 focus-within:ring-primary ${
                         groupSize === size
                           ? 'border-primary bg-primary text-on-primary'
                           : 'border-stone-200 bg-surface text-on-surface'
@@ -398,7 +398,7 @@ export function EnquirePage() {
                         value={size}
                         checked={groupSize === size}
                         onChange={() => setGroupSize(size)}
-                        className="sr-only"
+                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                       />
                       {GROUP_SIZE_LABELS[size]}
                     </label>

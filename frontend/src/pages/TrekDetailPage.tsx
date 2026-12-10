@@ -332,7 +332,7 @@ export function TrekDetailPage() {
       unitPriceInr: choiceUnitPriceInr,
       originalPriceInr: choiceOriginalPriceInr,
       advanceInr: choiceAdvanceInr,
-      pageUrl: `${getPublicSiteUrl()}/destinations/${trip.slug}`,
+      pageUrl: `${getPublicSiteUrl() ?? window.location.origin}/destinations/${trip.slug}`,
     });
   }, [
     trip,
