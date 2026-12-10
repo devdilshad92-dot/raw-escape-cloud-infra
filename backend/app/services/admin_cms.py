@@ -53,6 +53,12 @@ from app.schemas.admin_cms import (
     AuditLogResponse,
     check_advance_below_price,
 )
+from app.schemas.brochure import (
+    clean_hotel_details,
+    clean_trip_highlights,
+    resolve_brochure_cancellation_policy,
+    resolve_brochure_sections,
+)
 from app.schemas.public import (
     compact_how_to_reach,
     merge_vibe_badges,
@@ -109,6 +115,16 @@ def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
         enquiry_page=resolve_enquiry_page(row.enquiry_page),
         section_copy=resolve_section_copy(row.section_copy),
         enable_google_sheets_sync=row.enable_google_sheets_sync,
+        brochure_terms_and_conditions=[
+            t for t in (row.brochure_terms_and_conditions or []) if isinstance(t, str) and t
+        ],
+        brochure_cancellation_policy=resolve_brochure_cancellation_policy(
+            row.brochure_cancellation_policy
+        ),
+        brochure_phones=[p for p in (row.brochure_phones or []) if isinstance(p, str) and p],
+        brochure_email=row.brochure_email,
+        brochure_website=row.brochure_website,
+        brochure_watermark_opacity=row.brochure_watermark_opacity,
         google_sheets_webhook_url=row.google_sheets_webhook_url,
         site_title=row.site_title,
         tagline=row.tagline,
@@ -195,6 +211,13 @@ def _to_trip_response(trip: Trip) -> AdminTripResponse:
         cover_image_alt=trip.cover_image_alt,
         gallery_images=trip.gallery_images or [],
         category_ids=[c.id for c in trip.categories],
+        brochure_theme=trip.brochure_theme,
+        brochure_cover_layout=trip.brochure_cover_layout,
+        route_label=trip.route_label,
+        brochure_tagline=trip.brochure_tagline,
+        trip_highlights=clean_trip_highlights(trip.trip_highlights),
+        hotel_details=clean_hotel_details(trip.hotel_details),
+        brochure_sections=resolve_brochure_sections(trip.brochure_sections),
         is_featured=trip.is_featured,
         is_published=trip.is_published,
         availability_status=trip.availability_status,
@@ -599,9 +622,10 @@ async def update_admin_trip(
         changes["how_to_reach"] = compact_how_to_reach(changes["how_to_reach"])
     if changes.get("show_elevation_profile", False) is None:
         changes.pop("show_elevation_profile")
-    if changes.get("availability_status", "") is None:
-        changes.pop("availability_status")
-    for list_field in ("packages", "gear_items", "vibe_badges"):
+    for keep_field in ("availability_status", "brochure_theme", "brochure_cover_layout"):
+        if changes.get(keep_field, "") is None:
+            changes.pop(keep_field)
+    for list_field in ("packages", "gear_items", "vibe_badges", "trip_highlights", "hotel_details"):
         if list_field in changes and changes[list_field] is None:
             changes[list_field] = []
     if "latitude" in changes or "longitude" in changes:

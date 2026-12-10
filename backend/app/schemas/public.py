@@ -1190,6 +1190,10 @@ MAX_ITINERARY_ALTITUDE_FT = 30000
 MAX_ITINERARY_DISTANCE_KM = 100
 
 
+ITINERARY_MEALS = ("Breakfast", "Lunch", "Snacks", "Dinner")
+ItineraryMeal = Literal["Breakfast", "Lunch", "Snacks", "Dinner"]
+
+
 class ItineraryDaySchema(CamelModel):
     day: int
     title: str
@@ -1198,6 +1202,21 @@ class ItineraryDaySchema(CamelModel):
     # (feet) and distance walked that day (km).
     altitude_ft: int | None = Field(default=None, ge=0, le=MAX_ITINERARY_ALTITUDE_FT)
     distance_km: float | None = Field(default=None, ge=0, le=MAX_ITINERARY_DISTANCE_KM)
+    # Optional brochure badges: overnight stay and meals included that day.
+    stay: str | None = Field(default=None, max_length=80)
+    meals: list[ItineraryMeal] = Field(default_factory=list, max_length=4)
+
+    @field_validator("stay", mode="before")
+    @classmethod
+    def blank_stay(cls, value: object) -> object:
+        if isinstance(value, str):
+            return " ".join(value.split()) or None
+        return value
+
+    @field_validator("meals")
+    @classmethod
+    def unique_meals(cls, meals: list[str]) -> list[str]:
+        return [m for m in ITINERARY_MEALS if m in meals]
 
 
 TRAVEL_MODES = ("bus", "train", "air", "road")
