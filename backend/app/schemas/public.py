@@ -849,6 +849,9 @@ class SiteSettingsSchema(CamelModel):
     section_copy: SectionCopySchema | None = None
     stories_layout: SectionLayout = "CAROUSEL"
     gallery_layout: SectionLayout = "CAROUSEL"
+    # Brochure theme (e.g. "EMERALD_EXPEDITION") highlighted as the recommended edition.
+    featured_brochure_template: str = "EMERALD_EXPEDITION"
+    featured_brochure_badge_label: str = "Top Pick"
     # Visible homepage section keys, so menus on any page only link to sections that exist.
     homepage_sections: list[str] = []
 

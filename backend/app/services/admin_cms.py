@@ -125,6 +125,8 @@ def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
         brochure_email=row.brochure_email,
         brochure_website=row.brochure_website,
         brochure_watermark_opacity=row.brochure_watermark_opacity,
+        featured_brochure_template=row.featured_brochure_template,
+        featured_brochure_badge_label=row.featured_brochure_badge_label,
         google_sheets_webhook_url=row.google_sheets_webhook_url,
         site_title=row.site_title,
         tagline=row.tagline,
