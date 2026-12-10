@@ -16,11 +16,12 @@ export interface BrochureFile {
  */
 export async function fetchPublicBrochure(
   slug: string,
-  template: BrochureTemplateKey,
+  template?: BrochureTemplateKey | null,
 ): Promise<BrochureFile> {
-  const query = new URLSearchParams({ template });
+  // Without a template the trip's saved brochure theme is used.
+  const query = template ? `?${new URLSearchParams({ template })}` : '';
   const response = await apiFetch(
-    `${API_BASE_URL}/api/public/trips/${encodeURIComponent(slug)}/brochure.pdf?${query}`,
+    `${API_BASE_URL}/api/public/trips/${encodeURIComponent(slug)}/brochure.pdf${query}`,
     { headers: { Accept: 'application/pdf' } },
   );
   if (!response.ok) {
@@ -76,3 +77,28 @@ export async function downloadAdminBrochure(
     ),
   };
 }
+
+/**
+ * Personalised client quote by trip slug (client name, group size, price, validity).
+ * An empty body renders the trip's standard brochure from its saved settings.
+ */
+export async function downloadCustomBrochure(
+  token: string,
+  slug: string,
+  options: AdminBrochureRequest,
+): Promise<BrochureFile> {
+  const response = await adminRequest(
+    `/api/admin/trips/${encodeURIComponent(slug)}/custom-brochure.pdf`,
+    token,
+    { method: 'POST', body: JSON.stringify(options), headers: { Accept: 'application/pdf' } },
+    'Unable to generate the brochure PDF',
+  );
+  return {
+    blob: await response.blob(),
+    filename: filenameFromContentDisposition(
+      response.headers.get('Content-Disposition'),
+      `${slug}-brochure.pdf`,
+    ),
+  };
+}
+

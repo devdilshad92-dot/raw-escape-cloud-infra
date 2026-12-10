@@ -73,7 +73,7 @@ function BrochureStudioDialog({
 }) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
-  const [form, setForm] = useState<BrochureFormState>(initialBrochureForm);
+  const [form, setForm] = useState<BrochureFormState>(() => initialBrochureForm(trip));
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);

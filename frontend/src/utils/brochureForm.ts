@@ -3,7 +3,8 @@ import type {
   BrochureSectionToggle,
   BrochureTemplateKey,
 } from '../types/brochure';
-import { DEFAULT_BROCHURE_TEMPLATE } from '../types/brochure';
+import type { AdminTrip } from '../types/admin';
+import { themeTemplateKey } from '../types/brochure';
 
 /** Limits mirror `AdminBrochureRequest` in `backend/app/schemas/brochure.py`. */
 export const BROCHURE_LIMITS = {
@@ -37,8 +38,12 @@ export interface BrochureFormState {
 }
 
 export const BROCHURE_SECTION_TOGGLES: { key: BrochureSectionToggle; label: string }[] = [
+  { key: 'showHighlights', label: 'Highlights ribbon' },
   { key: 'showItinerary', label: 'Day-by-day itinerary' },
+  { key: 'showHotels', label: 'Hotels & stays' },
   { key: 'showInclusions', label: 'Inclusions & exclusions' },
+  { key: 'showPricing', label: 'Price summary' },
+  { key: 'showTerms', label: 'Terms & cancellation' },
   { key: 'showPickupPoints', label: 'Pickup points' },
   { key: 'showPackingList', label: 'Packing list' },
   { key: 'showBatches', label: 'Departure dates' },
@@ -47,9 +52,11 @@ export const BROCHURE_SECTION_TOGGLES: { key: BrochureSectionToggle; label: stri
   { key: 'showBookingQr', label: 'Booking QR code' },
 ];
 
-export function initialBrochureForm(): BrochureFormState {
+/** Start the studio from the trip's saved theme and brochure sections. */
+export function initialBrochureForm(trip?: Pick<AdminTrip, 'brochureTheme' | 'brochureSections'>): BrochureFormState {
+  const saved = trip?.brochureSections;
   return {
-    template: DEFAULT_BROCHURE_TEMPLATE,
+    template: themeTemplateKey(trip?.brochureTheme),
     accentColorHex: '',
     coverImageUrl: '',
     preparedFor: '',
@@ -59,14 +66,18 @@ export function initialBrochureForm(): BrochureFormState {
     customNote: '',
     batchDates: [],
     toggles: {
-      showItinerary: true,
-      showInclusions: true,
+      showHighlights: saved?.highlights ?? true,
+      showItinerary: saved?.itinerary ?? true,
+      showHotels: saved?.hotels ?? true,
+      showInclusions: saved?.inclusionsExclusions ?? true,
+      showPricing: saved?.pricingAndQr ?? true,
+      showTerms: saved?.termsAndCancellation ?? true,
       showPickupPoints: true,
-      showPackingList: true,
+      showPackingList: saved?.packingList ?? false,
       showBatches: true,
       showReviews: true,
       showTrustBadges: true,
-      showBookingQr: true,
+      showBookingQr: saved?.pricingAndQr ?? true,
     },
   };
 }

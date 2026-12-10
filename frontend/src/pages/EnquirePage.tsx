@@ -9,7 +9,6 @@ import {
   fetchPublicTrips,
   submitLead,
 } from '../services/landingApi';
-import { DEFAULT_BROCHURE_TEMPLATE } from '../types/brochure';
 import type {
   LeadGroupSize,
   LeadSubmitInput,
@@ -181,7 +180,7 @@ export function EnquirePage() {
     setIsDownloading(true);
     setDownloadError(null);
     try {
-      const file = await fetchPublicBrochure(tripSlug, DEFAULT_BROCHURE_TEMPLATE);
+      const file = await fetchPublicBrochure(tripSlug);
       saveBlob(file.blob, file.filename);
     } catch (err) {
       setDownloadError(

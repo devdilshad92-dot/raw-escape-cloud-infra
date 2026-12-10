@@ -132,7 +132,7 @@ describe('/enquire qualification funnel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Download brochure/ }));
     await waitFor(() => expect(saveBlob).toHaveBeenCalled());
-    expect(fetchPublicBrochure).toHaveBeenCalledWith('kedarkantha', expect.any(String));
+    expect(fetchPublicBrochure).toHaveBeenCalledWith('kedarkantha');
   });
 
   it('ignores unknown sources and blocks spam numbers before sending', async () => {

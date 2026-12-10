@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { fetchPublicBrochure } from '../../services/brochureApi';
-import { BROCHURE_TEMPLATES, DEFAULT_BROCHURE_TEMPLATE, type BrochureTemplateKey } from '../../types/brochure';
+import { BROCHURE_TEMPLATES, type BrochureTemplateKey } from '../../types/brochure';
 import { saveBlob } from '../../utils/download';
 
 interface BrochureDownloadProps {
@@ -13,7 +13,8 @@ interface BrochureDownloadProps {
  */
 export function BrochureDownload({ slug, tripTitle }: BrochureDownloadProps) {
   const headingId = useId();
-  const [template, setTemplate] = useState<BrochureTemplateKey>(DEFAULT_BROCHURE_TEMPLATE);
+  // null = the edition the team designed for this trip (its saved brochure theme).
+  const [template, setTemplate] = useState<BrochureTemplateKey | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,6 +52,23 @@ export function BrochureDownload({ slug, tripTitle }: BrochureDownloadProps) {
 
       <fieldset className="flex flex-wrap gap-gutter-xs">
         <legend className="sr-only">Brochure style</legend>
+        <label
+          className={`inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-sm rounded-full border cursor-pointer font-label text-label-md transition-colors ${
+            template === null
+              ? 'border-primary bg-primary text-on-primary'
+              : 'border-outline-variant bg-surface text-on-surface hover:bg-surface-container'
+          }`}
+        >
+          <input
+            type="radio"
+            name="brochure-style"
+            value="signature"
+            checked={template === null}
+            onChange={() => setTemplate(null)}
+            className="sr-only"
+          />
+          Signature edition
+        </label>
         {BROCHURE_TEMPLATES.map((option) => (
           <label
             key={option.key}

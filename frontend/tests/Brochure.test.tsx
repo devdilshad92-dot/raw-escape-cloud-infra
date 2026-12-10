@@ -65,11 +65,15 @@ describe('buildBrochureRequest', () => {
     expect(result).toEqual({
       ok: true,
       request: {
-        template: 'editorial_heritage',
+        template: 'emerald_expedition',
+        showHighlights: true,
         showItinerary: true,
+        showHotels: true,
         showInclusions: true,
+        showPricing: true,
+        showTerms: true,
         showPickupPoints: true,
-        showPackingList: true,
+        showPackingList: false,
         showBatches: true,
         showReviews: true,
         showTrustBadges: true,
@@ -189,7 +193,7 @@ describe('BrochureStudioModal (admin)', () => {
     expect(String(url)).toBe('/api/admin/trips/trip-1/brochure/preview');
     expect(init?.method).toBe('POST');
     expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer token');
-    expect(JSON.parse(String(init?.body))).toMatchObject({ template: 'editorial_heritage' });
+    expect(JSON.parse(String(init?.body))).toMatchObject({ template: 'emerald_expedition' });
 
     fireEvent.click(screen.getByLabelText(/Alpine Minimal/));
     fireEvent.change(screen.getByLabelText('Group size'), { target: { value: '8' } });

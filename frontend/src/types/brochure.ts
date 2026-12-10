@@ -1,5 +1,11 @@
 /** Template keys accepted by the brochure endpoints (`app/schemas/brochure.py`). */
-export type BrochureTemplateKey = 'editorial_heritage' | 'alpine_minimal' | 'midnight_expedition';
+export type BrochureTemplateKey =
+  | 'emerald_expedition'
+  | 'desert_royal'
+  | 'alpine_snow'
+  | 'editorial_heritage'
+  | 'alpine_minimal'
+  | 'midnight_expedition';
 
 export interface BrochureTemplateOption {
   key: BrochureTemplateKey;
@@ -12,6 +18,27 @@ export interface BrochureTemplateOption {
 
 /** Design-system presets (layout and typography), not business content. */
 export const BROCHURE_TEMPLATES: BrochureTemplateOption[] = [
+  {
+    key: 'emerald_expedition',
+    label: 'Emerald Expedition',
+    description: 'Magazine layout in deep emerald and alabaster with terracotta gold.',
+    swatch: ['#F7F5F0', '#143326', '#C67D3B'],
+    defaultAccent: '#C67D3B',
+  },
+  {
+    key: 'desert_royal',
+    label: 'Desert Royal',
+    description: 'Magazine layout in palace maroon and sandstone with burnished gold.',
+    swatch: ['#FBF4E8', '#5A2318', '#B8862F'],
+    defaultAccent: '#B8862F',
+  },
+  {
+    key: 'alpine_snow',
+    label: 'Alpine Snow',
+    description: 'Magazine layout in glacier navy and snow white with ice blue.',
+    swatch: ['#F6F9FC', '#1D3557', '#2F6F9F'],
+    defaultAccent: '#2F6F9F',
+  },
   {
     key: 'editorial_heritage',
     label: 'Editorial Heritage',
@@ -35,7 +62,12 @@ export const BROCHURE_TEMPLATES: BrochureTemplateOption[] = [
   },
 ];
 
-export const DEFAULT_BROCHURE_TEMPLATE: BrochureTemplateKey = 'editorial_heritage';
+export const DEFAULT_BROCHURE_TEMPLATE: BrochureTemplateKey = 'emerald_expedition';
+
+/** Template key for a saved trip theme, e.g. DESERT_ROYAL -> desert_royal. */
+export function themeTemplateKey(theme: BrochureTheme | undefined | null): BrochureTemplateKey {
+  return theme ? (theme.toLowerCase() as BrochureTemplateKey) : DEFAULT_BROCHURE_TEMPLATE;
+}
 
 export interface BrochureBatchDateInput {
   startDate: string;
@@ -43,9 +75,20 @@ export interface BrochureBatchDateInput {
   label?: string;
 }
 
-/** Body of `POST /api/admin/trips/{tripId}/brochure.pdf` and `/brochure/preview`. */
+/**
+ * Body of `POST /api/admin/trips/{tripId}/brochure.pdf`, `/brochure/preview` and
+ * `/api/admin/trips/{slug}/custom-brochure.pdf`. Omitted template, layout and magazine
+ * section toggles fall back to the trip's saved brochure settings.
+ */
 export interface AdminBrochureRequest {
-  template: BrochureTemplateKey;
+  template?: BrochureTemplateKey;
+  coverLayout?: BrochureCoverLayout;
+  /** YYYY-MM-DD, printed as "Valid until" on quotes. */
+  quoteValidUntil?: string;
+  showHighlights?: boolean;
+  showHotels?: boolean;
+  showPricing?: boolean;
+  showTerms?: boolean;
   accentColorHex?: string;
   coverImageUrl?: string;
   preparedFor?: string;
@@ -54,17 +97,21 @@ export interface AdminBrochureRequest {
   customBatchDates?: BrochureBatchDateInput[];
   groupSize?: number;
   customNote?: string;
-  showItinerary: boolean;
-  showInclusions: boolean;
-  showPickupPoints: boolean;
-  showPackingList: boolean;
-  showBatches: boolean;
-  showReviews: boolean;
-  showTrustBadges: boolean;
-  showBookingQr: boolean;
+  showItinerary?: boolean;
+  showInclusions?: boolean;
+  showPickupPoints?: boolean;
+  showPackingList?: boolean;
+  showBatches?: boolean;
+  showReviews?: boolean;
+  showTrustBadges?: boolean;
+  showBookingQr?: boolean;
 }
 
 export type BrochureSectionToggle =
+  | 'showHighlights'
+  | 'showHotels'
+  | 'showPricing'
+  | 'showTerms'
   | 'showItinerary'
   | 'showInclusions'
   | 'showPickupPoints'
