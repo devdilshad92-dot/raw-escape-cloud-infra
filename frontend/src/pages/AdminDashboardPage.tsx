@@ -4,7 +4,8 @@ import { AdminBatchesSection } from '../components/admin/AdminBatchesSection';
 import { AdminBookingsSection } from '../components/admin/AdminBookingsSection';
 import { AdminCatalogSection } from '../components/admin/AdminCatalogSection';
 import { AdminOverviewSection } from '../components/admin/AdminOverviewSection';
-import { ADMIN_TAB_LABELS, AdminNavDrawer, AdminSidebar } from '../components/admin/AdminSidebar';
+import { AdminNavDrawer, AdminSidebar } from '../components/admin/AdminSidebar';
+import { ADMIN_TAB_LABELS } from '../utils/adminTabLabels';
 import { MenuIcon } from '../components/common/Icons';
 import { AdminSiteSettingsSection } from '../components/admin/AdminSiteSettingsSection';
 import { AdminPromoCodesSection } from '../components/admin/AdminPromoCodesSection';
@@ -44,6 +45,8 @@ import {
   type AdminTabKey,
 } from '../utils/adminRoles';
 import { Seo } from '../components/seo/Seo';
+import { fetchPublicSettings } from '../services/landingApi';
+import { themeTemplateKey, type BrochureTemplateKey } from '../types/brochure';
 
 const UPLOAD_CATEGORIES: Array<{ value: UploadCategory; label: string }> = [
   { value: 'hero_banner', label: 'Public: Hero Banner' },
@@ -87,6 +90,10 @@ export function AdminDashboardPage() {
   const [isTelemetryLoading, setIsTelemetryLoading] = useState<boolean>(false);
   const [isTelemetryDrawerOpen, setIsTelemetryDrawerOpen] = useState<boolean>(false);
   const [isNavOpen, setIsNavOpen] = useState<boolean>(false);
+  // Roles without settings access still see the CMS "Top Pick" via the public settings.
+  const [publicFeatured, setPublicFeatured] = useState<{ template?: string; label?: string } | null>(
+    null,
+  );
 
   const [mediaCategory, setMediaCategory] = useState<UploadCategory>('trip_cover');
   const [uploadedAssets, setUploadedAssets] = useState<PresignedUploadResponse[]>([]);
@@ -148,6 +155,19 @@ export function AdminDashboardPage() {
             }),
         );
       }
+      if (!capabilities.canManageSettings && capabilities.canGenerateBrochures) {
+        tasks.push(
+          fetchPublicSettings()
+            .then((res) =>
+              setPublicFeatured({
+                template: res.featuredBrochureTemplate,
+                label: res.featuredBrochureBadgeLabel,
+              }),
+            )
+            // Optional: pickers simply show no badge if this fails.
+            .catch(() => setPublicFeatured(null)),
+        );
+      }
       if (capabilities.canViewAuditLogs) {
         tasks.push(fetchAuditLogs(token, 50).then((res) => setAuditLogs(res)));
       }
@@ -186,6 +206,10 @@ export function AdminDashboardPage() {
     await signOut();
     navigate('/admin/login', { replace: true });
   };
+
+  const featuredRaw = settings?.featuredBrochureTemplate ?? publicFeatured?.template;
+  const featuredTemplate: BrochureTemplateKey | null = featuredRaw ? themeTemplateKey(featuredRaw) : null;
+  const featuredBadgeLabel = settings?.featuredBrochureBadgeLabel ?? publicFeatured?.label ?? null;
 
   if (!admin) {
     return null;
@@ -340,6 +364,8 @@ export function AdminDashboardPage() {
                     getToken={getValidAccessToken}
                     onCategoriesChange={setCategories}
                     onTripsChange={setTrips}
+                    featuredTemplate={featuredTemplate}
+                    featuredBadgeLabel={featuredBadgeLabel}
                   />
                 )}
 
