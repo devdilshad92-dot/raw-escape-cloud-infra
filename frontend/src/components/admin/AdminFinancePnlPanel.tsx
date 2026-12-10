@@ -77,7 +77,7 @@ const TONES: Record<Tone, { card: string; label: string; dot: string; hint: stri
     hint: 'text-indigo-900/70',
   },
   profit: {
-    card: 'border-transparent bg-pine-gradient text-white shadow-md',
+    card: 'border-transparent bg-gradient-to-br from-emerald-800 to-emerald-950 text-white shadow-md',
     label: 'text-white/85',
     dot: 'bg-emerald-300',
     hint: 'text-white/80',
@@ -243,26 +243,26 @@ function EntryList({
       {entries.map((entry) => (
         <li key={entry.id} className="flex items-center gap-2 p-3">
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-on-surface">
+            <p className="text-sm font-semibold text-slate-900">
               {categoryLabel(entry.kind, entry.category)}
               {entry.kind === 'MARGIN' && (
-                <span className="ml-2 rounded-full bg-secondary-container px-2 py-0.5 text-xs text-secondary">margin</span>
+                <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700">margin</span>
               )}
             </p>
-            <p className="truncate text-xs text-on-surface-variant">
+            <p className="truncate text-xs text-slate-500">
               {new Date(`${entry.entryDate}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
               {entry.note ? ` · ${entry.note}` : ''}
               {entry.updatedAt !== entry.createdAt ? ' · edited' : ''}
             </p>
           </div>
-          <p className={`text-sm font-semibold tabular-nums ${entry.kind === 'MARGIN' ? 'text-secondary' : 'text-on-surface'}`}>
+          <p className={`text-sm font-semibold tabular-nums ${entry.kind === 'MARGIN' ? 'text-emerald-700' : 'text-slate-900'}`}>
             {entry.kind === 'MARGIN' ? '+' : '−'}
             {formatPaise(entry.amountPaise)}
           </p>
           <button
             type="button"
             onClick={() => onEdit(entry)}
-            className="min-h-[44px] min-w-[44px] rounded-lg text-sm font-semibold text-secondary"
+            className="min-h-[44px] min-w-[44px] rounded-lg text-sm font-semibold text-emerald-700"
             aria-label={`Edit ${categoryLabel(entry.kind, entry.category)} entry`}
           >
             Edit
@@ -392,41 +392,41 @@ export function AdminBatchLedgerDrawer({
         aria-modal="true"
         aria-label={`Profit & expenses for ${title}`}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[100dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-surface sm:max-h-[90vh] sm:rounded-3xl"
+        className="flex max-h-[100dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white sm:max-h-[90vh] sm:rounded-3xl"
       >
-        <header className="flex items-center gap-3 border-b border-champagne/40 bg-white px-4 py-3">
+        <header className="flex items-center gap-3 border-b border-slate-200/40 bg-white px-4 py-3">
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#1E4635]">Profit & Expenses</p>
-            <h3 className="truncate font-display text-lg font-semibold text-primary">{title}</h3>
+            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">Profit & Expenses</p>
+            <h3 className="truncate font-display text-lg font-semibold text-slate-900">{title}</h3>
           </div>
-          <button type="button" onClick={onClose} className="min-h-[44px] min-w-[44px] rounded-full text-2xl text-on-surface" aria-label="Close">
+          <button type="button" onClick={onClose} className="min-h-[44px] min-w-[44px] rounded-full text-2xl text-slate-900" aria-label="Close">
             ×
           </button>
         </header>
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
           {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
-          {!data && !loadError && <p className="text-sm text-on-surface-variant">Loading ledger…</p>}
+          {!data && !loadError && <p className="text-sm text-slate-500">Loading ledger…</p>}
           {pnl && (
             <dl className="grid grid-cols-2 gap-2 text-sm" data-testid="batch-pnl">
               <div className="rounded-xl bg-white p-3">
-                <dt className="text-xs text-on-surface-variant">Collected − refunds</dt>
+                <dt className="text-xs text-slate-500">Collected − refunds</dt>
                 <dd className="font-semibold tabular-nums">{formatPaise(pnl.collectedPaise - pnl.refundedPaise)}</dd>
               </div>
               <div className="rounded-xl bg-white p-3">
-                <dt className="text-xs text-on-surface-variant">Ancillary margin</dt>
-                <dd className="font-semibold tabular-nums text-secondary">+{formatPaise(pnl.marginPaise)}</dd>
+                <dt className="text-xs text-slate-500">Ancillary margin</dt>
+                <dd className="font-semibold tabular-nums text-emerald-700">+{formatPaise(pnl.marginPaise)}</dd>
               </div>
               <div className="rounded-xl bg-white p-3">
-                <dt className="text-xs text-on-surface-variant">Expenses</dt>
+                <dt className="text-xs text-slate-500">Expenses</dt>
                 <dd className="font-semibold tabular-nums">−{formatPaise(pnl.expensePaise)}</dd>
               </div>
-              <div className={`rounded-xl p-3 ${pnl.netProfitPaise < 0 ? 'bg-red-50 text-red-900' : 'bg-pine-gradient text-white'}`}>
+              <div className={`rounded-xl p-3 ${pnl.netProfitPaise < 0 ? 'bg-red-50 text-red-900' : 'bg-gradient-to-br from-emerald-800 to-emerald-950 text-white'}`}>
                 <dt className="text-xs opacity-80">Net batch profit</dt>
                 <dd className="font-display text-lg font-semibold tabular-nums">{formatPaise(pnl.netProfitPaise)}</dd>
               </div>
             </dl>
           )}
-          <section className="rounded-2xl border border-champagne/40 bg-white p-4">
+          <section className="rounded-2xl border border-slate-200/40 bg-white p-4">
             <AdminFinanceEntryForm
               kinds={['EXPENSE', 'MARGIN']}
               editing={ledger.editing}

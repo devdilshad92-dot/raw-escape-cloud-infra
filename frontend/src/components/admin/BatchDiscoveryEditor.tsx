@@ -10,7 +10,7 @@ interface BatchDiscoveryEditorProps {
 export function BatchDiscoveryEditor({ value, onChange }: BatchDiscoveryEditorProps) {
   if (!value) {
     return (
-      <p className="font-body text-body-sm text-on-surface-variant">
+      <p className="font-body text-body-sm text-slate-500">
         The default batch controls are in use. Publish these settings once to start editing them.
       </p>
     );
@@ -32,7 +32,7 @@ export function BatchDiscoveryEditor({ value, onChange }: BatchDiscoveryEditorPr
         ))}
       </div>
       <label className="flex flex-col gap-1 max-w-xs">
-        <span className="font-label text-label-sm text-on-surface-variant">
+        <span className="font-label text-label-sm text-slate-500">
           Date pills per card (0 hides them)
         </span>
         <input
@@ -43,12 +43,12 @@ export function BatchDiscoveryEditor({ value, onChange }: BatchDiscoveryEditorPr
           onChange={(e) =>
             set({ datePillLimit: Math.min(3, Math.max(0, Math.trunc(Number(e.target.value) || 0))) })
           }
-          className="min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md"
+          className="min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md"
         />
       </label>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
         <label className="flex flex-col gap-1">
-          <span className="font-label text-label-sm text-on-surface-variant">
+          <span className="font-label text-label-sm text-slate-500">
             Scarcity badge at or below this many seats left (0 hides it)
           </span>
           <input
@@ -61,11 +61,11 @@ export function BatchDiscoveryEditor({ value, onChange }: BatchDiscoveryEditorPr
                 fillingFastSeats: Math.min(50, Math.max(0, Math.trunc(Number(e.target.value) || 0))),
               })
             }
-            className="min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md"
+            className="min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md"
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="font-label text-label-sm text-on-surface-variant">
+          <span className="font-label text-label-sm text-slate-500">
             Scarcity badge text
           </span>
           <input
@@ -73,20 +73,20 @@ export function BatchDiscoveryEditor({ value, onChange }: BatchDiscoveryEditorPr
             maxLength={30}
             value={value.fillingFastLabel ?? ''}
             onChange={(e) => set({ fillingFastLabel: e.target.value })}
-            className="min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md"
+            className="min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md"
           />
         </label>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
         {DISCOVERY_LABELS.map(([field, description, max]) => (
           <label key={field} className="flex flex-col gap-1">
-            <span className="font-label text-label-sm text-on-surface-variant">{description}</span>
+            <span className="font-label text-label-sm text-slate-500">{description}</span>
             <input
               type="text"
               maxLength={max}
               value={value[field]}
               onChange={(e) => set({ [field]: e.target.value })}
-              className="min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md"
+              className="min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md"
             />
           </label>
         ))}

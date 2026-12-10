@@ -44,10 +44,10 @@ export function InfoTip({ label, children }: InfoTipProps) {
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpen((v) => !v)}
-        className={`relative inline-flex h-4 w-4 items-center justify-center rounded-full border font-label text-[10px] font-bold leading-none transition-colors after:absolute after:-inset-3 after:content-[''] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+        className={`relative inline-flex h-4 w-4 items-center justify-center rounded-full border font-label text-[10px] font-bold leading-none transition-colors after:absolute after:-inset-3 after:content-[''] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
           open
-            ? 'border-primary bg-primary text-on-primary'
-            : 'border-on-surface-variant/50 text-on-surface-variant hover:border-primary hover:text-primary'
+            ? 'border-emerald-700 bg-emerald-700 text-white'
+            : 'border-slate-500/50 text-slate-500 hover:border-emerald-700 hover:text-slate-900'
         }`}
       >
         i
@@ -56,7 +56,7 @@ export function InfoTip({ label, children }: InfoTipProps) {
         <span
           id={panelId}
           role="note"
-          className="absolute left-0 top-full z-40 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-stone-200 bg-surface-container-lowest p-3 font-body text-body-sm text-on-surface shadow-lg"
+          className="absolute left-0 top-full z-40 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white p-3 font-body text-body-sm text-slate-900 shadow-lg"
         >
           {children}
         </span>
@@ -75,7 +75,7 @@ interface FieldLabelProps {
 export function FieldLabel({ htmlFor, children, tip }: FieldLabelProps) {
   return (
     <span className="flex items-center gap-1.5">
-      <label htmlFor={htmlFor} className="font-label text-label-sm text-on-surface-variant">
+      <label htmlFor={htmlFor} className="font-label text-label-sm text-slate-500">
         {children}
       </label>
       <InfoTip label={children}>{tip}</InfoTip>

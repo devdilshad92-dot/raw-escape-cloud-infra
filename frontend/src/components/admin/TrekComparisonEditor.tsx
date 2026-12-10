@@ -14,14 +14,14 @@ interface TrekComparisonEditorProps {
 }
 
 const INPUT =
-  'min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm';
+  'min-h-[40px] rounded-md border border-slate-200 bg-white px-2 font-body text-body-sm';
 
 /** Destinations-page comparison: toggle, button labels, trip limit and table rows. */
 export function TrekComparisonEditor({ value, onChange }: TrekComparisonEditorProps) {
   const [rowToAdd, setRowToAdd] = useState<ComparisonFieldKey | ''>('');
   if (!value) {
     return (
-      <p className="font-body text-body-sm text-on-surface-variant">
+      <p className="font-body text-body-sm text-slate-500">
         The default comparison settings are in use. Publish these settings once to start editing
         them.
       </p>
@@ -46,7 +46,7 @@ export function TrekComparisonEditor({ value, onChange }: TrekComparisonEditorPr
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <label className="flex flex-col gap-1">
-          <span className="font-label text-label-sm text-on-surface-variant">
+          <span className="font-label text-label-sm text-slate-500">
             Card button label
           </span>
           <input
@@ -58,7 +58,7 @@ export function TrekComparisonEditor({ value, onChange }: TrekComparisonEditorPr
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="font-label text-label-sm text-on-surface-variant">
+          <span className="font-label text-label-sm text-slate-500">
             Open-comparison label
           </span>
           <input
@@ -70,7 +70,7 @@ export function TrekComparisonEditor({ value, onChange }: TrekComparisonEditorPr
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="font-label text-label-sm text-on-surface-variant">
+          <span className="font-label text-label-sm text-slate-500">
             Treks per comparison
           </span>
           <select
@@ -85,14 +85,14 @@ export function TrekComparisonEditor({ value, onChange }: TrekComparisonEditorPr
       </div>
 
       <div className="flex flex-col gap-gutter-xs">
-        <span className="font-label text-label-md text-on-surface">Comparison rows</span>
+        <span className="font-label text-label-md text-slate-900">Comparison rows</span>
         <ol className="flex flex-col gap-gutter-xs">
           {value.fields.map((field, index) => (
             <li
               key={field.key}
               className="grid grid-cols-[1fr_auto] items-center gap-gutter-xs sm:grid-cols-[10rem_1fr_auto]"
             >
-              <span className="hidden font-body text-body-sm text-on-surface-variant sm:block">
+              <span className="hidden font-body text-body-sm text-slate-500 sm:block">
                 {describe(field.key)}
               </span>
               <input
@@ -115,7 +115,7 @@ export function TrekComparisonEditor({ value, onChange }: TrekComparisonEditorPr
                   aria-label={`Move ${describe(field.key)} up`}
                   disabled={index === 0}
                   onClick={() => set({ fields: moveComparisonField(value.fields, index, -1) })}
-                  className="min-h-[40px] w-9 rounded border border-outline-variant disabled:opacity-40"
+                  className="min-h-[40px] w-9 rounded border border-slate-200 disabled:opacity-40"
                 >
                   ↑
                 </button>
@@ -124,7 +124,7 @@ export function TrekComparisonEditor({ value, onChange }: TrekComparisonEditorPr
                   aria-label={`Move ${describe(field.key)} down`}
                   disabled={index === value.fields.length - 1}
                   onClick={() => set({ fields: moveComparisonField(value.fields, index, 1) })}
-                  className="min-h-[40px] w-9 rounded border border-outline-variant disabled:opacity-40"
+                  className="min-h-[40px] w-9 rounded border border-slate-200 disabled:opacity-40"
                 >
                   ↓
                 </button>
@@ -143,7 +143,7 @@ export function TrekComparisonEditor({ value, onChange }: TrekComparisonEditorPr
         {available.length > 0 && (
           <div className="flex flex-wrap items-end gap-gutter-xs pt-gutter-xs">
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Add a row</span>
+              <span className="font-label text-label-sm text-slate-500">Add a row</span>
               <select
                 value={rowToAdd}
                 onChange={(e) => setRowToAdd(e.target.value as ComparisonFieldKey | '')}
@@ -165,7 +165,7 @@ export function TrekComparisonEditor({ value, onChange }: TrekComparisonEditorPr
                 set({ fields: [...value.fields, { key: rowToAdd, label: describe(rowToAdd) }] });
                 setRowToAdd('');
               }}
-              className="min-h-[40px] rounded-md border border-primary px-gutter-lg font-label text-label-md text-primary disabled:opacity-50"
+              className="min-h-[40px] rounded-md border border-emerald-700 px-gutter-lg font-label text-label-md text-slate-900 disabled:opacity-50"
             >
               Add Row
             </button>

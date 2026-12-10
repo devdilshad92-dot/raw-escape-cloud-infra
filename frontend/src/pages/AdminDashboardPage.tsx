@@ -233,7 +233,7 @@ export function AdminDashboardPage() {
   return (
     // overflow-x-clip (not hidden) keeps this from becoming a scroll container, so the sticky
     // top bar, navigation rail and live preview panes stick to the viewport.
-    <div className="admin-studio min-h-screen flex flex-col xl:flex-row bg-surface text-on-surface overflow-x-clip">
+    <div className="admin-studio min-h-screen flex flex-col xl:flex-row bg-slate-50 text-slate-900 overflow-x-clip">
       <Seo title="Admin Dashboard" siteTitle={settings?.siteTitle} noindex />
       <AdminSidebar
         admin={admin}
@@ -255,22 +255,22 @@ export function AdminDashboardPage() {
       />
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 bg-surface/75 backdrop-blur-md border-b border-outline-variant px-3.5 sm:px-page-margin xl:px-gutter-lg py-2.5 xl:py-3 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 bg-white/75 backdrop-blur-md border-b border-slate-200 px-3.5 sm:px-page-margin xl:px-gutter-lg py-2.5 xl:py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-gutter-sm min-w-0">
             <button
               type="button"
               aria-label="Open admin navigation"
               aria-expanded={isNavOpen}
               onClick={() => setIsNavOpen(true)}
-              className="xl:hidden inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-full border border-outline-variant bg-surface hover:bg-surface-container"
+              className="xl:hidden inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-full border border-slate-200 bg-white hover:bg-slate-100"
             >
               <MenuIcon className="w-5 h-5" />
             </button>
             <div className="min-w-0">
-              <p className="font-label text-[10px] leading-4 uppercase font-semibold tracking-[0.14em] text-[#1E4635] truncate">
+              <p className="font-label text-[10px] leading-4 uppercase font-semibold tracking-[0.14em] text-emerald-800 truncate">
                 {ADMIN_TAB_LABELS[activeTab]}
               </p>
-              <h1 className="font-headline text-title-md xl:text-title-lg text-on-surface truncate">
+              <h1 className="font-headline text-title-md xl:text-title-lg text-slate-900 truncate">
                 Operations &amp; CMS Console
               </h1>
               <p className="sr-only">
@@ -287,11 +287,11 @@ export function AdminDashboardPage() {
                   setIsTelemetryDrawerOpen(true);
                   void handleRefreshTelemetry();
                 }}
-                className="inline-flex items-center gap-gutter-xs px-gutter-md min-h-[40px] rounded-full bg-surface-container-low border border-outline-variant font-mono text-mono-sm text-on-surface hover:bg-surface-container transition-colors"
+                className="inline-flex items-center gap-gutter-xs px-gutter-md min-h-[40px] rounded-full bg-slate-50 border border-slate-200 font-mono text-mono-sm text-slate-900 hover:bg-slate-100 transition-colors"
               >
                 <span
                   className={`w-2 h-2 rounded-full ${
-                    telemetry?.databaseStatus === 'connected' ? 'bg-success' : 'bg-outline'
+                    telemetry?.databaseStatus === 'connected' ? 'bg-success' : 'bg-slate-300'
                   }`}
                   aria-hidden="true"
                 />
@@ -302,7 +302,7 @@ export function AdminDashboardPage() {
             <button
               type="button"
               onClick={handleSignOut}
-              className="hidden sm:inline-flex xl:hidden items-center min-h-[40px] px-gutter-md rounded-full border border-outline bg-surface font-label text-label-sm"
+              className="hidden sm:inline-flex xl:hidden items-center min-h-[40px] px-gutter-md rounded-full border border-slate-300 bg-white font-label text-label-sm"
             >
               Sign Out
             </button>
@@ -319,7 +319,7 @@ export function AdminDashboardPage() {
               <button
                 type="button"
                 onClick={() => void loadWorkspaceData()}
-                className="px-gutter-md py-1 rounded-md bg-primary text-on-primary font-label text-label-sm"
+                className="px-gutter-md py-1 rounded-md bg-emerald-700 text-white font-label text-label-sm"
               >
                 Retry
               </button>
@@ -330,7 +330,7 @@ export function AdminDashboardPage() {
             <div
               aria-busy="true"
               aria-label="Loading admin workspace"
-              className="h-64 rounded-xl bg-surface-container-low border border-outline-variant animate-pulse"
+              className="h-64 rounded-xl bg-slate-50 border border-slate-200 animate-pulse"
             />
           ) : (
             <>
@@ -442,27 +442,27 @@ export function AdminDashboardPage() {
                   aria-labelledby="s3-media-heading"
                   className="studio-card flex flex-col"
                 >
-                  <div className="flex flex-col gap-1 border-b border-stone-200/60 pb-4">
-                    <p className="font-label text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1E4635]">
+                  <div className="flex flex-col gap-1 border-b border-slate-200/60 pb-4">
+                    <p className="font-label text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-800">
                       S3 media
                     </p>
-                    <h2 id="s3-media-heading" className="font-headline text-headline-md text-on-surface">
+                    <h2 id="s3-media-heading" className="font-headline text-headline-md text-slate-900">
                       AWS S3 Media &amp; Private Document Upload
                     </h2>
-                    <p className="font-body text-body-md text-on-surface-variant">
+                    <p className="font-body text-body-md text-slate-500">
                       Upload public storefront images or private operational receipts and customer
                       documents via short-lived presigned PUT URLs.
                     </p>
                   </div>
 
                   <label className="flex flex-col gap-1 max-w-sm">
-                    <span className="font-label text-label-sm text-on-surface-variant">
+                    <span className="font-label text-label-sm text-slate-500">
                       Upload Category
                     </span>
                     <select
                       value={mediaCategory}
                       onChange={(e) => setMediaCategory(e.target.value as UploadCategory)}
-                      className="min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md"
+                      className="min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md"
                     >
                       {UPLOAD_CATEGORIES.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -482,14 +482,14 @@ export function AdminDashboardPage() {
 
                   {uploadedAssets.length > 0 && (
                     <div className="flex flex-col gap-gutter-xs">
-                      <h3 className="font-label text-label-md text-on-surface">
+                      <h3 className="font-label text-label-md text-slate-900">
                         Uploaded Object Keys (Session)
                       </h3>
                       <ul className="flex flex-col gap-gutter-xs">
                         {uploadedAssets.map((item) => (
                           <li
                             key={item.objectKey}
-                            className="p-gutter-sm rounded-md bg-surface border border-outline-variant font-mono text-mono-sm flex flex-wrap items-center justify-between gap-2"
+                            className="p-gutter-sm rounded-md bg-white border border-slate-200 font-mono text-mono-sm flex flex-wrap items-center justify-between gap-2"
                           >
                             <span>
                               [{item.visibility}] {item.objectKey}
@@ -499,7 +499,7 @@ export function AdminDashboardPage() {
                                 href={item.publicUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="text-primary underline"
+                                className="text-slate-900 underline"
                               >
                                 Public URL
                               </a>
@@ -515,13 +515,13 @@ export function AdminDashboardPage() {
               {activeTab === 'audit' && capabilities.canViewAuditLogs && (
                 <section
                   aria-labelledby="audit-logs-heading"
-                  className="bg-white border border-stone-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
+                  className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
                 >
-                  <h2 id="audit-logs-heading" className="font-headline text-headline-md text-on-surface">
+                  <h2 id="audit-logs-heading" className="font-headline text-headline-md text-slate-900">
                     Administrative Audit Log
                   </h2>
                   {auditLogs.length === 0 ? (
-                    <p className="font-body text-body-md text-on-surface-variant">
+                    <p className="font-body text-body-md text-slate-500">
                       No audit events recorded yet.
                     </p>
                   ) : (
@@ -536,17 +536,17 @@ export function AdminDashboardPage() {
                                 <th className={`${ADMIN_TABLE_TH} text-right`}>Timestamp</th>
                               </tr>
                             </thead>
-                            <tbody className="divide-y divide-stone-100 font-mono text-mono-sm">
+                            <tbody className="divide-y divide-slate-100 font-mono text-mono-sm">
                               {paginateItems(auditLogs, auditPage, auditPageSize).map((entry) => (
                                 <tr key={entry.id} className={ADMIN_TABLE_TR}>
-                                  <td className={`${ADMIN_TABLE_TD} font-semibold text-[#0B1F17]`}>
+                                  <td className={`${ADMIN_TABLE_TD} font-semibold text-slate-900`}>
                                     {entry.action}
                                   </td>
-                                  <td className={`${ADMIN_TABLE_TD} text-stone-600`}>
+                                  <td className={`${ADMIN_TABLE_TD} text-slate-600`}>
                                     {entry.resourceType}
                                     {entry.resourceId ? `:${entry.resourceId}` : ''}
                                   </td>
-                                  <td className={`${ADMIN_TABLE_TD} text-right text-stone-500`}>
+                                  <td className={`${ADMIN_TABLE_TD} text-right text-slate-500`}>
                                     {new Date(entry.createdAt).toLocaleString('en-IN')}
                                   </td>
                                 </tr>

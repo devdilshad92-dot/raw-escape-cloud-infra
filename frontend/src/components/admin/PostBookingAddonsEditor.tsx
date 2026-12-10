@@ -10,7 +10,7 @@ interface PostBookingAddonsEditorProps {
 export function PostBookingAddonsEditor({ value, onChange }: PostBookingAddonsEditorProps) {
   if (!value) {
     return (
-      <p className="font-body text-body-sm text-on-surface-variant">
+      <p className="font-body text-body-sm text-slate-500">
         The default settings are in use (switched off). Publish these settings once to start
         editing them.
       </p>
@@ -28,20 +28,20 @@ export function PostBookingAddonsEditor({ value, onChange }: PostBookingAddonsEd
         />
         Let travellers pay for gear after booking (confirmed bookings, before the trek starts)
       </label>
-      <p className="font-body text-body-sm text-on-surface-variant">
+      <p className="font-body text-body-sm text-slate-500">
         Uses each trip&rsquo;s gear rate card. Each purchase is a separate Razorpay payment.
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
         {ADDON_TEXT_FIELDS.map(([field, description, max]) => (
           <label key={field} className="flex flex-col gap-1">
-            <span className="font-label text-label-sm text-on-surface-variant">{description}</span>
+            <span className="font-label text-label-sm text-slate-500">{description}</span>
             {field === 'description' ? (
               <textarea
                 rows={2}
                 maxLength={max}
                 value={value[field]}
                 onChange={(e) => set({ [field]: e.target.value })}
-                className="rounded-md border border-outline-variant bg-surface p-2 font-body text-body-sm"
+                className="rounded-md border border-slate-200 bg-white p-2 font-body text-body-sm"
               />
             ) : (
               <input
@@ -49,7 +49,7 @@ export function PostBookingAddonsEditor({ value, onChange }: PostBookingAddonsEd
                 maxLength={max}
                 value={value[field]}
                 onChange={(e) => set({ [field]: e.target.value })}
-                className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
+                className="min-h-[40px] rounded-md border border-slate-200 bg-white px-2 font-body text-body-sm"
               />
             )}
           </label>

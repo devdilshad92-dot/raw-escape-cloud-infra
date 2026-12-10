@@ -47,7 +47,7 @@ export function LivePreviewFrame({
       if (!doc?.body) return;
       syncStyles(doc);
       doc.documentElement.className = document.documentElement.className;
-      doc.body.className = 'bg-background text-on-surface antialiased';
+      doc.body.className = 'bg-background text-slate-900 antialiased';
       doc.body.style.margin = '0';
       setMountNode(doc.body);
     };

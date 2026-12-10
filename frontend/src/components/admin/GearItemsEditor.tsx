@@ -6,9 +6,9 @@ interface GearItemsEditorProps {
 }
 
 const INPUT_CLASS =
-  'min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm';
+  'min-h-[38px] rounded-md border border-slate-200 bg-white px-2 text-body-sm';
 const AMOUNT_CLASS =
-  'min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm';
+  'min-h-[38px] rounded-md border border-slate-200 bg-white px-2 font-mono text-mono-sm';
 
 /** Rows for the trip's gear rate card, offered as optional checkout add-ons. */
 export function GearItemsEditor({ items, onChange }: GearItemsEditorProps) {
@@ -19,29 +19,29 @@ export function GearItemsEditor({ items, onChange }: GearItemsEditorProps) {
     <div
       role="group"
       aria-labelledby="trip-gear-heading"
-      className="flex flex-col gap-gutter-sm pt-2 border-t border-outline-variant"
+      className="flex flex-col gap-gutter-sm pt-2 border-t border-slate-200"
     >
       <div className="flex items-center justify-between">
-        <span id="trip-gear-heading" className="font-label text-label-md text-on-surface">
+        <span id="trip-gear-heading" className="font-label text-label-md text-slate-900">
           Gear to Rent or Buy (optional)
         </span>
         <button
           type="button"
           disabled={items.length >= MAX_GEAR_ITEMS}
           onClick={() => onChange([...items, { ...EMPTY_GEAR_DRAFT }])}
-          className="font-mono text-mono-sm text-primary hover:underline disabled:opacity-40"
+          className="font-mono text-mono-sm text-slate-900 hover:underline disabled:opacity-40"
         >
           + Add Gear Item
         </button>
       </div>
-      <p className="font-body text-body-sm text-on-surface-variant">
+      <p className="font-body text-body-sm text-slate-500">
         Per-item prices for the whole trip. Leave rent or buy blank if it is not offered.
         Add-ons are charged in full with the first payment and are not discounted.
       </p>
       {items.map((item, idx) => (
         <div
           key={item.id ?? `new-${idx}`}
-          className="grid grid-cols-1 md:grid-cols-12 gap-gutter-xs items-start p-gutter-sm rounded-md bg-surface-container-low"
+          className="grid grid-cols-1 md:grid-cols-12 gap-gutter-xs items-start p-gutter-sm rounded-md bg-slate-50"
         >
           <input
             type="text"

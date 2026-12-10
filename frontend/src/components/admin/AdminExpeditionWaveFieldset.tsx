@@ -26,13 +26,13 @@ export function AdminExpeditionWaveFieldset({ draft, onChange }: AdminExpedition
   };
 
   return (
-    <div className="flex flex-col gap-gutter-lg pt-gutter-md border-t border-outline-variant">
-      <fieldset className="flex flex-col gap-gutter-sm pt-6 border-t border-stone-200/60">
-        <legend className="font-label text-label-lg text-on-surface">
+    <div className="flex flex-col gap-gutter-lg pt-gutter-md border-t border-slate-200">
+      <fieldset className="flex flex-col gap-gutter-sm pt-6 border-t border-slate-200/60">
+        <legend className="font-label text-label-lg text-slate-900">
           Elevation Benchmark Scale (Altitude Landmarks)
         </legend>
         {!altitude ? (
-          <p className="font-body text-body-md text-on-surface-variant">
+          <p className="font-body text-body-md text-slate-500">
             The default landmark scale is in use. Publish these settings once to start editing it.
           </p>
         ) : (
@@ -43,13 +43,13 @@ export function AdminExpeditionWaveFieldset({ draft, onChange }: AdminExpedition
                 checked={altitude.enabled}
                 onChange={(e) => updateAltitude({ enabled: e.target.checked })}
               />
-              <span className="font-body text-body-md text-on-surface">
+              <span className="font-body text-body-md text-slate-900">
                 Render visual altitude benchmark scale when trip max altitude is set
               </span>
             </label>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
               <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface-variant">
+                <span className="font-label text-label-sm text-slate-500">
                   Scale Heading
                 </span>
                 <input
@@ -57,11 +57,11 @@ export function AdminExpeditionWaveFieldset({ draft, onChange }: AdminExpedition
                   maxLength={60}
                   value={altitude.heading}
                   onChange={(e) => updateAltitude({ heading: e.target.value })}
-                  className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 text-body-md"
+                  className="min-h-[40px] rounded-md border border-slate-200 bg-white px-2 text-body-md"
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface-variant">
+                <span className="font-label text-label-sm text-slate-500">
                   Scale Subtitle
                 </span>
                 <input
@@ -69,7 +69,7 @@ export function AdminExpeditionWaveFieldset({ draft, onChange }: AdminExpedition
                   maxLength={200}
                   value={altitude.subtitle}
                   onChange={(e) => updateAltitude({ subtitle: e.target.value })}
-                  className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 text-body-md"
+                  className="min-h-[40px] rounded-md border border-slate-200 bg-white px-2 text-body-md"
                 />
               </label>
             </div>
@@ -93,7 +93,7 @@ export function AdminExpeditionWaveFieldset({ draft, onChange }: AdminExpedition
                         ),
                       })
                     }
-                    className="sm:col-span-7 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-md"
+                    className="sm:col-span-7 min-h-[38px] rounded-md border border-slate-200 bg-white px-2 text-body-md"
                   />
                   <input
                     type="number"
@@ -114,7 +114,7 @@ export function AdminExpeditionWaveFieldset({ draft, onChange }: AdminExpedition
                         ),
                       })
                     }
-                    className="sm:col-span-3 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                    className="sm:col-span-3 min-h-[38px] rounded-md border border-slate-200 bg-white px-2 font-mono text-mono-sm"
                   />
                   <button
                     type="button"
@@ -139,7 +139,7 @@ export function AdminExpeditionWaveFieldset({ draft, onChange }: AdminExpedition
                       landmarks: [...altitude.landmarks, { name: '', altitudeM: 0 }],
                     })
                   }
-                  className="min-h-[36px] px-gutter-md rounded-md border border-outline bg-surface font-label text-label-sm disabled:opacity-50"
+                  className="min-h-[36px] px-gutter-md rounded-md border border-slate-300 bg-white font-label text-label-sm disabled:opacity-50"
                 >
                   + Add Landmark
                 </button>
@@ -149,8 +149,8 @@ export function AdminExpeditionWaveFieldset({ draft, onChange }: AdminExpedition
         )}
       </fieldset>
 
-      <fieldset className="flex flex-col gap-gutter-sm pt-6 border-t border-stone-200/60">
-        <legend className="font-label text-label-lg text-on-surface">
+      <fieldset className="flex flex-col gap-gutter-sm pt-6 border-t border-slate-200/60">
+        <legend className="font-label text-label-lg text-slate-900">
           Bring Your Squad Auto-Referral Codes
         </legend>
         <div className="flex flex-wrap items-center gap-gutter-lg">
@@ -160,12 +160,12 @@ export function AdminExpeditionWaveFieldset({ draft, onChange }: AdminExpedition
               checked={draft.enableSquadReferrals ?? false}
               onChange={(e) => onChange({ enableSquadReferrals: e.target.checked })}
             />
-            <span className="font-body text-body-md text-on-surface">
+            <span className="font-body text-body-md text-slate-900">
               Generate personal referral codes for confirmed bookings
             </span>
           </label>
           <label className="flex items-center gap-2">
-            <span className="font-label text-label-sm text-on-surface-variant">
+            <span className="font-label text-label-sm text-slate-500">
               Referral Discount (INR)
             </span>
             <input
@@ -178,17 +178,17 @@ export function AdminExpeditionWaveFieldset({ draft, onChange }: AdminExpedition
                   referralDiscountInr: Math.max(0, Number.parseInt(e.target.value || '0', 10)),
                 })
               }
-              className="w-28 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+              className="w-28 min-h-[38px] rounded-md border border-slate-200 bg-white px-2 font-mono text-mono-sm"
             />
           </label>
         </div>
       </fieldset>
 
-      <fieldset className="flex flex-col gap-gutter-sm pt-6 border-t border-stone-200/60">
-        <legend className="font-label text-label-lg text-on-surface">
+      <fieldset className="flex flex-col gap-gutter-sm pt-6 border-t border-slate-200/60">
+        <legend className="font-label text-label-lg text-slate-900">
           Quick-WhatsApp Booking Templates
         </legend>
-        <p className="font-body text-body-md text-on-surface-variant">
+        <p className="font-body text-body-md text-slate-500">
           Placeholders: {'{name}'}, {'{trip}'}, {'{date}'}, {'{balance}'}, {'{passUrl}'}.
         </p>
         {waTemplates && (
@@ -202,13 +202,13 @@ export function AdminExpeditionWaveFieldset({ draft, onChange }: AdminExpedition
               ] as const
             ).map(([key, label]) => (
               <label key={key} className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface-variant">{label}</span>
+                <span className="font-label text-label-sm text-slate-500">{label}</span>
                 <textarea
                   rows={2}
                   maxLength={600}
                   value={waTemplates[key]}
                   onChange={(e) => updateWaTemplate(key, e.target.value)}
-                  className="rounded-md border border-outline-variant bg-surface p-2 text-body-md"
+                  className="rounded-md border border-slate-200 bg-white p-2 text-body-md"
                 />
               </label>
             ))}

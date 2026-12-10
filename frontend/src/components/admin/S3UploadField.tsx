@@ -71,10 +71,10 @@ export function S3UploadField({
     <div className="flex flex-col gap-gutter-xs">
       <label
         htmlFor={inputId}
-        className="cursor-pointer rounded-lg border-2 border-dashed border-outline-variant bg-surface p-gutter-md flex flex-col items-center justify-center gap-1 text-center hover:border-secondary transition-colors"
+        className="cursor-pointer rounded-lg border-2 border-dashed border-slate-200 bg-white p-gutter-md flex flex-col items-center justify-center gap-1 text-center hover:border-emerald-700 transition-colors"
       >
-        <span className="font-label text-label-lg text-on-surface">{label}</span>
-        <span className="font-body text-body-sm text-on-surface-variant">
+        <span className="font-label text-label-lg text-slate-900">{label}</span>
+        <span className="font-body text-body-sm text-slate-500">
           {isUploading ? 'Uploading directly to AWS S3...' : 'Select file to request presigned S3 URL'}
         </span>
         <input

@@ -53,8 +53,8 @@ export function AdminPreviewDevice({
       className={`flex flex-col gap-gutter-sm min-h-0 min-w-0 ${className}`.trim()}
     >
       <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-        <h3 className="font-label text-label-lg text-on-surface">{heading}</h3>
-        <div role="group" aria-label="Preview viewport" className="inline-flex rounded-full border border-outline-variant bg-surface p-0.5">
+        <h3 className="font-label text-label-lg text-slate-900">{heading}</h3>
+        <div role="group" aria-label="Preview viewport" className="inline-flex rounded-full border border-slate-200 bg-white p-0.5">
           {(
             [
               ['mobile', `Mobile ${PHONE_VIEWPORT.width}px`, Smartphone],
@@ -67,7 +67,7 @@ export function AdminPreviewDevice({
               aria-pressed={viewport === key}
               onClick={() => onViewportChange(key)}
               className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 font-label text-label-sm transition-colors ${
-                viewport === key ? 'bg-primary text-on-primary' : 'text-on-surface hover:bg-surface-container'
+                viewport === key ? 'bg-emerald-700 text-white' : 'text-slate-900 hover:bg-slate-100'
               }`}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />

@@ -32,8 +32,8 @@ interface AdminPromoCodesSectionProps {
 }
 
 const INPUT_CLASS =
-  'w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface';
-const LABEL_CLASS = 'flex flex-col gap-1 font-label text-label-sm text-on-surface-variant';
+  'w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md text-slate-900';
+const LABEL_CLASS = 'flex flex-col gap-1 font-label text-label-sm text-slate-500';
 
 const dateFormatter = new Intl.DateTimeFormat('en-IN', {
   day: 'numeric',
@@ -205,10 +205,10 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
     <section aria-labelledby={headingId} className="flex flex-col gap-gutter-lg">
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
-          <h2 id={headingId} className="font-headline text-headline-sm text-on-surface">
+          <h2 id={headingId} className="font-headline text-headline-sm text-slate-900">
             Promo Codes
           </h2>
-          <p className="font-body text-body-md text-on-surface-variant">
+          <p className="font-body text-body-md text-slate-500">
             Checkout discounts. Uses count live seat holds and confirmed bookings; expired holds
             free their use automatically.
           </p>
@@ -217,7 +217,7 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
           <button
             type="button"
             onClick={openCreate}
-            className="min-h-[44px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg"
+            className="min-h-[44px] px-gutter-lg rounded-md bg-emerald-700 text-white font-label text-label-lg"
           >
             New Promo Code
           </button>
@@ -226,7 +226,7 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
 
       <div aria-live="polite">
         {statusMessage && (
-          <p className="px-gutter-md py-gutter-sm rounded-md bg-primary-container text-on-primary-container font-body text-body-sm">
+          <p className="px-gutter-md py-gutter-sm rounded-md bg-emerald-100 text-emerald-900 font-body text-body-sm">
             {statusMessage}
           </p>
         )}
@@ -376,16 +376,16 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
           </div>
 
           <fieldset className="flex flex-col gap-gutter-xs">
-            <legend className="font-label text-label-md text-on-surface">Valid for trips</legend>
+            <legend className="font-label text-label-md text-slate-900">Valid for trips</legend>
             {trips.length === 0 ? (
-              <p className="font-body text-body-sm text-on-surface-variant">
+              <p className="font-body text-body-sm text-slate-500">
                 {draft.tripIds.length > 0
                   ? `Limited to ${draft.tripIds.length} trip(s). Trip limits are managed by operations.`
                   : 'All trips.'}
               </p>
             ) : (
               <>
-                <p className="font-body text-body-sm text-on-surface-variant">
+                <p className="font-body text-body-sm text-slate-500">
                   Leave all unticked to allow every trip.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-xs">
@@ -424,14 +424,14 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
             <button
               type="button"
               onClick={closeForm}
-              className="min-h-[44px] px-gutter-lg rounded-md border border-outline-variant font-label text-label-lg"
+              className="min-h-[44px] px-gutter-lg rounded-md border border-slate-200 font-label text-label-lg"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="min-h-[44px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg disabled:opacity-60"
+              className="min-h-[44px] px-gutter-lg rounded-md bg-emerald-700 text-white font-label text-label-lg disabled:opacity-60"
             >
               {isSaving ? 'Saving…' : draft.editingId ? 'Save Changes' : 'Create Code'}
             </button>
@@ -440,20 +440,20 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
       )}
 
       {isLoading ? (
-        <p className="font-body text-body-md text-on-surface-variant">Loading promo codes…</p>
+        <p className="font-body text-body-md text-slate-500">Loading promo codes…</p>
       ) : loadError ? (
         <div role="alert" className="flex flex-col gap-gutter-sm">
           <p className="font-body text-body-md text-error">{loadError}</p>
           <button
             type="button"
             onClick={() => void loadItems()}
-            className="self-start min-h-[40px] px-gutter-md rounded-md border border-outline-variant font-label text-label-md"
+            className="self-start min-h-[40px] px-gutter-md rounded-md border border-slate-200 font-label text-label-md"
           >
             Retry
           </button>
         </div>
       ) : items.length === 0 ? (
-        <p className="font-body text-body-md text-on-surface-variant">
+        <p className="font-body text-body-md text-slate-500">
           No promo codes yet. Use New Promo Code to create one.
         </p>
       ) : (
@@ -472,7 +472,7 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
                 <th className={`${ADMIN_TABLE_TH} text-right`}>Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-stone-100 font-body text-body-sm">
+            <tbody className="divide-y divide-slate-100 font-body text-body-sm">
               {paginateItems(items, currentPage, pageSize).map((promo) => {
                 const conditions = [
                   promo.minSeats > 1 ? `${promo.minSeats}+ travellers` : null,
@@ -488,16 +488,16 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
                 return (
                   <tr key={promo.id} className={ADMIN_TABLE_TR}>
                     <td className={ADMIN_TABLE_TD}>
-                      <span className="font-mono text-label-lg text-on-surface">{promo.code}</span>
+                      <span className="font-mono text-label-lg text-slate-900">{promo.code}</span>
                       {promo.description && (
-                        <span className="block text-stone-500">{promo.description}</span>
+                        <span className="block text-slate-500">{promo.description}</span>
                       )}
                     </td>
                     <td className={ADMIN_TABLE_TD}>{describePromoDiscount(promo)}</td>
-                    <td className={`${ADMIN_TABLE_TD} text-stone-600`}>
+                    <td className={`${ADMIN_TABLE_TD} text-slate-600`}>
                       {conditions.join(' · ')}
                     </td>
-                    <td className={`${ADMIN_TABLE_TD} text-stone-600`}>
+                    <td className={`${ADMIN_TABLE_TD} text-slate-600`}>
                       {validityLabel(promo)}
                     </td>
                     <td className={`${ADMIN_TABLE_TD} font-mono tabular-nums`}>

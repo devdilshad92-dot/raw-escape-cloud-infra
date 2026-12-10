@@ -731,7 +731,7 @@ export function AdminCatalogSection({
   return (
     <div className="flex flex-col gap-gutter-xl">
       {statusMessage && (
-        <p role="status" className="p-gutter-md rounded-md bg-primary-container/30 font-body text-body-md text-primary">
+        <p role="status" className="p-gutter-md rounded-md bg-emerald-100/30 font-body text-body-md text-slate-900">
           {statusMessage}
         </p>
       )}
@@ -744,14 +744,14 @@ export function AdminCatalogSection({
       {/* Categories Section */}
       <section
         aria-labelledby="categories-mgr-heading"
-        className="bg-white border border-stone-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
+        className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
       >
-        <h2 id="categories-mgr-heading" className="font-headline text-title-lg text-on-surface">
+        <h2 id="categories-mgr-heading" className="font-headline text-title-lg text-slate-900">
           Trip Categories
         </h2>
 
         {categories.length === 0 && (
-          <p className="font-body text-body-md text-on-surface-variant">
+          <p className="font-body text-body-md text-slate-500">
             No categories yet.{canManageCategories ? ' Add one below to group trips on the website.' : ''}
           </p>
         )}
@@ -759,9 +759,9 @@ export function AdminCatalogSection({
           {categories.map((cat) => (
             <div
               key={cat.id}
-              className="px-gutter-md py-gutter-xs rounded-full bg-surface border border-outline-variant inline-flex items-center gap-gutter-sm"
+              className="px-gutter-md py-gutter-xs rounded-full bg-white border border-slate-200 inline-flex items-center gap-gutter-sm"
             >
-              <span className="font-label text-label-md text-on-surface">
+              <span className="font-label text-label-md text-slate-900">
                 {cat.label} ({cat.slug})
               </span>
               {canManageCategories && (
@@ -774,7 +774,7 @@ export function AdminCatalogSection({
                       setCatLabel(cat.label);
                       setCatOrder(String(cat.displayOrder));
                     }}
-                    className="font-mono text-mono-sm text-primary hover:underline"
+                    className="font-mono text-mono-sm text-slate-900 hover:underline"
                   >
                     Edit
                   </button>
@@ -793,7 +793,7 @@ export function AdminCatalogSection({
                         type="button"
                         disabled={busyAction}
                         onClick={() => setPendingDelete(null)}
-                        className="font-mono text-mono-sm text-on-surface-variant hover:underline"
+                        className="font-mono text-mono-sm text-slate-500 hover:underline"
                       >
                         Keep
                       </button>
@@ -822,40 +822,40 @@ export function AdminCatalogSection({
             className="scroll-mt-24 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-sm items-end pt-gutter-xs"
           >
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Slug</span>
+              <span className="font-label text-label-sm text-slate-500">Slug</span>
               <input
                 type="text"
                 disabled={Boolean(editingCatId)}
                 value={catSlug}
                 onChange={(e) => setCatSlug(e.target.value)}
                 placeholder="coastal"
-                className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm disabled:opacity-60"
+                className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-md font-mono text-mono-sm disabled:opacity-60"
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Label</span>
+              <span className="font-label text-label-sm text-slate-500">Label</span>
               <input
                 type="text"
                 value={catLabel}
                 onChange={(e) => setCatLabel(e.target.value)}
                 placeholder="Coastal Treks"
-                className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md"
+                className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md"
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Order</span>
+              <span className="font-label text-label-sm text-slate-500">Order</span>
               <input
                 type="number"
                 min={0}
                 value={catOrder}
                 onChange={(e) => setCatOrder(e.target.value)}
-                className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm"
+                className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-md font-mono text-mono-sm"
               />
             </label>
             <button
               type="submit"
               disabled={busyAction}
-              className="min-h-[40px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-md"
+              className="min-h-[40px] px-gutter-md rounded-md bg-emerald-700 text-white font-label text-label-md"
             >
               {editingCatId ? 'Update Category' : 'Add Category'}
             </button>
@@ -866,14 +866,14 @@ export function AdminCatalogSection({
       {/* Trips & Itineraries Manager */}
       <section
         aria-labelledby="trips-mgr-heading"
-        className="bg-white border border-stone-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
+        className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-gutter-md">
           <div>
-            <h2 id="trips-mgr-heading" className="font-headline text-headline-md text-on-surface">
+            <h2 id="trips-mgr-heading" className="font-headline text-headline-md text-slate-900">
               Destinations &amp; Itineraries
             </h2>
-            <p className="font-body text-body-md text-on-surface-variant">
+            <p className="font-body text-body-md text-slate-500">
               Manage published destinations, itineraries, pickup points, and S3 cover imagery.
             </p>
           </div>
@@ -881,7 +881,7 @@ export function AdminCatalogSection({
             <button
               type="button"
               onClick={openCreateTripForm}
-              className="min-h-[44px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg"
+              className="min-h-[44px] px-gutter-lg rounded-md bg-emerald-700 text-white font-label text-label-lg"
             >
               Add Destination
             </button>
@@ -901,12 +901,12 @@ export function AdminCatalogSection({
                 {canManageTrips && <th className={`${ADMIN_TABLE_TH} text-right`}>Actions</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-stone-100 font-body text-body-md">
+            <tbody className="divide-y divide-slate-100 font-body text-body-md">
               {trips.length === 0 && (
                 <tr>
                   <td
                     colSpan={canManageTrips ? 6 : 5}
-                    className="px-5 py-8 text-center text-stone-500"
+                    className="px-5 py-8 text-center text-slate-500"
                   >
                     No destinations yet.{canManageTrips ? ' Use Add Destination to create the first trip.' : ''}
                   </td>
@@ -914,10 +914,10 @@ export function AdminCatalogSection({
               )}
               {trips.map((trip) => (
                 <tr key={trip.id} className={ADMIN_TABLE_TR}>
-                  <td className={`${ADMIN_TABLE_TD} font-headline text-title-sm text-on-surface`}>
+                  <td className={`${ADMIN_TABLE_TD} font-headline text-title-sm text-slate-900`}>
                     {trip.title}
                   </td>
-                  <td className={`${ADMIN_TABLE_TD} text-stone-600`}>
+                  <td className={`${ADMIN_TABLE_TD} text-slate-600`}>
                     {trip.locationSummary}
                   </td>
                   <td className={`${ADMIN_TABLE_TD} font-mono text-mono-sm`}>
@@ -925,7 +925,7 @@ export function AdminCatalogSection({
                   </td>
                   <td className={`${ADMIN_TABLE_TD} font-mono text-mono-sm tabular-nums`}>
                     {trip.originalPriceInr != null && (
-                      <s className="block text-stone-400">
+                      <s className="block text-slate-400">
                         <span className="sr-only">Reference price </span>₹
                         {trip.originalPriceInr.toLocaleString('en-IN')}
                       </s>
@@ -1009,7 +1009,7 @@ export function AdminCatalogSection({
         </div>
 
         {isTripFormOpen && (
-          <div ref={tripFormRef} className="scroll-mt-24 mt-2 pt-8 border-t border-stone-200/60 flex flex-col gap-4">
+          <div ref={tripFormRef} className="scroll-mt-24 mt-2 pt-8 border-t border-slate-200/60 flex flex-col gap-4">
             <StudioPaneSwitch value={tripPane} onChange={setTripPane} />
             <div className="flex flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start gap-8">
           <form
@@ -1024,7 +1024,7 @@ export function AdminCatalogSection({
                 <button
                   type="button"
                   onClick={() => setIsTripFormOpen(false)}
-                  className="font-label text-label-md text-on-surface-variant"
+                  className="font-label text-label-md text-slate-500"
                 >
                   Cancel
                 </button>
@@ -1052,39 +1052,39 @@ export function AdminCatalogSection({
                     value={tripDraft.slug}
                     onChange={(e) => setTripDraft((p) => ({ ...p, slug: e.target.value }))}
                     placeholder="netravathi-peak"
-                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm disabled:opacity-60"
+                    className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-md font-mono text-mono-sm disabled:opacity-60"
                   />
                 </div>
 
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">Title</span>
+                  <span className="font-label text-label-sm text-slate-500">Title</span>
                   <input
                     type="text"
                     required
                     value={tripDraft.title}
                     onChange={(e) => setTripDraft((p) => ({ ...p, title: e.target.value }))}
-                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md"
+                    className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md"
                   />
                 </label>
 
                 <label className="flex flex-col gap-1 md:col-span-2">
-                  <span className="font-label text-label-sm text-on-surface-variant">Location</span>
+                  <span className="font-label text-label-sm text-slate-500">Location</span>
                   <input
                     type="text"
                     required
                     value={tripDraft.locationSummary}
                     onChange={(e) => setTripDraft((p) => ({ ...p, locationSummary: e.target.value }))}
-                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md"
+                    className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md"
                   />
                 </label>
 
               </div>
 
               <fieldset className="flex flex-col gap-gutter-sm">
-                <legend className="font-label text-label-lg text-on-surface mb-gutter-xs">Trip facts</legend>
+                <legend className="font-label text-label-lg text-slate-900 mb-gutter-xs">Trip facts</legend>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-gutter-md gap-y-gutter-sm items-start">
                   <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">Duration</span>
+                    <span className="font-label text-label-sm text-slate-500">Duration</span>
                     <input
                       type="text"
                       required
@@ -1093,18 +1093,18 @@ export function AdminCatalogSection({
                         setTripDraft((p) => ({ ...p, durationLabel: e.target.value }))
                       }
                       placeholder="e.g. 2D/1N"
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-mono text-mono-sm"
+                      className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-sm font-mono text-mono-sm"
                     />
                   </label>
                   <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">Difficulty</span>
+                    <span className="font-label text-label-sm text-slate-500">Difficulty</span>
                     <input
                       type="text"
                       required
                       value={tripDraft.difficulty}
                       onChange={(e) => setTripDraft((p) => ({ ...p, difficulty: e.target.value }))}
                       placeholder="e.g. Moderate"
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-body text-body-md"
+                      className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-sm font-body text-body-md"
                     />
                   </label>
                   <div className="flex flex-col gap-1">
@@ -1121,7 +1121,7 @@ export function AdminCatalogSection({
                       value={tripDraft.region}
                       placeholder="e.g. Western Ghats"
                       onChange={(e) => setTripDraft((p) => ({ ...p, region: e.target.value }))}
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-body text-body-md"
+                      className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-sm font-body text-body-md"
                     />
                   </div>
                   <div className="flex flex-col gap-1">
@@ -1138,9 +1138,9 @@ export function AdminCatalogSection({
                       placeholder="e.g. Sunrise Summit, Beginner-Friendly"
                       aria-describedby="trip-vibe-hint"
                       onChange={(e) => setTripDraft((p) => ({ ...p, vibeBadgesText: e.target.value }))}
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-body text-body-md"
+                      className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-sm font-body text-body-md"
                     />
-                    <span id="trip-vibe-hint" className="font-body text-body-sm text-on-surface-variant">
+                    <span id="trip-vibe-hint" className="font-body text-body-sm text-slate-500">
                       Comma-separated · up to {MAX_VIBE_BADGES}
                     </span>
                   </div>
@@ -1148,7 +1148,7 @@ export function AdminCatalogSection({
               </fieldset>
 
               <fieldset className="flex flex-col gap-gutter-sm">
-                <legend className="font-label text-label-lg text-on-surface mb-gutter-xs">Trail &amp; weather</legend>
+                <legend className="font-label text-label-lg text-slate-900 mb-gutter-xs">Trail &amp; weather</legend>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-gutter-md gap-y-gutter-sm items-start">
                   <div className="flex flex-col gap-1">
                     <FieldLabel htmlFor="trip-max-altitude" tip={'Highest point of the trek, in metres. Shown on trip cards, the altitude scale on the trek page and trek comparisons. Optional.'}>
@@ -1161,7 +1161,7 @@ export function AdminCatalogSection({
                       value={tripDraft.maxAltitudeM}
                       onChange={(e) => setTripDraft((p) => ({ ...p, maxAltitudeM: e.target.value }))}
                       placeholder="e.g. 3810"
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-mono text-mono-sm"
+                      className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-sm font-mono text-mono-sm"
                     />
                   </div>
                   <div className="flex flex-col gap-1">
@@ -1177,7 +1177,7 @@ export function AdminCatalogSection({
                           trailCondition: e.target.value as TrailCondition | '',
                         }))
                       }
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-body text-body-md"
+                      className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-sm font-body text-body-md"
                     >
                       <option value="">None</option>
                       <option value="CLEAR">Clear</option>
@@ -1197,7 +1197,7 @@ export function AdminCatalogSection({
                       value={tripDraft.latitude}
                       onChange={(e) => setTripDraft((p) => ({ ...p, latitude: e.target.value }))}
                       placeholder="e.g. 31.08"
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-mono text-mono-sm"
+                      className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-sm font-mono text-mono-sm"
                     />
                   </div>
                   <div className="flex flex-col gap-1">
@@ -1211,7 +1211,7 @@ export function AdminCatalogSection({
                       value={tripDraft.longitude}
                       onChange={(e) => setTripDraft((p) => ({ ...p, longitude: e.target.value }))}
                       placeholder="e.g. 78.18"
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-mono text-mono-sm"
+                      className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-sm font-mono text-mono-sm"
                     />
                   </div>
                   <div className="flex flex-col gap-1 sm:col-span-2">
@@ -1225,7 +1225,7 @@ export function AdminCatalogSection({
                       value={tripDraft.trailStatusNote}
                       placeholder="e.g. Forest office reopens permits on 1 Oct"
                       onChange={(e) => setTripDraft((p) => ({ ...p, trailStatusNote: e.target.value }))}
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-body text-body-md"
+                      className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-sm font-body text-body-md"
                     />
                   </div>
                 </div>
@@ -1261,7 +1261,7 @@ export function AdminCatalogSection({
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">
+                  <span className="font-label text-label-sm text-slate-500">
                     Inclusions (one per line)
                   </span>
                   <textarea
@@ -1274,12 +1274,12 @@ export function AdminCatalogSection({
                         inclusionsText: e.target.value,
                       }))
                     }
-                    className="rounded-md border border-outline-variant bg-surface p-2 font-body text-body-sm"
+                    className="rounded-md border border-slate-200 bg-white p-2 font-body text-body-sm"
                   />
                 </label>
 
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">
+                  <span className="font-label text-label-sm text-slate-500">
                     Exclusions (one per line)
                   </span>
                   <textarea
@@ -1292,13 +1292,13 @@ export function AdminCatalogSection({
                         exclusionsText: e.target.value,
                       }))
                     }
-                    className="rounded-md border border-outline-variant bg-surface p-2 font-body text-body-sm"
+                    className="rounded-md border border-slate-200 bg-white p-2 font-body text-body-sm"
                   />
                 </label>
 
                 <div className="flex flex-col gap-1 md:col-span-2">
                   <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">
+                    <span className="font-label text-label-sm text-slate-500">
                       Packing List (start each group with &quot;# Category&quot;, then one item per
                       line)
                     </span>
@@ -1313,7 +1313,7 @@ export function AdminCatalogSection({
                           packingText: e.target.value,
                         }))
                       }
-                      className="rounded-md border border-outline-variant bg-surface p-2 font-mono text-mono-sm"
+                      className="rounded-md border border-slate-200 bg-white p-2 font-mono text-mono-sm"
                     />
                   </label>
                   <button
@@ -1325,19 +1325,19 @@ export function AdminCatalogSection({
                         packingText: addTrekEssentialsHeadings(p.packingText),
                       }))
                     }
-                    className="self-start font-mono text-mono-sm text-primary hover:underline"
+                    className="self-start font-mono text-mono-sm text-slate-900 hover:underline"
                   >
                     + Add Trek Essentials categories (Clothing, Footwear, Accessories, Documents)
                   </button>
                 </div>
 
                 <fieldset className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
-                  <legend className="font-label text-label-sm text-on-surface-variant mb-1">
+                  <legend className="font-label text-label-sm text-slate-500 mb-1">
                     How to Reach (optional; leave a mode blank to hide it)
                   </legend>
                   {TRAVEL_MODES.map((mode) => (
                     <label key={mode.key} className="flex flex-col gap-1">
-                      <span className="font-label text-label-sm text-on-surface-variant">
+                      <span className="font-label text-label-sm text-slate-500">
                         {mode.label}
                       </span>
                       <textarea
@@ -1350,14 +1350,14 @@ export function AdminCatalogSection({
                             travelNotes: { ...p.travelNotes, [mode.key]: e.target.value },
                           }))
                         }
-                        className="rounded-md border border-outline-variant bg-surface p-2 font-body text-body-sm"
+                        className="rounded-md border border-slate-200 bg-white p-2 font-body text-body-sm"
                       />
                     </label>
                   ))}
                 </fieldset>
 
                 <label className="flex flex-col gap-1 md:col-span-2">
-                  <span className="font-label text-label-sm text-on-surface-variant">
+                  <span className="font-label text-label-sm text-slate-500">
                     Cancellation Policy (optional)
                   </span>
                   <textarea
@@ -1365,12 +1365,12 @@ export function AdminCatalogSection({
                     maxLength={MAX_CANCELLATION_POLICY_LENGTH}
                     value={tripDraft.cancellationPolicy}
                     onChange={(e) => setTripDraft((p) => ({ ...p, cancellationPolicy: e.target.value }))}
-                    className="rounded-md border border-outline-variant bg-surface p-2 font-body text-body-sm"
+                    className="rounded-md border border-slate-200 bg-white p-2 font-body text-body-sm"
                   />
                 </label>
 
                 <label className="flex flex-col gap-1 md:col-span-2">
-                  <span className="font-label text-label-sm text-on-surface-variant">
+                  <span className="font-label text-label-sm text-slate-500">
                     Malayalam Summary (optional; itinerary &amp; inclusions for the bilingual
                     WhatsApp share)
                   </span>
@@ -1380,13 +1380,13 @@ export function AdminCatalogSection({
                     maxLength={MAX_MALAYALAM_SUMMARY_LENGTH}
                     value={tripDraft.malayalamSummary}
                     onChange={(e) => setTripDraft((p) => ({ ...p, malayalamSummary: e.target.value }))}
-                    className="rounded-md border border-outline-variant bg-surface p-2 font-body text-body-sm"
+                    className="rounded-md border border-slate-200 bg-white p-2 font-body text-body-sm"
                   />
                 </label>
               </div>
-              <div className="flex flex-col gap-gutter-sm pt-4 border-t border-stone-200/60">
+              <div className="flex flex-col gap-gutter-sm pt-4 border-t border-slate-200/60">
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">
+                  <span className="font-label text-label-sm text-slate-500">
                     Reporting Time (optional, e.g. 6:30 AM at Prince Chowk, near Dehradun
                     Railway Station)
                   </span>
@@ -1395,11 +1395,11 @@ export function AdminCatalogSection({
                     maxLength={200}
                     value={tripDraft.reportingTimeLabel}
                     onChange={(e) => setTripDraft((p) => ({ ...p, reportingTimeLabel: e.target.value }))}
-                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
+                    className="min-h-[40px] rounded-md border border-slate-200 bg-white px-2 font-body text-body-sm"
                   />
                 </label>
                 <div className="flex items-center justify-between">
-                  <span className="font-label text-label-md text-on-surface">
+                  <span className="font-label text-label-md text-slate-900">
                     Pickup Points
                   </span>
                   <button
@@ -1411,7 +1411,7 @@ export function AdminCatalogSection({
                         pickupPoints: [...p.pickupPoints, { ...EMPTY_PICKUP }],
                       }))
                     }
-                    className="font-mono text-mono-sm text-primary hover:underline"
+                    className="font-mono text-mono-sm text-slate-900 hover:underline"
                   >
                     + Add Pickup
                   </button>
@@ -1435,7 +1435,7 @@ export function AdminCatalogSection({
                           ),
                         }))
                       }
-                      className="md:col-span-4 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                      className="md:col-span-4 min-h-[38px] rounded-md border border-slate-200 bg-white px-2 text-body-sm"
                     />
                     <input
                       type="text"
@@ -1451,7 +1451,7 @@ export function AdminCatalogSection({
                           ),
                         }))
                       }
-                      className="md:col-span-3 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                      className="md:col-span-3 min-h-[38px] rounded-md border border-slate-200 bg-white px-2 font-mono text-mono-sm"
                     />
                     <input
                       type="text"
@@ -1467,7 +1467,7 @@ export function AdminCatalogSection({
                           ),
                         }))
                       }
-                      className="md:col-span-4 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                      className="md:col-span-4 min-h-[38px] rounded-md border border-slate-200 bg-white px-2 text-body-sm"
                     />
                     <button
                       type="button"
@@ -1498,7 +1498,7 @@ export function AdminCatalogSection({
                           ),
                         }))
                       }
-                      className="md:col-span-3 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                      className="md:col-span-3 min-h-[38px] rounded-md border border-slate-200 bg-white px-2 font-mono text-mono-sm"
                     />
                     <input
                       type="text"
@@ -1515,9 +1515,9 @@ export function AdminCatalogSection({
                           ),
                         }))
                       }
-                      className="md:col-span-3 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                      className="md:col-span-3 min-h-[38px] rounded-md border border-slate-200 bg-white px-2 font-mono text-mono-sm"
                     />
-                    <span className="md:col-span-6 self-center font-body text-label-sm text-on-surface-variant">
+                    <span className="md:col-span-6 self-center font-body text-label-sm text-slate-500">
                       Coordinates add a map link to booking passes and calendar invites.
                     </span>
                   </div>
@@ -1550,12 +1550,12 @@ export function AdminCatalogSection({
             </StudioTabPanel>
 
             <StudioTabPanel idBase={tripTabIds} tabKey="itinerary" active={tripTab === 'itinerary'} className="gap-gutter-md">
-              <div className="flex flex-col gap-gutter-sm pt-4 border-t border-stone-200/60">
+              <div className="flex flex-col gap-gutter-sm pt-4 border-t border-slate-200/60">
                 <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-                  <span className="font-label text-label-md text-on-surface">
+                  <span className="font-label text-label-md text-slate-900">
                     Itinerary Days
                   </span>
-                  <label className="flex items-center gap-gutter-xs font-body text-body-sm text-on-surface">
+                  <label className="flex items-center gap-gutter-xs font-body text-body-sm text-slate-900">
                     <input
                       type="checkbox"
                       checked={tripDraft.showElevationProfile}
@@ -1565,7 +1565,7 @@ export function AdminCatalogSection({
                     />
                     Show Elevation &amp; Distance Profile
                   </label>
-                  <label className="flex items-center gap-gutter-xs font-body text-body-sm text-on-surface">
+                  <label className="flex items-center gap-gutter-xs font-body text-body-sm text-slate-900">
                     <input
                       type="checkbox"
                       checked={tripDraft.requiresPermit}
@@ -1587,7 +1587,7 @@ export function AdminCatalogSection({
                         ],
                       }))
                     }
-                    className="font-mono text-mono-sm text-primary hover:underline"
+                    className="font-mono text-mono-sm text-slate-900 hover:underline"
                   >
                     + Add Day
                   </button>
@@ -1610,7 +1610,7 @@ export function AdminCatalogSection({
                           ),
                         }))
                       }
-                      className="md:col-span-3 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                      className="md:col-span-3 min-h-[38px] rounded-md border border-slate-200 bg-white px-2 text-body-sm"
                     />
                     <input
                       type="text"
@@ -1625,7 +1625,7 @@ export function AdminCatalogSection({
                           ),
                         }))
                       }
-                      className="md:col-span-4 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                      className="md:col-span-4 min-h-[38px] rounded-md border border-slate-200 bg-white px-2 text-body-sm"
                     />
                     <input
                       type="number"
@@ -1645,7 +1645,7 @@ export function AdminCatalogSection({
                           ),
                         }))
                       }
-                      className="md:col-span-2 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                      className="md:col-span-2 min-h-[38px] rounded-md border border-slate-200 bg-white px-2 text-body-sm"
                     />
                     <input
                       type="number"
@@ -1665,7 +1665,7 @@ export function AdminCatalogSection({
                           ),
                         }))
                       }
-                      className="md:col-span-2 min-h-[38px] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                      className="md:col-span-2 min-h-[38px] rounded-md border border-slate-200 bg-white px-2 text-body-sm"
                     />
                     <button
                       type="button"
@@ -1696,7 +1696,7 @@ export function AdminCatalogSection({
                             ),
                           }))
                         }
-                        className="min-h-[38px] min-w-[14rem] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                        className="min-h-[38px] min-w-[14rem] rounded-md border border-slate-200 bg-white px-2 text-body-sm"
                       />
                       <fieldset className="flex flex-wrap items-center gap-x-gutter-sm">
                         <legend className="sr-only">Day {idx + 1} meals included</legend>
@@ -1736,7 +1736,7 @@ export function AdminCatalogSection({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md items-start">
                 <div className="flex flex-col gap-2">
                   <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">
+                    <span className="font-label text-label-sm text-slate-500">
                       Cover Image URL
                     </span>
                     <input
@@ -1746,11 +1746,11 @@ export function AdminCatalogSection({
                       onChange={(e) =>
                         setTripDraft((p) => ({ ...p, coverImageUrl: e.target.value }))
                       }
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm"
+                      className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-md font-mono text-mono-sm"
                     />
                   </label>
                   <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">
+                    <span className="font-label text-label-sm text-slate-500">
                       Cover Alt Text
                     </span>
                     <input
@@ -1759,7 +1759,7 @@ export function AdminCatalogSection({
                       onChange={(e) =>
                         setTripDraft((p) => ({ ...p, coverImageAlt: e.target.value }))
                       }
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-sm"
+                      className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-sm"
                     />
                   </label>
                 </div>
@@ -1786,10 +1786,10 @@ export function AdminCatalogSection({
                 />
               )}
               <fieldset className="flex flex-col gap-gutter-xs">
-                <legend className="font-label text-label-lg text-on-surface mb-1">Pricing</legend>
+                <legend className="font-label text-label-lg text-slate-900 mb-1">Pricing</legend>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4 gap-x-gutter-md gap-y-gutter-sm items-start">
                   <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">
+                    <span className="font-label text-label-sm text-slate-500">
                       Base Price
                     </span>
                     <input
@@ -1800,7 +1800,7 @@ export function AdminCatalogSection({
                       onChange={(e) =>
                         setTripDraft((p) => ({ ...p, basePriceInr: e.target.value }))
                       }
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                      className="min-h-[40px] rounded-md border border-slate-200 bg-white px-2 font-mono text-mono-sm"
                     />
                   </label>
                   <div className="flex flex-col gap-1">
@@ -1817,7 +1817,7 @@ export function AdminCatalogSection({
                       onChange={(e) =>
                         setTripDraft((p) => ({ ...p, originalPriceInr: e.target.value }))
                       }
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                      className="min-h-[40px] rounded-md border border-slate-200 bg-white px-2 font-mono text-mono-sm"
                     />
                   </div>
                   <div className="flex flex-col gap-1">
@@ -1835,7 +1835,7 @@ export function AdminCatalogSection({
                       onChange={(e) =>
                         setTripDraft((p) => ({ ...p, groupDiscountMinSeats: e.target.value }))
                       }
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                      className="min-h-[40px] rounded-md border border-slate-200 bg-white px-2 font-mono text-mono-sm"
                     />
                   </div>
                   <div className="flex flex-col gap-1">
@@ -1853,7 +1853,7 @@ export function AdminCatalogSection({
                       onChange={(e) =>
                         setTripDraft((p) => ({ ...p, groupDiscountPercent: e.target.value }))
                       }
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                      className="min-h-[40px] rounded-md border border-slate-200 bg-white px-2 font-mono text-mono-sm"
                     />
                   </div>
                   <div className="flex flex-col gap-1">
@@ -1870,7 +1870,7 @@ export function AdminCatalogSection({
                       onChange={(e) =>
                         setTripDraft((p) => ({ ...p, advanceAmountInr: e.target.value }))
                       }
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                      className="min-h-[40px] rounded-md border border-slate-200 bg-white px-2 font-mono text-mono-sm"
                     />
                   </div>
                   <div className="flex flex-col gap-1">
@@ -1886,7 +1886,7 @@ export function AdminCatalogSection({
                       onChange={(e) =>
                         setTripDraft((p) => ({ ...p, groupDiscountLabel: e.target.value }))
                       }
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
+                      className="min-h-[40px] rounded-md border border-slate-200 bg-white px-2 font-body text-body-sm"
                     />
                   </div>
                 </div>
@@ -1919,14 +1919,14 @@ export function AdminCatalogSection({
               <button
                 type="button"
                 onClick={() => setIsTripFormOpen(false)}
-                className="min-h-[44px] px-gutter-md rounded-full border border-outline-variant bg-surface font-label text-label-md text-on-surface"
+                className="min-h-[44px] px-gutter-md rounded-full border border-slate-200 bg-white font-label text-label-md text-slate-900"
               >
                 Discard
               </button>
               <button
                 type="submit"
                 disabled={busyAction}
-                className="min-h-[44px] px-gutter-xl rounded-full bg-primary text-on-primary font-label text-label-lg"
+                className="min-h-[44px] px-gutter-xl rounded-full bg-emerald-700 text-white font-label text-label-lg"
               >
                 {busyAction ? 'Saving...' : 'Save Destination'}
               </button>

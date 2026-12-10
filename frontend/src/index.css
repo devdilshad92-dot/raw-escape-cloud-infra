@@ -211,7 +211,7 @@
       select,
       textarea
     ):not(.studio-raw) {
-    @apply min-h-[42px] rounded-xl border border-stone-300/90 bg-white px-3.5 py-2.5 text-sm text-primary shadow-[0_1px_0_rgba(11,31,23,0.03)] outline-none transition-[border-color,box-shadow] duration-150;
+    @apply min-h-[42px] rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-[0_1px_0_rgba(11,31,23,0.03)] outline-none transition-[border-color,box-shadow] duration-150;
   }
   .admin-studio
     :is(
@@ -221,7 +221,7 @@
       select,
       textarea
     ):not(.studio-raw):hover:not(:disabled):not(:focus) {
-    @apply border-stone-400;
+    @apply border-slate-400;
   }
   .admin-studio
     :is(
@@ -231,14 +231,14 @@
       select,
       textarea
     ):not(.studio-raw):focus {
-    @apply border-secondary ring-2 ring-secondary/15;
+    @apply border-emerald-700 ring-2 ring-emerald-600/15;
   }
   .admin-studio
     :is(input, select, textarea):not([type='checkbox']):not([type='radio']):not(.studio-raw):disabled {
-    @apply cursor-not-allowed bg-stone-50 text-stone-500;
+    @apply cursor-not-allowed bg-slate-50 text-slate-500;
   }
   .admin-studio :is(input, textarea):not(.studio-raw)::placeholder {
-    @apply text-stone-400;
+    @apply text-slate-400;
   }
   .admin-studio select:not(.studio-raw):not([multiple]) {
     @apply appearance-none bg-no-repeat pr-9;
@@ -256,29 +256,29 @@
   }
 
   /* Field labels: one crisp, single-weight style everywhere. */
-  .admin-studio .font-label.text-label-sm.text-on-surface-variant {
-    @apply font-semibold tracking-wide text-stone-700;
+  .admin-studio .font-label.text-label-sm[class~='text-slate-500'] {
+    @apply font-semibold tracking-wide text-slate-700;
   }
 
   /* Checkboxes and radios become pill toggles; the native control stays focusable. */
   .admin-studio label:has(> input:is([type='checkbox'], [type='radio'])):not(.studio-raw) {
-    @apply relative inline-flex min-h-[34px] w-fit cursor-pointer select-none items-center gap-2 rounded-full border border-stone-300/90 bg-white px-3.5 py-1.5 text-xs font-medium text-on-surface transition-colors duration-150;
+    @apply relative inline-flex min-h-[34px] w-fit cursor-pointer select-none items-center gap-2 rounded-full border border-slate-300/90 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-900 transition-colors duration-150;
   }
   .admin-studio label:has(> input:is([type='checkbox'], [type='radio'])):not(.studio-raw)::before {
     content: '';
-    @apply h-2 w-2 shrink-0 rounded-full border border-stone-400 transition-colors;
+    @apply h-2 w-2 shrink-0 rounded-full border border-slate-400 transition-colors;
   }
   .admin-studio label:has(> input:is([type='checkbox'], [type='radio'])):not(.studio-raw):hover {
-    @apply border-secondary/60;
+    @apply border-emerald-700/60;
   }
   .admin-studio label:has(> input:is([type='checkbox'], [type='radio']):checked):not(.studio-raw) {
-    @apply border-[#1E4635] bg-[#EAF2EE] text-[#0B1F17] font-semibold;
+    @apply border-emerald-700 bg-emerald-50 text-slate-900 font-semibold;
   }
   .admin-studio label:has(> input:is([type='checkbox'], [type='radio']):checked):not(.studio-raw)::before {
-    @apply border-[#1E4635] bg-[#1E4635];
+    @apply border-emerald-700 bg-emerald-700;
   }
   .admin-studio label:has(> input:is([type='checkbox'], [type='radio']):focus-visible):not(.studio-raw) {
-    @apply outline outline-2 outline-offset-2 outline-secondary;
+    @apply outline outline-2 outline-offset-2 outline-emerald-600;
   }
   .admin-studio label:has(> input:is([type='checkbox'], [type='radio']):disabled):not(.studio-raw) {
     @apply cursor-not-allowed opacity-50;
@@ -288,17 +288,17 @@
   }
 
   /* Buttons: tactile hover and press. */
-  .admin-studio button:is(.bg-primary):not(:disabled) {
+  .admin-studio button:is([class~='bg-emerald-700']):not(:disabled) {
     @apply transition-[background-color,box-shadow,transform] duration-150;
   }
-  .admin-studio button:is(.bg-primary):not(:disabled):hover {
-    @apply bg-secondary shadow-[0_6px_16px_-8px_rgba(11,31,23,0.45)];
+  .admin-studio button:is([class~='bg-emerald-700']):not(:disabled):hover {
+    @apply bg-emerald-800 shadow-[0_6px_16px_-8px_rgba(11,31,23,0.45)];
   }
-  .admin-studio button:is(.bg-primary, .border-outline-variant):not(:disabled):active {
+  .admin-studio button:is([class~='bg-emerald-700'], [class~='border-slate-200']):not(:disabled):active {
     transform: scale(0.98);
   }
-  .admin-studio button.border-outline-variant:not(:disabled):hover {
-    @apply border-stone-400 bg-stone-50;
+  .admin-studio button[class~='border-slate-200']:not(:disabled):hover {
+    @apply border-slate-400 bg-slate-50;
   }
   .admin-studio button:disabled {
     @apply cursor-not-allowed;
@@ -306,11 +306,11 @@
 
   /* Elevated studio form card, header and action footer. */
   .admin-studio .studio-card {
-    @apply rounded-2xl border border-stone-200/80 bg-white p-6 shadow-sm sm:p-8;
+    @apply rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8;
     row-gap: 1.5rem;
   }
   .admin-studio .studio-actions {
-    @apply flex flex-wrap items-center justify-end gap-2.5 border-t border-stone-200/60 pt-5;
+    @apply flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-200/60 pt-5;
   }
 }
 

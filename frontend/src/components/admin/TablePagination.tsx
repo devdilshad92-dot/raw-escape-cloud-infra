@@ -71,13 +71,13 @@ export function TablePagination({
       className="flex flex-col gap-gutter-sm sm:flex-row sm:items-center sm:justify-between pt-gutter-sm"
     >
       <div className="flex flex-wrap items-center justify-between gap-gutter-md sm:justify-start">
-        <p className="font-mono text-mono-sm tabular-nums text-on-surface-variant">
+        <p className="font-mono text-mono-sm tabular-nums text-slate-500">
           Showing {startItem}–{endItem} of {totalItems}
         </p>
 
         <label
           htmlFor={selectId}
-          className="inline-flex items-center gap-gutter-xs font-label text-label-sm text-on-surface-variant"
+          className="inline-flex items-center gap-gutter-xs font-label text-label-sm text-slate-500"
         >
           <span>Rows per page</span>
           <select
@@ -88,7 +88,7 @@ export function TablePagination({
               onPageSizeChange(Number(e.target.value));
               onPageChange(1);
             }}
-            className="min-h-[36px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-mono text-mono-sm text-on-surface"
+            className="min-h-[36px] rounded-md border border-slate-200 bg-white px-gutter-sm font-mono text-mono-sm text-slate-900"
           >
             {pageSizeOptions.map((size) => (
               <option key={size} value={size}>
@@ -104,12 +104,12 @@ export function TablePagination({
           type="button"
           onClick={() => onPageChange(safePage - 1)}
           disabled={safePage <= 1}
-          className="min-h-[36px] rounded-md border border-outline-variant bg-surface px-3 font-label text-label-sm text-on-surface hover:bg-surface-container disabled:opacity-45 disabled:pointer-events-none transition-colors"
+          className="min-h-[36px] rounded-md border border-slate-200 bg-white px-3 font-label text-label-sm text-slate-900 hover:bg-slate-100 disabled:opacity-45 disabled:pointer-events-none transition-colors"
         >
           Previous
         </button>
 
-        <span className="sm:hidden font-mono text-mono-sm tabular-nums text-on-surface-variant px-2">
+        <span className="sm:hidden font-mono text-mono-sm tabular-nums text-slate-500 px-2">
           Page {safePage} of {totalPages}
         </span>
 
@@ -119,7 +119,7 @@ export function TablePagination({
               <span
                 key={`ellipsis-${idx}`}
                 aria-hidden="true"
-                className="px-1.5 font-mono text-mono-sm text-on-surface-variant"
+                className="px-1.5 font-mono text-mono-sm text-slate-500"
               >
                 …
               </span>
@@ -131,8 +131,8 @@ export function TablePagination({
                 onClick={() => onPageChange(token)}
                 className={`min-h-[36px] min-w-[36px] rounded-md border px-2 font-mono text-mono-sm tabular-nums transition-colors ${
                   token === safePage
-                    ? 'border-primary bg-primary text-on-primary'
-                    : 'border-outline-variant bg-surface text-on-surface hover:bg-surface-container'
+                    ? 'border-emerald-700 bg-emerald-700 text-white'
+                    : 'border-slate-200 bg-white text-slate-900 hover:bg-slate-100'
                 }`}
               >
                 {token}
@@ -145,7 +145,7 @@ export function TablePagination({
           type="button"
           onClick={() => onPageChange(safePage + 1)}
           disabled={safePage >= totalPages}
-          className="min-h-[36px] rounded-md border border-outline-variant bg-surface px-3 font-label text-label-sm text-on-surface hover:bg-surface-container disabled:opacity-45 disabled:pointer-events-none transition-colors"
+          className="min-h-[36px] rounded-md border border-slate-200 bg-white px-3 font-label text-label-sm text-slate-900 hover:bg-slate-100 disabled:opacity-45 disabled:pointer-events-none transition-colors"
         >
           Next
         </button>

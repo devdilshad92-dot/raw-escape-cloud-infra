@@ -46,8 +46,8 @@ const COVER_LAYOUTS: { value: BrochureCoverLayout; label: string }[] = [
 const DEFAULT_WATERMARK_OPACITY = 0.06;
 
 const inputClass =
-  'w-full min-h-[40px] px-gutter-sm rounded-md border border-outline-variant bg-surface font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary';
-const labelClass = 'flex flex-col gap-1 font-label text-label-md text-on-surface';
+  'w-full min-h-[40px] px-gutter-sm rounded-md border border-slate-200 bg-white font-body text-body-md text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600';
+const labelClass = 'flex flex-col gap-1 font-label text-label-md text-slate-900';
 const errorClass = 'font-body text-body-sm text-error';
 
 function errorMessage(err: unknown, fallback: string): string {
@@ -77,7 +77,7 @@ export function BrochureStudioModal({
             exit={{ opacity: 0 }}
             transition={SURFACE_EXIT_TRANSITION}
             onClick={onClose}
-            className="fixed inset-0 bg-primary/40"
+            className="fixed inset-0 bg-slate-900/40"
             aria-hidden="true"
           />
           <BrochureStudioDialog
@@ -194,14 +194,14 @@ function BrochureStudioDialog({
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.98, y: 8 }}
       transition={SURFACE_ENTER_TRANSITION}
-      className="relative z-10 w-full max-w-7xl h-[100dvh] sm:h-[92dvh] bg-surface text-on-surface border border-outline-variant rounded-xl shadow-xl flex flex-col overflow-hidden"
+      className="relative z-10 w-full max-w-7xl h-[100dvh] sm:h-[92dvh] bg-white text-slate-900 border border-slate-200 rounded-xl shadow-xl flex flex-col overflow-hidden"
     >
-      <header className="flex items-center justify-between gap-gutter-md border-b border-outline-variant bg-surface/85 backdrop-blur-md px-3.5 sm:px-gutter-lg py-3 sm:py-gutter-md">
+      <header className="flex items-center justify-between gap-gutter-md border-b border-slate-200 bg-white/85 backdrop-blur-md px-3.5 sm:px-gutter-lg py-3 sm:py-gutter-md">
         <div className="flex flex-col">
-          <h2 id={titleId} className="font-headline text-title-lg text-on-surface">
+          <h2 id={titleId} className="font-headline text-title-lg text-slate-900">
             Brochure Studio
           </h2>
-          <p className="font-body text-body-sm text-on-surface-variant">
+          <p className="font-body text-body-sm text-slate-500">
             {trip.title}
             {!trip.isPublished && ' · Draft (the QR code links to a page customers cannot see yet)'}
           </p>
@@ -211,13 +211,13 @@ function BrochureStudioDialog({
           type="button"
           aria-label="Close brochure studio"
           onClick={onClose}
-          className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low hover:bg-surface-container transition-colors"
+          className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-slate-50 hover:bg-slate-100 transition-colors"
         >
           <CloseIcon className="w-5 h-5" />
         </button>
       </header>
 
-      <StudioPaneSwitch value={pane} onChange={setPane} hideFrom="lg" className="border-b border-outline-variant" />
+      <StudioPaneSwitch value={pane} onChange={setPane} hideFrom="lg" className="border-b border-slate-200" />
 
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]">
         <form
@@ -226,7 +226,7 @@ function BrochureStudioDialog({
             event.preventDefault();
             void handleDownload();
           }}
-          className={`${paneClass('editor', pane, 'lg')} min-h-0 overflow-y-auto lg:border-r border-outline-variant px-3.5 sm:px-gutter-lg pt-gutter-md flex-col gap-gutter-lg ${pane === 'editor' ? 'flex' : ''}`}
+          className={`${paneClass('editor', pane, 'lg')} min-h-0 overflow-y-auto lg:border-r border-slate-200 px-3.5 sm:px-gutter-lg pt-gutter-md flex-col gap-gutter-lg ${pane === 'editor' ? 'flex' : ''}`}
         >
           <BrochureTemplatePicker
             value={form.template}
@@ -237,16 +237,16 @@ function BrochureStudioDialog({
           />
 
           <fieldset className="flex flex-col gap-gutter-sm">
-            <legend className="font-label text-label-lg text-on-surface mb-gutter-xs">
+            <legend className="font-label text-label-lg text-slate-900 mb-gutter-xs">
               Layout &amp; typography
             </legend>
             {!template.magazine && (
-              <p className="font-body text-body-sm text-on-surface-variant">
+              <p className="font-body text-body-sm text-slate-500">
                 Classic editions use their own cover, so the cover layout, cover copy and
                 watermark apply to the magazine templates only.
               </p>
             )}
-            <div role="group" aria-label="Cover layout" className="grid grid-cols-2 gap-1 rounded-full border border-outline-variant bg-surface-container-low p-1">
+            <div role="group" aria-label="Cover layout" className="grid grid-cols-2 gap-1 rounded-full border border-slate-200 bg-slate-50 p-1">
               {COVER_LAYOUTS.map((layout) => (
                 <button
                   key={layout.value}
@@ -255,8 +255,8 @@ function BrochureStudioDialog({
                   onClick={() => update('coverLayout', layout.value)}
                   className={`min-h-[36px] rounded-full font-label text-label-sm transition-colors ${
                     form.coverLayout === layout.value
-                      ? 'bg-primary text-on-primary'
-                      : 'text-on-surface hover:bg-surface-container'
+                      ? 'bg-emerald-700 text-white'
+                      : 'text-slate-900 hover:bg-slate-100'
                   }`}
                 >
                   {layout.label}
@@ -305,7 +305,7 @@ function BrochureStudioDialog({
                     aria-pressed={active}
                     onClick={() => update('accentColorHex', preset.hex)}
                     className={`w-8 h-8 rounded-full border-2 transition-transform hover:scale-105 ${
-                      active ? 'border-primary ring-2 ring-primary/30' : 'border-surface shadow-[0_0_0_1px_rgb(0_0_0/0.12)]'
+                      active ? 'border-emerald-700 ring-2 ring-emerald-600/30' : 'border-white shadow-[0_0_0_1px_rgb(0_0_0/0.12)]'
                     }`}
                     style={{ background: preset.hex }}
                   />
@@ -333,13 +333,13 @@ function BrochureStudioDialog({
                     : template.defaultAccent
                 }
                 onChange={(e) => update('accentColorHex', e.target.value.toUpperCase())}
-                className="w-12 h-10 rounded border border-outline-variant bg-surface"
+                className="w-12 h-10 rounded border border-slate-200 bg-white"
               />
               {form.accentColorHex && (
                 <button
                   type="button"
                   onClick={() => update('accentColorHex', '')}
-                  className="min-h-[40px] px-gutter-sm rounded-md border border-outline-variant font-label text-label-sm"
+                  className="min-h-[40px] px-gutter-sm rounded-md border border-slate-200 font-label text-label-sm"
                 >
                   Reset
                 </button>
@@ -347,8 +347,8 @@ function BrochureStudioDialog({
             </div>
             {errors.accentColorHex && <p className={errorClass}>{errors.accentColorHex}</p>}
 
-            <div className="flex flex-col gap-gutter-xs p-gutter-sm rounded-md border border-outline-variant bg-surface-container-low">
-              <label className="flex items-center justify-between gap-gutter-sm font-label text-label-md text-on-surface min-h-[36px]">
+            <div className="flex flex-col gap-gutter-xs p-gutter-sm rounded-md border border-slate-200 bg-slate-50">
+              <label className="flex items-center justify-between gap-gutter-sm font-label text-label-md text-slate-900 min-h-[36px]">
                 Logo watermark
                 <input
                   type="checkbox"
@@ -405,10 +405,10 @@ function BrochureStudioDialog({
           </fieldset>
 
           <fieldset className="flex flex-col gap-gutter-sm">
-            <legend className="font-label text-label-lg text-on-surface mb-gutter-xs">
+            <legend className="font-label text-label-lg text-slate-900 mb-gutter-xs">
               Client quotation
             </legend>
-            <p className="font-body text-body-sm text-on-surface-variant">
+            <p className="font-body text-body-sm text-slate-500">
               Fill any of these to print a personalised VIP quotation, ready to share on WhatsApp.
             </p>
             <label className={labelClass}>
@@ -492,10 +492,10 @@ function BrochureStudioDialog({
           </fieldset>
 
           <fieldset className="flex flex-col gap-gutter-sm">
-            <legend className="font-label text-label-lg text-on-surface mb-gutter-xs">
+            <legend className="font-label text-label-lg text-slate-900 mb-gutter-xs">
               Proposed departures
             </legend>
-            <p className="font-body text-body-sm text-on-surface-variant">
+            <p className="font-body text-body-sm text-slate-500">
               Leave empty to list the live published batches with seat availability.
             </p>
             {form.batchDates.map((row, index) => (
@@ -541,7 +541,7 @@ function BrochureStudioDialog({
                       form.batchDates.filter((r) => r.key !== row.key),
                     )
                   }
-                  className="min-h-[40px] px-gutter-sm rounded-md border border-outline-variant font-label text-label-sm"
+                  className="min-h-[40px] px-gutter-sm rounded-md border border-slate-200 font-label text-label-sm"
                 >
                   Remove
                 </button>
@@ -575,7 +575,7 @@ function BrochureStudioDialog({
                     { key, startDate: '', endDate: '', label: '' },
                   ]);
                 }}
-                className="self-start min-h-[40px] px-gutter-sm rounded-md border border-outline-variant font-label text-label-sm"
+                className="self-start min-h-[40px] px-gutter-sm rounded-md border border-slate-200 font-label text-label-sm"
               >
                 Add departure
               </button>
@@ -583,14 +583,14 @@ function BrochureStudioDialog({
           </fieldset>
 
           <fieldset className="flex flex-col gap-gutter-xs">
-            <legend className="font-label text-label-lg text-on-surface mb-gutter-xs">
+            <legend className="font-label text-label-lg text-slate-900 mb-gutter-xs">
               Section visibility
             </legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-gutter-md">
               {BROCHURE_SECTION_TOGGLES.map((toggle, index) => (
                 <label
                   key={toggle.key}
-                  className={`flex items-center justify-between gap-gutter-sm font-body text-body-md min-h-[40px] border-b border-outline-variant/60 ${
+                  className={`flex items-center justify-between gap-gutter-sm font-body text-body-md min-h-[40px] border-b border-slate-200/60 ${
                     index === SAVED_SECTION_TOGGLE_COUNT ? 'sm:col-span-2 mt-gutter-xs pt-gutter-xs border-t' : ''
                   }`}
                 >
@@ -609,11 +609,11 @@ function BrochureStudioDialog({
             </div>
           </fieldset>
 
-          <div className="sticky bottom-0 -mx-3.5 sm:-mx-gutter-lg mt-auto px-3.5 sm:px-gutter-lg py-gutter-md bg-surface/90 backdrop-blur-md border-t border-outline-variant flex flex-col gap-gutter-xs">
+          <div className="sticky bottom-0 -mx-3.5 sm:-mx-gutter-lg mt-auto px-3.5 sm:px-gutter-lg py-gutter-md bg-white/90 backdrop-blur-md border-t border-slate-200 flex flex-col gap-gutter-xs">
             <button
               type="submit"
               disabled={!result.ok || isDownloading}
-              className="min-h-[48px] w-full rounded-md bg-primary text-on-primary font-label text-label-lg disabled:opacity-60 disabled:cursor-not-allowed"
+              className="min-h-[48px] w-full rounded-md bg-emerald-700 text-white font-label text-label-lg disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {isDownloading ? 'Generating PDF…' : 'Download PDF'}
             </button>
@@ -622,7 +622,7 @@ function BrochureStudioDialog({
             )}
             <div aria-live="polite">
               {downloadMessage && (
-                <p className="font-body text-body-sm text-primary">{downloadMessage}</p>
+                <p className="font-body text-body-sm text-slate-900">{downloadMessage}</p>
               )}
               {downloadError && (
                 <p role="alert" className={errorClass}>
@@ -636,9 +636,9 @@ function BrochureStudioDialog({
         <section
           aria-label="Brochure preview"
           aria-busy={isPreviewLoading}
-          className={`${paneClass('preview', pane, 'lg')} min-h-0 bg-surface-container flex-col ${pane === 'preview' ? 'flex' : ''}`}
+          className={`${paneClass('preview', pane, 'lg')} min-h-0 bg-slate-100 flex-col ${pane === 'preview' ? 'flex' : ''}`}
         >
-          <div className="flex items-center justify-between px-gutter-md py-gutter-xs border-b border-outline-variant font-label text-label-sm text-on-surface-variant">
+          <div className="flex items-center justify-between px-gutter-md py-gutter-xs border-b border-slate-200 font-label text-label-sm text-slate-500">
             <span>Live preview</span>
             <span aria-live="polite">{isPreviewLoading ? 'Updating…' : ''}</span>
           </div>
@@ -683,10 +683,10 @@ function ScaledPreview({ html, hasError }: { html: string | null; hasError: bool
             transform: `scale(${scale})`,
             transformOrigin: '0 0',
           }}
-          className="absolute top-0 left-0 border-0 bg-surface"
+          className="absolute top-0 left-0 border-0 bg-white"
         />
       ) : hasError ? null : (
-        <p className="p-gutter-lg font-body text-body-md text-on-surface-variant">
+        <p className="p-gutter-lg font-body text-body-md text-slate-500">
           Preparing preview…
         </p>
       )}

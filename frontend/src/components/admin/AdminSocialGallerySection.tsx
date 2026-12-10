@@ -42,7 +42,7 @@ const HTTPS_URL = /^https:\/\/\S+$/;
 const IMAGE_URL = /^(https:\/\/\S+|\/media\/[A-Za-z0-9/_.-]+)$/;
 
 const INPUT_CLASS =
-  'w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface';
+  'w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md text-slate-900';
 
 function sortItems(items: AdminSocialGalleryItem[]): AdminSocialGalleryItem[] {
   return [...items].sort(
@@ -220,14 +220,14 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
   return (
     <section
       aria-labelledby="social-gallery-heading"
-      className="bg-white border border-stone-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
+      className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-outline-variant pb-gutter-md">
+      <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-slate-200 pb-gutter-md">
         <div>
-          <h2 id="social-gallery-heading" className="font-headline text-headline-md text-on-surface">
+          <h2 id="social-gallery-heading" className="font-headline text-headline-md text-slate-900">
             Social Gallery Photos
           </h2>
-          <p className="font-body text-body-md text-on-surface-variant">
+          <p className="font-body text-body-md text-slate-500">
             Photos shown in the homepage gallery, in sort order. Hidden photos stay saved but are
             not shown publicly.
           </p>
@@ -236,7 +236,7 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
           <button
             type="button"
             onClick={openCreateForm}
-            className="min-h-[44px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-secondary transition-colors"
+            className="min-h-[44px] px-gutter-lg rounded-md bg-emerald-700 text-white font-label text-label-md hover:bg-emerald-800 transition-colors"
           >
             Add Photo
           </button>
@@ -259,7 +259,7 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
           ref={formRef}
           onSubmit={handleSave}
           aria-label={draft.editingId ? 'Edit gallery photo' : 'Add gallery photo'}
-          className="scroll-mt-24 border-t border-stone-200/60 pt-6 flex flex-col space-y-6"
+          className="scroll-mt-24 border-t border-slate-200/60 pt-6 flex flex-col space-y-6"
         >
           <StudioFormHeader eyebrow="Social gallery" title={<>
             {draft.editingId ? 'Edit Photo' : 'Add Photo'}
@@ -286,13 +286,13 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
             <img
               src={draft.imageUrl.trim()}
               alt={draft.imageAlt.trim() || 'Selected gallery photo preview'}
-              className="w-32 h-32 object-cover rounded-md border border-outline-variant"
+              className="w-32 h-32 object-cover rounded-md border border-slate-200"
             />
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Image URL</span>
+              <span className="font-label text-label-sm text-slate-500">Image URL</span>
               <input
                 type="url"
                 required
@@ -302,7 +302,7 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Alt Text</span>
+              <span className="font-label text-label-sm text-slate-500">Alt Text</span>
               <input
                 type="text"
                 required
@@ -313,7 +313,7 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Caption</span>
+              <span className="font-label text-label-sm text-slate-500">Caption</span>
               <input
                 type="text"
                 maxLength={300}
@@ -323,7 +323,7 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">
+              <span className="font-label text-label-sm text-slate-500">
                 Instagram Post URL
               </span>
               <input
@@ -335,7 +335,7 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Sort Order</span>
+              <span className="font-label text-label-sm text-slate-500">Sort Order</span>
               <input
                 type="number"
                 min={0}
@@ -352,7 +352,7 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
                 onChange={(e) => setDraft((p) => ({ ...p, isActive: e.target.checked }))}
                 className="w-4 h-4 accent-primary"
               />
-              <span className="font-body text-body-md text-on-surface">Visible on homepage</span>
+              <span className="font-body text-body-md text-slate-900">Visible on homepage</span>
             </label>
           </div>
 
@@ -360,14 +360,14 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
             <button
               type="button"
               onClick={closeForm}
-              className="min-h-[44px] px-gutter-lg rounded-md border border-outline bg-surface font-label text-label-md"
+              className="min-h-[44px] px-gutter-lg rounded-md border border-slate-300 bg-white font-label text-label-md"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="min-h-[44px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-secondary disabled:opacity-60 transition-colors"
+              className="min-h-[44px] px-gutter-lg rounded-md bg-emerald-700 text-white font-label text-label-md hover:bg-emerald-800 disabled:opacity-60 transition-colors"
             >
               {isSaving ? 'Saving...' : draft.editingId ? 'Save Photo' : 'Add Photo'}
             </button>
@@ -379,7 +379,7 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
         <div
           aria-busy="true"
           aria-label="Loading gallery photos"
-          className="h-40 rounded-lg bg-surface border border-outline-variant animate-pulse"
+          className="h-40 rounded-lg bg-white border border-slate-200 animate-pulse"
         />
       ) : loadError ? (
         <div
@@ -390,13 +390,13 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
           <button
             type="button"
             onClick={() => void loadItems()}
-            className="px-gutter-md py-1 rounded-md bg-primary text-on-primary font-label text-label-sm"
+            className="px-gutter-md py-1 rounded-md bg-emerald-700 text-white font-label text-label-sm"
           >
             Retry
           </button>
         </div>
       ) : items.length === 0 ? (
-        <p className="font-body text-body-md text-on-surface-variant">
+        <p className="font-body text-body-md text-slate-500">
           No gallery photos yet. Add one to show it on the homepage.
         </p>
       ) : (
@@ -407,21 +407,21 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
             return (
               <li
                 key={item.id}
-                className="p-gutter-sm rounded-lg bg-surface border border-outline-variant flex flex-wrap items-center gap-gutter-md"
+                className="p-gutter-sm rounded-lg bg-white border border-slate-200 flex flex-wrap items-center gap-gutter-md"
               >
                 <img
                   src={item.imageUrl}
                   alt={item.imageAlt}
                   loading="lazy"
-                  className={`w-16 h-16 object-cover rounded-md border border-outline-variant ${
+                  className={`w-16 h-16 object-cover rounded-md border border-slate-200 ${
                     item.isActive ? '' : 'opacity-50'
                   }`}
                 />
                 <div className="flex-1 min-w-[10rem] flex flex-col">
-                  <span className="font-label text-label-md text-on-surface">
+                  <span className="font-label text-label-md text-slate-900">
                     {item.caption || 'Untitled photo'}
                   </span>
-                  <span className="font-mono text-mono-sm text-on-surface-variant">
+                  <span className="font-mono text-mono-sm text-slate-500">
                     Order {item.displayOrder}
                   </span>
                 </div>
@@ -434,8 +434,8 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
                   onClick={() => void handleToggleActive(item)}
                   className={
                     item.isActive
-                      ? 'px-gutter-md py-1 rounded-full bg-primary text-on-primary font-mono text-mono-sm disabled:opacity-60'
-                      : 'px-gutter-md py-1 rounded-full bg-surface-container text-on-surface-variant font-mono text-mono-sm disabled:opacity-60'
+                      ? 'px-gutter-md py-1 rounded-full bg-emerald-700 text-white font-mono text-mono-sm disabled:opacity-60'
+                      : 'px-gutter-md py-1 rounded-full bg-slate-100 text-slate-500 font-mono text-mono-sm disabled:opacity-60'
                   }
                 >
                   {item.isActive ? 'Visible' : 'Hidden'}
@@ -446,7 +446,7 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
                     onClick={() => openEditForm(item)}
                     disabled={isBusy}
                     aria-label={`Edit "${label}"`}
-                    className="min-h-[40px] px-gutter-md rounded-md border border-outline font-label text-label-sm disabled:opacity-60"
+                    className="min-h-[40px] px-gutter-md rounded-md border border-slate-300 font-label text-label-sm disabled:opacity-60"
                   >
                     Edit
                   </button>
@@ -465,7 +465,7 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
                         type="button"
                         onClick={() => setPendingDeleteId(null)}
                         disabled={isBusy}
-                        className="min-h-[40px] px-gutter-md rounded-md border border-outline font-label text-label-sm"
+                        className="min-h-[40px] px-gutter-md rounded-md border border-slate-300 font-label text-label-sm"
                       >
                         Keep
                       </button>

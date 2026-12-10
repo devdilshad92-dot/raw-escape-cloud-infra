@@ -18,8 +18,8 @@ interface AdminBrochureBrandingFieldsetProps {
 }
 
 const INPUT_CLASS =
-  'min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 text-body-md';
-const LABEL_CLASS = 'flex flex-col gap-1 font-label text-label-sm text-on-surface-variant';
+  'min-h-[40px] rounded-md border border-slate-200 bg-white px-2 text-body-md';
+const LABEL_CLASS = 'flex flex-col gap-1 font-label text-label-sm text-slate-500';
 
 /** Lines are kept as typed (blank lines included) until saved, so Enter works while editing. */
 const toLines = (text: string) => text.split('\n');
@@ -34,17 +34,17 @@ export function AdminBrochureBrandingFieldset({ draft, onChange }: AdminBrochure
   return (
     <fieldset
       aria-labelledby={`${id}-legend`}
-      className="flex flex-col gap-gutter-sm pt-6 border-t border-stone-200/60"
+      className="flex flex-col gap-gutter-sm pt-6 border-t border-slate-200/60"
     >
-      <legend id={`${id}-legend`} className="font-headline text-title-md text-on-surface">
+      <legend id={`${id}-legend`} className="font-headline text-title-md text-slate-900">
         Brochure Branding
       </legend>
-      <p className="font-body text-body-sm text-on-surface-variant">
+      <p className="font-body text-body-sm text-slate-500">
         Printed on every trip brochure and client quote. A trip&apos;s own cancellation policy
         replaces the one below on that trip&apos;s brochure.
       </p>
 
-      <div data-testid="featured-brochure-settings" className="flex flex-col gap-gutter-sm p-gutter-sm rounded-md bg-surface border border-[#1E4635]/25">
+      <div data-testid="featured-brochure-settings" className="flex flex-col gap-gutter-sm p-gutter-sm rounded-md bg-white border border-emerald-700/25">
         <BrochureTemplatePicker
           legend="Recommended edition (Top Pick)"
           value={themeTemplateKey(draft.featuredBrochureTemplate)}
@@ -63,7 +63,7 @@ export function AdminBrochureBrandingFieldset({ draft, onChange }: AdminBrochure
             className={`${INPUT_CLASS} max-w-xs`}
           />
         </label>
-        <p className="font-body text-body-sm text-on-surface-variant">
+        <p className="font-body text-body-sm text-slate-500">
           Highlighted with a champagne badge in the public Trip Brochure selector and the
           Brochure Studio.
         </p>
@@ -135,7 +135,7 @@ export function AdminBrochureBrandingFieldset({ draft, onChange }: AdminBrochure
           />
         </label>
       </div>
-      <p className="font-body text-body-sm text-on-surface-variant">
+      <p className="font-body text-body-sm text-slate-500">
         Blank phone, email or website fields fall back to the contact details above.
       </p>
 

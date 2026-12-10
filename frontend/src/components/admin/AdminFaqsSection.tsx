@@ -23,7 +23,7 @@ const EMPTY_DRAFT: FaqDraft = {
 };
 
 const INPUT_CLASS =
-  'w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface';
+  'w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md text-slate-900';
 
 /**
  * Content-managed FAQs shown on the homepage and trek pages
@@ -175,14 +175,14 @@ export function AdminFaqsSection({ getToken }: AdminFaqsSectionProps) {
   return (
     <section
       aria-labelledby="faqs-admin-heading"
-      className="bg-white border border-stone-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
+      className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-outline-variant pb-gutter-md">
+      <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-slate-200 pb-gutter-md">
         <div>
-          <h2 id="faqs-admin-heading" className="font-headline text-headline-md text-on-surface">
+          <h2 id="faqs-admin-heading" className="font-headline text-headline-md text-slate-900">
             FAQs
           </h2>
-          <p className="font-body text-body-md text-on-surface-variant">
+          <p className="font-body text-body-md text-slate-500">
             Questions shown on the homepage and every trek page, grouped by category and in sort
             order.
           </p>
@@ -191,7 +191,7 @@ export function AdminFaqsSection({ getToken }: AdminFaqsSectionProps) {
           <button
             type="button"
             onClick={openCreateForm}
-            className="min-h-[44px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-secondary transition-colors"
+            className="min-h-[44px] px-gutter-lg rounded-md bg-emerald-700 text-white font-label text-label-md hover:bg-emerald-800 transition-colors"
           >
             Add FAQ
           </button>
@@ -215,14 +215,14 @@ export function AdminFaqsSection({ getToken }: AdminFaqsSectionProps) {
           onSubmit={handleSave}
           noValidate
           aria-label={draft.editingId ? 'Edit FAQ' : 'Add FAQ'}
-          className="scroll-mt-24 border-t border-stone-200/60 pt-6 flex flex-col space-y-6"
+          className="scroll-mt-24 border-t border-slate-200/60 pt-6 flex flex-col space-y-6"
         >
           <StudioFormHeader eyebrow="FAQs" title={<>
             {draft.editingId ? 'Edit FAQ' : 'Add FAQ'}
           </>} />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
             <label className="flex flex-col gap-1 md:col-span-2">
-              <span className="font-label text-label-sm text-on-surface-variant">Question</span>
+              <span className="font-label text-label-sm text-slate-500">Question</span>
               <input
                 type="text"
                 maxLength={300}
@@ -232,7 +232,7 @@ export function AdminFaqsSection({ getToken }: AdminFaqsSectionProps) {
               />
             </label>
             <label className="flex flex-col gap-1 md:col-span-2">
-              <span className="font-label text-label-sm text-on-surface-variant">Answer</span>
+              <span className="font-label text-label-sm text-slate-500">Answer</span>
               <textarea
                 rows={4}
                 value={draft.answer}
@@ -241,7 +241,7 @@ export function AdminFaqsSection({ getToken }: AdminFaqsSectionProps) {
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Category</span>
+              <span className="font-label text-label-sm text-slate-500">Category</span>
               <input
                 type="text"
                 maxLength={60}
@@ -257,7 +257,7 @@ export function AdminFaqsSection({ getToken }: AdminFaqsSectionProps) {
               </datalist>
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Sort Order</span>
+              <span className="font-label text-label-sm text-slate-500">Sort Order</span>
               <input
                 type="number"
                 min={0}
@@ -274,21 +274,21 @@ export function AdminFaqsSection({ getToken }: AdminFaqsSectionProps) {
                 onChange={(e) => setDraft((p) => ({ ...p, isActive: e.target.checked }))}
                 className="w-4 h-4 accent-primary"
               />
-              <span className="font-body text-body-md text-on-surface">Visible on the site</span>
+              <span className="font-body text-body-md text-slate-900">Visible on the site</span>
             </label>
           </div>
           <div className="studio-actions">
             <button
               type="button"
               onClick={closeForm}
-              className="min-h-[44px] px-gutter-lg rounded-md border border-outline bg-surface font-label text-label-md"
+              className="min-h-[44px] px-gutter-lg rounded-md border border-slate-300 bg-white font-label text-label-md"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="min-h-[44px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-secondary disabled:opacity-60 transition-colors"
+              className="min-h-[44px] px-gutter-lg rounded-md bg-emerald-700 text-white font-label text-label-md hover:bg-emerald-800 disabled:opacity-60 transition-colors"
             >
               {isSaving ? 'Saving...' : draft.editingId ? 'Save FAQ' : 'Add FAQ'}
             </button>
@@ -300,7 +300,7 @@ export function AdminFaqsSection({ getToken }: AdminFaqsSectionProps) {
         <div
           aria-busy="true"
           aria-label="Loading FAQs"
-          className="h-40 rounded-lg bg-surface border border-outline-variant animate-pulse"
+          className="h-40 rounded-lg bg-white border border-slate-200 animate-pulse"
         />
       ) : loadError ? (
         <div
@@ -311,13 +311,13 @@ export function AdminFaqsSection({ getToken }: AdminFaqsSectionProps) {
           <button
             type="button"
             onClick={() => void loadItems()}
-            className="px-gutter-md py-1 rounded-md bg-primary text-on-primary font-label text-label-sm"
+            className="px-gutter-md py-1 rounded-md bg-emerald-700 text-white font-label text-label-sm"
           >
             Retry
           </button>
         </div>
       ) : items.length === 0 ? (
-        <p className="font-body text-body-md text-on-surface-variant">
+        <p className="font-body text-body-md text-slate-500">
           No FAQs yet. The FAQ sections stay hidden until you add one.
         </p>
       ) : (
@@ -327,18 +327,18 @@ export function AdminFaqsSection({ getToken }: AdminFaqsSectionProps) {
             return (
               <li
                 key={item.id}
-                className="p-gutter-md rounded-lg bg-surface border border-outline-variant flex flex-wrap items-center gap-gutter-md"
+                className="p-gutter-md rounded-lg bg-white border border-slate-200 flex flex-wrap items-center gap-gutter-md"
               >
                 <div
                   className={`flex-1 min-w-[12rem] flex flex-col gap-0.5 ${
                     item.isActive ? '' : 'opacity-60'
                   }`}
                 >
-                  <span className="font-label text-label-md text-on-surface">{item.question}</span>
-                  <span className="font-mono text-mono-sm text-on-surface-variant">
+                  <span className="font-label text-label-md text-slate-900">{item.question}</span>
+                  <span className="font-mono text-mono-sm text-slate-500">
                     {item.category} • Order {item.sortOrder}
                   </span>
-                  <span className="font-body text-body-sm text-on-surface-variant line-clamp-2">
+                  <span className="font-body text-body-sm text-slate-500 line-clamp-2">
                     {item.answer}
                   </span>
                 </div>
@@ -351,8 +351,8 @@ export function AdminFaqsSection({ getToken }: AdminFaqsSectionProps) {
                   onClick={() => void handleToggleActive(item)}
                   className={
                     item.isActive
-                      ? 'px-gutter-md py-1 rounded-full bg-primary text-on-primary font-mono text-mono-sm disabled:opacity-60'
-                      : 'px-gutter-md py-1 rounded-full bg-surface-container text-on-surface-variant font-mono text-mono-sm disabled:opacity-60'
+                      ? 'px-gutter-md py-1 rounded-full bg-emerald-700 text-white font-mono text-mono-sm disabled:opacity-60'
+                      : 'px-gutter-md py-1 rounded-full bg-slate-100 text-slate-500 font-mono text-mono-sm disabled:opacity-60'
                   }
                 >
                   {item.isActive ? 'Visible' : 'Hidden'}
@@ -363,7 +363,7 @@ export function AdminFaqsSection({ getToken }: AdminFaqsSectionProps) {
                     onClick={() => openEditForm(item)}
                     disabled={isBusy}
                     aria-label={`Edit FAQ "${item.question}"`}
-                    className="min-h-[40px] px-gutter-md rounded-md border border-outline font-label text-label-sm disabled:opacity-60"
+                    className="min-h-[40px] px-gutter-md rounded-md border border-slate-300 font-label text-label-sm disabled:opacity-60"
                   >
                     Edit
                   </button>
@@ -382,7 +382,7 @@ export function AdminFaqsSection({ getToken }: AdminFaqsSectionProps) {
                         type="button"
                         onClick={() => setPendingDeleteId(null)}
                         disabled={isBusy}
-                        className="min-h-[40px] px-gutter-md rounded-md border border-outline font-label text-label-sm"
+                        className="min-h-[40px] px-gutter-md rounded-md border border-slate-300 font-label text-label-sm"
                       >
                         Keep
                       </button>

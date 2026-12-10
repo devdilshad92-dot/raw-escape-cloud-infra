@@ -11,10 +11,10 @@ interface AdminHeroMotionFieldsetProps {
 }
 
 const INPUT_CLASS =
-  'min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 text-body-md';
-const LABEL_CLASS = 'font-label text-label-sm text-on-surface-variant';
+  'min-h-[40px] rounded-md border border-slate-200 bg-white px-2 text-body-md';
+const LABEL_CLASS = 'font-label text-label-sm text-slate-500';
 const SMALL_BUTTON_CLASS =
-  'min-h-[36px] px-gutter-sm rounded-md border border-outline-variant font-label text-label-sm text-on-surface hover:bg-surface-container disabled:opacity-40';
+  'min-h-[36px] px-gutter-sm rounded-md border border-slate-200 font-label text-label-sm text-slate-900 hover:bg-slate-100 disabled:opacity-40';
 
 const PRESET_OPTIONS: [AnimationPreset, string][] = [
   ['CINEMATIC', 'Cinematic: scroll reveals, Ken Burns hero, count-ups'],
@@ -58,9 +58,9 @@ export function AdminHeroMotionFieldset({ draft, onChange, getToken }: AdminHero
   return (
     <fieldset
       data-testid="hero-motion-fieldset"
-      className="flex flex-col gap-gutter-md pt-6 border-t border-stone-200/60"
+      className="flex flex-col gap-gutter-md pt-6 border-t border-slate-200/60"
     >
-      <legend className="font-label text-label-lg text-on-surface">
+      <legend className="font-label text-label-lg text-slate-900">
         Hero Carousel, Motion &amp; Layouts
       </legend>
 
@@ -126,7 +126,7 @@ export function AdminHeroMotionFieldset({ draft, onChange, getToken }: AdminHero
         </label>
       </div>
 
-      <p className="font-body text-body-sm text-on-surface-variant">
+      <p className="font-body text-body-sm text-slate-500">
         With no slides, the homepage shows the single hero above. Visitors who ask their device for
         reduced motion always get a still page.
       </p>
@@ -136,10 +136,10 @@ export function AdminHeroMotionFieldset({ draft, onChange, getToken }: AdminHero
           <li
             key={slide.id}
             data-testid={`admin-hero-slide-${index}`}
-            className="flex flex-col gap-gutter-sm py-5 border-b border-stone-200/60 last:border-b-0"
+            className="flex flex-col gap-gutter-sm py-5 border-b border-slate-200/60 last:border-b-0"
           >
             <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-              <span className="font-label text-label-md text-on-surface">
+              <span className="font-label text-label-md text-slate-900">
                 Slide {index + 1}
                 {slide.headline.trim() ? `: ${slide.headline.trim()}` : ''}
               </span>

@@ -126,8 +126,8 @@ export function AdminFinanceEntryForm({
             onClick={() => setCategory(value)}
             className={`${CHIP} ${
               category === value
-                ? 'border-secondary bg-secondary text-white'
-                : 'border-champagne/50 bg-[#FAF8F5] text-on-surface'
+                ? 'border-emerald-700 bg-emerald-800 text-white'
+                : 'border-slate-200/50 bg-slate-50 text-slate-900'
             }`}
           >
             {label}

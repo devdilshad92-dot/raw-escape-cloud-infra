@@ -84,12 +84,12 @@ export function CarouselImageUploader({
         onDragLeave={() => setIsDragging(false)}
         onDrop={handleDrop}
         className={`cursor-pointer rounded-2xl border-2 border-dashed p-gutter-md flex flex-col items-center justify-center gap-1 text-center transition-colors active:scale-[0.99] ${
-          isDragging ? 'border-primary bg-primary-container/40' : 'border-outline-variant bg-surface hover:border-secondary'
+          isDragging ? 'border-emerald-700 bg-emerald-100/40' : 'border-slate-200 bg-white hover:border-emerald-700'
         }`}
       >
-        <ImagePlus className="h-6 w-6 text-secondary" aria-hidden="true" />
-        <span className="font-label text-label-lg text-on-surface">{label}</span>
-        <span className="font-body text-body-sm text-on-surface-variant">
+        <ImagePlus className="h-6 w-6 text-emerald-700" aria-hidden="true" />
+        <span className="font-label text-label-lg text-slate-900">{label}</span>
+        <span className="font-body text-body-sm text-slate-500">
           {isUploading
             ? progress
             : 'Tap to take or choose a photo, or drop files here. JPEG, PNG, WebP or AVIF up to 10 MB.'}

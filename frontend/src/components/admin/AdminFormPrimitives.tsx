@@ -25,15 +25,15 @@ export function StudioFormHeader({
   titleClassName = 'text-title-lg',
 }: StudioFormHeaderProps) {
   return (
-    <div className="col-span-full flex items-start justify-between gap-gutter-md border-b border-stone-200/60 pb-4">
+    <div className="col-span-full flex items-start justify-between gap-gutter-md border-b border-slate-200/60 pb-4">
       <div className="flex min-w-0 flex-col gap-1">
-        <p className="font-label text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1E4635]">
+        <p className="font-label text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-800">
           {eyebrow}
         </p>
-        <h3 id={titleId} className={`font-headline ${titleClassName} text-on-surface`}>
+        <h3 id={titleId} className={`font-headline ${titleClassName} text-slate-900`}>
           {title}
         </h3>
-        {description && <p className="font-body text-body-sm text-on-surface-variant">{description}</p>}
+        {description && <p className="font-body text-body-sm text-slate-500">{description}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>
@@ -41,14 +41,14 @@ export function StudioFormHeader({
 }
 
 export const ADMIN_TABLE_WRAP =
-  'bg-white border border-stone-200/85 rounded-2xl shadow-[0_2px_12px_rgba(11,31,23,0.04)] overflow-hidden';
+  'bg-white border border-slate-200/85 rounded-2xl shadow-[0_2px_12px_rgba(11,31,23,0.04)] overflow-hidden';
 export const ADMIN_TABLE_THEAD_ROW =
-  'bg-[#F7F5F0] border-b border-stone-200/80 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#1E4635]';
+  'bg-slate-50 border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-800';
 export const ADMIN_TABLE_TH = 'py-3.5 px-5 font-semibold';
 export const ADMIN_TABLE_TD = 'py-4 px-5';
-export const ADMIN_TABLE_TR = 'hover:bg-[#FAF8F5] transition-colors';
+export const ADMIN_TABLE_TR = 'hover:bg-slate-50 transition-colors';
 export const ADMIN_TABLE_ACTION_BTN =
-  'inline-flex items-center justify-center border border-stone-200 bg-white hover:border-[#1E4635] hover:text-[#1E4635] text-stone-700 text-xs font-medium rounded-lg px-2.5 py-1.5 transition-colors disabled:opacity-50';
+  'inline-flex items-center justify-center border border-slate-200 bg-white hover:border-emerald-700 hover:text-emerald-800 text-slate-700 text-xs font-medium rounded-lg px-2.5 py-1.5 transition-colors disabled:opacity-50';
 
 /** Consistent luxury pill badge styling for booking, batch, promo, and catalog statuses. */
 export function statusBadgeClass(status: string): string {
@@ -62,7 +62,7 @@ export function statusBadgeClass(status: string): string {
     s === 'PUBLISHED' ||
     s === 'NOTIFIED'
   ) {
-    return 'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide bg-emerald-50 text-[#1E4635] border border-emerald-200/80';
+    return 'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide bg-emerald-50 text-emerald-800 border border-emerald-200/80';
   }
   if (
     s === 'RESERVED' ||
@@ -74,10 +74,10 @@ export function statusBadgeClass(status: string): string {
     s === 'PAUSED' ||
     s === 'SCHEDULED'
   ) {
-    return 'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide bg-amber-50 text-[#1E4635] border border-amber-200/80';
+    return 'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide bg-amber-50 text-emerald-800 border border-amber-200/80';
   }
   if (s === 'CANCELLED' || s === 'PAYMENT_FAILED' || s === 'REFUNDED') {
     return 'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide bg-rose-50 text-rose-700 border border-rose-200/80';
   }
-  return 'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide bg-stone-100 text-stone-600 border border-stone-200/80';
+  return 'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide bg-slate-100 text-slate-600 border border-slate-200/80';
 }

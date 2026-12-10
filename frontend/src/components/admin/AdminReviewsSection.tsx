@@ -44,7 +44,7 @@ const EMPTY_DRAFT: ReviewDraft = {
 const MAX_COMMENT_LENGTH = 1000;
 
 const INPUT_CLASS =
-  'w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface';
+  'w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md text-slate-900';
 
 function sortReviews(items: AdminReview[]): AdminReview[] {
   return [...items].sort(
@@ -232,14 +232,14 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
   return (
     <section
       aria-labelledby="reviews-admin-heading"
-      className="bg-white border border-stone-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
+      className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-outline-variant pb-gutter-md">
+      <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-slate-200 pb-gutter-md">
         <div>
-          <h2 id="reviews-admin-heading" className="font-headline text-headline-md text-on-surface">
+          <h2 id="reviews-admin-heading" className="font-headline text-headline-md text-slate-900">
             Traveller Reviews
           </h2>
-          <p className="font-body text-body-md text-on-surface-variant">
+          <p className="font-body text-body-md text-slate-500">
             Reviews shown on the homepage, in sort order. Only publish genuine feedback, and
             mark a review verified only when the author travelled with you. Stories sent through
             the site wait here as Pending Approval until you publish or delete them.
@@ -249,7 +249,7 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
           <button
             type="button"
             onClick={openCreateForm}
-            className="min-h-[44px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-secondary transition-colors"
+            className="min-h-[44px] px-gutter-lg rounded-md bg-emerald-700 text-white font-label text-label-md hover:bg-emerald-800 transition-colors"
           >
             Add Review
           </button>
@@ -273,7 +273,7 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
           onSubmit={handleSave}
           noValidate
           aria-label={draft.editingId ? 'Edit review' : 'Add review'}
-          className="scroll-mt-24 border-t border-stone-200/60 pt-6 flex flex-col space-y-6"
+          className="scroll-mt-24 border-t border-slate-200/60 pt-6 flex flex-col space-y-6"
         >
           <StudioFormHeader eyebrow="Traveller reviews" title={<>
             {draft.editingId ? 'Edit Review' : 'Add Review'}
@@ -281,7 +281,7 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Author Name</span>
+              <span className="font-label text-label-sm text-slate-500">Author Name</span>
               <input
                 type="text"
                 maxLength={120}
@@ -291,7 +291,7 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">
+              <span className="font-label text-label-sm text-slate-500">
                 Trip (optional)
               </span>
               <input
@@ -303,7 +303,7 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Rating</span>
+              <span className="font-label text-label-sm text-slate-500">Rating</span>
               <select
                 value={draft.rating}
                 onChange={(e) => setDraft((p) => ({ ...p, rating: e.target.value }))}
@@ -317,7 +317,7 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
               </select>
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Sort Order</span>
+              <span className="font-label text-label-sm text-slate-500">Sort Order</span>
               <input
                 type="number"
                 min={0}
@@ -328,7 +328,7 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
               />
             </label>
             <label className="flex flex-col gap-1 md:col-span-2">
-              <span className="font-label text-label-sm text-on-surface-variant">
+              <span className="font-label text-label-sm text-slate-500">
                 Review Text ({draft.comment.trim().length}/{MAX_COMMENT_LENGTH})
               </span>
               <textarea
@@ -345,7 +345,7 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
                 onChange={(e) => setDraft((p) => ({ ...p, isVerified: e.target.checked }))}
                 className="w-4 h-4 accent-primary"
               />
-              <span className="font-body text-body-md text-on-surface">Verified traveller</span>
+              <span className="font-body text-body-md text-slate-900">Verified traveller</span>
             </label>
             <label className="inline-flex items-center gap-2 cursor-pointer min-h-[44px]">
               <input
@@ -354,7 +354,7 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
                 onChange={(e) => setDraft((p) => ({ ...p, isActive: e.target.checked }))}
                 className="w-4 h-4 accent-primary"
               />
-              <span className="font-body text-body-md text-on-surface">Visible on homepage</span>
+              <span className="font-body text-body-md text-slate-900">Visible on homepage</span>
             </label>
           </div>
 
@@ -362,14 +362,14 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
             <button
               type="button"
               onClick={closeForm}
-              className="min-h-[44px] px-gutter-lg rounded-md border border-outline bg-surface font-label text-label-md"
+              className="min-h-[44px] px-gutter-lg rounded-md border border-slate-300 bg-white font-label text-label-md"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSaving}
-              className="min-h-[44px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-md hover:bg-secondary disabled:opacity-60 transition-colors"
+              className="min-h-[44px] px-gutter-lg rounded-md bg-emerald-700 text-white font-label text-label-md hover:bg-emerald-800 disabled:opacity-60 transition-colors"
             >
               {isSaving ? 'Saving...' : draft.editingId ? 'Save Review' : 'Add Review'}
             </button>
@@ -381,7 +381,7 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
         <div
           aria-busy="true"
           aria-label="Loading reviews"
-          className="h-40 rounded-lg bg-surface border border-outline-variant animate-pulse"
+          className="h-40 rounded-lg bg-white border border-slate-200 animate-pulse"
         />
       ) : loadError ? (
         <div
@@ -392,13 +392,13 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
           <button
             type="button"
             onClick={() => void loadItems()}
-            className="px-gutter-md py-1 rounded-md bg-primary text-on-primary font-label text-label-sm"
+            className="px-gutter-md py-1 rounded-md bg-emerald-700 text-white font-label text-label-sm"
           >
             Retry
           </button>
         </div>
       ) : items.length === 0 ? (
-        <p className="font-body text-body-md text-on-surface-variant">
+        <p className="font-body text-body-md text-slate-500">
           No reviews yet. Add one here, or approve stories travellers share from the homepage.
         </p>
       ) : (
@@ -412,8 +412,8 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
               onClick={() => setFilter(option.key)}
               className={`min-h-[40px] px-gutter-md rounded-full border font-label text-label-sm ${
                 filter === option.key
-                  ? 'border-primary bg-primary text-on-primary'
-                  : 'border-outline-variant bg-surface text-on-surface'
+                  ? 'border-emerald-700 bg-emerald-700 text-white'
+                  : 'border-slate-200 bg-white text-slate-900'
               }`}
             >
               {option.label}
@@ -422,7 +422,7 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
           ))}
         </div>
         {visibleItems.length === 0 ? (
-          <p className="font-body text-body-md text-on-surface-variant">
+          <p className="font-body text-body-md text-slate-500">
             No reviews match this filter.
           </p>
         ) : (
@@ -433,14 +433,14 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
             return (
               <li
                 key={item.id}
-                className="p-gutter-md rounded-lg bg-surface border border-outline-variant flex flex-wrap items-center gap-gutter-md"
+                className="p-gutter-md rounded-lg bg-white border border-slate-200 flex flex-wrap items-center gap-gutter-md"
               >
                 <div
                   className={`flex-1 min-w-[12rem] flex flex-col gap-0.5 ${
                     item.isActive ? '' : 'opacity-60'
                   }`}
                 >
-                  <span className="font-label text-label-md text-on-surface">
+                  <span className="font-label text-label-md text-slate-900">
                     {item.authorName}
                     {item.isVerified && (
                       <span className="ml-gutter-xs font-mono text-mono-sm text-success">
@@ -448,21 +448,21 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
                       </span>
                     )}
                     {isPending && (
-                      <span className="ml-gutter-xs px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-mono text-mono-sm">
+                      <span className="ml-gutter-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-900 font-mono text-mono-sm">
                         Pending Approval
                       </span>
                     )}
                   </span>
                   {item.contactEmail && (
-                    <span className="font-mono text-mono-sm text-on-surface-variant">
+                    <span className="font-mono text-mono-sm text-slate-500">
                       Submitted by {item.contactEmail}
                     </span>
                   )}
-                  <span className="font-mono text-mono-sm text-on-surface-variant">
+                  <span className="font-mono text-mono-sm text-slate-500">
                     {item.rating}/5 • Order {item.sortOrder}
                     {item.tripTitle ? ` • ${item.tripTitle}` : ''}
                   </span>
-                  <span className="font-body text-body-sm text-on-surface-variant line-clamp-2">
+                  <span className="font-body text-body-sm text-slate-500 line-clamp-2">
                     {item.comment}
                   </span>
                 </div>
@@ -472,7 +472,7 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
                     disabled={isBusy}
                     onClick={() => void handleToggleActive(item)}
                     aria-label={`Approve and publish story by ${item.authorName}`}
-                    className="min-h-[40px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
+                    className="min-h-[40px] px-gutter-md rounded-md bg-emerald-700 text-white font-label text-label-sm disabled:opacity-60"
                   >
                     Approve
                   </button>
@@ -486,8 +486,8 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
                   onClick={() => void handleToggleActive(item)}
                   className={
                     item.isActive
-                      ? 'px-gutter-md py-1 rounded-full bg-primary text-on-primary font-mono text-mono-sm disabled:opacity-60'
-                      : 'px-gutter-md py-1 rounded-full bg-surface-container text-on-surface-variant font-mono text-mono-sm disabled:opacity-60'
+                      ? 'px-gutter-md py-1 rounded-full bg-emerald-700 text-white font-mono text-mono-sm disabled:opacity-60'
+                      : 'px-gutter-md py-1 rounded-full bg-slate-100 text-slate-500 font-mono text-mono-sm disabled:opacity-60'
                   }
                 >
                   {item.isActive ? 'Visible' : 'Hidden'}
@@ -499,7 +499,7 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
                     onClick={() => openEditForm(item)}
                     disabled={isBusy}
                     aria-label={`Edit review by ${item.authorName}`}
-                    className="min-h-[40px] px-gutter-md rounded-md border border-outline font-label text-label-sm disabled:opacity-60"
+                    className="min-h-[40px] px-gutter-md rounded-md border border-slate-300 font-label text-label-sm disabled:opacity-60"
                   >
                     Edit
                   </button>
@@ -518,7 +518,7 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
                         type="button"
                         onClick={() => setPendingDeleteId(null)}
                         disabled={isBusy}
-                        className="min-h-[40px] px-gutter-md rounded-md border border-outline font-label text-label-sm"
+                        className="min-h-[40px] px-gutter-md rounded-md border border-slate-300 font-label text-label-sm"
                       >
                         Keep
                       </button>
