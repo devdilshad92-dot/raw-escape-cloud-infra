@@ -1,0 +1,305 @@
+{#- Magazine brochure (Emerald Expedition, Desert Royal, Alpine Snow).
+    Every business value comes from the CMS context; only layout and interface labels live here. -#}
+{% macro svg(name, cls="icon") -%}
+<svg class="{{ cls }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ icon(name) }}</svg>
+{%- endmacro %}
+{% set collage = cover_layout == "EDITORIAL_COLLAGE" and images.gallery %}
+{% set side_photos = images.gallery[:2] if collage else [] %}
+{% set frames = (images.gallery[2:5] or images.gallery[:3]) if collage else images.gallery[:3] %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ trip.title }}{% if site.title %} | {{ site.title }}{% endif %}</title>
+<style>{{ font_faces_css }}</style>
+<style>{{ base_css }}</style>
+<style>{{ template_css }}</style>
+<style>:root { --accent: {{ accent }}; --watermark-opacity: {{ watermark_opacity }}; }</style>
+</head>
+<body class="tpl-{{ template }} layout-{{ cover_layout|lower }}">
+
+{# ============================ Cover ============================ #}
+<section class="cover {% if collage %}cover--collage{% else %}cover--full{% endif %}">
+  {% if collage %}
+  <div class="collage">
+    {% if images.cover %}<img class="collage-main" src="{{ images.cover }}" alt="{{ trip.cover_alt }}">{% endif %}
+    <div class="collage-side collage-side-{{ side_photos|length }}">
+      {% for src in side_photos %}<img src="{{ src }}" alt="">{% endfor %}
+    </div>
+  </div>
+  {% else %}
+  {% if images.cover %}<img class="cover-photo" src="{{ images.cover }}" alt="{{ trip.cover_alt }}">{% endif %}
+  <div class="cover-shade"></div>
+  {% endif %}
+
+  <div class="cover-panel">
+    <header class="cover-brand">
+      {% if images.logo %}<img class="cover-logo" src="{{ images.logo }}" alt="{{ site.title }}">{% endif %}
+      {% if site.title %}<span class="cover-site">{{ site.title }}</span>{% endif %}
+      <span class="cover-edition">{% if is_custom_quote %}Personalised Quotation{% else %}Collector's Edition{% endif %}</span>
+    </header>
+
+    <div class="cover-headline">
+      {% if prepared_for %}<p class="cover-prepared">Prepared for {{ prepared_for }}</p>{% endif %}
+      <p class="cover-explore">Explore</p>
+      <h1 class="cover-title">{{ trip.destination }}</h1>
+      {% if trip.tagline %}<p class="cover-tagline">{{ trip.tagline }}</p>{% endif %}
+      <ul class="pills">
+        {% if trip.route_label %}<li class="pill pill--route">{{ svg("route") }}{{ trip.route_label }}</li>{% endif %}
+        <li class="pill">{{ svg("clock") }}{{ trip.duration }}</li>
+        <li class="pill">{{ svg("mountain") }}{{ trip.difficulty }}</li>
+      </ul>
+    </div>
+
+    {% if show.highlights and trip.highlights %}
+    <ul class="ribbon ribbon-{{ trip.highlights|length }}">
+      {% for item in trip.highlights %}
+      <li>
+        {{ svg(item.icon, "ribbon-icon") }}
+        <span class="ribbon-label">{{ item.label }}</span>
+        <span class="ribbon-value">{{ item.value }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    <footer class="cover-footer">
+      {% if show.pricing or is_custom_quote %}
+      <div class="cover-price">
+        <span class="cover-price-label">{% if price.is_quote %}Quoted price{% else %}Starting from{% endif %}</span>
+        <span class="cover-price-value">{% if price.original %}<s>{{ price.original }}</s> {% endif %}{{ price.amount }}</span>
+        <span class="cover-price-unit">per person</span>
+      </div>
+      {% endif %}
+      <a class="cta-pill" href="{{ booking_url }}">Book now</a>
+      {% if show.booking_qr and qr_svg %}
+      <a class="cover-qr" href="{{ booking_url }}"><img src="{{ qr_svg }}" alt="QR code linking to {{ booking_url }}"></a>
+      {% endif %}
+    </footer>
+  </div>
+</section>
+
+<main class="flow">
+<div class="watermark" aria-hidden="true">
+  {% if images.logo %}<img src="{{ images.logo }}" alt="">{% elif site.title %}<span>{{ site.title }}</span>{% endif %}
+</div>
+
+{# ====================== Overview + itinerary ====================== #}
+<section class="page-start overview">
+  <header class="masthead">
+    <span class="run-brand">{% if site.title %}{{ site.title }} · {% endif %}Explore {{ trip.destination }}</span>
+    <p class="masthead-eyebrow">{{ trip.title }} · {{ trip.location }}</p>
+    <h2 class="masthead-title">{% if show.itinerary and trip.itinerary %}Travel Itinerary{% else %}The Expedition{% endif %}</h2>
+  </header>
+  {% if trip.summary %}<p class="lede">{{ trip.summary }}</p>{% endif %}
+  {% for paragraph in trip.paragraphs %}<p class="body-copy">{{ paragraph }}</p>{% endfor %}
+
+  {% if frames %}
+  <div class="frames frames-{{ frames|length }}">
+    {% for src in frames %}<figure class="frame"><img src="{{ src }}" alt=""></figure>{% endfor %}
+  </div>
+  {% endif %}
+
+  {% if show.itinerary and trip.itinerary %}
+  <ol class="timeline">
+    {% for day in trip.itinerary %}
+    <li class="day-card">
+      <div class="day-badge"><span class="day-word">Day</span><span class="day-num">{{ "%02d"|format(day.day) }}</span></div>
+      <div class="day-body">
+        <h3 class="day-title">{{ day.title }}</h3>
+        {% if day.description %}<p>{{ day.description }}</p>{% endif %}
+        {% if day.stay or day.meals or day.altitude_ft or day.distance_km %}
+        <ul class="day-meta">
+          {% if day.stay %}<li class="meta-chip">{{ svg("bed") }}Stay: {{ day.stay }}</li>{% endif %}
+          {% if day.meals %}<li class="meta-chip">{{ svg("utensils") }}{{ day.meals }}</li>{% endif %}
+          {% if day.altitude_ft %}<li class="meta-chip">{{ svg("mountain") }}{{ day.altitude_ft }} ft</li>{% endif %}
+          {% if day.distance_km %}<li class="meta-chip">{{ svg("route") }}{{ day.distance_km }} km</li>{% endif %}
+        </ul>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+</section>
+
+{# ============== Stay, inclusions, exclusions, packing ============== #}
+{% set has_inclusions = show.inclusions and (trip.inclusions or trip.exclusions) %}
+{% set has_hotels = show.hotels and trip.hotels %}
+{% set has_pickups = show.pickup_points and trip.pickup_points %}
+{% set has_packing = show.packing_list and trip.packing_list %}
+{% if has_inclusions or has_hotels or has_pickups or has_packing %}
+<section class="page-start stay">
+  <header class="masthead">
+    <p class="masthead-eyebrow">{{ trip.title }}</p>
+    <h2 class="masthead-title">Stay &amp; Essentials</h2>
+  </header>
+
+  {% if has_hotels %}
+  <div class="block">
+    <h3 class="block-title">Accommodation</h3>
+    <div class="hotel-grid">
+      {% for hotel in trip.hotels %}
+      <div class="hotel-card">
+        <span class="hotel-city">{{ svg("pin") }}{{ hotel.city }}</span>
+        <span class="hotel-name">{{ hotel.propertyName }}</span>
+        <span class="hotel-meta">{{ hotel.nights }} night{% if hotel.nights != 1 %}s{% endif %}{% if hotel.roomBasis %} · {{ hotel.roomBasis }}{% endif %}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if has_inclusions %}
+  <div class="block columns">
+    {% if trip.inclusions %}
+    <div class="col">
+      <h3 class="block-title">Inclusions</h3>
+      <ul class="marks marks--yes">{% for item in trip.inclusions %}<li>{{ svg("check", "mark") }}<span>{{ item }}</span></li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    {% if trip.exclusions %}
+    <div class="col">
+      <h3 class="block-title">Exclusions</h3>
+      <ul class="marks marks--no">{% for item in trip.exclusions %}<li>{{ svg("cross", "mark") }}<span>{{ item }}</span></li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if has_pickups %}
+  <div class="block">
+    <h3 class="block-title">Pickup Points</h3>
+    <table class="data-table">
+      <thead><tr><th>Point</th><th>Time</th><th>Landmark</th></tr></thead>
+      <tbody>
+        {% for point in trip.pickup_points %}
+        <tr><td>{{ point.name }}</td><td class="num">{{ point.time }}</td><td>{{ point.location or "" }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  {% if has_packing %}
+  <div class="block">
+    <h3 class="block-title">Packing Checklist</h3>
+    <div class="packing-grid">
+      {% for group in trip.packing_list %}
+      <div class="packing-group">
+        <h4>{{ group.category }}</h4>
+        <ul class="checklist">{% for item in group["items"] %}<li><span class="box"></span>{{ item }}</li>{% endfor %}</ul>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+{# ==================== Pricing, QR and contact ==================== #}
+<section class="page-start pricing">
+  <header class="masthead">
+    <p class="masthead-eyebrow">{{ trip.title }}</p>
+    <h2 class="masthead-title">{% if is_custom_quote %}Your Quotation{% else %}Pricing &amp; Booking{% endif %}</h2>
+  </header>
+
+  <div class="price-row">
+    {% if show.pricing or is_custom_quote %}
+    <div class="price-box">
+      {% if prepared_for %}<p class="price-for">Prepared for <strong>{{ prepared_for }}</strong></p>{% endif %}
+      <p class="price-label">{% if price.is_quote %}Quoted price{% else %}Starting from{% endif %}</p>
+      <p class="price-hero num">{% if price.original %}<s>{{ price.original }}</s> {% endif %}{{ price.amount }}<span class="price-unit">per person</span></p>
+      <table class="price-table">
+        {% if price.group_size %}
+        <tr><th>Travellers</th><td class="num">{{ price.group_size }}</td></tr>
+        <tr class="price-total"><th>Package total</th><td class="num">{{ price.group_total }}</td></tr>
+        {% endif %}
+        {% if quote_valid_until %}<tr><th>Valid until</th><td>{{ quote_valid_until }}</td></tr>{% endif %}
+      </table>
+      {% for paragraph in custom_note_paragraphs %}<p class="price-note">{{ paragraph }}</p>{% endfor %}
+    </div>
+    {% endif %}
+    {% if show.booking_qr and qr_svg %}
+    <a class="qr-card" href="{{ booking_url }}">
+      <img src="{{ qr_svg }}" alt="QR code linking to {{ booking_url }}">
+      <span class="qr-title">Scan to book instantly</span>
+      <span class="qr-url">{{ booking_url }}</span>
+    </a>
+    {% endif %}
+  </div>
+
+  {% if show.batches and batches %}
+  <div class="block">
+    <h3 class="block-title">{% if batches_are_custom %}Proposed Departures{% else %}Upcoming Departures{% endif %}</h3>
+    <table class="data-table">
+      <thead><tr><th>Departure</th><th>Dates</th><th>Price</th>{% if not batches_are_custom %}<th>Availability</th>{% endif %}</tr></thead>
+      <tbody>
+        {% for batch in batches %}
+        <tr class="{% if batch.sold_out %}sold-out{% endif %}">
+          <td>{{ batch.label }}</td>
+          <td>{{ batch.dates }}</td>
+          <td class="num">{% if batch.original_price %}<s>{{ batch.original_price }}</s> {% endif %}{{ batch.price }}</td>
+          {% if not batches_are_custom %}<td>{{ batch.availability }}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if not batches_are_custom %}<p class="fine-print">Availability as of {{ generated_on }}. Seats are confirmed only after payment.</p>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if show.trust_badges and trust_badges %}
+  <ul class="badges">{% for badge in trust_badges %}<li>{{ svg("check", "badge-mark") }}{{ badge }}</li>{% endfor %}</ul>
+  {% endif %}
+
+  {% if show.reviews and reviews %}
+  <div class="block reviews">
+    {% for review in reviews[:2] %}
+    <figure class="review">
+      <blockquote>“{{ review.comment }}”</blockquote>
+      <figcaption>{{ review.author }}{% if review.trip_title %} · {{ review.trip_title }}{% endif %}{% if review.is_verified %} <span class="verified">Verified traveller</span>{% endif %}</figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="contact-card">
+    <h3 class="contact-title">Reserve your seat</h3>
+    <ul class="contact-list">
+      {% for phone in contact.phones %}<li>{{ svg("phone") }}<a href="tel:{{ phone|replace(' ', '') }}">{{ phone }}</a></li>{% endfor %}
+      {% if contact.email %}<li>{{ svg("mail") }}<a href="mailto:{{ contact.email }}">{{ contact.email }}</a></li>{% endif %}
+      {% if contact.website %}<li>{{ svg("globe") }}<a href="{{ contact.website.url }}">{{ contact.website.label }}</a></li>{% endif %}
+    </ul>
+    <a class="cta-pill cta-pill--solid" href="{{ booking_url }}">Book now</a>
+  </div>
+</section>
+
+{# ==================== Terms & cancellation ==================== #}
+{% if show.terms and (terms or cancellation) %}
+<section class="page-start legal">
+  <header class="masthead">
+    <p class="masthead-eyebrow">{{ trip.title }}</p>
+    <h2 class="masthead-title">Terms &amp; Policies</h2>
+  </header>
+  {% if terms %}
+  <div class="block">
+    <h3 class="block-title">Terms &amp; Conditions</h3>
+    <ol class="legal-list">{% for term in terms %}<li>{{ term }}</li>{% endfor %}</ol>
+  </div>
+  {% endif %}
+  {% if cancellation %}
+  <div class="block">
+    <h3 class="block-title">Cancellation Policy</h3>
+    {% if cancellation.intro %}<p class="body-copy">{{ cancellation.intro }}</p>{% endif %}
+    {% for paragraph in cancellation.paragraphs %}<p class="body-copy legal-para">{{ paragraph }}</p>{% endfor %}
+    {% if cancellation["items"] %}<ul class="legal-list legal-list--bullets">{% for item in cancellation["items"] %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+  </div>
+  {% endif %}
+  <p class="fine-print">Generated {{ generated_on }}. Prices and availability are subject to change until a booking is confirmed.</p>
+</section>
+{% endif %}
+
+</main>
+</body>
+</html>

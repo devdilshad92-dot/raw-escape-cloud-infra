@@ -13,6 +13,22 @@ from app.models.settings import (
     DEFAULT_LEAD_POPUP_TITLE,
 )
 from app.schemas.booking import TravelerCreateSchema
+from app.schemas.brochure import (
+    DEFAULT_BROCHURE_COVER_LAYOUT,
+    DEFAULT_BROCHURE_THEME,
+    MAX_BROCHURE_PHONES,
+    MAX_BROCHURE_TERM_LENGTH,
+    MAX_BROCHURE_TERMS,
+    MAX_HOTEL_DETAILS,
+    MAX_TRIP_HIGHLIGHTS,
+    BrochureCancellationPolicySchema,
+    BrochureCoverLayoutValue,
+    BrochureSectionsSchema,
+    BrochureThemeValue,
+    HotelDetailSchema,
+    TripHighlightSchema,
+    clean_text_list,
+)
 from app.schemas.public import (
     HERO_AUTOPLAY_MAX_MS,
     HERO_AUTOPLAY_MIN_MS,
@@ -154,6 +170,37 @@ class _AdminSettingsFields(CamelModel):
     # Push each new lead to a Google Apps Script web app (script.google.com).
     enable_google_sheets_sync: bool = False
     google_sheets_webhook_url: str | None = Field(default=None, max_length=500)
+    # Brochure branding printed on every trip PDF.
+    brochure_terms_and_conditions: list[str] = Field(
+        default_factory=list, max_length=MAX_BROCHURE_TERMS
+    )
+    brochure_cancellation_policy: BrochureCancellationPolicySchema | None = None
+    brochure_phones: list[str] = Field(default_factory=list, max_length=MAX_BROCHURE_PHONES)
+    brochure_email: str | None = Field(default=None, max_length=255)
+    brochure_website: str | None = Field(default=None, max_length=255)
+    brochure_watermark_opacity: float = Field(default=0.06, ge=0, le=0.3)
+
+    _brochure_lists = field_validator(
+        "brochure_terms_and_conditions", "brochure_phones", mode="before"
+    )(clean_text_list)
+
+    @field_validator("brochure_terms_and_conditions")
+    @classmethod
+    def limit_term_length(cls, terms: list[str]) -> list[str]:
+        for term in terms:
+            if len(term) > MAX_BROCHURE_TERM_LENGTH:
+                raise ValueError(
+                    f"Each brochure term must be {MAX_BROCHURE_TERM_LENGTH} characters or fewer."
+                )
+        return terms
+
+    @field_validator("brochure_phones")
+    @classmethod
+    def limit_phone_length(cls, phones: list[str]) -> list[str]:
+        for phone in phones:
+            if len(phone) > 40:
+                raise ValueError("Each brochure phone number must be 40 characters or fewer.")
+        return phones
 
 
 MAX_TRUST_BADGES = 8
@@ -212,6 +259,12 @@ class AdminSettingsUpdateRequest(_AdminSettingsFields):
     @classmethod
     def validate_whatsapp_url(cls, value: str | None) -> str | None:
         return validate_link(value, field_label="WhatsApp URL") or None
+
+    @field_validator("brochure_website")
+    @classmethod
+    def validate_brochure_website(cls, value: str | None) -> str | None:
+        # Printed as a clickable link in every brochure.
+        return validate_link(value, field_label="Brochure website") or None
 
     @field_validator("logo_url", "hero_image_url")
     @classmethod
@@ -523,6 +576,21 @@ class AdminTripCreateRequest(CamelModel):
     # Optional gear rate card for checkout add-ons.
     gear_items: list[GearItemInputSchema] = Field(default_factory=list, max_length=MAX_GEAR_ITEMS)
     category_ids: list[uuid.UUID] = Field(default_factory=list)
+    # Brochure & PDF customizer.
+    brochure_theme: BrochureThemeValue = DEFAULT_BROCHURE_THEME
+    brochure_cover_layout: BrochureCoverLayoutValue = DEFAULT_BROCHURE_COVER_LAYOUT
+    route_label: str | None = Field(default=None, max_length=200)
+    brochure_tagline: str | None = Field(default=None, max_length=200)
+    trip_highlights: list[TripHighlightSchema] = Field(
+        default_factory=list, max_length=MAX_TRIP_HIGHLIGHTS
+    )
+    hotel_details: list[HotelDetailSchema] = Field(
+        default_factory=list, max_length=MAX_HOTEL_DETAILS
+    )
+    brochure_sections: BrochureSectionsSchema | None = None
+    _brochure_lines = field_validator("route_label", "brochure_tagline", mode="before")(
+        clean_optional_line
+    )
     is_featured: bool = False
     is_published: bool = True
     availability_status: TripAvailabilityStatus = "ACTIVE"
@@ -593,6 +661,22 @@ class AdminTripUpdateRequest(CamelModel):
     # Replaces the whole rate card; keep existing ids. null or [] removes it.
     gear_items: list[GearItemInputSchema] | None = Field(default=None, max_length=MAX_GEAR_ITEMS)
     category_ids: list[uuid.UUID] | None = None
+    # Brochure & PDF customizer; null keeps theme/layout, clears the rest.
+    brochure_theme: BrochureThemeValue | None = None
+    brochure_cover_layout: BrochureCoverLayoutValue | None = None
+    route_label: str | None = Field(default=None, max_length=200)
+    brochure_tagline: str | None = Field(default=None, max_length=200)
+    trip_highlights: list[TripHighlightSchema] | None = Field(
+        default=None, max_length=MAX_TRIP_HIGHLIGHTS
+    )
+    hotel_details: list[HotelDetailSchema] | None = Field(
+        default=None, max_length=MAX_HOTEL_DETAILS
+    )
+    # Send null to restore the default section map.
+    brochure_sections: BrochureSectionsSchema | None = None
+    _brochure_lines = field_validator("route_label", "brochure_tagline", mode="before")(
+        clean_optional_line
+    )
     is_featured: bool | None = None
     is_published: bool | None = None
     availability_status: TripAvailabilityStatus | None = None
@@ -641,6 +725,13 @@ class AdminTripResponse(CamelModel):
     cover_image_alt: str
     gallery_images: list[GalleryImageSchema] = Field(default_factory=list)
     category_ids: list[uuid.UUID]
+    brochure_theme: BrochureThemeValue = DEFAULT_BROCHURE_THEME
+    brochure_cover_layout: BrochureCoverLayoutValue = DEFAULT_BROCHURE_COVER_LAYOUT
+    route_label: str | None = None
+    brochure_tagline: str | None = None
+    trip_highlights: list[TripHighlightSchema] = Field(default_factory=list)
+    hotel_details: list[HotelDetailSchema] = Field(default_factory=list)
+    brochure_sections: BrochureSectionsSchema = Field(default_factory=BrochureSectionsSchema)
     is_featured: bool
     is_published: bool
     availability_status: TripAvailabilityStatus = "ACTIVE"

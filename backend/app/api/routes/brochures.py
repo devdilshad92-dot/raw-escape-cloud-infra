@@ -10,11 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps.auth import require_roles
 from app.core.database import get_db
 from app.models import AdminRoleSlug, AdminUser
-from app.schemas.brochure import (
-    DEFAULT_BROCHURE_TEMPLATE,
-    AdminBrochureRequest,
-    BrochureTemplate,
-)
+from app.schemas.brochure import AdminBrochureRequest, BrochureTemplate
 from app.services.brochure.service import (
     admin_brochure_pdf,
     admin_brochure_preview_html,
@@ -57,9 +53,13 @@ async def download_public_brochure(
     request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     slug: Annotated[str, Path(max_length=160)],
-    template: Annotated[BrochureTemplate, Query()] = DEFAULT_BROCHURE_TEMPLATE,
+    template: Annotated[BrochureTemplate | None, Query()] = None,
 ) -> Response:
-    """Render a published trip's brochure from live catalog data (rate-limited per client IP)."""
+    """Render a published trip's brochure from live catalog data (rate-limited per client IP).
+
+    Uses the trip's saved theme unless `template` names another one. Hidden and unpublished
+    trips return 404.
+    """
     check_brochure_rate_limit(f"ip:{request.client.host if request.client else 'unknown'}")
     pdf, filename = await public_brochure_pdf(db, slug, template)
     # Availability changes as seats sell, so shared caches may only hold it briefly.
@@ -78,6 +78,24 @@ async def download_admin_brochure(
     """Render a customized brochure or quote; overrides are not persisted."""
     check_brochure_rate_limit(f"admin:{admin.id}")
     pdf, filename, _trip = await admin_brochure_pdf(db, trip_id, payload)
+    return _pdf_response(pdf, filename, cache_control="no-store")
+
+
+@admin_brochure_router.post(
+    "/trips/{slug}/custom-brochure.pdf", response_class=Response, responses=_PDF_RESPONSES
+)
+async def download_custom_brochure(
+    slug: Annotated[str, Path(max_length=160)],
+    payload: AdminBrochureRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_BROCHURE_GUARD)],
+) -> Response:
+    """Personalised client quote by trip slug (client name, group size, price, validity).
+
+    Works for draft and hidden trips; nothing in the payload is persisted.
+    """
+    check_brochure_rate_limit(f"admin:{admin.id}")
+    pdf, filename, _trip = await admin_brochure_pdf(db, slug, payload)
     return _pdf_response(pdf, filename, cache_control="no-store")
 
 

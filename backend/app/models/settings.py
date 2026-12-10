@@ -1,6 +1,17 @@
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, Integer, String, Text, false, true
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    Float,
+    Integer,
+    String,
+    Text,
+    false,
+    text,
+    true,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin
@@ -56,6 +67,10 @@ class SiteSettings(TimestampMixin, Base):
         CheckConstraint("gallery_layout IN ('CAROUSEL', 'GRID')", name="valid_gallery_layout"),
         CheckConstraint(
             "lead_popup_delay_seconds BETWEEN 0 AND 120", name="valid_lead_popup_delay_seconds"
+        ),
+        CheckConstraint(
+            "brochure_watermark_opacity BETWEEN 0 AND 0.3",
+            name="valid_brochure_watermark_opacity",
         ),
     )
 
@@ -181,3 +196,16 @@ class SiteSettings(TimestampMixin, Base):
         Boolean, nullable=False, default=False, server_default=false()
     )
     google_sheets_webhook_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+    # Brochure branding shared by every trip PDF.
+    brochure_terms_and_conditions: Mapped[list[Any]] = mapped_column(
+        JSON, nullable=False, default=list
+    )
+    # {"intro": str, "items": [str, ...]}; null prints no policy unless the trip has its own.
+    brochure_cancellation_policy: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    brochure_phones: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+    brochure_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    brochure_website: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    brochure_watermark_opacity: Mapped[float] = mapped_column(
+        Float, nullable=False, default=0.06, server_default=text("0.06")
+    )

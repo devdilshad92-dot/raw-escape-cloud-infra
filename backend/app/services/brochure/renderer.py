@@ -24,6 +24,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from markupsafe import Markup
 
 from app.services.brochure.context import BrochureImages
+from app.services.brochure.icons import icon
 from app.services.brochure.image_fetch import fetch_images
 
 PACKAGE_DIR = Path(__file__).resolve().parent
@@ -38,6 +39,8 @@ _FONT_FACES: tuple[tuple[str, str, str, str], ...] = (
     ("Cormorant Garamond", "CormorantGaramond-Variable.ttf", "300 700", "100%"),
     ("Instrument Sans", "InstrumentSans-Variable.ttf", "400 700", "75% 100%"),
     ("Mulish", "Mulish-Variable.ttf", "200 1000", "100%"),
+    ("Fraunces", "Fraunces-Variable.ttf", "100 900", "100%"),
+    ("Plus Jakarta Sans", "PlusJakartaSans-Variable.ttf", "200 800", "100%"),
 )
 
 
@@ -52,7 +55,7 @@ def _jinja_env() -> Environment:
     )
 
 
-@lru_cache(maxsize=8)
+@lru_cache(maxsize=16)
 def _read_css(name: str) -> str:
     return (TEMPLATES_DIR / name).read_text(encoding="utf-8")
 
@@ -104,16 +107,18 @@ def render_brochure_html(
         resolved = images
 
     template_key = context["template"]
+    is_magazine = context.get("is_magazine", False)
     show_qr = context["show"]["booking_qr"]
     return (
         _jinja_env()
-        .get_template("brochure.html.j2")
+        .get_template("magazine.html.j2" if is_magazine else "brochure.html.j2")
         .render(
             **context,
             images=resolved,
+            icon=icon,
             qr_svg=booking_qr_data_uri(context["booking_url"]) if show_qr else None,
             font_faces_css=Markup(font_faces_css(inline=not for_pdf)),
-            base_css=Markup(_read_css("base.css")),
+            base_css=Markup(_read_css("magazine.css" if is_magazine else "base.css")),
             template_css=Markup(_read_css(f"{template_key}.css")),
         )
     )

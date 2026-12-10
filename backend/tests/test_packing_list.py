@@ -201,21 +201,31 @@ async def test_booking_response_carries_the_packing_list(
     assert reservation.json()["packingList"] == [{"category": "Gear", "items": ["Headlamp"]}]
 
 
-@pytest.mark.parametrize("show", [True, False])
-def test_brochure_packing_section_follows_the_toggle(show: bool) -> None:
+@pytest.mark.parametrize(
+    ("show", "template", "heading"),
+    [
+        (True, "emerald_expedition", "Packing Checklist"),
+        (False, "emerald_expedition", "Packing Checklist"),
+        (True, "editorial_heritage", "What to Pack"),
+        (False, "editorial_heritage", "What to Pack"),
+    ],
+)
+def test_brochure_packing_section_follows_the_toggle(
+    show: bool, template: str, heading: str
+) -> None:
     context, images = build_brochure_context(
         trip=_fake_trip(packing_list=[{"category": "Footwear", "items": ["Trekking shoes"]}]),
         batches=[_fake_batch(10)],
         settings_row=None,
         reviews=[],
-        options=AdminBrochureRequest(show_packing_list=show),
+        options=AdminBrochureRequest(show_packing_list=show, template=template),
         site_url="https://rawescape.in",
         today=date(2026, 12, 1),
         is_custom_quote=False,
     )
     html = renderer.render_brochure_html(context, images, for_pdf=False)
 
-    assert ("What to Pack" in html) is show
+    assert (heading in html) is show
     assert ("Trekking shoes" in html) is show
 
 

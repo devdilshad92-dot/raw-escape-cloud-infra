@@ -1,18 +1,173 @@
 from datetime import date
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field, field_validator, model_validator
 
 from app.core.url_safety import validate_link
 from app.schemas.public import CamelModel
 
-BrochureTemplate = Literal["editorial_heritage", "alpine_minimal", "midnight_expedition"]
-BROCHURE_TEMPLATES: tuple[str, ...] = (
+# Magazine themes are saved per trip (uppercase in the database, lowercase as template keys);
+# the three classic templates stay available in the studio and through `?template=`.
+BrochureTemplate = Literal[
+    "emerald_expedition",
+    "desert_royal",
+    "alpine_snow",
     "editorial_heritage",
     "alpine_minimal",
     "midnight_expedition",
-)
-DEFAULT_BROCHURE_TEMPLATE: BrochureTemplate = "editorial_heritage"
+]
+MAGAZINE_TEMPLATES: tuple[str, ...] = ("emerald_expedition", "desert_royal", "alpine_snow")
+CLASSIC_TEMPLATES: tuple[str, ...] = ("editorial_heritage", "alpine_minimal", "midnight_expedition")
+BROCHURE_TEMPLATES: tuple[str, ...] = MAGAZINE_TEMPLATES + CLASSIC_TEMPLATES
+
+BrochureThemeValue = Literal["EMERALD_EXPEDITION", "DESERT_ROYAL", "ALPINE_SNOW"]
+BrochureCoverLayoutValue = Literal["FULL_BLEED", "EDITORIAL_COLLAGE"]
+DEFAULT_BROCHURE_THEME: BrochureThemeValue = "EMERALD_EXPEDITION"
+DEFAULT_BROCHURE_COVER_LAYOUT: BrochureCoverLayoutValue = "EDITORIAL_COLLAGE"
+
+
+def theme_template_key(theme: str | None) -> BrochureTemplate:
+    """Map a saved trip theme (e.g. "DESERT_ROYAL") to its template key."""
+    key = (theme or DEFAULT_BROCHURE_THEME).lower()
+    return key if key in MAGAZINE_TEMPLATES else "emerald_expedition"  # type: ignore[return-value]
+
+
+# Vector icons the template can draw next to a highlight (see brochure/icons.py).
+HighlightIcon = Literal[
+    "mountain",
+    "users",
+    "calendar",
+    "bed",
+    "clock",
+    "route",
+    "sun",
+    "snowflake",
+    "compass",
+    "tent",
+    "camera",
+    "utensils",
+]
+MAX_TRIP_HIGHLIGHTS = 6
+MAX_HOTEL_DETAILS = 12
+MAX_BROCHURE_TERMS = 30
+MAX_BROCHURE_TERM_LENGTH = 400
+MAX_BROCHURE_PHONES = 4
+
+
+def _strip(value: object) -> object:
+    return " ".join(value.split()) if isinstance(value, str) else value
+
+
+class TripHighlightSchema(CamelModel):
+    """One cover-ribbon fact, e.g. {icon: "mountain", label: "Max Altitude", value: "12,500 ft"}."""
+
+    icon: HighlightIcon = "compass"
+    label: str = Field(min_length=1, max_length=40)
+    value: str = Field(min_length=1, max_length=60)
+
+    _clean = field_validator("label", "value", mode="before")(_strip)
+
+
+class HotelDetailSchema(CamelModel):
+    city: str = Field(min_length=1, max_length=80)
+    nights: int = Field(default=1, ge=0, le=30)
+    property_name: str = Field(min_length=1, max_length=120)
+    room_basis: str = Field(default="", max_length=80)
+
+    _clean = field_validator("city", "property_name", "room_basis", mode="before")(_strip)
+
+
+class BrochureSectionsSchema(CamelModel):
+    """Which magazine brochure blocks a trip prints. Missing keys take these defaults."""
+
+    highlights: bool = True
+    itinerary: bool = True
+    hotels: bool = True
+    inclusions_exclusions: bool = True
+    packing_list: bool = False
+    pricing_and_qr: bool = True
+    terms_and_cancellation: bool = True
+
+
+def resolve_brochure_sections(raw: Any) -> BrochureSectionsSchema:
+    """Stored map (or null) -> full section map; unknown or invalid keys are ignored."""
+    if not isinstance(raw, dict):
+        return BrochureSectionsSchema()
+    known = BrochureSectionsSchema.model_fields
+    clean: dict[str, bool] = {}
+    for key, value in raw.items():
+        if not isinstance(value, bool):
+            continue
+        snake = "".join(f"_{c.lower()}" if c.isupper() else c for c in key)
+        if snake in known:
+            clean[snake] = value
+    return BrochureSectionsSchema(**clean)
+
+
+def clean_trip_highlights(raw: Any) -> list[dict[str, Any]]:
+    """Stored highlights -> valid camelCase rows; malformed legacy rows are dropped."""
+    rows = []
+    for item in raw or []:
+        try:
+            rows.append(TripHighlightSchema.model_validate(item).model_dump(by_alias=True))
+        except ValueError:
+            continue
+    return rows[:MAX_TRIP_HIGHLIGHTS]
+
+
+def clean_hotel_details(raw: Any) -> list[dict[str, Any]]:
+    rows = []
+    for item in raw or []:
+        try:
+            rows.append(HotelDetailSchema.model_validate(item).model_dump(by_alias=True))
+        except ValueError:
+            continue
+    return rows[:MAX_HOTEL_DETAILS]
+
+
+def clean_text_list(value: object) -> object:
+    """Trim each line and drop blanks and repeats (terms, phone numbers)."""
+    if not isinstance(value, list):
+        return value
+    seen: set[str] = set()
+    out: list[object] = []
+    for item in value:
+        if isinstance(item, str):
+            item = " ".join(item.split())
+            if not item or item in seen:
+                continue
+            seen.add(item)
+        out.append(item)
+    return out
+
+
+class BrochureCancellationPolicySchema(CamelModel):
+    intro: str = Field(default="", max_length=600)
+    items: list[str] = Field(default_factory=list, max_length=20)
+
+    _clean_intro = field_validator("intro", mode="before")(_strip)
+    _clean_items = field_validator("items", mode="before")(clean_text_list)
+
+    @field_validator("items")
+    @classmethod
+    def limit_item_length(cls, items: list[str]) -> list[str]:
+        for item in items:
+            if len(item) > MAX_BROCHURE_TERM_LENGTH:
+                raise ValueError(
+                    f"Policy points must be {MAX_BROCHURE_TERM_LENGTH} characters or fewer."
+                )
+        return items
+
+
+def resolve_brochure_cancellation_policy(raw: Any) -> BrochureCancellationPolicySchema | None:
+    if not isinstance(raw, dict):
+        return None
+    try:
+        policy = BrochureCancellationPolicySchema.model_validate(raw)
+    except ValueError:
+        return None
+    return policy if policy.intro or policy.items else None
+
 
 MAX_BROCHURE_PRICE_INR = 10_000_000
 
@@ -39,7 +194,9 @@ class BrochureBatchDate(CamelModel):
 class AdminBrochureRequest(CamelModel):
     """Per-quote customization for an admin-generated brochure. Nothing here is persisted."""
 
-    template: BrochureTemplate = DEFAULT_BROCHURE_TEMPLATE
+    # null uses the trip's saved theme / cover layout.
+    template: BrochureTemplate | None = None
+    cover_layout: BrochureCoverLayoutValue | None = None
     accent_color_hex: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
     cover_image_url: str | None = Field(default=None, max_length=500)
     prepared_for: str | None = Field(default=None, max_length=120)
@@ -48,15 +205,23 @@ class AdminBrochureRequest(CamelModel):
     custom_batch_dates: list[BrochureBatchDate] = Field(default_factory=list, max_length=12)
     group_size: int | None = Field(default=None, ge=1, le=500)
     custom_note: str | None = Field(default=None, max_length=1500)
+    # Printed on personalised quotes: "Quote valid until 31 Jan 2027".
+    quote_valid_until: date | None = None
 
-    show_itinerary: bool = True
-    show_inclusions: bool = True
+    # Section toggles: null uses the trip's saved brochure sections.
+    show_highlights: bool | None = None
+    show_itinerary: bool | None = None
+    show_hotels: bool | None = None
+    show_inclusions: bool | None = None
+    show_packing_list: bool | None = None
+    show_pricing: bool | None = None
+    show_terms: bool | None = None
+    show_booking_qr: bool | None = None
+    # Studio-only extras (always on unless switched off here).
     show_pickup_points: bool = True
-    show_packing_list: bool = True
     show_batches: bool = True
     show_reviews: bool = True
     show_trust_badges: bool = True
-    show_booking_qr: bool = True
 
     @field_validator("prepared_for", "custom_note", mode="before")
     @classmethod

@@ -72,6 +72,7 @@ def _has_customization(options: AdminBrochureRequest) -> bool:
             options.custom_batch_dates,
             options.group_size,
             options.custom_note,
+            options.quote_valid_until,
         )
     )
 
@@ -121,10 +122,22 @@ async def _admin_trip(db: AsyncSession, trip_id: uuid.UUID) -> Trip:
     return trip
 
 
+async def _admin_trip_by_slug(db: AsyncSession, slug: str) -> Trip:
+    trip = (
+        await db.execute(select(Trip).options(selectinload(Trip.batches)).where(Trip.slug == slug))
+    ).scalar_one_or_none()
+    if trip is None:
+        raise NotFoundError("Trip not found.")
+    return trip
+
+
 async def public_brochure_pdf(
-    db: AsyncSession, slug: str, template: BrochureTemplate
+    db: AsyncSession, slug: str, template: BrochureTemplate | None = None
 ) -> tuple[bytes, str]:
-    """Return (pdf, filename) for a published trip using live catalog data only."""
+    """Return (pdf, filename) for a published trip using live catalog data only.
+
+    Without `template`, the trip's saved brochure theme, cover layout and sections apply.
+    """
     trip = await _published_trip(db, slug)
     html = await _render_html(
         db, trip, AdminBrochureRequest(template=template), for_pdf=True, is_custom_quote=False
@@ -133,10 +146,16 @@ async def public_brochure_pdf(
 
 
 async def admin_brochure_pdf(
-    db: AsyncSession, trip_id: uuid.UUID, options: AdminBrochureRequest
+    db: AsyncSession, trip_ref: uuid.UUID | str, options: AdminBrochureRequest
 ) -> tuple[bytes, str, Trip]:
-    """Return (pdf, filename, trip) for any trip, including drafts, with quote overrides."""
-    trip = await _admin_trip(db, trip_id)
+    """Return (pdf, filename, trip) for any trip, including drafts, with quote overrides.
+
+    `trip_ref` is the trip id, or its slug for the custom-brochure route.
+    """
+    if isinstance(trip_ref, uuid.UUID):
+        trip = await _admin_trip(db, trip_ref)
+    else:
+        trip = await _admin_trip_by_slug(db, trip_ref)
     html = await _render_html(
         db, trip, options, for_pdf=True, is_custom_quote=_has_customization(options)
     )

@@ -64,6 +64,21 @@ class TripAvailability(StrEnum):
     HIDDEN = "HIDDEN"
 
 
+class BrochureTheme(StrEnum):
+    """Visual theme of the trip's magazine brochure PDF."""
+
+    EMERALD_EXPEDITION = "EMERALD_EXPEDITION"
+    DESERT_ROYAL = "DESERT_ROYAL"
+    ALPINE_SNOW = "ALPINE_SNOW"
+
+
+class BrochureCoverLayout(StrEnum):
+    """FULL_BLEED: one edge-to-edge cover photo. EDITORIAL_COLLAGE: a three-photo collage."""
+
+    FULL_BLEED = "FULL_BLEED"
+    EDITORIAL_COLLAGE = "EDITORIAL_COLLAGE"
+
+
 class Trip(TimestampMixin, Base):
     """CMS-managed trek or expedition catalog entry."""
 
@@ -97,6 +112,14 @@ class Trip(TimestampMixin, Base):
         CheckConstraint(
             "availability_status IN ('ACTIVE', 'SEASONALLY_CLOSED', 'HIDDEN')",
             name="valid_availability_status",
+        ),
+        CheckConstraint(
+            "brochure_theme IN ('EMERALD_EXPEDITION', 'DESERT_ROYAL', 'ALPINE_SNOW')",
+            name="valid_brochure_theme",
+        ),
+        CheckConstraint(
+            "brochure_cover_layout IN ('FULL_BLEED', 'EDITORIAL_COLLAGE')",
+            name="valid_brochure_cover_layout",
         ),
     )
 
@@ -149,6 +172,31 @@ class Trip(TimestampMixin, Base):
     packages: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
     # Optional gear rate card: [{"id", "name", "rent_price_inr"?, "buy_price_inr"?, "notes"?}].
     gear_items: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+
+    # Brochure & PDF customizer (see app.services.brochure).
+    brochure_theme: Mapped[str] = mapped_column(
+        String(30),
+        nullable=False,
+        default=BrochureTheme.EMERALD_EXPEDITION.value,
+        server_default=BrochureTheme.EMERALD_EXPEDITION.value,
+    )
+    brochure_cover_layout: Mapped[str] = mapped_column(
+        String(30),
+        nullable=False,
+        default=BrochureCoverLayout.EDITORIAL_COLLAGE.value,
+        server_default=BrochureCoverLayout.EDITORIAL_COLLAGE.value,
+    )
+    # e.g. "Srinagar → Gulmarg → Pahalgam"; printed as a cover pill.
+    route_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    brochure_tagline: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # [{"icon", "label", "value"}, ...] shown in the cover ribbon.
+    trip_highlights: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, nullable=False, default=list
+    )
+    # [{"city", "nights", "propertyName", "roomBasis"}, ...].
+    hotel_details: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    # Per-block visibility map; null keeps the defaults (see BrochureSectionsSchema).
+    brochure_sections: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
     is_featured: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
