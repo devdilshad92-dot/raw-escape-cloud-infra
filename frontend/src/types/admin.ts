@@ -146,6 +146,9 @@ export interface AdminSettingsPayload {
   brochureWebsite?: string | null;
   /** 0–0.3; default 0.06. */
   brochureWatermarkOpacity?: number;
+  /** Recommended brochure edition ("Top Pick" ribbon) and its badge label. */
+  featuredBrochureTemplate?: BrochureTheme;
+  featuredBrochureBadgeLabel?: string;
 }
 
 export interface AdminSettingsRecord extends AdminSettingsPayload {

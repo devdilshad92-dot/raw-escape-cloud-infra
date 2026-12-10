@@ -47,6 +47,9 @@ export interface SiteSettings {
   storiesLayout?: SectionLayout;
   /** Social gallery layout. */
   galleryLayout?: SectionLayout;
+  /** Brochure theme highlighted as the recommended edition, e.g. "EMERALD_EXPEDITION". */
+  featuredBrochureTemplate?: string;
+  featuredBrochureBadgeLabel?: string;
   /** Lead concierge popup (shown after a delay, once per browser). */
   leadPopupEnabled?: boolean;
   leadPopupDelaySeconds?: number;
