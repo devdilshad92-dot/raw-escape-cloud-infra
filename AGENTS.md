@@ -385,10 +385,13 @@ internal names, not claimed Razorpay or supplier API status values.
     from Google Stitch when source assets and specifications are
     available.
 - Primary palette:
-  - Deep Emerald Forest primary: `#143326` to `#1E4635` (Tailwind
+  - Obsidian Pine primary: `#0B1F17` to `#1E4635` (Tailwind
         `primary` / `secondary`, `bg-pine-gradient`).
-  - Warm Alabaster canvas: `#F7F5F0`; Porcelain cards: `#FFFFFF` with
-        warm stone borders.
+  - Linen Alabaster canvas: `#F6F3EC`; Porcelain cards: `#FFFFFF` with
+        champagne hairline borders.
+  - Brushed Champagne Gold `#B8894A` (`champagne`) for 1px hairlines,
+        rules and card borders only; champagne text (eyebrows) uses
+        `champagne-ink` `#8A5E26`, which passes WCAG AA.
   - Terracotta Gold accent: `#C67D3B` as a fill only (`accent`, text on
         it uses `on-accent`); amber text uses `accent-ink` `#9A5A22`,
         because `#C67D3B` fails WCAG AA contrast as text.
