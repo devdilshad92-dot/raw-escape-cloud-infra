@@ -254,3 +254,9 @@ s { opacity: 0.65; }
   .content { padding: 18mm 16mm 8mm; }
   .running-footer { padding: 0 16mm 10mm; }
 }
+
+/* Trip reporting time, printed above the pickup table. */
+.reporting-time {
+  margin: 0 0 6pt;
+  font-size: 9pt;
+}

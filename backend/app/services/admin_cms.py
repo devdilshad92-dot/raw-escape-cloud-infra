@@ -209,6 +209,10 @@ def _to_trip_response(trip: Trip) -> AdminTripResponse:
         original_price_inr=trip.original_price_inr,
         group_discount_min_seats=trip.group_discount_min_seats,
         group_discount_percent=trip.group_discount_percent,
+        advance_amount_inr=trip.advance_amount_inr,
+        group_discount_label=trip.group_discount_label,
+        reporting_time_label=trip.reporting_time_label,
+        malayalam_summary=trip.malayalam_summary,
         cover_image_url=trip.cover_image_url,
         cover_image_alt=trip.cover_image_alt,
         gallery_images=trip.gallery_images or [],
@@ -644,6 +648,11 @@ async def update_admin_trip(
         changes.get("base_price_inr", trip.base_price_inr),
         "basePriceInr",
     )
+    merged_advance = changes.get("advance_amount_inr", trip.advance_amount_inr)
+    if merged_advance is not None and merged_advance >= changes.get(
+        "base_price_inr", trip.base_price_inr
+    ):
+        raise ConflictError("advanceAmountInr must be less than basePriceInr. Lower or clear it.")
     merged_min_seats = changes.get("group_discount_min_seats", trip.group_discount_min_seats)
     merged_percent = changes.get("group_discount_percent", trip.group_discount_percent)
     if (merged_min_seats is None) != (merged_percent is None):

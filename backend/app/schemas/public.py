@@ -1169,6 +1169,10 @@ class TripSummarySchema(CamelModel):
     price_formatted: str
     original_price_inr: int | None = None
     original_price_formatted: str | None = None
+    # Trip-wide default per-seat advance (batches and packages may set their own).
+    advance_amount_inr: int | None = None
+    # Display-only badge copy such as "Group Discount Available".
+    group_discount_label: str | None = None
     cover_image_url: str
     cover_image_alt: str
     is_featured: bool
@@ -1489,6 +1493,10 @@ class TripDetailSchema(TripSummarySchema):
     inclusions: list[str]
     exclusions: list[str]
     pickup_points: list[PickupPointSchema]
+    # e.g. "6:30 AM at Prince Chowk, near Dehradun Railway Station".
+    reporting_time_label: str | None = None
+    # Optional Malayalam itinerary & inclusions summary for bilingual sharing.
+    malayalam_summary: str | None = None
     packing_list: list[PackingCategorySchema] = Field(default_factory=list)
     how_to_reach: HowToReachSchema | None = None
     cancellation_policy: str | None = None

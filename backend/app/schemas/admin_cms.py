@@ -524,6 +524,9 @@ def check_weather_location_pair(latitude: float | None, longitude: float | None)
         raise ValueError("Set both latitude and longitude, or clear both.")
 
 
+MAX_MALAYALAM_SUMMARY_LENGTH = 6000
+
+
 def blank_to_none(value: object) -> object:
     """Trim free text; an empty value clears the field."""
     if isinstance(value, str):
@@ -558,6 +561,15 @@ class AdminTripCreateRequest(CamelModel):
     # Optional automatic group discount; both or neither.
     group_discount_min_seats: int | None = Field(default=None, ge=2, le=20)
     group_discount_percent: int | None = Field(default=None, ge=1, le=50)
+    # Trip-wide default per-seat advance; must be below basePriceInr.
+    advance_amount_inr: int | None = Field(default=None, gt=0)
+    group_discount_label: str | None = Field(default=None, max_length=80)
+    reporting_time_label: str | None = Field(default=None, max_length=200)
+    malayalam_summary: str | None = Field(default=None, max_length=MAX_MALAYALAM_SUMMARY_LENGTH)
+    _trip_lines = field_validator("group_discount_label", "reporting_time_label", mode="before")(
+        clean_optional_line
+    )
+    _malayalam = field_validator("malayalam_summary", mode="before")(clean_cancellation_policy)
     cover_image_url: str = Field(min_length=1, max_length=500)
     cover_image_alt: str = Field(min_length=1, max_length=300)
     gallery_images: list[GalleryImageSchema] = Field(default_factory=list)
@@ -619,6 +631,8 @@ class AdminTripCreateRequest(CamelModel):
     @model_validator(mode="after")
     def validate_original_price(self) -> "AdminTripCreateRequest":
         _check_original_price(self.original_price_inr, self.base_price_inr, "basePriceInr")
+        if self.advance_amount_inr is not None and self.advance_amount_inr >= self.base_price_inr:
+            raise ValueError("advanceAmountInr must be less than basePriceInr.")
         check_group_discount_pair(self.group_discount_min_seats, self.group_discount_percent)
         check_weather_location_pair(self.latitude, self.longitude)
         return self
@@ -641,6 +655,15 @@ class AdminTripUpdateRequest(CamelModel):
     # Send both as null to remove the group discount.
     group_discount_min_seats: int | None = Field(default=None, ge=2, le=20)
     group_discount_percent: int | None = Field(default=None, ge=1, le=50)
+    # Send null to clear any of these four.
+    advance_amount_inr: int | None = Field(default=None, gt=0)
+    group_discount_label: str | None = Field(default=None, max_length=80)
+    reporting_time_label: str | None = Field(default=None, max_length=200)
+    malayalam_summary: str | None = Field(default=None, max_length=MAX_MALAYALAM_SUMMARY_LENGTH)
+    _trip_lines = field_validator("group_discount_label", "reporting_time_label", mode="before")(
+        clean_optional_line
+    )
+    _malayalam = field_validator("malayalam_summary", mode="before")(clean_cancellation_policy)
     cover_image_url: str | None = Field(default=None, min_length=1, max_length=500)
     cover_image_alt: str | None = Field(default=None, min_length=1, max_length=300)
     gallery_images: list[GalleryImageSchema] | None = None
@@ -729,6 +752,10 @@ class AdminTripResponse(CamelModel):
     original_price_inr: int | None = None
     group_discount_min_seats: int | None = None
     group_discount_percent: int | None = None
+    advance_amount_inr: int | None = None
+    group_discount_label: str | None = None
+    reporting_time_label: str | None = None
+    malayalam_summary: str | None = None
     cover_image_url: str
     cover_image_alt: str
     gallery_images: list[GalleryImageSchema] = Field(default_factory=list)

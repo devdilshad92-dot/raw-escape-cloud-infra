@@ -722,3 +722,9 @@ s { opacity: 0.6; font-weight: 400; }
   .flow > section { padding: 16mm; border-top: 1mm dashed #C8C4BC; background-color: var(--paper); }
   .run-head-left, .run-head-right, .run-foot { display: none; }
 }
+
+/* Trip reporting time, printed above the pickup table. */
+.reporting-time {
+  margin: 0 0 6pt;
+  font-size: 9pt;
+}
