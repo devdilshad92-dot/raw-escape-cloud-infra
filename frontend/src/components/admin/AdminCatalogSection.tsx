@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   createAdminCategory,
   createAdminTrip,
@@ -289,6 +289,20 @@ export function AdminCatalogSection({
   // Trip form state
   const [isTripFormOpen, setIsTripFormOpen] = useState(false);
   const [tripDraft, setTripDraft] = useState<TripDraftState>(EMPTY_TRIP_DRAFT);
+  const catFormRef = useRef<HTMLFormElement>(null);
+  const tripFormRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (editingCatId) {
+      catFormRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }
+  }, [editingCatId]);
+
+  useEffect(() => {
+    if (isTripFormOpen) {
+      tripFormRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }
+  }, [isTripFormOpen, tripDraft.editingTripId]);
 
   const [busyAction, setBusyAction] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<{
@@ -786,7 +800,11 @@ export function AdminCatalogSection({
         </div>
 
         {canManageCategories && (
-          <form onSubmit={handleSaveCategory} className="grid grid-cols-1 sm:grid-cols-4 gap-gutter-sm items-end pt-gutter-xs">
+          <form
+            ref={catFormRef}
+            onSubmit={handleSaveCategory}
+            className="scroll-mt-24 grid grid-cols-1 sm:grid-cols-4 gap-gutter-sm items-end pt-gutter-xs"
+          >
             <label className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">Slug</span>
               <input
@@ -971,7 +989,7 @@ export function AdminCatalogSection({
         </div>
 
         {isTripFormOpen && (
-          <div className="mt-gutter-md flex flex-col gap-gutter-sm">
+          <div ref={tripFormRef} className="scroll-mt-24 mt-gutter-md flex flex-col gap-gutter-sm">
             <StudioPaneSwitch value={tripPane} onChange={setTripPane} />
             <div className="flex flex-col xl:grid xl:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] xl:items-start gap-gutter-lg">
           <form

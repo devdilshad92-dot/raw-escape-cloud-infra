@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   createAdminPromoCode,
   deleteAdminPromoCode,
@@ -102,6 +102,14 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
     setDraft(EMPTY_PROMO_DRAFT);
     setIsFormOpen(true);
   };
+
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (isFormOpen) {
+      formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }
+  }, [isFormOpen, draft.editingId]);
 
   const openEdit = (promo: AdminPromoCode) => {
     resetMessages();
@@ -224,9 +232,10 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
 
       {isFormOpen && (
         <form
+          ref={formRef}
           aria-label={draft.editingId ? `Edit promo code ${draft.code}` : 'New promo code'}
           onSubmit={(e) => void handleSave(e)}
-          className="p-3.5 sm:p-gutter-lg rounded-xl border border-outline-variant bg-surface-container-low flex flex-col gap-gutter-md"
+          className="scroll-mt-24 p-3.5 sm:p-gutter-lg rounded-xl border border-outline-variant bg-surface-container-low flex flex-col gap-gutter-md"
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
             <label className={LABEL_CLASS}>

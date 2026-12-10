@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createAdminFaq,
   deleteAdminFaq,
@@ -72,6 +72,14 @@ export function AdminFaqsSection({ getToken }: AdminFaqsSectionProps) {
     setDraft({ ...EMPTY_DRAFT, sortOrder: String(nextOrder) });
     setIsFormOpen(true);
   };
+
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (isFormOpen) {
+      formRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }
+  }, [isFormOpen, draft.editingId]);
 
   const openEditForm = (item: AdminFaq) => {
     resetMessages();
@@ -202,10 +210,11 @@ export function AdminFaqsSection({ getToken }: AdminFaqsSectionProps) {
 
       {isFormOpen && (
         <form
+          ref={formRef}
           onSubmit={handleSave}
           noValidate
           aria-label={draft.editingId ? 'Edit FAQ' : 'Add FAQ'}
-          className="p-gutter-md rounded-lg bg-surface border border-outline-variant flex flex-col gap-gutter-md"
+          className="scroll-mt-24 p-gutter-md rounded-lg bg-surface border border-outline-variant flex flex-col gap-gutter-md"
         >
           <h3 className="font-label text-label-lg text-on-surface">
             {draft.editingId ? 'Edit FAQ' : 'Add FAQ'}

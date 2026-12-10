@@ -1,7 +1,7 @@
 import { MotionConfig } from 'framer-motion';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { HelmetProvider } from 'react-helmet-async';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { RequireAdmin } from './components/admin/RequireAdmin';
 import { AdminAuthProvider } from './context/AdminAuthProvider';
 import { useLandingData } from './hooks/useLandingData';
@@ -55,12 +55,23 @@ function LandingPageRoute() {
   );
 }
 
+function ScrollToTop() {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (!hash) {
+      window.scrollTo?.({ top: 0, behavior: 'smooth' });
+    }
+  }, [pathname, hash]);
+  return null;
+}
+
 /**
  * Route definitions shared across browser rendering and memory-routed tests.
  */
 export function AppRoutes() {
   return (
     <AdminAuthProvider>
+      <ScrollToTop />
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<LandingPageRoute />} />

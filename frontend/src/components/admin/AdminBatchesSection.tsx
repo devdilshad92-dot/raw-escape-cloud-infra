@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createAdminBatch, updateAdminBatch } from '../../services/adminCmsApi';
 import type { AdminBatch, AdminTrip, BatchStatus } from '../../types/admin';
 import { parseAdvanceDeposit, parseReferencePrice } from '../../utils/referencePrice';
@@ -42,6 +42,13 @@ export function AdminBatchesSection({
   const [editAdvanceAmountInr, setEditAdvanceAmountInr] = useState<string>('');
   const [editVibeBadgesText, setEditVibeBadgesText] = useState<string>('');
   const [editStatus, setEditStatus] = useState<BatchStatus>('OPEN');
+  const editFormRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (editingBatchId) {
+      editFormRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }
+  }, [editingBatchId]);
 
   const [isBusy, setIsBusy] = useState<boolean>(false);
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -401,8 +408,9 @@ export function AdminBatchesSection({
 
       {editingBatchId && canManageBatches && (
         <form
+          ref={editFormRef}
           onSubmit={handleSaveBatchEdit}
-          className="p-gutter-md rounded-lg border border-primary/40 bg-surface grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-gutter-sm items-end"
+          className="scroll-mt-24 p-gutter-md rounded-lg border border-primary/40 bg-surface grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-gutter-sm items-end"
         >
           <label className="flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">Price (INR)</span>
