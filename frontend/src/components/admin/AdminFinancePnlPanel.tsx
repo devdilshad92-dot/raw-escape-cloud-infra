@@ -54,30 +54,76 @@ async function requireToken(getToken: GetToken): Promise<string> {
   return token;
 }
 
+type Tone = 'in' | 'trip' | 'overhead' | 'profit' | 'loss';
+
+/** One colour per money flow so the cards, split bar and lists read the same way. */
+const TONES: Record<Tone, { card: string; label: string; dot: string; hint: string }> = {
+  in: {
+    card: 'border-emerald-200 bg-emerald-50/70 text-emerald-950',
+    label: 'text-emerald-800',
+    dot: 'bg-emerald-500',
+    hint: 'text-emerald-900/70',
+  },
+  trip: {
+    card: 'border-amber-200 bg-amber-50/70 text-amber-950',
+    label: 'text-amber-800',
+    dot: 'bg-amber-500',
+    hint: 'text-amber-900/70',
+  },
+  overhead: {
+    card: 'border-indigo-200 bg-indigo-50/70 text-indigo-950',
+    label: 'text-indigo-800',
+    dot: 'bg-indigo-400',
+    hint: 'text-indigo-900/70',
+  },
+  profit: {
+    card: 'border-transparent bg-pine-gradient text-white shadow-md',
+    label: 'text-white/85',
+    dot: 'bg-emerald-300',
+    hint: 'text-white/80',
+  },
+  loss: {
+    card: 'border-rose-200 bg-rose-50 text-rose-950',
+    label: 'text-rose-800',
+    dot: 'bg-rose-500',
+    hint: 'text-rose-900/75',
+  },
+};
+
 function SummaryCard({
   label,
+  caption,
   value,
   hint,
-  tone = 'plain',
+  tone,
+  operator,
 }: {
   label: string;
+  caption: string;
   value: string;
   hint?: string;
-  tone?: 'plain' | 'profit' | 'loss';
+  tone: Tone;
+  operator?: '−' | '=';
 }) {
-  const toneClass =
-    tone === 'profit'
-      ? 'bg-pine-gradient text-white border-transparent'
-      : tone === 'loss'
-        ? 'bg-red-50 text-red-900 border-red-200'
-        : 'bg-white text-on-surface border-champagne/40';
+  const t = TONES[tone];
   return (
-    <div className={`rounded-2xl border p-4 ${toneClass}`}>
-      <p className={`text-xs font-semibold uppercase tracking-wide ${tone === 'profit' ? 'text-white/80' : 'text-[#1E4635]'}`}>
-        {label}
-      </p>
-      <p className="mt-1 font-display text-2xl font-semibold tabular-nums">{value}</p>
-      {hint && <p className={`mt-1 text-xs ${tone === 'profit' ? 'text-white/80' : 'text-on-surface-variant'}`}>{hint}</p>}
+    <div className="relative">
+      {operator && (
+        <span
+          aria-hidden
+          className="absolute -left-[13px] top-1/2 z-10 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-sm font-bold text-slate-500 shadow-sm lg:flex"
+        >
+          {operator}
+        </span>
+      )}
+      <div className={`h-full rounded-2xl border p-4 ${t.card}`}>
+        <p className={`flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide ${t.label}`}>
+          <span aria-hidden className={`h-2 w-2 rounded-full ${t.dot}`} />
+          {label}
+        </p>
+        <p className="mt-1.5 font-display text-2xl font-semibold tabular-nums sm:text-[1.7rem]">{value}</p>
+        <p className={`mt-1 text-xs ${t.hint}`}>{hint ?? caption}</p>
+      </div>
     </div>
   );
 }
@@ -88,29 +134,88 @@ function MonthCards({ summary, previous }: { summary: AdminMonthlyPnlSummary; pr
   const comparison = previous.hasActivity
     ? `${formatPaise(delta, true)} vs ${monthLabel(previous.month)}`
     : 'No data for previous month';
+  const overheadHint =
+    Object.entries(summary.overheadByCategoryPaise)
+      .map(([cat, v]) => `${categoryLabel('OVERHEAD', cat)} ${formatPaise(v)}`)
+      .join(' · ') || undefined;
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="pnl-summary-cards">
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4" data-testid="pnl-summary-cards">
       <SummaryCard
+        tone="in"
         label="Collected"
+        caption="Money in, after refunds"
         value={formatPaise(netCollected)}
         hint={`${formatPaise(summary.collectedPaise)} in − ${formatPaise(summary.refundedPaise)} refunds${
           summary.marginPaise ? ` · +${formatPaise(summary.marginPaise)} margin` : ''
         }`}
       />
-      <SummaryCard label="Trip expenses" value={formatPaise(summary.expensePaise)} />
       <SummaryCard
-        label="Overheads"
-        value={formatPaise(summary.overheadPaise)}
-        hint={Object.entries(summary.overheadByCategoryPaise)
-          .map(([cat, v]) => `${categoryLabel('OVERHEAD', cat)} ${formatPaise(v)}`)
-          .join(' · ') || undefined}
+        tone="trip"
+        operator="−"
+        label="Trip expenses"
+        caption="Food, stay, transport, guides"
+        value={formatPaise(summary.expensePaise)}
       />
       <SummaryCard
-        label="Net profit"
+        tone="overhead"
+        operator="−"
+        label="Overheads"
+        caption="Salary, marketing, other"
+        value={formatPaise(summary.overheadPaise)}
+        hint={overheadHint}
+      />
+      <SummaryCard
+        tone={summary.netProfitPaise < 0 ? 'loss' : 'profit'}
+        operator="="
+        label={summary.netProfitPaise < 0 ? 'Net loss' : 'Net profit'}
+        caption="What is left"
         value={formatPaise(summary.netProfitPaise)}
         hint={comparison}
-        tone={summary.netProfitPaise < 0 ? 'loss' : 'profit'}
       />
+    </div>
+  );
+}
+
+/** Stacked bar: how each rupee collected this month was used. */
+function MoneySplitBar({ summary }: { summary: AdminMonthlyPnlSummary }) {
+  const income = summary.collectedPaise - summary.refundedPaise + summary.marginPaise;
+  const spent = summary.expensePaise + summary.overheadPaise;
+  const base = Math.max(income, spent);
+  if (base <= 0) return null;
+  const profit = Math.max(income - spent, 0);
+  const parts = [
+    { key: 'trip', label: 'Trip expenses', value: summary.expensePaise, bar: 'bg-amber-400' },
+    { key: 'overhead', label: 'Overheads', value: summary.overheadPaise, bar: 'bg-indigo-400' },
+    { key: 'profit', label: 'Profit', value: profit, bar: 'bg-emerald-500' },
+  ].filter((part) => part.value > 0);
+  const pct = (value: number) => Math.round((value / base) * 100);
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-sm font-semibold text-slate-800">Where the money went</p>
+        {spent > income && (
+          <p className="text-xs font-semibold text-rose-700">
+            Spending is {formatPaise(spent - income)} more than income
+          </p>
+        )}
+      </div>
+      <div
+        className="mt-3 flex h-3 w-full overflow-hidden rounded-full bg-slate-100"
+        role="img"
+        aria-label={parts.map((part) => `${part.label} ${pct(part.value)}%`).join(', ')}
+      >
+        {parts.map((part) => (
+          <span key={part.key} className={`${part.bar} h-full`} style={{ width: `${(part.value / base) * 100}%` }} />
+        ))}
+      </div>
+      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-600">
+        {parts.map((part) => (
+          <li key={part.key} className="flex items-center gap-1.5">
+            <span aria-hidden className={`h-2.5 w-2.5 rounded-sm ${part.bar}`} />
+            {part.label} <span className="font-semibold tabular-nums text-slate-800">{pct(part.value)}%</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -127,10 +232,14 @@ function EntryList({
   busyId: string | null;
 }) {
   if (entries.length === 0) {
-    return <p className="rounded-xl bg-[#FAF8F5] p-4 text-sm text-on-surface-variant">No entries yet.</p>;
+    return (
+      <p className="rounded-xl border border-dashed border-slate-300 bg-white p-4 text-center text-sm text-slate-500">
+        No entries yet. Add one with the form.
+      </p>
+    );
   }
   return (
-    <ul className="divide-y divide-outline-variant rounded-xl border border-outline-variant bg-white">
+    <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
       {entries.map((entry) => (
         <li key={entry.id} className="flex items-center gap-2 p-3">
           <div className="min-w-0 flex-1">
@@ -373,14 +482,27 @@ export function AdminFinancePnlPanel({ getToken, mode = 'full' }: AdminFinancePn
 
   const overheadLedger = useLedgerActions(getToken, () => load());
 
+  const total = pnl ? pnl.overheads.reduce((sum, entry) => sum + entry.amountPaise, 0) : 0;
+
   return (
-    <section className="space-y-4 rounded-3xl border border-champagne/40 bg-[#FAF8F5] p-4 sm:p-6" aria-labelledby="pnl-heading">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 id="pnl-heading" className="mr-auto font-display text-xl font-semibold text-primary">
-          Profit & Loss
-        </h2>
-        <div className="flex items-center gap-1">
-          <button type="button" onClick={() => setMonth((m) => shiftMonth(m, -1))} className="min-h-[44px] min-w-[44px] rounded-full border border-outline-variant bg-white" aria-label="Previous month">
+    <section
+      className="space-y-5 rounded-3xl border border-slate-200 bg-slate-50 p-4 sm:p-6"
+      aria-labelledby="pnl-heading"
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="mr-auto">
+          <h2 id="pnl-heading" className="font-display text-xl font-semibold text-slate-900">
+            Profit & Loss
+          </h2>
+          <p className="text-sm text-slate-500">Money in, money out, and what is left for {monthLabel(month)}.</p>
+        </div>
+        <div className="flex items-center rounded-full border border-slate-200 bg-white p-1 shadow-sm">
+          <button
+            type="button"
+            onClick={() => setMonth((m) => shiftMonth(m, -1))}
+            className="min-h-[40px] min-w-[40px] rounded-full text-lg text-slate-600 hover:bg-slate-100"
+            aria-label="Previous month"
+          >
             ‹
           </button>
           <input
@@ -388,71 +510,122 @@ export function AdminFinancePnlPanel({ getToken, mode = 'full' }: AdminFinancePn
             aria-label="Month"
             value={month}
             onChange={(e) => e.target.value && setMonth(e.target.value)}
-            className="min-h-[44px] rounded-xl border border-outline-variant bg-white px-3 text-base"
+            className="min-h-[40px] rounded-full border-0 bg-transparent px-2 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
           />
-          <button type="button" onClick={() => setMonth((m) => shiftMonth(m, 1))} className="min-h-[44px] min-w-[44px] rounded-full border border-outline-variant bg-white" aria-label="Next month">
+          <button
+            type="button"
+            onClick={() => setMonth((m) => shiftMonth(m, 1))}
+            className="min-h-[40px] min-w-[40px] rounded-full text-lg text-slate-600 hover:bg-slate-100"
+            aria-label="Next month"
+          >
             ›
           </button>
         </div>
       </div>
 
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      {isLoading && !pnl && <p className="text-sm text-on-surface-variant">Loading {monthLabel(month)}…</p>}
+      {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
+      {isLoading && !pnl && <p className="text-sm text-slate-500">Loading {monthLabel(month)}…</p>}
       {pnl && <MonthCards summary={pnl.summary} previous={pnl.previous} />}
+      {pnl && pnl.summary.hasActivity && <MoneySplitBar summary={pnl.summary} />}
       {pnl && !pnl.summary.hasActivity && (
-        <p className="text-sm text-on-surface-variant">No payments, refunds or ledger entries in {monthLabel(month)} yet.</p>
+        <p className="text-sm text-slate-500">No payments, refunds or ledger entries in {monthLabel(month)} yet.</p>
       )}
 
       {mode === 'full' && pnl && (
         <>
           <div>
-            <h3 className="mb-2 font-display text-lg font-semibold text-primary">Batches departing {monthLabel(month)}</h3>
+            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="font-display text-lg font-semibold text-slate-900">Batches departing {monthLabel(month)}</h3>
+              {pnl.batches.length > 0 && (
+                <p className="text-xs text-slate-500">Tap a batch to log its trip expenses.</p>
+              )}
+            </div>
             {pnl.batches.length === 0 ? (
-              <p className="rounded-xl bg-white p-4 text-sm text-on-surface-variant">No batches depart this month.</p>
+              <p className="rounded-xl border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-500">
+                No batches depart this month.
+              </p>
             ) : (
-              <ul className="space-y-2">
-                {pnl.batches.map((row) => (
-                  <li key={row.batchId}>
-                    <button
-                      type="button"
-                      onClick={() => setOpenBatch(row)}
-                      className="flex min-h-[64px] w-full items-center gap-3 rounded-2xl border border-champagne/40 bg-white p-3 text-left"
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold text-on-surface">{row.tripTitle}</span>
-                        <span className="block text-xs text-on-surface-variant">
-                          {row.batchCode} · {row.bookedSeats}/{row.totalSeats} seats · exp {formatPaise(row.expensePaise)}
+              <ul className="grid gap-2 md:grid-cols-2">
+                {pnl.batches.map((row) => {
+                  const fill = row.totalSeats > 0 ? Math.min(row.bookedSeats / row.totalSeats, 1) : 0;
+                  const net = row.netProfitPaise;
+                  return (
+                    <li key={row.batchId}>
+                      <button
+                        type="button"
+                        onClick={() => setOpenBatch(row)}
+                        className="group flex min-h-[72px] w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-left transition hover:border-emerald-300 hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-slate-900">{row.tripTitle}</span>
+                          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                            <span>{row.batchCode}</span>
+                            <span aria-hidden>·</span>
+                            <span className="tabular-nums">
+                              {row.bookedSeats}/{row.totalSeats} seats
+                            </span>
+                            {row.expensePaise === 0 ? (
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">
+                                No expenses logged
+                              </span>
+                            ) : (
+                              <span className="tabular-nums text-amber-800">exp {formatPaise(row.expensePaise)}</span>
+                            )}
+                          </span>
+                          <span className="mt-2 block h-1.5 w-full overflow-hidden rounded-full bg-slate-100" aria-hidden>
+                            <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${fill * 100}%` }} />
+                          </span>
                         </span>
-                      </span>
-                      <span className={`text-sm font-semibold tabular-nums ${row.netProfitPaise < 0 ? 'text-red-700' : 'text-secondary'}`}>
-                        {formatPaise(row.netProfitPaise)}
-                      </span>
-                      <span aria-hidden className="text-[#1E4635]">›</span>
-                    </button>
-                  </li>
-                ))}
+                        <span className="text-right">
+                          <span
+                            className={`block text-sm font-semibold tabular-nums ${
+                              net < 0 ? 'text-rose-700' : net === 0 ? 'text-slate-400' : 'text-emerald-700'
+                            }`}
+                          >
+                            {formatPaise(net)}
+                          </span>
+                          <span className="block text-[11px] text-slate-400">net</span>
+                        </span>
+                        <span aria-hidden className="text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-emerald-700">
+                          ›
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
 
-          <div className="space-y-3">
-            <h3 className="font-display text-lg font-semibold text-primary">Monthly overheads</h3>
-            <div className="rounded-2xl border border-champagne/40 bg-white p-4">
-              <AdminFinanceEntryForm
-                kinds={['OVERHEAD']}
-                editing={overheadLedger.editing}
-                isSaving={overheadLedger.isSaving}
-                onSubmit={(draft) => overheadLedger.save(draft, null)}
-                onCancelEdit={() => overheadLedger.setEditing(null)}
-              />
-              {overheadLedger.error && <p role="alert" className="mt-2 text-sm text-red-700">{overheadLedger.error}</p>}
+          <div>
+            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+              <h3 className="font-display text-lg font-semibold text-slate-900">Monthly overheads</h3>
+              <p className="text-xs text-slate-500">
+                Total this month <span className="font-semibold tabular-nums text-indigo-800">{formatPaise(total)}</span>
+              </p>
             </div>
-            <EntryList
-              entries={pnl.overheads}
-              onEdit={overheadLedger.setEditing}
-              onDelete={(e) => void overheadLedger.remove(e)}
-              busyId={overheadLedger.busyId}
-            />
+            <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                <AdminFinanceEntryForm
+                  kinds={['OVERHEAD']}
+                  editing={overheadLedger.editing}
+                  isSaving={overheadLedger.isSaving}
+                  onSubmit={(draft) => overheadLedger.save(draft, null)}
+                  onCancelEdit={() => overheadLedger.setEditing(null)}
+                />
+                {overheadLedger.error && (
+                  <p role="alert" className="mt-2 rounded-lg bg-rose-50 p-2 text-sm text-rose-800">
+                    {overheadLedger.error}
+                  </p>
+                )}
+              </div>
+              <EntryList
+                entries={pnl.overheads}
+                onEdit={overheadLedger.setEditing}
+                onDelete={(e) => void overheadLedger.remove(e)}
+                busyId={overheadLedger.busyId}
+              />
+            </div>
           </div>
         </>
       )}
