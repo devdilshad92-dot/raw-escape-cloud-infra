@@ -803,7 +803,7 @@ export function AdminCatalogSection({
           <form
             ref={catFormRef}
             onSubmit={handleSaveCategory}
-            className="scroll-mt-24 grid grid-cols-1 sm:grid-cols-4 gap-gutter-sm items-end pt-gutter-xs"
+            className="scroll-mt-24 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-sm items-end pt-gutter-xs"
           >
             <label className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">Slug</span>
@@ -991,7 +991,7 @@ export function AdminCatalogSection({
         {isTripFormOpen && (
           <div ref={tripFormRef} className="scroll-mt-24 mt-gutter-md flex flex-col gap-gutter-sm">
             <StudioPaneSwitch value={tripPane} onChange={setTripPane} />
-            <div className="flex flex-col xl:grid xl:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] xl:items-start gap-gutter-lg">
+            <div className="flex flex-col xl:grid xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start gap-gutter-lg">
           <form
             onSubmit={handleSaveTrip}
             aria-label="Destination editor"
@@ -1043,7 +1043,7 @@ export function AdminCatalogSection({
                   />
                 </label>
 
-                <label className="flex flex-col gap-1">
+                <label className="flex flex-col gap-1 md:col-span-2">
                   <span className="font-label text-label-sm text-on-surface-variant">Location</span>
                   <input
                     type="text"
@@ -1054,7 +1054,11 @@ export function AdminCatalogSection({
                   />
                 </label>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-xs">
+              </div>
+
+              <fieldset className="flex flex-col gap-gutter-sm">
+                <legend className="font-label text-label-lg text-on-surface mb-gutter-xs">Trip facts</legend>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-gutter-md gap-y-gutter-sm items-start">
                   <label className="flex flex-col gap-1">
                     <span className="font-label text-label-sm text-on-surface-variant">Duration</span>
                     <input
@@ -1064,89 +1068,73 @@ export function AdminCatalogSection({
                       onChange={(e) =>
                         setTripDraft((p) => ({ ...p, durationLabel: e.target.value }))
                       }
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                      placeholder="e.g. 2D/1N"
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-mono text-mono-sm"
                     />
                   </label>
                   <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">
-                      Difficulty
-                    </span>
+                    <span className="font-label text-label-sm text-on-surface-variant">Difficulty</span>
                     <input
                       type="text"
                       required
                       value={tripDraft.difficulty}
                       onChange={(e) => setTripDraft((p) => ({ ...p, difficulty: e.target.value }))}
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
+                      placeholder="e.g. Moderate"
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-body text-body-md"
                     />
                   </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">
-                      Region (optional, for the homepage filter)
+                  <div className="flex flex-col gap-1">
+                    <label className="flex flex-col gap-1">
+                      <span className="font-label text-label-sm text-on-surface-variant">Region</span>
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={tripDraft.region}
+                        placeholder="e.g. Western Ghats"
+                        aria-describedby="trip-region-hint"
+                        onChange={(e) => setTripDraft((p) => ({ ...p, region: e.target.value }))}
+                        className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-body text-body-md"
+                      />
+                    </label>
+                    <span id="trip-region-hint" className="font-body text-body-sm text-on-surface-variant">
+                      Optional · powers the homepage region filter
                     </span>
-                    <input
-                      type="text"
-                      maxLength={80}
-                      value={tripDraft.region}
-                      placeholder="e.g. Western Ghats"
-                      onChange={(e) => setTripDraft((p) => ({ ...p, region: e.target.value }))}
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">
-                      Vibe badges (comma-separated, up to {MAX_VIBE_BADGES})
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="flex flex-col gap-1">
+                      <span className="font-label text-label-sm text-on-surface-variant">Vibe badges</span>
+                      <input
+                        type="text"
+                        value={tripDraft.vibeBadgesText}
+                        placeholder="e.g. Sunrise Summit, Beginner-Friendly"
+                        aria-describedby="trip-vibe-hint"
+                        onChange={(e) => setTripDraft((p) => ({ ...p, vibeBadgesText: e.target.value }))}
+                        className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-body text-body-md"
+                      />
+                    </label>
+                    <span id="trip-vibe-hint" className="font-body text-body-sm text-on-surface-variant">
+                      Comma-separated · up to {MAX_VIBE_BADGES}
                     </span>
-                    <input
-                      type="text"
-                      value={tripDraft.vibeBadgesText}
-                      placeholder="e.g. Sunrise Summit, Beginner-Friendly"
-                      onChange={(e) => setTripDraft((p) => ({ ...p, vibeBadgesText: e.target.value }))}
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
-                    />
-                  </label>
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset className="flex flex-col gap-gutter-sm">
+                <legend className="font-label text-label-lg text-on-surface mb-gutter-xs">Trail &amp; weather</legend>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-gutter-md gap-y-gutter-sm items-start">
                   <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">
-                      Max Altitude (m, optional)
-                    </span>
+                    <span className="font-label text-label-sm text-on-surface-variant">Max altitude (m)</span>
                     <input
                       type="text"
                       inputMode="numeric"
                       value={tripDraft.maxAltitudeM}
                       onChange={(e) => setTripDraft((p) => ({ ...p, maxAltitudeM: e.target.value }))}
                       placeholder="e.g. 3810"
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-mono text-mono-sm"
                     />
                   </label>
                   <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">
-                      Base-camp latitude (weather, optional)
-                    </span>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={tripDraft.latitude}
-                      onChange={(e) => setTripDraft((p) => ({ ...p, latitude: e.target.value }))}
-                      placeholder="e.g. 31.08"
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">
-                      Base-camp longitude (weather, optional)
-                    </span>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={tripDraft.longitude}
-                      onChange={(e) => setTripDraft((p) => ({ ...p, longitude: e.target.value }))}
-                      placeholder="e.g. 78.18"
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">
-                      Trail condition
-                    </span>
+                    <span className="font-label text-label-sm text-on-surface-variant">Trail condition</span>
                     <select
                       value={tripDraft.trailCondition}
                       onChange={(e) =>
@@ -1155,7 +1143,7 @@ export function AdminCatalogSection({
                           trailCondition: e.target.value as TrailCondition | '',
                         }))
                       }
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-md"
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-body text-body-md"
                     >
                       <option value="">None</option>
                       <option value="CLEAR">Clear</option>
@@ -1165,19 +1153,43 @@ export function AdminCatalogSection({
                     </select>
                   </label>
                   <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">
-                      Trail status note (optional)
-                    </span>
+                    <span className="font-label text-label-sm text-on-surface-variant">Base-camp latitude</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={tripDraft.latitude}
+                      onChange={(e) => setTripDraft((p) => ({ ...p, latitude: e.target.value }))}
+                      placeholder="e.g. 31.08"
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-mono text-mono-sm"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">Base-camp longitude</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={tripDraft.longitude}
+                      onChange={(e) => setTripDraft((p) => ({ ...p, longitude: e.target.value }))}
+                      placeholder="e.g. 78.18"
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-mono text-mono-sm"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 sm:col-span-2">
+                    <span className="font-label text-label-sm text-on-surface-variant">Trail status note</span>
                     <input
                       type="text"
                       maxLength={MAX_TRAIL_NOTE_LENGTH}
                       value={tripDraft.trailStatusNote}
+                      placeholder="e.g. Forest office reopens permits on 1 Oct"
                       onChange={(e) => setTripDraft((p) => ({ ...p, trailStatusNote: e.target.value }))}
-                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-md"
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-body text-body-md"
                     />
                   </label>
                 </div>
-              </div>
+                <p className="font-body text-body-sm text-on-surface-variant">
+                  All optional. Coordinates power the trail weather card; leave blank to hide it.
+                </p>
+              </fieldset>
               <TripAvailabilityFields
                 status={tripDraft.availabilityStatus}
                 reopensLabel={tripDraft.reopensLabel}
@@ -1213,7 +1225,7 @@ export function AdminCatalogSection({
                     Inclusions (one per line)
                   </span>
                   <textarea
-                    rows={3}
+                    rows={5}
                     value={tripDraft.inclusionsText}
                     onChange={(e) =>
                       setTripDraft((p) => ({
@@ -1231,7 +1243,7 @@ export function AdminCatalogSection({
                     Exclusions (one per line)
                   </span>
                   <textarea
-                    rows={3}
+                    rows={5}
                     value={tripDraft.exclusionsText}
                     onChange={(e) =>
                       setTripDraft((p) => ({
@@ -1725,7 +1737,7 @@ export function AdminCatalogSection({
               )}
               <fieldset className="flex flex-col gap-gutter-xs">
                 <legend className="font-label text-label-lg text-on-surface mb-1">Pricing</legend>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4 gap-x-gutter-md gap-y-gutter-sm items-start">
                   <label className="flex flex-col gap-1">
                     <span className="font-label text-label-sm text-on-surface-variant">
                       Base Price

@@ -220,11 +220,11 @@ describe('admin trail and weather fields', () => {
 
   it('prefills and saves the location, trail condition and note', async () => {
     const { fetchSpy, onTripsChange } = renderCatalog();
-    expect(screen.getByLabelText('Base-camp latitude (weather, optional)')).toHaveValue('31.08');
+    expect(screen.getByLabelText('Base-camp latitude')).toHaveValue('31.08');
     expect(screen.getByLabelText('Trail condition')).toHaveValue('SNOW_COVERED');
     fireEvent.change(screen.getByLabelText('Trail condition'), { target: { value: 'CLEAR' } });
-    fireEvent.change(screen.getByLabelText('Trail status note (optional)'), { target: { value: '  ' } });
-    fireEvent.change(screen.getByLabelText('Base-camp longitude (weather, optional)'), {
+    fireEvent.change(screen.getByLabelText('Trail status note'), { target: { value: '  ' } });
+    fireEvent.change(screen.getByLabelText('Base-camp longitude'), {
       target: { value: '78.2' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save Destination' }));
@@ -241,7 +241,7 @@ describe('admin trail and weather fields', () => {
 
   it('blocks saving half a location', async () => {
     const { fetchSpy } = renderCatalog();
-    fireEvent.change(screen.getByLabelText('Base-camp longitude (weather, optional)'), {
+    fireEvent.change(screen.getByLabelText('Base-camp longitude'), {
       target: { value: '' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save Destination' }));
