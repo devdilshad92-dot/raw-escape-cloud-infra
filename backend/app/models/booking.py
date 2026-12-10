@@ -263,8 +263,14 @@ class Traveler(TimestampMixin, Base):
     emergency_contact_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
     emergency_contact_phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
     medical_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Private S3 key of the traveller's ID photo for forest permits; never exposed or logged.
+    id_photo_object_key: Mapped[str | None] = mapped_column(String(300), nullable=True)
 
     booking: Mapped["Booking"] = relationship(back_populates="travelers")
+
+    @property
+    def id_photo_uploaded(self) -> bool:
+        return bool(self.id_photo_object_key)
 
 
 class BookingStatusHistory(Base):

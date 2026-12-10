@@ -180,6 +180,10 @@ class Trip(TimestampMixin, Base):
     show_elevation_profile: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
+    # Forest-permit treks ask each traveller for an ID photo (stored privately in S3).
+    requires_permit: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     inclusions: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     exclusions: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     pickup_points: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
