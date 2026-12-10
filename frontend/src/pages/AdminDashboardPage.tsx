@@ -253,10 +253,10 @@ export function AdminDashboardPage() {
             </button>
             <div className="min-w-0">
               <p className="font-label text-[10px] leading-4 uppercase tracking-[0.2em] text-champagne-ink truncate">
-                Operations &amp; CMS Console
+                {ADMIN_TAB_LABELS[activeTab]}
               </p>
               <h1 className="font-headline text-title-md xl:text-title-lg text-on-surface truncate">
-                {ADMIN_TAB_LABELS[activeTab]}
+                Operations &amp; CMS Console
               </h1>
               <p className="sr-only">
                 Signed in as {admin.fullName} ({admin.role})
