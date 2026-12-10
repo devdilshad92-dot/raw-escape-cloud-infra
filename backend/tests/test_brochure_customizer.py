@@ -192,6 +192,40 @@ def test_collage_cover_adds_duration_banner_and_up_to_four_thumbnails() -> None:
     assert cover.count('<img src="https://img.example.com/') == 4
 
 
+def test_inner_pages_carry_running_chrome_mastheads_and_photography() -> None:
+    trip = _customised_trip(
+        gallery_images=[{"url": f"https://img.example.com/{i}.jpg"} for i in range(6)],
+    )
+    _, html = _render(trip, AdminBrochureRequest())
+    flow = html[html.index('<main class="flow">'):]
+
+    for running in ("run-head-left", "run-head-right", "run-foot", "flight-path"):
+        assert f'class="{running}' in flow
+    assert 'href="mailto:trips@rawescape.in"' in flow
+    assert '<span class="mh-block">Travel</span><span class="mh-script">Itinerary</span>' in flow
+    assert '<span class="mh-block">Stay</span><span class="mh-script">Essentials</span>' in flow
+    assert (
+        '<span class="mh-block">Terms</span><span class="mh-script">&amp; Policies</span>' in flow
+    )
+    assert '<span class="day-pill">Day 01</span>' in flow
+    # Itinerary rail uses gallery 4-6, polaroids the first three, the band the last photo.
+    assert "photo-rail-2" in flow
+    assert flow.count('class="polaroid polaroid-') == 3
+    assert '<figure class="band-photo"><img src="https://img.example.com/5.jpg"' in flow
+    assert '<aside class="legal-photo">' in flow
+
+
+def test_inner_pages_skip_photography_without_images() -> None:
+    _, html = _render(
+        _customised_trip(gallery_images=[], cover_image_url=None), AdminBrochureRequest()
+    )
+    flow = html[html.index('<main class="flow">'):]
+
+    assert "band-photo" not in flow
+    assert "legal-photo" not in flow
+    assert "polaroid" not in flow
+
+
 def test_long_destination_names_step_down_the_wordmark_size() -> None:
     _, html = _render(
         _customised_trip(region="Spiti Valley and Beyond"), AdminBrochureRequest()
@@ -208,7 +242,11 @@ def test_magazine_prints_highlights_hotels_badges_branding_and_policies() -> Non
     assert [h["label"] for h in context["trip"]["highlights"]] == ["Max Altitude"]
     assert "13,750 ft" in html
     assert "Srinagar → Gulmarg → Pahalgam" in html
-    assert "Lakeview Houseboat" in html and "2 nights" in html
+    assert "Lakeview Houseboat" in html
+    assert (
+        '<span class="hotel-nights-num">02</span><span class="hotel-nights-word">nights</span>'
+        in html
+    )
     assert "Stay: Houseboat" in html and "Breakfast • Dinner" in html
     assert "Advance confirms the seat." in html
     assert "30+ days: 90%" in html
@@ -302,7 +340,7 @@ def test_personalised_quote_prints_client_group_total_and_validity() -> None:
 
     assert context["price"]["group_total"] == "₹1,05,000"
     assert "Prepared for Anika &amp; friends" in html
-    assert "Your Quotation" in html
+    assert '<span class="mh-block">Your</span><span class="mh-script">Quotation</span>' in html
     assert "31 January 2027" in html
     assert "Includes a private houseboat night." in html
     assert "Personalised quotation · Prepared for Anika &amp; friends" in html
