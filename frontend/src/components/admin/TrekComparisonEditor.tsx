@@ -44,7 +44,7 @@ export function TrekComparisonEditor({ value, onChange }: TrekComparisonEditorPr
         Let visitors compare treks on the Destinations page
       </label>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <label className="flex flex-col gap-1">
           <span className="font-label text-label-sm text-on-surface-variant">
             Card button label

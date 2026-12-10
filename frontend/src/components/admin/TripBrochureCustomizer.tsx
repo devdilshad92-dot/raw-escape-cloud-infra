@@ -340,7 +340,7 @@ export function TripBrochureCustomizer({
 
             <fieldset className="flex flex-col gap-gutter-xs p-gutter-sm rounded-md bg-surface">
               <legend className="font-label text-label-lg text-on-surface px-1">Personalised client quote</legend>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-gutter-xs">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <label className="flex flex-col gap-1 font-body text-body-sm">
                   Client name
                   <input

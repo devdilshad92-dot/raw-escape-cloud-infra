@@ -103,7 +103,7 @@ export function AdminBrochureBrandingFieldset({ draft, onChange }: AdminBrochure
         />
       </label>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-sm">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <label className={LABEL_CLASS}>
           Brochure phone numbers (one per line, up to {MAX_BROCHURE_PHONES})
           <textarea

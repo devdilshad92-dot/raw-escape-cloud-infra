@@ -277,7 +277,7 @@ export function ReadinessCheckEditor({ value, onChange }: ReadinessCheckEditorPr
                   </button>
                 )}
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-sm">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {ADVICE_MESSAGE_FIELDS.map(([field, description]) => (
                   <label key={field} className="flex flex-col gap-1">
                     <span className={FIELD_LABEL}>{description}</span>
