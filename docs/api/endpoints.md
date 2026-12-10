@@ -975,7 +975,7 @@ personalised client quotes. It works for draft and hidden trips. Responses are
 | Field | Rule |
 | --- | --- |
 | `brochureTheme` | `EMERALD_EXPEDITION` (default), `DESERT_ROYAL`, `ALPINE_SNOW`. `null` in a `PATCH` keeps the current value |
-| `brochureCoverLayout` | `EDITORIAL_COLLAGE` (default: cover plus two gallery photos) or `FULL_BLEED`. `null` keeps the current value |
+| `brochureCoverLayout` | `EDITORIAL_COLLAGE` (default: cover photo with a duration and route banner and up to four gallery thumbnails) or `FULL_BLEED` (single photo with the route and a Book Now pill). Both use the Raw Escape poster style: script "Explore" over the destination (`region`, else `title`), phones at the top, email and website at the foot. `null` keeps the current value |
 | `routeLabel`, `brochureTagline` | At most 200 characters each; whitespace collapsed; blank clears. The tagline falls back to `shortDescription` |
 | `tripHighlights` | Up to 6 `{ icon, label (≤40), value (≤60) }`. `icon` is one of `mountain`, `users`, `calendar`, `bed`, `clock`, `route`, `sun`, `snowflake`, `compass`, `tent`, `camera`, `utensils` |
 | `hotelDetails` | Up to 12 `{ city (≤80), nights (0–30), propertyName (≤120), roomBasis (≤80) }` |

@@ -9,10 +9,15 @@
   --paper: #F6F9FC;
   --panel: #FFFFFF;
   --rule: #DCE5EE;
-  --cover-shade: linear-gradient(180deg, rgba(29, 53, 87, 0.1) 0%, rgba(20, 36, 60, 0.92) 72%);
+  --cover-bg: #27466F;
+  --cover-fade: #FFFFFF;
+  --cover-fade-soft: rgba(255, 255, 255, 0.78);
+  --cover-fade-clear: rgba(255, 255, 255, 0);
+  --cover-title: #2F4A6B;
+  --cover-body: #3E5068;
+  --cover-script: #F2C230;
+  --cover-on-script: #1D2433;
 }
-.cover { background: linear-gradient(170deg, #27466F 0%, #1D3557 70%); }
-.cover-explore, .cover-edition, .ribbon-icon, .pill .icon { color: #A9CCE8; }
-.cover-price-value, .day-num { color: #A9CCE8; }
+.day-num { color: #A9CCE8; }
 .price-total td, .price-hero { color: #A9CCE8; }
 .day-badge { border-radius: 50% 50% 2mm 2mm; }

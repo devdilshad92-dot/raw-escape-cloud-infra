@@ -9,9 +9,15 @@
   --paper: #FBF4E8;
   --panel: #FFFDF8;
   --rule: #E8D7B9;
-  --cover-shade: linear-gradient(180deg, rgba(90, 35, 24, 0.15) 0%, rgba(58, 20, 12, 0.94) 72%);
+  --cover-bg: #6E2D1F;
+  --cover-fade: #FBF0DF;
+  --cover-fade-soft: rgba(251, 240, 223, 0.8);
+  --cover-fade-clear: rgba(251, 240, 223, 0);
+  --cover-title: #5A2318;
+  --cover-body: #5B3A2C;
+  --cover-script: #D9A23A;
+  --cover-on-script: #2A1606;
 }
-.cover { background: linear-gradient(160deg, #6E2D1F 0%, #4A1C13 75%); }
-.masthead-title, .cover-title { letter-spacing: 0.01em; }
+.masthead-title { letter-spacing: 0.01em; }
 .day-badge { border-radius: 8mm 8mm 2mm 2mm; }
 .masthead { border-bottom-style: double; border-bottom-width: 1.2mm; }

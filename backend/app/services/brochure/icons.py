@@ -46,6 +46,7 @@ _ICON_MARKUP: dict[str, str] = {
         '<path d="M7 3v18M4.8 3v5a2.2 2.2 0 0 0 4.4 0V3"/>'
         '<path d="M17.5 21V3c-2.2 0-3.5 2.3-3.5 5.5s1.2 4.5 3.5 4.5"/>'
     ),
+    "arrow": '<circle cx="12" cy="12" r="9.5"/><path d="M10.5 8l4 4-4 4"/>',
     "check": '<path d="m4.5 12.5 4.8 4.8L19.5 7"/>',
     "cross": '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
     "phone": (

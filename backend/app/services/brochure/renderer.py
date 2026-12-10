@@ -41,6 +41,9 @@ _FONT_FACES: tuple[tuple[str, str, str, str], ...] = (
     ("Mulish", "Mulish-Variable.ttf", "200 1000", "100%"),
     ("Fraunces", "Fraunces-Variable.ttf", "100 900", "100%"),
     ("Plus Jakarta Sans", "PlusJakartaSans-Variable.ttf", "200 800", "100%"),
+    ("Anton", "Anton-Regular.ttf", "400", "100%"),
+    ("Antonio", "Antonio-Variable.ttf", "100 700", "100%"),
+    ("Sacramento", "Sacramento-Regular.ttf", "400", "100%"),
 )
 
 

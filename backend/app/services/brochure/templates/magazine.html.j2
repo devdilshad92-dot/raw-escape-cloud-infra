@@ -3,9 +3,9 @@
 {% macro svg(name, cls="icon") -%}
 <svg class="{{ cls }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ icon(name) }}</svg>
 {%- endmacro %}
-{% set collage = cover_layout == "EDITORIAL_COLLAGE" and images.gallery %}
-{% set side_photos = images.gallery[:2] if collage else [] %}
-{% set frames = (images.gallery[2:5] or images.gallery[:3]) if collage else images.gallery[:3] %}
+{% set collage = cover_layout == "EDITORIAL_COLLAGE" %}
+{% set side_photos = images.gallery[:4] if collage else [] %}
+{% set frames = (images.gallery[4:7] or images.gallery[:3]) if collage else images.gallery[:3] %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -19,62 +19,79 @@
 <body class="tpl-{{ template }} layout-{{ cover_layout|lower }}">
 
 {# ============================ Cover ============================ #}
+{#- Raw Escape cover: script "Explore" over a condensed destination wordmark, photo fading into
+    the page at the top, contacts along the top and bottom edges. FULL_BLEED is the single-photo
+    edition; EDITORIAL_COLLAGE adds a duration and route banner with a strip of gallery photos. -#}
+{% set dest_len = trip.destination|length %}
+{% set title_size = "xl" if dest_len <= 8 else ("lg" if dest_len <= 11 else ("md" if dest_len <= 15 else "sm")) %}
+{% set route_line = trip.route_label or trip.location %}
 <section class="cover {% if collage %}cover--collage{% else %}cover--full{% endif %}">
-  {% if collage %}
-  <div class="collage">
-    {% if images.cover %}<img class="collage-main" src="{{ images.cover }}" alt="{{ trip.cover_alt }}">{% endif %}
-    <div class="collage-side collage-side-{{ side_photos|length }}">
-      {% for src in side_photos %}<img src="{{ src }}" alt="">{% endfor %}
-    </div>
-  </div>
-  {% else %}
   {% if images.cover %}<img class="cover-photo" src="{{ images.cover }}" alt="{{ trip.cover_alt }}">{% endif %}
   <div class="cover-shade"></div>
+
+  <header class="cover-top">
+    <div class="cover-brand">
+      {% if images.logo %}<img class="cover-logo" src="{{ images.logo }}" alt="{{ site.title }}">{% elif site.title %}<span class="cover-site">{{ site.title }}</span>{% endif %}
+    </div>
+    {% if contact.phones %}
+    <ul class="cover-phones">
+      {% for phone in contact.phones[:2] %}<li><a href="tel:{{ phone|replace(' ', '') }}">{{ phone }}</a></li>{% endfor %}
+    </ul>
+    {% endif %}
+  </header>
+
+  <div class="cover-hero">
+    {% if prepared_for %}<p class="cover-prepared">{% if is_custom_quote %}Personalised quotation · {% endif %}Prepared for {{ prepared_for }}</p>{% endif %}
+    <div class="cover-wordmark size-{{ title_size }}">
+      <span class="cover-script">Explore</span>
+      <h1 class="cover-title">{{ trip.destination }}</h1>
+    </div>
+    {% if trip.tagline %}<p class="cover-tagline">{{ trip.tagline }}</p>{% endif %}
+    {% if not collage %}
+    <p class="cover-route">{{ route_line }}<span class="cover-route-dot">•</span>{{ trip.duration }}</p>
+    <a class="book-pill" href="{{ booking_url }}">Book now {{ svg("arrow", "book-pill-icon") }}</a>
+    {% endif %}
+  </div>
+
+  {% if collage %}
+  <div class="cover-band">
+    <p class="cover-duration">{{ trip.duration }}</p>
+    <p class="cover-route-banner"><span>{{ route_line }}</span></p>
+  </div>
+  {% if side_photos %}
+  <div class="cover-thumbs cover-thumbs-{{ side_photos|length }}">
+    {% for src in side_photos %}<img src="{{ src }}" alt="">{% endfor %}
+  </div>
+  {% endif %}
   {% endif %}
 
-  <div class="cover-panel">
-    <header class="cover-brand">
-      {% if images.logo %}<img class="cover-logo" src="{{ images.logo }}" alt="{{ site.title }}">{% endif %}
-      {% if site.title %}<span class="cover-site">{{ site.title }}</span>{% endif %}
-      <span class="cover-edition">{% if is_custom_quote %}Personalised Quotation{% else %}Collector's Edition{% endif %}</span>
-    </header>
-
-    <div class="cover-headline">
-      {% if prepared_for %}<p class="cover-prepared">Prepared for {{ prepared_for }}</p>{% endif %}
-      <p class="cover-explore">Explore</p>
-      <h1 class="cover-title">{{ trip.destination }}</h1>
-      {% if trip.tagline %}<p class="cover-tagline">{{ trip.tagline }}</p>{% endif %}
-      <ul class="pills">
-        {% if trip.route_label %}<li class="pill pill--route">{{ svg("route") }}{{ trip.route_label }}</li>{% endif %}
-        <li class="pill">{{ svg("clock") }}{{ trip.duration }}</li>
-        <li class="pill">{{ svg("mountain") }}{{ trip.difficulty }}</li>
-      </ul>
-    </div>
-
+  <div class="cover-bottom">
     {% if show.highlights and trip.highlights %}
-    <ul class="ribbon ribbon-{{ trip.highlights|length }}">
+    <ul class="cover-highlights">
       {% for item in trip.highlights %}
-      <li>
-        {{ svg(item.icon, "ribbon-icon") }}
-        <span class="ribbon-label">{{ item.label }}</span>
-        <span class="ribbon-value">{{ item.value }}</span>
-      </li>
+      <li>{{ svg(item.icon, "cover-highlight-icon") }}<span class="cover-highlight-text"><span class="cover-highlight-label">{{ item.label }}</span><span class="cover-highlight-value">{{ item.value }}</span></span></li>
       {% endfor %}
     </ul>
     {% endif %}
-
-    <footer class="cover-footer">
-      {% if show.pricing or is_custom_quote %}
-      <div class="cover-price">
+    {% set show_price = show.pricing or is_custom_quote %}
+    {% if show_price or collage or (show.booking_qr and qr_svg) %}
+    <div class="cover-offer">
+      {% if show_price %}
+      <p class="cover-price">
         <span class="cover-price-label">{% if price.is_quote %}Quoted price{% else %}Starting from{% endif %}</span>
         <span class="cover-price-value">{% if price.original %}<s>{{ price.original }}</s> {% endif %}{{ price.amount }}</span>
         <span class="cover-price-unit">per person</span>
-      </div>
+      </p>
       {% endif %}
-      <a class="cta-pill" href="{{ booking_url }}">Book now</a>
+      {% if collage %}<a class="book-pill book-pill--accent" href="{{ booking_url }}">Book now {{ svg("arrow", "book-pill-icon") }}</a>{% endif %}
       {% if show.booking_qr and qr_svg %}
-      <a class="cover-qr" href="{{ booking_url }}"><img src="{{ qr_svg }}" alt="QR code linking to {{ booking_url }}"></a>
+      <a class="cover-qr" href="{{ booking_url }}"><img src="{{ qr_svg }}" alt="QR code linking to {{ booking_url }}"><span>Scan to book</span></a>
       {% endif %}
+    </div>
+    {% endif %}
+    <footer class="cover-contact">
+      {% if contact.email %}<a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% else %}<span></span>{% endif %}
+      {% if contact.website %}<a href="{{ contact.website.url }}">{{ contact.website.url }}</a>{% endif %}
     </footer>
   </div>
 </section>
