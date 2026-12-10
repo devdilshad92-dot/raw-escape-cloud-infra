@@ -39,6 +39,7 @@ import {
   formatInr,
   requestedSeats,
 } from '../utils/tripPackages';
+import { effectiveAdvanceInr } from '../utils/tripOffer';
 import { GearAddonSelector } from '../components/checkout/GearAddonSelector';
 import { parseGearParam } from '../utils/costSplit';
 import {
@@ -229,9 +230,12 @@ export function CheckoutPage() {
 
   // The deposit choice appears when the batch offers one, unless the live quote says the
   // deposit would not be below the discounted total.
-  // A package's own deposit and price replace the batch's.
-  const perSeatAdvanceInr = selectedPackage?.advanceAmountInr ?? batch?.advanceAmountInr ?? null;
+  // A package's own deposit and price replace the batch's; the trip default comes last.
   const unitPriceInr = selectedPackage?.priceInr ?? batch?.priceInr ?? 0;
+  const perSeatAdvanceInr = effectiveAdvanceInr(
+    { pkg: selectedPackage, batch, trip },
+    unitPriceInr,
+  );
   // With a deposit, add-ons are charged up front alongside it.
   const advanceTotalInr = perSeatAdvanceInr
     ? quote
