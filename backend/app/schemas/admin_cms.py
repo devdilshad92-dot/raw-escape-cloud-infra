@@ -576,6 +576,7 @@ class AdminTripCreateRequest(CamelModel):
     gallery_images: list[GalleryImageSchema] = Field(default_factory=list)
     itinerary: list[ItineraryDaySchema] = Field(default_factory=list)
     show_elevation_profile: bool = False
+    requires_permit: bool = False
     # Base-camp coordinates for the live weather card; both or neither.
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
@@ -670,6 +671,7 @@ class AdminTripUpdateRequest(CamelModel):
     gallery_images: list[GalleryImageSchema] | None = None
     itinerary: list[ItineraryDaySchema] | None = None
     show_elevation_profile: bool | None = None
+    requires_permit: bool | None = None
     # Send both as null to remove the weather location.
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
@@ -738,6 +740,7 @@ class AdminTripResponse(CamelModel):
     region: str | None = None
     max_altitude_m: int | None = None
     show_elevation_profile: bool = False
+    requires_permit: bool = False
     latitude: float | None = None
     longitude: float | None = None
     trail_condition: TrailConditionValue | None = None
@@ -852,6 +855,7 @@ class AdminTravelerSummary(CamelModel):
     id_proof_type: str | None = None
     id_proof_number: str | None = None
     forest_permit_taken: bool = False
+    id_photo_uploaded: bool = False
 
 
 class AdminBookingSummaryResponse(CamelModel):

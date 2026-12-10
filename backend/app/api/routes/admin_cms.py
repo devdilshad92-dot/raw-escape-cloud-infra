@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps.auth import require_roles
 from app.core.database import get_db
+from app.integrations.s3.client import S3Presigner, get_s3_presigner
 from app.integrations.whatsapp.client import NotificationGateway, get_notification_service
 from app.models import AdminRoleSlug, AdminUser
 from app.schemas.admin_cms import (
@@ -41,6 +42,7 @@ from app.schemas.admin_cms import (
     AdminTripUpdateRequest,
     AuditLogResponse,
 )
+from app.schemas.media import IdPhotoViewUrlResponse
 from app.services.admin_cms import (
     create_admin_batch,
     create_admin_category,
@@ -86,6 +88,7 @@ from app.services.finance import (
     get_finance_pnl,
     update_finance_entry,
 )
+from app.services.id_photos import issue_id_photo_view_url
 from app.services.waitlist import trigger_waitlist_notifications
 
 admin_cms_router = APIRouter(prefix="/admin", tags=["admin-cms"])
@@ -395,6 +398,23 @@ async def admin_list_bookings(
         status_filter=status_filter,
         source=source,
         search=search,
+    )
+
+
+@admin_cms_router.get(
+    "/bookings/{booking_id}/travelers/{traveler_id}/id-photo-url",
+    response_model=IdPhotoViewUrlResponse,
+)
+async def admin_view_traveler_id_photo(
+    booking_id: uuid.UUID,
+    traveler_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+    presigner: Annotated[S3Presigner, Depends(get_s3_presigner)],
+) -> IdPhotoViewUrlResponse:
+    """Short-lived presigned GET URL so coordinators can check ID photos for forest permits."""
+    return await issue_id_photo_view_url(
+        db, booking_id, traveler_id, admin=admin, presigner=presigner
     )
 
 

@@ -46,3 +46,30 @@ class CarouselImageUploadResponse(CamelModel):
     width: int
     height: int
     size_bytes: int
+
+
+IdPhotoContentType = Literal["image/jpeg", "image/png", "image/webp"]
+
+
+class IdPhotoUploadRequest(CamelModel):
+    """Customer request for a presigned PUT URL for one traveller's ID photo."""
+
+    content_type: IdPhotoContentType
+    file_size: int = Field(gt=0)
+
+
+class IdPhotoUploadUrlResponse(CamelModel):
+    upload_url: str
+    object_key: str
+    expires_in_seconds: int
+
+
+class IdPhotoConfirmRequest(CamelModel):
+    """Sent after the browser PUT succeeds, so the key is saved on the traveller."""
+
+    object_key: str = Field(min_length=1, max_length=300)
+
+
+class IdPhotoViewUrlResponse(CamelModel):
+    view_url: str
+    expires_in_seconds: int

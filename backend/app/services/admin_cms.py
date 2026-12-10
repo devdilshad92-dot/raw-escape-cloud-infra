@@ -196,6 +196,7 @@ def _to_trip_response(trip: Trip) -> AdminTripResponse:
         region=trip.region,
         max_altitude_m=trip.max_altitude_m,
         show_elevation_profile=trip.show_elevation_profile,
+        requires_permit=trip.requires_permit,
         latitude=trip.latitude,
         longitude=trip.longitude,
         trail_condition=trip.trail_condition,
@@ -628,8 +629,9 @@ async def update_admin_trip(
     changes = payload.model_dump(mode="json", exclude_unset=True)
     if "how_to_reach" in changes:
         changes["how_to_reach"] = compact_how_to_reach(changes["how_to_reach"])
-    if changes.get("show_elevation_profile", False) is None:
-        changes.pop("show_elevation_profile")
+    for flag_field in ("show_elevation_profile", "requires_permit"):
+        if changes.get(flag_field, False) is None:
+            changes.pop(flag_field)
     for keep_field in ("availability_status", "brochure_theme", "brochure_cover_layout"):
         if changes.get(keep_field, "") is None:
             changes.pop(keep_field)

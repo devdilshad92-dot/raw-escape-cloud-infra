@@ -317,6 +317,7 @@ def _map_booking_response(
             end_date=batch.end_date,
             location_summary=trip.location_summary,
             duration_label=trip.duration_label,
+            requires_permit=trip.requires_permit,
         ),
         packing_list=clean_packing_list(trip.packing_list),
         meeting_point=_meeting_point(booking, trip.pickup_points),
@@ -333,6 +334,7 @@ def _map_booking_response(
                 forest_permit_taken=traveler.forest_permit_taken,
                 emergency_contact_name=traveler.emergency_contact_name,
                 emergency_contact_phone=traveler.emergency_contact_phone,
+                id_photo_uploaded=traveler.id_photo_uploaded,
             )
             for traveler in booking.travelers
         ],

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps.rate_limit import limit_payment_calls
 from app.core.database import get_db
 from app.integrations.razorpay.client import RazorpayGateway, get_razorpay_gateway
+from app.integrations.s3.client import S3Presigner, get_s3_presigner
 from app.integrations.whatsapp.client import NotificationGateway, get_notification_service
 from app.schemas.booking import (
     BalanceVerifyRequest,
@@ -18,6 +19,11 @@ from app.schemas.booking import (
     PriceQuoteRequest,
     PriceQuoteResponse,
     SafetyProfileUpdateRequest,
+)
+from app.schemas.media import (
+    IdPhotoConfirmRequest,
+    IdPhotoUploadRequest,
+    IdPhotoUploadUrlResponse,
 )
 from app.schemas.payment import (
     AddonOrderRequest,
@@ -36,6 +42,7 @@ from app.services.booking import (
     update_emergency_contacts,
     update_safety_profile,
 )
+from app.services.id_photos import confirm_id_photo_upload, issue_id_photo_upload_url
 from app.services.payment import create_balance_order, verify_balance_payment
 from app.services.waitlist import trigger_waitlist_notifications
 
@@ -127,6 +134,55 @@ async def save_customer_roster(
         share_token=token,
         client_ip=request.client.host if request.client else None,
     )
+
+
+@bookings_router.post(
+    "/{public_reference}/travelers/{traveler_id}/id-photo/upload-url",
+    response_model=IdPhotoUploadUrlResponse,
+)
+async def create_id_photo_upload_url(
+    public_reference: str,
+    traveler_id: uuid.UUID,
+    payload: IdPhotoUploadRequest,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    presigner: Annotated[S3Presigner, Depends(get_s3_presigner)],
+    token: Annotated[str | None, Query(max_length=1024)] = None,
+) -> IdPhotoUploadUrlResponse:
+    """Presigned PUT URL for a traveller's ID photo on a permit trek (share-link token)."""
+    return await issue_id_photo_upload_url(
+        db,
+        public_reference.strip().upper(),
+        traveler_id,
+        payload,
+        share_token=token,
+        client_ip=request.client.host if request.client else None,
+        presigner=presigner,
+    )
+
+
+@bookings_router.put(
+    "/{public_reference}/travelers/{traveler_id}/id-photo",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def confirm_id_photo(
+    public_reference: str,
+    traveler_id: uuid.UUID,
+    payload: IdPhotoConfirmRequest,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    token: Annotated[str | None, Query(max_length=1024)] = None,
+) -> Response:
+    """Record the uploaded ID photo on the traveller once the browser PUT succeeded."""
+    await confirm_id_photo_upload(
+        db,
+        public_reference.strip().upper(),
+        traveler_id,
+        payload.object_key,
+        share_token=token,
+        client_ip=request.client.host if request.client else None,
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @bookings_router.put(

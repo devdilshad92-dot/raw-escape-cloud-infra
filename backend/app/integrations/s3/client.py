@@ -18,6 +18,10 @@ class S3Presigner(Protocol):
         expires_in: int,
     ) -> str: ...
 
+    def generate_presigned_get_url(
+        self, *, bucket: str, object_key: str, expires_in: int
+    ) -> str: ...
+
 
 class Boto3S3Presigner:
     """AWS S3 presigner backed by boto3 using standard IAM role / environment credentials."""
@@ -45,6 +49,16 @@ class Boto3S3Presigner:
                 },
                 ExpiresIn=expires_in,
                 HttpMethod="PUT",
+            )
+        )
+
+    def generate_presigned_get_url(self, *, bucket: str, object_key: str, expires_in: int) -> str:
+        return str(
+            self._client.generate_presigned_url(
+                ClientMethod="get_object",
+                Params={"Bucket": bucket, "Key": object_key},
+                ExpiresIn=expires_in,
+                HttpMethod="GET",
             )
         )
 

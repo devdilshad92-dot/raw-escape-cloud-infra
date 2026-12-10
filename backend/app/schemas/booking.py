@@ -109,6 +109,7 @@ class TravelerResponseSchema(CamelModel):
     forest_permit_taken: bool = False
     emergency_contact_name: str | None = None
     emergency_contact_phone: str | None = None
+    id_photo_uploaded: bool = False
 
 
 class BookingStatusHistorySchema(CamelModel):
@@ -128,6 +129,7 @@ class BookingBatchSummarySchema(CamelModel):
     end_date: date
     location_summary: str
     duration_label: str
+    requires_permit: bool = False
 
 
 class BookingReservationResponse(CamelModel):
