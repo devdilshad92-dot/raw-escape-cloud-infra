@@ -6,6 +6,19 @@
 {% set collage = cover_layout == "EDITORIAL_COLLAGE" %}
 {% set side_photos = images.gallery[:4] if collage else [] %}
 {% set frames = (images.gallery[4:7] or images.gallery[:3]) if collage else images.gallery[:3] %}
+{#- Inner-page photography: a landscape band fading out of the itinerary, polaroids on the
+    essentials page and a tall framed photo beside the terms. -#}
+{% set band_photo = images.gallery[-1] if images.gallery else images.cover %}
+{% set side_photo = images.cover or (images.gallery[0] if images.gallery else None) %}
+{% set polaroids = images.gallery[:3] %}
+{% set tagline_tags = trip.vibes or ([trip.route_label] if trip.route_label else [trip.location]) %}
+{% macro masthead(block, script, kicker) -%}
+<header class="masthead">
+  <p class="masthead-kicker">{{ kicker }}</p>
+  <h2 class="masthead-title"><span class="mh-block">{{ block }}</span><span class="mh-script">{{ script }}</span></h2>
+  <p class="masthead-tags">{% for tag in tagline_tags %}{% if not loop.first %}<span class="mh-dot">•</span>{% endif %}{{ tag }}{% endfor %}</p>
+</header>
+{%- endmacro %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -97,34 +110,47 @@
 </section>
 
 <main class="flow">
+{#- Running header and footer, repeated in the margins of every inner page. -#}
+<div class="run-head-left" aria-hidden="true">
+  <svg class="flight-path" viewBox="0 0 160 40" fill="none">
+    <path d="M10 34 C 40 6, 70 40, 104 18 S 140 8, 150 12" stroke="currentColor" stroke-width="1" stroke-dasharray="2.5 3"/>
+    <g transform="translate(140 2) rotate(18) scale(0.75)"><path fill="currentColor" d="{{ plane_path }}"/></g>
+    <g transform="translate(2 22) scale(0.6)" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{{ icon("flag") }}</g>
+  </svg>
+</div>
+<div class="run-head-right">
+  {% if images.logo %}<img class="run-logo" src="{{ images.logo }}" alt="{{ site.title }}">{% elif site.title %}<span class="run-site">{{ site.title }}</span>{% endif %}
+</div>
+<div class="run-foot">
+  <span class="foot-side">{% if contact.email %}<a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% endif %}</span>
+  <span class="foot-folio"></span>
+  <span class="foot-side foot-right">{% if contact.website %}<a href="{{ contact.website.url }}">{{ contact.website.url }}</a>{% endif %}</span>
+</div>
 <div class="watermark" aria-hidden="true">
   {% if images.logo %}<img src="{{ images.logo }}" alt="">{% elif site.title %}<span>{{ site.title }}</span>{% endif %}
 </div>
 
 {# ====================== Overview + itinerary ====================== #}
-<section class="page-start overview">
-  <header class="masthead">
-    <span class="run-brand">{% if site.title %}{{ site.title }} · {% endif %}Explore {{ trip.destination }}</span>
-    <p class="masthead-eyebrow">{{ trip.title }} · {{ trip.location }}</p>
-    <h2 class="masthead-title">{% if show.itinerary and trip.itinerary %}Travel Itinerary{% else %}The Expedition{% endif %}</h2>
-  </header>
-  {% if trip.summary %}<p class="lede">{{ trip.summary }}</p>{% endif %}
-  {% for paragraph in trip.paragraphs %}<p class="body-copy">{{ paragraph }}</p>{% endfor %}
+<section class="sec-itinerary">
+  {{ masthead("Travel", "Itinerary" if (show.itinerary and trip.itinerary) else "Story", trip.title ~ " · " ~ trip.duration) }}
 
   {% if frames %}
-  <div class="frames frames-{{ frames|length }}">
-    {% for src in frames %}<figure class="frame"><img src="{{ src }}" alt=""></figure>{% endfor %}
-  </div>
+  <aside class="photo-rail photo-rail-{{ frames|length }}">
+    {% for src in frames %}<figure class="rail-photo"><img src="{{ src }}" alt=""></figure>{% endfor %}
+  </aside>
   {% endif %}
+
+  {% if trip.summary %}<p class="lede">{{ trip.summary }}</p>{% endif %}
+  {% for paragraph in trip.paragraphs %}<p class="body-copy">{{ paragraph }}</p>{% endfor %}
 
   {% if show.itinerary and trip.itinerary %}
   <ol class="timeline">
     {% for day in trip.itinerary %}
-    <li class="day-card">
-      <div class="day-badge"><span class="day-word">Day</span><span class="day-num">{{ "%02d"|format(day.day) }}</span></div>
-      <div class="day-body">
-        <h3 class="day-title">{{ day.title }}</h3>
-        {% if day.description %}<p>{{ day.description }}</p>{% endif %}
+    <li class="day">
+      <span class="day-marker"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="{{ plane_path }}"/></svg></span>
+      <div class="day-content">
+        <p class="day-head"><span class="day-pill">Day {{ "%02d"|format(day.day) }}</span><span class="day-title">{{ day.title }}</span></p>
+        {% if day.description %}<p class="day-text">{{ day.description }}</p>{% endif %}
         {% if day.stay or day.meals or day.altitude_ft or day.distance_km %}
         <ul class="day-meta">
           {% if day.stay %}<li class="meta-chip">{{ svg("bed") }}Stay: {{ day.stay }}</li>{% endif %}
@@ -138,6 +164,9 @@
     {% endfor %}
   </ol>
   {% endif %}
+  {% if band_photo %}
+  <figure class="band-photo"><img src="{{ band_photo }}" alt=""><span class="band-fade"></span></figure>
+  {% endif %}
 </section>
 
 {# ============== Stay, inclusions, exclusions, packing ============== #}
@@ -146,47 +175,54 @@
 {% set has_pickups = show.pickup_points and trip.pickup_points %}
 {% set has_packing = show.packing_list and trip.packing_list %}
 {% if has_inclusions or has_hotels or has_pickups or has_packing %}
-<section class="page-start stay">
-  <header class="masthead">
-    <p class="masthead-eyebrow">{{ trip.title }}</p>
-    <h2 class="masthead-title">Stay &amp; Essentials</h2>
-  </header>
+<section class="sec-stay">
+  {{ masthead("Stay", "Essentials", trip.title) }}
+
+  {% if has_inclusions %}
+  <div class="incl-layout{% if polaroids %} has-polaroids{% endif %}">
+    {% if polaroids %}
+    <div class="polaroids polaroids-{{ polaroids|length }}">
+      {% for src in polaroids %}<figure class="polaroid polaroid-{{ loop.index }}"><img src="{{ src }}" alt=""></figure>{% endfor %}
+    </div>
+    {% endif %}
+    <div class="incl-lists">
+      {% if trip.inclusions %}
+      <div class="incl-block">
+        <h3 class="script-title">Inclusions</h3>
+        <ul class="marks marks--yes">{% for item in trip.inclusions %}<li>{{ svg("check", "mark") }}<span>{{ item }}</span></li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+      {% if trip.exclusions %}
+      <div class="incl-block">
+        <h3 class="script-title">Exclusions</h3>
+        <ul class="marks marks--no">{% for item in trip.exclusions %}<li>{{ svg("cross", "mark") }}<span>{{ item }}</span></li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
 
   {% if has_hotels %}
   <div class="block">
-    <h3 class="block-title">Accommodation</h3>
+    <h3 class="pill-title">Hotel Details</h3>
     <div class="hotel-grid">
       {% for hotel in trip.hotels %}
       <div class="hotel-card">
-        <span class="hotel-city">{{ svg("pin") }}{{ hotel.city }}</span>
-        <span class="hotel-name">{{ hotel.propertyName }}</span>
-        <span class="hotel-meta">{{ hotel.nights }} night{% if hotel.nights != 1 %}s{% endif %}{% if hotel.roomBasis %} · {{ hotel.roomBasis }}{% endif %}</span>
+        <span class="hotel-nights"><span class="hotel-nights-num">{{ "%02d"|format(hotel.nights) }}</span><span class="hotel-nights-word">night{% if hotel.nights != 1 %}s{% endif %}</span></span>
+        <span class="hotel-body">
+          <span class="hotel-city">{{ svg("pin") }}{{ hotel.city }}</span>
+          <span class="hotel-name">{{ hotel.propertyName }}</span>
+          {% if hotel.roomBasis %}<span class="hotel-basis">{{ hotel.roomBasis }}</span>{% endif %}
+        </span>
       </div>
       {% endfor %}
     </div>
   </div>
   {% endif %}
 
-  {% if has_inclusions %}
-  <div class="block columns">
-    {% if trip.inclusions %}
-    <div class="col">
-      <h3 class="block-title">Inclusions</h3>
-      <ul class="marks marks--yes">{% for item in trip.inclusions %}<li>{{ svg("check", "mark") }}<span>{{ item }}</span></li>{% endfor %}</ul>
-    </div>
-    {% endif %}
-    {% if trip.exclusions %}
-    <div class="col">
-      <h3 class="block-title">Exclusions</h3>
-      <ul class="marks marks--no">{% for item in trip.exclusions %}<li>{{ svg("cross", "mark") }}<span>{{ item }}</span></li>{% endfor %}</ul>
-    </div>
-    {% endif %}
-  </div>
-  {% endif %}
-
   {% if has_pickups %}
   <div class="block">
-    <h3 class="block-title">Pickup Points</h3>
+    <h3 class="pill-title">Pickup Points</h3>
     <table class="data-table">
       <thead><tr><th>Point</th><th>Time</th><th>Landmark</th></tr></thead>
       <tbody>
@@ -200,7 +236,7 @@
 
   {% if has_packing %}
   <div class="block">
-    <h3 class="block-title">Packing Checklist</h3>
+    <h3 class="pill-title">Packing Checklist</h3>
     <div class="packing-grid">
       {% for group in trip.packing_list %}
       <div class="packing-group">
@@ -215,11 +251,8 @@
 {% endif %}
 
 {# ==================== Pricing, QR and contact ==================== #}
-<section class="page-start pricing">
-  <header class="masthead">
-    <p class="masthead-eyebrow">{{ trip.title }}</p>
-    <h2 class="masthead-title">{% if is_custom_quote %}Your Quotation{% else %}Pricing &amp; Booking{% endif %}</h2>
-  </header>
+<section class="sec-pricing">
+  {% if is_custom_quote %}{{ masthead("Your", "Quotation", trip.title) }}{% else %}{{ masthead("Book", "Your Seat", trip.title) }}{% endif %}
 
   <div class="price-row">
     {% if show.pricing or is_custom_quote %}
@@ -248,7 +281,7 @@
 
   {% if show.batches and batches %}
   <div class="block">
-    <h3 class="block-title">{% if batches_are_custom %}Proposed Departures{% else %}Upcoming Departures{% endif %}</h3>
+    <h3 class="pill-title">{% if batches_are_custom %}Proposed Departures{% else %}Upcoming Departures{% endif %}</h3>
     <table class="data-table">
       <thead><tr><th>Departure</th><th>Dates</th><th>Price</th>{% if not batches_are_custom %}<th>Availability</th>{% endif %}</tr></thead>
       <tbody>
@@ -282,32 +315,30 @@
   {% endif %}
 
   <div class="contact-card">
-    <h3 class="contact-title">Reserve your seat</h3>
+    <h3 class="contact-title"><span class="script-inline">Reserve</span> your seat</h3>
     <ul class="contact-list">
       {% for phone in contact.phones %}<li>{{ svg("phone") }}<a href="tel:{{ phone|replace(' ', '') }}">{{ phone }}</a></li>{% endfor %}
       {% if contact.email %}<li>{{ svg("mail") }}<a href="mailto:{{ contact.email }}">{{ contact.email }}</a></li>{% endif %}
       {% if contact.website %}<li>{{ svg("globe") }}<a href="{{ contact.website.url }}">{{ contact.website.label }}</a></li>{% endif %}
     </ul>
-    <a class="cta-pill cta-pill--solid" href="{{ booking_url }}">Book now</a>
+    <a class="cta-pill" href="{{ booking_url }}">Book now</a>
   </div>
 </section>
 
 {# ==================== Terms & cancellation ==================== #}
 {% if show.terms and (terms or cancellation) %}
-<section class="page-start legal">
-  <header class="masthead">
-    <p class="masthead-eyebrow">{{ trip.title }}</p>
-    <h2 class="masthead-title">Terms &amp; Policies</h2>
-  </header>
+<section class="sec-legal">
+  {{ masthead("Terms", "& Policies", trip.title) }}
+  {% if side_photo %}<aside class="legal-photo"><img src="{{ side_photo }}" alt=""></aside>{% endif %}
   {% if terms %}
   <div class="block">
-    <h3 class="block-title">Terms &amp; Conditions</h3>
+    <h3 class="pill-title">Terms &amp; Conditions</h3>
     <ol class="legal-list">{% for term in terms %}<li>{{ term }}</li>{% endfor %}</ol>
   </div>
   {% endif %}
   {% if cancellation %}
   <div class="block">
-    <h3 class="block-title">Cancellation Policy</h3>
+    <h3 class="pill-title">Cancellation Policy</h3>
     {% if cancellation.intro %}<p class="body-copy">{{ cancellation.intro }}</p>{% endif %}
     {% for paragraph in cancellation.paragraphs %}<p class="body-copy legal-para">{{ paragraph }}</p>{% endfor %}
     {% if cancellation["items"] %}<ul class="legal-list legal-list--bullets">{% for item in cancellation["items"] %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}

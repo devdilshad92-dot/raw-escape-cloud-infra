@@ -381,6 +381,11 @@ def build_brochure_context(
             ],
             "packing_list": clean_packing_list(trip.packing_list),
             "destination": trip.region or trip.title,
+            "vibes": [
+                v.strip()
+                for v in (getattr(trip, "vibe_badges", None) or [])
+                if isinstance(v, str) and v.strip()
+            ][:4],
             "route_label": trip.route_label,
             "tagline": trip.brochure_tagline or trip.short_description,
             "highlights": clean_trip_highlights(trip.trip_highlights),

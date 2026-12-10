@@ -982,7 +982,19 @@ personalised client quotes. It works for draft and hidden trips. Responses are
 | `brochureSections` | `{ highlights, itinerary, hotels, inclusionsExclusions, packingList, pricingAndQr, termsAndCancellation }` booleans. Missing keys take the defaults (all `true` except `packingList`). `null` restores the defaults |
 
 Itinerary days also accept optional `stay` (≤80) and `meals` (any of `Breakfast`, `Lunch`,
-`Snacks`, `Dinner`). These print as badges on the brochure's day cards.
+`Snacks`, `Dinner`). These print as badges on the brochure's itinerary timeline.
+
+Magazine inner pages follow the same poster style as the cover. Each page has a flight-path
+doodle and the logo at the top and a contact bar with the email, page number and website
+at the foot. Sections open with a masthead (for example "Travel" in a solid block beside
+a script "Itinerary"). Photos come from the trip gallery:
+
+- the itinerary has a framed photo rail and closes with a landscape band (the last gallery
+  photo);
+- inclusions sit beside up to three tilted polaroids (the first gallery photos);
+- the terms page has a tall framed photo (the cover).
+
+Without photos these elements are left out.
 
 **Brochure branding (site settings).** These fields are part of `PUT /api/admin/settings`,
 which replaces the whole settings record, so clients must send them back on every save:

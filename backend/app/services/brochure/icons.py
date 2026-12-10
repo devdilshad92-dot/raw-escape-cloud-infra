@@ -46,6 +46,11 @@ _ICON_MARKUP: dict[str, str] = {
         '<path d="M7 3v18M4.8 3v5a2.2 2.2 0 0 0 4.4 0V3"/>'
         '<path d="M17.5 21V3c-2.2 0-3.5 2.3-3.5 5.5s1.2 4.5 3.5 4.5"/>'
     ),
+    "flag": '<path d="M5 21V3.5"/><path d="M5 4h12l-2.6 4L17 12H5"/>',
+    "plane": (
+        '<path d="M21 12c0-.8-.7-1.4-1.5-1.4h-4.9L10 3H8l2.4 7.6H5.8L4.3 8.6H2.8l1 3.4-1 3.4h1.5'
+        'l1.5-2h4.6L8 21h2l4.6-7.6h4.9c.8 0 1.5-.6 1.5-1.4Z"/>'
+    ),
     "arrow": '<circle cx="12" cy="12" r="9.5"/><path d="M10.5 8l4 4-4 4"/>',
     "check": '<path d="m4.5 12.5 4.8 4.8L19.5 7"/>',
     "cross": '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
@@ -64,6 +69,12 @@ _ICON_MARKUP: dict[str, str] = {
         '<circle cx="12" cy="10" r="2.3"/>'
     ),
 }
+
+# Solid aeroplane (filled, not stroked) for the flight path and itinerary timeline markers.
+PLANE_PATH = (
+    "M21 12c0-.8-.7-1.4-1.5-1.4h-4.9L10 3H8l2.4 7.6H5.8L4.3 8.6H2.8l1 3.4-1 3.4h1.5l1.5-2h4.6"
+    "L8 21h2l4.6-7.6h4.9c.8 0 1.5-.6 1.5-1.4Z"
+)
 
 ICONS: dict[str, Markup] = {name: Markup(markup) for name, markup in _ICON_MARKUP.items()}
 

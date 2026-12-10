@@ -24,7 +24,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from markupsafe import Markup
 
 from app.services.brochure.context import BrochureImages
-from app.services.brochure.icons import icon
+from app.services.brochure.icons import PLANE_PATH, icon
 from app.services.brochure.image_fetch import fetch_images
 
 PACKAGE_DIR = Path(__file__).resolve().parent
@@ -119,6 +119,7 @@ def render_brochure_html(
             **context,
             images=resolved,
             icon=icon,
+            plane_path=PLANE_PATH,
             qr_svg=booking_qr_data_uri(context["booking_url"]) if show_qr else None,
             font_faces_css=Markup(font_faces_css(inline=not for_pdf)),
             base_css=Markup(_read_css("magazine.css" if is_magazine else "base.css")),
