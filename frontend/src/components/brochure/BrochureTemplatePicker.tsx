@@ -56,7 +56,7 @@ export function BrochureTemplatePicker({
                 value={option.key}
                 checked={selected}
                 onChange={() => onChange(option.key)}
-                className="sr-only"
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
               />
               <span
                 aria-hidden="true"
