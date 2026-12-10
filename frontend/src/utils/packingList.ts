@@ -123,3 +123,19 @@ export function normalizePackingList(raw: unknown): PackingCategory[] {
   }
   return [{ category: DEFAULT_PACKING_CATEGORY, items: loose }, ...groups];
 }
+
+/** Standard Trek Essentials groups offered as a one-click starting point in the admin. */
+export const TREK_ESSENTIALS_CATEGORIES = ['Clothing', 'Footwear', 'Accessories', 'Documents'] as const;
+
+/** Append a `# Category` heading for each Trek Essentials group the text does not have yet. */
+export function addTrekEssentialsHeadings(text: string): string {
+  const present = text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('#'))
+    .map((line) => line.replace(/^#+/, '').trim().toLowerCase());
+  const missing = TREK_ESSENTIALS_CATEGORIES.filter((c) => !present.includes(c.toLowerCase()));
+  if (missing.length === 0) return text;
+  const prefix = text.trim() ? `${text.replace(/\s+$/, '')}\n` : '';
+  return prefix + missing.map((c) => `# ${c}`).join('\n') + '\n';
+}
