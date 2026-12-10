@@ -9,7 +9,9 @@ import {
   ExpandMoreIcon,
   LocationPinIcon,
   ShareIcon,
+  WhatsAppIcon,
 } from '../components/common/Icons';
+import { TripOfferBadges } from '../components/common/TripOfferBadges';
 import { Footer } from '../components/landing/Footer';
 import { Navbar } from '../components/landing/Navbar';
 import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
@@ -41,6 +43,8 @@ import {
   findPackage,
   packagePriceLabels,
 } from '../utils/tripPackages';
+import { effectiveAdvanceInr } from '../utils/tripOffer';
+import { buildItineraryShareMessage, whatsappShareUrl } from '../utils/itineraryShare';
 import { buildTripEnquiryMessage, buildWhatsAppPrefillUrl } from '../utils/whatsappPrefill';
 import {
   fetchPublicServiceStatus,
@@ -304,6 +308,54 @@ export function TrekDetailPage() {
         }
       : startingPrice;
 
+  // Per-seat price, reference price and advance for the current package / batch choice.
+  const choiceUnitPriceInr =
+    selectedPackage?.priceInr ?? selectedBatch?.priceInr ?? trip?.basePriceInr ?? 0;
+  const choiceOriginalPriceInr = selectedPackage
+    ? (selectedPackage.originalPriceInr ?? null)
+    : selectedBatch
+      ? (selectedBatch.originalPriceInr ?? null)
+      : (trip?.originalPriceInr ?? null);
+  const choiceAdvanceInr = trip
+    ? effectiveAdvanceInr({ pkg: selectedPackage, batch: selectedBatch, trip }, choiceUnitPriceInr)
+    : null;
+
+  // Bilingual itinerary for WhatsApp, built only from CMS data for the current choice.
+  const itineraryShareMessage = useMemo<string | null>(() => {
+    if (!trip) return null;
+    return buildItineraryShareMessage(trip, {
+      siteTitle: siteSettings?.siteTitle,
+      pkg: selectedPackage,
+      batchDates: selectedBatch
+        ? formatDateRange(selectedBatch.startDate, selectedBatch.endDate)
+        : null,
+      unitPriceInr: choiceUnitPriceInr,
+      originalPriceInr: choiceOriginalPriceInr,
+      advanceInr: choiceAdvanceInr,
+      pageUrl: `${getPublicSiteUrl()}/destinations/${trip.slug}`,
+    });
+  }, [
+    trip,
+    siteSettings,
+    selectedPackage,
+    selectedBatch,
+    choiceUnitPriceInr,
+    choiceOriginalPriceInr,
+    choiceAdvanceInr,
+  ]);
+
+  const handleItineraryShare = async () => {
+    if (!itineraryShareMessage) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(itineraryShareMessage);
+      }
+      setShareFeedback('Itinerary copied. Opening WhatsApp to share it.');
+    } catch {
+      setShareFeedback('Opening WhatsApp to share the itinerary.');
+    }
+  };
+
   // WhatsApp link pre-filled with this trip, the chosen departure, and the group size;
   // non click-to-chat links fall back to the configured URL unchanged.
   const whatsappHref = useMemo<string | null>(() => {
@@ -449,6 +501,23 @@ export function TrekDetailPage() {
                     <ShareIcon className="w-4 h-4" />
                     <span>Share</span>
                   </button>
+                  {itineraryShareMessage && (
+                    <a
+                      href={whatsappShareUrl(itineraryShareMessage)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => void handleItineraryShare()}
+                      data-testid="itinerary-whatsapp-share"
+                      className="min-h-[40px] px-gutter-md rounded-md border border-outline bg-surface text-on-surface font-label text-label-lg hover:bg-surface-container transition-colors inline-flex items-center gap-gutter-xs"
+                    >
+                      <WhatsAppIcon className="w-4 h-4" />
+                      <span>
+                        {trip.malayalamSummary?.trim()
+                          ? 'Share Itinerary on WhatsApp (EN / മലയാളം)'
+                          : 'Share Itinerary on WhatsApp'}
+                      </span>
+                    </a>
+                  )}
                 </div>
               </div>
             </div>
@@ -519,6 +588,11 @@ export function TrekDetailPage() {
               </MotionReveal>
 
               <TrustBadges badges={siteSettings?.trustBadges} />
+
+              <TripOfferBadges
+                groupDiscountLabel={trip.groupDiscountLabel}
+                advanceInr={choiceAdvanceInr}
+              />
 
               {trip.groupDiscountMinSeats && trip.groupDiscountPercent ? (
                 <p
@@ -878,11 +952,20 @@ export function TrekDetailPage() {
                 <GearRateCard items={trip.gearItems} />
               )}
 
-              {trip.pickupPoints.length > 0 && (
+              {(trip.pickupPoints.length > 0 || trip.reportingTimeLabel) && (
                 <section aria-labelledby="pickups-heading" className="flex flex-col gap-gutter-md">
                   <h2 id="pickups-heading" className="font-headline text-headline-md text-on-surface">
                     Boarding &amp; Pickup Points
                   </h2>
+                  {trip.reportingTimeLabel && (
+                    <p
+                      data-testid="reporting-time"
+                      className="px-gutter-md py-gutter-sm rounded-md border border-champagne bg-surface-container-lowest font-body text-body-md text-on-surface"
+                    >
+                      <span className="font-label text-label-lg">Reporting time: </span>
+                      {trip.reportingTimeLabel}
+                    </p>
+                  )}
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
                     {trip.pickupPoints.map((point) => (
                       <div
