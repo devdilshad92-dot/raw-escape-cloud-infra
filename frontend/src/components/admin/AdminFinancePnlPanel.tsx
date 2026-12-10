@@ -57,36 +57,27 @@ async function requireToken(getToken: GetToken): Promise<string> {
 type Tone = 'in' | 'trip' | 'overhead' | 'profit' | 'loss';
 
 /** One colour per money flow so the cards, split bar and lists read the same way. */
+const NEUTRAL_CARD = {
+  card: 'border-admin-gray-200 bg-white text-admin-gray-900',
+  label: 'text-admin-gray-700',
+  dot: 'bg-admin-gray-300',
+  hint: 'text-admin-gray-500',
+};
 const TONES: Record<Tone, { card: string; label: string; dot: string; hint: string }> = {
-  in: {
-    card: 'border-emerald-200 bg-emerald-50/70 text-emerald-950',
-    label: 'text-emerald-800',
-    dot: 'bg-emerald-500',
-    hint: 'text-emerald-900/70',
-  },
-  trip: {
-    card: 'border-amber-200 bg-amber-50/70 text-amber-950',
-    label: 'text-amber-800',
-    dot: 'bg-amber-500',
-    hint: 'text-amber-900/70',
-  },
-  overhead: {
-    card: 'border-indigo-200 bg-indigo-50/70 text-indigo-950',
-    label: 'text-indigo-800',
-    dot: 'bg-indigo-400',
-    hint: 'text-indigo-900/70',
-  },
+  in: { ...NEUTRAL_CARD, dot: 'bg-admin-green-500' },
+  trip: { ...NEUTRAL_CARD, dot: 'bg-amber-500' },
+  overhead: { ...NEUTRAL_CARD, dot: 'bg-admin-gray-400' },
   profit: {
-    card: 'border-transparent bg-gradient-to-br from-emerald-800 to-emerald-950 text-white shadow-md',
-    label: 'text-white/85',
-    dot: 'bg-emerald-300',
-    hint: 'text-white/80',
+    card: 'border-transparent bg-admin-green-700 text-white shadow-sm',
+    label: 'text-admin-green-200',
+    dot: 'bg-admin-green-200',
+    hint: 'text-admin-green-200',
   },
   loss: {
     card: 'border-rose-200 bg-rose-50 text-rose-950',
     label: 'text-rose-800',
     dot: 'bg-rose-500',
-    hint: 'text-rose-900/75',
+    hint: 'text-rose-800',
   },
 };
 
@@ -111,18 +102,18 @@ function SummaryCard({
       {operator && (
         <span
           aria-hidden
-          className="absolute -left-[13px] top-1/2 z-10 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-sm font-bold text-slate-500 shadow-sm lg:flex"
+          className="absolute -left-[13px] top-1/2 z-10 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-admin-gray-200 bg-white text-sm font-bold text-admin-gray-500 shadow-sm lg:flex"
         >
           {operator}
         </span>
       )}
       <div className={`h-full rounded-2xl border p-4 ${t.card}`}>
-        <p className={`flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide ${t.label}`}>
+        <p className={`flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.06em] ${t.label}`}>
           <span aria-hidden className={`h-2 w-2 rounded-full ${t.dot}`} />
           {label}
         </p>
-        <p className="mt-1.5 font-display text-2xl font-semibold tabular-nums sm:text-[1.7rem]">{value}</p>
-        <p className={`mt-1 text-xs ${t.hint}`}>{hint ?? caption}</p>
+        <p className="mt-1.5 font-admin-sans text-2xl font-bold tabular-nums tracking-tight sm:text-[1.7rem]">{value}</p>
+        <p className={`mt-1 font-mono text-[11px] ${t.hint}`}>{hint ?? caption}</p>
       </div>
     </div>
   );
@@ -184,15 +175,15 @@ function MoneySplitBar({ summary }: { summary: AdminMonthlyPnlSummary }) {
   if (base <= 0) return null;
   const profit = Math.max(income - spent, 0);
   const parts = [
-    { key: 'trip', label: 'Trip expenses', value: summary.expensePaise, bar: 'bg-amber-400' },
-    { key: 'overhead', label: 'Overheads', value: summary.overheadPaise, bar: 'bg-indigo-400' },
-    { key: 'profit', label: 'Profit', value: profit, bar: 'bg-emerald-500' },
+    { key: 'trip', label: 'Trip expenses', value: summary.expensePaise, bar: 'bg-amber-500' },
+    { key: 'overhead', label: 'Overheads', value: summary.overheadPaise, bar: 'bg-admin-gray-400' },
+    { key: 'profit', label: 'Profit', value: profit, bar: 'bg-admin-green-500' },
   ].filter((part) => part.value > 0);
   const pct = (value: number) => Math.round((value / base) * 100);
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
+    <div className="rounded-2xl border border-admin-gray-200 bg-white p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-sm font-semibold text-slate-800">Where the money went</p>
+        <p className="text-sm font-semibold text-admin-gray-800">Where the money went</p>
         {spent > income && (
           <p className="text-xs font-semibold text-rose-700">
             Spending is {formatPaise(spent - income)} more than income
@@ -200,7 +191,7 @@ function MoneySplitBar({ summary }: { summary: AdminMonthlyPnlSummary }) {
         )}
       </div>
       <div
-        className="mt-3 flex h-3 w-full overflow-hidden rounded-full bg-slate-100"
+        className="mt-3 flex h-3 w-full overflow-hidden rounded-full bg-admin-gray-100"
         role="img"
         aria-label={parts.map((part) => `${part.label} ${pct(part.value)}%`).join(', ')}
       >
@@ -208,11 +199,11 @@ function MoneySplitBar({ summary }: { summary: AdminMonthlyPnlSummary }) {
           <span key={part.key} className={`${part.bar} h-full`} style={{ width: `${(part.value / base) * 100}%` }} />
         ))}
       </div>
-      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-600">
+      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-admin-gray-600">
         {parts.map((part) => (
           <li key={part.key} className="flex items-center gap-1.5">
             <span aria-hidden className={`h-2.5 w-2.5 rounded-sm ${part.bar}`} />
-            {part.label} <span className="font-semibold tabular-nums text-slate-800">{pct(part.value)}%</span>
+            {part.label} <span className="font-semibold tabular-nums text-admin-gray-800">{pct(part.value)}%</span>
           </li>
         ))}
       </ul>
@@ -233,36 +224,36 @@ function EntryList({
 }) {
   if (entries.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-slate-300 bg-white p-4 text-center text-sm text-slate-500">
+      <p className="rounded-xl border border-dashed border-admin-gray-300 bg-white p-4 text-center text-sm text-admin-gray-500">
         No entries yet. Add one with the form.
       </p>
     );
   }
   return (
-    <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
+    <ul className="divide-y divide-admin-gray-100 overflow-hidden rounded-xl border border-admin-gray-200 bg-white">
       {entries.map((entry) => (
         <li key={entry.id} className="flex items-center gap-2 p-3">
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-slate-900">
+            <p className="text-sm font-semibold text-admin-gray-900">
               {categoryLabel(entry.kind, entry.category)}
               {entry.kind === 'MARGIN' && (
-                <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700">margin</span>
+                <span className="ml-2 rounded-full bg-admin-green-50 px-2 py-0.5 text-xs text-admin-green-700">margin</span>
               )}
             </p>
-            <p className="truncate text-xs text-slate-500">
+            <p className="truncate text-xs text-admin-gray-500">
               {new Date(`${entry.entryDate}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
               {entry.note ? ` · ${entry.note}` : ''}
               {entry.updatedAt !== entry.createdAt ? ' · edited' : ''}
             </p>
           </div>
-          <p className={`text-sm font-semibold tabular-nums ${entry.kind === 'MARGIN' ? 'text-emerald-700' : 'text-slate-900'}`}>
+          <p className={`text-sm font-semibold tabular-nums ${entry.kind === 'MARGIN' ? 'text-admin-green-700' : 'text-admin-gray-900'}`}>
             {entry.kind === 'MARGIN' ? '+' : '−'}
             {formatPaise(entry.amountPaise)}
           </p>
           <button
             type="button"
             onClick={() => onEdit(entry)}
-            className="min-h-[44px] min-w-[44px] rounded-lg text-sm font-semibold text-emerald-700"
+            className="min-h-[44px] min-w-[44px] rounded-lg text-sm font-semibold text-admin-green-700"
             aria-label={`Edit ${categoryLabel(entry.kind, entry.category)} entry`}
           >
             Edit
@@ -394,39 +385,39 @@ export function AdminBatchLedgerDrawer({
         onClick={(e) => e.stopPropagation()}
         className="flex max-h-[100dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white sm:max-h-[90vh] sm:rounded-3xl"
       >
-        <header className="flex items-center gap-3 border-b border-slate-200/40 bg-white px-4 py-3">
+        <header className="flex items-center gap-3 border-b border-admin-gray-200/40 bg-white px-4 py-3">
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">Profit & Expenses</p>
-            <h3 className="truncate font-display text-lg font-semibold text-slate-900">{title}</h3>
+            <p className="text-xs font-semibold uppercase tracking-wide text-admin-green-800">Profit & Expenses</p>
+            <h3 className="truncate font-display text-lg font-semibold text-admin-gray-900">{title}</h3>
           </div>
-          <button type="button" onClick={onClose} className="min-h-[44px] min-w-[44px] rounded-full text-2xl text-slate-900" aria-label="Close">
+          <button type="button" onClick={onClose} className="min-h-[44px] min-w-[44px] rounded-full text-2xl text-admin-gray-900" aria-label="Close">
             ×
           </button>
         </header>
         <div className="flex-1 space-y-4 overflow-y-auto p-4">
           {loadError && <p role="alert" className="text-sm text-red-700">{loadError}</p>}
-          {!data && !loadError && <p className="text-sm text-slate-500">Loading ledger…</p>}
+          {!data && !loadError && <p className="text-sm text-admin-gray-500">Loading ledger…</p>}
           {pnl && (
             <dl className="grid grid-cols-2 gap-2 text-sm" data-testid="batch-pnl">
               <div className="rounded-xl bg-white p-3">
-                <dt className="text-xs text-slate-500">Collected − refunds</dt>
+                <dt className="text-xs text-admin-gray-500">Collected − refunds</dt>
                 <dd className="font-semibold tabular-nums">{formatPaise(pnl.collectedPaise - pnl.refundedPaise)}</dd>
               </div>
               <div className="rounded-xl bg-white p-3">
-                <dt className="text-xs text-slate-500">Ancillary margin</dt>
-                <dd className="font-semibold tabular-nums text-emerald-700">+{formatPaise(pnl.marginPaise)}</dd>
+                <dt className="text-xs text-admin-gray-500">Ancillary margin</dt>
+                <dd className="font-semibold tabular-nums text-admin-green-700">+{formatPaise(pnl.marginPaise)}</dd>
               </div>
               <div className="rounded-xl bg-white p-3">
-                <dt className="text-xs text-slate-500">Expenses</dt>
+                <dt className="text-xs text-admin-gray-500">Expenses</dt>
                 <dd className="font-semibold tabular-nums">−{formatPaise(pnl.expensePaise)}</dd>
               </div>
-              <div className={`rounded-xl p-3 ${pnl.netProfitPaise < 0 ? 'bg-red-50 text-red-900' : 'bg-gradient-to-br from-emerald-800 to-emerald-950 text-white'}`}>
+              <div className={`rounded-xl p-3 ${pnl.netProfitPaise < 0 ? 'bg-red-50 text-red-900' : 'bg-gradient-to-br from-admin-green-800 to-admin-green-950 text-white'}`}>
                 <dt className="text-xs opacity-80">Net batch profit</dt>
                 <dd className="font-display text-lg font-semibold tabular-nums">{formatPaise(pnl.netProfitPaise)}</dd>
               </div>
             </dl>
           )}
-          <section className="rounded-2xl border border-slate-200/40 bg-white p-4">
+          <section className="rounded-2xl border border-admin-gray-200/40 bg-white p-4">
             <AdminFinanceEntryForm
               kinds={['EXPENSE', 'MARGIN']}
               editing={ledger.editing}
@@ -486,21 +477,21 @@ export function AdminFinancePnlPanel({ getToken, mode = 'full' }: AdminFinancePn
 
   return (
     <section
-      className="space-y-5 rounded-3xl border border-slate-200 bg-slate-50 p-4 sm:p-6"
+      className="space-y-5 rounded-3xl border border-admin-gray-200 bg-admin-gray-100 p-4 sm:p-6"
       aria-labelledby="pnl-heading"
     >
       <div className="flex flex-wrap items-center gap-3">
         <div className="mr-auto">
-          <h2 id="pnl-heading" className="font-display text-xl font-semibold text-slate-900">
+          <h2 id="pnl-heading" className="font-display text-xl font-semibold text-admin-gray-900">
             Profit & Loss
           </h2>
-          <p className="text-sm text-slate-500">Money in, money out, and what is left for {monthLabel(month)}.</p>
+          <p className="text-sm text-admin-gray-500">Money in, money out, and what is left for {monthLabel(month)}.</p>
         </div>
-        <div className="flex items-center rounded-full border border-slate-200 bg-white p-1 shadow-sm">
+        <div className="flex items-center rounded-full border border-admin-gray-200 bg-white p-1 shadow-sm">
           <button
             type="button"
             onClick={() => setMonth((m) => shiftMonth(m, -1))}
-            className="min-h-[40px] min-w-[40px] rounded-full text-lg text-slate-600 hover:bg-slate-100"
+            className="min-h-[40px] min-w-[40px] rounded-full text-lg text-admin-gray-600 hover:bg-admin-gray-100"
             aria-label="Previous month"
           >
             ‹
@@ -510,12 +501,12 @@ export function AdminFinancePnlPanel({ getToken, mode = 'full' }: AdminFinancePn
             aria-label="Month"
             value={month}
             onChange={(e) => e.target.value && setMonth(e.target.value)}
-            className="min-h-[40px] rounded-full border-0 bg-transparent px-2 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+            className="studio-raw min-h-[40px] rounded-full border-0 bg-transparent px-2 font-mono text-sm font-medium text-admin-gray-800 focus:outline-none focus:ring-2 focus:ring-admin-green-500/40"
           />
           <button
             type="button"
             onClick={() => setMonth((m) => shiftMonth(m, 1))}
-            className="min-h-[40px] min-w-[40px] rounded-full text-lg text-slate-600 hover:bg-slate-100"
+            className="min-h-[40px] min-w-[40px] rounded-full text-lg text-admin-gray-600 hover:bg-admin-gray-100"
             aria-label="Next month"
           >
             ›
@@ -524,24 +515,24 @@ export function AdminFinancePnlPanel({ getToken, mode = 'full' }: AdminFinancePn
       </div>
 
       {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p>}
-      {isLoading && !pnl && <p className="text-sm text-slate-500">Loading {monthLabel(month)}…</p>}
+      {isLoading && !pnl && <p className="text-sm text-admin-gray-500">Loading {monthLabel(month)}…</p>}
       {pnl && <MonthCards summary={pnl.summary} previous={pnl.previous} />}
       {pnl && pnl.summary.hasActivity && <MoneySplitBar summary={pnl.summary} />}
       {pnl && !pnl.summary.hasActivity && (
-        <p className="text-sm text-slate-500">No payments, refunds or ledger entries in {monthLabel(month)} yet.</p>
+        <p className="text-sm text-admin-gray-500">No payments, refunds or ledger entries in {monthLabel(month)} yet.</p>
       )}
 
       {mode === 'full' && pnl && (
         <>
           <div>
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="font-display text-lg font-semibold text-slate-900">Batches departing {monthLabel(month)}</h3>
+              <h3 className="font-display text-lg font-semibold text-admin-gray-900">Batches departing {monthLabel(month)}</h3>
               {pnl.batches.length > 0 && (
-                <p className="text-xs text-slate-500">Tap a batch to log its trip expenses.</p>
+                <p className="text-xs text-admin-gray-500">Tap a batch to log its trip expenses.</p>
               )}
             </div>
             {pnl.batches.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-500">
+              <p className="rounded-xl border border-dashed border-admin-gray-300 bg-white p-4 text-sm text-admin-gray-500">
                 No batches depart this month.
               </p>
             ) : (
@@ -554,11 +545,11 @@ export function AdminFinancePnlPanel({ getToken, mode = 'full' }: AdminFinancePn
                       <button
                         type="button"
                         onClick={() => setOpenBatch(row)}
-                        className="group flex min-h-[72px] w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 text-left transition hover:border-emerald-300 hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"
+                        className="group flex min-h-[72px] w-full items-center gap-3 rounded-2xl border border-admin-gray-200 bg-white p-3 text-left transition hover:border-admin-green-300 hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600"
                       >
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold text-slate-900">{row.tripTitle}</span>
-                          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                          <span className="block truncate text-sm font-semibold text-admin-gray-900">{row.tripTitle}</span>
+                          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-admin-gray-500">
                             <span>{row.batchCode}</span>
                             <span aria-hidden>·</span>
                             <span className="tabular-nums">
@@ -572,21 +563,21 @@ export function AdminFinancePnlPanel({ getToken, mode = 'full' }: AdminFinancePn
                               <span className="tabular-nums text-amber-800">exp {formatPaise(row.expensePaise)}</span>
                             )}
                           </span>
-                          <span className="mt-2 block h-1.5 w-full overflow-hidden rounded-full bg-slate-100" aria-hidden>
-                            <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${fill * 100}%` }} />
+                          <span className="mt-2 block h-1.5 w-full overflow-hidden rounded-full bg-admin-gray-100" aria-hidden>
+                            <span className="block h-full rounded-full bg-admin-green-500" style={{ width: `${fill * 100}%` }} />
                           </span>
                         </span>
                         <span className="text-right">
                           <span
                             className={`block text-sm font-semibold tabular-nums ${
-                              net < 0 ? 'text-rose-700' : net === 0 ? 'text-slate-400' : 'text-emerald-700'
+                              net < 0 ? 'text-rose-700' : net === 0 ? 'text-admin-gray-400' : 'text-admin-green-700'
                             }`}
                           >
                             {formatPaise(net)}
                           </span>
-                          <span className="block text-[11px] text-slate-400">net</span>
+                          <span className="block text-[11px] text-admin-gray-400">net</span>
                         </span>
-                        <span aria-hidden className="text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-emerald-700">
+                        <span aria-hidden className="text-admin-gray-400 transition group-hover:translate-x-0.5 group-hover:text-admin-green-700">
                           ›
                         </span>
                       </button>
@@ -599,13 +590,13 @@ export function AdminFinancePnlPanel({ getToken, mode = 'full' }: AdminFinancePn
 
           <div>
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="font-display text-lg font-semibold text-slate-900">Monthly overheads</h3>
-              <p className="text-xs text-slate-500">
-                Total this month <span className="font-semibold tabular-nums text-indigo-800">{formatPaise(total)}</span>
+              <h3 className="font-display text-lg font-semibold text-admin-gray-900">Monthly overheads</h3>
+              <p className="text-xs text-admin-gray-500">
+                Total this month <span className="font-semibold tabular-nums text-admin-gray-900">{formatPaise(total)}</span>
               </p>
             </div>
             <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+              <div className="rounded-2xl border border-admin-gray-200 bg-white p-4">
                 <AdminFinanceEntryForm
                   kinds={['OVERHEAD']}
                   editing={overheadLedger.editing}

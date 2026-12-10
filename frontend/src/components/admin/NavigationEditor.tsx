@@ -18,7 +18,7 @@ const DESTINATIONS: Record<NavLinkKey, string> = {
 };
 
 const INPUT_CLASS =
-  'w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md text-slate-900';
+  'w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-md text-admin-gray-900';
 
 /**
  * Edit the header menu: label, order and placement of each link, plus the desktop and
@@ -27,7 +27,7 @@ const INPUT_CLASS =
 export function NavigationEditor({ value, onChange }: NavigationEditorProps) {
   if (!value) {
     return (
-      <p className="font-body text-body-sm text-slate-500">
+      <p className="font-body text-body-sm text-admin-gray-500">
         The default menu is in use. Publish these settings once to start editing it.
       </p>
     );
@@ -41,7 +41,7 @@ export function NavigationEditor({ value, onChange }: NavigationEditorProps) {
 
   return (
     <div className="flex flex-col gap-gutter-md">
-      <p className="font-body text-body-sm text-slate-500">
+      <p className="font-body text-body-sm text-admin-gray-500">
         Rename, reorder and choose where each link shows. Untick both boxes to hide a link.
         Links to homepage sections also hide while that section is switched off above.
       </p>
@@ -50,9 +50,9 @@ export function NavigationEditor({ value, onChange }: NavigationEditorProps) {
           <li
             key={row.key}
             data-testid={`nav-row-${row.key}`}
-            className="flex flex-col gap-gutter-xs py-4 border-b border-slate-200/60 last:border-b-0"
+            className="flex flex-col gap-gutter-xs py-4 border-b border-admin-gray-200/60 last:border-b-0"
           >
-            <span className="font-label text-label-sm text-slate-500">
+            <span className="font-label text-label-sm text-admin-gray-500">
               {DESTINATIONS[row.key]}
             </span>
             <div className="flex flex-wrap items-center gap-gutter-sm">
@@ -87,7 +87,7 @@ export function NavigationEditor({ value, onChange }: NavigationEditorProps) {
                 aria-label={`Move ${DESTINATIONS[row.key]} up`}
                 disabled={index === 0}
                 onClick={() => setRows(moveNavRow(rows, index, -1))}
-                className="min-h-[40px] min-w-[40px] rounded-md border border-slate-200 disabled:opacity-40"
+                className="min-h-[40px] min-w-[40px] rounded-md border border-admin-gray-200 disabled:opacity-40"
               >
                 ↑
               </button>
@@ -96,7 +96,7 @@ export function NavigationEditor({ value, onChange }: NavigationEditorProps) {
                 aria-label={`Move ${DESTINATIONS[row.key]} down`}
                 disabled={index === rows.length - 1}
                 onClick={() => setRows(moveNavRow(rows, index, 1))}
-                className="min-h-[40px] min-w-[40px] rounded-md border border-slate-200 disabled:opacity-40"
+                className="min-h-[40px] min-w-[40px] rounded-md border border-admin-gray-200 disabled:opacity-40"
               >
                 ↓
               </button>

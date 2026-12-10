@@ -95,10 +95,10 @@ export function AdminWaitlistSection({ getToken }: AdminWaitlistSectionProps) {
     <section aria-labelledby={headingId} className="flex flex-col gap-gutter-lg">
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div className="flex flex-col gap-gutter-xs">
-          <h2 id={headingId} className="font-headline text-headline-sm text-slate-900">
+          <h2 id={headingId} className="font-headline text-headline-sm text-admin-gray-900">
             Waitlist
           </h2>
-          <p className="font-body text-body-md text-slate-500">
+          <p className="font-body text-body-md text-admin-gray-500">
             Travellers waiting on sold-out batches. When seats reopen they are alerted in join
             order; anyone not reached on WhatsApp needs a manual call.
           </p>
@@ -106,7 +106,7 @@ export function AdminWaitlistSection({ getToken }: AdminWaitlistSectionProps) {
         <button
           type="button"
           onClick={() => void load()}
-          className="min-h-[40px] px-gutter-md rounded-md border border-slate-200 font-label text-label-md"
+          className="min-h-[40px] px-gutter-md rounded-md border border-admin-gray-200 font-label text-label-md"
         >
           Refresh
         </button>
@@ -114,7 +114,7 @@ export function AdminWaitlistSection({ getToken }: AdminWaitlistSectionProps) {
 
       <div aria-live="polite">
         {statusMessage && (
-          <p className="px-gutter-md py-gutter-sm rounded-md bg-emerald-100 text-emerald-900 font-body text-body-sm">
+          <p className="px-gutter-md py-gutter-sm rounded-md bg-admin-green-100 text-admin-green-900 font-body text-body-sm">
             {statusMessage}
           </p>
         )}
@@ -129,13 +129,13 @@ export function AdminWaitlistSection({ getToken }: AdminWaitlistSectionProps) {
       </div>
 
       {isLoading ? (
-        <p className="font-body text-body-md text-slate-500">Loading waitlist…</p>
+        <p className="font-body text-body-md text-admin-gray-500">Loading waitlist…</p>
       ) : loadError ? (
         <p role="alert" className="font-body text-body-md text-error">
           {loadError}
         </p>
       ) : groups.length === 0 ? (
-        <p className="font-body text-body-md text-slate-500">
+        <p className="font-body text-body-md text-admin-gray-500">
           Nobody is on a waitlist right now.
         </p>
       ) : (
@@ -144,9 +144,9 @@ export function AdminWaitlistSection({ getToken }: AdminWaitlistSectionProps) {
             key={group.batchId}
             className={ADMIN_TABLE_WRAP}
           >
-            <div className="flex flex-wrap items-center justify-between gap-gutter-sm px-5 py-3.5 bg-slate-50 border-b border-slate-200/80">
-              <h3 className="font-headline text-title-sm text-slate-900">{group.label}</h3>
-              <span className="font-mono text-mono-sm text-slate-600 tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm px-5 py-3.5 bg-admin-gray-50 border-b border-admin-gray-200/80">
+              <h3 className="font-headline text-title-sm text-admin-gray-900">{group.label}</h3>
+              <span className="font-mono text-mono-sm text-admin-gray-600 tabular-nums">
                 {group.entries.length} waiting ·{' '}
                 {group.entries.reduce((sum, e) => sum + e.seatsRequested, 0)} seats wanted ·{' '}
                 {group.seatsLeft} free now
@@ -163,21 +163,21 @@ export function AdminWaitlistSection({ getToken }: AdminWaitlistSectionProps) {
                     <th className={`${ADMIN_TABLE_TH} text-right`}>Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 font-body text-body-sm">
+                <tbody className="divide-y divide-admin-gray-100 font-body text-body-sm">
                   {group.entries.map((entry) => {
                     const statusText = describeWaitlistStatus(entry);
                     return (
                     <tr key={entry.id} className={ADMIN_TABLE_TR}>
                       <td className={ADMIN_TABLE_TD}>
-                        <div className="font-medium text-slate-900">{entry.name}</div>
-                        <div className="font-mono text-mono-sm text-slate-500">
+                        <div className="font-medium text-admin-gray-900">{entry.name}</div>
+                        <div className="font-mono text-mono-sm text-admin-gray-500">
                           {entry.email} • {entry.phone}
                         </div>
                       </td>
                       <td className={`${ADMIN_TABLE_TD} font-mono tabular-nums`}>
                         {entry.seatsRequested}
                       </td>
-                      <td className={`${ADMIN_TABLE_TD} text-slate-600`}>
+                      <td className={`${ADMIN_TABLE_TD} text-admin-gray-600`}>
                         {dateFormatter.format(new Date(entry.createdAt))}
                       </td>
                       <td className={ADMIN_TABLE_TD}>

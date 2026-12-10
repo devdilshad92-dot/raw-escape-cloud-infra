@@ -10,7 +10,7 @@ interface CostSplitterEditorProps {
 export function CostSplitterEditor({ value, onChange }: CostSplitterEditorProps) {
   if (!value) {
     return (
-      <p className="font-body text-body-md text-slate-500">
+      <p className="font-body text-body-md text-admin-gray-500">
         The default cost splitter settings are in use. Publish these settings once to start
         editing them.
       </p>
@@ -28,7 +28,7 @@ export function CostSplitterEditor({ value, onChange }: CostSplitterEditorProps)
         />
         Show the cost splitter on trek pages
       </label>
-      <p className="font-body text-body-md text-slate-500">
+      <p className="font-body text-body-md text-admin-gray-500">
         Prices come from the live checkout quote. The WhatsApp message adds the trek, the
         per-person price and the quote link after your opening text.
       </p>
@@ -38,14 +38,14 @@ export function CostSplitterEditor({ value, onChange }: CostSplitterEditorProps)
             key={field}
             className={`flex flex-col gap-1 ${field === 'intro' || field === 'note' ? 'sm:col-span-2' : ''}`}
           >
-            <span className="font-label text-label-sm text-slate-500">{description}</span>
+            <span className="font-label text-label-sm text-admin-gray-500">{description}</span>
             {field === 'intro' || field === 'note' ? (
               <textarea
                 rows={2}
                 maxLength={max}
                 value={value[field]}
                 onChange={(e) => set({ [field]: e.target.value })}
-                className="rounded-md border border-slate-200 bg-white p-2 font-body text-body-md"
+                className="rounded-md border border-admin-gray-200 bg-white p-2 font-body text-body-md"
               />
             ) : (
               <input
@@ -53,7 +53,7 @@ export function CostSplitterEditor({ value, onChange }: CostSplitterEditorProps)
                 maxLength={max}
                 value={value[field]}
                 onChange={(e) => set({ [field]: e.target.value })}
-                className="min-h-[40px] rounded-md border border-slate-200 bg-white px-2 font-body text-body-md"
+                className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-2 font-body text-body-md"
               />
             )}
           </label>

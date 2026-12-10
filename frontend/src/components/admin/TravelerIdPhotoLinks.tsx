@@ -39,7 +39,7 @@ export function TravelerIdPhotoLinks({ booking, getToken }: TravelerIdPhotoLinks
 
   return (
     <div className="mt-2 space-y-1" data-testid={`id-photos-${booking.publicReference}`}>
-      <p className="text-xs font-semibold text-slate-500">ID photos for forest permits</p>
+      <p className="text-xs font-semibold text-admin-gray-500">ID photos for forest permits</p>
       <div className="flex flex-wrap gap-2">
         {withPhotos.map((t) => (
           <button
@@ -47,7 +47,7 @@ export function TravelerIdPhotoLinks({ booking, getToken }: TravelerIdPhotoLinks
             type="button"
             disabled={busyId !== null}
             onClick={() => void view(t.id)}
-            className="min-h-[44px] rounded-xl border border-emerald-700 px-3 text-xs font-semibold text-emerald-800 disabled:opacity-60"
+            className="min-h-[44px] rounded-xl border border-admin-green-700 px-3 text-xs font-semibold text-admin-green-800 disabled:opacity-60"
           >
             {busyId === t.id ? 'Opening…' : `View ID · ${t.fullName}`}
           </button>

@@ -11,14 +11,14 @@ interface LiveWeatherEditorProps {
 }
 
 const INPUT =
-  'min-h-[40px] rounded-md border border-slate-200 bg-white px-2 font-body text-body-md';
-const FIELD_LABEL = 'font-label text-label-sm text-slate-500';
+  'min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-2 font-body text-body-md';
+const FIELD_LABEL = 'font-label text-label-sm text-admin-gray-500';
 
 /** Trek-page weather card: live forecast switch, labels and trail condition badge text. */
 export function LiveWeatherEditor({ value, onChange }: LiveWeatherEditorProps) {
   if (!value) {
     return (
-      <p className="font-body text-body-md text-slate-500">
+      <p className="font-body text-body-md text-admin-gray-500">
         The default weather card settings are in use. Publish these settings once to start
         editing them.
       </p>
@@ -36,7 +36,7 @@ export function LiveWeatherEditor({ value, onChange }: LiveWeatherEditorProps) {
         />
         Show the live base-camp forecast (trips with coordinates only)
       </label>
-      <p className="font-body text-body-md text-slate-500">
+      <p className="font-body text-body-md text-admin-gray-500">
         Forecasts come from Open-Meteo and are cached for 30 minutes. Trail condition badges
         show even when the forecast is off.
       </p>
@@ -58,7 +58,7 @@ export function LiveWeatherEditor({ value, onChange }: LiveWeatherEditorProps) {
         ))}
       </div>
       <div className="flex flex-col gap-gutter-sm">
-        <h3 className="font-label text-label-lg text-slate-900">Trail condition badges</h3>
+        <h3 className="font-label text-label-lg text-admin-gray-900">Trail condition badges</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
           {TRAIL_CONDITIONS.map(([condition, description]) => (
             <label key={condition} className="flex flex-col gap-1">

@@ -26,9 +26,9 @@ interface AdminFinanceEntryFormProps {
 }
 
 const CHIP =
-  'min-h-[44px] rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600';
+  'min-h-[44px] rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-green-600';
 const INPUT =
-  'min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/30';
+  'min-h-[44px] w-full rounded-xl border border-admin-gray-300 bg-white px-3 text-base text-admin-gray-900 placeholder:text-admin-gray-400 focus:border-admin-green-600 focus:outline-none focus:ring-2 focus:ring-admin-green-500/30';
 
 /** Tap-chip ledger entry form: category chip, amount, date (defaults to today), optional note. */
 export function AdminFinanceEntryForm({
@@ -106,8 +106,8 @@ export function AdminFinanceEntryForm({
               onClick={() => switchKind(k)}
               className={`${CHIP} ${
                 kind === k
-                  ? 'border-slate-900 bg-slate-900 text-white'
-                  : 'border-slate-200 bg-white text-slate-700'
+                  ? 'border-admin-gray-900 bg-admin-gray-900 text-white'
+                  : 'border-admin-gray-200 bg-white text-admin-gray-700'
               }`}
             >
               {kindLabel[k]}
@@ -126,8 +126,8 @@ export function AdminFinanceEntryForm({
             onClick={() => setCategory(value)}
             className={`${CHIP} ${
               category === value
-                ? 'border-emerald-700 bg-emerald-800 text-white'
-                : 'border-slate-200/50 bg-slate-50 text-slate-900'
+                ? 'border-admin-green-700 bg-admin-green-800 text-white'
+                : 'border-admin-gray-200/50 bg-admin-gray-50 text-admin-gray-900'
             }`}
           >
             {label}
@@ -136,7 +136,7 @@ export function AdminFinanceEntryForm({
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <label className="block text-xs font-semibold text-slate-600">
+        <label className="block text-xs font-semibold text-admin-gray-600">
           Amount (₹)
           <input
             className={`${INPUT} mt-1 tabular-nums`}
@@ -149,7 +149,7 @@ export function AdminFinanceEntryForm({
             required
           />
         </label>
-        <label className="block text-xs font-semibold text-slate-600">
+        <label className="block text-xs font-semibold text-admin-gray-600">
           Date
           <input
             type="date"
@@ -160,7 +160,7 @@ export function AdminFinanceEntryForm({
           />
         </label>
       </div>
-      <label className="block text-xs font-semibold text-slate-600">
+      <label className="block text-xs font-semibold text-admin-gray-600">
         Note (optional)
         <input
           className={`${INPUT} mt-1`}
@@ -179,7 +179,7 @@ export function AdminFinanceEntryForm({
         <button
           type="submit"
           disabled={isSaving}
-          className="min-h-[48px] flex-1 rounded-xl bg-emerald-700 px-4 text-base font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-60"
+          className="min-h-[48px] flex-1 rounded-xl bg-admin-green-700 px-4 text-base font-semibold text-white shadow-sm transition hover:bg-admin-green-800 disabled:opacity-60"
         >
           {isSaving ? 'Saving…' : editing ? 'Update entry' : `Add ${kindLabel[kind]}`}
         </button>
@@ -190,7 +190,7 @@ export function AdminFinanceEntryForm({
               reset();
               onCancelEdit();
             }}
-            className="min-h-[48px] rounded-xl border border-slate-300 px-4 text-base font-semibold text-slate-700"
+            className="min-h-[48px] rounded-xl border border-admin-gray-300 px-4 text-base font-semibold text-admin-gray-700"
           >
             Cancel
           </button>

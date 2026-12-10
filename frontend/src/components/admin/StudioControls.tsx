@@ -26,7 +26,7 @@ export function StudioPaneSwitch({
       aria-label="Editor or live preview"
       className={`${hidden} sticky top-0 z-20 flex justify-center py-2 bg-white/80 backdrop-blur-md ${className}`.trim()}
     >
-      <div className="inline-flex rounded-full border border-slate-200 bg-slate-50 p-0.5 shadow-sm">
+      <div className="inline-flex rounded-full border border-admin-gray-200 bg-admin-gray-50 p-0.5 shadow-sm">
         {(
           [
             ['editor', 'Editor'],
@@ -39,7 +39,7 @@ export function StudioPaneSwitch({
             aria-pressed={value === key}
             onClick={() => onChange(key)}
             className={`min-h-[40px] min-w-[7.5rem] rounded-full px-4 font-label text-label-sm transition-colors ${
-              value === key ? 'bg-emerald-700 text-white' : 'text-slate-900 hover:bg-slate-100'
+              value === key ? 'bg-admin-green-700 text-white' : 'text-admin-gray-900 hover:bg-admin-gray-100'
             }`}
           >
             {label}
@@ -88,7 +88,7 @@ export function StudioSubTabs<K extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className="flex gap-1 overflow-x-auto scrollbar-none rounded-full border border-slate-200 bg-slate-50 p-1"
+      className="flex gap-1 overflow-x-auto scrollbar-none rounded-full border border-admin-gray-200 bg-admin-gray-50 p-1"
     >
       {tabs.map((tab, index) => {
         const selected = tab.key === value;
@@ -108,8 +108,8 @@ export function StudioSubTabs<K extends string>({
             onKeyDown={(event) => onKeyDown(event, index)}
             className={`shrink-0 min-h-[36px] rounded-full px-3.5 font-label text-label-sm whitespace-nowrap transition-colors ${
               selected
-                ? 'bg-emerald-700 text-white shadow-sm'
-                : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
+                ? 'bg-admin-green-700 text-white shadow-sm'
+                : 'text-admin-gray-500 hover:bg-admin-gray-100 hover:text-admin-gray-900'
             }`}
           >
             {tab.label}
@@ -156,7 +156,7 @@ export function StickySaveBar({ children, className = '' }: StickySaveBarProps) 
   return (
     <div
       data-testid="sticky-save-bar"
-      className={`fixed xl:sticky inset-x-0 bottom-0 z-30 xl:z-10 xl:-mx-8 border-t border-slate-200/60 bg-white/95 backdrop-blur-md shadow-[0_-8px_20px_-12px_rgba(11,31,23,0.18)] px-3.5 sm:px-8 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-wrap items-center justify-end gap-gutter-sm ${className}`.trim()}
+      className={`fixed xl:sticky inset-x-0 bottom-0 z-30 xl:z-10 xl:-mx-8 border-t border-admin-gray-200/60 bg-white/95 backdrop-blur-md shadow-[0_-8px_20px_-12px_rgba(11,31,23,0.18)] px-3.5 sm:px-8 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-wrap items-center justify-end gap-gutter-sm ${className}`.trim()}
     >
       {children}
     </div>

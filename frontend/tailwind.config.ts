@@ -11,6 +11,35 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // Admin Studio palette from the Google Stitch admin screens: forest #1E3F24 primary,
+        // olive #4A6B22 accent, off-white #F8F9F6 canvas, #F0F1EE panels, #C2C8BF outlines.
+        // Shade scales mirror Tailwind's so admin classes read like slate/emerald.
+        'admin-gray': {
+          50: '#F8F9F6',
+          100: '#F0F1EE',
+          200: '#DCE0D8',
+          300: '#C2C8BF',
+          400: '#8F968D',
+          500: '#5C635B',
+          600: '#424841',
+          700: '#2F3430',
+          800: '#232724',
+          900: '#191C1B',
+          950: '#0F1210',
+        },
+        'admin-green': {
+          50: '#EEF6EA',
+          100: '#D3FBD4',
+          200: '#C5EDC6',
+          300: '#9CCB98',
+          400: '#6E9E66',
+          500: '#4A6B22',
+          600: '#2E6F38',
+          700: '#1E3F24',
+          800: '#16301B',
+          900: '#0F2413',
+          950: '#002109',
+        },
         // Brand aliases (AGENTS.md Section 7), retuned for the editorial luxury palette.
         'deep-forest-green': '#0B1F17',
         'warm-off-white': '#F6F3EC',
@@ -91,6 +120,8 @@ const config: Config = {
         body: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
         label: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
         mono: ['"Spline Sans Mono"', 'monospace'],
+        'admin-sans': ['"Instrument Sans"', 'system-ui', 'sans-serif'],
+        'admin-display': ['"Mulish"', '"Instrument Sans"', 'system-ui', 'sans-serif'],
       },
       fontSize: {
         'display-xl': ['60px', { lineHeight: '62px', letterSpacing: '-1.5px', fontWeight: '600' }],

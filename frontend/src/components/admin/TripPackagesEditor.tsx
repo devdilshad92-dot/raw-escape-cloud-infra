@@ -6,9 +6,9 @@ interface TripPackagesEditorProps {
 }
 
 const INPUT_CLASS =
-  'min-h-[38px] rounded-md border border-slate-200 bg-white px-2 text-body-sm';
+  'min-h-[38px] rounded-md border border-admin-gray-200 bg-white px-2 text-body-sm';
 const AMOUNT_CLASS =
-  'min-h-[38px] rounded-md border border-slate-200 bg-white px-2 font-mono text-mono-sm';
+  'min-h-[38px] rounded-md border border-admin-gray-200 bg-white px-2 font-mono text-mono-sm';
 
 /** Rows for a trip's price tiers; when any exist, customers must pick one to book. */
 export function TripPackagesEditor({ packages, onChange }: TripPackagesEditorProps) {
@@ -19,22 +19,22 @@ export function TripPackagesEditor({ packages, onChange }: TripPackagesEditorPro
     <div
       role="group"
       aria-labelledby="trip-packages-heading"
-      className="flex flex-col gap-gutter-sm pt-2 border-t border-slate-200"
+      className="flex flex-col gap-gutter-sm pt-2 border-t border-admin-gray-200"
     >
       <div className="flex items-center justify-between">
-        <span id="trip-packages-heading" className="font-label text-label-md text-slate-900">
+        <span id="trip-packages-heading" className="font-label text-label-md text-admin-gray-900">
           Packages (optional)
         </span>
         <button
           type="button"
           disabled={packages.length >= MAX_TRIP_PACKAGES}
           onClick={() => onChange([...packages, { ...EMPTY_PACKAGE_DRAFT }])}
-          className="font-mono text-mono-sm text-slate-900 hover:underline disabled:opacity-40"
+          className="font-mono text-mono-sm text-admin-gray-900 hover:underline disabled:opacity-40"
         >
           + Add Package
         </button>
       </div>
-      <p className="font-body text-body-sm text-slate-500">
+      <p className="font-body text-body-sm text-admin-gray-500">
         Price tiers such as pickup cities. When a trip has packages, the chosen package&apos;s
         per-seat price replaces the batch price and customers must pick one. Keep a package
         rather than deleting it if past bookings refer to it.
@@ -43,7 +43,7 @@ export function TripPackagesEditor({ packages, onChange }: TripPackagesEditorPro
         <div
           key={item.id ?? `new-${idx}`}
           data-testid={`package-row-${idx}`}
-          className="grid grid-cols-1 md:grid-cols-12 gap-gutter-xs items-start p-gutter-sm rounded-md bg-slate-50"
+          className="grid grid-cols-1 md:grid-cols-12 gap-gutter-xs items-start p-gutter-sm rounded-md bg-admin-gray-50"
         >
           <input
             type="text"

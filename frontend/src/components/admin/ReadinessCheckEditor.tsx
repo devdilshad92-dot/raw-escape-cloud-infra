@@ -20,12 +20,12 @@ interface ReadinessCheckEditorProps {
 }
 
 const INPUT =
-  'min-h-[40px] rounded-md border border-slate-200 bg-white px-2 font-body text-body-md';
+  'min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-2 font-body text-body-md';
 const SMALL_BUTTON =
-  'min-h-[36px] px-gutter-sm rounded-md border border-slate-200 font-label text-label-sm text-slate-900 hover:bg-slate-100 disabled:opacity-40 transition-colors';
+  'min-h-[36px] px-gutter-sm rounded-md border border-admin-gray-200 font-label text-label-sm text-admin-gray-900 hover:bg-admin-gray-100 disabled:opacity-40 transition-colors';
 const ADD_BUTTON =
-  'self-start min-h-[40px] px-gutter-md rounded-md border border-emerald-700 text-slate-900 font-label text-label-lg hover:bg-emerald-100 disabled:opacity-40 transition-colors';
-const FIELD_LABEL = 'font-label text-label-sm text-slate-500';
+  'self-start min-h-[40px] px-gutter-md rounded-md border border-admin-green-700 text-admin-gray-900 font-label text-label-lg hover:bg-admin-green-100 disabled:opacity-40 transition-colors';
+const FIELD_LABEL = 'font-label text-label-sm text-admin-gray-500';
 
 /** Show a number input's value, leaving it blank while the admin clears it. */
 const numberValue = (n: number) => (Number.isNaN(n) ? '' : n);
@@ -34,7 +34,7 @@ const numberValue = (n: number) => (Number.isNaN(n) ? '' : n);
 export function ReadinessCheckEditor({ value, onChange }: ReadinessCheckEditorProps) {
   if (!value) {
     return (
-      <p className="font-body text-body-md text-slate-500">
+      <p className="font-body text-body-md text-admin-gray-500">
         The default readiness check is in use. Publish these settings once to start editing it.
       </p>
     );
@@ -76,7 +76,7 @@ export function ReadinessCheckEditor({ value, onChange }: ReadinessCheckEditorPr
                 maxLength={max}
                 value={value[field]}
                 onChange={(e) => set({ [field]: e.target.value })}
-                className="rounded-md border border-slate-200 bg-white p-2 font-body text-body-md"
+                className="rounded-md border border-admin-gray-200 bg-white p-2 font-body text-body-md"
               />
             ) : (
               <input
@@ -92,8 +92,8 @@ export function ReadinessCheckEditor({ value, onChange }: ReadinessCheckEditorPr
       </div>
 
       <div className="flex flex-col gap-gutter-sm">
-        <h3 className="font-label text-label-lg text-slate-900">Questions</h3>
-        <p className="font-body text-body-md text-slate-500">
+        <h3 className="font-label text-label-lg text-admin-gray-900">Questions</h3>
+        <p className="font-body text-body-md text-admin-gray-500">
           Give each answer a weight from 0 to {L.weight}; higher means better prepared. The score
           is the share of the best possible total.
         </p>
@@ -103,7 +103,7 @@ export function ReadinessCheckEditor({ value, onChange }: ReadinessCheckEditorPr
             role="group"
             aria-label={`Question ${qIndex + 1}`}
             data-testid="readiness-question-editor"
-            className="flex flex-col gap-gutter-sm p-gutter-md rounded-md border border-slate-200 bg-slate-50"
+            className="flex flex-col gap-gutter-sm p-gutter-md rounded-md border border-admin-gray-200 bg-admin-gray-50"
           >
             <div className="flex flex-wrap items-end gap-gutter-sm">
               <label className="flex flex-col gap-1 flex-1 min-w-[14rem]">
@@ -207,8 +207,8 @@ export function ReadinessCheckEditor({ value, onChange }: ReadinessCheckEditorPr
       </div>
 
       <div className="flex flex-col gap-gutter-sm">
-        <h3 className="font-label text-label-lg text-slate-900">Results by trek difficulty</h3>
-        <p className="font-body text-body-md text-slate-500">
+        <h3 className="font-label text-label-lg text-admin-gray-900">Results by trek difficulty</h3>
+        <p className="font-body text-body-md text-admin-gray-500">
           Match a trip&rsquo;s difficulty exactly as written on the trip (case does not matter).
           Trips with no matching entry use the default result.
         </p>
@@ -221,11 +221,11 @@ export function ReadinessCheckEditor({ value, onChange }: ReadinessCheckEditorPr
               role="group"
               aria-label={name}
               data-testid="readiness-advice-editor"
-              className="flex flex-col gap-gutter-sm p-gutter-md rounded-md border border-slate-200 bg-slate-50"
+              className="flex flex-col gap-gutter-sm p-gutter-md rounded-md border border-admin-gray-200 bg-admin-gray-50"
             >
               <div className="flex flex-wrap items-end gap-gutter-sm">
                 {isDefault ? (
-                  <p className="flex-1 min-w-[12rem] font-label text-label-lg text-slate-900">
+                  <p className="flex-1 min-w-[12rem] font-label text-label-lg text-admin-gray-900">
                     Default (every other difficulty)
                   </p>
                 ) : (
@@ -286,7 +286,7 @@ export function ReadinessCheckEditor({ value, onChange }: ReadinessCheckEditorPr
                       maxLength={L.message}
                       value={advice[field]}
                       onChange={(e) => setAdvice(aIndex, { [field]: e.target.value })}
-                      className="rounded-md border border-slate-200 bg-white p-2 font-body text-body-md"
+                      className="rounded-md border border-admin-gray-200 bg-white p-2 font-body text-body-md"
                     />
                   </label>
                 ))}

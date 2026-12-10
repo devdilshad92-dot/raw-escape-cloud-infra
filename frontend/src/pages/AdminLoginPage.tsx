@@ -85,17 +85,17 @@ export function AdminLoginPage() {
   };
 
   return (
-    <div className="relative min-h-screen flex flex-col items-center justify-center px-page-margin py-gutter-xl overflow-hidden bg-slate-900 text-slate-900">
+    <div className="admin-studio relative min-h-screen flex flex-col items-center justify-center px-page-margin py-gutter-xl overflow-hidden bg-admin-gray-900 text-admin-gray-900">
       <Seo title="Admin Sign In" siteTitle={siteSettings?.siteTitle} noindex />
       <div
-        className="absolute inset-0 bg-gradient-to-br from-slate-900 via-emerald-950 to-emerald-800"
+        className="absolute inset-0 bg-gradient-to-br from-admin-gray-900 via-admin-green-950 to-admin-green-800"
         aria-hidden="true"
       />
 
       <main className="relative z-10 w-full max-w-md">
-        <div className="rounded-xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-xl p-gutter-lg sm:p-gutter-xl flex flex-col gap-gutter-lg">
+        <div className="rounded-xl bg-white/95 backdrop-blur-md border border-admin-gray-200 shadow-xl p-gutter-lg sm:p-gutter-xl flex flex-col gap-gutter-lg">
           <header className="flex flex-col items-center text-center gap-gutter-sm">
-            <div className="w-12 h-12 rounded-lg bg-emerald-800 text-emerald-100 flex items-center justify-center shadow-sm overflow-hidden">
+            <div className="w-12 h-12 rounded-lg bg-admin-green-800 text-admin-green-100 flex items-center justify-center shadow-sm overflow-hidden">
               {siteSettings?.logoUrl ? (
                 <img
                   src={siteSettings.logoUrl}
@@ -107,10 +107,10 @@ export function AdminLoginPage() {
               )}
             </div>
             <div className="flex flex-col gap-gutter-xs">
-              <h1 className="font-headline text-headline-md text-slate-900">
+              <h1 className="font-headline text-headline-md text-admin-gray-900">
                 {siteSettings?.siteTitle ? `${siteSettings.siteTitle} CMS` : 'Operations CMS'}
               </h1>
-              <p className="font-body text-body-md text-slate-500">
+              <p className="font-body text-body-md text-admin-gray-500">
                 Sign in with an authorized administrator account to manage trips, batches, and
                 bookings.
               </p>
@@ -119,7 +119,7 @@ export function AdminLoginPage() {
 
           <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-gutter-md">
             <label className="flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-sm text-slate-500">Admin Email</span>
+              <span className="font-label text-label-sm text-admin-gray-500">Admin Email</span>
               <input
                 type="email"
                 required
@@ -130,12 +130,12 @@ export function AdminLoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="admin@domain.in"
-                className="w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md text-slate-900 focus:border-emerald-700 focus:outline-none aria-[invalid=true]:border-error"
+                className="w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-md text-admin-gray-900 focus:border-admin-green-700 focus:outline-none aria-[invalid=true]:border-error"
               />
             </label>
 
             <label className="flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-sm text-slate-500">Password</span>
+              <span className="font-label text-label-sm text-admin-gray-500">Password</span>
               <div className="relative flex items-center">
                 <input
                   type={showPassword ? 'text' : 'password'}
@@ -147,14 +147,14 @@ export function AdminLoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter password"
-                  className="w-full min-h-[44px] rounded-md border border-slate-200 bg-white pl-gutter-md pr-12 font-mono text-body-md text-slate-900 focus:border-emerald-700 focus:outline-none aria-[invalid=true]:border-error"
+                  className="w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white pl-gutter-md pr-12 font-mono text-body-md text-admin-gray-900 focus:border-admin-green-700 focus:outline-none aria-[invalid=true]:border-error"
                 />
                 <button
                   type="button"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   aria-pressed={showPassword}
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-2 inline-flex items-center justify-center w-8 h-8 rounded-md text-slate-500 hover:bg-slate-50 transition-colors"
+                  className="absolute right-2 inline-flex items-center justify-center w-8 h-8 rounded-md text-admin-gray-500 hover:bg-admin-gray-50 transition-colors"
                 >
                   {showPassword ? (
                     <EyeOffIcon className="w-4 h-4" />
@@ -178,21 +178,21 @@ export function AdminLoginPage() {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-xl bg-emerald-700 text-white rounded-md font-label text-label-lg hover:bg-emerald-800 disabled:opacity-60 transition-colors"
+              className="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-gutter-xl bg-admin-green-700 text-white rounded-md font-label text-label-lg hover:bg-admin-green-800 disabled:opacity-60 transition-colors"
             >
               <LockIcon className="w-4 h-4" />
               <span>{isSubmitting ? 'Signing In...' : 'Sign In to CMS'}</span>
             </button>
           </form>
 
-          <footer className="pt-gutter-md border-t border-slate-200 flex items-center justify-between gap-gutter-sm">
+          <footer className="pt-gutter-md border-t border-admin-gray-200 flex items-center justify-between gap-gutter-sm">
             <div className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-success/15 text-success font-mono text-mono-sm">
               <span className="w-2 h-2 rounded-full bg-success shrink-0" aria-hidden="true" />
               <span>JWT &amp; HttpOnly Protected</span>
             </div>
             <Link
               to="/"
-              className="font-label text-label-sm text-slate-500 hover:text-slate-900 transition-colors"
+              className="font-label text-label-sm text-admin-gray-500 hover:text-admin-gray-900 transition-colors"
             >
               Storefront →
             </Link>

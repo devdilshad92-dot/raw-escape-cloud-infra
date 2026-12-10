@@ -19,21 +19,21 @@ interface AdminSidebarProps {
 
 function navButtonClass(selected: boolean): string {
   return selected
-    ? 'w-full text-left px-3 min-h-[40px] rounded-md bg-emerald-700 text-white font-label text-label-sm transition-colors'
-    : 'w-full text-left px-3 min-h-[40px] rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 font-label text-label-sm transition-colors';
+    ? 'w-full text-left px-3 min-h-[40px] rounded-lg bg-admin-green-700 text-white font-label text-label-sm shadow-sm transition-colors'
+    : 'w-full text-left px-3 min-h-[40px] rounded-lg text-admin-gray-600 hover:bg-admin-gray-200/70 hover:text-admin-gray-900 font-label text-label-sm transition-colors';
 }
 
 function Brand({ siteTitle }: { siteTitle?: string | null }) {
   return (
     <div className="flex items-center gap-gutter-sm">
-      <div className="w-8 h-8 rounded-md bg-emerald-700 text-white flex items-center justify-center shrink-0">
+      <div className="w-9 h-9 rounded-full bg-admin-green-700 text-white flex items-center justify-center shrink-0">
         <RawEscapeMark className="w-4 h-4" />
       </div>
       <div className="flex flex-col min-w-0">
-        <span className="font-headline text-title-sm text-slate-900 leading-tight truncate">
+        <span className="font-headline text-title-sm text-admin-gray-900 leading-tight truncate">
           {siteTitle ?? 'Operations CMS'}
         </span>
-        <span className="font-label text-[10px] uppercase font-semibold tracking-[0.14em] text-emerald-800 leading-tight">
+        <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-admin-green-500 leading-tight">
           Admin Studio
         </span>
       </div>
@@ -43,21 +43,21 @@ function Brand({ siteTitle }: { siteTitle?: string | null }) {
 
 function AccountFooter({ admin, onSignOut }: Pick<AdminSidebarProps, 'admin' | 'onSignOut'>) {
   return (
-    <div className="pt-gutter-md border-t border-slate-200 flex flex-col gap-gutter-xs">
+    <div className="pt-gutter-md border-t border-admin-gray-200 flex flex-col gap-gutter-xs">
       <div className="px-1 flex flex-col gap-0.5 min-w-0">
-        <span className="font-label text-label-sm text-slate-900 truncate">{admin.fullName}</span>
-        <span className="font-mono text-mono-sm text-emerald-700 truncate">{admin.role}</span>
+        <span className="font-label text-label-sm text-admin-gray-900 truncate">{admin.fullName}</span>
+        <span className="font-mono text-mono-sm text-admin-green-700 truncate">{admin.role}</span>
       </div>
       <Link
         to="/"
-        className="flex items-center justify-center min-h-[40px] px-3 rounded-md bg-white border border-slate-200 text-slate-900 hover:bg-slate-100 font-label text-label-sm transition-colors"
+        className="flex items-center justify-center min-h-[40px] px-3 rounded-md bg-white border border-admin-gray-200 text-admin-gray-900 hover:bg-admin-gray-100 font-label text-label-sm transition-colors"
       >
         View Live Storefront
       </Link>
       <button
         type="button"
         onClick={onSignOut}
-        className="min-h-[40px] px-3 rounded-md border border-slate-300 bg-white text-slate-900 hover:bg-slate-100 font-label text-label-sm transition-colors"
+        className="min-h-[40px] px-3 rounded-md border border-admin-gray-300 bg-white text-admin-gray-900 hover:bg-admin-gray-100 font-label text-label-sm transition-colors"
       >
         Sign Out
       </button>
@@ -78,7 +78,7 @@ export function AdminSidebar({
   onSignOut,
 }: AdminSidebarProps) {
   return (
-    <aside className="hidden xl:flex xl:flex-col xl:w-[220px] xl:shrink-0 xl:sticky xl:top-0 xl:h-screen xl:overflow-y-auto bg-slate-50 border-r border-slate-200 px-3 py-gutter-md justify-between gap-gutter-md">
+    <aside className="hidden xl:flex xl:flex-col xl:w-[220px] xl:shrink-0 xl:sticky xl:top-0 xl:h-screen xl:overflow-y-auto bg-admin-gray-100 border-r border-admin-gray-200 px-3 py-gutter-md justify-between gap-gutter-md">
       <div className="flex flex-col gap-gutter-lg">
         <Brand siteTitle={siteTitle} />
         <nav aria-label="Admin sections" className="flex flex-col gap-0.5">
@@ -134,7 +134,7 @@ export function AdminNavDrawer({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={SURFACE_EXIT_TRANSITION}
-            className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
+            className="absolute inset-0 bg-admin-gray-900/40 backdrop-blur-sm"
           />
           <motion.div
             role="dialog"
@@ -144,7 +144,7 @@ export function AdminNavDrawer({
             animate={{ x: 0 }}
             exit={{ x: '-100%' }}
             transition={SURFACE_ENTER_TRANSITION}
-            className="absolute inset-y-0 left-0 w-[min(20rem,86vw)] bg-white/95 backdrop-blur-md border-r border-slate-200 shadow-xl flex flex-col gap-gutter-md px-3 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
+            className="absolute inset-y-0 left-0 w-[min(20rem,86vw)] bg-white/95 backdrop-blur-md border-r border-admin-gray-200 shadow-xl flex flex-col gap-gutter-md px-3 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
           >
             <div className="flex items-center justify-between gap-gutter-sm">
               <Brand siteTitle={siteTitle} />
@@ -153,7 +153,7 @@ export function AdminNavDrawer({
                 type="button"
                 aria-label="Close admin navigation"
                 onClick={onClose}
-                className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-slate-50 hover:bg-slate-100"
+                className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-admin-gray-50 hover:bg-admin-gray-100"
               >
                 <CloseIcon className="w-5 h-5" />
               </button>

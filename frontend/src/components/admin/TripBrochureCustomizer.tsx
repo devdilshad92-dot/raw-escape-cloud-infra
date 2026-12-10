@@ -39,7 +39,7 @@ interface TripBrochureCustomizerProps {
 }
 
 const INPUT_CLASS =
-  'min-h-[38px] rounded-md border border-slate-200 bg-white px-2 text-body-sm';
+  'min-h-[38px] rounded-md border border-admin-gray-200 bg-white px-2 text-body-sm';
 
 const COVER_LAYOUTS: { value: BrochureCoverLayout; label: string; hint: string }[] = [
   { value: 'EDITORIAL_COLLAGE', label: 'Editorial collage', hint: 'Duration and route banner with up to four gallery photos' },
@@ -110,16 +110,16 @@ export function TripBrochureCustomizer({
     <details
       data-testid="brochure-customizer"
       open={alwaysOpen || undefined}
-      className="group rounded-md border border-slate-200 bg-slate-50"
+      className="group rounded-md border border-admin-gray-200 bg-admin-gray-50"
     >
-      <summary className="flex items-center justify-between gap-gutter-sm min-h-[48px] px-gutter-md cursor-pointer font-label text-label-lg text-slate-900">
+      <summary className="flex items-center justify-between gap-gutter-sm min-h-[48px] px-gutter-md cursor-pointer font-label text-label-lg text-admin-gray-900">
         <span>Brochure &amp; PDF Customizer</span>
         <span aria-hidden="true" className="material-symbols-outlined transition-transform group-open:rotate-180">
           expand_more
         </span>
       </summary>
 
-      <div className="flex flex-col gap-gutter-md p-gutter-md border-t border-slate-200">
+      <div className="flex flex-col gap-gutter-md p-gutter-md border-t border-admin-gray-200">
         <BrochureTemplatePicker
           legend="Visual theme"
           value={themeTemplateKey(draft.theme)}
@@ -129,7 +129,7 @@ export function TripBrochureCustomizer({
         />
 
         <fieldset className="flex flex-col gap-gutter-xs">
-          <legend className="font-label text-label-lg text-slate-900 mb-1">Cover layout</legend>
+          <legend className="font-label text-label-lg text-admin-gray-900 mb-1">Cover layout</legend>
           <div className="flex flex-wrap gap-gutter-sm">
             {COVER_LAYOUTS.map((layout) => (
               <label key={layout.value} className="flex items-start gap-2 min-h-[44px] cursor-pointer">
@@ -142,8 +142,8 @@ export function TripBrochureCustomizer({
                   className="mt-1"
                 />
                 <span className="flex flex-col">
-                  <span className="font-label text-label-lg text-slate-900">{layout.label}</span>
-                  <span className="font-body text-body-sm text-slate-500">{layout.hint}</span>
+                  <span className="font-label text-label-lg text-admin-gray-900">{layout.label}</span>
+                  <span className="font-body text-body-sm text-admin-gray-500">{layout.hint}</span>
                 </span>
               </label>
             ))}
@@ -151,7 +151,7 @@ export function TripBrochureCustomizer({
         </fieldset>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
-          <label className="flex flex-col gap-1 font-label text-label-lg text-slate-900">
+          <label className="flex flex-col gap-1 font-label text-label-lg text-admin-gray-900">
             Route label
             <input
               type="text"
@@ -162,7 +162,7 @@ export function TripBrochureCustomizer({
               className={INPUT_CLASS}
             />
           </label>
-          <label className="flex flex-col gap-1 font-label text-label-lg text-slate-900">
+          <label className="flex flex-col gap-1 font-label text-label-lg text-admin-gray-900">
             Brochure tagline
             <input
               type="text"
@@ -177,14 +177,14 @@ export function TripBrochureCustomizer({
 
         <div role="group" aria-labelledby={`${baseId}-highlights`} className="flex flex-col gap-gutter-xs">
           <div className="flex items-center justify-between">
-            <span id={`${baseId}-highlights`} className="font-label text-label-lg text-slate-900">
+            <span id={`${baseId}-highlights`} className="font-label text-label-lg text-admin-gray-900">
               Trip highlights ({draft.highlights.length}/{CUSTOMIZER_LIMITS.maxHighlights})
             </span>
             <button
               type="button"
               disabled={draft.highlights.length >= CUSTOMIZER_LIMITS.maxHighlights}
               onClick={() => set('highlights', [...draft.highlights, { ...EMPTY_HIGHLIGHT }])}
-              className="font-mono text-mono-sm text-slate-900 hover:underline disabled:opacity-40"
+              className="font-mono text-mono-sm text-admin-gray-900 hover:underline disabled:opacity-40"
             >
               + Add Highlight
             </button>
@@ -234,14 +234,14 @@ export function TripBrochureCustomizer({
 
         <div role="group" aria-labelledby={`${baseId}-hotels`} className="flex flex-col gap-gutter-xs">
           <div className="flex items-center justify-between">
-            <span id={`${baseId}-hotels`} className="font-label text-label-lg text-slate-900">
+            <span id={`${baseId}-hotels`} className="font-label text-label-lg text-admin-gray-900">
               Hotels &amp; stays
             </span>
             <button
               type="button"
               disabled={draft.hotels.length >= CUSTOMIZER_LIMITS.maxHotels}
               onClick={() => set('hotels', [...draft.hotels, { ...EMPTY_HOTEL }])}
-              className="font-mono text-mono-sm text-slate-900 hover:underline disabled:opacity-40"
+              className="font-mono text-mono-sm text-admin-gray-900 hover:underline disabled:opacity-40"
             >
               + Add Hotel
             </button>
@@ -298,8 +298,8 @@ export function TripBrochureCustomizer({
         </div>
 
         <fieldset className="flex flex-col gap-gutter-xs">
-          <legend className="font-label text-label-lg text-slate-900 mb-1">Brochure sections</legend>
-          <p className="font-body text-body-sm text-slate-500">
+          <legend className="font-label text-label-lg text-admin-gray-900 mb-1">Brochure sections</legend>
+          <p className="font-body text-body-sm text-admin-gray-500">
             The packing checklist uses this trip&apos;s Packing List field. Terms and the
             cancellation policy come from Site Settings unless this trip has its own policy.
           </p>
@@ -318,14 +318,14 @@ export function TripBrochureCustomizer({
         </fieldset>
 
         {canGenerate && (
-          <div className="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-slate-200">
+          <div className="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-admin-gray-200">
             {savedSlug ? (
-              <p className="font-body text-body-sm text-slate-500">
+              <p className="font-body text-body-sm text-admin-gray-500">
                 PDFs use the saved settings. Save this destination first to include your latest
                 changes.
               </p>
             ) : (
-              <p className="font-body text-body-sm text-slate-500">
+              <p className="font-body text-body-sm text-admin-gray-500">
                 Save the destination to generate brochure PDFs.
               </p>
             )}
@@ -333,13 +333,13 @@ export function TripBrochureCustomizer({
               type="button"
               disabled={!savedSlug || busy !== null}
               onClick={() => void download('standard')}
-              className="self-start min-h-[44px] px-gutter-md rounded-md border border-emerald-700 text-slate-900 font-label text-label-lg hover:bg-emerald-700/5 disabled:opacity-50"
+              className="self-start min-h-[44px] px-gutter-md rounded-md border border-admin-green-700 text-admin-gray-900 font-label text-label-lg hover:bg-admin-green-700/5 disabled:opacity-50"
             >
               {busy === 'standard' ? 'Generating…' : 'Preview Standard Brochure PDF'}
             </button>
 
             <fieldset className="flex flex-col gap-gutter-xs p-gutter-sm rounded-md bg-white">
-              <legend className="font-label text-label-lg text-slate-900 px-1">Personalised client quote</legend>
+              <legend className="font-label text-label-lg text-admin-gray-900 px-1">Personalised client quote</legend>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <label className="flex flex-col gap-1 font-body text-body-sm">
                   Client name
@@ -387,14 +387,14 @@ export function TripBrochureCustomizer({
                 type="button"
                 disabled={!savedSlug || busy !== null}
                 onClick={() => void download('quote')}
-                className="self-start min-h-[44px] px-gutter-md rounded-md bg-emerald-700 text-white font-label text-label-lg hover:opacity-90 disabled:opacity-50"
+                className="self-start min-h-[44px] px-gutter-md rounded-md bg-admin-green-700 text-white font-label text-label-lg hover:opacity-90 disabled:opacity-50"
               >
                 {busy === 'quote' ? 'Generating…' : 'Generate Personalized Client Quote PDF'}
               </button>
             </fieldset>
 
             <div aria-live="polite" className="min-h-[1.25rem]">
-              {message && <p className="font-body text-body-sm text-slate-900">{message}</p>}
+              {message && <p className="font-body text-body-sm text-admin-gray-900">{message}</p>}
               {error && (
                 <p role="alert" className="font-body text-body-sm text-error">
                   {error}

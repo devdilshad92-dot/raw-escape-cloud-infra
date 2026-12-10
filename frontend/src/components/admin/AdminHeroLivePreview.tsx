@@ -37,11 +37,11 @@ function SectionPlaceholder({ label }: { label: string }) {
   return (
     <div
       data-testid="preview-section"
-      className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-gutter-md py-gutter-lg flex flex-col gap-gutter-xs"
+      className="rounded-xl border border-dashed border-admin-gray-200 bg-admin-gray-50 px-gutter-md py-gutter-lg flex flex-col gap-gutter-xs"
     >
-      <span className="font-label text-[11px] uppercase font-semibold tracking-[0.14em] text-emerald-800">{label}</span>
-      <span className="h-2.5 w-3/4 rounded-full bg-slate-100" />
-      <span className="h-2.5 w-1/2 rounded-full bg-slate-100" />
+      <span className="font-label text-[11px] uppercase font-semibold tracking-[0.14em] text-admin-green-800">{label}</span>
+      <span className="h-2.5 w-3/4 rounded-full bg-admin-gray-100" />
+      <span className="h-2.5 w-1/2 rounded-full bg-admin-gray-100" />
     </div>
   );
 }
@@ -86,7 +86,7 @@ export function AdminHeroLivePreview({
             <AnnouncementBar announcement={draftAnnouncement(draft)} />
             <div className="px-page-margin md:px-gutter-xl py-gutter-md flex flex-col gap-gutter-lg">
               {sections.length === 0 && (
-                <p className="font-body text-body-md text-slate-500">
+                <p className="font-body text-body-md text-admin-gray-500">
                   Every homepage section is hidden.
                 </p>
               )}

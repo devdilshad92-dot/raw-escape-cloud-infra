@@ -5,10 +5,10 @@ import { CatalogTripCard } from '../destinations/CatalogTripCard';
 import { CarouselImageUploader } from './CarouselImageUploader';
 
 const INPUT_CLASS =
-  'min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-sm';
-const LABEL_CLASS = 'font-label text-label-sm text-slate-500';
+  'min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-sm';
+const LABEL_CLASS = 'font-label text-label-sm text-admin-gray-500';
 const ICON_BUTTON_CLASS =
-  'inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 text-slate-900 hover:bg-slate-100 disabled:opacity-40';
+  'inline-flex h-9 w-9 items-center justify-center rounded-md border border-admin-gray-200 text-admin-gray-900 hover:bg-admin-gray-100 disabled:opacity-40';
 
 const AVAILABILITY_OPTIONS: [TripAvailabilityStatus, string][] = [
   ['ACTIVE', 'Active (bookable)'],
@@ -33,8 +33,8 @@ export function TripAvailabilityFields({
   onChange,
 }: TripAvailabilityFieldsProps) {
   return (
-    <fieldset className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm pt-6 border-t border-slate-200/60">
-      <legend className="px-1 font-label text-label-lg text-slate-900">Season &amp; availability</legend>
+    <fieldset className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm pt-6 border-t border-admin-gray-200/60">
+      <legend className="px-1 font-label text-label-lg text-admin-gray-900">Season &amp; availability</legend>
       <label className="flex flex-col gap-1 md:col-span-2">
         <span className={LABEL_CLASS}>Availability</span>
         <select
@@ -96,15 +96,15 @@ export function TripGalleryEditor({ images, defaultAlt, getToken, onChange, onAp
   };
 
   return (
-    <fieldset data-testid="trip-gallery-editor" className="flex flex-col gap-gutter-sm pt-6 border-t border-slate-200/60">
-      <legend className="px-1 font-label text-label-lg text-slate-900">
+    <fieldset data-testid="trip-gallery-editor" className="flex flex-col gap-gutter-sm pt-6 border-t border-admin-gray-200/60">
+      <legend className="px-1 font-label text-label-lg text-admin-gray-900">
         Gallery photos ({images.length})
       </legend>
       {images.length > 0 && (
         <ol className="flex flex-col gap-gutter-sm">
           {images.map((image, index) => (
             <li key={`${image.url}-${index}`} className="grid grid-cols-[72px_1fr_auto] items-start gap-gutter-sm">
-              <img src={image.url} alt="" className="h-[72px] w-[72px] rounded-md object-cover bg-slate-100" />
+              <img src={image.url} alt="" className="h-[72px] w-[72px] rounded-md object-cover bg-admin-gray-100" />
               <div className="flex flex-col gap-1">
                 <input
                   type="text"
@@ -172,7 +172,7 @@ export function AdminTripCardPreview({ trip }: { trip: TripSummary }) {
   const inRouter = useInRouterContext();
   return (
     <section aria-label="Card live preview" data-testid="trip-card-preview" className="flex flex-col gap-gutter-xs">
-      <h3 className="font-label text-label-lg text-slate-900">Live card preview (unsaved)</h3>
+      <h3 className="font-label text-label-lg text-admin-gray-900">Live card preview (unsaved)</h3>
       <div className="max-w-[360px] pointer-events-none" inert>
         {inRouter ? (
           <CatalogTripCard trip={trip} />
@@ -216,8 +216,8 @@ export function TripAvailabilityQuickSelect({
         status === 'ACTIVE'
           ? 'border-success/50 text-success'
           : status === 'SEASONALLY_CLOSED'
-            ? 'border-emerald-700 text-emerald-800'
-            : 'border-slate-200 text-slate-500'
+            ? 'border-admin-green-700 text-admin-green-800'
+            : 'border-admin-gray-200 text-admin-gray-500'
       }`}
     >
       {(Object.keys(QUICK_LABELS) as TripAvailabilityStatus[]).map((value) => (

@@ -24,8 +24,8 @@ const STATUSES: LeadStatus[] = ['NEW', 'CONTACTED', 'CONVERTED', 'CLOSED'];
 
 const SCORE_CLASS: Record<LeadScore, string> = {
   HOT: 'bg-error-container text-on-error-container',
-  WARM: 'bg-amber-50 text-emerald-800 border border-amber-200/80',
-  LOW: 'bg-slate-100 text-slate-500',
+  WARM: 'bg-amber-50 text-admin-green-800 border border-amber-200/80',
+  LOW: 'bg-admin-gray-100 text-admin-gray-500',
 };
 
 const CHANNEL_LABELS: Record<string, string> = {
@@ -136,14 +136,14 @@ export function AdminLeadsSection({ getToken }: AdminLeadsSectionProps) {
   return (
     <section
       aria-labelledby={headingId}
-      className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
+      className="bg-white border border-admin-gray-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div>
-          <h2 id={headingId} className="font-headline text-headline-md text-slate-900">
+          <h2 id={headingId} className="font-headline text-headline-md text-admin-gray-900">
             Leads &amp; Enquiries
           </h2>
-          <p className="font-body text-body-sm text-slate-500">
+          <p className="font-body text-body-sm text-admin-gray-500">
             Popup, /enquire, season notify and social DM leads. Bookings with a matching phone
             convert leads automatically.
           </p>
@@ -152,7 +152,7 @@ export function AdminLeadsSection({ getToken }: AdminLeadsSectionProps) {
           type="button"
           onClick={() => void handleExport()}
           disabled={isExporting}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-emerald-700 px-gutter-md font-label text-label-lg text-slate-900 hover:bg-emerald-100 disabled:opacity-60"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-admin-green-700 px-gutter-md font-label text-label-lg text-admin-gray-900 hover:bg-admin-green-100 disabled:opacity-60"
         >
           <Download className="h-4 w-4" aria-hidden="true" />
           {isExporting ? 'Exporting…' : 'Export Leads (.xlsx)'}
@@ -172,8 +172,8 @@ export function AdminLeadsSection({ getToken }: AdminLeadsSectionProps) {
               }}
               className={`shrink-0 min-h-[36px] rounded-full border px-gutter-md font-label text-label-md transition-colors active:scale-[0.98] ${
                 filterKey === option.key
-                  ? 'border-emerald-700 bg-emerald-700 text-white'
-                  : 'border-slate-200 bg-white text-slate-900 hover:bg-slate-100'
+                  ? 'border-admin-green-700 bg-admin-green-700 text-white'
+                  : 'border-admin-gray-200 bg-white text-admin-gray-900 hover:bg-admin-gray-100'
               }`}
             >
               {option.label}
@@ -196,12 +196,12 @@ export function AdminLeadsSection({ getToken }: AdminLeadsSectionProps) {
             maxLength={120}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="min-h-[40px] w-full md:w-56 rounded-md border border-slate-200 bg-white px-gutter-sm font-body text-body-md"
+            className="min-h-[40px] w-full md:w-56 rounded-md border border-admin-gray-200 bg-white px-gutter-sm font-body text-body-md"
           />
           <button
             type="submit"
             aria-label="Search"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-slate-200 hover:bg-slate-100"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-admin-gray-200 hover:bg-admin-gray-100"
           >
             <Search className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -220,11 +220,11 @@ export function AdminLeadsSection({ getToken }: AdminLeadsSectionProps) {
       )}
 
       {isLoading ? (
-        <p aria-busy="true" className="font-body text-body-md text-slate-500">
+        <p aria-busy="true" className="font-body text-body-md text-admin-gray-500">
           Loading leads…
         </p>
       ) : leads.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-200 p-gutter-lg text-center font-body text-body-md text-slate-500">
+        <p className="rounded-lg border border-dashed border-admin-gray-200 p-gutter-lg text-center font-body text-body-md text-admin-gray-500">
           No leads match this filter yet.
         </p>
       ) : (
@@ -242,11 +242,11 @@ export function AdminLeadsSection({ getToken }: AdminLeadsSectionProps) {
               <li
                 key={lead.id}
                 data-testid="lead-row"
-                className="flex flex-col gap-gutter-sm rounded-2xl border border-slate-200/85 bg-white p-5 shadow-[0_2px_12px_rgba(11,31,23,0.04)] hover:border-slate-300 transition-colors"
+                className="flex flex-col gap-gutter-sm rounded-2xl border border-admin-gray-200/85 bg-white p-5 shadow-[0_2px_12px_rgba(11,31,23,0.04)] hover:border-admin-gray-300 transition-colors"
               >
                 <div className="flex flex-wrap items-start justify-between gap-gutter-sm">
                   <div className="flex flex-col gap-0.5">
-                    <span className="flex items-center gap-gutter-xs font-headline text-title-sm text-slate-900">
+                    <span className="flex items-center gap-gutter-xs font-headline text-title-sm text-admin-gray-900">
                       {lead.fullName}
                       <span
                         className={`rounded-full px-2 py-0.5 font-label text-label-sm ${SCORE_CLASS[lead.leadScore]}`}
@@ -254,10 +254,10 @@ export function AdminLeadsSection({ getToken }: AdminLeadsSectionProps) {
                         {lead.leadScore}
                       </span>
                     </span>
-                    <span className="font-mono text-mono-sm tabular-nums text-slate-500">
+                    <span className="font-mono text-mono-sm tabular-nums text-admin-gray-500">
                       {lead.phone} · {dateFormatter.format(new Date(lead.createdAt))}
                     </span>
-                    <span className="font-body text-body-sm text-slate-500">
+                    <span className="font-body text-body-sm text-admin-gray-500">
                       {details.join(' · ')}
                     </span>
                   </div>
@@ -267,7 +267,7 @@ export function AdminLeadsSection({ getToken }: AdminLeadsSectionProps) {
                       value={lead.status}
                       disabled={busyId === lead.id}
                       onChange={(e) => void saveLead(lead, { status: e.target.value as LeadStatus })}
-                      className="min-h-[40px] rounded-md border border-slate-200 bg-white px-2 font-label text-label-md"
+                      className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-2 font-label text-label-md"
                     >
                       {STATUSES.map((status) => (
                         <option key={status} value={status}>
@@ -295,14 +295,14 @@ export function AdminLeadsSection({ getToken }: AdminLeadsSectionProps) {
                     placeholder="Agent notes"
                     value={notes[lead.id] ?? ''}
                     onChange={(e) => setNotes((prev) => ({ ...prev, [lead.id]: e.target.value }))}
-                    className="flex-1 rounded-md border border-slate-200 bg-white px-gutter-sm py-2 font-body text-body-sm"
+                    className="flex-1 rounded-md border border-admin-gray-200 bg-white px-gutter-sm py-2 font-body text-body-sm"
                   />
                   {notesChanged && (
                     <button
                       type="button"
                       disabled={busyId === lead.id}
                       onClick={() => void saveLead(lead, { agentNotes: notes[lead.id].trim() || null })}
-                      className="min-h-[40px] rounded-md bg-emerald-700 px-gutter-md font-label text-label-md text-white disabled:opacity-60"
+                      className="min-h-[40px] rounded-md bg-admin-green-700 px-gutter-md font-label text-label-md text-white disabled:opacity-60"
                     >
                       Save notes
                     </button>

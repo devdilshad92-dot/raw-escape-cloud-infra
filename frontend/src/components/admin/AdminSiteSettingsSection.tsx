@@ -482,25 +482,25 @@ export function AdminSiteSettingsSection({
     >
       <div className="flex flex-wrap items-end justify-between gap-gutter-md">
         <div className="flex flex-col gap-1">
-          <p className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.14em] text-emerald-800">
+          <p className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.14em] text-admin-green-800">
             Site &amp; Hero CMS
           </p>
           <h2
             id="cms-settings-heading"
-            className="font-display text-headline-md text-slate-900 tracking-normal [font-kerning:normal]"
+            className="font-display text-headline-md text-admin-gray-900 tracking-normal [font-kerning:normal]"
           >
             Global Site Settings{' '}
-            <em className="inline-block px-[0.14em] font-normal italic text-emerald-700">&amp;</em>{' '}
+            <em className="inline-block px-[0.14em] font-normal italic text-admin-green-700">&amp;</em>{' '}
             Landing Builder
           </h2>
-          <p className="font-body text-body-md text-slate-500">
+          <p className="font-body text-body-md text-admin-gray-500">
             Brand identity, contact links, homepage hero, announcement bar and section order.
           </p>
         </div>
         {isDirty && (
           <span
             data-testid="unsaved-indicator"
-            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-700/25 bg-white px-3 py-1 font-label text-label-sm font-semibold text-emerald-800"
+            className="inline-flex items-center gap-1.5 rounded-full border border-admin-green-700/25 bg-white px-3 py-1 font-label text-label-sm font-semibold text-admin-green-800"
           >
             <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-accent" />
             Unsaved changes
@@ -511,7 +511,7 @@ export function AdminSiteSettingsSection({
       {!settings && (
         <p
           role="note"
-          className="p-gutter-md rounded-md border border-slate-200 bg-white font-body text-body-md text-slate-900"
+          className="p-gutter-md rounded-md border border-admin-gray-200 bg-white font-body text-body-md text-admin-gray-900"
         >
           Site settings haven&apos;t been set up yet. Fill in the details below and publish to
           create them; the public website needs them before it can load.
@@ -537,79 +537,79 @@ export function AdminSiteSettingsSection({
           <StudioTabPanel idBase={tabIds} tabKey="brand" active={tab === 'brand'}>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
               <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-slate-500">Site Title</span>
+                <span className="font-label text-label-sm text-admin-gray-500">Site Title</span>
                 <input
                   type="text"
                   required
                   value={draft.siteTitle}
                   onChange={(e) => setDraft((p) => ({ ...p, siteTitle: e.target.value }))}
-                  className="w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md text-slate-900"
+                  className="w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-md text-admin-gray-900"
                 />
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-slate-500">Tagline</span>
+                <span className="font-label text-label-sm text-admin-gray-500">Tagline</span>
                 <input
                   type="text"
                   value={draft.tagline}
                   onChange={(e) => setDraft((p) => ({ ...p, tagline: e.target.value }))}
-                  className="w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md text-slate-900"
+                  className="w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-md text-admin-gray-900"
                 />
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-slate-500">
+                <span className="font-label text-label-sm text-admin-gray-500">
                   WhatsApp Action URL
                 </span>
                 <input
                   type="url"
                   value={draft.whatsappUrl ?? ''}
                   onChange={(e) => setDraft((p) => ({ ...p, whatsappUrl: e.target.value }))}
-                  className="w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-mono text-mono-sm text-slate-900"
+                  className="w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-mono text-mono-sm text-admin-gray-900"
                 />
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-slate-500">Logo URL</span>
+                <span className="font-label text-label-sm text-admin-gray-500">Logo URL</span>
                 <input
                   type="text"
                   value={draft.logoUrl ?? ''}
                   onChange={(e) => setDraft((p) => ({ ...p, logoUrl: e.target.value }))}
-                  className="w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-mono text-mono-sm text-slate-900"
+                  className="w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-mono text-mono-sm text-admin-gray-900"
                 />
               </label>
 
               <label className="md:col-span-2 flex flex-col gap-1">
-                <span className="font-label text-label-sm text-slate-500">
+                <span className="font-label text-label-sm text-admin-gray-500">
                   Footer Summary
                 </span>
                 <input
                   type="text"
                   value={draft.footerSummary}
                   onChange={(e) => setDraft((p) => ({ ...p, footerSummary: e.target.value }))}
-                  className="w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md text-slate-900"
+                  className="w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-md text-admin-gray-900"
                 />
               </label>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
               <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-slate-500">Contact Email</span>
+                <span className="font-label text-label-sm text-admin-gray-500">Contact Email</span>
                 <input
                   type="email"
                   maxLength={255}
                   value={draft.contactEmail ?? ''}
                   onChange={(e) => setDraft((p) => ({ ...p, contactEmail: e.target.value }))}
-                  className="w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md text-slate-900"
+                  className="w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-md text-admin-gray-900"
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-slate-500">Contact Phone</span>
+                <span className="font-label text-label-sm text-admin-gray-500">Contact Phone</span>
                 <input
                   type="tel"
                   maxLength={40}
                   value={draft.contactPhone ?? ''}
                   onChange={(e) => setDraft((p) => ({ ...p, contactPhone: e.target.value }))}
-                  className="w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md text-slate-900"
+                  className="w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-md text-admin-gray-900"
                 />
               </label>
             </div>
@@ -625,14 +625,14 @@ export function AdminSiteSettingsSection({
                 }}
               />
             </div>
-            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-slate-200/60">
-              <legend className="font-label text-label-lg text-slate-900">Trust Badges</legend>
-              <p className="font-body text-body-sm text-slate-500">
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-admin-gray-200/60">
+              <legend className="font-label text-label-lg text-admin-gray-900">Trust Badges</legend>
+              <p className="font-body text-body-sm text-admin-gray-500">
                 Short reasons to book with you, shown on the homepage and every trek page (up to{' '}
                 {MAX_TRUST_BADGES}, {MAX_TRUST_BADGE_LENGTH} characters each). Empty rows are ignored.
               </p>
               {draft.trustBadges.length === 0 && (
-                <p className="font-body text-body-sm text-slate-500">
+                <p className="font-body text-body-sm text-admin-gray-500">
                   No trust badges yet. The badge strip is hidden until you add one.
                 </p>
               )}
@@ -647,14 +647,14 @@ export function AdminSiteSettingsSection({
                         maxLength={MAX_TRUST_BADGE_LENGTH}
                         placeholder="e.g. Malayalam-speaking trek leaders"
                         onChange={(e) => updateTrustBadge(index, e.target.value)}
-                        className="w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md text-slate-900"
+                        className="w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-md text-admin-gray-900"
                       />
                     </label>
                     <button
                       type="button"
                       onClick={() => removeTrustBadge(index)}
                       aria-label={`Remove trust badge ${index + 1}`}
-                      className="min-h-[44px] px-gutter-md rounded-md border border-slate-200 font-label text-label-md text-slate-500 hover:text-error"
+                      className="min-h-[44px] px-gutter-md rounded-md border border-admin-gray-200 font-label text-label-md text-admin-gray-500 hover:text-error"
                     >
                       Remove
                     </button>
@@ -666,14 +666,14 @@ export function AdminSiteSettingsSection({
                   type="button"
                   onClick={addTrustBadge}
                   disabled={draft.trustBadges.length >= MAX_TRUST_BADGES}
-                  className="min-h-[40px] px-gutter-lg rounded-md border border-emerald-700 text-slate-900 font-label text-label-md disabled:opacity-50"
+                  className="min-h-[40px] px-gutter-lg rounded-md border border-admin-green-700 text-admin-gray-900 font-label text-label-md disabled:opacity-50"
                 >
                   Add Trust Badge
                 </button>
               </div>
             </fieldset>
-            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-slate-200/60">
-              <legend className="font-label text-label-lg text-slate-900">Header Menu</legend>
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-admin-gray-200/60">
+              <legend className="font-label text-label-lg text-admin-gray-900">Header Menu</legend>
               <NavigationEditor
                 value={draft.navigation}
                 onChange={(navigation) => setDraft((prev) => ({ ...prev, navigation }))}
@@ -687,51 +687,51 @@ export function AdminSiteSettingsSection({
 
           <StudioTabPanel idBase={tabIds} tabKey="hero" active={tab === 'hero'}>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-slate-500">
+              <span className="font-label text-label-sm text-admin-gray-500">
                 Hero Headline
               </span>
               <input
                 type="text"
                 value={draft.heroHeadline ?? ''}
                 onChange={(e) => setDraft((p) => ({ ...p, heroHeadline: e.target.value }))}
-                className="w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md text-slate-900"
+                className="w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-md text-admin-gray-900"
               />
             </label>
 
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-slate-500">
+              <span className="font-label text-label-sm text-admin-gray-500">
                 Hero Subheadline
               </span>
               <textarea
                 rows={2}
                 value={draft.heroSubheadline ?? ''}
                 onChange={(e) => setDraft((p) => ({ ...p, heroSubheadline: e.target.value }))}
-                className="w-full rounded-md border border-slate-200 bg-white px-gutter-md py-2 font-body text-body-md text-slate-900"
+                className="w-full rounded-md border border-admin-gray-200 bg-white px-gutter-md py-2 font-body text-body-md text-admin-gray-900"
               />
             </label>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
               <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-slate-500">
+                <span className="font-label text-label-sm text-admin-gray-500">
                   Hero Image URL
                 </span>
                 <input
                   type="text"
                   value={draft.heroImageUrl ?? ''}
                   onChange={(e) => setDraft((p) => ({ ...p, heroImageUrl: e.target.value }))}
-                  className="w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-mono text-mono-sm text-slate-900"
+                  className="w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-mono text-mono-sm text-admin-gray-900"
                 />
               </label>
 
               <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-slate-500">
+                <span className="font-label text-label-sm text-admin-gray-500">
                   Hero CTA Label
                 </span>
                 <input
                   type="text"
                   value={draft.heroCtaLabel ?? ''}
                   onChange={(e) => setDraft((p) => ({ ...p, heroCtaLabel: e.target.value }))}
-                  className="w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md text-slate-900"
+                  className="w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-md text-admin-gray-900"
                 />
               </label>
             </div>
@@ -745,9 +745,9 @@ export function AdminSiteSettingsSection({
                 }
               }}
             />
-            <div className="p-gutter-md rounded-md bg-white border border-slate-200 flex flex-col gap-gutter-sm">
+            <div className="p-gutter-md rounded-md bg-white border border-admin-gray-200 flex flex-col gap-gutter-sm">
               <div className="flex items-center justify-between gap-gutter-md">
-                <span className="font-label text-label-lg text-slate-900">
+                <span className="font-label text-label-lg text-admin-gray-900">
                   Top Announcement Banner
                 </span>
                 <button
@@ -760,8 +760,8 @@ export function AdminSiteSettingsSection({
                   }
                   className={
                     draft.announcementVisible
-                      ? 'px-gutter-md py-1 rounded-full bg-emerald-700 text-white font-mono text-mono-sm'
-                      : 'px-gutter-md py-1 rounded-full bg-slate-100 text-slate-500 font-mono text-mono-sm'
+                      ? 'px-gutter-md py-1 rounded-full bg-admin-green-700 text-white font-mono text-mono-sm'
+                      : 'px-gutter-md py-1 rounded-full bg-admin-gray-100 text-admin-gray-500 font-mono text-mono-sm'
                   }
                 >
                   {draft.announcementVisible ? 'Visible' : 'Hidden'}
@@ -775,7 +775,7 @@ export function AdminSiteSettingsSection({
                   setDraft((p) => ({ ...p, announcementMessage: e.target.value }))
                 }
                 placeholder="Announcement bar message..."
-                className="w-full min-h-[40px] rounded-md border border-slate-200/80 bg-white px-gutter-md font-mono text-mono-sm text-slate-900"
+                className="w-full min-h-[40px] rounded-md border border-admin-gray-200/80 bg-white px-gutter-md font-mono text-mono-sm text-admin-gray-900"
               />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
                 <input
@@ -785,7 +785,7 @@ export function AdminSiteSettingsSection({
                   value={draft.announcementCtaLabel ?? ''}
                   onChange={(e) => setDraft((p) => ({ ...p, announcementCtaLabel: e.target.value }))}
                   placeholder="Link label (optional)"
-                  className="w-full min-h-[40px] rounded-md border border-slate-200/80 bg-white px-gutter-md font-body text-body-md text-slate-900"
+                  className="w-full min-h-[40px] rounded-md border border-admin-gray-200/80 bg-white px-gutter-md font-body text-body-md text-admin-gray-900"
                 />
                 <input
                   type="text"
@@ -794,7 +794,7 @@ export function AdminSiteSettingsSection({
                   value={draft.announcementCtaHref ?? ''}
                   onChange={(e) => setDraft((p) => ({ ...p, announcementCtaHref: e.target.value }))}
                   placeholder="/destinations or https://"
-                  className="w-full min-h-[40px] rounded-md border border-slate-200/80 bg-white px-gutter-md font-mono text-mono-sm text-slate-900"
+                  className="w-full min-h-[40px] rounded-md border border-admin-gray-200/80 bg-white px-gutter-md font-mono text-mono-sm text-admin-gray-900"
                 />
               </div>
             </div>
@@ -815,7 +815,7 @@ export function AdminSiteSettingsSection({
 
           <StudioTabPanel idBase={tabIds} tabKey="sections" active={tab === 'sections'}>
             <fieldset className="flex flex-col gap-gutter-xs">
-              <legend className="font-label text-label-sm text-slate-500 mb-1">
+              <legend className="font-label text-label-sm text-admin-gray-500 mb-1">
                 Homepage Sections (visibility and order)
               </legend>
               <ol className="flex flex-col gap-gutter-xs">
@@ -830,14 +830,14 @@ export function AdminSiteSettingsSection({
                           onChange={() => toggleSectionVisibility(section.key)}
                           className="w-4 h-4 accent-primary"
                         />
-                        <span className="font-mono text-mono-sm text-slate-900">{label}</span>
+                        <span className="font-mono text-mono-sm text-admin-gray-900">{label}</span>
                       </label>
                       <button
                         type="button"
                         onClick={() => moveSection(index, -1)}
                         disabled={index === 0}
                         aria-label={`Move ${label} up`}
-                        className="min-w-[36px] min-h-[36px] rounded-md border border-slate-200 font-label text-label-md disabled:opacity-40"
+                        className="min-w-[36px] min-h-[36px] rounded-md border border-admin-gray-200 font-label text-label-md disabled:opacity-40"
                       >
                         ↑
                       </button>
@@ -846,7 +846,7 @@ export function AdminSiteSettingsSection({
                         onClick={() => moveSection(index, 1)}
                         disabled={index === orderedSections.length - 1}
                         aria-label={`Move ${label} down`}
-                        className="min-w-[36px] min-h-[36px] rounded-md border border-slate-200 font-label text-label-md disabled:opacity-40"
+                        className="min-w-[36px] min-h-[36px] rounded-md border border-admin-gray-200 font-label text-label-md disabled:opacity-40"
                       >
                         ↓
                       </button>
@@ -855,44 +855,44 @@ export function AdminSiteSettingsSection({
                 })}
               </ol>
             </fieldset>
-            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-slate-200/60">
-              <legend className="font-label text-label-lg text-slate-900">
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-admin-gray-200/60">
+              <legend className="font-label text-label-lg text-admin-gray-900">
                 Social Gallery Section
               </legend>
-              <p className="font-body text-body-sm text-slate-500">
+              <p className="font-body text-body-sm text-admin-gray-500">
                 Heading and call to action shown above the homepage photo gallery. Manage the photos
                 themselves in the Social Gallery tab.
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-slate-500">Gallery Heading</span>
+                  <span className="font-label text-label-sm text-admin-gray-500">Gallery Heading</span>
                   <input
                     type="text"
                     value={galleryHeader.heading}
                     onChange={(e) => updateGalleryHeader('heading', e.target.value)}
-                    className="w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md text-slate-900"
+                    className="w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-md text-admin-gray-900"
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-slate-500">Gallery Subtitle</span>
+                  <span className="font-label text-label-sm text-admin-gray-500">Gallery Subtitle</span>
                   <input
                     type="text"
                     value={galleryHeader.subtitle}
                     onChange={(e) => updateGalleryHeader('subtitle', e.target.value)}
-                    className="w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md text-slate-900"
+                    className="w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-md text-admin-gray-900"
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-slate-500">Gallery CTA Label</span>
+                  <span className="font-label text-label-sm text-admin-gray-500">Gallery CTA Label</span>
                   <input
                     type="text"
                     value={galleryHeader.ctaLabel}
                     onChange={(e) => updateGalleryHeader('ctaLabel', e.target.value)}
-                    className="w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md text-slate-900"
+                    className="w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-md text-admin-gray-900"
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-slate-500">
+                  <span className="font-label text-label-sm text-admin-gray-500">
                     Gallery CTA Link (https://, /path, or #anchor)
                   </span>
                   <input
@@ -900,39 +900,39 @@ export function AdminSiteSettingsSection({
                     inputMode="url"
                     value={galleryHeader.ctaUrl}
                     onChange={(e) => updateGalleryHeader('ctaUrl', e.target.value)}
-                    className="w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-mono text-mono-sm text-slate-900"
+                    className="w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-mono text-mono-sm text-admin-gray-900"
                   />
                 </label>
               </div>
             </fieldset>
-            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-slate-200/60">
-              <legend className="font-label text-label-lg text-slate-900">
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-admin-gray-200/60">
+              <legend className="font-label text-label-lg text-admin-gray-900">
                 New to Trekking? Guide
               </legend>
-              <p className="font-body text-body-sm text-slate-500">
+              <p className="font-body text-body-sm text-admin-gray-500">
                 Up to {BEGINNER_GUIDE_LIMITS.steps} steps for first-time trekkers on the homepage. Leave
                 everything empty to hide the guide; blank steps are skipped.
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-slate-500">Guide Heading</span>
+                  <span className="font-label text-label-sm text-admin-gray-500">Guide Heading</span>
                   <input
                     type="text"
                     maxLength={BEGINNER_GUIDE_LIMITS.heading}
                     value={guideDraft.heading}
                     placeholder="e.g. New to trekking?"
                     onChange={(e) => updateGuide({ heading: e.target.value })}
-                    className="w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md text-slate-900"
+                    className="w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-md text-admin-gray-900"
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-slate-500">Guide Subtitle</span>
+                  <span className="font-label text-label-sm text-admin-gray-500">Guide Subtitle</span>
                   <input
                     type="text"
                     maxLength={BEGINNER_GUIDE_LIMITS.subtitle}
                     value={guideDraft.subtitle}
                     onChange={(e) => updateGuide({ subtitle: e.target.value })}
-                    className="w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md text-slate-900"
+                    className="w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-md text-admin-gray-900"
                   />
                 </label>
               </div>
@@ -940,7 +940,7 @@ export function AdminSiteSettingsSection({
                 {guideDraft.steps.map((step, index) => (
                   <li key={index} className="flex flex-col gap-gutter-xs">
                     <label className="flex flex-col gap-1">
-                      <span className="font-label text-label-sm text-slate-500">
+                      <span className="font-label text-label-sm text-admin-gray-500">
                         Step {index + 1} Title
                       </span>
                       <input
@@ -948,11 +948,11 @@ export function AdminSiteSettingsSection({
                         maxLength={BEGINNER_GUIDE_LIMITS.title}
                         value={step.title}
                         onChange={(e) => updateGuideStep(index, 'title', e.target.value)}
-                        className="w-full min-h-[44px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md text-slate-900"
+                        className="w-full min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-md text-admin-gray-900"
                       />
                     </label>
                     <label className="flex flex-col gap-1">
-                      <span className="font-label text-label-sm text-slate-500">
+                      <span className="font-label text-label-sm text-admin-gray-500">
                         Step {index + 1} Description
                       </span>
                       <textarea
@@ -960,15 +960,15 @@ export function AdminSiteSettingsSection({
                         maxLength={BEGINNER_GUIDE_LIMITS.description}
                         value={step.description}
                         onChange={(e) => updateGuideStep(index, 'description', e.target.value)}
-                        className="w-full rounded-md border border-slate-200 bg-white px-gutter-md py-gutter-sm font-body text-body-md text-slate-900"
+                        className="w-full rounded-md border border-admin-gray-200 bg-white px-gutter-md py-gutter-sm font-body text-body-md text-admin-gray-900"
                       />
                     </label>
                   </li>
                 ))}
               </ol>
             </fieldset>
-            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-slate-200/60">
-              <legend className="font-label text-label-lg text-slate-900">
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-admin-gray-200/60">
+              <legend className="font-label text-label-lg text-admin-gray-900">
                 Upcoming Batches Filters &amp; Cards
               </legend>
               <BatchDiscoveryEditor
@@ -977,32 +977,32 @@ export function AdminSiteSettingsSection({
               />
             </fieldset>
 
-            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-slate-200/60">
-              <legend className="font-label text-label-lg text-slate-900">Trek Comparison</legend>
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-admin-gray-200/60">
+              <legend className="font-label text-label-lg text-admin-gray-900">Trek Comparison</legend>
               <TrekComparisonEditor
                 value={draft.trekComparison}
                 onChange={(trekComparison) => setDraft((prev) => ({ ...prev, trekComparison }))}
               />
             </fieldset>
 
-            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-slate-200/60">
-              <legend className="font-label text-label-lg text-slate-900">Add Gear After Booking</legend>
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-admin-gray-200/60">
+              <legend className="font-label text-label-lg text-admin-gray-900">Add Gear After Booking</legend>
               <PostBookingAddonsEditor
                 value={draft.postBookingAddons}
                 onChange={(postBookingAddons) => setDraft((prev) => ({ ...prev, postBookingAddons }))}
               />
             </fieldset>
 
-            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-slate-200/60">
-              <legend className="font-label text-label-lg text-slate-900">Trek Readiness Check</legend>
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-admin-gray-200/60">
+              <legend className="font-label text-label-lg text-admin-gray-900">Trek Readiness Check</legend>
               <ReadinessCheckEditor
                 value={draft.readinessCheck}
                 onChange={(readinessCheck) => setDraft((prev) => ({ ...prev, readinessCheck }))}
               />
             </fieldset>
 
-            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-slate-200/60">
-              <legend className="font-label text-label-lg text-slate-900">
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-admin-gray-200/60">
+              <legend className="font-label text-label-lg text-admin-gray-900">
                 Trail Conditions &amp; Mountain Weather
               </legend>
               <LiveWeatherEditor
@@ -1011,16 +1011,16 @@ export function AdminSiteSettingsSection({
               />
             </fieldset>
 
-            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-slate-200/60">
-              <legend className="font-label text-label-lg text-slate-900">Split Cost with Friends</legend>
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-admin-gray-200/60">
+              <legend className="font-label text-label-lg text-admin-gray-900">Split Cost with Friends</legend>
               <CostSplitterEditor
                 value={draft.costSplitter}
                 onChange={(costSplitter) => setDraft((prev) => ({ ...prev, costSplitter }))}
               />
             </fieldset>
 
-            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-slate-200/60">
-              <legend className="font-label text-label-lg text-slate-900">
+            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-admin-gray-200/60">
+              <legend className="font-label text-label-lg text-admin-gray-900">
                 Booking Pass: Countdown &amp; Readiness
               </legend>
               <DepartureHubEditor
@@ -1051,7 +1051,7 @@ export function AdminSiteSettingsSection({
             <button
               type="submit"
               disabled={isSaving}
-              className="min-h-[48px] px-gutter-xl rounded-full bg-emerald-700 text-white font-label text-label-lg hover:bg-emerald-800 disabled:opacity-60 transition-colors"
+              className="min-h-[48px] px-gutter-xl rounded-full bg-admin-green-700 text-white font-label text-label-lg hover:bg-admin-green-800 disabled:opacity-60 transition-colors"
             >
               {isSaving ? 'Publishing...' : 'Publish Changes'}
             </button>

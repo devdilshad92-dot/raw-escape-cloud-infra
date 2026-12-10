@@ -25,7 +25,7 @@ export function RequireAdmin({ children, allowedRoles }: RequireAdminProps) {
         aria-label="Verifying administrator session"
         className="min-h-screen bg-white flex items-center justify-center p-gutter-xl"
       >
-        <p className="font-mono text-mono-sm text-slate-500">
+        <p className="font-mono text-mono-sm text-admin-gray-500">
           Verifying administrator session...
         </p>
       </div>
@@ -48,13 +48,13 @@ export function RequireAdmin({ children, allowedRoles }: RequireAdminProps) {
           role="alert"
           className="max-w-md w-full rounded-xl border border-error/40 bg-error-container/30 p-gutter-lg sm:p-gutter-xl text-center flex flex-col gap-gutter-md"
         >
-          <h1 className="font-headline text-headline-md text-slate-900">Access Restricted</h1>
-          <p className="font-body text-body-md text-slate-500">
+          <h1 className="font-headline text-headline-md text-admin-gray-900">Access Restricted</h1>
+          <p className="font-body text-body-md text-admin-gray-500">
             Your role ({admin.role}) does not permit access to this administration view.
           </p>
           <Link
             to="/"
-            className="min-h-[44px] px-gutter-lg rounded-md bg-emerald-700 text-white font-label text-label-lg inline-flex items-center justify-center"
+            className="min-h-[44px] px-gutter-lg rounded-md bg-admin-green-700 text-white font-label text-label-lg inline-flex items-center justify-center"
           >
             Return to Storefront
           </Link>

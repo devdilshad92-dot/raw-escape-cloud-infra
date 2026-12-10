@@ -71,10 +71,10 @@ interface CoTravelerDraft {
 const EMPTY_CO_TRAVELER: CoTravelerDraft = { fullName: '', dob: '', idProofType: '', idProofNumber: '' };
 
 const INPUT =
-  'min-h-[44px] w-full rounded-xl border border-slate-200 bg-white px-3 text-base text-slate-900 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-600/30';
-const LABEL = 'flex flex-col gap-1 text-xs font-semibold text-slate-500';
+  'min-h-[44px] w-full rounded-xl border border-admin-gray-200 bg-white px-3 text-base text-admin-gray-900 focus:border-admin-green-700 focus:outline-none focus:ring-2 focus:ring-admin-green-600/30';
+const LABEL = 'flex flex-col gap-1 text-xs font-semibold text-admin-gray-500';
 const CHIP =
-  'min-h-[44px] rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600';
+  'min-h-[44px] rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-green-600';
 
 function isToday(iso: string): boolean {
   const d = new Date(iso);
@@ -315,28 +315,28 @@ export function AdminOfflineBookingDesk({
 
   return (
     <section aria-labelledby="offline-desk-heading" className="mx-auto w-full max-w-xl space-y-6 lg:max-w-6xl" data-testid="offline-booking-desk">
-      <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-gutter-lg pb-gutter-lg border-b border-slate-200">
+      <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-gutter-lg pb-gutter-lg border-b border-admin-gray-200">
         <div className="flex flex-col gap-gutter-xs">
-          <span className="font-mono text-mono-sm text-emerald-700 uppercase tracking-wider">WhatsApp Desk</span>
-          <h2 id="offline-desk-heading" className="font-headline text-headline-lg text-slate-900">
+          <span className="font-mono text-mono-sm text-admin-green-700 uppercase tracking-wider">WhatsApp Desk</span>
+          <h2 id="offline-desk-heading" className="font-headline text-headline-lg text-admin-gray-900">
             New Offline Booking
           </h2>
-          <p className="font-body text-body-md text-slate-500 max-w-prose">
+          <p className="font-body text-body-md text-admin-gray-500 max-w-prose">
             Log WhatsApp, Instagram, or walk-in reservations with instant roster links and live batch seat locking.
           </p>
         </div>
 
         <div className="grid grid-cols-3 gap-gutter-sm shrink-0">
-          <div className="px-gutter-md py-gutter-sm rounded-md bg-slate-50 border border-slate-200 flex flex-col gap-gutter-xs">
-            <span className="font-label text-label-sm text-slate-500">Today&apos;s Desk</span>
-            <span className="font-mono text-title-md text-slate-900 tabular-nums">{todaysDeskCount}</span>
+          <div className="px-gutter-md py-gutter-sm rounded-md bg-admin-gray-50 border border-admin-gray-200 flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-sm text-admin-gray-500">Today&apos;s Desk</span>
+            <span className="font-mono text-title-md text-admin-gray-900 tabular-nums">{todaysDeskCount}</span>
           </div>
-          <div className="px-gutter-md py-gutter-sm rounded-md bg-slate-50 border border-slate-200 flex flex-col gap-gutter-xs">
-            <span className="font-label text-label-sm text-slate-500">Seats Held</span>
-            <span className="font-mono text-title-md text-slate-900 tabular-nums">{deskSeatsHeld}</span>
+          <div className="px-gutter-md py-gutter-sm rounded-md bg-admin-gray-50 border border-admin-gray-200 flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-sm text-admin-gray-500">Seats Held</span>
+            <span className="font-mono text-title-md text-admin-gray-900 tabular-nums">{deskSeatsHeld}</span>
           </div>
-          <div className="px-gutter-md py-gutter-sm rounded-md bg-slate-50 border border-slate-200 flex flex-col gap-gutter-xs">
-            <span className="font-label text-label-sm text-slate-500">Pending Bal.</span>
+          <div className="px-gutter-md py-gutter-sm rounded-md bg-admin-gray-50 border border-admin-gray-200 flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-sm text-admin-gray-500">Pending Bal.</span>
             <span className="font-mono text-title-md text-warning tabular-nums">{formatInr(deskPendingBalance)}</span>
           </div>
         </div>
@@ -345,8 +345,8 @@ export function AdminOfflineBookingDesk({
       <div className="space-y-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 lg:space-y-0">
       <div className="space-y-4 lg:col-span-7">
       {created && (
-        <div className="space-y-3 rounded-2xl border border-slate-200/85 bg-white p-4 shadow-sm" data-testid="offline-booking-success" role="status">
-          <div className="rounded-2xl bg-gradient-to-br from-emerald-800 to-emerald-950 p-4 text-white">
+        <div className="space-y-3 rounded-2xl border border-admin-gray-200/85 bg-white p-4 shadow-sm" data-testid="offline-booking-success" role="status">
+          <div className="rounded-2xl bg-gradient-to-br from-admin-green-800 to-admin-green-950 p-4 text-white">
             <p className="text-xs uppercase tracking-wide text-white/80">Saved · Reference</p>
             <p className="font-display text-2xl font-semibold">{created.publicReference}</p>
             <p className="mt-1 text-sm text-white/90">
@@ -358,7 +358,7 @@ export function AdminOfflineBookingDesk({
             href={rosterWhatsAppUrl(created, createdTrip?.title ?? null)}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-[56px] w-full items-center justify-center rounded-2xl bg-emerald-700 px-4 text-base font-semibold text-white"
+            className="flex min-h-[56px] w-full items-center justify-center rounded-2xl bg-admin-green-700 px-4 text-base font-semibold text-white"
           >
             Send Roster Link on WhatsApp
           </a>
@@ -366,23 +366,23 @@ export function AdminOfflineBookingDesk({
             <button
               type="button"
               onClick={() => void copyLink()}
-              className="min-h-[48px] rounded-2xl border border-slate-200 bg-white px-4 text-base font-semibold text-slate-900"
+              className="min-h-[48px] rounded-2xl border border-admin-gray-200 bg-white px-4 text-base font-semibold text-admin-gray-900"
             >
               {copied ? 'Link copied ✓' : 'Copy Roster Link'}
             </button>
             <button
               type="button"
               onClick={() => setCreated(null)}
-              className="min-h-[48px] rounded-2xl px-4 text-base font-semibold text-emerald-700"
+              className="min-h-[48px] rounded-2xl px-4 text-base font-semibold text-admin-green-700"
             >
               Dismiss
             </button>
           </div>
-          <p className="break-all text-xs text-slate-500">{rosterShareUrl(created)}</p>
+          <p className="break-all text-xs text-admin-gray-500">{rosterShareUrl(created)}</p>
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200/85 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-admin-gray-200/85 bg-white shadow-sm">
           <form onSubmit={handleSubmit} aria-label="Quick offline booking" className="flex flex-col">
             <div className="space-y-4 p-4">
               <label className={LABEL}>
@@ -407,10 +407,10 @@ export function AdminOfflineBookingDesk({
                 </label>
                 <div className={LABEL}>
                   <label htmlFor="offline-lead-phone">Lead Phone</label>
-                  <div className="flex min-h-[44px] overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-emerald-700 focus-within:ring-2 focus-within:ring-emerald-600/30">
+                  <div className="flex min-h-[44px] overflow-hidden rounded-xl border border-admin-gray-200 bg-white focus-within:border-admin-green-700 focus-within:ring-2 focus-within:ring-admin-green-600/30">
                     <select
                       aria-label="Lead phone country code"
-                      className="w-[5.5rem] shrink-0 border-0 border-r border-slate-200 bg-slate-50 pl-3 pr-1 text-base font-semibold tabular-nums text-slate-900 focus:outline-none"
+                      className="w-[5.5rem] shrink-0 border-0 border-r border-admin-gray-200 bg-admin-gray-50 pl-3 pr-1 text-base font-semibold tabular-nums text-admin-gray-900 focus:outline-none"
                       value={countryCode}
                       onChange={(e) => {
                         setCountryCode(e.target.value);
@@ -425,7 +425,7 @@ export function AdminOfflineBookingDesk({
                     </select>
                     <input
                       id="offline-lead-phone"
-                      className="min-w-0 flex-1 border-0 bg-transparent px-3 text-base tabular-nums text-slate-900 focus:outline-none"
+                      className="min-w-0 flex-1 border-0 bg-transparent px-3 text-base tabular-nums text-admin-gray-900 focus:outline-none"
                       type="tel"
                       inputMode="numeric"
                       pattern="[0-9]*"
@@ -443,14 +443,14 @@ export function AdminOfflineBookingDesk({
               <div className="grid grid-cols-2 gap-3">
                 <div className={LABEL}>
                   <span id="offline-seats-label">Seats</span>
-                  <div className="flex items-center rounded-xl border border-slate-200 bg-white" role="group" aria-labelledby="offline-seats-label">
-                    <button type="button" onClick={() => changeSeats(-1)} disabled={seatCount <= 1} aria-label="Remove seat" className="min-h-[44px] min-w-[44px] text-xl text-slate-900 disabled:opacity-40">
+                  <div className="flex items-center rounded-xl border border-admin-gray-200 bg-white" role="group" aria-labelledby="offline-seats-label">
+                    <button type="button" onClick={() => changeSeats(-1)} disabled={seatCount <= 1} aria-label="Remove seat" className="min-h-[44px] min-w-[44px] text-xl text-admin-gray-900 disabled:opacity-40">
                       −
                     </button>
-                    <output aria-live="polite" className="flex-1 text-center text-base font-semibold tabular-nums text-slate-900">
+                    <output aria-live="polite" className="flex-1 text-center text-base font-semibold tabular-nums text-admin-gray-900">
                       {seatCount}
                     </output>
-                    <button type="button" onClick={() => changeSeats(1)} disabled={seatCount >= MAX_SEATS} aria-label="Add seat" className="min-h-[44px] min-w-[44px] text-xl text-slate-900 disabled:opacity-40">
+                    <button type="button" onClick={() => changeSeats(1)} disabled={seatCount >= MAX_SEATS} aria-label="Add seat" className="min-h-[44px] min-w-[44px] text-xl text-admin-gray-900 disabled:opacity-40">
                       +
                     </button>
                   </div>
@@ -467,16 +467,16 @@ export function AdminOfflineBookingDesk({
                   />
                 </label>
               </div>
-              <p className="text-sm text-slate-500" data-testid="offline-booking-estimate">
-                Total <span className="font-semibold tabular-nums text-slate-900">{formatInr(estimatedTotal)}</span> · Balance{' '}
-                <span className="font-semibold tabular-nums text-emerald-800">{formatInr(Math.max(0, estimatedTotal - paidVal))}</span>
+              <p className="text-sm text-admin-gray-500" data-testid="offline-booking-estimate">
+                Total <span className="font-semibold tabular-nums text-admin-gray-900">{formatInr(estimatedTotal)}</span> · Balance{' '}
+                <span className="font-semibold tabular-nums text-admin-green-800">{formatInr(Math.max(0, estimatedTotal - paidVal))}</span>
                 {selectedBatch && seatCount > seatsLeft && !allowOverbook && (
                   <span className="block text-red-700">Only {Math.max(0, seatsLeft)} seat(s) left — enable overbook under More options.</span>
                 )}
               </p>
 
               <fieldset>
-                <legend className="mb-2 text-xs font-semibold text-slate-500">Lead / Referral Source</legend>
+                <legend className="mb-2 text-xs font-semibold text-admin-gray-500">Lead / Referral Source</legend>
                 <div className="flex flex-wrap gap-2">
                   {referralChips.map((chip) => {
                     const active = chip.toLowerCase() === referral.trim().toLowerCase();
@@ -486,14 +486,14 @@ export function AdminOfflineBookingDesk({
                         type="button"
                         aria-pressed={active}
                         onClick={() => setReferral(active ? '' : chip)}
-                        className={`${CHIP} ${active ? 'border-emerald-700 bg-emerald-800 text-white' : 'border-slate-200/50 bg-white text-slate-900'}`}
+                        className={`${CHIP} ${active ? 'border-admin-green-700 bg-admin-green-800 text-white' : 'border-admin-gray-200/50 bg-white text-admin-gray-900'}`}
                       >
                         {chip}
                       </button>
                     );
                   })}
                   {!isAddingReferrer && (
-                    <button type="button" onClick={() => setIsAddingReferrer(true)} className={`${CHIP} border-dashed border-slate-300 text-emerald-700`}>
+                    <button type="button" onClick={() => setIsAddingReferrer(true)} className={`${CHIP} border-dashed border-admin-gray-300 text-admin-green-700`}>
                       + Add Referrer
                     </button>
                   )}
@@ -512,22 +512,22 @@ export function AdminOfflineBookingDesk({
                 )}
               </fieldset>
 
-              <details className="group rounded-2xl border border-slate-200 bg-white">
-                <summary className="flex min-h-[48px] cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">
-                  <span aria-hidden="true" className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-emerald-700 group-open:hidden">+</span>
-                  <span aria-hidden="true" className="hidden h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-emerald-700 group-open:inline-flex">−</span>
+              <details className="group rounded-2xl border border-admin-gray-200 bg-white">
+                <summary className="flex min-h-[48px] cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold text-admin-gray-900 [&::-webkit-details-marker]:hidden">
+                  <span aria-hidden="true" className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-admin-gray-100 text-admin-green-700 group-open:hidden">+</span>
+                  <span aria-hidden="true" className="hidden h-6 w-6 items-center justify-center rounded-full bg-admin-gray-100 text-admin-green-700 group-open:inline-flex">−</span>
                   Add traveler IDs &amp; DOB now (optional)
                 </summary>
                 <div className="space-y-3 px-4 pb-4">
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-admin-gray-500">
                     Skip this — the customer can fill the group from the roster link. Anything entered here is saved with the booking.
                   </p>
-                  <div className="space-y-2 rounded-xl border border-slate-200/60 bg-slate-50 p-3" data-testid="offline-lead-traveller">
-                    <p className="text-xs font-semibold text-emerald-800">
-                      Traveller 1 · Lead <span className="font-normal text-slate-500">(synced with Lead Name)</span>
+                  <div className="space-y-2 rounded-xl border border-admin-gray-200/60 bg-admin-gray-50 p-3" data-testid="offline-lead-traveller">
+                    <p className="text-xs font-semibold text-admin-green-800">
+                      Traveller 1 · Lead <span className="font-normal text-admin-gray-500">(synced with Lead Name)</span>
                     </p>
                     <input
-                      className={`${INPUT} bg-slate-50`}
+                      className={`${INPUT} bg-admin-gray-50`}
                       aria-label="Traveller 1 full name"
                       placeholder="Enter Lead Name above"
                       value={leadName}
@@ -565,8 +565,8 @@ export function AdminOfflineBookingDesk({
                     />
                   </div>
                   {Array.from({ length: seatCount - 1 }, (_, idx) => coTravelers[idx] ?? EMPTY_CO_TRAVELER).map((t, idx) => (
-                    <div key={idx} className="space-y-2 rounded-xl bg-slate-50 p-3">
-                      <p className="text-xs font-semibold text-emerald-800">Traveller {idx + 2}</p>
+                    <div key={idx} className="space-y-2 rounded-xl bg-admin-gray-50 p-3">
+                      <p className="text-xs font-semibold text-admin-green-800">Traveller {idx + 2}</p>
                       <input
                         className={INPUT}
                         aria-label={`Traveller ${idx + 2} full name`}
@@ -606,14 +606,14 @@ export function AdminOfflineBookingDesk({
                       />
                     </div>
                   ))}
-                  {seatCount === 1 && <p className="text-xs text-slate-500">Add seats to list co-travellers.</p>}
+                  {seatCount === 1 && <p className="text-xs text-admin-gray-500">Add seats to list co-travellers.</p>}
                 </div>
               </details>
 
-              <details className="group rounded-2xl border border-slate-200 bg-white">
-                <summary className="flex min-h-[48px] cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">
-                  <span aria-hidden="true" className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-emerald-700 group-open:hidden">+</span>
-                  <span aria-hidden="true" className="hidden h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-emerald-700 group-open:inline-flex">−</span>
+              <details className="group rounded-2xl border border-admin-gray-200 bg-white">
+                <summary className="flex min-h-[48px] cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold text-admin-gray-900 [&::-webkit-details-marker]:hidden">
+                  <span aria-hidden="true" className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-admin-gray-100 text-admin-green-700 group-open:hidden">+</span>
+                  <span aria-hidden="true" className="hidden h-6 w-6 items-center justify-center rounded-full bg-admin-gray-100 text-admin-green-700 group-open:inline-flex">−</span>
                   More options: Discount, Pickup, Email
                 </summary>
                 <div className="grid grid-cols-1 gap-3 px-4 pb-4 min-[400px]:grid-cols-2">
@@ -671,9 +671,9 @@ export function AdminOfflineBookingDesk({
                   </label>
                   {selectedTrip?.gearItems && selectedTrip.gearItems.length > 0 && (
                     <div className="space-y-2 min-[400px]:col-span-2">
-                      <p className="text-xs font-semibold text-slate-500">Gear Add-ons</p>
+                      <p className="text-xs font-semibold text-admin-gray-500">Gear Add-ons</p>
                       {selectedTrip.gearItems.map((item) => (
-                        <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-2 text-sm">
+                        <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-admin-gray-50 p-2 text-sm">
                           <span>{item.name}</span>
                           <div className="flex gap-3">
                             {(['RENT', 'BUY'] as const).map((mode) => {
@@ -693,7 +693,7 @@ export function AdminOfflineBookingDesk({
                                         [gearKey(item.id, mode)]: Math.max(0, Number.parseInt(e.target.value || '0', 10) || 0),
                                       }))
                                     }
-                                    className="min-h-[44px] w-14 rounded-lg border border-slate-200 px-1 text-right text-base"
+                                    className="min-h-[44px] w-14 rounded-lg border border-admin-gray-200 px-1 text-right text-base"
                                   />
                                 </label>
                               );
@@ -716,11 +716,11 @@ export function AdminOfflineBookingDesk({
                 </p>
               )}
             </div>
-            <div className="sticky bottom-0 border-t border-slate-200 bg-white p-4">
+            <div className="sticky bottom-0 border-t border-admin-gray-200 bg-white p-4">
               <button
                 type="submit"
                 disabled={isSaving || !selectedBatch}
-                className="min-h-[52px] w-full rounded-2xl bg-emerald-700 px-4 text-base font-semibold text-white disabled:opacity-50"
+                className="min-h-[52px] w-full rounded-2xl bg-admin-green-700 px-4 text-base font-semibold text-white disabled:opacity-50"
               >
                 {isSaving ? 'Saving…' : 'Create Offline Booking'}
               </button>
@@ -729,12 +729,12 @@ export function AdminOfflineBookingDesk({
       </div>
       </div>
 
-      <section aria-labelledby="offline-recent-heading" className="space-y-2 rounded-2xl border border-slate-200/85 bg-white p-4 shadow-sm lg:col-span-5">
-        <h3 id="offline-recent-heading" className="font-display text-lg font-semibold text-slate-900">
+      <section aria-labelledby="offline-recent-heading" className="space-y-2 rounded-2xl border border-admin-gray-200/85 bg-white p-4 shadow-sm lg:col-span-5">
+        <h3 id="offline-recent-heading" className="font-display text-lg font-semibold text-admin-gray-900">
           Today&apos;s / Recent Offline Bookings
         </h3>
         {recentOffline.length === 0 ? (
-          <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No offline bookings yet.</p>
+          <p className="rounded-xl bg-admin-gray-50 p-4 text-sm text-admin-gray-500">No offline bookings yet.</p>
         ) : (
           <ul className="space-y-2">
             {recentOffline.map((b) => {

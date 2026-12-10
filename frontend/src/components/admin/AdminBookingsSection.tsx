@@ -573,14 +573,14 @@ export function AdminBookingsSection({
   return (
     <section
       aria-labelledby="bookings-mgr-heading"
-      className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
+      className="bg-white border border-admin-gray-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div>
-          <h2 id="bookings-mgr-heading" className="font-headline text-headline-md text-slate-900">
+          <h2 id="bookings-mgr-heading" className="font-headline text-headline-md text-admin-gray-900">
             Booking, Payment &amp; Refund Ledger
           </h2>
-          <p className="font-body text-body-md text-slate-500">
+          <p className="font-body text-body-md text-admin-gray-500">
             Search passenger manifests, audit reservation states, and initiate authorized refunds.
           </p>
         </div>
@@ -590,7 +590,7 @@ export function AdminBookingsSection({
             <button
               type="button"
               onClick={onOpenOfflineDesk}
-              className="min-h-[44px] px-gutter-md rounded-md bg-emerald-700 text-white font-label text-label-lg"
+              className="min-h-[44px] px-gutter-md rounded-md bg-admin-green-700 text-white font-label text-label-lg"
             >
               + New Offline Booking
             </button>
@@ -599,7 +599,7 @@ export function AdminBookingsSection({
             type="button"
             disabled={isBusy}
             onClick={() => void handleExport('xlsx')}
-            className="min-h-[40px] px-gutter-md rounded-md border border-slate-300 bg-white font-label text-label-md"
+            className="min-h-[40px] px-gutter-md rounded-md border border-admin-gray-300 bg-white font-label text-label-md"
           >
             Export Excel
           </button>
@@ -607,7 +607,7 @@ export function AdminBookingsSection({
             type="button"
             disabled={isBusy}
             onClick={() => void handleExport('pdf')}
-            className="min-h-[40px] px-gutter-md rounded-md border border-slate-300 bg-white font-label text-label-md"
+            className="min-h-[40px] px-gutter-md rounded-md border border-admin-gray-300 bg-white font-label text-label-md"
           >
             Manifest PDF
           </button>
@@ -615,7 +615,7 @@ export function AdminBookingsSection({
             type="button"
             disabled={isBusy}
             onClick={() => void handleRefreshFromServer(true)}
-            className="min-h-[40px] px-gutter-md rounded-md border border-slate-300 bg-white font-label text-label-md"
+            className="min-h-[40px] px-gutter-md rounded-md border border-admin-gray-300 bg-white font-label text-label-md"
           >
             Sync Bookings
           </button>
@@ -633,7 +633,7 @@ export function AdminBookingsSection({
               setCurrentPage(1);
             }}
             placeholder="Search reference, traveler name, email, or phone..."
-            className="flex-1 min-w-[220px] min-h-[42px] rounded-xl border border-slate-200 bg-white px-3.5 font-body text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:outline-none"
+            className="flex-1 min-w-[220px] min-h-[42px] rounded-xl border border-admin-gray-200 bg-white px-3.5 font-body text-sm text-admin-gray-900 placeholder:text-admin-gray-400 focus:border-admin-green-700 focus:outline-none"
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:items-center gap-2.5 shrink-0">
@@ -652,7 +652,7 @@ export function AdminBookingsSection({
                 }
                 setCurrentPage(1);
               }}
-              className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 font-mono text-xs text-slate-900 focus:border-emerald-700 focus:outline-none"
+              className="min-h-[42px] rounded-xl border border-admin-gray-200 bg-white px-3 font-mono text-xs text-admin-gray-900 focus:border-admin-green-700 focus:outline-none"
             >
               <option value="ALL">All Trips</option>
               {activeTrips.map((trip) => (
@@ -669,7 +669,7 @@ export function AdminBookingsSection({
                 setBatchFilter(e.target.value);
                 setCurrentPage(1);
               }}
-              className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 font-mono text-xs text-slate-900 focus:border-emerald-700 focus:outline-none"
+              className="min-h-[42px] rounded-xl border border-admin-gray-200 bg-white px-3 font-mono text-xs text-admin-gray-900 focus:border-admin-green-700 focus:outline-none"
             >
               <option value="ALL">All Batches</option>
               {availableBatches.map((batch) => {
@@ -692,7 +692,7 @@ export function AdminBookingsSection({
                 setSourceFilter(e.target.value);
                 setCurrentPage(1);
               }}
-              className="min-h-[42px] rounded-xl border border-slate-200 bg-white px-3 font-mono text-xs text-slate-900 focus:border-emerald-700 focus:outline-none"
+              className="min-h-[42px] rounded-xl border border-admin-gray-200 bg-white px-3 font-mono text-xs text-admin-gray-900 focus:border-admin-green-700 focus:outline-none"
             >
               {SOURCE_FILTERS.map((sf) => (
                 <option key={sf.value} value={sf.value}>
@@ -717,8 +717,8 @@ export function AdminBookingsSection({
                   }}
                   className={
                     isActive
-                      ? 'rounded-full bg-emerald-700 px-3.5 py-1.5 font-label text-xs font-semibold text-white shadow-xs transition-colors'
-                      : 'rounded-full border border-slate-200 bg-white px-3.5 py-1.5 font-label text-xs font-medium text-slate-600 hover:border-emerald-700/40 hover:text-slate-900 transition-colors'
+                      ? 'rounded-full bg-admin-green-700 px-3.5 py-1.5 font-label text-xs font-semibold text-white shadow-xs transition-colors'
+                      : 'rounded-full border border-admin-gray-200 bg-white px-3.5 py-1.5 font-label text-xs font-medium text-admin-gray-600 hover:border-admin-green-700/40 hover:text-admin-gray-900 transition-colors'
                   }
                 >
                   {pill.label}
@@ -734,7 +734,7 @@ export function AdminBookingsSection({
               setStatusFilter(e.target.value);
               setCurrentPage(1);
             }}
-            className="min-h-[34px] rounded-full border border-slate-200 bg-white px-3 font-mono text-xs text-slate-700 focus:border-emerald-700 focus:outline-none"
+            className="min-h-[34px] rounded-full border border-admin-gray-200 bg-white px-3 font-mono text-xs text-admin-gray-700 focus:border-admin-green-700 focus:outline-none"
           >
             {BOOKING_STATUS_FILTERS.map((st) => (
               <option key={st} value={st}>
@@ -753,62 +753,62 @@ export function AdminBookingsSection({
         data-testid="bookings-kpi-strip"
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"
       >
-        <div className="bg-white border border-slate-200/80 border-l-4 border-l-emerald-700 rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(11,31,23,0.03)] flex items-start justify-between gap-3">
+        <div className="bg-white border border-admin-gray-200/80 border-l-4 border-l-admin-green-700 rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(11,31,23,0.03)] flex items-start justify-between gap-3">
           <div>
-            <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+            <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-admin-green-800">
               Confirmed Seats
             </p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">
+            <p className="mt-1 text-2xl font-bold tabular-nums text-admin-gray-900">
               {kpis.confirmedSeats}
             </p>
-            <p className="mt-0.5 font-body text-xs text-slate-500">Active trekkers booked</p>
+            <p className="mt-0.5 font-body text-xs text-admin-gray-500">Active trekkers booked</p>
           </div>
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800">
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-admin-green-50 text-admin-green-800">
             <Users className="h-4 w-4" aria-hidden="true" />
           </span>
         </div>
 
-        <div className="bg-white border border-slate-200/80 border-l-4 border-l-emerald-700 rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(11,31,23,0.03)] flex items-start justify-between gap-3">
+        <div className="bg-white border border-admin-gray-200/80 border-l-4 border-l-admin-green-700 rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(11,31,23,0.03)] flex items-start justify-between gap-3">
           <div>
-            <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+            <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-admin-green-800">
               Collected Amount
             </p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">
+            <p className="mt-1 text-2xl font-bold tabular-nums text-admin-gray-900">
               ₹{kpis.collectedAmountInr.toLocaleString('en-IN')}
             </p>
-            <p className="mt-0.5 font-body text-xs text-slate-500">Online &amp; offline receipts</p>
+            <p className="mt-0.5 font-body text-xs text-admin-gray-500">Online &amp; offline receipts</p>
           </div>
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800">
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-admin-green-50 text-admin-green-800">
             <IndianRupee className="h-4 w-4" aria-hidden="true" />
           </span>
         </div>
 
-        <div className="bg-white border border-slate-200/80 border-l-4 border-l-[#C5A059] rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(11,31,23,0.03)] flex items-start justify-between gap-3">
+        <div className="bg-white border border-admin-gray-200/80 border-l-4 border-l-[#C5A059] rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(11,31,23,0.03)] flex items-start justify-between gap-3">
           <div>
-            <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+            <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-admin-green-800">
               Pending Balance Due
             </p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-800">
+            <p className="mt-1 text-2xl font-bold tabular-nums text-admin-green-800">
               ₹{kpis.pendingBalanceInr.toLocaleString('en-IN')}
             </p>
-            <p className="mt-0.5 font-body text-xs text-slate-500">Remaining advance dues</p>
+            <p className="mt-0.5 font-body text-xs text-admin-gray-500">Remaining advance dues</p>
           </div>
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-emerald-800">
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-admin-green-800">
             <Clock className="h-4 w-4" aria-hidden="true" />
           </span>
         </div>
 
-        <div className="bg-white border border-slate-200/80 border-l-4 border-l-emerald-700 rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(11,31,23,0.03)] flex items-start justify-between gap-3">
+        <div className="bg-white border border-admin-gray-200/80 border-l-4 border-l-admin-green-700 rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(11,31,23,0.03)] flex items-start justify-between gap-3">
           <div>
-            <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+            <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-admin-green-800">
               Checked-In
             </p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">
+            <p className="mt-1 text-2xl font-bold tabular-nums text-admin-gray-900">
               {kpis.checkedInCount} / {kpis.eligibleCheckInCount}
             </p>
-            <p className="mt-0.5 font-body text-xs text-slate-500">Verified at basecamp</p>
+            <p className="mt-0.5 font-body text-xs text-admin-gray-500">Verified at basecamp</p>
           </div>
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800">
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-admin-green-50 text-admin-green-800">
             <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
           </span>
         </div>
@@ -817,14 +817,14 @@ export function AdminBookingsSection({
       {permitProgress.total > 0 && (
         <div
           data-testid="permit-progress"
-          className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/40 bg-slate-50 p-3"
+          className="flex flex-wrap items-center gap-2 rounded-2xl border border-admin-gray-200/40 bg-admin-gray-50 p-3"
         >
-          <p className="mr-auto text-sm font-semibold text-slate-900">
+          <p className="mr-auto text-sm font-semibold text-admin-gray-900">
             Permits:{' '}
             <span className="tabular-nums">
               {permitProgress.taken} / {permitProgress.total}
             </span>{' '}
-            Taken • <span className="tabular-nums text-emerald-800">{permitProgress.pending}</span> Pending
+            Taken • <span className="tabular-nums text-admin-green-800">{permitProgress.pending}</span> Pending
           </p>
           <button
             type="button"
@@ -835,8 +835,8 @@ export function AdminBookingsSection({
             }}
             className={`min-h-[44px] rounded-full px-4 text-sm font-semibold ${
               permitPendingOnly
-                ? 'bg-emerald-700 text-white'
-                : 'border border-slate-200 bg-white text-slate-900'
+                ? 'bg-admin-green-700 text-white'
+                : 'border border-admin-gray-200 bg-white text-admin-gray-900'
             }`}
           >
             {permitPendingOnly ? 'Showing Pending Permits ✕' : 'Show Pending Permits Only'}
@@ -858,7 +858,7 @@ export function AdminBookingsSection({
       {isMobileViewport ? (
         <div data-testid="mobile-field-roster" className="flex flex-col gap-3">
           {filteredBookings.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white px-5 py-8 text-center text-slate-500">
+            <div className="rounded-2xl border border-admin-gray-200 bg-white px-5 py-8 text-center text-admin-gray-500">
               No matching bookings found.
             </div>
           ) : (
@@ -876,21 +876,21 @@ export function AdminBookingsSection({
                 <article
                   key={booking.id}
                   data-testid={`mobile-roster-card-${booking.publicReference}`}
-                  className="rounded-2xl border border-slate-200/85 bg-white p-4 shadow-sm flex flex-col gap-3"
+                  className="rounded-2xl border border-admin-gray-200/85 bg-white p-4 shadow-sm flex flex-col gap-3"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-mono text-xs font-semibold text-emerald-800">
+                      <p className="font-mono text-xs font-semibold text-admin-green-800">
                         {booking.publicReference}
                         {booking.bookingSource && booking.bookingSource !== 'WEBSITE'
                           ? ` · ${booking.bookingSource}`
                           : ''}
                         {booking.leadReferralSource ? ` · Lead: ${booking.leadReferralSource}` : ''}
                       </p>
-                      <h3 className="font-body text-base font-semibold text-slate-900 truncate">
+                      <h3 className="font-body text-base font-semibold text-admin-gray-900 truncate">
                         {booking.leadName}
                       </h3>
-                      <p className="font-mono text-xs text-slate-500 truncate">
+                      <p className="font-mono text-xs text-admin-gray-500 truncate">
                         {booking.leadPhone}
                       </p>
                     </div>
@@ -901,7 +901,7 @@ export function AdminBookingsSection({
                     <div>
                       <span
                         data-testid={`admin-booking-trip-batch-${booking.publicReference}`}
-                        className="inline-flex items-center rounded-full border border-emerald-700/20 bg-emerald-50/70 px-2.5 py-0.5 font-label text-[11px] font-medium text-slate-900"
+                        className="inline-flex items-center rounded-full border border-admin-green-700/20 bg-admin-green-50/70 px-2.5 py-0.5 font-label text-[11px] font-medium text-admin-gray-900"
                       >
                         {trip ? trip.title : batch?.batchCode}
                         {batch ? ` • ${formatBatchShortDate(batch.startDate)}` : ''}
@@ -909,17 +909,17 @@ export function AdminBookingsSection({
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between border-y border-slate-100 py-2 text-xs font-mono tabular-nums">
-                    <span className="text-slate-600">{booking.seatCount} Seat(s)</span>
-                    <span className="font-semibold text-slate-900">
+                  <div className="flex items-center justify-between border-y border-admin-gray-100 py-2 text-xs font-mono tabular-nums">
+                    <span className="text-admin-gray-600">{booking.seatCount} Seat(s)</span>
+                    <span className="font-semibold text-admin-gray-900">
                       ₹{booking.totalAmountInr.toLocaleString('en-IN')}
                     </span>
                     {(booking.balanceDueInr ?? 0) > 0 ? (
-                      <span className="font-semibold text-emerald-800">
+                      <span className="font-semibold text-admin-green-800">
                         Due ₹{(booking.balanceDueInr ?? 0).toLocaleString('en-IN')}
                       </span>
                     ) : (
-                      <span className="text-emerald-800">Settled</span>
+                      <span className="text-admin-green-800">Settled</span>
                     )}
                   </div>
 
@@ -931,8 +931,8 @@ export function AdminBookingsSection({
                         onClick={() => void handleToggleCheckIn(booking)}
                         className={
                           booking.checkedInAt
-                            ? 'min-h-[44px] w-full rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-sm font-semibold text-emerald-800'
-                            : 'min-h-[44px] w-full rounded-xl bg-emerald-700 px-3 text-sm font-semibold text-white'
+                            ? 'min-h-[44px] w-full rounded-xl border border-admin-green-300 bg-admin-green-50 px-3 text-sm font-semibold text-admin-green-800'
+                            : 'min-h-[44px] w-full rounded-xl bg-admin-green-700 px-3 text-sm font-semibold text-white'
                         }
                       >
                         {booking.checkedInAt ? 'Checked In ✓' : 'Check In'}
@@ -946,7 +946,7 @@ export function AdminBookingsSection({
                           onClick={() => void handleToggleForestPermit(booking)}
                           className={
                             booking.forestPermitTaken
-                              ? 'min-h-[44px] rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800'
+                              ? 'min-h-[44px] rounded-xl border border-admin-green-300 bg-admin-green-50 px-3 text-xs font-semibold text-admin-green-800'
                               : 'min-h-[44px] rounded-xl border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-800'
                           }
                         >
@@ -955,7 +955,7 @@ export function AdminBookingsSection({
                         <button
                           type="button"
                           onClick={() => openRosterEditor(booking)}
-                          className="min-h-[44px] rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-semibold text-slate-900"
+                          className="min-h-[44px] rounded-xl border border-admin-gray-300 bg-admin-gray-50 px-3 text-xs font-semibold text-admin-gray-900"
                         >
                           Roster ({booking.travelers?.length ?? booking.seatCount})
                         </button>
@@ -971,7 +971,7 @@ export function AdminBookingsSection({
                             setStatusTarget(null);
                             setRefundTarget(null);
                           }}
-                          className="min-h-[44px] rounded-xl border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-emerald-800"
+                          className="min-h-[44px] rounded-xl border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-admin-green-800"
                         >
                           Record Balance
                         </button>
@@ -981,7 +981,7 @@ export function AdminBookingsSection({
                           href={buildQuickWhatsAppHref(booking, whatsappTemplates)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className={`min-h-[44px] inline-flex items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 text-xs font-semibold text-emerald-800 ${showRecordBalance ? '' : 'col-span-2'}`}
+                          className={`min-h-[44px] inline-flex items-center justify-center rounded-xl border border-admin-green-200 bg-admin-green-50/70 px-3 text-xs font-semibold text-admin-green-800 ${showRecordBalance ? '' : 'col-span-2'}`}
                         >
                           WhatsApp
                         </a>
@@ -1009,10 +1009,10 @@ export function AdminBookingsSection({
               )}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 font-body text-body-sm">
+          <tbody className="divide-y divide-admin-gray-100 font-body text-body-sm">
             {filteredBookings.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-5 py-8 text-center text-slate-500">
+                <td colSpan={6} className="px-5 py-8 text-center text-admin-gray-500">
                   No matching bookings found.
                 </td>
               </tr>
@@ -1022,29 +1022,29 @@ export function AdminBookingsSection({
                 const trip = batch ? tripsById.get(batch.tripId) : undefined;
                 return (
                 <tr key={booking.id} className={ADMIN_TABLE_TR}>
-                  <td className={`${ADMIN_TABLE_TD} font-mono text-slate-900`}>
+                  <td className={`${ADMIN_TABLE_TD} font-mono text-admin-gray-900`}>
                     <div>{booking.publicReference}</div>
                     {booking.bookingSource && booking.bookingSource !== 'WEBSITE' && (
-                      <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-900 text-[10px]">
+                      <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-admin-green-50 text-admin-green-900 text-[10px]">
                         {booking.bookingSource}
                       </span>
                     )}
                     {booking.leadReferralSource && (
-                      <div className="mt-0.5 text-[11px] font-label text-emerald-700">
+                      <div className="mt-0.5 text-[11px] font-label text-admin-green-700">
                         Lead: {booking.leadReferralSource}
                       </div>
                     )}
                   </td>
                   <td className={ADMIN_TABLE_TD}>
-                    <div className="font-medium text-slate-900">{booking.leadName}</div>
-                    <div className="font-mono text-mono-sm text-slate-500">
+                    <div className="font-medium text-admin-gray-900">{booking.leadName}</div>
+                    <div className="font-mono text-mono-sm text-admin-gray-500">
                       {booking.leadEmail} • {booking.leadPhone}
                     </div>
                     {(trip || batch) && (
                       <div className="mt-1">
                         <span
                           data-testid={`admin-booking-trip-batch-${booking.publicReference}`}
-                          className="inline-flex items-center rounded-full border border-emerald-700/20 bg-emerald-50/70 px-2.5 py-0.5 font-label text-[11px] font-medium text-slate-900"
+                          className="inline-flex items-center rounded-full border border-admin-green-700/20 bg-admin-green-50/70 px-2.5 py-0.5 font-label text-[11px] font-medium text-admin-gray-900"
                         >
                           {trip ? trip.title : batch?.batchCode}
                           {batch ? ` • ${formatBatchShortDate(batch.startDate)}` : ''}
@@ -1054,7 +1054,7 @@ export function AdminBookingsSection({
                     {booking.packageName && (
                       <div
                         data-testid={`admin-booking-package-${booking.publicReference}`}
-                        className="font-label text-label-sm text-emerald-700"
+                        className="font-label text-label-sm text-admin-green-700"
                       >
                         {booking.packageName}
                         {booking.packagePickupLocation
@@ -1065,7 +1065,7 @@ export function AdminBookingsSection({
                     {booking.gearAddons && booking.gearAddons.length > 0 && (
                       <div
                         data-testid={`admin-booking-gear-${booking.publicReference}`}
-                        className="font-mono text-mono-sm text-slate-500"
+                        className="font-mono text-mono-sm text-admin-gray-500"
                       >
                         Gear: {booking.gearAddons.map(describeGearLine).join(', ')} (₹
                         {(booking.addonsTotalInr ?? 0).toLocaleString('en-IN')})
@@ -1078,7 +1078,7 @@ export function AdminBookingsSection({
                   <td className={`${ADMIN_TABLE_TD} font-mono tabular-nums`}>
                     ₹{booking.totalAmountInr.toLocaleString('en-IN')}
                     {(booking.groupDiscountInr ?? 0) + (booking.promoDiscountInr ?? 0) > 0 && (
-                      <div className="text-mono-sm text-slate-500">
+                      <div className="text-mono-sm text-admin-gray-500">
                         −₹
                         {(
                           (booking.groupDiscountInr ?? 0) + (booking.promoDiscountInr ?? 0)
@@ -1113,7 +1113,7 @@ export function AdminBookingsSection({
                           onClick={() => void handleToggleForestPermit(booking)}
                           className={
                             booking.forestPermitTaken
-                              ? 'inline-flex items-center rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-100'
+                              ? 'inline-flex items-center rounded-full border border-admin-green-300 bg-admin-green-50 px-2 py-0.5 text-[10px] font-semibold text-admin-green-800 hover:bg-admin-green-100'
                               : 'inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 hover:bg-amber-100'
                           }
                           title="Toggle Forest Permit Status"
@@ -1121,7 +1121,7 @@ export function AdminBookingsSection({
                           {booking.forestPermitTaken ? 'Permit Taken ✓' : 'Permit Pending'}
                         </button>
                       ) : (
-                        <span className="text-[10px] font-mono text-slate-500">
+                        <span className="text-[10px] font-mono text-admin-gray-500">
                           {booking.forestPermitTaken ? 'Permit Taken' : 'Permit Pending'}
                         </span>
                       )}
@@ -1150,7 +1150,7 @@ export function AdminBookingsSection({
                             href={buildQuickWhatsAppHref(booking, whatsappTemplates)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1.5 text-xs font-medium text-emerald-800 hover:border-emerald-700 transition-colors"
+                            className="inline-flex items-center justify-center rounded-lg border border-admin-green-200 bg-admin-green-50/70 px-2.5 py-1.5 text-xs font-medium text-admin-green-800 hover:border-admin-green-700 transition-colors"
                           >
                             WhatsApp
                           </a>
@@ -1172,7 +1172,7 @@ export function AdminBookingsSection({
                               onClick={() => void handleToggleCheckIn(booking)}
                               className={
                                 booking.checkedInAt
-                                  ? 'inline-flex items-center justify-center rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition-colors'
+                                  ? 'inline-flex items-center justify-center rounded-lg border border-admin-green-300 bg-admin-green-50 px-2.5 py-1.5 text-xs font-semibold text-admin-green-800 hover:bg-admin-green-100 transition-colors'
                                   : ADMIN_TABLE_ACTION_BTN
                               }
                             >
@@ -1206,7 +1206,7 @@ export function AdminBookingsSection({
                                 e.stopPropagation();
                                 setOpenMenuBookingId(isMenuOpen ? null : booking.id);
                               }}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-emerald-700 hover:text-emerald-800 transition-colors"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-admin-gray-200 bg-white text-admin-gray-600 hover:border-admin-green-700 hover:text-admin-green-800 transition-colors"
                             >
                               <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                             </button>
@@ -1215,7 +1215,7 @@ export function AdminBookingsSection({
                               <div
                                 role="menu"
                                 onClick={(e) => e.stopPropagation()}
-                                className="absolute right-0 top-full z-30 mt-1.5 w-44 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg text-left"
+                                className="absolute right-0 top-full z-30 mt-1.5 w-44 rounded-xl border border-admin-gray-200 bg-white p-1.5 shadow-lg text-left"
                               >
                                 {showComplete && (
                                   <button
@@ -1227,7 +1227,7 @@ export function AdminBookingsSection({
                                       setRefundTarget(null);
                                       setOpenMenuBookingId(null);
                                     }}
-                                    className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-900 hover:bg-slate-100"
+                                    className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs font-medium text-admin-gray-900 hover:bg-admin-gray-100"
                                   >
                                     Mark Completed
                                   </button>
@@ -1243,7 +1243,7 @@ export function AdminBookingsSection({
                                       setRefundTarget(null);
                                       setOpenMenuBookingId(null);
                                     }}
-                                    className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-900 hover:bg-slate-100"
+                                    className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs font-medium text-admin-gray-900 hover:bg-admin-gray-100"
                                   >
                                     Record Balance
                                   </button>
@@ -1258,7 +1258,7 @@ export function AdminBookingsSection({
                                       setStatusTarget(null);
                                       setOpenMenuBookingId(null);
                                     }}
-                                    className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-900 hover:bg-slate-100"
+                                    className="flex w-full items-center rounded-lg px-2.5 py-1.5 text-xs font-medium text-admin-gray-900 hover:bg-admin-gray-100"
                                   >
                                     Refund
                                   </button>
@@ -1308,7 +1308,7 @@ export function AdminBookingsSection({
       {statusTarget && (
         <form
           onSubmit={handleStatusSubmit}
-          className="border-t border-slate-200/60 pt-6 flex flex-col space-y-6"
+          className="border-t border-admin-gray-200/60 pt-6 flex flex-col space-y-6"
         >
           <StudioFormHeader eyebrow="Booking status" titleClassName="text-title-md" title={<>
             Update {statusTarget.publicReference} → {nextStatus}
@@ -1319,20 +1319,20 @@ export function AdminBookingsSection({
             value={statusReason}
             onChange={(e) => setStatusReason(e.target.value)}
             placeholder="Audit reason (required, min 3 characters)"
-            className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md"
+            className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-md"
           />
           <div className="studio-actions">
             <button
               type="submit"
               disabled={isBusy}
-              className="min-h-[40px] px-gutter-md rounded-md bg-emerald-700 text-white font-label text-label-md"
+              className="min-h-[40px] px-gutter-md rounded-md bg-admin-green-700 text-white font-label text-label-md"
             >
               Confirm {nextStatus}
             </button>
             <button
               type="button"
               onClick={() => setStatusTarget(null)}
-              className="min-h-[40px] px-gutter-md rounded-md border border-slate-200 font-label text-label-md"
+              className="min-h-[40px] px-gutter-md rounded-md border border-admin-gray-200 font-label text-label-md"
             >
               Close
             </button>
@@ -1344,19 +1344,19 @@ export function AdminBookingsSection({
         <form
           aria-label={`Record balance for ${balanceTarget.publicReference}`}
           onSubmit={handleBalanceSubmit}
-          className="border-t border-slate-200/60 pt-6 flex flex-col space-y-6"
+          className="border-t border-admin-gray-200/60 pt-6 flex flex-col space-y-6"
         >
           <StudioFormHeader eyebrow="Balance payment" titleClassName="text-title-md" title={<>
             Record ₹{(balanceTarget.balanceDueInr ?? 0).toLocaleString('en-IN')} balance for{' '}
             {balanceTarget.publicReference}
           </>} />
-          <p className="font-body text-body-sm text-slate-500">
+          <p className="font-body text-body-sm text-admin-gray-500">
             Use this once the traveller has paid the remaining balance by cash, UPI, or bank
             transfer. It is saved as a separate payment record for finance.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-slate-500">
+              <span className="font-label text-label-sm text-admin-gray-500">
                 Amount Received (₹)
               </span>
               <input
@@ -1365,15 +1365,15 @@ export function AdminBookingsSection({
                 max={balanceTarget.balanceDueInr ?? 0}
                 value={balanceAmountInr}
                 onChange={(e) => setBalanceAmountInr(e.target.value)}
-                className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-md font-mono text-mono-sm"
+                className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-mono text-mono-sm"
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-slate-500">Method</span>
+              <span className="font-label text-label-sm text-admin-gray-500">Method</span>
               <select
                 value={balanceMethod}
                 onChange={(e) => setBalanceMethod(e.target.value as BalancePaymentMethod)}
-                className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md"
+                className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-md"
               >
                 <option value="UPI">UPI</option>
                 <option value="CASH">Cash</option>
@@ -1381,7 +1381,7 @@ export function AdminBookingsSection({
               </select>
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-slate-500">
+              <span className="font-label text-label-sm text-admin-gray-500">
                 Transaction reference (optional)
               </span>
               <input
@@ -1389,7 +1389,7 @@ export function AdminBookingsSection({
                 maxLength={120}
                 value={balanceReference}
                 onChange={(e) => setBalanceReference(e.target.value)}
-                className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-md font-mono text-mono-sm"
+                className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-mono text-mono-sm"
               />
             </label>
           </div>
@@ -1397,14 +1397,14 @@ export function AdminBookingsSection({
             <button
               type="submit"
               disabled={isBusy}
-              className="min-h-[40px] px-gutter-md rounded-md bg-emerald-700 text-white font-label text-label-md"
+              className="min-h-[40px] px-gutter-md rounded-md bg-admin-green-700 text-white font-label text-label-md"
             >
               Record Payment
             </button>
             <button
               type="button"
               onClick={() => setBalanceTarget(null)}
-              className="min-h-[40px] px-gutter-md rounded-md border border-slate-200 font-label text-label-md"
+              className="min-h-[40px] px-gutter-md rounded-md border border-admin-gray-200 font-label text-label-md"
             >
               Close
             </button>
@@ -1415,7 +1415,7 @@ export function AdminBookingsSection({
       {refundTarget && (
         <form
           onSubmit={handleRefundSubmit}
-          className="border-t border-slate-200/60 pt-6 flex flex-col space-y-6"
+          className="border-t border-admin-gray-200/60 pt-6 flex flex-col space-y-6"
         >
           <StudioFormHeader eyebrow="Refund" titleClassName="text-title-md" title={<>
             Initiate Refund for {refundTarget.publicReference} (Paid online ₹
@@ -1423,7 +1423,7 @@ export function AdminBookingsSection({
           </>} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-slate-500">
+              <span className="font-label text-label-sm text-admin-gray-500">
                 Partial Refund Amount in INR (blank for full refund)
               </span>
               <input
@@ -1432,11 +1432,11 @@ export function AdminBookingsSection({
                 value={refundAmountInr}
                 onChange={(e) => setRefundAmountInr(e.target.value)}
                 placeholder={String(refundTarget.upfrontAmountInr ?? refundTarget.totalAmountInr)}
-                className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-md font-mono text-mono-sm"
+                className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-mono text-mono-sm"
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-slate-500">
+              <span className="font-label text-label-sm text-admin-gray-500">
                 Refund Reason
               </span>
               <input
@@ -1445,7 +1445,7 @@ export function AdminBookingsSection({
                 value={refundReason}
                 onChange={(e) => setRefundReason(e.target.value)}
                 placeholder="Reason for refund"
-                className="min-h-[40px] rounded-md border border-slate-200 bg-white px-gutter-md font-body text-body-md"
+                className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-md"
               />
             </label>
           </div>
@@ -1453,14 +1453,14 @@ export function AdminBookingsSection({
             <button
               type="submit"
               disabled={isBusy}
-              className="min-h-[40px] px-gutter-md rounded-md bg-emerald-700 text-white font-label text-label-md"
+              className="min-h-[40px] px-gutter-md rounded-md bg-admin-green-700 text-white font-label text-label-md"
             >
               Submit Refund
             </button>
             <button
               type="button"
               onClick={() => setRefundTarget(null)}
-              className="min-h-[40px] px-gutter-md rounded-md border border-slate-200 font-label text-label-md"
+              className="min-h-[40px] px-gutter-md rounded-md border border-admin-gray-200 font-label text-label-md"
             >
               Close
             </button>
@@ -1470,25 +1470,25 @@ export function AdminBookingsSection({
       {rosterTarget && (
         <form
           onSubmit={handleSaveRoster}
-          className="p-gutter-lg rounded-lg bg-slate-50 border border-slate-200 flex flex-col gap-gutter-md"
+          className="p-gutter-lg rounded-lg bg-admin-gray-50 border border-admin-gray-200 flex flex-col gap-gutter-md"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="font-headline text-title-md text-slate-900">
+              <h3 className="font-headline text-title-md text-admin-gray-900">
                 Group Roster &amp; Forest Permits — {rosterTarget.publicReference}
               </h3>
-              <p className="font-body text-xs text-slate-500">
+              <p className="font-body text-xs text-admin-gray-500">
                 Edit lead referral source, traveler DOB, ID proofs, and per-traveler forest permits.
               </p>
             </div>
             <label className="flex items-center gap-2 text-xs">
-              <span className="font-label text-slate-500">Lead / Referral:</span>
+              <span className="font-label text-admin-gray-500">Lead / Referral:</span>
               <input
                 type="text"
                 value={rosterReferral}
                 onChange={(e) => setRosterReferral(e.target.value)}
                 placeholder="Shibil / Thasni / Instagram"
-                className="min-h-[36px] rounded border border-slate-200 bg-white px-2 text-xs"
+                className="min-h-[36px] rounded border border-admin-gray-200 bg-white px-2 text-xs"
               />
             </label>
           </div>
@@ -1498,7 +1498,7 @@ export function AdminBookingsSection({
             {rosterRows.map((row, idx) => (
               <div
                 key={row.id ?? `new-${idx}`}
-                className="grid grid-cols-1 sm:grid-cols-6 gap-2 rounded-md border border-slate-200 bg-white p-2.5 items-center"
+                className="grid grid-cols-1 sm:grid-cols-6 gap-2 rounded-md border border-admin-gray-200 bg-white p-2.5 items-center"
               >
                 <input
                   type="text"
@@ -1510,7 +1510,7 @@ export function AdminBookingsSection({
                     )
                   }
                   placeholder={`Traveler ${idx + 1} Name`}
-                  className="min-h-[38px] rounded border border-slate-200 px-2 text-xs"
+                  className="min-h-[38px] rounded border border-admin-gray-200 px-2 text-xs"
                 />
                 <input
                   type="tel"
@@ -1521,7 +1521,7 @@ export function AdminBookingsSection({
                     )
                   }
                   placeholder="Phone"
-                  className="min-h-[38px] rounded border border-slate-200 px-2 text-xs font-mono"
+                  className="min-h-[38px] rounded border border-admin-gray-200 px-2 text-xs font-mono"
                 />
                 <input
                   type="date"
@@ -1532,7 +1532,7 @@ export function AdminBookingsSection({
                     )
                   }
                   aria-label={`Roster Traveler ${idx + 1} DOB`}
-                  className="min-h-[38px] rounded border border-slate-200 px-2 text-xs font-mono"
+                  className="min-h-[38px] rounded border border-admin-gray-200 px-2 text-xs font-mono"
                 />
                 <select
                   value={row.idProofType ?? ''}
@@ -1545,7 +1545,7 @@ export function AdminBookingsSection({
                       ),
                     )
                   }
-                  className="min-h-[38px] rounded border border-slate-200 bg-white px-2 text-xs"
+                  className="min-h-[38px] rounded border border-admin-gray-200 bg-white px-2 text-xs"
                 >
                   <option value="">ID Proof Type</option>
                   <option value="Aadhaar">Aadhaar</option>
@@ -1563,7 +1563,7 @@ export function AdminBookingsSection({
                     )
                   }
                   placeholder="ID Number"
-                  className="min-h-[38px] rounded border border-slate-200 px-2 text-xs font-mono"
+                  className="min-h-[38px] rounded border border-admin-gray-200 px-2 text-xs font-mono"
                 />
                 <button
                   type="button"
@@ -1578,7 +1578,7 @@ export function AdminBookingsSection({
                   }
                   className={
                     row.forestPermitTaken
-                      ? 'min-h-[38px] rounded border border-emerald-300 bg-emerald-50 px-2 text-xs font-semibold text-emerald-800'
+                      ? 'min-h-[38px] rounded border border-admin-green-300 bg-admin-green-50 px-2 text-xs font-semibold text-admin-green-800'
                       : 'min-h-[38px] rounded border border-amber-300 bg-amber-50 px-2 text-xs font-semibold text-amber-800'
                   }
                 >
@@ -1592,14 +1592,14 @@ export function AdminBookingsSection({
             <button
               type="submit"
               disabled={isBusy}
-              className="min-h-[40px] px-gutter-md rounded-md bg-emerald-700 text-white font-label text-label-md"
+              className="min-h-[40px] px-gutter-md rounded-md bg-admin-green-700 text-white font-label text-label-md"
             >
               {isBusy ? 'Saving...' : 'Save Roster & Permits'}
             </button>
             <button
               type="button"
               onClick={() => setRosterTarget(null)}
-              className="min-h-[40px] px-gutter-md rounded-md border border-slate-200 font-label text-label-md"
+              className="min-h-[40px] px-gutter-md rounded-md border border-admin-gray-200 font-label text-label-md"
             >
               Close
             </button>

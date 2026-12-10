@@ -9,9 +9,9 @@ interface AdminLeadSettingsFieldsetProps {
 }
 
 const INPUT_CLASS =
-  'min-h-[40px] rounded-md border border-slate-200 bg-white px-2 text-body-md';
-const LABEL_CLASS = 'font-label text-label-sm text-slate-500';
-const GROUP_CLASS = 'flex flex-col gap-gutter-sm pt-6 border-t border-slate-200/60';
+  'min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-2 text-body-md';
+const LABEL_CLASS = 'font-label text-label-sm text-admin-gray-500';
+const GROUP_CLASS = 'flex flex-col gap-gutter-sm pt-6 border-t border-admin-gray-200/60';
 
 const ENQUIRY_FIELDS: [keyof EnquiryPageCopy, string, number][] = [
   ['heading', 'Heading', 120],
@@ -44,7 +44,7 @@ export function AdminLeadSettingsFieldset({ draft, secretIsSet, onChange }: Admi
 
   return (
     <fieldset data-testid="lead-settings-fieldset" className={GROUP_CLASS}>
-      <legend className="font-label text-label-lg text-slate-900">Leads, Enquiries &amp; Sheets Sync</legend>
+      <legend className="font-label text-label-lg text-admin-gray-900">Leads, Enquiries &amp; Sheets Sync</legend>
 
       <label className="inline-flex items-center gap-gutter-xs font-label text-label-md">
         <input
@@ -110,7 +110,7 @@ export function AdminLeadSettingsFieldset({ draft, secretIsSet, onChange }: Admi
 
       {enquiry && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
-          <p className="md:col-span-2 font-label text-label-md text-slate-900">/enquire page</p>
+          <p className="md:col-span-2 font-label text-label-md text-admin-gray-900">/enquire page</p>
           {ENQUIRY_FIELDS.map(([field, label, max]) => (
             <label key={field} className="flex flex-col gap-1">
               <span className={LABEL_CLASS}>{label}</span>
@@ -128,7 +128,7 @@ export function AdminLeadSettingsFieldset({ draft, secretIsSet, onChange }: Admi
 
       {sections && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
-          <p className="md:col-span-2 font-label text-label-md text-slate-900">Section labels</p>
+          <p className="md:col-span-2 font-label text-label-md text-admin-gray-900">Section labels</p>
           {SECTION_FIELDS.map(([field, label, max]) => (
             <label key={field} className="flex flex-col gap-1">
               <span className={LABEL_CLASS}>{label}</span>
@@ -182,7 +182,7 @@ export function AdminLeadSettingsFieldset({ draft, secretIsSet, onChange }: Admi
           />
         </label>
         {secretIsSet && (
-          <label className="inline-flex items-center gap-gutter-xs font-body text-body-sm text-slate-500">
+          <label className="inline-flex items-center gap-gutter-xs font-body text-body-sm text-admin-gray-500">
             <input
               type="checkbox"
               checked={secret === ''}

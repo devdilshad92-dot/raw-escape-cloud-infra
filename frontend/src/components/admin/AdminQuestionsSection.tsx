@@ -97,24 +97,24 @@ export function AdminQuestionsSection({ getToken }: AdminQuestionsSectionProps) 
     <section
       aria-labelledby="admin-questions-heading"
       data-testid="admin-questions-section"
-      className="p-3.5 sm:p-gutter-lg md:p-gutter-xl rounded-xl bg-slate-50 border border-slate-200 flex flex-col gap-gutter-lg"
+      className="p-3.5 sm:p-gutter-lg md:p-gutter-xl rounded-xl bg-admin-gray-50 border border-admin-gray-200 flex flex-col gap-gutter-lg"
     >
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-slate-200 pb-gutter-md">
+      <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-admin-gray-200 pb-gutter-md">
         <div>
-          <h2 id="admin-questions-heading" className="font-headline text-headline-md text-slate-900">
+          <h2 id="admin-questions-heading" className="font-headline text-headline-md text-admin-gray-900">
             Expedition Q&amp;A Queue
           </h2>
-          <p className="font-body text-body-md text-slate-500">
+          <p className="font-body text-body-md text-admin-gray-500">
             Reply to traveller questions and publish approved answers on destination pages.
           </p>
         </div>
 
         <label className="flex items-center gap-2">
-          <span className="font-label text-label-sm text-slate-500">Status</span>
+          <span className="font-label text-label-sm text-admin-gray-500">Status</span>
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="min-h-[40px] rounded-md border border-slate-200 bg-white px-2 text-body-sm"
+            className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-2 text-body-sm"
           >
             <option value="ALL">All</option>
             <option value="PENDING">Pending</option>
@@ -136,9 +136,9 @@ export function AdminQuestionsSection({ getToken }: AdminQuestionsSectionProps) 
       )}
 
       {isLoading ? (
-        <div aria-busy="true" className="h-32 rounded-lg bg-slate-100 animate-pulse" />
+        <div aria-busy="true" className="h-32 rounded-lg bg-admin-gray-100 animate-pulse" />
       ) : questions.length === 0 ? (
-        <p className="font-body text-body-md text-slate-500">
+        <p className="font-body text-body-md text-admin-gray-500">
           No questions match the current filter.
         </p>
       ) : (
@@ -147,29 +147,29 @@ export function AdminQuestionsSection({ getToken }: AdminQuestionsSectionProps) 
             <article
               key={item.id}
               data-testid={`admin-question-${item.id}`}
-              className="p-gutter-md rounded-lg bg-white border border-slate-200 flex flex-col gap-gutter-sm"
+              className="p-gutter-md rounded-lg bg-white border border-admin-gray-200 flex flex-col gap-gutter-sm"
             >
               <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
                 <div className="flex flex-wrap items-center gap-gutter-xs">
-                  <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 font-mono text-mono-sm">
+                  <span className="px-2 py-0.5 rounded bg-admin-green-100 text-admin-green-900 font-mono text-mono-sm">
                     {item.tripTitle}
                   </span>
-                  <span className="font-label text-label-md text-slate-900">{item.askerName}</span>
+                  <span className="font-label text-label-md text-admin-gray-900">{item.askerName}</span>
                   {item.askerEmail && (
-                    <span className="font-mono text-mono-sm text-slate-500">
+                    <span className="font-mono text-mono-sm text-admin-gray-500">
                       ({item.askerEmail})
                     </span>
                   )}
                 </div>
-                <span className="font-mono text-mono-sm text-emerald-700">
+                <span className="font-mono text-mono-sm text-admin-green-700">
                   {item.status} {item.isPublished ? '· Published' : '· Hidden'}
                 </span>
               </div>
 
-              <p className="font-headline text-title-sm text-slate-900">{item.questionText}</p>
+              <p className="font-headline text-title-sm text-admin-gray-900">{item.questionText}</p>
 
               <label className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-slate-500">
+                <span className="font-label text-label-sm text-admin-gray-500">
                   Expedition Leader Reply
                 </span>
                 <textarea
@@ -180,7 +180,7 @@ export function AdminQuestionsSection({ getToken }: AdminQuestionsSectionProps) 
                     setAnswerDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
                   }
                   placeholder="Write an accurate answer before approving..."
-                  className="w-full rounded-md border border-slate-200 bg-white p-2 text-body-sm"
+                  className="w-full rounded-md border border-admin-gray-200 bg-white p-2 text-body-sm"
                 />
               </label>
 
@@ -189,7 +189,7 @@ export function AdminQuestionsSection({ getToken }: AdminQuestionsSectionProps) 
                   type="button"
                   disabled={busyId === item.id}
                   onClick={() => handleModerate(item, 'APPROVED', true)}
-                  className="min-h-[38px] px-gutter-md rounded-md bg-emerald-700 text-white font-label text-label-sm disabled:opacity-50"
+                  className="min-h-[38px] px-gutter-md rounded-md bg-admin-green-700 text-white font-label text-label-sm disabled:opacity-50"
                 >
                   Approve &amp; Publish
                 </button>
@@ -197,7 +197,7 @@ export function AdminQuestionsSection({ getToken }: AdminQuestionsSectionProps) 
                   type="button"
                   disabled={busyId === item.id}
                   onClick={() => handleModerate(item, 'REJECTED', false)}
-                  className="min-h-[38px] px-gutter-md rounded-md border border-slate-300 font-label text-label-sm disabled:opacity-50"
+                  className="min-h-[38px] px-gutter-md rounded-md border border-admin-gray-300 font-label text-label-sm disabled:opacity-50"
                 >
                   Reject
                 </button>

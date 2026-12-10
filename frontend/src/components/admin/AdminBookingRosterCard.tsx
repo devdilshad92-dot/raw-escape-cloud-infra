@@ -59,24 +59,24 @@ export function AdminBookingRosterCard({
 
   return (
     <article
-      className="rounded-2xl border border-slate-200/40 bg-white p-4"
+      className="rounded-2xl border border-admin-gray-200/40 bg-white p-4"
       data-testid={`roster-card-${booking.publicReference}`}
     >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-base font-semibold text-slate-900">{booking.leadName}</p>
-          <p className="text-xs text-slate-500">
+          <p className="truncate text-base font-semibold text-admin-gray-900">{booking.leadName}</p>
+          <p className="text-xs text-admin-gray-500">
             <span className="font-mono">{booking.publicReference}</span> · {booking.seatCount} seat(s) ·{' '}
             roster {rosterCount}/{booking.seatCount}
             {booking.leadReferralSource ? ` · via ${booking.leadReferralSource}` : ''}
           </p>
           {(tripTitle || batchLabel) && (
-            <p className="truncate text-xs text-slate-500">
+            <p className="truncate text-xs text-admin-gray-500">
               {[tripTitle, batchLabel].filter(Boolean).join(' · ')}
             </p>
           )}
         </div>
-        <span className="rounded-full bg-slate-50 px-2 py-1 text-[11px] font-semibold uppercase text-slate-500">
+        <span className="rounded-full bg-admin-gray-50 px-2 py-1 text-[11px] font-semibold uppercase text-admin-gray-500">
           {booking.status}
         </span>
       </div>
@@ -92,7 +92,7 @@ export function AdminBookingRosterCard({
             )
           }
           className={`min-h-[48px] rounded-xl px-3 text-sm font-semibold transition-colors disabled:opacity-60 ${
-            permit ? 'bg-emerald-700 text-white' : 'border border-accent bg-accent-container text-on-accent-container'
+            permit ? 'bg-admin-green-700 text-white' : 'border border-accent bg-accent-container text-on-accent-container'
           }`}
         >
           {busy === 'permit' ? 'Saving…' : permit ? 'Permit Taken ✓' : 'Permit: Pending'}
@@ -103,12 +103,12 @@ export function AdminBookingRosterCard({
             disabled={!canRecordBalance || !isActive || busy !== null}
             onClick={() => setPickMethod((v) => !v)}
             aria-expanded={pickMethod}
-            className="min-h-[48px] rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-emerald-800 disabled:opacity-60"
+            className="min-h-[48px] rounded-xl border border-admin-gray-200 bg-admin-gray-50 px-3 text-sm font-semibold text-admin-green-800 disabled:opacity-60"
           >
             Balance {formatInr(balance)} → Mark Paid
           </button>
         ) : (
-          <span className="flex min-h-[48px] items-center justify-center rounded-xl bg-emerald-50 px-3 text-sm font-semibold text-emerald-700">
+          <span className="flex min-h-[48px] items-center justify-center rounded-xl bg-admin-green-50 px-3 text-sm font-semibold text-admin-green-700">
             Paid in full ✓
           </span>
         )}
@@ -126,7 +126,7 @@ export function AdminBookingRosterCard({
                   recordAdminBalancePayment(token, booking.id, { method: m.value, amountInr: balance }),
                 )
               }
-              className="min-h-[44px] rounded-xl bg-emerald-700 text-sm font-semibold text-white disabled:opacity-60"
+              className="min-h-[44px] rounded-xl bg-admin-green-700 text-sm font-semibold text-white disabled:opacity-60"
             >
               {busy === 'balance' ? '…' : `${m.label} ✓`}
             </button>
@@ -138,7 +138,7 @@ export function AdminBookingRosterCard({
         href={rosterWhatsAppUrl(booking, tripTitle)}
         target="_blank"
         rel="noopener noreferrer"
-        className="mt-2 flex min-h-[48px] items-center justify-center rounded-xl border border-emerald-700 text-sm font-semibold text-emerald-800"
+        className="mt-2 flex min-h-[48px] items-center justify-center rounded-xl border border-admin-green-700 text-sm font-semibold text-admin-green-800"
       >
         Send Roster Link on WhatsApp
       </a>
