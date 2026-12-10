@@ -104,6 +104,20 @@ describe('elevation profile helpers', () => {
       description: 'No figures.',
       altitudeFt: null,
       distanceKm: null,
+      stay: null,
+      meals: [],
+    });
+
+    const withStay = parseItineraryDrafts([
+      { ...drafts[0], stay: '  Houseboat ', meals: ['Dinner', 'Breakfast'] },
+    ]);
+    expect(withStay.ok && withStay.value[0]).toMatchObject({
+      stay: 'Houseboat',
+      meals: ['Breakfast', 'Dinner'],
+    });
+    expect(parseItineraryDrafts([{ ...drafts[0], stay: 'x'.repeat(81) }])).toEqual({
+      ok: false,
+      error: 'Day 1 stay must be at most 80 characters.',
     });
 
     const badAltitude = parseItineraryDrafts([{ ...drafts[0], altitudeText: '6400.5' }]);

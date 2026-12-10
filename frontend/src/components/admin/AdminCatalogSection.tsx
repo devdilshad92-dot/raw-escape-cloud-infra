@@ -24,7 +24,9 @@ import type {
 import { MAX_VIBE_BADGES, parseVibeBadgesText, vibeBadgesToText } from '../../utils/vibeBadges';
 import {
   EMPTY_ITINERARY_DAY,
+  ITINERARY_MEALS,
   MAX_DAY_ALTITUDE_FT,
+  MAX_DAY_STAY_LENGTH,
   MAX_DAY_DISTANCE_KM,
   parseItineraryDrafts,
   toItineraryDrafts,
@@ -1458,6 +1460,53 @@ export function AdminCatalogSection({
                   >
                     Remove
                   </button>
+                  <div className="md:col-span-12 flex flex-wrap items-center gap-x-gutter-md gap-y-1">
+                    <input
+                      type="text"
+                      maxLength={MAX_DAY_STAY_LENGTH}
+                      aria-label={`Day ${idx + 1} overnight stay`}
+                      placeholder="Overnight stay (e.g. Houseboat)"
+                      value={dayItem.stay}
+                      onChange={(e) =>
+                        setTripDraft((p) => ({
+                          ...p,
+                          structuredLoaded: true,
+                          itinerary: p.itinerary.map((d, i) =>
+                            i === idx ? { ...d, stay: e.target.value } : d,
+                          ),
+                        }))
+                      }
+                      className="min-h-[38px] min-w-[14rem] rounded-md border border-outline-variant bg-surface px-2 text-body-sm"
+                    />
+                    <fieldset className="flex flex-wrap items-center gap-x-gutter-sm">
+                      <legend className="sr-only">Day {idx + 1} meals included</legend>
+                      {ITINERARY_MEALS.map((meal) => (
+                        <label key={meal} className="inline-flex items-center gap-1 min-h-[38px] font-body text-body-sm">
+                          <input
+                            type="checkbox"
+                            checked={dayItem.meals.includes(meal)}
+                            onChange={(e) =>
+                              setTripDraft((p) => ({
+                                ...p,
+                                structuredLoaded: true,
+                                itinerary: p.itinerary.map((d, i) =>
+                                  i === idx
+                                    ? {
+                                        ...d,
+                                        meals: e.target.checked
+                                          ? [...d.meals, meal]
+                                          : d.meals.filter((m) => m !== meal),
+                                      }
+                                    : d,
+                                ),
+                              }))
+                            }
+                          />
+                          {meal}
+                        </label>
+                      ))}
+                    </fieldset>
+                  </div>
                 </div>
               ))}
             </div>

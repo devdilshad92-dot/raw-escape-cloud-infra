@@ -1,4 +1,7 @@
-import type { ItineraryDay } from '../types/landing';
+import type { ItineraryDay, ItineraryMeal } from '../types/landing';
+
+export const ITINERARY_MEALS: ItineraryMeal[] = ['Breakfast', 'Lunch', 'Snacks', 'Dinner'];
+export const MAX_DAY_STAY_LENGTH = 80;
 
 /** Same limits the backend enforces on itinerary figures. */
 export const MAX_DAY_ALTITUDE_FT = 30000;
@@ -106,6 +109,9 @@ export interface ItineraryDayDraft {
   description: string;
   altitudeText: string;
   distanceText: string;
+  /** Overnight stay for the brochure day card; blank sends null. */
+  stay: string;
+  meals: ItineraryMeal[];
 }
 
 export function toItineraryDrafts(days: ItineraryDay[]): ItineraryDayDraft[] {
@@ -114,6 +120,8 @@ export function toItineraryDrafts(days: ItineraryDay[]): ItineraryDayDraft[] {
     description: d.description,
     altitudeText: d.altitudeFt != null ? String(d.altitudeFt) : '',
     distanceText: d.distanceKm != null ? String(d.distanceKm) : '',
+    stay: d.stay ?? '',
+    meals: d.meals ?? [],
   }));
 }
 
@@ -122,6 +130,8 @@ export const EMPTY_ITINERARY_DAY: ItineraryDayDraft = {
   description: '',
   altitudeText: '',
   distanceText: '',
+  stay: '',
+  meals: [],
 };
 
 type ParseResult = { ok: true; value: ItineraryDay[] } | { ok: false; error: string };
@@ -157,12 +167,18 @@ export function parseItineraryDrafts(drafts: ItineraryDayDraft[]): ParseResult {
         error: `Day ${day} distance must be from 0 to ${MAX_DAY_DISTANCE_KM} km.`,
       };
     }
+    const stay = d.stay.trim();
+    if (stay.length > MAX_DAY_STAY_LENGTH) {
+      return { ok: false, error: `Day ${day} stay must be at most ${MAX_DAY_STAY_LENGTH} characters.` };
+    }
     value.push({
       day,
       title: d.title.trim() || `Day ${day}`,
       description: d.description.trim(),
       altitudeFt,
       distanceKm,
+      stay: stay || null,
+      meals: ITINERARY_MEALS.filter((meal) => d.meals.includes(meal)),
     });
   }
   return { ok: true, value };
