@@ -158,7 +158,7 @@ export function LeadCapturePopup({ settings, tripSlug }: LeadCapturePopupProps) 
             <div className="flex items-start justify-between gap-3">
               <div className="flex flex-col gap-2">
                 {settings.leadPopupBadge && (
-                  <span className="self-start font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-champagne-ink">
+                  <span className="self-start font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-secondary">
                     {settings.leadPopupBadge}
                   </span>
                 )}
@@ -179,7 +179,7 @@ export function LeadCapturePopup({ settings, tripSlug }: LeadCapturePopupProps) 
             {/* Monogram crest divider between the greeting and the form. */}
             <div aria-hidden="true" data-testid="lead-popup-crest" className="flex items-center gap-3">
               <span className="h-px flex-1 bg-champagne/40" />
-              <span className="inline-flex h-8 min-w-8 px-1 items-center justify-center rounded-full border border-champagne/60 font-display text-label-sm italic text-champagne-ink">
+              <span className="inline-flex h-8 min-w-8 px-1 items-center justify-center rounded-full border border-secondary/40 font-display text-label-sm italic text-secondary">
                 {monogram || '✦'}
               </span>
               <span className="h-px flex-1 bg-champagne/40" />

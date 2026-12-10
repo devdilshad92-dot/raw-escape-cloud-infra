@@ -364,7 +364,7 @@ export function BookingConfirmationPage() {
 
             {canEditContacts && hubConfig && (
               <EmergencyContactsForm
-                key={booking.publicReference}
+                key={`emergency-${booking.publicReference}`}
                 booking={booking}
                 config={hubConfig}
                 auth={{
@@ -414,7 +414,7 @@ export function BookingConfirmationPage() {
 
             {booking.status !== 'COMPLETED' && booking.packingList && booking.packingList.length > 0 && (
               <PackingChecklist
-                key={booking.publicReference}
+                key={`packing-${booking.publicReference}`}
                 bookingReference={booking.publicReference}
                 groups={booking.packingList}
                 onProgressChange={setPackingProgress}

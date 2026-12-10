@@ -40,7 +40,7 @@ export function EditorialHeading({
       {eyebrow && (
         <p
           className={`font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] ${
-            dark ? 'text-champagne' : 'text-champagne-ink'
+            dark ? 'text-champagne' : 'text-secondary'
           }`}
         >
           {eyebrow}

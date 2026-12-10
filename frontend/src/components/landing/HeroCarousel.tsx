@@ -129,7 +129,7 @@ export function HeroCarousel({ slides, autoplayMs }: HeroCarouselProps) {
                 }`}
               />
               <div className="absolute inset-0 bg-gradient-to-t from-scrim/85 via-scrim/35 to-transparent" />
-              <div className="absolute inset-x-0 bottom-0 px-page-margin pb-16 sm:pb-20 md:px-section md:pb-section flex flex-col gap-gutter-md max-w-3xl">
+              <div className="absolute inset-x-0 bottom-0 px-page-margin pb-16 sm:px-20 sm:pb-20 md:px-20 lg:px-24 md:pb-section flex flex-col gap-gutter-md max-w-4xl">
                 {slide.badgeText && (
                   <span className="self-start inline-flex items-center rounded-full border border-white/25 bg-white/15 backdrop-blur-md px-gutter-md py-1 font-label text-label-sm uppercase tracking-[0.14em] text-white">
                     {slide.badgeText}

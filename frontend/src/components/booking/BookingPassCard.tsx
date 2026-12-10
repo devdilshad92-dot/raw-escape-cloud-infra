@@ -90,7 +90,7 @@ export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
       className="rounded-2xl overflow-hidden border border-champagne/30 bg-surface-container-lowest shadow-card"
     >
       {/* VIP header band: obsidian pine with a champagne hairline. */}
-      <div className="bg-primary text-on-primary border-b border-champagne/40 p-6 md:p-8 flex flex-wrap items-start justify-between gap-gutter-lg">
+      <div className="bg-primary text-on-primary border-b border-champagne/40 p-4 sm:p-6 md:p-8 flex flex-wrap items-start justify-between gap-gutter-lg">
         <div className="flex flex-col gap-gutter-sm">
           <span className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-champagne">
             {siteTitle ? `${siteTitle} • Digital Pass` : 'Digital Adventure Pass'}
@@ -124,9 +124,9 @@ export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
         <span className="absolute left-4 right-4 top-1/2 border-t border-dashed border-champagne/50" />
       </div>
 
-      <div className="px-6 md:px-8 pb-gutter-lg border-b border-champagne/25 flex flex-wrap items-center justify-between gap-gutter-sm">
+      <div className="px-4 sm:px-6 md:px-8 pb-gutter-lg border-b border-champagne/25 flex flex-wrap items-center justify-between gap-gutter-sm">
         <div className="flex flex-col">
-          <span className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-champagne-ink">Booking ID</span>
+          <span className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-secondary">Booking ID</span>
           <span className="font-mono text-title-md text-primary tabular-nums">
             {booking.publicReference}
           </span>
@@ -143,7 +143,7 @@ export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
           <button
             type="button"
             onClick={handleCopyReference}
-            className="inline-flex items-center gap-gutter-xs px-gutter-md min-h-[36px] rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface hover:bg-surface-container transition-colors"
+            className="inline-flex items-center gap-gutter-xs px-gutter-md min-h-[44px] rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface hover:bg-surface-container transition-colors"
           >
             {copied && <CheckIcon className="w-3.5 h-3.5 text-success" />}
             <span>{copied ? 'Copied' : 'Copy ID'}</span>
@@ -151,34 +151,34 @@ export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
         </div>
       </div>
 
-      <dl className="p-6 md:p-8 grid grid-cols-1 sm:grid-cols-2 gap-gutter-lg sm:gap-gutter-xl">
+      <dl className="p-4 sm:p-6 md:p-8 grid grid-cols-1 sm:grid-cols-2 gap-gutter-lg sm:gap-gutter-xl">
         <div className="flex flex-col gap-gutter-xs">
-          <dt className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-champagne-ink">Lead Traveler</dt>
+          <dt className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-secondary">Lead Traveler</dt>
           <dd className="font-headline text-title-md text-on-surface">{booking.leadName}</dd>
         </div>
         <div className="flex flex-col gap-gutter-xs">
-          <dt className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-champagne-ink">Seats Reserved</dt>
+          <dt className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-secondary">Seats Reserved</dt>
           <dd className="font-mono text-title-md text-on-surface tabular-nums">
             {booking.seatCount} {booking.seatCount === 1 ? 'Trekker' : 'Trekkers'}
           </dd>
         </div>
         {booking.packageName && (
           <div className="flex flex-col gap-gutter-xs">
-            <dt className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-champagne-ink">Package</dt>
+            <dt className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-secondary">Package</dt>
             <dd data-testid="pass-package" className="font-body text-body-md text-on-surface">
               {booking.packageName}
             </dd>
           </div>
         )}
         <div className="flex flex-col gap-gutter-xs">
-          <dt className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-champagne-ink">Pickup Point</dt>
+          <dt className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-secondary">Pickup Point</dt>
           <dd data-testid="pass-pickup" className="font-body text-body-md text-on-surface">
             {/* The package's pickup wins over an older, independently chosen point. */}
             {booking.packagePickupLocation || booking.pickupPoint || 'Coordinated by trip captain'}
           </dd>
         </div>
         <div className="flex flex-col gap-gutter-xs">
-          <dt className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-champagne-ink">
+          <dt className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-secondary">
             {isConfirmed ? 'Amount Paid' : 'Total Amount'}
           </dt>
           <dd
@@ -207,7 +207,7 @@ export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
           {discountSummary && (
             <dd
               data-testid="booking-discount-summary"
-              className="font-body text-body-sm text-on-surface-variant"
+              className="font-body text-body-sm text-on-surface/80"
             >
               {discountSummary}
             </dd>
@@ -215,7 +215,7 @@ export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
         </div>
         {booking.gearAddons && booking.gearAddons.length > 0 && (
           <div className="sm:col-span-2 flex flex-col gap-gutter-xs pt-gutter-md border-t border-champagne/25">
-            <dt className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-champagne-ink">Gear Add-ons</dt>
+            <dt className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-secondary">Gear Add-ons</dt>
             <dd data-testid="pass-gear">
               <ul className="flex flex-col gap-1 font-body text-body-md text-on-surface">
                 {booking.gearAddons.map((line) => (
@@ -230,7 +230,7 @@ export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
                   </li>
                 ))}
               </ul>
-              <p className="mt-1 font-body text-body-sm text-on-surface-variant">
+              <p className="mt-1 font-body text-body-sm text-on-surface/80">
                 Collect your gear from the trip captain at pickup.
               </p>
             </dd>
@@ -238,7 +238,7 @@ export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
         )}
         {booking.travelers.length > 0 && (
           <div className="sm:col-span-2 flex flex-col gap-gutter-xs pt-gutter-md border-t border-champagne/25">
-            <dt className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-champagne-ink">
+            <dt className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-secondary">
               Manifest Participants
             </dt>
             <dd className="font-body text-body-md text-on-surface">

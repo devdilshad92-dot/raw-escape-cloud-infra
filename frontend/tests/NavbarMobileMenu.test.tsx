@@ -137,6 +137,7 @@ describe('<Navbar> mobile menu', () => {
       ['Stories', '#traveller-stories'],
       ['Help', '#faqs'],
       ['Certificates', '/verify-certificate'],
+      ['Enquire', '/enquire'],
     ]);
 
     const categories = within(menu!).getByRole('list', { name: 'Trek categories' });
@@ -209,12 +210,12 @@ describe('<Navbar> mobile menu', () => {
     expect(screen.queryByRole('navigation', { name: 'Mobile navigation' })).not.toBeInTheDocument();
   });
 
-  it('keeps service status reachable from the menu', () => {
-    const onOpenStatusDrawer = vi.fn();
-    renderNavbar({ onOpenStatusDrawer });
+  it('links to /enquire from the mobile menu instead of Service Status', () => {
+    renderNavbar();
     openMenu();
-    fireEvent.click(within(mobileNav()).getByRole('button', { name: 'Service Status' }));
-    expect(onOpenStatusDrawer).toHaveBeenCalledOnce();
+    const nav = mobileNav();
+    expect(within(nav).queryByRole('button', { name: 'Service Status' })).not.toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Enquire' })).toHaveAttribute('href', '/enquire');
   });
 });
 
@@ -224,6 +225,8 @@ describe('<Navbar> desktop', () => {
     const primary = screen.getByRole('navigation', { name: 'Primary navigation' });
     expect(within(primary).getByRole('link', { name: 'All Trails' })).toBeInTheDocument();
     expect(within(primary).getByRole('link', { name: 'Help' })).toBeInTheDocument();
+    expect(within(primary).getByRole('link', { name: 'Enquire' })).toHaveAttribute('href', '/enquire');
+    expect(within(primary).queryByRole('button', { name: 'Service Status' })).not.toBeInTheDocument();
     expect(within(primary).queryByRole('link', { name: 'Departures' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Find a Trek' })).toHaveAttribute(
       'href',

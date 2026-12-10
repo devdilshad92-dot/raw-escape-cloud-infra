@@ -552,3 +552,25 @@ async def test_admin_brochure_pdf_names_file_and_validates(
         json={},
     )
     assert missing.status_code == 404
+
+
+def test_upgrade_image_url_for_print_bumps_thumbnail_params() -> None:
+    upgraded = image_fetch.upgrade_image_url_for_print(
+        "https://images.example.com/trek.jpg?w=600&q=75&dpr=1&auto=format"
+    )
+    assert "w=1600" in upgraded
+    assert "q=95" in upgraded
+    assert "dpr=2" in upgraded
+    assert "auto=format" in upgraded
+
+    already_hi = "https://images.example.com/trek.jpg?w=2400&q=98"
+    assert image_fetch.upgrade_image_url_for_print(already_hi) == already_hi
+    plain = "https://images.example.com/trek.jpg"
+    assert image_fetch.upgrade_image_url_for_print(plain) == plain
+
+
+def test_pdf_renderer_uses_print_dpi_high_jpeg_quality_and_vector_qr() -> None:
+    assert renderer.PRINT_DPI >= 300
+    assert renderer.PRINT_JPEG_QUALITY >= 92
+    qr_uri = renderer.booking_qr_data_uri("https://rawescape.in/destinations/netravathi-peak")
+    assert qr_uri.startswith("data:image/svg+xml")

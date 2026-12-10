@@ -33,6 +33,8 @@ ASSETS_DIR = PACKAGE_DIR / "assets"
 FONTS_DIR = ASSETS_DIR / "fonts"
 
 PDF_CACHE_MAX_ENTRIES = 32
+PRINT_DPI = 300
+PRINT_JPEG_QUALITY = 95
 
 # (family, file, CSS weight range, CSS stretch range)
 _FONT_FACES: tuple[tuple[str, str, str, str], ...] = (
@@ -195,7 +197,7 @@ def html_to_pdf(html: str) -> bytes:
         string=html,
         base_url=ASSETS_DIR.as_uri() + "/",
         url_fetcher=_restricted_url_fetcher(),
-    ).write_pdf()
+    ).write_pdf(dpi=PRINT_DPI, jpeg_quality=PRINT_JPEG_QUALITY, optimize_images=False)
     assert pdf is not None
     pdf_cache.set(key, pdf)
     return pdf

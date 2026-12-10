@@ -70,6 +70,7 @@ s { opacity: 0.65; }
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center;
 }
 .cover-shade { position: absolute; inset: 0; background: var(--cover-shade); }
 .cover-content {
@@ -81,7 +82,7 @@ s { opacity: 0.65; }
   justify-content: space-between;
 }
 .brand { display: flex; align-items: center; gap: 3mm; }
-.brand-logo { height: 12mm; width: auto; }
+.brand-logo { height: 12mm; width: auto; object-fit: contain; }
 .brand-name {
   font-family: var(--body);
   font-size: 9pt;
@@ -140,7 +141,7 @@ s { opacity: 0.65; }
 .facts dd { margin: 1mm 0 0; font-weight: 600; }
 
 .gallery { display: flex; gap: 4mm; margin-top: 6mm; }
-.gallery img { flex: 1; width: 50%; height: 55mm; object-fit: cover; }
+.gallery img { flex: 1; width: 50%; height: 55mm; object-fit: cover; object-position: center; }
 .gallery-1 img { width: 100%; height: 70mm; }
 
 .badges { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3mm; }
@@ -251,6 +252,7 @@ s { opacity: 0.65; }
 @media screen {
   html { background: #D9D7D2; }
   body { width: 210mm; margin: 8mm auto; box-shadow: 0 2mm 8mm rgba(0, 0, 0, 0.2); }
+  img { image-rendering: high-quality; }
   .content { padding: 18mm 16mm 8mm; }
   .running-footer { padding: 0 16mm 10mm; }
 }

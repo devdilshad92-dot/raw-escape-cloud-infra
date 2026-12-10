@@ -113,6 +113,22 @@ describe('reference price on public cards', () => {
     expect(screen.getByText('₹2,599')).toBeInTheDocument();
   });
 
+  it('hides the batch pill when batchCode is missing or "??"', () => {
+    const { rerender } = renderInRouter(
+      <TripBatchCard batch={{ ...BATCH_CARD, batchCode: '??' }} onReserve={() => {}} />,
+    );
+    expect(screen.queryByText('??')).not.toBeInTheDocument();
+
+    rerender(
+      <MotionConfig reducedMotion="user">
+        <MemoryRouter>
+          <TripBatchCard batch={{ ...BATCH_CARD, batchCode: '' }} onReserve={() => {}} />
+        </MemoryRouter>
+      </MotionConfig>,
+    );
+    expect(screen.queryByText('Batch #41')).not.toBeInTheDocument();
+  });
+
   it('shows the strikethrough on destination catalog cards and hides it when absent', () => {
     const { container, rerender } = renderInRouter(<CatalogTripCard trip={TRIP_SUMMARY} />);
     expect(container.querySelector('s')).toHaveTextContent('₹3,199');

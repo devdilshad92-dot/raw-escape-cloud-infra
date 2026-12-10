@@ -46,7 +46,7 @@ export function GearAddonSelector({
           <div key={mode} className="flex flex-col gap-gutter-xs">
             <h4
               id={`${headingId}-${mode.toLowerCase()}`}
-              className="font-label text-label-sm uppercase tracking-[0.12em] text-champagne-ink"
+              className="font-label text-label-sm uppercase tracking-[0.12em] text-secondary"
             >
               {groupHeading}
             </h4>

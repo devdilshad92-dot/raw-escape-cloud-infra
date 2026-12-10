@@ -110,7 +110,7 @@ export function PackingChecklist({
               return (
                 <label
                   key={key}
-                  className="flex items-start gap-gutter-sm min-h-[32px] font-body text-body-md text-on-surface cursor-pointer"
+                  className="flex items-center gap-gutter-sm min-h-[44px] font-body text-body-md text-on-surface cursor-pointer"
                 >
                   <input
                     type="checkbox"

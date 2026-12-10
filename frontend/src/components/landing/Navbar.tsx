@@ -8,9 +8,9 @@ import { CloseIcon, MenuIcon, RawEscapeMark, WhatsAppIcon } from '../common/Icon
 interface NavbarProps {
   siteSettings: SiteSettings | null;
   categories?: CategoryFilter[];
-  serviceStatus: PublicServiceStatus;
+  serviceStatus?: PublicServiceStatus;
   onSelectCategory?: (slug: string) => void;
-  onOpenStatusDrawer: () => void;
+  onOpenStatusDrawer?: () => void;
   /** The homepage links its sections as same-page anchors; other pages use `/#…`. */
   isHomepage?: boolean;
 }
@@ -45,22 +45,13 @@ const CATEGORY_CHIP_CLASS =
 const MENU_LINK_CLASS =
   'flex items-center min-h-[44px] px-gutter-md rounded-md font-label text-label-lg text-on-surface hover:bg-surface-container focus-visible:bg-surface-container';
 
-const STATUS_DOT_COLOR: Record<PublicServiceStatus['state'], string> = {
-  checking: 'bg-outline',
-  operational: 'bg-success',
-  degraded: 'bg-warning',
-  unavailable: 'bg-error',
-};
-
 /**
  * Sticky glassmorphism navigation bar shared across public discovery views.
  */
 export function Navbar({
   siteSettings,
   categories = [],
-  serviceStatus,
   onSelectCategory,
-  onOpenStatusDrawer,
   isHomepage = false,
 }: NavbarProps) {
   const navCategories = categories.slice(0, 2);
@@ -160,17 +151,9 @@ export function Navbar({
                 </a>
               ))
             : null}
-          <button
-            type="button"
-            onClick={onOpenStatusDrawer}
-            className="inline-flex items-center gap-gutter-xs font-mono text-mono-sm text-on-surface-variant hover:text-primary transition-colors duration-state-change ease-state-change"
-          >
-            <span
-              className={`w-2 h-2 rounded-full ${STATUS_DOT_COLOR[serviceStatus.state]}`}
-              aria-hidden="true"
-            />
-            <span>Service Status</span>
-          </button>
+          <Link to="/enquire" className={DESKTOP_LINK_CLASS}>
+            Enquire
+          </Link>
         </nav>
 
         <div className="flex items-center gap-gutter-sm">
@@ -211,20 +194,9 @@ export function Navbar({
                 className={MENU_LINK_CLASS}
               />
             ))}
-            <button
-              type="button"
-              onClick={() => {
-                closeMenu();
-                onOpenStatusDrawer();
-              }}
-              className={`${MENU_LINK_CLASS} gap-gutter-xs text-left`}
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${STATUS_DOT_COLOR[serviceStatus.state]}`}
-                aria-hidden="true"
-              />
-              Service Status
-            </button>
+            <Link to="/enquire" onClick={() => closeMenu()} className={MENU_LINK_CLASS}>
+              Enquire
+            </Link>
           </nav>
 
           {categories.length > 0 && (

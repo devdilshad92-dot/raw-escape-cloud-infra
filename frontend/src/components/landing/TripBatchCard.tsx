@@ -88,6 +88,9 @@ export function TripBatchCard({
     },
   ].filter((item): item is NonNullable<typeof item> => Boolean(item && item.value));
 
+  const batchCode = batch.batchCode?.trim();
+  const showBatchCode = Boolean(batchCode && batchCode !== '??');
+
   return (
     <motion.article
       layout={preset !== 'NONE'}
@@ -135,13 +138,15 @@ export function TripBatchCard({
           </div>
 
           <div className="absolute bottom-gutter-md left-gutter-md right-gutter-md flex items-end justify-between gap-gutter-sm">
-            <span className="px-gutter-sm py-gutter-xs rounded-full bg-scrim/60 backdrop-blur-md text-white font-mono text-mono-sm tabular-nums">
-              {batch.batchCode}
-            </span>
+            {showBatchCode && (
+              <span className="px-gutter-sm py-gutter-xs rounded-full bg-scrim/60 backdrop-blur-md text-white font-mono text-mono-sm tabular-nums">
+                {batchCode}
+              </span>
+            )}
             {isFillingFast && (
               <span
                 data-testid="filling-fast-badge"
-                className="motion-shimmer inline-flex items-center rounded-full bg-accent px-gutter-md py-1 font-label text-label-sm uppercase tracking-[0.12em] text-on-accent"
+                className="ml-auto motion-shimmer inline-flex items-center rounded-full bg-accent px-gutter-md py-1 font-label text-label-sm uppercase tracking-[0.12em] text-on-accent"
               >
                 {discovery?.fillingFastLabel}
               </span>

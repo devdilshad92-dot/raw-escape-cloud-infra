@@ -95,7 +95,7 @@ s { opacity: 0.6; font-weight: 400; }
 .run-head-left { position: running(run-head-left); color: var(--accent-ink); }
 .flight-path { display: block; width: 52mm; height: 13mm; }
 .run-head-right { position: running(run-head-right); text-align: right; }
-.run-logo { height: 11mm; width: auto; max-width: 44mm; }
+.run-logo { height: 11mm; width: auto; max-width: 44mm; object-fit: contain; }
 .run-site { font-family: var(--condensed); font-size: 13pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--primary); }
 .run-foot {
   position: running(run-foot);
@@ -130,7 +130,7 @@ s { opacity: 0.6; font-weight: 400; }
   break-after: page;
   z-index: 1;
 }
-.cover-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cover-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 /* One overlay (two stacked layers would leave a visible seam): page colour over the sky for
    the wordmark, clear through the middle, dark at the foot for the white contact line. */
 .cover-shade { position: absolute; inset: 0; }
@@ -166,7 +166,7 @@ s { opacity: 0.6; font-weight: 400; }
   align-items: flex-start;
   justify-content: space-between;
 }
-.cover-logo { height: 12mm; width: auto; max-width: 48mm; }
+.cover-logo { height: 12mm; width: auto; max-width: 48mm; object-fit: contain; }
 .cover-site {
   font-family: var(--condensed);
   font-size: 15pt;
@@ -717,6 +717,7 @@ s { opacity: 0.6; font-weight: 400; }
 @media screen {
   html { background: #D9D7D2; }
   body { width: 210mm; margin: 8mm auto; box-shadow: 0 2mm 8mm rgba(0, 0, 0, 0.2); }
+  img { image-rendering: high-quality; }
   .watermark { position: absolute; }
   .cover { margin-bottom: 0; }
   .flow > section { padding: 16mm; border-top: 1mm dashed #C8C4BC; background-color: var(--paper); }

@@ -25,13 +25,16 @@ import time
 from collections import OrderedDict
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from app.core.url_safety import is_https_url
 
 logger = logging.getLogger(__name__)
 
-MAX_IMAGE_BYTES = 8 * 1024 * 1024
+MAX_IMAGE_BYTES = 16 * 1024 * 1024
+MIN_PRINT_WIDTH_PX = 1600
+MIN_PRINT_QUALITY = 92
+PRINT_QUALITY_TARGET = 95
 FETCH_TIMEOUT_SECONDS = 5.0
 CACHE_TTL_SECONDS = 600
 CACHE_MAX_ENTRIES = 64
@@ -95,11 +98,36 @@ class _ImageCache:
 image_cache = _ImageCache()
 
 
+def upgrade_image_url_for_print(url: str) -> str:
+    """Bump CDN width/quality/dpr query params to print-grade minimums when present."""
+    parts = urlsplit(url)
+    if not parts.query:
+        return url
+    changed = False
+    upgraded: list[tuple[str, str]] = []
+    for key, val in parse_qsl(parts.query, keep_blank_values=True):
+        lower = key.lower()
+        if lower in ("w", "width") and val.isdigit() and int(val) < MIN_PRINT_WIDTH_PX:
+            upgraded.append((key, str(MIN_PRINT_WIDTH_PX)))
+            changed = True
+        elif lower in ("q", "quality") and val.isdigit() and int(val) < MIN_PRINT_QUALITY:
+            upgraded.append((key, str(PRINT_QUALITY_TARGET)))
+            changed = True
+        elif lower == "dpr" and val.isdigit() and int(val) < 2:
+            upgraded.append((key, "2"))
+            changed = True
+        else:
+            upgraded.append((key, val))
+    if not changed:
+        return url
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(upgraded), parts.fragment))
+
+
 def fetch_image_as_data_uri(url: str, *, resolver: Resolver = _resolve) -> str | None:
     """Fetch a public https image and return it as a `data:` URI, or `None` if refused/failed."""
     if not is_https_url(url):
         return None
-    parts = urlsplit(url)
+    parts = urlsplit(upgrade_image_url_for_print(url))
     host = parts.hostname
     if not host or parts.port not in (None, 443):
         return None
