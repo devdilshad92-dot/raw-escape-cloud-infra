@@ -15,6 +15,7 @@
   --rule: #E4DDD0;
   --cover-shade: linear-gradient(180deg, rgba(10, 24, 18, 0.25) 0%, rgba(10, 24, 18, 0.92) 70%);
   --watermark-opacity: 0.06;
+  --paper-clear: rgba(247, 245, 240, 0);
   --cover-bg: #143326;
   --cover-fade: #F7F5F0;
   --cover-fade-soft: rgba(247, 245, 240, 0.82);
@@ -36,26 +37,14 @@
   background: var(--paper);
 }
 
+/* Inner pages. Margin boxes carry the running chrome: flight-path doodle (top left), logo
+   (top right) and the contact bar with folio (bottom). */
 @page flow {
-  margin: 16mm 0 18mm;
-  @bottom-left {
-    content: string(run-brand);
-    padding-left: 16mm;
-    font-family: var(--body);
-    font-size: 7.5pt;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-  @bottom-right {
-    content: counter(page, decimal-leading-zero);
-    padding-right: 16mm;
-    font-family: var(--display);
-    font-size: 10pt;
-    color: var(--accent-ink);
-  }
+  margin: 30mm 16mm 26mm;
+  @top-left { content: element(run-head-left); vertical-align: bottom; padding-bottom: 4mm; }
+  @top-right { content: element(run-head-right); vertical-align: bottom; padding-bottom: 5mm; }
+  @bottom-center { content: element(run-foot); vertical-align: bottom; padding-bottom: 9mm; width: 178mm; }
 }
-
 * { box-sizing: border-box; }
 
 html, body {
@@ -97,7 +86,30 @@ s { opacity: 0.6; font-weight: 400; }
   transform: rotate(-24deg);
   white-space: nowrap;
 }
-.run-brand { string-set: run-brand content(); position: absolute; width: 0; height: 0; overflow: hidden; }
+/* Running chrome (see @page flow). */
+.run-head-left { position: running(run-head-left); color: var(--accent-ink); }
+.flight-path { display: block; width: 52mm; height: 13mm; }
+.run-head-right { position: running(run-head-right); text-align: right; }
+.run-logo { height: 11mm; width: auto; max-width: 44mm; }
+.run-site { font-family: var(--condensed); font-size: 13pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--primary); }
+.run-foot {
+  position: running(run-foot);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2.6mm 6mm;
+  border-radius: 10mm;
+  background: var(--primary);
+  color: var(--primary-ink);
+  font-family: var(--condensed), var(--body);
+  font-size: 9.5pt;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+.foot-side { flex: 1; }
+.foot-right { text-align: right; }
+.foot-folio { flex: none; margin: 0 6mm; padding: 0.4mm 3mm; border-radius: 10mm; background: var(--accent); color: var(--on-accent); font-family: var(--poster); font-size: 10pt; letter-spacing: 0.06em; }
+.foot-folio::before { content: counter(page, decimal-leading-zero); }
 
 /* ============================ Cover ============================ */
 /* Photo fades into the page colour at the top so the wordmark sits on a clean sky; a dark
@@ -362,45 +374,121 @@ s { opacity: 0.6; font-weight: 400; }
 
 /* ============================ Flow pages ============================ */
 .flow { page: flow; position: relative; z-index: 1; }
-.flow > section { padding: 0 16mm; }
-.page-start { break-before: page; }
+.sec-itinerary, .sec-stay, .sec-pricing, .sec-legal { break-before: page; }
 
-.masthead { margin-bottom: 6mm; padding-bottom: 3mm; border-bottom: 0.4mm solid var(--rule); break-after: avoid; }
-.masthead-eyebrow { margin: 0 0 1mm; font-size: 7.5pt; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; color: var(--accent-ink); }
-.masthead-title { font-size: 28pt; line-height: 1.05; color: var(--primary); }
-.masthead-title::after { content: ""; display: block; width: 16mm; height: 0.8mm; margin-top: 2.5mm; background: var(--accent); }
+/* Landscape band closing the itinerary: bleeds to the trim and fades up into the paper. */
+.band-photo { position: relative; margin: 8mm -16mm 0; height: 78mm; break-inside: avoid; }
+.band-photo img { display: block; width: 100%; height: 78mm; object-fit: cover; }
+.band-fade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(180deg, var(--paper) 0%, var(--paper-clear) 46%, var(--paper-clear) 100%);
+}
+
+/* Tall framed photo beside the terms. */
+.legal-photo {
+  float: right;
+  width: 56mm;
+  margin: 0 0 5mm 8mm;
+  padding: 1.8mm;
+  background: #FFFFFF;
+  border: 0.25mm solid var(--rule);
+  border-radius: 2mm;
+}
+.legal-photo img { display: block; width: 100%; height: 150mm; object-fit: cover; border-radius: 1mm; }
+
+/* Masthead: solid "Travel" block beside a script word, tags underneath (as on the printed
+   brochures), with the trip name as a small kicker above. */
+.masthead { margin-bottom: 7mm; break-after: avoid; }
+.masthead-kicker {
+  margin: 0 0 2mm;
+  font-family: var(--condensed);
+  font-size: 9pt;
+  font-weight: 700;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+}
+.masthead-title { display: flex; align-items: center; gap: 3mm; font-weight: 400; }
+.mh-block {
+  padding: 1.5mm 5mm 2.2mm;
+  border-radius: 4mm;
+  background: var(--primary);
+  color: var(--primary-ink);
+  font-family: var(--poster);
+  font-size: 32pt;
+  line-height: 1.05;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+.mh-script { font-family: var(--script); font-size: 46pt; line-height: 1; color: var(--accent-ink); }
+.masthead-tags {
+  margin: 2.5mm 0 0;
+  font-family: var(--condensed), var(--body);
+  font-size: 8.5pt;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+.mh-dot { padding: 0 2mm; color: var(--accent); }
 
 .lede { font-family: var(--display); font-size: 13pt; line-height: 1.45; color: var(--primary); }
 .body-copy { text-align: justify; }
 
-.frames { display: flex; gap: 3mm; margin: 4mm 0 7mm; }
-.frame { flex: 1; margin: 0; padding: 1.6mm; background: var(--panel); border: 0.3mm solid var(--rule); }
-.frame img { display: block; width: 100%; height: 42mm; object-fit: cover; }
-.frames-1 .frame img { height: 70mm; }
+/* Framed photo rail floated beside the opening of the itinerary. */
+.photo-rail { float: right; width: 58mm; margin: 0 0 4mm 7mm; }
+.rail-photo {
+  margin: 0 0 3.5mm;
+  padding: 1.6mm;
+  background: #FFFFFF;
+  border: 0.25mm solid var(--rule);
+  border-radius: 1.5mm;
+}
+.rail-photo img { display: block; width: 100%; height: 36mm; object-fit: cover; border-radius: 0.8mm; }
+.rail-photo:nth-child(2) { margin-left: -4mm; margin-right: 4mm; }
+.photo-rail-1 .rail-photo img { height: 72mm; }
 
-.timeline { position: relative; }
-.day-card { display: flex; gap: 4mm; margin-bottom: 3.5mm; break-inside: avoid; }
-.day-badge {
-  flex: none;
-  width: 17mm;
-  padding: 2mm 0;
-  text-align: center;
+/* Timeline: dashed flight line with aeroplane markers and an accent day pill. */
+.timeline { position: relative; margin-left: 4mm; padding-left: 9mm; border-left: 0.45mm dashed var(--accent); }
+.day { position: relative; margin-bottom: 5mm; break-inside: avoid; }
+.day-marker {
+  position: absolute;
+  left: -13.5mm;
+  top: 0;
+  width: 9mm;
+  height: 9mm;
+  padding: 1.7mm;
+  border-radius: 50%;
   background: var(--primary);
   color: var(--primary-ink);
-  border-radius: 2mm;
+  border: 0.6mm solid var(--paper);
 }
-.day-word { display: block; font-size: 6.5pt; letter-spacing: 0.24em; text-transform: uppercase; opacity: 0.8; }
-.day-num { display: block; font-family: var(--display); font-size: 17pt; font-weight: 700; line-height: 1.05; color: var(--accent); font-variant-numeric: tabular-nums; }
-.day-body {
-  flex: 1;
-  padding: 3mm 4mm;
-  background: var(--panel);
-  border: 0.3mm solid var(--rule);
-  border-left: 0.8mm solid var(--accent);
-  border-radius: 0 2mm 2mm 0;
+.day-marker svg { display: block; width: 100%; height: 100%; transform: rotate(-35deg); }
+.day-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 1mm 3mm; margin: 0 0 1.5mm; padding-top: 1.2mm; }
+.day-pill {
+  padding: 0.8mm 3mm;
+  border-radius: 10mm;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--condensed);
+  font-size: 9.5pt;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
-.day-body p { margin-bottom: 1.5mm; }
-.day-title { font-size: 12pt; margin-bottom: 1.2mm; color: var(--primary); }
+.day-title {
+  font-family: var(--condensed), var(--body);
+  font-size: 13.5pt;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+.day-text { margin: 0 0 1.5mm; text-align: justify; }
 .day-meta { display: flex; flex-wrap: wrap; gap: 1.6mm; margin-top: 1.5mm; }
 .meta-chip {
   display: flex;
@@ -408,7 +496,7 @@ s { opacity: 0.6; font-weight: 400; }
   gap: 1.2mm;
   padding: 0.8mm 2.4mm;
   border-radius: 10mm;
-  background: var(--paper);
+  background: var(--panel);
   border: 0.25mm solid var(--rule);
   font-size: 7.5pt;
   font-weight: 600;
@@ -418,89 +506,131 @@ s { opacity: 0.6; font-weight: 400; }
 .meta-chip .icon { width: 3mm; height: 3mm; }
 
 .block { margin-bottom: 7mm; }
-.block-title {
-  font-size: 13pt;
-  margin-bottom: 3mm;
-  color: var(--primary);
+.pill-title {
+  display: table;
+  margin-bottom: 3.5mm;
+  padding: 1.2mm 5mm;
+  border-radius: 10mm;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: var(--condensed), var(--body);
+  font-size: 11pt;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
   break-after: avoid;
 }
-.columns { display: flex; gap: 8mm; }
-.col { flex: 1; min-width: 0; }
+.script-title { font-family: var(--script); font-weight: 400; font-size: 34pt; line-height: 1; margin-bottom: 2mm; color: var(--accent-ink); break-after: avoid; }
+.script-inline { font-family: var(--script); font-weight: 400; font-size: 1.9em; line-height: 1; letter-spacing: 0; text-transform: none; display: block; color: var(--accent-ink); }
 
-.marks li { display: flex; gap: 2mm; align-items: flex-start; margin-bottom: 1.8mm; break-inside: avoid; }
-.mark { flex: none; width: 4.2mm; height: 4.2mm; padding: 0.6mm; border-radius: 50%; stroke-width: 2.4; }
+/* Inclusions beside a stack of tilted polaroids. */
+.incl-layout { display: flex; gap: 8mm; margin-bottom: 7mm; }
+.polaroids { flex: none; width: 62mm; padding-top: 3mm; }
+.polaroid {
+  margin: 0 0 -6mm;
+  padding: 2mm 2mm 7mm;
+  background: #FFFFFF;
+  border: 0.25mm solid var(--rule);
+  border-radius: 1mm;
+}
+.polaroid img { display: block; width: 100%; height: 40mm; object-fit: cover; }
+.polaroid-1 { transform: rotate(-5deg); }
+.polaroid-2 { transform: rotate(4deg); margin-left: 4mm; }
+.polaroid-3 { transform: rotate(-3deg); }
+.incl-lists { flex: 1; min-width: 0; }
+.incl-block { margin-bottom: 5mm; break-inside: avoid; }
+.marks li { display: flex; gap: 2.4mm; align-items: flex-start; margin-bottom: 2mm; break-inside: avoid; }
+.mark { flex: none; width: 4.6mm; height: 4.6mm; padding: 0.7mm; border-radius: 50%; stroke-width: 2.4; }
 .marks--yes .mark { background: var(--primary); color: var(--primary-ink); }
 .marks--no .mark { background: var(--rule); color: var(--muted); }
 
-.hotel-grid { display: flex; flex-wrap: wrap; gap: 3mm; }
+/* Hotel cards: big night count, property in the display serif. */
+.hotel-grid { display: flex; flex-wrap: wrap; gap: 3.5mm; }
 .hotel-card {
-  width: 57mm;
-  padding: 3mm 3.5mm;
+  width: 87mm;
   display: flex;
-  flex-direction: column;
-  gap: 0.8mm;
+  align-items: stretch;
   background: var(--panel);
-  border: 0.3mm solid var(--rule);
-  border-top: 0.8mm solid var(--accent);
+  border: 0.25mm solid var(--rule);
+  border-radius: 2.5mm;
+  overflow: hidden;
   break-inside: avoid;
 }
-.hotel-city { display: flex; align-items: center; gap: 1.2mm; font-size: 7.5pt; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-ink); }
-.hotel-name { font-family: var(--display); font-size: 11pt; font-weight: 600; line-height: 1.2; }
-.hotel-meta { font-size: 8pt; color: var(--muted); }
+.hotel-nights {
+  flex: none;
+  width: 21mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary);
+  color: var(--primary-ink);
+}
+.hotel-nights-num { font-family: var(--poster); font-size: 22pt; line-height: 1; color: var(--accent); }
+.hotel-nights-word { font-family: var(--condensed); font-size: 7.5pt; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; }
+.hotel-body { flex: 1; display: flex; flex-direction: column; gap: 0.6mm; padding: 3mm 3.5mm; min-width: 0; }
+.hotel-city { display: flex; align-items: center; gap: 1.2mm; font-family: var(--condensed); font-size: 8.5pt; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent-ink); }
+.hotel-name { font-family: var(--display); font-size: 12pt; font-weight: 600; line-height: 1.2; color: var(--primary); }
+.hotel-basis { align-self: flex-start; margin-top: 0.8mm; padding: 0.5mm 2.2mm; border-radius: 10mm; background: var(--paper); border: 0.25mm solid var(--rule); font-size: 7.5pt; font-weight: 600; color: var(--muted); }
 
-.data-table { width: 100%; border-collapse: collapse; font-size: 8.8pt; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 8.8pt; background: var(--panel); border-radius: 2mm; }
 .data-table th {
   text-align: left;
-  font-size: 7pt;
-  letter-spacing: 0.14em;
+  font-family: var(--condensed), var(--body);
+  font-size: 8pt;
+  font-weight: 700;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--muted);
-  border-bottom: 0.5mm solid var(--accent);
-  padding: 1.8mm 2mm;
+  color: var(--primary-ink);
+  background: var(--primary);
+  padding: 2mm 3mm;
 }
-.data-table td { padding: 2mm; border-bottom: 0.25mm solid var(--rule); }
+.data-table td { padding: 2.2mm 3mm; border-bottom: 0.25mm solid var(--rule); }
 .data-table tr { break-inside: avoid; }
 .sold-out td { color: var(--muted); }
 
 .packing-grid { display: flex; flex-wrap: wrap; gap: 4mm 8mm; }
-.packing-group { width: 82mm; break-inside: avoid; }
-.packing-group h4 { font-family: var(--body); font-size: 8pt; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent-ink); margin-bottom: 1.5mm; }
+.packing-group { width: 84mm; padding: 3mm 4mm; background: var(--panel); border: 0.25mm solid var(--rule); border-radius: 2mm; break-inside: avoid; }
+.packing-group h4 { font-family: var(--condensed); font-size: 9pt; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent-ink); margin-bottom: 1.5mm; }
 .checklist li { display: flex; align-items: center; gap: 2mm; margin-bottom: 1.2mm; }
-.box { flex: none; width: 3.2mm; height: 3.2mm; border: 0.35mm solid var(--primary); border-radius: 0.6mm; }
+.box { flex: none; width: 3.4mm; height: 3.4mm; border: 0.35mm solid var(--primary); border-radius: 0.8mm; }
 
+/* Pricing and booking. */
 .price-row { display: flex; gap: 6mm; align-items: flex-start; margin-bottom: 7mm; break-inside: avoid; }
 .price-box {
   flex: 1;
-  padding: 5mm 6mm;
+  padding: 6mm 7mm;
   background: var(--primary);
   color: var(--primary-ink);
-  border-radius: 2.5mm;
+  border-radius: 4mm;
+  border-bottom: 1.4mm solid var(--accent);
 }
 .price-for { font-size: 9pt; margin-bottom: 3mm; }
-.price-label { margin: 0; font-size: 7.5pt; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.8; }
-.price-hero { margin: 0 0 3mm; font-family: var(--display); font-size: 30pt; font-weight: 700; line-height: 1.1; color: var(--accent); }
-.price-hero s { font-size: 14pt; color: var(--primary-ink); }
-.price-unit { margin-left: 2mm; font-family: var(--body); font-size: 8pt; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--primary-ink); opacity: 0.8; }
+.price-label { margin: 0; font-family: var(--condensed); font-size: 9pt; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; opacity: 0.85; }
+.price-hero { margin: 0 0 3mm; font-family: var(--poster); font-size: 36pt; line-height: 1.1; color: var(--accent); }
+.price-hero s { font-family: var(--body); font-size: 13pt; color: var(--primary-ink); }
+.price-unit { margin-left: 2mm; font-family: var(--condensed); font-size: 9pt; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--primary-ink); opacity: 0.85; }
 .price-table { width: 100%; border-collapse: collapse; }
-.price-table th { text-align: left; font-weight: 500; font-size: 8.5pt; padding: 1.8mm 0; opacity: 0.85; }
-.price-table td { text-align: right; font-family: var(--display); font-size: 13pt; font-weight: 600; padding: 1.8mm 0; }
+.price-table th { text-align: left; font-weight: 500; font-size: 9pt; padding: 2mm 0; opacity: 0.85; }
+.price-table td { text-align: right; font-family: var(--condensed), var(--body); font-size: 14pt; font-weight: 700; letter-spacing: 0.04em; padding: 2mm 0; }
 .price-table th, .price-table td { border-top: 0.25mm solid rgba(255, 255, 255, 0.2); }
-.price-total td { font-size: 18pt; color: var(--accent); }
+.price-total td { font-family: var(--poster); font-size: 20pt; font-weight: 400; color: var(--accent); }
 .price-note { margin: 3mm 0 0; font-size: 8.5pt; opacity: 0.9; }
 .qr-card {
   flex: none;
-  width: 52mm;
-  padding: 4mm;
+  width: 54mm;
+  padding: 4.5mm;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   background: var(--panel);
-  border: 0.3mm solid var(--rule);
-  border-radius: 2.5mm;
+  border: 0.25mm solid var(--rule);
+  border-top: 1.4mm solid var(--accent);
+  border-radius: 4mm;
 }
-.qr-card img { width: 36mm; height: 36mm; margin-bottom: 2mm; }
-.qr-title { font-weight: 700; font-size: 8.5pt; color: var(--primary); }
+.qr-card img { width: 38mm; height: 38mm; margin-bottom: 2mm; }
+.qr-title { font-family: var(--condensed); font-weight: 700; font-size: 10pt; letter-spacing: 0.12em; text-transform: uppercase; color: var(--primary); }
 .qr-url { font-size: 6.5pt; color: var(--muted); word-break: break-all; }
 
 .badges { display: flex; flex-wrap: wrap; gap: 2mm; margin-bottom: 6mm; }
@@ -508,7 +638,7 @@ s { opacity: 0.6; font-weight: 400; }
 .badge-mark { width: 3.2mm; height: 3.2mm; color: var(--accent-ink); stroke-width: 2.4; }
 
 .reviews { display: flex; gap: 5mm; }
-.review { flex: 1; margin: 0; padding: 4mm; border-left: 0.8mm solid var(--accent); background: var(--panel); break-inside: avoid; }
+.review { flex: 1; margin: 0; padding: 4mm 5mm; border-left: 1mm solid var(--accent); background: var(--panel); border-radius: 0 2.5mm 2.5mm 0; break-inside: avoid; }
 .review blockquote { margin: 0 0 2mm; font-family: var(--display); font-style: italic; font-size: 10.5pt; line-height: 1.4; }
 .review figcaption { font-size: 8pt; font-weight: 600; }
 .verified { display: block; font-weight: 500; font-size: 7pt; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-ink); }
@@ -519,11 +649,11 @@ s { opacity: 0.6; font-weight: 400; }
   gap: 6mm;
   padding: 5mm 6mm;
   background: var(--panel);
-  border: 0.3mm solid var(--rule);
-  border-radius: 2.5mm;
+  border: 0.25mm solid var(--rule);
+  border-radius: 4mm;
   break-inside: avoid;
 }
-.contact-title { font-size: 14pt; color: var(--primary); width: 46mm; }
+.contact-title { width: 48mm; font-family: var(--condensed); font-size: 15pt; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--primary); }
 .contact-list { flex: 1; }
 .contact-list li { margin-bottom: 1.2mm; font-weight: 600; word-break: break-all; }
 .contact-list .icon { margin-right: 2mm; color: var(--accent-ink); }
@@ -533,25 +663,28 @@ s { opacity: 0.6; font-weight: 400; }
   border-radius: 12mm;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 9pt;
+  font-family: var(--condensed);
+  font-size: 10pt;
   font-weight: 700;
   letter-spacing: 0.2em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
+/* Terms: numbered clauses that never split across pages. */
 .legal-list { counter-reset: legal; }
-.legal-list li { position: relative; padding-left: 8mm; margin-bottom: 2.2mm; break-inside: avoid; }
+.legal-list li { position: relative; padding-left: 9mm; margin-bottom: 2.4mm; break-inside: avoid; }
 .legal-list li::before {
   counter-increment: legal;
   content: counter(legal, decimal-leading-zero);
   position: absolute;
   left: 0;
   top: 0;
-  font-family: var(--display);
+  font-family: var(--condensed);
   font-weight: 700;
   color: var(--accent-ink);
 }
-.legal-list--bullets li::before { content: "•"; font-size: 12pt; line-height: 1; }
+.legal-list--bullets li::before { content: ""; top: 1.6mm; width: 2.2mm; height: 2.2mm; border-radius: 50%; background: var(--accent); }
 .legal-para { break-inside: avoid; }
 .fine-print { font-size: 7.5pt; color: var(--muted); margin-top: 2mm; }
 
@@ -561,5 +694,6 @@ s { opacity: 0.6; font-weight: 400; }
   body { width: 210mm; margin: 8mm auto; box-shadow: 0 2mm 8mm rgba(0, 0, 0, 0.2); }
   .watermark { position: absolute; }
   .cover { margin-bottom: 0; }
-  .flow > section { padding: 16mm; border-top: 1mm dashed #C8C4BC; }
+  .flow > section { padding: 16mm; border-top: 1mm dashed #C8C4BC; background-color: var(--paper); }
+  .run-head-left, .run-head-right, .run-foot { display: none; }
 }
