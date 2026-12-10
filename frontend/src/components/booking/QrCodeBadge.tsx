@@ -21,7 +21,7 @@ export function QrCodeBadge({ value, label, size = 88 }: QrCodeBadgeProps) {
       margin: 1,
       width: size,
       color: {
-        dark: '#143326',
+        dark: '#0B1F17',
         light: '#FFFFFF',
       },
     })

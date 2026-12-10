@@ -62,7 +62,7 @@ export function PostBookingGearPanel({
           description: `${booking.batch.tripTitle} • gear`,
           order_id: order.orderId,
           prefill: { name: booking.leadName, email: booking.leadEmail, contact: booking.leadPhone },
-          theme: { color: '#143326' },
+          theme: { color: '#0B1F17' },
           handler: async (response) => {
             setPhase('verifying');
             try {

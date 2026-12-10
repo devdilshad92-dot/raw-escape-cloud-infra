@@ -12,14 +12,14 @@ const config: Config = {
     extend: {
       colors: {
         // Brand aliases (AGENTS.md Section 7), retuned for the editorial luxury palette.
-        'deep-forest-green': '#143326',
-        'warm-off-white': '#F7F5F0',
+        'deep-forest-green': '#0B1F17',
+        'warm-off-white': '#F6F3EC',
         'bold-olive-accent': '#4A6B22',
-        'forest-900': '#143326',
+        'forest-900': '#0B1F17',
         'forest-800': '#1E4635',
-        'cream-50': '#F7F5F0',
-        // Deep pine primary with a lighter pine for hovers and gradients.
-        primary: '#143326',
+        'cream-50': '#F6F3EC',
+        // Obsidian pine primary with a lighter pine for hovers and gradients.
+        primary: '#0B1F17',
         'on-primary': '#FFFFFF',
         'primary-container': '#D5E6DA',
         'on-primary-container': '#0B2118',
@@ -34,8 +34,12 @@ const config: Config = {
         'accent-ink': '#9A5A22',
         'accent-container': '#F6E7D7',
         'on-accent-container': '#5A3210',
-        // Warm alabaster canvas, porcelain cards, stone neutrals.
-        surface: '#F7F5F0',
+        // Brushed champagne gold: 1px hairlines, rules and card borders only (2.9:1 on the
+        // canvas, decorative). Eyebrow text uses champagne-ink, which passes AA (5:1).
+        champagne: '#B8894A',
+        'champagne-ink': '#8A5E26',
+        // Linen alabaster canvas, porcelain cards, stone neutrals.
+        surface: '#F6F3EC',
         'on-surface': '#1C1917',
         'surface-container-lowest': '#FFFFFF',
         'surface-container-low': '#F2EFE8',
@@ -46,7 +50,7 @@ const config: Config = {
         outline: '#78716C',
         'outline-variant': '#DDD8CE',
         // Image and modal overlays.
-        scrim: '#0D2118',
+        scrim: '#08170F',
         success: '#2E6F38',
         'on-success': '#FFFFFF',
         'success-container': '#D3FBD4',
@@ -122,12 +126,12 @@ const config: Config = {
       },
       boxShadow: {
         // Soft ambient pine-tinted shadows for porcelain cards.
-        card: '0 10px 30px -12px rgba(20, 51, 38, 0.10)',
-        'card-hover': '0 22px 44px -18px rgba(20, 51, 38, 0.22)',
-        glass: '0 8px 24px -12px rgba(13, 33, 24, 0.18)',
+        card: '0 10px 30px -12px rgba(11, 31, 23, 0.10)',
+        'card-hover': '0 22px 44px -18px rgba(11, 31, 23, 0.20)',
+        glass: '0 8px 24px -12px rgba(8, 23, 15, 0.18)',
       },
       backgroundImage: {
-        'pine-gradient': 'linear-gradient(135deg, #143326 0%, #1E4635 100%)',
+        'pine-gradient': 'linear-gradient(135deg, #0B1F17 0%, #1E4635 100%)',
       },
       transitionDuration: {
         reveal: '700ms',
