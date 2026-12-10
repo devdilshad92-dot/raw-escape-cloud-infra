@@ -54,7 +54,14 @@ export function EditorialHeading({
       >
         {lead && <>{lead} </>}
         {emphasis && (
-          <em className={`font-normal italic ${dark ? 'text-champagne' : 'text-champagne-ink'}`}>
+          // Italic glyphs overhang their advance width; with the heading's tight tracking the
+          // slanted last letter (or an italic "&") collided with its neighbours. Inline-block
+          // plus a small end padding and normal tracking gives the overhang its own room.
+          <em
+            className={`inline-block pe-[0.08em] tracking-normal font-normal italic ${
+              dark ? 'text-champagne' : 'text-champagne-ink'
+            }`}
+          >
             {emphasis}
           </em>
         )}
