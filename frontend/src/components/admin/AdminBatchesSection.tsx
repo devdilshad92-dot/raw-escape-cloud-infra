@@ -4,6 +4,7 @@ import type { AdminBatch, AdminTrip, BatchStatus } from '../../types/admin';
 import { parseAdvanceDeposit, parseReferencePrice } from '../../utils/referencePrice';
 import { MAX_VIBE_BADGES, parseVibeBadgesText, vibeBadgesToText } from '../../utils/vibeBadges';
 import { DEFAULT_PAGE_SIZE, paginateItems, TablePagination } from './TablePagination';
+import { FieldLabel } from './InfoTip';
 
 interface AdminBatchesSectionProps {
   batches: AdminBatch[];
@@ -422,11 +423,12 @@ export function AdminBatchesSection({
               className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
             />
           </label>
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-label-sm text-on-surface-variant">
+          <div className="flex flex-col gap-1">
+            <FieldLabel htmlFor="batch-was-price" tip={'Optional "before" price for this batch, shown struck through. Must be higher than the batch price. Leave blank to remove it.'}>
               Was price (INR)
-            </span>
+            </FieldLabel>
             <input
+              id="batch-was-price"
               type="number"
               min={1}
               inputMode="numeric"
@@ -434,12 +436,13 @@ export function AdminBatchesSection({
               onChange={(e) => setEditOriginalPriceInr(e.target.value)}
               className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
             />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-label-sm text-on-surface-variant">
+          </div>
+          <div className="flex flex-col gap-1">
+            <FieldLabel htmlFor="batch-advance" tip={'Deposit per seat for this batch only. Replaces the trek default advance; leave blank to use the trek default. Ignored if it is not lower than the fare.'}>
               Advance per seat (INR)
-            </span>
+            </FieldLabel>
             <input
+              id="batch-advance"
               type="number"
               min={1}
               inputMode="numeric"
@@ -447,18 +450,19 @@ export function AdminBatchesSection({
               onChange={(e) => setEditAdvanceAmountInr(e.target.value)}
               className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
             />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-label-sm text-on-surface-variant">
+          </div>
+          <div className="flex flex-col gap-1">
+            <FieldLabel htmlFor="batch-vibe-badges" tip={'Extra chips for this departure, e.g. Full Moon. They show before the trek badges on its card; cards show up to 4 in total. Comma-separated.'}>
               Vibe badges
-            </span>
+            </FieldLabel>
             <input
+              id="batch-vibe-badges"
               type="text"
               value={editVibeBadgesText}
               onChange={(e) => setEditVibeBadgesText(e.target.value)}
               className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
             />
-          </label>
+          </div>
           <label className="flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">Total Seats</span>
             <input
@@ -469,9 +473,12 @@ export function AdminBatchesSection({
               className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
             />
           </label>
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-label-sm text-on-surface-variant">Status</span>
+          <div className="flex flex-col gap-1">
+            <FieldLabel htmlFor="batch-status" tip={'OPEN takes bookings. FULL is set automatically when seats run out and returns to OPEN when seats free up. CLOSED and CANCELLED stop new bookings.'}>
+              Status
+            </FieldLabel>
             <select
+              id="batch-status"
               value={editStatus}
               onChange={(e) => setEditStatus(e.target.value as BatchStatus)}
               className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
@@ -482,7 +489,7 @@ export function AdminBatchesSection({
                 </option>
               ))}
             </select>
-          </label>
+          </div>
           <p className="sm:col-span-2 lg:col-span-3 font-body text-body-sm text-on-surface-variant">
             Leave was price, advance or vibe badges blank to clear them.
           </p>
