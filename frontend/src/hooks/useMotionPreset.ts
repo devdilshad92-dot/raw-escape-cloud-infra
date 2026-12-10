@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useSyncExternalStore } from 'react';
 import type { AnimationPreset } from '../types/landing';
 
 /**
@@ -60,9 +60,18 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+/**
+ * Scoped preset for admin live previews: components inside follow the unsaved draft value
+ * instead of the site-wide preset. Reduced motion still wins.
+ */
+export const MotionPresetOverrideContext = createContext<AnimationPreset | null>(null);
+
 /** The effective motion level: the CMS preset, or `NONE` with reduced motion on. */
 export function useMotionPreset(): AnimationPreset {
-  return useSyncExternalStore(subscribe, effectivePreset, () => DEFAULT_PRESET);
+  const override = useContext(MotionPresetOverrideContext);
+  const global = useSyncExternalStore(subscribe, effectivePreset, () => DEFAULT_PRESET);
+  if (override === null) return global;
+  return prefersReducedMotion() ? 'NONE' : override;
 }
 
 /** Apply the preset from loaded site settings (called by the shared public Navbar). */

@@ -1,12 +1,26 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import type { AnimationPreset } from '../../types/landing';
+import { MotionPresetOverrideContext } from '../../hooks/useMotionPreset';
 
 interface LivePreviewFrameProps {
   title: string;
   /** CSS width of the simulated viewport, e.g. 390 for a phone. */
   width: number | '100%';
   height: number;
+  /** Unsaved site-wide motion preset; mirrored onto the frame's `<html data-motion>`. */
+  motionPreset?: AnimationPreset;
+  className?: string;
   children: ReactNode;
+}
+
+/** Copy the app's stylesheets into the frame (and again whenever Vite swaps them in dev). */
+function syncStyles(doc: Document): void {
+  const styles = document.querySelectorAll('style, link[rel="stylesheet"]');
+  const base = doc.createElement('base');
+  // An about:blank frame has no URL of its own; relative CMS paths (/media/...) resolve here.
+  base.href = document.baseURI;
+  doc.head.replaceChildren(base, ...Array.from(styles, (node) => node.cloneNode(true)));
 }
 
 /**
@@ -14,7 +28,14 @@ interface LivePreviewFrameProps {
  * width (a 390px phone gets the real mobile layout). The app's stylesheets are copied in, and
  * React context (router, motion) still flows through the portal.
  */
-export function LivePreviewFrame({ title, width, height, children }: LivePreviewFrameProps) {
+export function LivePreviewFrame({
+  title,
+  width,
+  height,
+  motionPreset,
+  className = '',
+  children,
+}: LivePreviewFrameProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
 
@@ -24,8 +45,7 @@ export function LivePreviewFrame({ title, width, height, children }: LivePreview
     const attach = () => {
       const doc = frame.contentDocument;
       if (!doc?.body) return;
-      const styles = document.querySelectorAll('style, link[rel="stylesheet"]');
-      doc.head.replaceChildren(...Array.from(styles, (node) => node.cloneNode(true)));
+      syncStyles(doc);
       doc.documentElement.className = document.documentElement.className;
       doc.body.className = 'bg-background text-on-surface antialiased';
       doc.body.style.margin = '0';
@@ -34,17 +54,40 @@ export function LivePreviewFrame({ title, width, height, children }: LivePreview
     attach();
     // Some browsers swap in a fresh about:blank document after the first paint.
     frame.addEventListener('load', attach);
-    return () => frame.removeEventListener('load', attach);
+    // Keep copied styles fresh when the host page adds or replaces stylesheets (HMR, lazy CSS).
+    const observer =
+      typeof MutationObserver === 'undefined'
+        ? null
+        : new MutationObserver(() => {
+            const doc = frame.contentDocument;
+            if (doc?.head) syncStyles(doc);
+          });
+    observer?.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => {
+      frame.removeEventListener('load', attach);
+      observer?.disconnect();
+    };
   }, []);
+
+  useEffect(() => {
+    const doc = frameRef.current?.contentDocument;
+    if (doc && motionPreset) doc.documentElement.dataset.motion = motionPreset.toLowerCase();
+  }, [motionPreset, mountNode]);
+
+  const content = motionPreset ? (
+    <MotionPresetOverrideContext.Provider value={motionPreset}>{children}</MotionPresetOverrideContext.Provider>
+  ) : (
+    children
+  );
 
   return (
     <iframe
       ref={frameRef}
       title={title}
       style={{ width, height }}
-      className="mx-auto block max-w-full rounded-2xl border border-outline-variant bg-background shadow-card transition-[width] duration-300"
+      className={`block border-0 bg-background ${className}`.trim()}
     >
-      {mountNode && createPortal(children, mountNode)}
+      {mountNode && createPortal(content, mountNode)}
     </iframe>
   );
 }
