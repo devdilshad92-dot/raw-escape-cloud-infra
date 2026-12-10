@@ -904,8 +904,9 @@ Trips accept `packingList`, a list of up to 12 groups shaped
 `{ "category": string (1–60), "items": string[] (1–40 items, each ≤ 120) }`. Text is
 trimmed and blank items are dropped. `TripDetailSchema` and booking responses
 (`BookingReservationResponse.packingList`) expose the list, which feeds the traveller's
-readiness checklist on `/booking/:bookingId`. Brochures render it as "What to Pack" unless
-`showPackingList` is `false`.
+readiness checklist on `/booking/:bookingId`. Magazine brochures print it as "Packing
+Checklist" only when the trip's `brochureSections.packingList` is `true` (default `false`) or
+the request sends `showPackingList: true`; classic templates call it "What to Pack".
 
 **Flat lists (backward compatible).** Older lists were plain strings. Plain strings in
 stored data or in admin input are gathered into one leading `"Essentials"` group, merged
@@ -955,12 +956,47 @@ subject to the category.
 | --- | --- | --- | --- | --- |
 | GET | `/api/public/trips/{slug}/brochure.pdf?template=` | None; rate limited per IP | 200 / 404 / 429 | `application/pdf` |
 | POST | `/api/admin/trips/{tripId}/brochure.pdf` | `content_manager`, `operations_manager`; rate limited per admin | 200 / 404 / 422 / 429 | `application/pdf` |
+| POST | `/api/admin/trips/{slug}/custom-brochure.pdf` | `content_manager`, `operations_manager`; rate limited per admin | 200 / 404 / 422 / 429 | `application/pdf` |
 | POST | `/api/admin/trips/{tripId}/brochure/preview` | `content_manager`, `operations_manager` | 200 / 404 / 422 | `text/html` |
 
-`template` is one of `editorial_heritage` (default), `alpine_minimal`, or
-`midnight_expedition`.
+`template` is optional. Without it the trip's saved `brochureTheme` is used. Accepted
+values:
 
-**Public brochure.** Only published trips are available; any other slug returns `404`.
+- Magazine themes: `emerald_expedition`, `desert_royal`, `alpine_snow`. These match the
+  saved `brochureTheme` values `EMERALD_EXPEDITION`, `DESERT_ROYAL`, `ALPINE_SNOW`.
+- Classic templates: `editorial_heritage`, `alpine_minimal`, `midnight_expedition`.
+
+`custom-brochure.pdf` is the same as the id-based admin PDF, addressed by slug, for
+personalised client quotes. It works for draft and hidden trips. Responses are
+`Cache-Control: no-store`.
+
+**Saved brochure settings (trip).** `POST`/`PATCH /api/admin/trips` accept and return:
+
+| Field | Rule |
+| --- | --- |
+| `brochureTheme` | `EMERALD_EXPEDITION` (default), `DESERT_ROYAL`, `ALPINE_SNOW`. `null` in a `PATCH` keeps the current value |
+| `brochureCoverLayout` | `EDITORIAL_COLLAGE` (default: cover plus two gallery photos) or `FULL_BLEED`. `null` keeps the current value |
+| `routeLabel`, `brochureTagline` | At most 200 characters each; whitespace collapsed; blank clears. The tagline falls back to `shortDescription` |
+| `tripHighlights` | Up to 6 `{ icon, label (≤40), value (≤60) }`. `icon` is one of `mountain`, `users`, `calendar`, `bed`, `clock`, `route`, `sun`, `snowflake`, `compass`, `tent`, `camera`, `utensils` |
+| `hotelDetails` | Up to 12 `{ city (≤80), nights (0–30), propertyName (≤120), roomBasis (≤80) }` |
+| `brochureSections` | `{ highlights, itinerary, hotels, inclusionsExclusions, packingList, pricingAndQr, termsAndCancellation }` booleans. Missing keys take the defaults (all `true` except `packingList`). `null` restores the defaults |
+
+Itinerary days also accept optional `stay` (≤80) and `meals` (any of `Breakfast`, `Lunch`,
+`Snacks`, `Dinner`). These print as badges on the brochure's day cards.
+
+**Brochure branding (site settings).** These fields are part of `PUT /api/admin/settings`,
+which replaces the whole settings record, so clients must send them back on every save:
+
+| Field | Rule |
+| --- | --- |
+| `brochureTermsAndConditions` | Up to 30 lines, each ≤400 characters; blanks and repeats dropped |
+| `brochureCancellationPolicy` | `{ intro (≤600), items (≤20 lines) }` or `null`. A trip's own `cancellationPolicy` replaces it on that trip's brochure |
+| `brochurePhones` | Up to 4 numbers. Falls back to `contactPhone` |
+| `brochureEmail` | Falls back to `contactEmail` |
+| `brochureWebsite` | `https://` link. Falls back to `PUBLIC_SITE_URL` |
+| `brochureWatermarkOpacity` | 0–0.3, default 0.06. The watermark is the logo, or the site title when no logo is set |
+
+**Public brochure.** Only published, non-hidden trips are available; any other slug returns `404`.
 The brochure is built from live data:
 
 - Trip content, the reference price, and upcoming published batches with seat availability.
@@ -974,7 +1010,9 @@ of quote overrides. Every field is optional, and nothing is saved.
 
 | Field | Rule |
 | --- | --- |
-| `template` | As above |
+| `template` | As above; `null` uses the trip's saved theme |
+| `coverLayout` | `FULL_BLEED` or `EDITORIAL_COLLAGE`; `null` uses the trip's saved layout |
+| `quoteValidUntil` | `YYYY-MM-DD`; printed as "Valid until" on the quotation |
 | `accentColorHex` | `#RRGGBB`; defaults to the template's accent |
 | `coverImageUrl` | `https://` only, at most 500 characters; defaults to the trip cover |
 | `preparedFor` | At most 120 characters; shown on the cover and in the file name |
@@ -983,7 +1021,8 @@ of quote overrides. Every field is optional, and nothing is saved.
 | `customBatchDates` | Up to 12 `{ "startDate", "endDate", "label"? }`; replaces live batches |
 | `groupSize` | 1–500; adds a quote table with the group total |
 | `customNote` | At most 1500 characters; blank lines start new paragraphs |
-| `showItinerary`, `showInclusions`, `showPickupPoints`, `showPackingList`, `showBatches`, `showReviews`, `showTrustBadges`, `showBookingQr` | Booleans, default `true` |
+| `showHighlights`, `showItinerary`, `showHotels`, `showInclusions`, `showPackingList`, `showPricing`, `showTerms`, `showBookingQr` | Booleans; `null` (default) uses the trip's saved `brochureSections` |
+| `showPickupPoints`, `showBatches`, `showReviews`, `showTrustBadges` | Booleans, default `true` |
 
 The preview returns the same document as the PDF, with these differences:
 

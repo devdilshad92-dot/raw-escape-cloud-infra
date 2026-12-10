@@ -13,7 +13,7 @@ libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libharfbuzz-subset0 libfontconfig
 ```
 
 - `libharfbuzz-subset0` subsets the embedded fonts. WeasyPrint 70 warns when it is missing and says future versions will require it.
-- No system fonts are needed. The brochure bundles its own fonts and never falls back to system fonts. `pdffonts` on a generated PDF lists only Cormorant Garamond, Instrument Sans, and Mulish.
+- No system fonts are needed. The brochure bundles its own fonts and never falls back to system fonts. `pdffonts` on a generated PDF lists only the bundled families: Fraunces and Plus Jakarta Sans (magazine themes), or Cormorant Garamond, Instrument Sans, and Mulish (classic templates).
 - The libraries add roughly 35 MB to the image.
 
 If the libraries are missing, the API process still starts because WeasyPrint is imported
@@ -21,8 +21,9 @@ lazily. Brochure endpoints then fail with `500` until the libraries are installe
 
 ## Bundled assets
 
-`app/services/brochure/assets/fonts/` contains subsets of three SIL Open Font License 1.1
-fonts. Each has its licence text beside it. The fonts keep their variable weight and width
+`app/services/brochure/assets/fonts/` contains five SIL Open Font License 1.1 fonts. Each
+has its licence text beside it. Fraunces and Plus Jakarta Sans are the unmodified Google
+Fonts variable files (about 530 KB together); the other three are subsets. The subsets keep their variable weight and width
 axes and cover Latin, Latin-1, Latin Extended-A, general punctuation, and the rupee sign
 (U+20B9). None of the fonts declares a Reserved Font Name, so the subsets keep their
 original family names.
