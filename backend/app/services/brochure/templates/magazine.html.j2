@@ -141,7 +141,10 @@
   {% endif %}
 
   {% if trip.summary %}<p class="lede">{{ trip.summary }}</p>{% endif %}
-  {% for paragraph in trip.paragraphs %}<p class="body-copy">{{ paragraph }}</p>{% endfor %}
+  {% for paragraph in trip.paragraphs %}
+  {% if loop.first and paragraph|length > 1 %}<p class="body-copy has-drop-cap"><span class="drop-cap">{{ paragraph[0] }}</span>{{ paragraph[1:] }}</p>
+  {% else %}<p class="body-copy">{{ paragraph }}</p>{% endif %}
+  {% endfor %}
 
   {% if show.itinerary and trip.itinerary %}
   <ol class="timeline">
