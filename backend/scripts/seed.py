@@ -25,6 +25,7 @@ from app.schemas.public import (
     DEFAULT_READINESS_CHECK,
     DEFAULT_TREK_COMPARISON,
 )
+from scripts.flagship_treks import FLAGSHIP_BACKFILL_FIELDS, build_flagship_trip_seeds
 
 CATEGORY_SEEDS: list[dict[str, Any]] = [
     {
@@ -136,164 +137,9 @@ SOCIAL_GALLERY_SEEDS: list[dict[str, Any]] = [
 
 
 def _build_trip_seeds(today: date) -> list[dict[str, Any]]:
+    """The five flagship treks first, then the Kerala and Goa weekend trips."""
     return [
-        {
-            "slug": "netravathi-peak",
-            "title": "Netravathi Peak Trek",
-            "location_summary": "Chikmagalur, Western Ghats",
-            "region": "Western Ghats",
-            "vibe_badges": ["Sunrise Summit", "Beginner-Friendly"],
-            "duration_label": "2D/1N",
-            "difficulty": "Moderate",
-            "short_description": (
-                "Emerald shola forests, misty grassland ridges, and a sunrise summit in Kudremukh."
-            ),
-            "description": (
-                "A guided small-batch Western Ghats expedition starting from Bengaluru, "
-                "combining forest stream crossings, Samse homestay hospitality, and the "
-                "panoramic Netravathi summit climb."
-            ),
-            "base_price_inr": 2599,
-            "cover_image_url": "https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&w=1200&q=80",
-            "cover_image_alt": "Trekkers ascending emerald mountain grasslands",
-            "gallery_images": [
-                {
-                    "url": "https://images.unsplash.com/photo-1551632811-561732d1e306?auto=format&fit=crop&w=1200&q=80",
-                    "alt": "Misty green ridge trail",
-                    "caption": "Morning ridge ascent",
-                }
-            ],
-            "itinerary": [
-                {
-                    "day": 1,
-                    "title": "Bengaluru Departure & Basecamp",
-                    "description": "Overnight non-AC pushback transit to Samse homestay.",
-                },
-                {
-                    "day": 2,
-                    "title": "Netravathi Summit & Return",
-                    "description": "Guided 12 km ridge trek, packed trail lunch, evening return.",
-                },
-            ],
-            "inclusions": [
-                "Round-trip non-AC transport from Bengaluru",
-                "Forest entry permits & trek leader",
-                "2 breakfasts, 1 packed lunch, 1 dinner",
-                "Shared homestay accommodation",
-            ],
-            "exclusions": [
-                "Personal trekking shoes and rain gear",
-                "Meals during highway transit",
-            ],
-            "pickup_points": [
-                {"name": "Indiranagar Metro Station", "time": "21:30", "location": "Bengaluru"},
-                {"name": "Majestic", "time": "22:15", "location": "Bengaluru"},
-                {"name": "Yeshwanthpur", "time": "22:45", "location": "Bengaluru"},
-            ],
-            "is_featured": True,
-            "categories": ["weekend", "camping"],
-            "batches": [
-                {
-                    "batch_code": "Batch #38",
-                    "vibe_badges": ["Full Moon Batch"],
-                    "start_date": today + timedelta(days=5),
-                    "end_date": today + timedelta(days=6),
-                    "price_inr": 2599,
-                    "total_seats": 20,
-                    "booked_seats": 14,
-                    "reserved_seats": 2,
-                    "status": "OPEN",
-                }
-            ],
-        },
-        {
-            "slug": "kedarkantha",
-            "title": "Kedarkantha Trek",
-            "location_summary": "Sankri, Uttarakhand",
-            "region": "Himalayas",
-            "vibe_badges": ["Snow Trek", "Himalayan Summit"],
-            "show_elevation_profile": True,
-            # Approximate Sankri base-camp coordinates for the dev weather card; edit in the CMS.
-            "latitude": 31.08,
-            "longitude": 78.18,
-            "trail_condition": "SNOW_COVERED",
-            "trail_status_note": "Microspikes recommended above Juda Ka Talab.",
-            "duration_label": "5D/4N",
-            "difficulty": "Moderate",
-            "short_description": (
-                "Classic Himalayan winter summit trek through snow-laden pine forests."
-            ),
-            "description": (
-                "Climb to 12,500 ft above Sankri village with certified mountaineering guides, "
-                "Juda Ka Talab high-altitude camp, and 360-degree Himalayan peak views."
-            ),
-            "base_price_inr": 4999,
-            "cover_image_url": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1200&q=80",
-            "cover_image_alt": "Snow-dusted Himalayan ridge at sunrise",
-            "gallery_images": [],
-            "itinerary": [
-                {
-                    "day": 1,
-                    "title": "Dehradun to Sankri",
-                    "description": "Scenic mountain drive along the Tons river valley.",
-                    "altitude_ft": 6400,
-                },
-                {
-                    "day": 2,
-                    "title": "Sankri to Juda Ka Talab",
-                    "description": "Pine and oak forest climb to alpine lake campsite.",
-                    "altitude_ft": 9100,
-                    "distance_km": 4,
-                },
-                {
-                    "day": 3,
-                    "title": "Kedarkantha Basecamp",
-                    "description": "Short acclimatization trek above tree line.",
-                    "altitude_ft": 11250,
-                    "distance_km": 4,
-                },
-                {
-                    "day": 4,
-                    "title": "Summit Push & Hargaon",
-                    "description": "Pre-dawn summit climb and descent through snow ridges.",
-                    "altitude_ft": 12500,
-                    "distance_km": 9,
-                },
-                {
-                    "day": 5,
-                    "title": "Return to Dehradun",
-                    "description": "Descend to Sankri and drive back by evening.",
-                    "altitude_ft": 6400,
-                    "distance_km": 6,
-                },
-            ],
-            "inclusions": [
-                "All camp meals and nutritious trail snacks",
-                "Alpine tents, sleeping bags, microspikes & gaiters",
-                "Certified trek leader and local support crew",
-            ],
-            "exclusions": [
-                "Travel to and from Dehradun",
-                "Personal winter layering and backpack offloading",
-            ],
-            "pickup_points": [
-                {"name": "Dehradun Railway Station", "time": "06:30", "location": "Dehradun"},
-            ],
-            "is_featured": True,
-            "categories": ["himalayan", "camping"],
-            "batches": [
-                {
-                    "batch_code": "Batch #14",
-                    "start_date": today + timedelta(days=12),
-                    "end_date": today + timedelta(days=16),
-                    "price_inr": 4999,
-                    "total_seats": 20,
-                    "booked_seats": 13,
-                    "reserved_seats": 0,
-                    "status": "OPEN",
-                }
-            ],
-        },
+        *build_flagship_trip_seeds(today),
         {
             "slug": "kodikuthimala",
             "title": "Kodikuthimala Sunrise Trek",
@@ -596,6 +442,15 @@ async def seed_database(session: AsyncSession) -> None:
                 isinstance(day, dict) and day.get("altitude_ft") is not None
                 for day in trip.itinerary or []
             )
+            for field in FLAGSHIP_BACKFILL_FIELDS:
+                value = trip_data.get(field)
+                if value in (None, [], "") or getattr(trip, field) not in (None, []):
+                    continue
+                if field == "original_price_inr" and value <= trip.base_price_inr:
+                    continue  # admin changed the price; never break the check constraint
+                if field == "advance_amount_inr" and value >= trip.base_price_inr:
+                    continue
+                setattr(trip, field, copy.deepcopy(value))
             if trip_data.get("show_elevation_profile") and not has_figures:
                 # Backfill sample elevation figures once; later admin edits are kept.
                 trip.itinerary = trip_data["itinerary"]
