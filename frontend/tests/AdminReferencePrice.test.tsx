@@ -92,7 +92,7 @@ describe('AdminBatchesSection reference price', () => {
     const onBatchesChange = renderBatches();
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    const field = screen.getByLabelText(/Reference \(was\) price — blank clears/);
+    const field = screen.getByLabelText('Was price (INR)');
     expect(field).toHaveValue(2999);
     fireEvent.change(field, { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -108,7 +108,7 @@ describe('AdminBatchesSection reference price', () => {
     renderBatches();
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    fireEvent.change(screen.getByLabelText(/Reference \(was\) price — blank clears/), {
+    fireEvent.change(screen.getByLabelText('Was price (INR)'), {
       target: { value: '2500' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));

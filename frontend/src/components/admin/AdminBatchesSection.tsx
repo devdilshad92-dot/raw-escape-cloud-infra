@@ -410,7 +410,7 @@ export function AdminBatchesSection({
         <form
           ref={editFormRef}
           onSubmit={handleSaveBatchEdit}
-          className="scroll-mt-24 p-gutter-md rounded-lg border border-primary/40 bg-surface grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-gutter-sm items-end"
+          className="scroll-mt-24 p-gutter-md rounded-lg border border-primary/40 bg-surface grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-gutter-md gap-y-gutter-sm items-start"
         >
           <label className="flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">Price (INR)</span>
@@ -424,7 +424,7 @@ export function AdminBatchesSection({
           </label>
           <label className="flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">
-              Reference (was) price — blank clears
+              Was price (INR)
             </span>
             <input
               type="number"
@@ -437,7 +437,7 @@ export function AdminBatchesSection({
           </label>
           <label className="flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">
-              Advance per seat — blank clears
+              Advance per seat (INR)
             </span>
             <input
               type="number"
@@ -450,7 +450,7 @@ export function AdminBatchesSection({
           </label>
           <label className="flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">
-              Vibe badges — blank clears
+              Vibe badges
             </span>
             <input
               type="text"
@@ -483,11 +483,14 @@ export function AdminBatchesSection({
               ))}
             </select>
           </label>
-          <div className="flex gap-2">
+          <p className="sm:col-span-2 lg:col-span-3 font-body text-body-sm text-on-surface-variant">
+            Leave was price, advance or vibe badges blank to clear them.
+          </p>
+          <div className="sm:col-span-2 lg:col-span-3 flex justify-end gap-2 pt-gutter-xs border-t border-outline-variant">
             <button
               type="submit"
               disabled={isBusy}
-              className="flex-1 min-h-[40px] rounded-md bg-primary text-on-primary font-label text-label-md"
+              className="min-h-[40px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-md"
             >
               Save
             </button>

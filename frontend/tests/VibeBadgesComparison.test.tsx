@@ -319,7 +319,7 @@ describe('admin vibe badges and comparison settings', () => {
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    const input = screen.getByLabelText('Vibe badges — blank clears');
+    const input = screen.getByLabelText('Vibe badges');
     expect(input).toHaveValue('Full Moon Batch');
     fireEvent.change(input, { target: { value: 'Full Moon Batch, Women-Only' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
