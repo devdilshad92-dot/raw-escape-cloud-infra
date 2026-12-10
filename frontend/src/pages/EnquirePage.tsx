@@ -16,6 +16,7 @@ import type {
   TripDetail,
   TripSummary,
 } from '../types/landing';
+import { themeTemplateKey } from '../types/brochure';
 import { saveBlob } from '../utils/download';
 import { phoneError } from '../utils/phone';
 import { formatInr } from '../utils/tripPackages';
@@ -180,7 +181,9 @@ export function EnquirePage() {
     setIsDownloading(true);
     setDownloadError(null);
     try {
-      const file = await fetchPublicBrochure(tripSlug);
+      // Leads get the CMS "Top Pick" edition; without one, the trip's own saved theme.
+      const featured = settings?.featuredBrochureTemplate;
+      const file = await fetchPublicBrochure(tripSlug, featured ? themeTemplateKey(featured) : null);
       saveBlob(file.blob, file.filename);
     } catch (err) {
       setDownloadError(

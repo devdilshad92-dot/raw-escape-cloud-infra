@@ -132,7 +132,21 @@ describe('/enquire qualification funnel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Download brochure/ }));
     await waitFor(() => expect(saveBlob).toHaveBeenCalled());
-    expect(fetchPublicBrochure).toHaveBeenCalledWith('kedarkantha');
+    expect(fetchPublicBrochure).toHaveBeenCalledWith('kedarkantha', null);
+  });
+
+  it('downloads the CMS Top Pick brochure edition when one is set', async () => {
+    vi.mocked(fetchPublicSettings).mockResolvedValue({
+      ...SETTINGS,
+      featuredBrochureTemplate: 'NOMAD_JOURNAL',
+    });
+    renderEnquire('/enquire?trip=kedarkantha&source=instagram');
+    await screen.findByRole('heading', { name: 'Tell us about your trek' });
+    await fillAndSubmit();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Download brochure/ }));
+    await waitFor(() => expect(saveBlob).toHaveBeenCalled());
+    expect(fetchPublicBrochure).toHaveBeenCalledWith('kedarkantha', 'nomad_journal');
   });
 
   it('ignores unknown sources and blocks spam numbers before sending', async () => {
