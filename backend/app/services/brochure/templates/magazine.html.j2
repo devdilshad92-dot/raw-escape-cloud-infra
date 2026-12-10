@@ -178,7 +178,7 @@
 {# ============== Stay, inclusions, exclusions, packing ============== #}
 {% set has_inclusions = show.inclusions and (trip.inclusions or trip.exclusions) %}
 {% set has_hotels = show.hotels and trip.hotels %}
-{% set has_pickups = show.pickup_points and trip.pickup_points %}
+{% set has_pickups = show.pickup_points and (trip.pickup_points or trip.reporting_time_label) %}
 {% set has_packing = show.packing_list and trip.packing_list %}
 {% if has_inclusions or has_hotels or has_pickups or has_packing %}
 <section class="sec-stay">
@@ -229,6 +229,10 @@
   {% if has_pickups %}
   <div class="block">
     <h3 class="pill-title">Pickup Points</h3>
+    {% if trip.reporting_time_label %}
+    <p class="reporting-time"><strong>Reporting time:</strong> {{ trip.reporting_time_label }}</p>
+    {% endif %}
+    {% if trip.pickup_points %}
     <table class="data-table">
       <thead><tr><th>Point</th><th>Time</th><th>Landmark</th></tr></thead>
       <tbody>
@@ -237,6 +241,7 @@
         {% endfor %}
       </tbody>
     </table>
+    {% endif %}
   </div>
   {% endif %}
 

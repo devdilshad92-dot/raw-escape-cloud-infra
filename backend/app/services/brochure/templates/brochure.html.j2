@@ -110,9 +110,13 @@
   </section>
   {% endif %}
 
-  {% if show.pickup_points and trip.pickup_points %}
+  {% if show.pickup_points and (trip.pickup_points or trip.reporting_time_label) %}
   <section class="block pickups">
     <h2 class="section-title">Pickup Points</h2>
+    {% if trip.reporting_time_label %}
+    <p class="reporting-time"><strong>Reporting time:</strong> {{ trip.reporting_time_label }}</p>
+    {% endif %}
+    {% if trip.pickup_points %}
     <table class="data-table">
       <thead><tr><th>Point</th><th>Time</th><th>Landmark</th></tr></thead>
       <tbody>
@@ -121,6 +125,7 @@
         {% endfor %}
       </tbody>
     </table>
+    {% endif %}
   </section>
   {% endif %}
 

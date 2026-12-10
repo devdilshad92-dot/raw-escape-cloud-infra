@@ -412,6 +412,8 @@ def build_brochure_context(
                 for p in (trip.pickup_points or [])
                 if isinstance(p, dict)
             ],
+            "reporting_time_label": (getattr(trip, "reporting_time_label", None) or "").strip()
+            or None,
             "packing_list": clean_packing_list(trip.packing_list),
             "destination": trip.region or trip.title,
             "vibes": [
