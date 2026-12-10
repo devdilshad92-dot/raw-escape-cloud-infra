@@ -1,4 +1,12 @@
 import type {
+  BrochureCancellationPolicy,
+  BrochureCoverLayout,
+  BrochureSections,
+  BrochureTheme,
+  HotelDetail,
+  TripHighlight,
+} from './brochure';
+import type {
   BatchDiscovery,
   BeginnerGuide,
   GalleryImage,
@@ -130,6 +138,14 @@ export interface AdminSettingsPayload {
   googleSheetsWebhookUrl?: string | null;
   /** Write-only: omit/null keeps the stored secret, "" removes it. */
   socialWebhookSecret?: string | null;
+  /** Brochure branding printed on every trip PDF. PUT replaces them, so send them back. */
+  brochureTermsAndConditions?: string[];
+  brochureCancellationPolicy?: BrochureCancellationPolicy | null;
+  brochurePhones?: string[];
+  brochureEmail?: string | null;
+  brochureWebsite?: string | null;
+  /** 0–0.3; default 0.06. */
+  brochureWatermarkOpacity?: number;
 }
 
 export interface AdminSettingsRecord extends AdminSettingsPayload {
@@ -280,6 +296,13 @@ export interface AdminTrip {
   reopensLabel?: string | null;
   seasonalNotice?: string | null;
   vibeBadges?: string[];
+  brochureTheme?: BrochureTheme;
+  brochureCoverLayout?: BrochureCoverLayout;
+  routeLabel?: string | null;
+  brochureTagline?: string | null;
+  tripHighlights?: TripHighlight[];
+  hotelDetails?: HotelDetail[];
+  brochureSections?: BrochureSections;
   createdAt: string;
   updatedAt: string;
 }
@@ -335,6 +358,15 @@ export interface AdminTripCreateInput {
   seasonalNotice?: string | null;
   /** Up to 4 short tags of 24 characters; blanks and repeats are dropped. */
   vibeBadges?: string[];
+  /** Brochure & PDF customizer. */
+  brochureTheme?: BrochureTheme;
+  brochureCoverLayout?: BrochureCoverLayout;
+  routeLabel?: string | null;
+  brochureTagline?: string | null;
+  tripHighlights?: TripHighlight[];
+  hotelDetails?: HotelDetail[];
+  /** Null restores the default section map. */
+  brochureSections?: BrochureSections | null;
 }
 
 export type AdminTripUpdateInput = Partial<Omit<AdminTripCreateInput, 'slug'>>;

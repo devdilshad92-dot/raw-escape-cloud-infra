@@ -586,7 +586,13 @@ export interface ItineraryDay {
   altitudeFt?: number | null;
   /** Distance walked that day, in km. */
   distanceKm?: number | null;
+  /** Overnight stay printed on the brochure day card, e.g. "Houseboat". */
+  stay?: string | null;
+  /** Meals included that day, printed as "Breakfast • Dinner". */
+  meals?: ItineraryMeal[];
 }
+
+export type ItineraryMeal = 'Breakfast' | 'Lunch' | 'Snacks' | 'Dinner';
 
 /** One group of a trip's packing checklist, e.g. "Clothing" with its items. */
 export type TravelMode = 'bus' | 'train' | 'air' | 'road';

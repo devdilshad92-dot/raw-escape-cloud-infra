@@ -73,3 +73,54 @@ export type BrochureSectionToggle =
   | 'showReviews'
   | 'showTrustBadges'
   | 'showBookingQr';
+
+/** Saved per-trip brochure theme (`Trip.brochure_theme`). */
+export type BrochureTheme = 'EMERALD_EXPEDITION' | 'DESERT_ROYAL' | 'ALPINE_SNOW';
+export type BrochureCoverLayout = 'FULL_BLEED' | 'EDITORIAL_COLLAGE';
+
+/** Vector icons the PDF template can draw beside a highlight (`HighlightIcon`). */
+export const HIGHLIGHT_ICONS = [
+  'mountain',
+  'users',
+  'calendar',
+  'bed',
+  'clock',
+  'route',
+  'sun',
+  'snowflake',
+  'compass',
+  'tent',
+  'camera',
+  'utensils',
+] as const;
+export type HighlightIcon = (typeof HIGHLIGHT_ICONS)[number];
+
+export interface TripHighlight {
+  icon: HighlightIcon;
+  label: string;
+  value: string;
+}
+
+export interface HotelDetail {
+  city: string;
+  nights: number;
+  propertyName: string;
+  roomBasis: string;
+}
+
+/** Which magazine brochure blocks a trip prints. */
+export interface BrochureSections {
+  highlights: boolean;
+  itinerary: boolean;
+  hotels: boolean;
+  inclusionsExclusions: boolean;
+  packingList: boolean;
+  pricingAndQr: boolean;
+  termsAndCancellation: boolean;
+}
+
+export interface BrochureCancellationPolicy {
+  intro: string;
+  items: string[];
+}
+
