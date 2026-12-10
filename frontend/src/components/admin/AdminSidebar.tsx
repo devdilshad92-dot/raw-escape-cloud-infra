@@ -1,7 +1,11 @@
+import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { SURFACE_ENTER_TRANSITION, SURFACE_EXIT_TRANSITION } from '../../styles/motion';
 import type { AdminProfile } from '../../types/admin';
 import type { AdminTabKey } from '../../utils/adminRoles';
-import { RawEscapeMark } from '../common/Icons';
+import { CloseIcon, RawEscapeMark } from '../common/Icons';
 
 interface AdminSidebarProps {
   admin: AdminProfile;
@@ -12,7 +16,7 @@ interface AdminSidebarProps {
   onSignOut: () => void;
 }
 
-const TAB_LABELS: Record<AdminTabKey, string> = {
+export const ADMIN_TAB_LABELS: Record<AdminTabKey, string> = {
   overview: 'Overview & Health',
   cms: 'Site & Hero CMS',
   gallery: 'Social Gallery',
@@ -29,8 +33,57 @@ const TAB_LABELS: Record<AdminTabKey, string> = {
   audit: 'Audit Logs',
 };
 
+function navButtonClass(selected: boolean): string {
+  return selected
+    ? 'w-full text-left px-3 min-h-[40px] rounded-md bg-primary text-on-primary font-label text-label-sm transition-colors'
+    : 'w-full text-left px-3 min-h-[40px] rounded-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface font-label text-label-sm transition-colors';
+}
+
+function Brand({ siteTitle }: { siteTitle?: string | null }) {
+  return (
+    <div className="flex items-center gap-gutter-sm">
+      <div className="w-8 h-8 rounded-md bg-primary text-on-primary flex items-center justify-center shrink-0">
+        <RawEscapeMark className="w-4 h-4" />
+      </div>
+      <div className="flex flex-col min-w-0">
+        <span className="font-headline text-title-sm text-on-surface leading-tight truncate">
+          {siteTitle ?? 'Operations CMS'}
+        </span>
+        <span className="font-label text-[10px] uppercase tracking-[0.2em] text-champagne-ink leading-tight">
+          Admin Studio
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function AccountFooter({ admin, onSignOut }: Pick<AdminSidebarProps, 'admin' | 'onSignOut'>) {
+  return (
+    <div className="pt-gutter-md border-t border-outline-variant flex flex-col gap-gutter-xs">
+      <div className="px-1 flex flex-col gap-0.5 min-w-0">
+        <span className="font-label text-label-sm text-on-surface truncate">{admin.fullName}</span>
+        <span className="font-mono text-mono-sm text-secondary truncate">{admin.role}</span>
+      </div>
+      <Link
+        to="/"
+        className="flex items-center justify-center min-h-[40px] px-3 rounded-md bg-surface border border-outline-variant text-on-surface hover:bg-surface-container font-label text-label-sm transition-colors"
+      >
+        View Live Storefront
+      </Link>
+      <button
+        type="button"
+        onClick={onSignOut}
+        className="min-h-[40px] px-3 rounded-md border border-outline bg-surface text-on-surface hover:bg-surface-container font-label text-label-sm transition-colors"
+      >
+        Sign Out
+      </button>
+    </div>
+  );
+}
+
 /**
- * Role-filtered desktop sidebar and mobile tab bar for `/admin/dashboard`.
+ * Pane 1 of the admin studio: a compact 220px navigation rail, shown from 1280px up.
+ * Smaller screens use `AdminNavDrawer` from the frosted top bar instead.
  */
 export function AdminSidebar({
   admin,
@@ -41,110 +94,106 @@ export function AdminSidebar({
   onSignOut,
 }: AdminSidebarProps) {
   return (
-    <>
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 min-h-screen bg-surface-container-low border-r border-outline-variant p-gutter-lg justify-between">
-        <div className="flex flex-col gap-gutter-xl">
-          <div className="flex items-center gap-gutter-sm px-gutter-xs">
-            <div className="w-9 h-9 rounded-md bg-primary text-on-primary flex items-center justify-center shrink-0">
-              <RawEscapeMark className="w-5 h-5" />
-            </div>
-            <div className="flex flex-col">
-              <span className="font-headline text-title-md text-on-surface leading-tight">
-                {siteTitle ?? 'Operations CMS'}
-              </span>
-              <span className="font-mono text-mono-sm text-secondary leading-tight">
-                Admin Console
-              </span>
-            </div>
-          </div>
-
-          <nav aria-label="Admin sections" className="flex flex-col gap-gutter-xs">
-            {allowedTabs.map((tab) => {
-              const isSelected = activeTab === tab;
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  aria-current={isSelected ? 'page' : undefined}
-                  onClick={() => onSelectTab(tab)}
-                  className={
-                    isSelected
-                      ? 'w-full text-left px-gutter-md min-h-[44px] rounded-md bg-primary text-on-primary font-label text-label-lg transition-colors'
-                      : 'w-full text-left px-gutter-md min-h-[44px] rounded-md text-on-surface-variant hover:bg-surface-container font-label text-label-lg transition-colors'
-                  }
-                >
-                  {TAB_LABELS[tab]}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div className="pt-gutter-md border-t border-outline-variant flex flex-col gap-gutter-sm">
-          <div className="px-gutter-xs flex flex-col gap-0.5">
-            <span className="font-label text-label-md text-on-surface">{admin.fullName}</span>
-            <span className="font-mono text-mono-sm text-secondary">{admin.role}</span>
-          </div>
-
-          <Link
-            to="/"
-            className="flex items-center justify-center min-h-[40px] px-gutter-md rounded-md bg-surface border border-outline-variant text-on-surface hover:bg-surface-container font-label text-label-sm transition-colors"
-          >
-            View Live Storefront
-          </Link>
-
-          <button
-            type="button"
-            onClick={onSignOut}
-            className="min-h-[40px] px-gutter-md rounded-md border border-outline bg-surface text-on-surface hover:bg-surface-container font-label text-label-sm transition-colors"
-          >
-            Sign Out
-          </button>
-        </div>
-      </aside>
-
-      <div className="sm:hidden px-3.5 py-2.5 bg-surface-container-low border-b border-outline-variant">
-        <label className="flex flex-col gap-1">
-          <span className="sr-only">Select admin section</span>
-          <select
-            aria-label="Select admin section"
-            value={activeTab}
-            onChange={(e) => onSelectTab(e.target.value as AdminTabKey)}
-            className="min-h-[44px] w-full rounded-md border border-outline bg-surface px-3 font-label text-label-md text-on-surface"
-          >
-            {allowedTabs.map((tab) => (
-              <option key={tab} value={tab}>
-                {TAB_LABELS[tab]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      <nav
-        aria-label="Mobile admin navigation"
-        className="hidden sm:flex lg:hidden items-center gap-2 overflow-x-auto whitespace-nowrap py-2.5 px-3 bg-surface-container-low border-b border-outline-variant"
-      >
-        {allowedTabs.map((tab) => {
-          const isSelected = activeTab === tab;
-          return (
+    <aside className="hidden xl:flex xl:flex-col xl:w-[220px] xl:shrink-0 xl:sticky xl:top-0 xl:h-screen xl:overflow-y-auto bg-surface-container-low border-r border-outline-variant px-3 py-gutter-md justify-between gap-gutter-md">
+      <div className="flex flex-col gap-gutter-lg">
+        <Brand siteTitle={siteTitle} />
+        <nav aria-label="Admin sections" className="flex flex-col gap-0.5">
+          {allowedTabs.map((tab) => (
             <button
               key={tab}
               type="button"
-              aria-current={isSelected ? 'page' : undefined}
+              aria-current={activeTab === tab ? 'page' : undefined}
               onClick={() => onSelectTab(tab)}
-              className={
-                isSelected
-                  ? 'h-auto shrink-0 px-3 py-2 rounded-full bg-primary text-on-primary font-label text-label-sm whitespace-nowrap'
-                  : 'h-auto shrink-0 px-3 py-2 rounded-full bg-surface border border-outline-variant text-on-surface font-label text-label-sm whitespace-nowrap'
-              }
+              className={navButtonClass(activeTab === tab)}
             >
-              {TAB_LABELS[tab]}
+              {ADMIN_TAB_LABELS[tab]}
             </button>
-          );
-        })}
-      </nav>
-    </>
+          ))}
+        </nav>
+      </div>
+      <AccountFooter admin={admin} onSignOut={onSignOut} />
+    </aside>
   );
 }
 
+interface AdminNavDrawerProps extends AdminSidebarProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+/** Slide-over navigation for screens below 1280px; animates transform and opacity only. */
+export function AdminNavDrawer({
+  isOpen,
+  onClose,
+  admin,
+  siteTitle,
+  allowedTabs,
+  activeTab,
+  onSelectTab,
+  onSignOut,
+}: AdminNavDrawerProps) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEscapeKey(isOpen, onClose);
+
+  useEffect(() => {
+    if (isOpen) closeRef.current?.focus();
+  }, [isOpen]);
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <div className="xl:hidden fixed inset-0 z-50">
+          <motion.div
+            aria-hidden="true"
+            onClick={onClose}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={SURFACE_EXIT_TRANSITION}
+            className="absolute inset-0 bg-primary/40 backdrop-blur-sm"
+          />
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Admin navigation"
+            initial={{ x: '-100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '-100%' }}
+            transition={SURFACE_ENTER_TRANSITION}
+            className="absolute inset-y-0 left-0 w-[min(20rem,86vw)] bg-surface/95 backdrop-blur-md border-r border-outline-variant shadow-xl flex flex-col gap-gutter-md px-3 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
+          >
+            <div className="flex items-center justify-between gap-gutter-sm">
+              <Brand siteTitle={siteTitle} />
+              <button
+                ref={closeRef}
+                type="button"
+                aria-label="Close admin navigation"
+                onClick={onClose}
+                className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface-container-low hover:bg-surface-container"
+              >
+                <CloseIcon className="w-5 h-5" />
+              </button>
+            </div>
+            <nav aria-label="Admin sections (menu)" className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5">
+              {allowedTabs.map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  aria-current={activeTab === tab ? 'page' : undefined}
+                  onClick={() => {
+                    onSelectTab(tab);
+                    onClose();
+                  }}
+                  className={`${navButtonClass(activeTab === tab)} min-h-[44px]`}
+                >
+                  {ADMIN_TAB_LABELS[tab]}
+                </button>
+              ))}
+            </nav>
+            <AccountFooter admin={admin} onSignOut={onSignOut} />
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
+  );
+}

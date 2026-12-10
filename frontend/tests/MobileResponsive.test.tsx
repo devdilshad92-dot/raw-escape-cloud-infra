@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MotionConfig } from 'framer-motion';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
@@ -10,7 +10,7 @@ describe('Mobile admin section switcher', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders mobile <select> section switcher and switches AdminDashboardPage tabs cleanly', async () => {
+  it('opens the slide-over navigation drawer and switches AdminDashboardPage tabs cleanly', async () => {
     const authPayload: AdminTokenPayload = {
       accessToken: 'tok-super',
       tokenType: 'bearer',
@@ -73,10 +73,13 @@ describe('Mobile admin section switcher', () => {
       </MotionConfig>,
     );
 
-    const switcher = await screen.findByLabelText('Select admin section');
-    expect(switcher).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Open admin navigation' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Admin navigation' });
 
-    fireEvent.change(switcher, { target: { value: 'questions' } });
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Expedition Q&A' }));
     expect(await screen.findByTestId('admin-questions-section')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Admin navigation' })).not.toBeInTheDocument(),
+    );
   });
 });

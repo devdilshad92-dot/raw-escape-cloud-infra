@@ -4,7 +4,8 @@ import { AdminBatchesSection } from '../components/admin/AdminBatchesSection';
 import { AdminBookingsSection } from '../components/admin/AdminBookingsSection';
 import { AdminCatalogSection } from '../components/admin/AdminCatalogSection';
 import { AdminOverviewSection } from '../components/admin/AdminOverviewSection';
-import { AdminSidebar } from '../components/admin/AdminSidebar';
+import { ADMIN_TAB_LABELS, AdminNavDrawer, AdminSidebar } from '../components/admin/AdminSidebar';
+import { MenuIcon } from '../components/common/Icons';
 import { AdminSiteSettingsSection } from '../components/admin/AdminSiteSettingsSection';
 import { AdminPromoCodesSection } from '../components/admin/AdminPromoCodesSection';
 import { AdminFaqsSection } from '../components/admin/AdminFaqsSection';
@@ -85,6 +86,7 @@ export function AdminDashboardPage() {
   const [telemetryError, setTelemetryError] = useState<string | null>(null);
   const [isTelemetryLoading, setIsTelemetryLoading] = useState<boolean>(false);
   const [isTelemetryDrawerOpen, setIsTelemetryDrawerOpen] = useState<boolean>(false);
+  const [isNavOpen, setIsNavOpen] = useState<boolean>(false);
 
   const [mediaCategory, setMediaCategory] = useState<UploadCategory>('trip_cover');
   const [uploadedAssets, setUploadedAssets] = useState<PresignedUploadResponse[]>([]);
@@ -190,7 +192,9 @@ export function AdminDashboardPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-surface text-on-surface overflow-x-hidden">
+    // overflow-x-clip (not hidden) keeps this from becoming a scroll container, so the sticky
+    // top bar, navigation rail and live preview panes stick to the viewport.
+    <div className="min-h-screen flex flex-col xl:flex-row bg-surface text-on-surface overflow-x-clip">
       <Seo title="Admin Dashboard" siteTitle={settings?.siteTitle} noindex />
       <AdminSidebar
         admin={admin}
@@ -200,16 +204,40 @@ export function AdminDashboardPage() {
         onSelectTab={setActiveTab}
         onSignOut={handleSignOut}
       />
+      <AdminNavDrawer
+        isOpen={isNavOpen}
+        onClose={() => setIsNavOpen(false)}
+        admin={admin}
+        siteTitle={settings?.siteTitle}
+        allowedTabs={allowedTabs}
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        onSignOut={handleSignOut}
+      />
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 bg-surface/90 backdrop-blur-md border-b border-outline-variant px-3.5 sm:px-page-margin md:px-gutter-xl py-3 md:py-gutter-md flex flex-wrap items-center justify-between gap-3 md:gap-gutter-md">
-          <div>
-            <h1 className="font-headline text-title-lg text-on-surface">
-              Operations &amp; CMS Console
-            </h1>
-            <p className="font-body text-body-sm text-on-surface-variant">
-              Signed in as {admin.fullName} ({admin.role})
-            </p>
+        <header className="sticky top-0 z-30 bg-surface/75 backdrop-blur-md border-b border-outline-variant px-3.5 sm:px-page-margin xl:px-gutter-lg py-2.5 xl:py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-gutter-sm min-w-0">
+            <button
+              type="button"
+              aria-label="Open admin navigation"
+              aria-expanded={isNavOpen}
+              onClick={() => setIsNavOpen(true)}
+              className="xl:hidden inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-full border border-outline-variant bg-surface hover:bg-surface-container"
+            >
+              <MenuIcon className="w-5 h-5" />
+            </button>
+            <div className="min-w-0">
+              <p className="font-label text-[10px] leading-4 uppercase tracking-[0.2em] text-champagne-ink truncate">
+                Operations &amp; CMS Console
+              </p>
+              <h1 className="font-headline text-title-md xl:text-title-lg text-on-surface truncate">
+                {ADMIN_TAB_LABELS[activeTab]}
+              </h1>
+              <p className="sr-only">
+                Signed in as {admin.fullName} ({admin.role})
+              </p>
+            </div>
           </div>
 
           <div className="flex items-center gap-gutter-sm">
@@ -235,14 +263,14 @@ export function AdminDashboardPage() {
             <button
               type="button"
               onClick={handleSignOut}
-              className="lg:hidden min-h-[40px] px-gutter-md rounded-md border border-outline bg-surface font-label text-label-md"
+              className="hidden sm:inline-flex xl:hidden items-center min-h-[40px] px-gutter-md rounded-full border border-outline bg-surface font-label text-label-sm"
             >
               Sign Out
             </button>
           </div>
         </header>
 
-        <main className="flex-1 px-3.5 sm:px-page-margin md:px-gutter-xl py-4 md:py-gutter-xl max-w-6xl w-full mx-auto flex flex-col gap-6 md:gap-gutter-xl">
+        <main className="flex-1 px-3.5 sm:px-page-margin xl:px-gutter-lg py-4 xl:py-gutter-lg max-w-6xl xl:max-w-[1600px] w-full mx-auto flex flex-col gap-6 xl:gap-gutter-lg">
           {loadError && (
             <div
               role="alert"
