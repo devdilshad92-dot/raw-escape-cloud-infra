@@ -225,7 +225,7 @@ export function AdminDashboardPage() {
   return (
     // overflow-x-clip (not hidden) keeps this from becoming a scroll container, so the sticky
     // top bar, navigation rail and live preview panes stick to the viewport.
-    <div className="min-h-screen flex flex-col xl:flex-row bg-surface text-on-surface overflow-x-clip">
+    <div className="admin-studio min-h-screen flex flex-col xl:flex-row bg-surface text-on-surface overflow-x-clip">
       <Seo title="Admin Dashboard" siteTitle={settings?.siteTitle} noindex />
       <AdminSidebar
         admin={admin}
@@ -415,9 +415,12 @@ export function AdminDashboardPage() {
               {activeTab === 'media' && capabilities.canUploadMedia && (
                 <section
                   aria-labelledby="s3-media-heading"
-                  className="p-gutter-lg md:p-gutter-xl rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-lg"
+                  className="studio-card flex flex-col"
                 >
-                  <div>
+                  <div className="flex flex-col gap-1 border-b border-champagne/30 pb-4">
+                    <p className="font-label text-[11px] font-semibold uppercase tracking-[0.16em] text-champagne-ink">
+                      S3 media
+                    </p>
                     <h2 id="s3-media-heading" className="font-headline text-headline-md text-on-surface">
                       AWS S3 Media &amp; Private Document Upload
                     </h2>

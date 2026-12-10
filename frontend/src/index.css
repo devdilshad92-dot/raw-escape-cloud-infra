@@ -195,3 +195,127 @@
     font-size: 16px;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Admin Studio form system. Scoped to `.admin-studio` (the admin dashboard root).
+   Selectors out-rank single utility classes, so every admin field, toggle and
+   button picks up one consistent look without per-element class edits.
+   Opt a control out with `.studio-raw`.
+   --------------------------------------------------------------------------- */
+@layer components {
+  .admin-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(
+          [type='color']
+        ),
+      select,
+      textarea
+    ):not(.studio-raw) {
+    @apply min-h-[42px] rounded-xl border border-stone-300/90 bg-white px-3.5 py-2.5 text-sm text-primary shadow-[0_1px_0_rgba(11,31,23,0.03)] outline-none transition-[border-color,box-shadow] duration-150;
+  }
+  .admin-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(
+          [type='color']
+        ),
+      select,
+      textarea
+    ):not(.studio-raw):hover:not(:disabled):not(:focus) {
+    @apply border-stone-400;
+  }
+  .admin-studio
+    :is(
+      input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(
+          [type='color']
+        ),
+      select,
+      textarea
+    ):not(.studio-raw):focus {
+    @apply border-secondary ring-2 ring-secondary/15;
+  }
+  .admin-studio
+    :is(input, select, textarea):not([type='checkbox']):not([type='radio']):not(.studio-raw):disabled {
+    @apply cursor-not-allowed bg-stone-50 text-stone-500;
+  }
+  .admin-studio :is(input, textarea):not(.studio-raw)::placeholder {
+    @apply text-stone-400;
+  }
+  .admin-studio select:not(.studio-raw):not([multiple]) {
+    @apply appearance-none bg-no-repeat pr-9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2357534E' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
+    background-size: 1rem;
+  }
+  .admin-studio textarea:not(.studio-raw) {
+    @apply leading-relaxed;
+  }
+  @media (max-width: 767px) {
+    .admin-studio :is(input, select, textarea):not([type='checkbox']):not([type='radio']):not(.studio-raw) {
+      font-size: 16px;
+    }
+  }
+
+  /* Field labels: one crisp, single-weight style everywhere. */
+  .admin-studio .font-label.text-label-sm.text-on-surface-variant {
+    @apply font-semibold tracking-wide text-stone-700;
+  }
+
+  /* Checkboxes and radios become pill toggles; the native control stays focusable. */
+  .admin-studio label:has(> input:is([type='checkbox'], [type='radio'])):not(.studio-raw) {
+    @apply relative inline-flex min-h-[34px] w-fit cursor-pointer select-none items-center gap-2 rounded-full border border-stone-300/90 bg-white px-3.5 py-1.5 text-xs font-medium text-on-surface transition-colors duration-150;
+  }
+  .admin-studio label:has(> input:is([type='checkbox'], [type='radio'])):not(.studio-raw)::before {
+    content: '';
+    @apply h-2 w-2 shrink-0 rounded-full border border-stone-400 transition-colors;
+  }
+  .admin-studio label:has(> input:is([type='checkbox'], [type='radio'])):not(.studio-raw):hover {
+    @apply border-secondary/60;
+  }
+  .admin-studio label:has(> input:is([type='checkbox'], [type='radio']):checked):not(.studio-raw) {
+    @apply border-primary bg-primary text-cream-50;
+  }
+  .admin-studio label:has(> input:is([type='checkbox'], [type='radio']):checked):not(.studio-raw)::before {
+    @apply border-champagne bg-champagne;
+  }
+  .admin-studio label:has(> input:is([type='checkbox'], [type='radio']):focus-visible):not(.studio-raw) {
+    @apply outline outline-2 outline-offset-2 outline-secondary;
+  }
+  .admin-studio label:has(> input:is([type='checkbox'], [type='radio']):disabled):not(.studio-raw) {
+    @apply cursor-not-allowed opacity-50;
+  }
+  .admin-studio label:not(.studio-raw) > input:is([type='checkbox'], [type='radio']) {
+    @apply pointer-events-none absolute m-0 h-px w-px opacity-0;
+  }
+
+  /* Buttons: tactile hover and press. */
+  .admin-studio button:is(.bg-primary):not(:disabled) {
+    @apply transition-[background-color,box-shadow,transform] duration-150;
+  }
+  .admin-studio button:is(.bg-primary):not(:disabled):hover {
+    @apply bg-secondary shadow-[0_6px_16px_-8px_rgba(11,31,23,0.45)];
+  }
+  .admin-studio button:is(.bg-primary, .border-outline-variant):not(:disabled):active {
+    transform: scale(0.98);
+  }
+  .admin-studio button.border-outline-variant:not(:disabled):hover {
+    @apply border-stone-400 bg-stone-50;
+  }
+  .admin-studio button:disabled {
+    @apply cursor-not-allowed;
+  }
+
+  /* Elevated studio form card, header and action footer. */
+  .admin-studio .studio-card {
+    @apply rounded-2xl border border-stone-200/80 bg-white/95 p-4 shadow-sm sm:p-6;
+    row-gap: 1.25rem;
+  }
+  .admin-studio .studio-actions {
+    @apply flex flex-wrap items-center justify-end gap-2.5 border-t border-stone-200/80 pt-4;
+  }
+}
+
+@layer components {
+  .admin-studio .studio-actions button {
+    @apply min-h-[42px] rounded-full px-5;
+  }
+}
