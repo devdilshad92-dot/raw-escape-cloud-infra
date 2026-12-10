@@ -185,3 +185,13 @@
   }
 }
 
+
+/* iOS Safari zooms the page when a focused field is under 16px. Admin and checkout
+   inputs use 13–14px type tokens, so lift them to 16px on phones and small tablets. */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
