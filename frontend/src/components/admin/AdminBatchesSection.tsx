@@ -5,6 +5,7 @@ import { parseAdvanceDeposit, parseReferencePrice } from '../../utils/referenceP
 import { MAX_VIBE_BADGES, parseVibeBadgesText, vibeBadgesToText } from '../../utils/vibeBadges';
 import { DEFAULT_PAGE_SIZE, paginateItems, TablePagination } from './TablePagination';
 import { FieldLabel } from './InfoTip';
+import { StudioFormHeader } from './AdminFormPrimitives';
 
 interface AdminBatchesSectionProps {
   batches: AdminBatch[];
@@ -197,9 +198,10 @@ export function AdminBatchesSection({
       {canManageBatches && (
         <form
           onSubmit={handleCreateBatch}
-          className="p-gutter-md rounded-lg border border-outline-variant bg-surface grid grid-cols-1 md:grid-cols-6 gap-gutter-sm items-end"
+          className="studio-card grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-gutter-md gap-y-gutter-sm items-end"
         >
-          <label className="md:col-span-2 flex flex-col gap-1">
+          <StudioFormHeader eyebrow="Batches & capacity" title="New departure batch" />
+          <label className="md:col-span-2 lg:col-span-1 flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">Trip</span>
             <select
               value={tripId || trips[0]?.id || ''}
@@ -263,7 +265,7 @@ export function AdminBatchesSection({
               />
             </label>
           </div>
-          <div className="md:col-span-6 flex flex-wrap items-end justify-between gap-gutter-sm">
+          <div className="col-span-full flex flex-wrap items-end justify-between gap-gutter-sm">
             <label className="w-full sm:w-auto flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">
                 Reference (was) price ₹ — optional
@@ -411,8 +413,9 @@ export function AdminBatchesSection({
         <form
           ref={editFormRef}
           onSubmit={handleSaveBatchEdit}
-          className="scroll-mt-24 p-gutter-md rounded-lg border border-primary/40 bg-surface grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-gutter-md gap-y-gutter-sm items-start"
+          className="scroll-mt-24 studio-card grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-gutter-md gap-y-gutter-sm items-start"
         >
+          <StudioFormHeader eyebrow="Batches & capacity" title="Edit batch" />
           <label className="flex flex-col gap-1">
             <span className="font-label text-label-sm text-on-surface-variant">Price (INR)</span>
             <input
@@ -493,7 +496,7 @@ export function AdminBatchesSection({
           <p className="sm:col-span-2 lg:col-span-3 font-body text-body-sm text-on-surface-variant">
             Leave was price, advance or vibe badges blank to clear them.
           </p>
-          <div className="sm:col-span-2 lg:col-span-3 flex justify-end gap-2 pt-gutter-xs border-t border-outline-variant">
+          <div className="col-span-full studio-actions">
             <button
               type="submit"
               disabled={isBusy}
