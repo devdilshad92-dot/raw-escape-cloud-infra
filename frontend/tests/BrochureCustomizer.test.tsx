@@ -270,6 +270,8 @@ describe('brochure branding settings', () => {
         brochureEmail: null,
         brochureWebsite: 'https://rawescape.in',
         brochureWatermarkOpacity: 0.1,
+        featuredBrochureTemplate: 'EMERALD_EXPEDITION',
+        featuredBrochureBadgeLabel: 'Top Pick',
       },
     });
     expect(

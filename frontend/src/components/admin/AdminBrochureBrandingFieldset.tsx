@@ -1,6 +1,16 @@
 import { useId } from 'react';
 import type { AdminSettingsPayload } from '../../types/admin';
-import { MAX_BROCHURE_PHONES, MAX_WATERMARK_OPACITY } from '../../utils/brochureBranding';
+import {
+  MAX_BROCHURE_PHONES,
+  MAX_FEATURED_BADGE_LABEL,
+  MAX_WATERMARK_OPACITY,
+} from '../../utils/brochureBranding';
+import {
+  DEFAULT_FEATURED_BADGE_LABEL,
+  templateTheme,
+  themeTemplateKey,
+} from '../../types/brochure';
+import { BrochureTemplatePicker } from '../brochure/BrochureTemplatePicker';
 
 interface AdminBrochureBrandingFieldsetProps {
   draft: AdminSettingsPayload;
@@ -33,6 +43,31 @@ export function AdminBrochureBrandingFieldset({ draft, onChange }: AdminBrochure
         Printed on every trip brochure and client quote. A trip&apos;s own cancellation policy
         replaces the one below on that trip&apos;s brochure.
       </p>
+
+      <div data-testid="featured-brochure-settings" className="flex flex-col gap-gutter-sm p-gutter-sm rounded-md bg-surface border border-champagne/50">
+        <BrochureTemplatePicker
+          legend="Recommended edition (Top Pick)"
+          value={themeTemplateKey(draft.featuredBrochureTemplate)}
+          onChange={(key) => onChange({ featuredBrochureTemplate: templateTheme(key) })}
+          featured={themeTemplateKey(draft.featuredBrochureTemplate)}
+          badgeLabel={draft.featuredBrochureBadgeLabel}
+          compact
+        />
+        <label className={LABEL_CLASS}>
+          Top Pick badge label
+          <input
+            type="text"
+            maxLength={MAX_FEATURED_BADGE_LABEL}
+            value={draft.featuredBrochureBadgeLabel ?? DEFAULT_FEATURED_BADGE_LABEL}
+            onChange={(e) => onChange({ featuredBrochureBadgeLabel: e.target.value })}
+            className={`${INPUT_CLASS} max-w-xs`}
+          />
+        </label>
+        <p className="font-body text-body-sm text-on-surface-variant">
+          Highlighted with a champagne badge in the public Trip Brochure selector and the
+          Brochure Studio.
+        </p>
+      </div>
 
       <label className={LABEL_CLASS}>
         Terms &amp; conditions (one per line)
