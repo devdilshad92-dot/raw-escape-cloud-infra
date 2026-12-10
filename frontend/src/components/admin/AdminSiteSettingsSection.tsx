@@ -36,6 +36,8 @@ import { normalizeDepartureHub } from '../../utils/departureHubDraft';
 import { AdminExpeditionWaveFieldset } from './AdminExpeditionWaveFieldset';
 import { AdminHeroLivePreview } from './AdminHeroLivePreview';
 import { AdminLeadSettingsFieldset } from './AdminLeadSettingsFieldset';
+import { AdminBrochureBrandingFieldset } from './AdminBrochureBrandingFieldset';
+import { brochureBrandingPayload } from '../../utils/brochureBranding';
 import { AdminHeroMotionFieldset } from './AdminHeroMotionFieldset';
 import { normalizeHeroSlides, validateHeroAutoplay } from '../../utils/heroSlidesDraft';
 import { isSafeCtaLink } from '../../utils/urlSafety';
@@ -203,6 +205,13 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
     sectionCopy: record.sectionCopy ?? null,
     enableGoogleSheetsSync: record.enableGoogleSheetsSync,
     googleSheetsWebhookUrl: record.googleSheetsWebhookUrl ?? '',
+    // Brochure branding must round-trip too, or a save resets it.
+    brochureTermsAndConditions: record.brochureTermsAndConditions ?? [],
+    brochureCancellationPolicy: record.brochureCancellationPolicy ?? null,
+    brochurePhones: record.brochurePhones ?? [],
+    brochureEmail: record.brochureEmail ?? '',
+    brochureWebsite: record.brochureWebsite ?? '',
+    brochureWatermarkOpacity: record.brochureWatermarkOpacity ?? 0.06,
     // Write-only: undefined keeps the stored secret.
     socialWebhookSecret: undefined,
   };
@@ -399,8 +408,12 @@ export function AdminSiteSettingsSection({
         throw new Error('Administrator session expired. Please sign in again.');
       }
 
+      const branding = brochureBrandingPayload(draft);
+      if (!branding.ok) throw new Error(branding.error);
+
       const payload: AdminSettingsPayload = {
         ...draft,
+        ...branding.value,
         siteTitle: draft.siteTitle.trim(),
         logoUrl: draft.logoUrl?.trim() || null,
         whatsappUrl: draft.whatsappUrl?.trim() || null,
@@ -928,6 +941,11 @@ export function AdminSiteSettingsSection({
         </fieldset>
 
         <AdminExpeditionWaveFieldset
+          draft={draft}
+          onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+        />
+
+        <AdminBrochureBrandingFieldset
           draft={draft}
           onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
         />
