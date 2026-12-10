@@ -19,6 +19,7 @@ import { saveBlob } from '../../utils/download';
 import { describeGearLine } from '../../utils/gear';
 import { AdminOfflineBookingModal } from './AdminOfflineBookingModal';
 import { DEFAULT_PAGE_SIZE, paginateItems, TablePagination } from './TablePagination';
+import { StudioFormHeader } from './AdminFormPrimitives';
 
 interface AdminBookingsSectionProps {
   bookings: AdminBookingSummary[];
@@ -634,11 +635,11 @@ export function AdminBookingsSection({
       {statusTarget && (
         <form
           onSubmit={handleStatusSubmit}
-          className="p-gutter-md rounded-lg border border-primary/40 bg-surface flex flex-col gap-gutter-sm"
+          className="studio-card flex flex-col"
         >
-          <h3 className="font-headline text-title-md text-on-surface">
+          <StudioFormHeader eyebrow="Booking status" titleClassName="text-title-md" title={<>
             Update {statusTarget.publicReference} → {nextStatus}
-          </h3>
+          </>} />
           <input
             type="text"
             required
@@ -647,7 +648,7 @@ export function AdminBookingsSection({
             placeholder="Audit reason (required, min 3 characters)"
             className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md"
           />
-          <div className="flex gap-2">
+          <div className="studio-actions">
             <button
               type="submit"
               disabled={isBusy}
@@ -670,12 +671,12 @@ export function AdminBookingsSection({
         <form
           aria-label={`Record balance for ${balanceTarget.publicReference}`}
           onSubmit={handleBalanceSubmit}
-          className="p-gutter-md rounded-lg border border-primary/40 bg-surface flex flex-col gap-gutter-sm"
+          className="studio-card flex flex-col"
         >
-          <h3 className="font-headline text-title-md text-on-surface">
+          <StudioFormHeader eyebrow="Balance payment" titleClassName="text-title-md" title={<>
             Record ₹{(balanceTarget.balanceDueInr ?? 0).toLocaleString('en-IN')} balance for{' '}
             {balanceTarget.publicReference}
-          </h3>
+          </>} />
           <p className="font-body text-body-sm text-on-surface-variant">
             Use this once the traveller has paid the remaining balance by cash, UPI, or bank
             transfer. It is saved as a separate payment record for finance.
@@ -719,7 +720,7 @@ export function AdminBookingsSection({
               />
             </label>
           </div>
-          <div className="flex gap-2">
+          <div className="studio-actions">
             <button
               type="submit"
               disabled={isBusy}
@@ -741,12 +742,12 @@ export function AdminBookingsSection({
       {refundTarget && (
         <form
           onSubmit={handleRefundSubmit}
-          className="p-gutter-md rounded-lg border border-primary/40 bg-surface flex flex-col gap-gutter-sm"
+          className="studio-card flex flex-col"
         >
-          <h3 className="font-headline text-title-md text-on-surface">
+          <StudioFormHeader eyebrow="Refund" titleClassName="text-title-md" title={<>
             Initiate Refund for {refundTarget.publicReference} (Paid online ₹
             {(refundTarget.upfrontAmountInr ?? refundTarget.totalAmountInr).toLocaleString('en-IN')})
-          </h3>
+          </>} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
             <label className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">
@@ -775,7 +776,7 @@ export function AdminBookingsSection({
               />
             </label>
           </div>
-          <div className="flex gap-2">
+          <div className="studio-actions">
             <button
               type="submit"
               disabled={isBusy}
