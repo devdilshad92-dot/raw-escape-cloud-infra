@@ -10,7 +10,9 @@ import { useMotionPreset } from '../../hooks/useMotionPreset';
 import { formatAltitude } from '../../utils/altitude';
 import { CheckIcon } from '../common/Icons';
 import { PriceTag } from '../common/PriceTag';
+import { TripOfferBadges } from '../common/TripOfferBadges';
 import { VibeBadges } from '../common/VibeBadges';
+import { effectiveAdvanceInr } from '../../utils/tripOffer';
 import type { TripSummary } from '../../types/landing';
 
 interface CatalogTripCardProps {
@@ -141,6 +143,11 @@ export function CatalogTripCard({ trip, compare }: CatalogTripCardProps) {
             </dl>
 
             <VibeBadges badges={trip.vibeBadges} label={`${trip.title} highlights`} />
+
+            <TripOfferBadges
+              groupDiscountLabel={trip.groupDiscountLabel}
+              advanceInr={effectiveAdvanceInr({ trip }, trip.basePriceInr)}
+            />
 
             {trip.shortDescription && (
               <p className="font-body text-body-sm text-on-surface-variant line-clamp-2">
