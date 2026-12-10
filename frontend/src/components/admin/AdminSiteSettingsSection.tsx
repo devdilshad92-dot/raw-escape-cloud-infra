@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { updateAdminSettings } from '../../services/adminCmsApi';
 import type { AdminSettingsPayload, AdminSettingsRecord } from '../../types/admin';
 import type {
@@ -42,6 +42,10 @@ import { AdminHeroMotionFieldset } from './AdminHeroMotionFieldset';
 import { normalizeHeroSlides, validateHeroAutoplay } from '../../utils/heroSlidesDraft';
 import { isSafeCtaLink } from '../../utils/urlSafety';
 import { S3UploadField } from './S3UploadField';
+import { StickySaveBar, StudioPaneSwitch, StudioSubTabs, StudioTabPanel, type SubTab } from './StudioControls';
+import { paneClass, type StudioPane } from '../../utils/studioPane';
+import { LANDING_SECTION_LABELS } from '../../utils/landingPreview';
+import { DEFAULT_FEATURED_BADGE_LABEL } from '../../types/brochure';
 
 interface AdminSiteSettingsSectionProps {
   settings: AdminSettingsRecord | null;
@@ -58,14 +62,16 @@ const DEFAULT_SECTIONS: LandingSectionConfig[] = [
   { key: 'faqs', visible: true, order: 6 },
 ];
 
-const SECTION_LABELS: Record<LandingSectionConfig['key'], string> = {
-  hero: 'Hero',
-  upcoming_batches: 'Upcoming Batches',
-  social_gallery: 'Social Gallery',
-  reviews: 'Traveller Stories',
-  beginner_guide: 'New to Trekking? Guide',
-  faqs: 'FAQs',
-};
+const SECTION_LABELS = LANDING_SECTION_LABELS;
+
+type SettingsTab = 'brand' | 'hero' | 'leads' | 'sections';
+
+const SETTINGS_TABS: SubTab<SettingsTab>[] = [
+  { key: 'brand', label: 'Brand & Contact' },
+  { key: 'hero', label: 'Hero & Carousels' },
+  { key: 'leads', label: 'Popup & Leads' },
+  { key: 'sections', label: 'Sections & Order' },
+];
 
 const EMPTY_GALLERY_HEADER: SocialGalleryHeader = {
   heading: '',
@@ -212,6 +218,8 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
     brochureEmail: record.brochureEmail ?? '',
     brochureWebsite: record.brochureWebsite ?? '',
     brochureWatermarkOpacity: record.brochureWatermarkOpacity ?? 0.06,
+    featuredBrochureTemplate: record.featuredBrochureTemplate ?? 'EMERALD_EXPEDITION',
+    featuredBrochureBadgeLabel: record.featuredBrochureBadgeLabel ?? DEFAULT_FEATURED_BADGE_LABEL,
     // Write-only: undefined keeps the stored secret.
     socialWebhookSecret: undefined,
   };
@@ -229,6 +237,11 @@ export function AdminSiteSettingsSection({
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<SettingsTab>('brand');
+  const [pane, setPane] = useState<StudioPane>('editor');
+  const tabIds = useId().replace(/:/g, '');
+  const savedDraft = useMemo(() => JSON.stringify(toDraftPayload(settings)), [settings]);
+  const isDirty = JSON.stringify(draft) !== savedDraft;
 
   useEffect(() => {
     setDraft(toDraftPayload(settings));
@@ -465,17 +478,34 @@ export function AdminSiteSettingsSection({
   return (
     <section
       aria-labelledby="cms-settings-heading"
-      className="p-gutter-lg md:p-gutter-xl rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-lg"
+      className="flex flex-col gap-gutter-md"
     >
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-outline-variant pb-gutter-md">
-        <div>
-          <h2 id="cms-settings-heading" className="font-headline text-headline-md text-on-surface">
-            Global Site Settings &amp; Landing Builder
+      <div className="flex flex-wrap items-end justify-between gap-gutter-md">
+        <div className="flex flex-col gap-1">
+          <p className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.22em] text-champagne-ink">
+            Site &amp; Hero CMS
+          </p>
+          <h2
+            id="cms-settings-heading"
+            className="font-display text-headline-md text-on-surface tracking-normal [font-kerning:normal]"
+          >
+            Global Site Settings{' '}
+            <em className="inline-block px-[0.14em] font-normal italic text-champagne-ink">&amp;</em>{' '}
+            Landing Builder
           </h2>
           <p className="font-body text-body-md text-on-surface-variant">
-            Manage brand identity, contact links, homepage hero content, and announcement bar.
+            Brand identity, contact links, homepage hero, announcement bar and section order.
           </p>
         </div>
+        {isDirty && (
+          <span
+            data-testid="unsaved-indicator"
+            className="inline-flex items-center gap-1.5 rounded-full border border-champagne/60 bg-surface px-3 py-1 font-label text-label-sm text-champagne-ink"
+          >
+            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-accent" />
+            Unsaved changes
+          </span>
+        )}
       </div>
 
       {!settings && (
@@ -488,90 +518,174 @@ export function AdminSiteSettingsSection({
         </p>
       )}
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-xl">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-label-sm text-on-surface-variant">Site Title</span>
-            <input
-              type="text"
-              required
-              value={draft.siteTitle}
-              onChange={(e) => setDraft((p) => ({ ...p, siteTitle: e.target.value }))}
-              className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
-            />
-          </label>
+      <StudioPaneSwitch value={pane} onChange={setPane} />
 
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-label-sm text-on-surface-variant">Tagline</span>
-            <input
-              type="text"
-              value={draft.tagline}
-              onChange={(e) => setDraft((p) => ({ ...p, tagline: e.target.value }))}
-              className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
-            />
-          </label>
+      <div className="flex flex-col xl:grid xl:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] xl:items-start gap-gutter-lg">
+        <form
+          onSubmit={handleSubmit}
+          aria-label="Site settings editor"
+          className={`${paneClass('editor', pane)} ${pane === 'editor' ? 'flex' : ''} flex-col gap-gutter-lg min-w-0 pb-24 xl:pb-0 p-gutter-md md:p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant`}
+        >
+          <StudioSubTabs
+            label="Site settings sections"
+            tabs={SETTINGS_TABS}
+            value={tab}
+            onChange={setTab}
+            idBase={tabIds}
+          />
 
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-label-sm text-on-surface-variant">
-              WhatsApp Action URL
-            </span>
-            <input
-              type="url"
-              value={draft.whatsappUrl ?? ''}
-              onChange={(e) => setDraft((p) => ({ ...p, whatsappUrl: e.target.value }))}
-              className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm text-on-surface"
-            />
-          </label>
+          <StudioTabPanel idBase={tabIds} tabKey="brand" active={tab === 'brand'}>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-on-surface-variant">Site Title</span>
+                <input
+                  type="text"
+                  required
+                  value={draft.siteTitle}
+                  onChange={(e) => setDraft((p) => ({ ...p, siteTitle: e.target.value }))}
+                  className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+                />
+              </label>
 
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-label-sm text-on-surface-variant">Logo URL</span>
-            <input
-              type="text"
-              value={draft.logoUrl ?? ''}
-              onChange={(e) => setDraft((p) => ({ ...p, logoUrl: e.target.value }))}
-              className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm text-on-surface"
-            />
-          </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-on-surface-variant">Tagline</span>
+                <input
+                  type="text"
+                  value={draft.tagline}
+                  onChange={(e) => setDraft((p) => ({ ...p, tagline: e.target.value }))}
+                  className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+                />
+              </label>
 
-          <label className="md:col-span-2 flex flex-col gap-1">
-            <span className="font-label text-label-sm text-on-surface-variant">
-              Footer Summary
-            </span>
-            <input
-              type="text"
-              value={draft.footerSummary}
-              onChange={(e) => setDraft((p) => ({ ...p, footerSummary: e.target.value }))}
-              className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
-            />
-          </label>
-        </div>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-on-surface-variant">
+                  WhatsApp Action URL
+                </span>
+                <input
+                  type="url"
+                  value={draft.whatsappUrl ?? ''}
+                  onChange={(e) => setDraft((p) => ({ ...p, whatsappUrl: e.target.value }))}
+                  className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm text-on-surface"
+                />
+              </label>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg pt-gutter-md border-t border-outline-variant">
-          <div className="lg:col-span-5 flex flex-col gap-gutter-md">
-            <S3UploadField
-              category="hero_banner"
-              label="Upload Hero Banner to S3"
-              getToken={getToken}
-              onUploaded={(res) => {
-                if (res.publicUrl) {
-                  setDraft((p) => ({ ...p, heroImageUrl: res.publicUrl }));
-                }
-              }}
-            />
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-on-surface-variant">Logo URL</span>
+                <input
+                  type="text"
+                  value={draft.logoUrl ?? ''}
+                  onChange={(e) => setDraft((p) => ({ ...p, logoUrl: e.target.value }))}
+                  className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm text-on-surface"
+                />
+              </label>
 
-            <S3UploadField
-              category="site_logo"
-              label="Upload Brand Logo to S3"
-              getToken={getToken}
-              onUploaded={(res) => {
-                if (res.publicUrl) {
-                  setDraft((p) => ({ ...p, logoUrl: res.publicUrl }));
-                }
-              }}
+              <label className="md:col-span-2 flex flex-col gap-1">
+                <span className="font-label text-label-sm text-on-surface-variant">
+                  Footer Summary
+                </span>
+                <input
+                  type="text"
+                  value={draft.footerSummary}
+                  onChange={(e) => setDraft((p) => ({ ...p, footerSummary: e.target.value }))}
+                  className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+                />
+              </label>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-on-surface-variant">Contact Email</span>
+                <input
+                  type="email"
+                  maxLength={255}
+                  value={draft.contactEmail ?? ''}
+                  onChange={(e) => setDraft((p) => ({ ...p, contactEmail: e.target.value }))}
+                  className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-on-surface-variant">Contact Phone</span>
+                <input
+                  type="tel"
+                  maxLength={40}
+                  value={draft.contactPhone ?? ''}
+                  onChange={(e) => setDraft((p) => ({ ...p, contactPhone: e.target.value }))}
+                  className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+                />
+              </label>
+            </div>
+            <div className="max-w-md">
+              <S3UploadField
+                category="site_logo"
+                label="Upload Brand Logo to S3"
+                getToken={getToken}
+                onUploaded={(res) => {
+                  if (res.publicUrl) {
+                    setDraft((p) => ({ ...p, logoUrl: res.publicUrl }));
+                  }
+                }}
+              />
+            </div>
+            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+              <legend className="font-label text-label-lg text-on-surface">Trust Badges</legend>
+              <p className="font-body text-body-sm text-on-surface-variant">
+                Short reasons to book with you, shown on the homepage and every trek page (up to{' '}
+                {MAX_TRUST_BADGES}, {MAX_TRUST_BADGE_LENGTH} characters each). Empty rows are ignored.
+              </p>
+              {draft.trustBadges.length === 0 && (
+                <p className="font-body text-body-sm text-on-surface-variant">
+                  No trust badges yet. The badge strip is hidden until you add one.
+                </p>
+              )}
+              <ol className="flex flex-col gap-gutter-sm">
+                {draft.trustBadges.map((badge, index) => (
+                  <li key={index} className="flex items-center gap-gutter-sm">
+                    <label className="flex-1 flex flex-col gap-1">
+                      <span className="sr-only">Trust badge {index + 1}</span>
+                      <input
+                        type="text"
+                        value={badge}
+                        maxLength={MAX_TRUST_BADGE_LENGTH}
+                        placeholder="e.g. Malayalam-speaking trek leaders"
+                        onChange={(e) => updateTrustBadge(index, e.target.value)}
+                        className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => removeTrustBadge(index)}
+                      aria-label={`Remove trust badge ${index + 1}`}
+                      className="min-h-[44px] px-gutter-md rounded-md border border-outline-variant font-label text-label-md text-on-surface-variant hover:text-error"
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ol>
+              <div>
+                <button
+                  type="button"
+                  onClick={addTrustBadge}
+                  disabled={draft.trustBadges.length >= MAX_TRUST_BADGES}
+                  className="min-h-[40px] px-gutter-lg rounded-md border border-primary text-primary font-label text-label-md disabled:opacity-50"
+                >
+                  Add Trust Badge
+                </button>
+              </div>
+            </fieldset>
+            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+              <legend className="font-label text-label-lg text-on-surface">Header Menu</legend>
+              <NavigationEditor
+                value={draft.navigation}
+                onChange={(navigation) => setDraft((prev) => ({ ...prev, navigation }))}
+              />
+            </fieldset>
+            <AdminBrochureBrandingFieldset
+              draft={draft}
+              onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
             />
-          </div>
+          </StudioTabPanel>
 
-          <div className="lg:col-span-7 flex flex-col gap-gutter-md">
+          <StudioTabPanel idBase={tabIds} tabKey="hero" active={tab === 'hero'}>
             <label className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-on-surface-variant">
                 Hero Headline
@@ -621,7 +735,16 @@ export function AdminSiteSettingsSection({
                 />
               </label>
             </div>
-
+            <S3UploadField
+              category="hero_banner"
+              label="Upload Hero Banner to S3"
+              getToken={getToken}
+              onUploaded={(res) => {
+                if (res.publicUrl) {
+                  setDraft((p) => ({ ...p, heroImageUrl: res.publicUrl }));
+                }
+              }}
+            />
             <div className="p-gutter-md rounded-md bg-surface border border-outline-variant flex flex-col gap-gutter-sm">
               <div className="flex items-center justify-between gap-gutter-md">
                 <span className="font-label text-label-lg text-on-surface">
@@ -654,8 +777,43 @@ export function AdminSiteSettingsSection({
                 placeholder="Announcement bar message..."
                 className="w-full min-h-[40px] rounded-md border border-outline-variant bg-surface-container-low px-gutter-md font-mono text-mono-sm text-on-surface"
               />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+                <input
+                  type="text"
+                  aria-label="Announcement link label"
+                  maxLength={80}
+                  value={draft.announcementCtaLabel ?? ''}
+                  onChange={(e) => setDraft((p) => ({ ...p, announcementCtaLabel: e.target.value }))}
+                  placeholder="Link label (optional)"
+                  className="w-full min-h-[40px] rounded-md border border-outline-variant bg-surface-container-low px-gutter-md font-body text-body-md text-on-surface"
+                />
+                <input
+                  type="text"
+                  aria-label="Announcement link URL"
+                  maxLength={300}
+                  value={draft.announcementCtaHref ?? ''}
+                  onChange={(e) => setDraft((p) => ({ ...p, announcementCtaHref: e.target.value }))}
+                  placeholder="/destinations or https://"
+                  className="w-full min-h-[40px] rounded-md border border-outline-variant bg-surface-container-low px-gutter-md font-mono text-mono-sm text-on-surface"
+                />
+              </div>
             </div>
+            <AdminHeroMotionFieldset
+              draft={draft}
+              getToken={getToken}
+              onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+            />
+          </StudioTabPanel>
 
+          <StudioTabPanel idBase={tabIds} tabKey="leads" active={tab === 'leads'}>
+            <AdminLeadSettingsFieldset
+              draft={draft}
+              secretIsSet={settings?.socialWebhookSecretSet ?? false}
+              onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+            />
+          </StudioTabPanel>
+
+          <StudioTabPanel idBase={tabIds} tabKey="sections" active={tab === 'sections'}>
             <fieldset className="flex flex-col gap-gutter-xs">
               <legend className="font-label text-label-sm text-on-surface-variant mb-1">
                 Homepage Sections (visibility and order)
@@ -697,287 +855,216 @@ export function AdminSiteSettingsSection({
                 })}
               </ol>
             </fieldset>
-          </div>
-        </div>
-
-        <AdminHeroMotionFieldset
-          draft={draft}
-          getToken={getToken}
-          onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
-        />
-
-        <AdminHeroLivePreview draft={draft} />
-
-        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
-          <legend className="font-label text-label-lg text-on-surface">
-            Social Gallery Section
-          </legend>
-          <p className="font-body text-body-sm text-on-surface-variant">
-            Heading and call to action shown above the homepage photo gallery. Manage the photos
-            themselves in the Social Gallery tab.
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Gallery Heading</span>
-              <input
-                type="text"
-                value={galleryHeader.heading}
-                onChange={(e) => updateGalleryHeader('heading', e.target.value)}
-                className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Gallery Subtitle</span>
-              <input
-                type="text"
-                value={galleryHeader.subtitle}
-                onChange={(e) => updateGalleryHeader('subtitle', e.target.value)}
-                className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Gallery CTA Label</span>
-              <input
-                type="text"
-                value={galleryHeader.ctaLabel}
-                onChange={(e) => updateGalleryHeader('ctaLabel', e.target.value)}
-                className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">
-                Gallery CTA Link (https://, /path, or #anchor)
-              </span>
-              <input
-                type="text"
-                inputMode="url"
-                value={galleryHeader.ctaUrl}
-                onChange={(e) => updateGalleryHeader('ctaUrl', e.target.value)}
-                className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm text-on-surface"
-              />
-            </label>
-          </div>
-        </fieldset>
-
-        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
-          <legend className="font-label text-label-lg text-on-surface">
-            New to Trekking? Guide
-          </legend>
-          <p className="font-body text-body-sm text-on-surface-variant">
-            Up to {BEGINNER_GUIDE_LIMITS.steps} steps for first-time trekkers on the homepage. Leave
-            everything empty to hide the guide; blank steps are skipped.
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Guide Heading</span>
-              <input
-                type="text"
-                maxLength={BEGINNER_GUIDE_LIMITS.heading}
-                value={guideDraft.heading}
-                placeholder="e.g. New to trekking?"
-                onChange={(e) => updateGuide({ heading: e.target.value })}
-                className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Guide Subtitle</span>
-              <input
-                type="text"
-                maxLength={BEGINNER_GUIDE_LIMITS.subtitle}
-                value={guideDraft.subtitle}
-                onChange={(e) => updateGuide({ subtitle: e.target.value })}
-                className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
-              />
-            </label>
-          </div>
-          <ol className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
-            {guideDraft.steps.map((step, index) => (
-              <li key={index} className="flex flex-col gap-gutter-xs">
+            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+              <legend className="font-label text-label-lg text-on-surface">
+                Social Gallery Section
+              </legend>
+              <p className="font-body text-body-sm text-on-surface-variant">
+                Heading and call to action shown above the homepage photo gallery. Manage the photos
+                themselves in the Social Gallery tab.
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">
-                    Step {index + 1} Title
-                  </span>
+                  <span className="font-label text-label-sm text-on-surface-variant">Gallery Heading</span>
                   <input
                     type="text"
-                    maxLength={BEGINNER_GUIDE_LIMITS.title}
-                    value={step.title}
-                    onChange={(e) => updateGuideStep(index, 'title', e.target.value)}
+                    value={galleryHeader.heading}
+                    onChange={(e) => updateGalleryHeader('heading', e.target.value)}
+                    className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">Gallery Subtitle</span>
+                  <input
+                    type="text"
+                    value={galleryHeader.subtitle}
+                    onChange={(e) => updateGalleryHeader('subtitle', e.target.value)}
+                    className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">Gallery CTA Label</span>
+                  <input
+                    type="text"
+                    value={galleryHeader.ctaLabel}
+                    onChange={(e) => updateGalleryHeader('ctaLabel', e.target.value)}
                     className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
                   />
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-label-sm text-on-surface-variant">
-                    Step {index + 1} Description
+                    Gallery CTA Link (https://, /path, or #anchor)
                   </span>
-                  <textarea
-                    rows={3}
-                    maxLength={BEGINNER_GUIDE_LIMITS.description}
-                    value={step.description}
-                    onChange={(e) => updateGuideStep(index, 'description', e.target.value)}
-                    className="w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-sm font-body text-body-md text-on-surface"
-                  />
-                </label>
-              </li>
-            ))}
-          </ol>
-        </fieldset>
-
-        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
-          <legend className="font-label text-label-lg text-on-surface">Trust Badges</legend>
-          <p className="font-body text-body-sm text-on-surface-variant">
-            Short reasons to book with you, shown on the homepage and every trek page (up to{' '}
-            {MAX_TRUST_BADGES}, {MAX_TRUST_BADGE_LENGTH} characters each). Empty rows are ignored.
-          </p>
-          {draft.trustBadges.length === 0 && (
-            <p className="font-body text-body-sm text-on-surface-variant">
-              No trust badges yet. The badge strip is hidden until you add one.
-            </p>
-          )}
-          <ol className="flex flex-col gap-gutter-sm">
-            {draft.trustBadges.map((badge, index) => (
-              <li key={index} className="flex items-center gap-gutter-sm">
-                <label className="flex-1 flex flex-col gap-1">
-                  <span className="sr-only">Trust badge {index + 1}</span>
                   <input
                     type="text"
-                    value={badge}
-                    maxLength={MAX_TRUST_BADGE_LENGTH}
-                    placeholder="e.g. Malayalam-speaking trek leaders"
-                    onChange={(e) => updateTrustBadge(index, e.target.value)}
+                    inputMode="url"
+                    value={galleryHeader.ctaUrl}
+                    onChange={(e) => updateGalleryHeader('ctaUrl', e.target.value)}
+                    className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm text-on-surface"
+                  />
+                </label>
+              </div>
+            </fieldset>
+            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+              <legend className="font-label text-label-lg text-on-surface">
+                New to Trekking? Guide
+              </legend>
+              <p className="font-body text-body-sm text-on-surface-variant">
+                Up to {BEGINNER_GUIDE_LIMITS.steps} steps for first-time trekkers on the homepage. Leave
+                everything empty to hide the guide; blank steps are skipped.
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">Guide Heading</span>
+                  <input
+                    type="text"
+                    maxLength={BEGINNER_GUIDE_LIMITS.heading}
+                    value={guideDraft.heading}
+                    placeholder="e.g. New to trekking?"
+                    onChange={(e) => updateGuide({ heading: e.target.value })}
                     className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
                   />
                 </label>
-                <button
-                  type="button"
-                  onClick={() => removeTrustBadge(index)}
-                  aria-label={`Remove trust badge ${index + 1}`}
-                  className="min-h-[44px] px-gutter-md rounded-md border border-outline-variant font-label text-label-md text-on-surface-variant hover:text-error"
-                >
-                  Remove
-                </button>
-              </li>
-            ))}
-          </ol>
-          <div>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">Guide Subtitle</span>
+                  <input
+                    type="text"
+                    maxLength={BEGINNER_GUIDE_LIMITS.subtitle}
+                    value={guideDraft.subtitle}
+                    onChange={(e) => updateGuide({ subtitle: e.target.value })}
+                    className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+                  />
+                </label>
+              </div>
+              <ol className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+                {guideDraft.steps.map((step, index) => (
+                  <li key={index} className="flex flex-col gap-gutter-xs">
+                    <label className="flex flex-col gap-1">
+                      <span className="font-label text-label-sm text-on-surface-variant">
+                        Step {index + 1} Title
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={BEGINNER_GUIDE_LIMITS.title}
+                        value={step.title}
+                        onChange={(e) => updateGuideStep(index, 'title', e.target.value)}
+                        className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-body-md text-on-surface"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      <span className="font-label text-label-sm text-on-surface-variant">
+                        Step {index + 1} Description
+                      </span>
+                      <textarea
+                        rows={3}
+                        maxLength={BEGINNER_GUIDE_LIMITS.description}
+                        value={step.description}
+                        onChange={(e) => updateGuideStep(index, 'description', e.target.value)}
+                        className="w-full rounded-md border border-outline-variant bg-surface px-gutter-md py-gutter-sm font-body text-body-md text-on-surface"
+                      />
+                    </label>
+                  </li>
+                ))}
+              </ol>
+            </fieldset>
+            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+              <legend className="font-label text-label-lg text-on-surface">
+                Upcoming Batches Filters &amp; Cards
+              </legend>
+              <BatchDiscoveryEditor
+                value={draft.batchDiscovery}
+                onChange={(batchDiscovery) => setDraft((prev) => ({ ...prev, batchDiscovery }))}
+              />
+            </fieldset>
+
+            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+              <legend className="font-label text-label-lg text-on-surface">Trek Comparison</legend>
+              <TrekComparisonEditor
+                value={draft.trekComparison}
+                onChange={(trekComparison) => setDraft((prev) => ({ ...prev, trekComparison }))}
+              />
+            </fieldset>
+
+            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+              <legend className="font-label text-label-lg text-on-surface">Add Gear After Booking</legend>
+              <PostBookingAddonsEditor
+                value={draft.postBookingAddons}
+                onChange={(postBookingAddons) => setDraft((prev) => ({ ...prev, postBookingAddons }))}
+              />
+            </fieldset>
+
+            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+              <legend className="font-label text-label-lg text-on-surface">Trek Readiness Check</legend>
+              <ReadinessCheckEditor
+                value={draft.readinessCheck}
+                onChange={(readinessCheck) => setDraft((prev) => ({ ...prev, readinessCheck }))}
+              />
+            </fieldset>
+
+            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+              <legend className="font-label text-label-lg text-on-surface">
+                Trail Conditions &amp; Mountain Weather
+              </legend>
+              <LiveWeatherEditor
+                value={draft.liveWeather}
+                onChange={(liveWeather) => setDraft((prev) => ({ ...prev, liveWeather }))}
+              />
+            </fieldset>
+
+            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+              <legend className="font-label text-label-lg text-on-surface">Split Cost with Friends</legend>
+              <CostSplitterEditor
+                value={draft.costSplitter}
+                onChange={(costSplitter) => setDraft((prev) => ({ ...prev, costSplitter }))}
+              />
+            </fieldset>
+
+            <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
+              <legend className="font-label text-label-lg text-on-surface">
+                Booking Pass: Countdown &amp; Readiness
+              </legend>
+              <DepartureHubEditor
+                value={draft.departureHub}
+                onChange={(departureHub) => setDraft((prev) => ({ ...prev, departureHub }))}
+              />
+            </fieldset>
+
+            <AdminExpeditionWaveFieldset
+              draft={draft}
+              onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+            />
+          </StudioTabPanel>
+
+          <StickySaveBar>
+            <div className="mr-auto min-w-0" aria-live="polite">
+              {statusMessage && (
+                <p role="status" className="font-body text-body-md text-success">
+                  {statusMessage}
+                </p>
+              )}
+              {error && (
+                <p role="alert" className="font-body text-body-md text-error">
+                  {error}
+                </p>
+              )}
+            </div>
             <button
-              type="button"
-              onClick={addTrustBadge}
-              disabled={draft.trustBadges.length >= MAX_TRUST_BADGES}
-              className="min-h-[40px] px-gutter-lg rounded-md border border-primary text-primary font-label text-label-md disabled:opacity-50"
+              type="submit"
+              disabled={isSaving}
+              className="min-h-[48px] px-gutter-xl rounded-full bg-primary text-on-primary font-label text-label-lg hover:bg-secondary disabled:opacity-60 transition-colors"
             >
-              Add Trust Badge
+              {isSaving ? 'Publishing...' : 'Publish Changes'}
             </button>
-          </div>
-        </fieldset>
+          </StickySaveBar>
+        </form>
 
-        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
-          <legend className="font-label text-label-lg text-on-surface">Header Menu</legend>
-          <NavigationEditor
-            value={draft.navigation}
-            onChange={(navigation) => setDraft((prev) => ({ ...prev, navigation }))}
-          />
-        </fieldset>
-
-        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
-          <legend className="font-label text-label-lg text-on-surface">
-            Upcoming Batches Filters &amp; Cards
-          </legend>
-          <BatchDiscoveryEditor
-            value={draft.batchDiscovery}
-            onChange={(batchDiscovery) => setDraft((prev) => ({ ...prev, batchDiscovery }))}
-          />
-        </fieldset>
-
-        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
-          <legend className="font-label text-label-lg text-on-surface">Trek Comparison</legend>
-          <TrekComparisonEditor
-            value={draft.trekComparison}
-            onChange={(trekComparison) => setDraft((prev) => ({ ...prev, trekComparison }))}
-          />
-        </fieldset>
-
-        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
-          <legend className="font-label text-label-lg text-on-surface">Add Gear After Booking</legend>
-          <PostBookingAddonsEditor
-            value={draft.postBookingAddons}
-            onChange={(postBookingAddons) => setDraft((prev) => ({ ...prev, postBookingAddons }))}
-          />
-        </fieldset>
-
-        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
-          <legend className="font-label text-label-lg text-on-surface">Trek Readiness Check</legend>
-          <ReadinessCheckEditor
-            value={draft.readinessCheck}
-            onChange={(readinessCheck) => setDraft((prev) => ({ ...prev, readinessCheck }))}
-          />
-        </fieldset>
-
-        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
-          <legend className="font-label text-label-lg text-on-surface">
-            Trail Conditions &amp; Mountain Weather
-          </legend>
-          <LiveWeatherEditor
-            value={draft.liveWeather}
-            onChange={(liveWeather) => setDraft((prev) => ({ ...prev, liveWeather }))}
-          />
-        </fieldset>
-
-        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
-          <legend className="font-label text-label-lg text-on-surface">Split Cost with Friends</legend>
-          <CostSplitterEditor
-            value={draft.costSplitter}
-            onChange={(costSplitter) => setDraft((prev) => ({ ...prev, costSplitter }))}
-          />
-        </fieldset>
-
-        <fieldset className="flex flex-col gap-gutter-md pt-gutter-md border-t border-outline-variant">
-          <legend className="font-label text-label-lg text-on-surface">
-            Booking Pass: Countdown &amp; Readiness
-          </legend>
-          <DepartureHubEditor
-            value={draft.departureHub}
-            onChange={(departureHub) => setDraft((prev) => ({ ...prev, departureHub }))}
-          />
-        </fieldset>
-
-        <AdminExpeditionWaveFieldset
-          draft={draft}
-          onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
-        />
-
-        <AdminBrochureBrandingFieldset
-          draft={draft}
-          onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
-        />
-
-        <AdminLeadSettingsFieldset
-          draft={draft}
-          secretIsSet={settings?.socialWebhookSecretSet ?? false}
-          onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
-        />
-
-        {statusMessage && (
-          <p role="status" className="font-body text-body-md text-success">
-            {statusMessage}
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="font-body text-body-md text-error">
-            {error}
-          </p>
-        )}
-
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={isSaving}
-            className="min-h-[48px] px-gutter-xl rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-secondary disabled:opacity-60 transition-colors"
-          >
-            {isSaving ? 'Publishing...' : 'Publish Changes'}
-          </button>
-        </div>
-      </form>
+        <aside
+          aria-label="Live preview pane"
+          className={`${paneClass('preview', pane)} ${pane === 'preview' ? 'flex h-[calc(100dvh-10rem)]' : ''} flex-col min-w-0 xl:sticky xl:top-4 xl:h-[calc(100vh-5.5rem)] p-gutter-sm md:p-gutter-md rounded-xl bg-surface-container-low border border-outline-variant`}
+        >
+          <AdminHeroLivePreview draft={draft} className="flex-1" />
+        </aside>
+      </div>
     </section>
   );
 }
-
