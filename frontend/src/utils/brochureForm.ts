@@ -1,5 +1,6 @@
 import type {
   AdminBrochureRequest,
+  BrochureCoverLayout,
   BrochureSectionToggle,
   BrochureTemplateKey,
 } from '../types/brochure';
@@ -15,6 +16,8 @@ export const BROCHURE_LIMITS = {
   maxBatchDates: 12,
   maxBatchLabel: 60,
   maxCoverUrl: 500,
+  maxCoverCopy: 200,
+  maxWatermarkOpacity: 0.3,
 } as const;
 
 export interface BrochureBatchDraft {
@@ -26,6 +29,15 @@ export interface BrochureBatchDraft {
 
 export interface BrochureFormState {
   template: BrochureTemplateKey;
+  coverLayout: BrochureCoverLayout;
+  /** Cover copy overrides; blank uses the trip's saved tagline and route. */
+  coverTagline: string;
+  routeLabel: string;
+  showWatermark: boolean;
+  /** null uses the site-wide watermark opacity. */
+  watermarkOpacity: number | null;
+  /** YYYY-MM-DD; printed as "Valid until" on the quotation. */
+  quoteValidUntil: string;
   accentColorHex: string;
   coverImageUrl: string;
   preparedFor: string;
@@ -37,26 +49,38 @@ export interface BrochureFormState {
   toggles: Record<BrochureSectionToggle, boolean>;
 }
 
+/** The seven saved-section pages first, then studio-only extras. */
 export const BROCHURE_SECTION_TOGGLES: { key: BrochureSectionToggle; label: string }[] = [
   { key: 'showHighlights', label: 'Highlights ribbon' },
   { key: 'showItinerary', label: 'Day-by-day itinerary' },
   { key: 'showHotels', label: 'Hotels & stays' },
   { key: 'showInclusions', label: 'Inclusions & exclusions' },
-  { key: 'showPricing', label: 'Price summary' },
-  { key: 'showTerms', label: 'Terms & cancellation' },
+  { key: 'showPackingList', label: 'Packing checklist' },
+  { key: 'showPricing', label: 'Pricing card' },
+  { key: 'showBookingQr', label: 'Booking QR code' },
+  { key: 'showTerms', label: 'Terms & cancellation policy' },
   { key: 'showPickupPoints', label: 'Pickup points' },
-  { key: 'showPackingList', label: 'Packing list' },
   { key: 'showBatches', label: 'Departure dates' },
   { key: 'showReviews', label: 'Traveller reviews' },
   { key: 'showTrustBadges', label: 'Trust badges' },
-  { key: 'showBookingQr', label: 'Booking QR code' },
 ];
 
+/** Studio-only extras, shown under "More pages" after the seven saved sections. */
+export const SAVED_SECTION_TOGGLE_COUNT = 8;
+
 /** Start the studio from the trip's saved theme and brochure sections. */
-export function initialBrochureForm(trip?: Pick<AdminTrip, 'brochureTheme' | 'brochureSections'>): BrochureFormState {
+export function initialBrochureForm(
+  trip?: Pick<AdminTrip, 'brochureTheme' | 'brochureSections' | 'brochureCoverLayout'>,
+): BrochureFormState {
   const saved = trip?.brochureSections;
   return {
     template: themeTemplateKey(trip?.brochureTheme),
+    coverLayout: trip?.brochureCoverLayout ?? 'EDITORIAL_COLLAGE',
+    coverTagline: '',
+    routeLabel: '',
+    showWatermark: true,
+    watermarkOpacity: null,
+    quoteValidUntil: '',
     accentColorHex: '',
     coverImageUrl: '',
     preparedFor: '',
@@ -99,7 +123,33 @@ function parseWholeNumber(value: string): number | null | 'invalid' {
  */
 export function buildBrochureRequest(form: BrochureFormState): BrochureFormResult {
   const errors: Partial<Record<string, string>> = {};
-  const request: AdminBrochureRequest = { template: form.template, ...form.toggles };
+  const request: AdminBrochureRequest = {
+    template: form.template,
+    coverLayout: form.coverLayout,
+    showWatermark: form.showWatermark,
+    ...form.toggles,
+  };
+
+  for (const field of ['coverTagline', 'routeLabel'] as const) {
+    const text = form[field].replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    if (text.length > BROCHURE_LIMITS.maxCoverCopy) {
+      errors[field] = `Keep it under ${BROCHURE_LIMITS.maxCoverCopy} characters.`;
+    } else request[field] = text;
+  }
+
+  if (form.watermarkOpacity !== null) {
+    const opacity = form.watermarkOpacity;
+    if (!Number.isFinite(opacity) || opacity < 0 || opacity > BROCHURE_LIMITS.maxWatermarkOpacity) {
+      errors.watermarkOpacity = 'Watermark opacity must be between 0% and 30%.';
+    } else request.watermarkOpacity = Math.round(opacity * 100) / 100;
+  }
+
+  if (form.quoteValidUntil) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(form.quoteValidUntil)) {
+      errors.quoteValidUntil = 'Pick a valid date.';
+    } else request.quoteValidUntil = form.quoteValidUntil;
+  }
 
   const accent = form.accentColorHex.trim();
   if (accent) {

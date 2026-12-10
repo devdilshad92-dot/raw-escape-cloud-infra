@@ -4,17 +4,26 @@ import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { downloadAdminBrochure, fetchAdminBrochurePreview } from '../../services/brochureApi';
 import { SURFACE_ENTER_TRANSITION, SURFACE_EXIT_TRANSITION } from '../../styles/motion';
 import type { AdminTrip } from '../../types/admin';
-import { BROCHURE_TEMPLATES } from '../../types/brochure';
+import {
+  BROCHURE_TEMPLATES,
+  LUXURY_ACCENT_PRESETS,
+  type BrochureCoverLayout,
+  type BrochureTemplateKey,
+} from '../../types/brochure';
 import {
   BROCHURE_LIMITS,
   BROCHURE_SECTION_TOGGLES,
+  SAVED_SECTION_TOGGLE_COUNT,
   type BrochureFormState,
   buildBrochureRequest,
   initialBrochureForm,
 } from '../../utils/brochureForm';
 import { saveBlob } from '../../utils/download';
+import { BrochureTemplatePicker } from '../brochure/BrochureTemplatePicker';
 import { CloseIcon } from '../common/Icons';
 import { S3UploadField } from './S3UploadField';
+import { paneClass, type StudioPane } from '../../utils/studioPane';
+import { StudioPaneSwitch } from './StudioControls';
 
 export const PREVIEW_DEBOUNCE_MS = 500;
 /** CSS width of the A4 preview document (210mm at 96dpi, plus page margins). */
@@ -24,7 +33,17 @@ interface BrochureStudioModalProps {
   trip: AdminTrip | null;
   getToken: () => Promise<string | null>;
   onClose: () => void;
+  /** CMS "Top Pick" edition (`featuredBrochureTemplate`, lower-cased) and badge label. */
+  featuredTemplate?: BrochureTemplateKey | null;
+  featuredBadgeLabel?: string | null;
 }
+
+const COVER_LAYOUTS: { value: BrochureCoverLayout; label: string }[] = [
+  { value: 'FULL_BLEED', label: 'Full bleed' },
+  { value: 'EDITORIAL_COLLAGE', label: 'Editorial collage' },
+];
+
+const DEFAULT_WATERMARK_OPACITY = 0.06;
 
 const inputClass =
   'w-full min-h-[40px] px-gutter-sm rounded-md border border-outline-variant bg-surface font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary';
@@ -39,7 +58,13 @@ function errorMessage(err: unknown, fallback: string): string {
  * Brochure Customizer Studio: pick a template, apply quote overrides and section toggles,
  * watch a live preview, and download the PDF. Nothing entered here is saved.
  */
-export function BrochureStudioModal({ trip, getToken, onClose }: BrochureStudioModalProps) {
+export function BrochureStudioModal({
+  trip,
+  getToken,
+  onClose,
+  featuredTemplate,
+  featuredBadgeLabel,
+}: BrochureStudioModalProps) {
   useEscapeKey(Boolean(trip), onClose);
 
   return (
@@ -55,7 +80,14 @@ export function BrochureStudioModal({ trip, getToken, onClose }: BrochureStudioM
             className="fixed inset-0 bg-primary/40"
             aria-hidden="true"
           />
-          <BrochureStudioDialog key={trip.id} trip={trip} getToken={getToken} onClose={onClose} />
+          <BrochureStudioDialog
+            key={trip.id}
+            trip={trip}
+            getToken={getToken}
+            onClose={onClose}
+            featuredTemplate={featuredTemplate ?? null}
+            featuredBadgeLabel={featuredBadgeLabel ?? null}
+          />
         </div>
       ) : null}
     </AnimatePresence>
@@ -66,10 +98,14 @@ function BrochureStudioDialog({
   trip,
   getToken,
   onClose,
+  featuredTemplate,
+  featuredBadgeLabel,
 }: {
   trip: AdminTrip;
   getToken: () => Promise<string | null>;
   onClose: () => void;
+  featuredTemplate: BrochureTemplateKey | null;
+  featuredBadgeLabel: string | null;
 }) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -81,6 +117,7 @@ function BrochureStudioDialog({
   const [downloadMessage, setDownloadMessage] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const nextBatchKey = useRef(1);
+  const [pane, setPane] = useState<StudioPane>('editor');
   // Keep the latest token getter without re-running the preview effect when its identity changes.
   const getTokenRef = useRef(getToken);
   useEffect(() => {
@@ -157,9 +194,9 @@ function BrochureStudioDialog({
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.98, y: 8 }}
       transition={SURFACE_ENTER_TRANSITION}
-      className="relative z-10 w-full max-w-7xl h-[92dvh] bg-surface text-on-surface border border-outline-variant rounded-xl shadow-xl flex flex-col overflow-hidden"
+      className="relative z-10 w-full max-w-7xl h-[100dvh] sm:h-[92dvh] bg-surface text-on-surface border border-outline-variant rounded-xl shadow-xl flex flex-col overflow-hidden"
     >
-      <header className="flex items-center justify-between gap-gutter-md border-b border-outline-variant px-3.5 sm:px-gutter-lg py-3 sm:py-gutter-md">
+      <header className="flex items-center justify-between gap-gutter-md border-b border-outline-variant bg-surface/85 backdrop-blur-md px-3.5 sm:px-gutter-lg py-3 sm:py-gutter-md">
         <div className="flex flex-col">
           <h2 id={titleId} className="font-headline text-title-lg text-on-surface">
             Brochure Studio
@@ -180,59 +217,101 @@ function BrochureStudioDialog({
         </button>
       </header>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+      <StudioPaneSwitch value={pane} onChange={setPane} hideFrom="lg" className="border-b border-outline-variant" />
+
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]">
         <form
           aria-label="Brochure options"
           onSubmit={(event) => {
             event.preventDefault();
             void handleDownload();
           }}
-          className="min-h-0 overflow-y-auto border-b lg:border-b-0 lg:border-r border-outline-variant px-3.5 sm:px-gutter-lg py-gutter-md flex flex-col gap-gutter-lg"
+          className={`${paneClass('editor', pane, 'lg')} min-h-0 overflow-y-auto lg:border-r border-outline-variant px-3.5 sm:px-gutter-lg pt-gutter-md flex-col gap-gutter-lg ${pane === 'editor' ? 'flex' : ''}`}
         >
+          <BrochureTemplatePicker
+            value={form.template}
+            onChange={(key) => update('template', key)}
+            featured={featuredTemplate}
+            badgeLabel={featuredBadgeLabel}
+            compact
+          />
+
           <fieldset className="flex flex-col gap-gutter-sm">
-            <legend className="font-label text-label-lg text-on-surface mb-gutter-xs">Template</legend>
-            <div className="grid grid-cols-1 gap-gutter-sm">
-              {BROCHURE_TEMPLATES.map((option) => {
-                const selected = option.key === form.template;
+            <legend className="font-label text-label-lg text-on-surface mb-gutter-xs">
+              Layout &amp; typography
+            </legend>
+            {!template.magazine && (
+              <p className="font-body text-body-sm text-on-surface-variant">
+                Classic editions use their own cover, so the cover layout, cover copy and
+                watermark apply to the magazine templates only.
+              </p>
+            )}
+            <div role="group" aria-label="Cover layout" className="grid grid-cols-2 gap-1 rounded-full border border-outline-variant bg-surface-container-low p-1">
+              {COVER_LAYOUTS.map((layout) => (
+                <button
+                  key={layout.value}
+                  type="button"
+                  aria-pressed={form.coverLayout === layout.value}
+                  onClick={() => update('coverLayout', layout.value)}
+                  className={`min-h-[36px] rounded-full font-label text-label-sm transition-colors ${
+                    form.coverLayout === layout.value
+                      ? 'bg-primary text-on-primary'
+                      : 'text-on-surface hover:bg-surface-container'
+                  }`}
+                >
+                  {layout.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+              <label className={labelClass}>
+                Cover tagline
+                <input
+                  type="text"
+                  value={form.coverTagline}
+                  maxLength={BROCHURE_LIMITS.maxCoverCopy}
+                  placeholder={trip.brochureTagline || 'Uses the saved tagline'}
+                  onChange={(e) => update('coverTagline', e.target.value)}
+                  aria-invalid={Boolean(errors.coverTagline)}
+                  className={inputClass}
+                />
+              </label>
+              <label className={labelClass}>
+                Cover route
+                <input
+                  type="text"
+                  value={form.routeLabel}
+                  maxLength={BROCHURE_LIMITS.maxCoverCopy}
+                  placeholder={trip.routeLabel || trip.locationSummary}
+                  onChange={(e) => update('routeLabel', e.target.value)}
+                  aria-invalid={Boolean(errors.routeLabel)}
+                  className={inputClass}
+                />
+              </label>
+            </div>
+            {errors.coverTagline && <p className={errorClass}>{errors.coverTagline}</p>}
+            {errors.routeLabel && <p className={errorClass}>{errors.routeLabel}</p>}
+
+            <div role="group" aria-label="Accent presets" className="flex flex-wrap gap-1.5">
+              {LUXURY_ACCENT_PRESETS.map((preset) => {
+                const active = form.accentColorHex.toUpperCase() === preset.hex;
                 return (
-                  <label
-                    key={option.key}
-                    className={`flex items-start gap-gutter-sm p-gutter-sm rounded-lg border cursor-pointer transition-colors ${
-                      selected
-                        ? 'border-primary bg-primary-container/40'
-                        : 'border-outline-variant hover:bg-surface-container-low'
+                  <button
+                    key={preset.hex}
+                    type="button"
+                    title={preset.label}
+                    aria-label={`Accent ${preset.label}`}
+                    aria-pressed={active}
+                    onClick={() => update('accentColorHex', preset.hex)}
+                    className={`w-8 h-8 rounded-full border-2 transition-transform hover:scale-105 ${
+                      active ? 'border-primary ring-2 ring-primary/30' : 'border-surface shadow-[0_0_0_1px_rgb(0_0_0/0.12)]'
                     }`}
-                  >
-                    <input
-                      type="radio"
-                      name="brochure-template"
-                      value={option.key}
-                      checked={selected}
-                      onChange={() => update('template', option.key)}
-                      className="mt-1"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="shrink-0 w-12 h-14 rounded border border-outline-variant flex flex-col overflow-hidden"
-                      style={{ background: option.swatch[0] }}
-                    >
-                      <span className="h-1/2" style={{ background: option.swatch[1] }} />
-                      <span className="m-1 h-1 w-6" style={{ background: option.swatch[2] }} />
-                    </span>
-                    <span className="flex flex-col">
-                      <span className="font-label text-label-lg">{option.label}</span>
-                      <span className="font-body text-body-sm text-on-surface-variant">
-                        {option.description}
-                      </span>
-                    </span>
-                  </label>
+                    style={{ background: preset.hex }}
+                  />
                 );
               })}
             </div>
-          </fieldset>
-
-          <fieldset className="flex flex-col gap-gutter-sm">
-            <legend className="font-label text-label-lg text-on-surface mb-gutter-xs">Look</legend>
             <div className="flex items-end gap-gutter-sm">
               <label className={`${labelClass} flex-1`}>
                 Accent colour
@@ -268,6 +347,40 @@ function BrochureStudioDialog({
             </div>
             {errors.accentColorHex && <p className={errorClass}>{errors.accentColorHex}</p>}
 
+            <div className="flex flex-col gap-gutter-xs p-gutter-sm rounded-md border border-outline-variant bg-surface-container-low">
+              <label className="flex items-center justify-between gap-gutter-sm font-label text-label-md text-on-surface min-h-[36px]">
+                Logo watermark
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={form.showWatermark}
+                  onChange={(e) => update('showWatermark', e.target.checked)}
+                  className="w-5 h-5 accent-primary"
+                />
+              </label>
+              {form.showWatermark && (
+                <label className={labelClass}>
+                  <span>
+                    Watermark opacity:{' '}
+                    <span className="tabular-nums">
+                      {form.watermarkOpacity === null
+                        ? 'site default'
+                        : `${Math.round(form.watermarkOpacity * 100)}%`}
+                    </span>
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={BROCHURE_LIMITS.maxWatermarkOpacity}
+                    step={0.01}
+                    value={form.watermarkOpacity ?? DEFAULT_WATERMARK_OPACITY}
+                    onChange={(e) => update('watermarkOpacity', Number(e.target.value))}
+                    className="accent-primary"
+                  />
+                </label>
+              )}
+            </div>
+
             <label className={labelClass}>
               Cover image URL (optional)
               <input
@@ -293,10 +406,13 @@ function BrochureStudioDialog({
 
           <fieldset className="flex flex-col gap-gutter-sm">
             <legend className="font-label text-label-lg text-on-surface mb-gutter-xs">
-              Personalised quote
+              Client quotation
             </legend>
+            <p className="font-body text-body-sm text-on-surface-variant">
+              Fill any of these to print a personalised VIP quotation, ready to share on WhatsApp.
+            </p>
             <label className={labelClass}>
-              Prepared for
+              Client name
               <input
                 type="text"
                 value={form.preparedFor}
@@ -309,7 +425,7 @@ function BrochureStudioDialog({
             {errors.preparedFor && <p className={errorClass}>{errors.preparedFor}</p>}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
               <label className={labelClass}>
-                Quoted price (₹ per person)
+                Custom quote price (₹ per person)
                 <input
                   type="text"
                   inputMode="numeric"
@@ -336,19 +452,32 @@ function BrochureStudioDialog({
             {errors.customOriginalPriceInr && (
               <p className={errorClass}>{errors.customOriginalPriceInr}</p>
             )}
-            <label className={labelClass}>
-              Group size
-              <input
-                type="text"
-                inputMode="numeric"
-                value={form.groupSize}
-                placeholder="Adds a group total"
-                onChange={(e) => update('groupSize', e.target.value)}
-                aria-invalid={Boolean(errors.groupSize)}
-                className={inputClass}
-              />
-            </label>
+            <div className="grid grid-cols-2 gap-gutter-sm">
+              <label className={labelClass}>
+                Group size
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={form.groupSize}
+                  placeholder="Adds a group total"
+                  onChange={(e) => update('groupSize', e.target.value)}
+                  aria-invalid={Boolean(errors.groupSize)}
+                  className={inputClass}
+                />
+              </label>
+              <label className={labelClass}>
+                Offer valid until
+                <input
+                  type="date"
+                  value={form.quoteValidUntil}
+                  onChange={(e) => update('quoteValidUntil', e.target.value)}
+                  aria-invalid={Boolean(errors.quoteValidUntil)}
+                  className={inputClass}
+                />
+              </label>
+            </div>
             {errors.groupSize && <p className={errorClass}>{errors.groupSize}</p>}
+            {errors.quoteValidUntil && <p className={errorClass}>{errors.quoteValidUntil}</p>}
             <label className={labelClass}>
               Note to the client
               <textarea
@@ -454,25 +583,33 @@ function BrochureStudioDialog({
           </fieldset>
 
           <fieldset className="flex flex-col gap-gutter-xs">
-            <legend className="font-label text-label-lg text-on-surface mb-gutter-xs">Sections</legend>
-            {BROCHURE_SECTION_TOGGLES.map((toggle) => (
-              <label
-                key={toggle.key}
-                className="flex items-center gap-gutter-sm font-body text-body-md min-h-[32px]"
-              >
-                <input
-                  type="checkbox"
-                  checked={form.toggles[toggle.key]}
-                  onChange={(e) =>
-                    update('toggles', { ...form.toggles, [toggle.key]: e.target.checked })
-                  }
-                />
-                {toggle.label}
-              </label>
-            ))}
+            <legend className="font-label text-label-lg text-on-surface mb-gutter-xs">
+              Section visibility
+            </legend>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-gutter-md">
+              {BROCHURE_SECTION_TOGGLES.map((toggle, index) => (
+                <label
+                  key={toggle.key}
+                  className={`flex items-center justify-between gap-gutter-sm font-body text-body-md min-h-[40px] border-b border-outline-variant/60 ${
+                    index === SAVED_SECTION_TOGGLE_COUNT ? 'sm:col-span-2 mt-gutter-xs pt-gutter-xs border-t' : ''
+                  }`}
+                >
+                  {toggle.label}
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={form.toggles[toggle.key]}
+                    onChange={(e) =>
+                      update('toggles', { ...form.toggles, [toggle.key]: e.target.checked })
+                    }
+                    className="w-5 h-5 accent-primary shrink-0"
+                  />
+                </label>
+              ))}
+            </div>
           </fieldset>
 
-          <div className="sticky bottom-0 -mx-gutter-lg px-gutter-lg py-gutter-md bg-surface border-t border-outline-variant flex flex-col gap-gutter-xs">
+          <div className="sticky bottom-0 -mx-3.5 sm:-mx-gutter-lg mt-auto px-3.5 sm:px-gutter-lg py-gutter-md bg-surface/90 backdrop-blur-md border-t border-outline-variant flex flex-col gap-gutter-xs">
             <button
               type="submit"
               disabled={!result.ok || isDownloading}
@@ -499,7 +636,7 @@ function BrochureStudioDialog({
         <section
           aria-label="Brochure preview"
           aria-busy={isPreviewLoading}
-          className="min-h-0 bg-surface-container flex flex-col"
+          className={`${paneClass('preview', pane, 'lg')} min-h-0 bg-surface-container flex-col ${pane === 'preview' ? 'flex' : ''}`}
         >
           <div className="flex items-center justify-between px-gutter-md py-gutter-xs border-b border-outline-variant font-label text-label-sm text-on-surface-variant">
             <span>Live preview</span>

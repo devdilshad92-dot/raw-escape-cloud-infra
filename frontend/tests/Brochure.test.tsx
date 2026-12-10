@@ -66,6 +66,8 @@ describe('buildBrochureRequest', () => {
       ok: true,
       request: {
         template: 'emerald_expedition',
+        coverLayout: 'EDITORIAL_COLLAGE',
+        showWatermark: true,
         showHighlights: true,
         showItinerary: true,
         showHotels: true,
@@ -238,7 +240,7 @@ describe('BrochureStudioModal (admin)', () => {
     });
     render(<BrochureStudioModal trip={TRIP} getToken={async () => 'token'} onClose={vi.fn()} />);
 
-    fireEvent.change(screen.getByLabelText('Prepared for'), { target: { value: 'Team Acme' } });
+    fireEvent.change(screen.getByLabelText('Client name'), { target: { value: 'Team Acme' } });
     fireEvent.click(screen.getByRole('button', { name: 'Download PDF' }));
 
     expect(
