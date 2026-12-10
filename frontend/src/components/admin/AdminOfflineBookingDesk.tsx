@@ -72,7 +72,7 @@ const EMPTY_CO_TRAVELER: CoTravelerDraft = { fullName: '', dob: '', idProofType:
 
 const INPUT =
   'min-h-[44px] w-full rounded-xl border border-admin-gray-200 bg-white px-3 text-base text-admin-gray-900 focus:border-admin-green-700 focus:outline-none focus:ring-2 focus:ring-admin-green-600/30';
-const LABEL = 'flex flex-col gap-1 text-xs font-semibold text-admin-gray-500';
+const LABEL = 'flex flex-col gap-1.5 font-label text-label-sm font-semibold text-admin-gray-800';
 const CHIP =
   'min-h-[44px] rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-green-600';
 
@@ -314,30 +314,30 @@ export function AdminOfflineBookingDesk({
   const deskPendingBalance = recentOffline.reduce((acc, b) => acc + (b.balanceDueInr ?? 0), 0);
 
   return (
-    <section aria-labelledby="offline-desk-heading" className="mx-auto w-full max-w-xl space-y-6 lg:max-w-6xl" data-testid="offline-booking-desk">
+    <section aria-labelledby="offline-desk-heading" className="w-full space-y-6" data-testid="offline-booking-desk">
       <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-gutter-lg pb-gutter-lg border-b border-admin-gray-200">
         <div className="flex flex-col gap-gutter-xs">
-          <span className="font-mono text-mono-sm text-admin-green-700 uppercase tracking-wider">WhatsApp Desk</span>
-          <h2 id="offline-desk-heading" className="font-headline text-headline-lg text-admin-gray-900">
+          <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-admin-green-500">WhatsApp Desk</span>
+          <h2 id="offline-desk-heading" className="font-admin-sans text-[1.75rem] sm:text-[2rem] leading-tight font-bold tracking-tight text-admin-gray-900">
             New Offline Booking
           </h2>
-          <p className="font-body text-body-md text-admin-gray-500 max-w-prose">
+          <p className="font-body text-body-md text-admin-gray-600 max-w-prose">
             Log WhatsApp, Instagram, or walk-in reservations with instant roster links and live batch seat locking.
           </p>
         </div>
 
         <div className="grid grid-cols-3 gap-gutter-sm shrink-0">
-          <div className="px-gutter-md py-gutter-sm rounded-md bg-admin-gray-50 border border-admin-gray-200 flex flex-col gap-gutter-xs">
-            <span className="font-label text-label-sm text-admin-gray-500">Today&apos;s Desk</span>
-            <span className="font-mono text-title-md text-admin-gray-900 tabular-nums">{todaysDeskCount}</span>
+          <div className="min-w-[96px] px-4 py-3 rounded-xl bg-admin-gray-100/70 border border-admin-gray-200 flex flex-col gap-1">
+            <span className="font-label text-label-sm text-admin-gray-700">Today&apos;s Desk</span>
+            <span className="font-admin-sans text-xl font-bold text-admin-gray-900 tabular-nums">{todaysDeskCount}</span>
           </div>
-          <div className="px-gutter-md py-gutter-sm rounded-md bg-admin-gray-50 border border-admin-gray-200 flex flex-col gap-gutter-xs">
-            <span className="font-label text-label-sm text-admin-gray-500">Seats Held</span>
-            <span className="font-mono text-title-md text-admin-gray-900 tabular-nums">{deskSeatsHeld}</span>
+          <div className="min-w-[96px] px-4 py-3 rounded-xl bg-admin-gray-100/70 border border-admin-gray-200 flex flex-col gap-1">
+            <span className="font-label text-label-sm text-admin-gray-700">Seats Held</span>
+            <span className="font-admin-sans text-xl font-bold text-admin-gray-900 tabular-nums">{deskSeatsHeld}</span>
           </div>
-          <div className="px-gutter-md py-gutter-sm rounded-md bg-admin-gray-50 border border-admin-gray-200 flex flex-col gap-gutter-xs">
-            <span className="font-label text-label-sm text-admin-gray-500">Pending Bal.</span>
-            <span className="font-mono text-title-md text-warning tabular-nums">{formatInr(deskPendingBalance)}</span>
+          <div className="min-w-[96px] px-4 py-3 rounded-xl bg-admin-gray-100/70 border border-admin-gray-200 flex flex-col gap-1">
+            <span className="font-label text-label-sm text-admin-gray-700">Pending Bal.</span>
+            <span className="font-admin-sans text-xl font-bold text-[#9A5800] tabular-nums">{formatInr(deskPendingBalance)}</span>
           </div>
         </div>
       </header>
@@ -382,7 +382,7 @@ export function AdminOfflineBookingDesk({
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-admin-gray-200/85 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-3xl border border-admin-gray-200 bg-admin-gray-100/70">
           <form onSubmit={handleSubmit} aria-label="Quick offline booking" className="flex flex-col">
             <div className="space-y-4 p-4">
               <label className={LABEL}>
@@ -729,12 +729,12 @@ export function AdminOfflineBookingDesk({
       </div>
       </div>
 
-      <section aria-labelledby="offline-recent-heading" className="space-y-2 rounded-2xl border border-admin-gray-200/85 bg-white p-4 shadow-sm lg:col-span-5">
-        <h3 id="offline-recent-heading" className="font-display text-lg font-semibold text-admin-gray-900">
+      <section aria-labelledby="offline-recent-heading" className="space-y-3 rounded-3xl border border-admin-gray-200 bg-admin-gray-100/70 p-4 sm:p-5 lg:col-span-5">
+        <h3 id="offline-recent-heading" className="font-admin-sans text-xl font-semibold tracking-tight text-admin-gray-900">
           Today&apos;s / Recent Offline Bookings
         </h3>
         {recentOffline.length === 0 ? (
-          <p className="rounded-xl bg-admin-gray-50 p-4 text-sm text-admin-gray-500">No offline bookings yet.</p>
+          <p className="rounded-2xl border border-dashed border-admin-gray-300 bg-white p-4 text-center text-sm text-admin-gray-600">No offline bookings yet.</p>
         ) : (
           <ul className="space-y-2">
             {recentOffline.map((b) => {
@@ -742,7 +742,7 @@ export function AdminOfflineBookingDesk({
               return (
                 <li key={b.id}>
                   {isToday(b.createdAt) && (
-                    <span className="mb-1 inline-block rounded-full bg-accent-container px-2 py-0.5 text-[11px] font-semibold text-on-accent-container">
+                    <span className="mb-1.5 inline-block rounded-full bg-admin-green-100 px-2.5 py-0.5 font-mono text-[11px] font-medium text-admin-green-700">
                       Today
                     </span>
                   )}

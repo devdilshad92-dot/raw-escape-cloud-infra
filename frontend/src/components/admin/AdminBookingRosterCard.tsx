@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { recordAdminBalancePayment, toggleAdminForestPermit } from '../../services/adminCmsApi';
 import type { AdminBookingSummary, BalancePaymentMethod } from '../../types/admin';
 import { rosterWhatsAppUrl } from '../../utils/rosterLink';
+import { statusBadgeClass } from './AdminFormPrimitives';
 import { TravelerIdPhotoLinks } from './TravelerIdPhotoLinks';
 import { formatInr } from '../../utils/tripPackages';
 
@@ -59,24 +60,24 @@ export function AdminBookingRosterCard({
 
   return (
     <article
-      className="rounded-2xl border border-admin-gray-200/40 bg-white p-4"
+      className="rounded-2xl border border-admin-gray-200 bg-white p-4 shadow-[0_1px_0_rgba(25,28,27,0.03)]"
       data-testid={`roster-card-${booking.publicReference}`}
     >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-base font-semibold text-admin-gray-900">{booking.leadName}</p>
-          <p className="text-xs text-admin-gray-500">
+          <p className="truncate font-admin-sans text-[17px] font-semibold text-admin-gray-900">{booking.leadName}</p>
+          <p className="mt-0.5 font-mono text-[11px] leading-4 text-admin-gray-600">
             <span className="font-mono">{booking.publicReference}</span> · {booking.seatCount} seat(s) ·{' '}
             roster {rosterCount}/{booking.seatCount}
             {booking.leadReferralSource ? ` · via ${booking.leadReferralSource}` : ''}
           </p>
           {(tripTitle || batchLabel) && (
-            <p className="truncate text-xs text-admin-gray-500">
+            <p className="mt-1 text-sm text-admin-gray-800">
               {[tripTitle, batchLabel].filter(Boolean).join(' · ')}
             </p>
           )}
         </div>
-        <span className="rounded-full bg-admin-gray-50 px-2 py-1 text-[11px] font-semibold uppercase text-admin-gray-500">
+        <span className={statusBadgeClass(booking.status)}>
           {booking.status}
         </span>
       </div>
@@ -91,8 +92,8 @@ export function AdminBookingRosterCard({
               toggleAdminForestPermit(token, booking.id, { forestPermitTaken: !permit }),
             )
           }
-          className={`min-h-[48px] rounded-xl px-3 text-sm font-semibold transition-colors disabled:opacity-60 ${
-            permit ? 'bg-admin-green-700 text-white' : 'border border-accent bg-accent-container text-on-accent-container'
+          className={`min-h-[48px] rounded-xl px-3 font-mono text-[13px] font-medium transition-colors disabled:opacity-60 ${
+            permit ? 'bg-admin-green-100 text-admin-green-700' : 'bg-[#FFEDD5] text-[#9A5800] hover:bg-[#FFE2BF]'
           }`}
         >
           {busy === 'permit' ? 'Saving…' : permit ? 'Permit Taken ✓' : 'Permit: Pending'}
@@ -103,7 +104,7 @@ export function AdminBookingRosterCard({
             disabled={!canRecordBalance || !isActive || busy !== null}
             onClick={() => setPickMethod((v) => !v)}
             aria-expanded={pickMethod}
-            className="min-h-[48px] rounded-xl border border-admin-gray-200 bg-admin-gray-50 px-3 text-sm font-semibold text-admin-green-800 disabled:opacity-60"
+            className="min-h-[48px] rounded-xl border border-admin-gray-300 bg-white px-3 text-sm font-semibold text-admin-gray-900 hover:bg-admin-gray-50 disabled:opacity-60"
           >
             Balance {formatInr(balance)} → Mark Paid
           </button>
@@ -138,7 +139,7 @@ export function AdminBookingRosterCard({
         href={rosterWhatsAppUrl(booking, tripTitle)}
         target="_blank"
         rel="noopener noreferrer"
-        className="mt-2 flex min-h-[48px] items-center justify-center rounded-xl border border-admin-green-700 text-sm font-semibold text-admin-green-800"
+        className="mt-2 flex min-h-[48px] items-center justify-center rounded-xl bg-admin-green-100 text-sm font-semibold text-admin-green-700 hover:bg-admin-green-200"
       >
         Send Roster Link on WhatsApp
       </a>
