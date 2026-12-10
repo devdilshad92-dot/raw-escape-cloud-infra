@@ -136,6 +136,11 @@ less than `priceInr`; the database enforces this with a check constraint.
   `balanceDueInr`; responses also include `upfrontFormatted` and `balancePaidAt`. The
   payment order charges `upfrontAmountInr` only.
 - An idempotent replay must use the same `paymentOption`, otherwise it returns `409`.
+- A trip may also set a trip-wide default `advanceAmountInr` (greater than 0 and less than
+  `basePriceInr`; `409` on update, `422` on create otherwise). The per-seat deposit is the
+  chosen package's, else the batch's, else the trip default. It is offered only while
+  deposit × seats is below the discounted total. `TripSummarySchema` and `TripDetailSchema`
+  expose the trip default.
 - The balance is collected offline (cash, UPI or bank transfer) and recorded by an admin,
   as described below.
 
@@ -780,6 +785,21 @@ Trips accept two optional fields:
 
 `TripDetailSchema` and `AdminTripResponse` expose both. Public responses always list all four
 modes, with `null` for modes that have no note.
+
+### Group discount label, reporting time and Malayalam summary
+
+Trips accept three optional display fields; blank or `null` clears each:
+
+- `groupDiscountLabel`: one line up to 80 characters, e.g. "Group Discount Available".
+  It is a badge only and never changes prices; the automatic discount still comes from
+  `groupDiscountMinSeats` / `groupDiscountPercent`.
+- `reportingTimeLabel`: one line up to 200 characters, e.g. "6:30 AM at Prince Chowk,
+  near Dehradun Railway Station". Printed above the pickup table on brochures.
+- `malayalamSummary`: text up to 6000 characters; line breaks are kept. Used by the
+  bilingual WhatsApp share on the trek page.
+
+`TripSummarySchema` exposes `groupDiscountLabel`; `TripDetailSchema` and
+`AdminTripResponse` expose all three.
 
 ### Trip packages
 

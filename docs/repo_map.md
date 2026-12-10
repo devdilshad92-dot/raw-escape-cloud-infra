@@ -10,7 +10,7 @@ Modular monolith trek booking & CMS platform (`React + Vite` storefront/admin + 
 - `backend/app/main.py`: FastAPI entrypoint wiring API routers and middleware.
 - `backend/app/api/routes/`: `public.py`, `bookings.py`, `payments.py`, `admin_auth.py`, `admin_cms.py`, `media.py`, `system.py`, `seo.py`.
 - `backend/app/models/`, `schemas/`, `services/`, `integrations/`, `workers/`: Async SQLAlchemy models, Pydantic v2 `CamelModel` contracts, atomic seat-locking/payment/CMS services, Razorpay/WhatsApp/S3 integrations.
-- `backend/alembic/`, `backend/scripts/seed.py`: Schema migrations and idempotent local seed script.
+- `backend/alembic/`, `backend/scripts/seed.py`: Schema migrations and idempotent local seed script (five flagship treks live in `backend/scripts/flagship_treks.py`).
 - `docker-compose.yml`: Local PostgreSQL 16 service (`raw-escape-postgres`).
 - `docs/`: API specs (`docs/api/`) and deployment runbooks (`docs/deployment/`).
 
