@@ -1,17 +1,38 @@
 import { useId, useState } from 'react';
 import { fetchPublicBrochure } from '../../services/brochureApi';
-import { BROCHURE_TEMPLATES, type BrochureTemplateKey } from '../../types/brochure';
+import {
+  BROCHURE_TEMPLATES,
+  DEFAULT_FEATURED_BADGE_LABEL,
+  themeTemplateKey,
+  type BrochureTemplateKey,
+} from '../../types/brochure';
+import { TopPickBadge } from '../common/TopPickBadge';
 import { saveBlob } from '../../utils/download';
 
 interface BrochureDownloadProps {
   slug: string;
   tripTitle: string;
+  /** CMS-recommended edition (`siteSettings.featuredBrochureTemplate`), e.g. "NOMAD_JOURNAL". */
+  featuredTemplate?: string | null;
+  /** CMS badge text for the recommended edition, e.g. "Top Pick". */
+  featuredBadgeLabel?: string | null;
 }
 
 /**
  * Lets customers download a print-ready brochure built from the live trip page data.
  */
-export function BrochureDownload({ slug, tripTitle }: BrochureDownloadProps) {
+export function BrochureDownload({
+  slug,
+  tripTitle,
+  featuredTemplate,
+  featuredBadgeLabel,
+}: BrochureDownloadProps) {
+  const featured = featuredTemplate ? themeTemplateKey(featuredTemplate) : null;
+  const badgeLabel = featuredBadgeLabel?.trim() || DEFAULT_FEATURED_BADGE_LABEL;
+  // Recommended edition first, then the rest in catalogue order.
+  const options = featured
+    ? [...BROCHURE_TEMPLATES].sort((a, b) => Number(b.key === featured) - Number(a.key === featured))
+    : BROCHURE_TEMPLATES;
   const headingId = useId();
   // null = the edition the team designed for this trip (its saved brochure theme).
   const [template, setTemplate] = useState<BrochureTemplateKey | null>(null);
@@ -69,13 +90,16 @@ export function BrochureDownload({ slug, tripTitle }: BrochureDownloadProps) {
           />
           Signature edition
         </label>
-        {BROCHURE_TEMPLATES.map((option) => (
+        {options.map((option) => (
           <label
             key={option.key}
-            className={`inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-sm rounded-full border cursor-pointer font-label text-label-md transition-colors ${
+            data-featured={option.key === featured || undefined}
+            className={`inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-sm rounded-full border cursor-pointer font-label text-label-md transition-colors focus-within:ring-2 focus-within:ring-primary ${
               template === option.key
                 ? 'border-primary bg-primary text-on-primary'
-                : 'border-outline-variant bg-surface text-on-surface hover:bg-surface-container'
+                : option.key === featured
+                  ? 'border-champagne bg-surface text-on-surface hover:bg-surface-container'
+                  : 'border-outline-variant bg-surface text-on-surface hover:bg-surface-container'
             }`}
           >
             <input
@@ -92,6 +116,9 @@ export function BrochureDownload({ slug, tripTitle }: BrochureDownloadProps) {
               className="w-3 h-3 rounded-sm border border-outline-variant shrink-0"
               style={{ background: option.swatch[1] }}
             />
+            {option.key === featured && (
+              <TopPickBadge label={badgeLabel} tone={template === option.key ? 'onDark' : 'onLight'} />
+            )}
           </label>
         ))}
       </fieldset>

@@ -955,7 +955,12 @@ export function TrekDetailPage() {
                 </section>
               )}
 
-              <BrochureDownload slug={trip.slug} tripTitle={trip.title} />
+              <BrochureDownload
+                slug={trip.slug}
+                tripTitle={trip.title}
+                featuredTemplate={siteSettings?.featuredBrochureTemplate}
+                featuredBadgeLabel={siteSettings?.featuredBrochureBadgeLabel}
+              />
 
               <TripQuestionsSection
                 tripSlug={trip.slug}
