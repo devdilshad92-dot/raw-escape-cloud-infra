@@ -1,0 +1,29 @@
+/* Misty Highlands: Munnar moss and morning fog grey with copper leaf. */
+:root {
+  --primary: #33503A;
+  --primary-ink: #F1F2EE;
+  --on-accent: #FFFFFF;
+  --accent-ink: #8C4F26;
+  --ink: #1E2A22;
+  --muted: #5D665F;
+  --paper: #F1F2EE;
+  --paper-clear: rgba(241, 242, 238, 0);
+  --panel: #FAFAF7;
+  --rule: #DADDD5;
+  --hairline: #B07A4F;
+  --hairline-soft: rgba(176, 122, 79, 0.45);
+  --cover-bg: #3D5A40;
+  --cover-fade: #EEF0EA;
+  --cover-fade-soft: rgba(238, 240, 234, 0.82);
+  --cover-fade-clear: rgba(238, 240, 234, 0);
+  --cover-title: #2B4431;
+  --cover-body: #44524A;
+  --cover-script: #C98652;
+  --cover-on-script: #1E140C;
+  --display: "Instrument Sans", "Plus Jakarta Sans", sans-serif;
+  --body: "Mulish", "Plus Jakarta Sans", sans-serif;
+}
+/* Estate-ledger restraint: clean sans headings and square tea-tin badges. */
+h1, h2, h3, h4 { font-weight: 600; letter-spacing: -0.01em; }
+.day-badge { border-radius: 1.5mm; }
+.masthead { border-bottom-width: 0.4mm; }
