@@ -41,8 +41,8 @@ const THEMES: { theme: BrochureTheme; key: string }[] = [
 ];
 
 const COVER_LAYOUTS: { value: BrochureCoverLayout; label: string; hint: string }[] = [
-  { value: 'EDITORIAL_COLLAGE', label: 'Editorial collage', hint: 'Cover photo plus two gallery photos' },
-  { value: 'FULL_BLEED', label: 'Full bleed', hint: 'One edge-to-edge cover photo' },
+  { value: 'EDITORIAL_COLLAGE', label: 'Editorial collage', hint: 'Duration and route banner with up to four gallery photos' },
+  { value: 'FULL_BLEED', label: 'Full bleed', hint: 'One edge-to-edge photo with the route and Book Now' },
 ];
 
 function todayIso(): string {
