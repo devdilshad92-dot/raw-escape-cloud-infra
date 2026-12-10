@@ -9,6 +9,12 @@
   --paper: #F7F5F0;
   --panel: #FFFFFF;
   --rule: #E4DDD0;
-  --cover-shade: linear-gradient(180deg, rgba(20, 51, 38, 0.2) 0%, rgba(20, 51, 38, 0.94) 72%);
+  --cover-bg: #1E4635;
+  --cover-fade: #F7F5F0;
+  --cover-fade-soft: rgba(247, 245, 240, 0.82);
+  --cover-fade-clear: rgba(247, 245, 240, 0);
+  --cover-title: #143326;
+  --cover-body: #33453B;
+  --cover-script: #D99A4E;
+  --cover-on-script: #1F1408;
 }
-.cover { background: linear-gradient(160deg, #1E4635 0%, #143326 70%); }

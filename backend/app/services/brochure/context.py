@@ -22,8 +22,8 @@ from app.services.public_catalog import clean_packing_list, format_inr
 
 MAX_BROCHURE_REVIEWS = 3
 MAX_GALLERY_IMAGES = 2
-# Magazine layouts use two collage photos on the cover and up to three itinerary frames.
-MAX_MAGAZINE_GALLERY_IMAGES = 5
+# Magazine layouts use up to four cover thumbnails and three itinerary frames.
+MAX_MAGAZINE_GALLERY_IMAGES = 7
 
 
 @dataclass(frozen=True)
