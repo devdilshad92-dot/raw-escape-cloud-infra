@@ -87,7 +87,8 @@ describe('<AdminBookingsSection> balances', () => {
     expect(screen.getByTestId('booking-balance-RE-DEPOSIT01')).toHaveTextContent(
       'Balance due ₹9,000',
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Record Balance' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for RE-DEPOSIT01' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Record Balance' }));
     fireEvent.change(screen.getByLabelText('Method'), { target: { value: 'CASH' } });
     fireEvent.change(screen.getByLabelText(/Transaction reference/), {
       target: { value: ' RCPT-7 ' },
@@ -142,8 +143,8 @@ describe('<AdminBatchesSection> deposits', () => {
       id: 'b-new',
       tripId: 'trip-1',
       batchCode: 'NP-99',
-      startDate: '2027-01-10',
-      endDate: '2027-01-11',
+      startDate: '2099-01-10',
+      endDate: '2099-01-11',
       priceInr: 2599,
       originalPriceInr: null,
       advanceAmountInr: 1000,
@@ -168,8 +169,8 @@ describe('<AdminBatchesSection> deposits', () => {
       />,
     );
     fireEvent.change(screen.getByLabelText('Batch Code'), { target: { value: 'NP-99' } });
-    fireEvent.change(screen.getByLabelText('Start Date'), { target: { value: '2027-01-10' } });
-    fireEvent.change(screen.getByLabelText('End Date'), { target: { value: '2027-01-11' } });
+    fireEvent.change(screen.getByLabelText('Start Date'), { target: { value: '2099-01-10' } });
+    fireEvent.change(screen.getByLabelText('End Date'), { target: { value: '2099-01-11' } });
 
     const deposit = screen.getByLabelText(/Advance deposit per seat/);
     fireEvent.change(deposit, { target: { value: '2599' } });

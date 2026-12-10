@@ -241,6 +241,9 @@ describe('CheckoutPage', () => {
     fireEvent.change(screen.getByPlaceholderText('Participant 2 name'), {
       target: { value: 'Meera Nair' },
     });
+    fireEvent.change(screen.getByPlaceholderText('Participant 2 phone'), {
+      target: { value: '+919845000002' },
+    });
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: /reserve seats & continue to payment/i }));
 
@@ -536,6 +539,9 @@ describe('CheckoutPage promo codes and group discounts', () => {
     });
     fireEvent.change(screen.getByPlaceholderText('Participant 2 name'), {
       target: { value: 'Meera Nair' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('Participant 2 phone'), {
+      target: { value: '+919845000002' },
     });
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: /reserve seats & continue to payment/i }));

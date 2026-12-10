@@ -93,13 +93,16 @@ describe('TablePagination', () => {
       />,
     );
 
-    expect(screen.getByText('Showing 1–20 of 25')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–15 of 25')).toBeInTheDocument();
     expect(screen.getByText('RE-BOOK-001')).toBeInTheDocument();
-    expect(screen.queryByText('RE-BOOK-021')).not.toBeInTheDocument();
+    expect(screen.queryByText('RE-BOOK-016')).not.toBeInTheDocument();
+
+    const rowsSelect = screen.getByLabelText('Rows per page') as HTMLSelectElement;
+    expect(Array.from(rowsSelect.options).map((o) => o.value)).toEqual(['15', '30', '50', '100']);
 
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.getByText('Showing 21–25 of 25')).toBeInTheDocument();
-    expect(screen.getByText('RE-BOOK-021')).toBeInTheDocument();
+    expect(screen.getByText('Showing 16–25 of 25')).toBeInTheDocument();
+    expect(screen.getByText('RE-BOOK-016')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Filter bookings by status'), {
       target: { value: 'CONFIRMED' },
@@ -110,7 +113,7 @@ describe('TablePagination', () => {
       target: { value: 'ALL' },
     });
     fireEvent.click(screen.getByRole('button', { name: '2' }));
-    expect(screen.getByText('Showing 21–25 of 25')).toBeInTheDocument();
+    expect(screen.getByText('Showing 16–25 of 25')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Search bookings'), {
       target: { value: 'RE-BOOK-001' },

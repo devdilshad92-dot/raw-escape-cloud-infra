@@ -183,7 +183,8 @@ describe('<AdminBookingsSection> completion', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mark Completed' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for RE-DONE01' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark Completed' }));
     fireEvent.change(screen.getByPlaceholderText(/Audit reason/), {
       target: { value: 'Trek finished' },
     });

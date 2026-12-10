@@ -175,4 +175,153 @@ describe('AdminBookingsSection offline booking, check-in, WhatsApp templates & e
     fireEvent.click(screen.getByRole('button', { name: 'Manifest PDF' }));
     await waitFor(() => expect(downloadSpy).toHaveBeenCalledTimes(2));
   });
+
+  it('filters by active trip and batch, shows row pills, KPI strip, Checked In ✓, and passes filters to exports', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/api/admin/bookings/export.')) {
+        return new Response(new Blob(['bytes']), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+    vi.spyOn(downloadUtils, 'saveBlob').mockImplementation(() => {});
+
+    const trips: AdminTrip[] = [
+      ...SAMPLE_TRIPS,
+      {
+        ...SAMPLE_TRIPS[0],
+        id: 'trip-2',
+        slug: 'netravathi',
+        title: 'Netravathi Peak Trek',
+        isPublished: true,
+      },
+      {
+        ...SAMPLE_TRIPS[0],
+        id: 'trip-3',
+        slug: 'archived-trek',
+        title: 'Archived Trek',
+        isPublished: false,
+      },
+    ];
+
+    const batches: AdminBatch[] = [
+      ...SAMPLE_BATCHES,
+      {
+        ...SAMPLE_BATCHES[0],
+        id: 'batch-2',
+        tripId: 'trip-2',
+        batchCode: 'NV-DEC',
+        startDate: '2026-12-13',
+        endDate: '2026-12-14',
+      },
+    ];
+
+    const bookings: AdminBookingSummary[] = [
+      {
+        id: 'bk-1',
+        publicReference: 'RE-KK100',
+        batchId: 'batch-1',
+        status: 'CONFIRMED',
+        seatCount: 2,
+        totalAmountInr: 10000,
+        balanceDueInr: 2000,
+        leadName: 'Asha Menon',
+        leadEmail: 'asha@example.com',
+        leadPhone: '+919900001111',
+        pickupPoint: null,
+        checkedInAt: '2026-12-10T08:00:00Z',
+        reservedUntil: null,
+        confirmedAt: '2026-12-01T10:00:00Z',
+        createdAt: '2026-12-01T10:00:00Z',
+      },
+      {
+        id: 'bk-2',
+        publicReference: 'RE-NV200',
+        batchId: 'batch-2',
+        status: 'CONFIRMED',
+        seatCount: 3,
+        totalAmountInr: 9000,
+        balanceDueInr: 0,
+        leadName: 'Rahul Dev',
+        leadEmail: 'rahul@example.com',
+        leadPhone: '+919900002222',
+        pickupPoint: null,
+        checkedInAt: null,
+        reservedUntil: null,
+        confirmedAt: '2026-12-02T10:00:00Z',
+        createdAt: '2026-12-02T10:00:00Z',
+      },
+    ];
+
+    render(
+      <AdminBookingsSection
+        bookings={bookings}
+        batches={batches}
+        trips={trips}
+        canUpdateStatus
+        canInitiateRefund={false}
+        getToken={async () => 'admin-tok'}
+        onBookingsChange={vi.fn()}
+      />,
+    );
+
+    // Only active (published) trips appear in All Trips dropdown
+    const tripSelect = screen.getByLabelText('Filter bookings by trip') as HTMLSelectElement;
+    expect(Array.from(tripSelect.options).map((o) => o.text)).toEqual([
+      'All Trips',
+      'Kedarkantha Winter Trek',
+      'Netravathi Peak Trek',
+    ]);
+
+    // Row pills show Trip Title • Batch Date
+    expect(screen.getByTestId('admin-booking-trip-batch-RE-KK100')).toHaveTextContent(
+      'Kedarkantha Winter Trek • 20 Dec',
+    );
+    expect(screen.getByTestId('admin-booking-trip-batch-RE-NV200')).toHaveTextContent(
+      'Netravathi Peak Trek • 13 Dec',
+    );
+
+    // Checked In ✓ state feedback
+    expect(screen.getByRole('button', { name: 'Checked In ✓' })).toBeInTheDocument();
+
+    // KPI strip reflects all matching rows initially
+    const kpiStrip = screen.getByTestId('bookings-kpi-strip');
+    expect(kpiStrip).toHaveTextContent('5');
+    expect(kpiStrip).toHaveTextContent('₹17,000');
+    expect(kpiStrip).toHaveTextContent('₹2,000');
+    expect(kpiStrip).toHaveTextContent('1 / 2');
+
+    // Filter by Netravathi Peak Trek -> dynamically narrows All Batches and updates KPIs
+    fireEvent.change(tripSelect, { target: { value: 'trip-2' } });
+    expect(screen.queryByText('RE-KK100')).not.toBeInTheDocument();
+    expect(screen.getByText('RE-NV200')).toBeInTheDocument();
+    expect(kpiStrip).toHaveTextContent('3');
+    expect(kpiStrip).toHaveTextContent('₹9,000');
+    expect(kpiStrip).toHaveTextContent('0 / 1');
+
+    const batchSelect = screen.getByLabelText('Filter bookings by batch') as HTMLSelectElement;
+    expect(Array.from(batchSelect.options).map((o) => o.value)).toEqual(['ALL', 'batch-2']);
+
+    // Select batch-2 and export Manifest PDF -> passes tripId & batchId
+    fireEvent.change(batchSelect, { target: { value: 'batch-2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Manifest PDF' }));
+    await waitFor(() => {
+      const exportCalls = fetchSpy.mock.calls.filter(([u]) =>
+        String(u).includes('/api/admin/bookings/export.pdf'),
+      );
+      expect(exportCalls).toHaveLength(1);
+      expect(String(exportCalls[0][0])).toContain('tripId=trip-2');
+      expect(String(exportCalls[0][0])).toContain('batchId=batch-2');
+    });
+
+    // Status filter pills + More Actions menu
+    fireEvent.click(screen.getByRole('button', { name: 'Reserved' }));
+    expect(screen.getByText('No matching bookings found.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmed' }));
+    expect(screen.getByText('RE-NV200')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for RE-NV200' }));
+    expect(screen.getByRole('menuitem', { name: 'Mark Completed' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Cancel' })).toBeInTheDocument();
+  });
 });
