@@ -5,6 +5,7 @@ import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { SURFACE_ENTER_TRANSITION, SURFACE_EXIT_TRANSITION } from '../../styles/motion';
 import type { AdminProfile } from '../../types/admin';
 import type { AdminTabKey } from '../../utils/adminRoles';
+import { ADMIN_TAB_LABELS } from '../../utils/adminTabLabels';
 import { CloseIcon, RawEscapeMark } from '../common/Icons';
 
 interface AdminSidebarProps {
@@ -15,23 +16,6 @@ interface AdminSidebarProps {
   onSelectTab: (tab: AdminTabKey) => void;
   onSignOut: () => void;
 }
-
-export const ADMIN_TAB_LABELS: Record<AdminTabKey, string> = {
-  overview: 'Overview & Health',
-  cms: 'Site & Hero CMS',
-  gallery: 'Social Gallery',
-  reviews: 'Traveller Reviews',
-  faqs: 'FAQs',
-  questions: 'Expedition Q&A',
-  catalog: 'Categories & Trips',
-  batches: 'Batches & Capacity',
-  bookings: 'Bookings & Refunds',
-  promos: 'Promo Codes',
-  waitlist: 'Waitlist',
-  leads: 'Leads & Enquiries',
-  media: 'S3 Media Upload',
-  audit: 'Audit Logs',
-};
 
 function navButtonClass(selected: boolean): string {
   return selected
