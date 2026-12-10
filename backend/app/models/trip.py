@@ -103,6 +103,10 @@ class Trip(TimestampMixin, Base):
             name="group_discount_valid",
         ),
         CheckConstraint(
+            "advance_amount_inr IS NULL OR advance_amount_inr > 0",
+            name="positive_trip_advance",
+        ),
+        CheckConstraint(
             "max_altitude_m IS NULL OR max_altitude_m BETWEEN 1 AND 9000",
             name="max_altitude_range",
         ),
@@ -148,6 +152,15 @@ class Trip(TimestampMixin, Base):
     # Optional automatic discount when one booking has at least `group_discount_min_seats`.
     group_discount_min_seats: Mapped[int | None] = mapped_column(Integer, nullable=True)
     group_discount_percent: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Default per-seat advance deposit for every batch and package that does not set its own;
+    # it applies only while it is below the booking's fare (see app.services.pricing).
+    advance_amount_inr: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Optional badge copy such as "Group Discount Available"; display only, never priced.
+    group_discount_label: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    # e.g. "6:30 AM at Prince Chowk, near Dehradun Railway Station".
+    reporting_time_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # Optional Malayalam itinerary & inclusions summary for bilingual sharing.
+    malayalam_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Highest point reached, in metres; shown on trip pages and completion certificates.
     max_altitude_m: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Base-camp coordinates for the live weather card; both set or both null.
