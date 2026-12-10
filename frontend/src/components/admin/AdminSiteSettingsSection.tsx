@@ -524,7 +524,7 @@ export function AdminSiteSettingsSection({
         <form
           onSubmit={handleSubmit}
           aria-label="Site settings editor"
-          className={`${paneClass('editor', pane)} ${pane === 'editor' ? 'flex' : ''} flex-col gap-gutter-lg min-w-0 pb-24 xl:pb-0 p-gutter-md md:p-gutter-lg rounded-xl bg-surface-container-low border border-outline-variant`}
+          className={`${paneClass('editor', pane)} ${pane === 'editor' ? 'flex' : ''} flex-col gap-gutter-lg min-w-0 pb-24 xl:pb-0 studio-card`}
         >
           <StudioSubTabs
             label="Site settings sections"
@@ -936,7 +936,7 @@ export function AdminSiteSettingsSection({
                   />
                 </label>
               </div>
-              <ol className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+              <ol className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {guideDraft.steps.map((step, index) => (
                   <li key={index} className="flex flex-col gap-gutter-xs">
                     <label className="flex flex-col gap-1">
