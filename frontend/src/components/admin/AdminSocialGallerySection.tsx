@@ -11,6 +11,7 @@ import type {
 } from '../../types/admin';
 import { CarouselImageUploader } from './CarouselImageUploader';
 import { S3UploadField } from './S3UploadField';
+import { StudioFormHeader } from './AdminFormPrimitives';
 
 interface AdminSocialGallerySectionProps {
   getToken: () => Promise<string | null>;
@@ -258,11 +259,11 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
           ref={formRef}
           onSubmit={handleSave}
           aria-label={draft.editingId ? 'Edit gallery photo' : 'Add gallery photo'}
-          className="scroll-mt-24 p-gutter-md rounded-lg bg-surface border border-outline-variant flex flex-col gap-gutter-md"
+          className="scroll-mt-24 studio-card flex flex-col"
         >
-          <h3 className="font-label text-label-lg text-on-surface">
+          <StudioFormHeader eyebrow="Social gallery" title={<>
             {draft.editingId ? 'Edit Photo' : 'Add Photo'}
-          </h3>
+          </>} />
 
           <S3UploadField
             category="social_moment"
@@ -355,7 +356,7 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
             </label>
           </div>
 
-          <div className="flex flex-wrap justify-end gap-gutter-sm">
+          <div className="studio-actions">
             <button
               type="button"
               onClick={closeForm}

@@ -7,6 +7,7 @@ import {
 } from '../../services/adminCmsApi';
 import type { AdminFaq, AdminFaqCreateInput } from '../../types/admin';
 import { sortFaqs, validateFaqDraft, type FaqDraft } from '../../utils/faqDraft';
+import { StudioFormHeader } from './AdminFormPrimitives';
 
 interface AdminFaqsSectionProps {
   getToken: () => Promise<string | null>;
@@ -214,11 +215,11 @@ export function AdminFaqsSection({ getToken }: AdminFaqsSectionProps) {
           onSubmit={handleSave}
           noValidate
           aria-label={draft.editingId ? 'Edit FAQ' : 'Add FAQ'}
-          className="scroll-mt-24 p-gutter-md rounded-lg bg-surface border border-outline-variant flex flex-col gap-gutter-md"
+          className="scroll-mt-24 studio-card flex flex-col"
         >
-          <h3 className="font-label text-label-lg text-on-surface">
+          <StudioFormHeader eyebrow="FAQs" title={<>
             {draft.editingId ? 'Edit FAQ' : 'Add FAQ'}
-          </h3>
+          </>} />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
             <label className="flex flex-col gap-1 md:col-span-2">
               <span className="font-label text-label-sm text-on-surface-variant">Question</span>
@@ -276,7 +277,7 @@ export function AdminFaqsSection({ getToken }: AdminFaqsSectionProps) {
               <span className="font-body text-body-md text-on-surface">Visible on the site</span>
             </label>
           </div>
-          <div className="flex flex-wrap justify-end gap-gutter-sm">
+          <div className="studio-actions">
             <button
               type="button"
               onClick={closeForm}

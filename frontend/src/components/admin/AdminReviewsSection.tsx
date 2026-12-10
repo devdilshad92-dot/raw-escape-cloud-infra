@@ -12,6 +12,7 @@ import {
   matchesReviewFilter,
   type ReviewFilter,
 } from '../../utils/reviewModeration';
+import { StudioFormHeader } from './AdminFormPrimitives';
 
 interface AdminReviewsSectionProps {
   getToken: () => Promise<string | null>;
@@ -272,11 +273,11 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
           onSubmit={handleSave}
           noValidate
           aria-label={draft.editingId ? 'Edit review' : 'Add review'}
-          className="scroll-mt-24 p-gutter-md rounded-lg bg-surface border border-outline-variant flex flex-col gap-gutter-md"
+          className="scroll-mt-24 studio-card flex flex-col"
         >
-          <h3 className="font-label text-label-lg text-on-surface">
+          <StudioFormHeader eyebrow="Traveller reviews" title={<>
             {draft.editingId ? 'Edit Review' : 'Add Review'}
-          </h3>
+          </>} />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
             <label className="flex flex-col gap-1">
@@ -357,7 +358,7 @@ export function AdminReviewsSection({ getToken }: AdminReviewsSectionProps) {
             </label>
           </div>
 
-          <div className="flex flex-wrap justify-end gap-gutter-sm">
+          <div className="studio-actions">
             <button
               type="button"
               onClick={closeForm}
