@@ -14,6 +14,7 @@ import {
   draftFromPromo,
 } from '../../utils/promoCodeForm';
 import { DEFAULT_PAGE_SIZE, paginateItems, TablePagination } from './TablePagination';
+import { StudioFormHeader } from './AdminFormPrimitives';
 
 interface AdminPromoCodesSectionProps {
   getToken: () => Promise<string | null>;
@@ -235,8 +236,12 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
           ref={formRef}
           aria-label={draft.editingId ? `Edit promo code ${draft.code}` : 'New promo code'}
           onSubmit={(e) => void handleSave(e)}
-          className="scroll-mt-24 p-3.5 sm:p-gutter-lg rounded-xl border border-outline-variant bg-surface-container-low flex flex-col gap-gutter-md"
+          className="scroll-mt-24 studio-card flex flex-col"
         >
+          <StudioFormHeader
+            eyebrow="Promo codes"
+            title={draft.editingId ? `Edit ${draft.code}` : 'New promo code'}
+          />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
             <label className={LABEL_CLASS}>
               Code
@@ -406,7 +411,7 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
             Active
           </label>
 
-          <div className="flex justify-end gap-gutter-sm">
+          <div className="studio-actions">
             <button
               type="button"
               onClick={closeForm}
