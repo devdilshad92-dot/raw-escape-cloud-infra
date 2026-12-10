@@ -70,6 +70,7 @@ import {
   type BrochureCustomizerDraft,
 } from '../../utils/brochureCustomizer';
 import { GearItemsEditor } from './GearItemsEditor';
+import { FieldLabel } from './InfoTip';
 import { parseGearDrafts, toGearDrafts, type GearDraft } from '../../utils/gearDraft';
 import { parsePackageDrafts, toPackageDrafts, type PackageDraft } from '../../utils/packageDraft';
 
@@ -1020,9 +1021,12 @@ export function AdminCatalogSection({
 
             <StudioTabPanel idBase={tripTabIds} tabKey="basics" active={tripTab === 'basics'} className="gap-gutter-md">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">Slug</span>
+                <div className="flex flex-col gap-1">
+                  <FieldLabel htmlFor="trip-slug" tip={'The trek page address: /destinations/<slug>. Lowercase words joined by hyphens, e.g. netravathi-peak. Locked once the trek is created.'}>
+                    Slug
+                  </FieldLabel>
                   <input
+                    id="trip-slug"
                     type="text"
                     disabled={Boolean(tripDraft.editingTripId)}
                     value={tripDraft.slug}
@@ -1030,7 +1034,7 @@ export function AdminCatalogSection({
                     placeholder="netravathi-peak"
                     className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-mono-sm disabled:opacity-60"
                   />
-                </label>
+                </div>
 
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-label-sm text-on-surface-variant">Title</span>
@@ -1084,34 +1088,38 @@ export function AdminCatalogSection({
                     />
                   </label>
                   <div className="flex flex-col gap-1">
-                    <label className="flex flex-col gap-1">
-                      <span className="font-label text-label-sm text-on-surface-variant">Region</span>
-                      <input
-                        type="text"
-                        maxLength={80}
-                        value={tripDraft.region}
-                        placeholder="e.g. Western Ghats"
-                        aria-describedby="trip-region-hint"
-                        onChange={(e) => setTripDraft((p) => ({ ...p, region: e.target.value }))}
-                        className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-body text-body-md"
-                      />
-                    </label>
-                    <span id="trip-region-hint" className="font-body text-body-sm text-on-surface-variant">
-                      Optional · powers the homepage region filter
-                    </span>
+                    <FieldLabel
+                      htmlFor="trip-region"
+                      tip="Groups treks under a region on the homepage filter, e.g. Western Ghats. Use the same spelling across treks so they group together. Optional."
+                    >
+                      Region
+                    </FieldLabel>
+                    <input
+                      id="trip-region"
+                      type="text"
+                      maxLength={80}
+                      value={tripDraft.region}
+                      placeholder="e.g. Western Ghats"
+                      onChange={(e) => setTripDraft((p) => ({ ...p, region: e.target.value }))}
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-body text-body-md"
+                    />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label className="flex flex-col gap-1">
-                      <span className="font-label text-label-sm text-on-surface-variant">Vibe badges</span>
-                      <input
-                        type="text"
-                        value={tripDraft.vibeBadgesText}
-                        placeholder="e.g. Sunrise Summit, Beginner-Friendly"
-                        aria-describedby="trip-vibe-hint"
-                        onChange={(e) => setTripDraft((p) => ({ ...p, vibeBadgesText: e.target.value }))}
-                        className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-body text-body-md"
-                      />
-                    </label>
+                    <FieldLabel
+                      htmlFor="trip-vibe-badges"
+                      tip="Short highlight chips on trip cards and the trek page, e.g. Sunrise Summit. A batch can add its own badges, which show first."
+                    >
+                      Vibe badges
+                    </FieldLabel>
+                    <input
+                      id="trip-vibe-badges"
+                      type="text"
+                      value={tripDraft.vibeBadgesText}
+                      placeholder="e.g. Sunrise Summit, Beginner-Friendly"
+                      aria-describedby="trip-vibe-hint"
+                      onChange={(e) => setTripDraft((p) => ({ ...p, vibeBadgesText: e.target.value }))}
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-body text-body-md"
+                    />
                     <span id="trip-vibe-hint" className="font-body text-body-sm text-on-surface-variant">
                       Comma-separated · up to {MAX_VIBE_BADGES}
                     </span>
@@ -1122,9 +1130,12 @@ export function AdminCatalogSection({
               <fieldset className="flex flex-col gap-gutter-sm">
                 <legend className="font-label text-label-lg text-on-surface mb-gutter-xs">Trail &amp; weather</legend>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-gutter-md gap-y-gutter-sm items-start">
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">Max altitude (m)</span>
+                  <div className="flex flex-col gap-1">
+                    <FieldLabel htmlFor="trip-max-altitude" tip={'Highest point of the trek, in metres. Shown on trip cards, the altitude scale on the trek page and trek comparisons. Optional.'}>
+                      Max altitude (m)
+                    </FieldLabel>
                     <input
+                      id="trip-max-altitude"
                       type="text"
                       inputMode="numeric"
                       value={tripDraft.maxAltitudeM}
@@ -1132,10 +1143,13 @@ export function AdminCatalogSection({
                       placeholder="e.g. 3810"
                       className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-mono text-mono-sm"
                     />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">Trail condition</span>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <FieldLabel htmlFor="trip-trail-condition" tip={'Status chip on the trek page trail & weather card, e.g. Snow covered or Permit limited. Choose None to hide it.'}>
+                      Trail condition
+                    </FieldLabel>
                     <select
+                      id="trip-trail-condition"
                       value={tripDraft.trailCondition}
                       onChange={(e) =>
                         setTripDraft((p) => ({
@@ -1151,10 +1165,13 @@ export function AdminCatalogSection({
                       <option value="MONSOON_LUSH">Monsoon lush</option>
                       <option value="PERMIT_LIMITED">Permit limited</option>
                     </select>
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">Base-camp latitude</span>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <FieldLabel htmlFor="trip-latitude" tip={'Base camp position in decimal degrees. With longitude, it turns on the weather forecast on the trek page. Fill both or leave both blank.'}>
+                      Base-camp latitude
+                    </FieldLabel>
                     <input
+                      id="trip-latitude"
                       type="text"
                       inputMode="decimal"
                       value={tripDraft.latitude}
@@ -1162,10 +1179,13 @@ export function AdminCatalogSection({
                       placeholder="e.g. 31.08"
                       className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-mono text-mono-sm"
                     />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">Base-camp longitude</span>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <FieldLabel htmlFor="trip-longitude" tip={'Base camp position in decimal degrees. Needs latitude too; together they turn on the trek page weather forecast.'}>
+                      Base-camp longitude
+                    </FieldLabel>
                     <input
+                      id="trip-longitude"
                       type="text"
                       inputMode="decimal"
                       value={tripDraft.longitude}
@@ -1173,10 +1193,13 @@ export function AdminCatalogSection({
                       placeholder="e.g. 78.18"
                       className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-mono text-mono-sm"
                     />
-                  </label>
-                  <label className="flex flex-col gap-1 sm:col-span-2">
-                    <span className="font-label text-label-sm text-on-surface-variant">Trail status note</span>
+                  </div>
+                  <div className="flex flex-col gap-1 sm:col-span-2">
+                    <FieldLabel htmlFor="trip-trail-note" tip={'Short trail update shown on the trek page trail & weather card, e.g. "Permits reopen 1 Oct". Optional.'}>
+                      Trail status note
+                    </FieldLabel>
                     <input
+                      id="trip-trail-note"
                       type="text"
                       maxLength={MAX_TRAIL_NOTE_LENGTH}
                       value={tripDraft.trailStatusNote}
@@ -1184,11 +1207,8 @@ export function AdminCatalogSection({
                       onChange={(e) => setTripDraft((p) => ({ ...p, trailStatusNote: e.target.value }))}
                       className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-gutter-sm font-body text-body-md"
                     />
-                  </label>
+                  </div>
                 </div>
-                <p className="font-body text-body-sm text-on-surface-variant">
-                  All optional. Coordinates power the trail weather card; leave blank to hide it.
-                </p>
               </fieldset>
               <TripAvailabilityFields
                 status={tripDraft.availabilityStatus}
@@ -1753,11 +1773,12 @@ export function AdminCatalogSection({
                       className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
                     />
                   </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">
+                  <div className="flex flex-col gap-1">
+                    <FieldLabel htmlFor="trip-was-price" tip={'Optional "before" price shown struck through next to the price. Must be higher than the base price. Leave blank for no strikethrough.'}>
                       Was Price (optional)
-                    </span>
+                    </FieldLabel>
                     <input
+                      id="trip-was-price"
                       type="number"
                       min={1}
                       inputMode="numeric"
@@ -1768,12 +1789,13 @@ export function AdminCatalogSection({
                       }
                       className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
                     />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <FieldLabel htmlFor="trip-group-min" tip={'Bookings with at least this many seats get the group discount %. Fill both group fields to turn the discount on; leave either blank to turn it off.'}>
                       Group Discount: Min Seats
-                    </span>
+                    </FieldLabel>
                     <input
+                      id="trip-group-min"
                       type="number"
                       min={2}
                       max={20}
@@ -1785,12 +1807,13 @@ export function AdminCatalogSection({
                       }
                       className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
                     />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <FieldLabel htmlFor="trip-group-percent" tip={'Percent off the seat subtotal once the minimum seats is reached. Applied before any promo code.'}>
                       Group Discount %
-                    </span>
+                    </FieldLabel>
                     <input
+                      id="trip-group-percent"
                       type="number"
                       min={1}
                       max={50}
@@ -1802,12 +1825,13 @@ export function AdminCatalogSection({
                       }
                       className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
                     />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <FieldLabel htmlFor="trip-advance" tip={'Deposit per seat paid online to reserve; the rest is paid later. A batch or package can set its own advance, which replaces this one. Ignored if it is not lower than the fare.'}>
                       Default Advance per Seat (₹)
-                    </span>
+                    </FieldLabel>
                     <input
+                      id="trip-advance"
                       type="number"
                       min={1}
                       inputMode="numeric"
@@ -1818,12 +1842,13 @@ export function AdminCatalogSection({
                       }
                       className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
                     />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-on-surface-variant">
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <FieldLabel htmlFor="trip-group-badge" tip={'Text of the offer chip on trip cards, e.g. "Groups of 4+ save 10%". It is only a label: the discount itself comes from the two group fields. Leave blank to hide the chip.'}>
                       Group Discount Badge
-                    </span>
+                    </FieldLabel>
                     <input
+                      id="trip-group-badge"
                       type="text"
                       maxLength={80}
                       value={tripDraft.groupDiscountLabel}
@@ -1833,7 +1858,7 @@ export function AdminCatalogSection({
                       }
                       className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
                     />
-                  </label>
+                  </div>
                 </div>
               </fieldset>
               <TripPackagesEditor
