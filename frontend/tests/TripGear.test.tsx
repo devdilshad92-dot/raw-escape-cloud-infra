@@ -252,16 +252,20 @@ describe('gear helpers', () => {
 });
 
 describe('gear rate card on the trek page', () => {
-  it('lists rent and buy prices with gaps for modes not offered', async () => {
+  it('splits whole-trek rentals from items for purchase', async () => {
     mockPublicApi();
     renderAt('/destinations/netravathi-peak');
 
     const card = await screen.findByRole('region', { name: 'Gear to Rent or Buy' });
-    const poles = within(card).getByTestId('gear-rate-poles');
-    expect(poles).toHaveTextContent('₹150');
-    expect(poles).toHaveTextContent('₹900');
-    expect(within(card).getByTestId('gear-rate-shoes')).toHaveTextContent('Sizes 6–11');
-    expect(within(within(card).getByTestId('gear-rate-socks')).getByLabelText('Not available')).toBeInTheDocument();
+    const rent = within(card).getByRole('group', { name: 'Rent for Entire Trek' });
+    const buy = within(card).getByRole('group', { name: 'Available for Purchase' });
+    // Poles are offered both ways, so they appear in both lists with each price.
+    expect(within(rent).getByTestId('gear-rate-poles-RENT')).toHaveTextContent('₹150');
+    expect(within(buy).getByTestId('gear-rate-poles-BUY')).toHaveTextContent('₹900');
+    expect(within(rent).getByTestId('gear-rate-shoes-RENT')).toHaveTextContent('Sizes 6–11');
+    expect(within(rent).queryByTestId('gear-rate-socks-RENT')).toBeNull();
+    expect(within(buy).getByTestId('gear-rate-socks-BUY')).toHaveTextContent('₹200');
+    expect(within(buy).queryByTestId('gear-rate-shoes-BUY')).toBeNull();
   });
 
   it('is hidden for trips without gear', async () => {

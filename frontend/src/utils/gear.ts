@@ -88,3 +88,14 @@ export function decodeGearParam(
 
   return result;
 }
+
+/** Rate-card sections in display order: whole-trek rentals, then items to buy and keep. */
+export const GEAR_MODE_GROUPS: { mode: GearMode; heading: string }[] = [
+  { mode: 'RENT', heading: 'Rent for Entire Trek' },
+  { mode: 'BUY', heading: 'Available for Purchase' },
+];
+
+/** Rate-card items offered in this mode, in rate-card order. */
+export function gearItemsForMode(items: GearItem[] | null | undefined, mode: GearMode): GearItem[] {
+  return (items ?? []).filter((item) => gearUnitPrice(item, mode) !== null);
+}
