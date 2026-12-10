@@ -62,7 +62,7 @@ export function statusBadgeClass(status: string): string {
     s === 'PUBLISHED' ||
     s === 'NOTIFIED'
   ) {
-    return 'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide bg-admin-green-50 text-admin-green-800 border border-admin-green-200/80';
+    return 'inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium uppercase tracking-[0.04em] bg-admin-green-100 text-admin-green-700';
   }
   if (
     s === 'RESERVED' ||
@@ -74,10 +74,10 @@ export function statusBadgeClass(status: string): string {
     s === 'PAUSED' ||
     s === 'SCHEDULED'
   ) {
-    return 'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide bg-amber-50 text-admin-green-800 border border-amber-200/80';
+    return 'inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium uppercase tracking-[0.04em] bg-[#FFEDD5] text-[#9A5800]';
   }
   if (s === 'CANCELLED' || s === 'PAYMENT_FAILED' || s === 'REFUNDED') {
-    return 'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide bg-rose-50 text-rose-700 border border-rose-200/80';
+    return 'inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium uppercase tracking-[0.04em] bg-[#FFDAD6] text-[#93000A]';
   }
-  return 'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide bg-admin-gray-100 text-admin-gray-600 border border-admin-gray-200/80';
+  return 'inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium uppercase tracking-[0.04em] bg-admin-gray-200/70 text-admin-gray-700';
 }

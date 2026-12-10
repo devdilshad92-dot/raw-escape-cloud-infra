@@ -255,6 +255,20 @@
     background-position: right 0.75rem center;
     background-size: 1rem;
   }
+  /* Data fields read as data: numbers, dates, URLs, emails and phones in mono (Stitch). */
+  .admin-studio
+    input:is(
+        [type='number'],
+        [type='date'],
+        [type='datetime-local'],
+        [type='month'],
+        [type='time'],
+        [type='url'],
+        [type='email'],
+        [type='tel']
+      ):not(.studio-raw) {
+    @apply font-mono text-[13px];
+  }
   .admin-studio textarea:not(.studio-raw) {
     @apply leading-relaxed;
   }
@@ -315,7 +329,7 @@
 
   /* Elevated studio form card, header and action footer. */
   .admin-studio .studio-card {
-    @apply rounded-2xl border border-admin-gray-200/80 bg-white p-6 shadow-sm sm:p-8;
+    @apply rounded-3xl border border-admin-gray-200 bg-admin-gray-100/80 p-5 sm:p-7;
     row-gap: 1.5rem;
   }
   .admin-studio .studio-actions {

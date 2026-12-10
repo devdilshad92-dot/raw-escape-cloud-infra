@@ -1,4 +1,24 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import {
+  CalendarCheck,
+  CircleHelp,
+  CloudUpload,
+  Contact,
+  ExternalLink,
+  Hourglass,
+  Images,
+  LayoutDashboard,
+  LogOut,
+  MessageSquareText,
+  MessagesSquare,
+  Mountain,
+  PanelsTopLeft,
+  ScrollText,
+  Star,
+  Ticket,
+  TicketPercent,
+  type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
@@ -17,10 +37,40 @@ interface AdminSidebarProps {
   onSignOut: () => void;
 }
 
+const TAB_ICONS: Record<AdminTabKey, LucideIcon> = {
+  overview: LayoutDashboard,
+  offline: MessageSquareText,
+  cms: PanelsTopLeft,
+  gallery: Images,
+  reviews: Star,
+  faqs: CircleHelp,
+  questions: MessagesSquare,
+  catalog: Mountain,
+  batches: CalendarCheck,
+  bookings: Ticket,
+  promos: TicketPercent,
+  waitlist: Hourglass,
+  leads: Contact,
+  media: CloudUpload,
+  audit: ScrollText,
+};
+
 function navButtonClass(selected: boolean): string {
+  const base =
+    'w-full flex items-center gap-2.5 text-left px-3 min-h-[40px] rounded-xl font-label text-label-sm transition-colors';
   return selected
-    ? 'w-full text-left px-3 min-h-[40px] rounded-lg bg-admin-green-700 text-white font-label text-label-sm shadow-sm transition-colors'
-    : 'w-full text-left px-3 min-h-[40px] rounded-lg text-admin-gray-600 hover:bg-admin-gray-200/70 hover:text-admin-gray-900 font-label text-label-sm transition-colors';
+    ? `${base} bg-admin-green-700 text-white shadow-sm`
+    : `${base} text-admin-gray-700 hover:bg-admin-gray-200/70 hover:text-admin-gray-900`;
+}
+
+function NavLabel({ tab }: { tab: AdminTabKey }) {
+  const Icon = TAB_ICONS[tab];
+  return (
+    <>
+      <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} aria-hidden />
+      <span className="truncate">{ADMIN_TAB_LABELS[tab]}</span>
+    </>
+  );
 }
 
 function Brand({ siteTitle }: { siteTitle?: string | null }) {
@@ -30,7 +80,7 @@ function Brand({ siteTitle }: { siteTitle?: string | null }) {
         <RawEscapeMark className="w-4 h-4" />
       </div>
       <div className="flex flex-col min-w-0">
-        <span className="font-headline text-title-sm text-admin-gray-900 leading-tight truncate">
+        <span className="font-admin-sans text-[17px] font-semibold text-admin-gray-900 leading-tight truncate">
           {siteTitle ?? 'Operations CMS'}
         </span>
         <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-admin-green-500 leading-tight">
@@ -50,16 +100,18 @@ function AccountFooter({ admin, onSignOut }: Pick<AdminSidebarProps, 'admin' | '
       </div>
       <Link
         to="/"
-        className="flex items-center justify-center min-h-[40px] px-3 rounded-md bg-white border border-admin-gray-200 text-admin-gray-900 hover:bg-admin-gray-100 font-label text-label-sm transition-colors"
+        className="flex items-center gap-2 min-h-[40px] px-3 rounded-xl bg-white border border-admin-gray-200 text-admin-gray-900 hover:bg-admin-gray-100 font-label text-label-sm transition-colors"
       >
-        View Live Storefront
+        <span className="flex-1">View Live Storefront</span>
+        <ExternalLink className="h-4 w-4" aria-hidden />
       </Link>
       <button
         type="button"
         onClick={onSignOut}
-        className="min-h-[40px] px-3 rounded-md border border-admin-gray-300 bg-white text-admin-gray-900 hover:bg-admin-gray-100 font-label text-label-sm transition-colors"
+        className="flex items-center gap-2 min-h-[40px] px-3 rounded-xl border border-admin-gray-200 bg-white text-admin-gray-900 hover:bg-admin-gray-100 font-label text-label-sm transition-colors"
       >
-        Sign Out
+        <span className="flex-1 text-left">Sign Out</span>
+        <LogOut className="h-4 w-4" aria-hidden />
       </button>
     </div>
   );
@@ -78,7 +130,7 @@ export function AdminSidebar({
   onSignOut,
 }: AdminSidebarProps) {
   return (
-    <aside className="hidden xl:flex xl:flex-col xl:w-[220px] xl:shrink-0 xl:sticky xl:top-0 xl:h-screen xl:overflow-y-auto bg-admin-gray-100 border-r border-admin-gray-200 px-3 py-gutter-md justify-between gap-gutter-md">
+    <aside className="hidden xl:flex xl:flex-col xl:w-[240px] xl:shrink-0 xl:sticky xl:top-0 xl:h-screen xl:overflow-y-auto bg-admin-gray-100 border-r border-admin-gray-200 px-3 py-gutter-md justify-between gap-gutter-md">
       <div className="flex flex-col gap-gutter-lg">
         <Brand siteTitle={siteTitle} />
         <nav aria-label="Admin sections" className="flex flex-col gap-0.5">
@@ -90,7 +142,7 @@ export function AdminSidebar({
               onClick={() => onSelectTab(tab)}
               className={navButtonClass(activeTab === tab)}
             >
-              {ADMIN_TAB_LABELS[tab]}
+              <NavLabel tab={tab} />
             </button>
           ))}
         </nav>
@@ -170,7 +222,7 @@ export function AdminNavDrawer({
                   }}
                   className={`${navButtonClass(activeTab === tab)} min-h-[44px]`}
                 >
-                  {ADMIN_TAB_LABELS[tab]}
+                  <NavLabel tab={tab} />
                 </button>
               ))}
             </nav>

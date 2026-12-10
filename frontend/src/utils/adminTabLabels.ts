@@ -18,3 +18,22 @@ export const ADMIN_TAB_LABELS: Record<AdminTabKey, string> = {
   media: 'S3 Media Upload',
   audit: 'Audit Logs',
 };
+
+/** Page headings shown in the admin top bar under the section eyebrow. */
+export const ADMIN_TAB_TITLES: Record<AdminTabKey, string> = {
+  overview: 'Operations & CMS Console',
+  offline: 'WhatsApp & Walk-in Booking Desk',
+  cms: 'Storefront Settings & Landing Builder',
+  gallery: 'Social Gallery Moments',
+  reviews: 'Traveller Reviews & Moderation',
+  faqs: 'FAQ Manager',
+  questions: 'Expedition Q&A Inbox',
+  catalog: 'Categories, Destinations & Itineraries',
+  batches: 'Batch & Seat Capacity Management',
+  bookings: 'Bookings, Payments & Refunds',
+  promos: 'Promo Codes & Discounts',
+  waitlist: 'Batch Waitlist',
+  leads: 'Leads & Enquiries Pipeline',
+  media: 'S3 Media Library Upload',
+  audit: 'Audit Trail',
+};

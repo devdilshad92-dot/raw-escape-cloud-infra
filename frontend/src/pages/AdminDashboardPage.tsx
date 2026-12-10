@@ -6,7 +6,7 @@ import { AdminOfflineBookingDesk } from '../components/admin/AdminOfflineBooking
 import { AdminCatalogSection } from '../components/admin/AdminCatalogSection';
 import { AdminOverviewSection } from '../components/admin/AdminOverviewSection';
 import { AdminNavDrawer, AdminSidebar } from '../components/admin/AdminSidebar';
-import { ADMIN_TAB_LABELS } from '../utils/adminTabLabels';
+import { ADMIN_TAB_LABELS, ADMIN_TAB_TITLES } from '../utils/adminTabLabels';
 import { MenuIcon } from '../components/common/Icons';
 import { AdminSiteSettingsSection } from '../components/admin/AdminSiteSettingsSection';
 import { AdminPromoCodesSection } from '../components/admin/AdminPromoCodesSection';
@@ -270,8 +270,8 @@ export function AdminDashboardPage() {
               <p className="font-mono text-[11px] leading-4 uppercase tracking-[0.08em] text-admin-green-500 truncate">
                 {ADMIN_TAB_LABELS[activeTab]}
               </p>
-              <h1 className="font-headline text-title-md xl:text-title-lg text-admin-gray-900 truncate">
-                Operations &amp; CMS Console
+              <h1 className="font-admin-sans text-[17px] xl:text-xl font-semibold tracking-tight text-admin-gray-900 truncate">
+                {ADMIN_TAB_TITLES[activeTab]}
               </h1>
               <p className="sr-only">
                 Signed in as {admin.fullName} ({admin.role})
@@ -342,6 +342,8 @@ export function AdminDashboardPage() {
                   telemetry={telemetry}
                   getToken={getValidAccessToken}
                   onOpenTelemetry={() => setIsTelemetryDrawerOpen(true)}
+                  allowedTabs={allowedTabs}
+                  onNavigate={setActiveTab}
                 />
               )}
 
