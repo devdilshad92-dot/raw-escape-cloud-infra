@@ -34,7 +34,11 @@ import {
 } from '../../utils/elevationProfile';
 import { parseGroupDiscount } from '../../utils/groupDiscount';
 import { MAX_TRAIL_NOTE_LENGTH, parseCoordinates } from '../../utils/weather';
-import { packingListToText, parsePackingListText } from '../../utils/packingList';
+import {
+  addTrekEssentialsHeadings,
+  packingListToText,
+  parsePackingListText,
+} from '../../utils/packingList';
 import {
   MAX_CANCELLATION_POLICY_LENGTH,
   MAX_TRAVEL_NOTE_LENGTH,
@@ -44,7 +48,7 @@ import {
   type TravelNotesDraft,
 } from '../../utils/travelInfo';
 import { parseMaxAltitude } from '../../utils/altitude';
-import { parseReferencePrice } from '../../utils/referencePrice';
+import { parseAdvanceDeposit, parseReferencePrice } from '../../utils/referencePrice';
 import { BrochureStudioModal } from './BrochureStudioModal';
 import { S3UploadField } from './S3UploadField';
 import { StickySaveBar, StudioPaneSwitch, StudioSubTabs, StudioTabPanel, type SubTab } from './StudioControls';
@@ -132,6 +136,10 @@ interface TripDraftState {
   originalPriceInr: string;
   groupDiscountMinSeats: string;
   groupDiscountPercent: string;
+  advanceAmountInr: string;
+  groupDiscountLabel: string;
+  reportingTimeLabel: string;
+  malayalamSummary: string;
   coverImageUrl: string;
   coverImageAlt: string;
   shortDescription: string;
@@ -157,6 +165,9 @@ interface TripDraftState {
   brochure: BrochureCustomizerDraft;
 }
 
+/** Mirrors `MAX_MALAYALAM_SUMMARY_LENGTH` in `backend/app/schemas/admin_cms.py`. */
+const MAX_MALAYALAM_SUMMARY_LENGTH = 6000;
+
 const EMPTY_TRIP_DRAFT: TripDraftState = {
   editingTripId: null,
   slug: '',
@@ -177,6 +188,10 @@ const EMPTY_TRIP_DRAFT: TripDraftState = {
   originalPriceInr: '',
   groupDiscountMinSeats: '',
   groupDiscountPercent: '',
+  advanceAmountInr: '',
+  groupDiscountLabel: '',
+  reportingTimeLabel: '',
+  malayalamSummary: '',
   coverImageUrl: '',
   coverImageAlt: '',
   shortDescription: '',
@@ -219,6 +234,8 @@ function draftCardPreview(draft: TripDraftState, categories: AdminCategory[]): T
     priceFormatted: `₹${price.toLocaleString('en-IN')}`,
     originalPriceInr: original,
     originalPriceFormatted: original ? `₹${original.toLocaleString('en-IN')}` : null,
+    advanceAmountInr: Number(draft.advanceAmountInr) || null,
+    groupDiscountLabel: draft.groupDiscountLabel.trim() || null,
     coverImageUrl: draft.coverImageUrl,
     coverImageAlt: draft.coverImageAlt,
     isFeatured: draft.isFeatured,
@@ -374,6 +391,10 @@ export function AdminCatalogSection({
         trip.groupDiscountMinSeats != null ? String(trip.groupDiscountMinSeats) : '',
       groupDiscountPercent:
         trip.groupDiscountPercent != null ? String(trip.groupDiscountPercent) : '',
+      advanceAmountInr: trip.advanceAmountInr != null ? String(trip.advanceAmountInr) : '',
+      groupDiscountLabel: trip.groupDiscountLabel ?? '',
+      reportingTimeLabel: trip.reportingTimeLabel ?? '',
+      malayalamSummary: trip.malayalamSummary ?? '',
       coverImageUrl: trip.coverImageUrl,
       coverImageAlt: trip.coverImageAlt,
       shortDescription: trip.shortDescription ?? '',
@@ -437,6 +458,11 @@ export function AdminCatalogSection({
     const reference = parseReferencePrice(tripDraft.originalPriceInr, activePrice);
     if (!reference.ok) {
       setError(reference.error);
+      return;
+    }
+    const tripAdvance = parseAdvanceDeposit(tripDraft.advanceAmountInr, activePrice);
+    if (!tripAdvance.ok) {
+      setError(tripAdvance.error);
       return;
     }
     const groupDiscount = parseGroupDiscount(
@@ -525,6 +551,12 @@ export function AdminCatalogSection({
       if (!token) throw new Error('Administrator session expired.');
 
       const validItinerary = itinerary.value;
+      const offerPayload = {
+        advanceAmountInr: tripAdvance.value,
+        groupDiscountLabel: tripDraft.groupDiscountLabel.trim() || null,
+        reportingTimeLabel: tripDraft.reportingTimeLabel.trim() || null,
+        malayalamSummary: tripDraft.malayalamSummary.trim() || null,
+      };
       const seasonPayload = {
         availabilityStatus: tripDraft.availabilityStatus,
         reopensLabel: tripDraft.reopensLabel.trim() || null,
@@ -555,6 +587,7 @@ export function AdminCatalogSection({
           originalPriceInr: reference.value,
           groupDiscountMinSeats: groupDiscount.minSeats,
           groupDiscountPercent: groupDiscount.percent,
+          ...offerPayload,
           coverImageUrl: tripDraft.coverImageUrl.trim(),
           coverImageAlt: tripDraft.coverImageAlt.trim() || tripDraft.title.trim(),
           shortDescription: tripDraft.shortDescription.trim() || null,
@@ -599,6 +632,7 @@ export function AdminCatalogSection({
           originalPriceInr: reference.value,
           groupDiscountMinSeats: groupDiscount.minSeats,
           groupDiscountPercent: groupDiscount.percent,
+          ...offerPayload,
           coverImageUrl: tripDraft.coverImageUrl.trim(),
           coverImageAlt: tripDraft.coverImageAlt.trim() || tripDraft.title.trim(),
           shortDescription: tripDraft.shortDescription.trim() || null,
@@ -1192,25 +1226,40 @@ export function AdminCatalogSection({
                   />
                 </label>
 
-                <label className="flex flex-col gap-1 md:col-span-2">
-                  <span className="font-label text-label-sm text-on-surface-variant">
-                    Packing List (start each group with &quot;# Category&quot;, then one item per
-                    line)
-                  </span>
-                  <textarea
-                    rows={6}
-                    value={tripDraft.packingText}
-                    placeholder={'# Clothing\nFleece jacket\n# Documents\nGovernment ID'}
-                    onChange={(e) =>
+                <div className="flex flex-col gap-1 md:col-span-2">
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      Packing List (start each group with &quot;# Category&quot;, then one item per
+                      line)
+                    </span>
+                    <textarea
+                      rows={6}
+                      value={tripDraft.packingText}
+                      placeholder={'# Clothing\nFleece jacket\n# Footwear\nTrekking shoes\n# Accessories\nHeadlamp\n# Documents\nGovernment ID'}
+                      onChange={(e) =>
+                        setTripDraft((p) => ({
+                          ...p,
+                          structuredLoaded: true,
+                          packingText: e.target.value,
+                        }))
+                      }
+                      className="rounded-md border border-outline-variant bg-surface p-2 font-mono text-mono-sm"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
                       setTripDraft((p) => ({
                         ...p,
                         structuredLoaded: true,
-                        packingText: e.target.value,
+                        packingText: addTrekEssentialsHeadings(p.packingText),
                       }))
                     }
-                    className="rounded-md border border-outline-variant bg-surface p-2 font-mono text-mono-sm"
-                  />
-                </label>
+                    className="self-start font-mono text-mono-sm text-primary hover:underline"
+                  >
+                    + Add Trek Essentials categories (Clothing, Footwear, Accessories, Documents)
+                  </button>
+                </div>
 
                 <fieldset className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
                   <legend className="font-label text-label-sm text-on-surface-variant mb-1">
@@ -1249,8 +1298,36 @@ export function AdminCatalogSection({
                     className="rounded-md border border-outline-variant bg-surface p-2 font-body text-body-sm"
                   />
                 </label>
+
+                <label className="flex flex-col gap-1 md:col-span-2">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Malayalam Summary (optional; itinerary &amp; inclusions for the bilingual
+                    WhatsApp share)
+                  </span>
+                  <textarea
+                    rows={5}
+                    lang="ml"
+                    maxLength={MAX_MALAYALAM_SUMMARY_LENGTH}
+                    value={tripDraft.malayalamSummary}
+                    onChange={(e) => setTripDraft((p) => ({ ...p, malayalamSummary: e.target.value }))}
+                    className="rounded-md border border-outline-variant bg-surface p-2 font-body text-body-sm"
+                  />
+                </label>
               </div>
               <div className="flex flex-col gap-gutter-sm pt-2 border-t border-outline-variant">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Reporting Time (optional, e.g. 6:30 AM at Prince Chowk, near Dehradun
+                    Railway Station)
+                  </span>
+                  <input
+                    type="text"
+                    maxLength={200}
+                    value={tripDraft.reportingTimeLabel}
+                    onChange={(e) => setTripDraft((p) => ({ ...p, reportingTimeLabel: e.target.value }))}
+                    className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
+                  />
+                </label>
                 <div className="flex items-center justify-between">
                   <span className="font-label text-label-md text-on-surface">
                     Pickup Points
@@ -1694,6 +1771,37 @@ export function AdminCatalogSection({
                         setTripDraft((p) => ({ ...p, groupDiscountPercent: e.target.value }))
                       }
                       className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      Default Advance per Seat (₹)
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      inputMode="numeric"
+                      value={tripDraft.advanceAmountInr}
+                      placeholder="Blank = none"
+                      onChange={(e) =>
+                        setTripDraft((p) => ({ ...p, advanceAmountInr: e.target.value }))
+                      }
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-mono text-mono-sm"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      Group Discount Badge
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={tripDraft.groupDiscountLabel}
+                      placeholder="e.g. Group Discount Available"
+                      onChange={(e) =>
+                        setTripDraft((p) => ({ ...p, groupDiscountLabel: e.target.value }))
+                      }
+                      className="min-h-[40px] rounded-md border border-outline-variant bg-surface px-2 font-body text-body-sm"
                     />
                   </label>
                 </div>
