@@ -2,6 +2,7 @@ import type { SectionLayout, SocialGalleryConfig, SocialMoment } from '../../typ
 import { SnapCarousel } from '../common/SnapCarousel';
 import { MotionReveal } from '../motion/MotionReveal';
 import { ArrowOutwardIcon, InstagramIcon } from '../common/Icons';
+import { EditorialHeading } from '../common/EditorialHeading';
 
 interface SocialGallerySectionProps {
   gallery: SocialGalleryConfig | null;
@@ -78,9 +79,7 @@ export function SocialGallerySection({
     <section aria-labelledby="moments-heading" className="flex flex-col gap-gutter-lg">
       <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
         <div className="flex flex-col gap-gutter-xs">
-          <h2 id="moments-heading" className="font-display text-headline-lg text-on-surface tracking-tight">
-            {gallery.heading}
-          </h2>
+          <EditorialHeading id="moments-heading" eyebrow="From the trail" text={gallery.heading} />
           {gallery.subtitle ? (
             <p className="font-body text-body-md text-on-surface-variant">{gallery.subtitle}</p>
           ) : null}

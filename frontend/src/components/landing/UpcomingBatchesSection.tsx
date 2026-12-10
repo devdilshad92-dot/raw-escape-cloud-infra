@@ -11,6 +11,7 @@ import {
   type FilterOption,
 } from '../../utils/batchFilters';
 import { TripBatchCard } from './TripBatchCard';
+import { EditorialHeading } from '../common/EditorialHeading';
 
 interface UpcomingBatchesSectionProps {
   batches: TripBatchCardData[];
@@ -111,10 +112,8 @@ export function UpcomingBatchesSection({
       aria-labelledby="upcoming-treks-heading"
       className="flex flex-col gap-gutter-lg scroll-mt-28"
     >
-      <div className="flex items-baseline justify-between gap-gutter-sm">
-        <h2 id="upcoming-treks-heading" className="font-headline text-headline-md text-on-surface">
-          Upcoming Batches
-        </h2>
+      <div className="flex flex-wrap items-end justify-between gap-gutter-sm">
+        <EditorialHeading id="upcoming-treks-heading" eyebrow="Departures" text="Upcoming Batches" />
         <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
           {isLoading ? 'Loading...' : countLabel}
         </span>

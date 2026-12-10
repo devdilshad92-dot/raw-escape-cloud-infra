@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import type { Faq } from '../../types/landing';
 import { MotionReveal } from '../motion/MotionReveal';
+import { EditorialHeading } from '../common/EditorialHeading';
 
 interface FaqAccordionProps {
   faqs: Faq[] | null | undefined;
@@ -41,9 +42,7 @@ export function FaqAccordion({
       data-testid={`${idPrefix}-section`}
       className="flex flex-col gap-gutter-lg scroll-mt-28"
     >
-      <h2 id={headingId} className="font-headline text-headline-md text-on-surface">
-        {heading}
-      </h2>
+      <EditorialHeading id={headingId} eyebrow="Good to know" text={heading} size="md" />
       {groups.map((group) => (
         <div key={group.category} className="flex flex-col gap-gutter-sm">
           {showCategories && (
@@ -53,7 +52,7 @@ export function FaqAccordion({
           )}
           <MotionReveal
             as="ul"
-            className="flex flex-col rounded-2xl border border-stone-200/70 bg-surface-container-lowest shadow-card divide-y divide-stone-200/70"
+            className="flex flex-col rounded-2xl border border-champagne/25 bg-surface-container-lowest shadow-card divide-y divide-stone-300/60"
           >
             {group.faqs.map((faq) => {
               const isOpen = openId === faq.id;

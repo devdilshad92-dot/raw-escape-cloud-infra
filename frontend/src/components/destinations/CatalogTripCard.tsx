@@ -78,7 +78,7 @@ export function CatalogTripCard({ trip, compare }: CatalogTripCardProps) {
       transition={preset === 'CINEMATIC' ? CINEMATIC_REVEAL_TRANSITION : SURFACE_ENTER_TRANSITION}
       className="h-full"
     >
-      <div className="group motion-lift h-full flex flex-col rounded-2xl overflow-hidden bg-surface-container-lowest border border-stone-200/70 shadow-card hover:shadow-card-hover">
+      <div className="group motion-lift h-full flex flex-col rounded-2xl overflow-hidden bg-surface-container-lowest border border-champagne/25 shadow-card hover:shadow-card-hover">
         <div className="relative aspect-[4/3] w-full bg-surface-container overflow-hidden">
           <img
             src={trip.coverImageUrl}
@@ -114,7 +114,7 @@ export function CatalogTripCard({ trip, compare }: CatalogTripCardProps) {
           )}
         </div>
 
-        <div className="p-gutter-lg flex-1 flex flex-col justify-between gap-gutter-md">
+        <div className="p-6 flex-1 flex flex-col justify-between gap-gutter-lg">
           <div className="flex flex-col gap-gutter-sm">
             <header className="flex flex-col gap-gutter-xs">
               <p className="font-label text-label-sm uppercase tracking-[0.14em] text-accent-ink">

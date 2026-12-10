@@ -102,7 +102,7 @@ export function TripBatchCard({
       className="h-full"
     >
       {/* The lift lives on an inner element: framer writes inline transforms on the article. */}
-      <div className="group motion-lift relative h-full flex flex-col rounded-2xl overflow-hidden bg-surface-container-lowest border border-stone-200/70 shadow-card hover:shadow-card-hover">
+      <div className="group motion-lift relative h-full flex flex-col rounded-2xl overflow-hidden bg-surface-container-lowest border border-champagne/25 shadow-card hover:shadow-card-hover">
         <div className="relative aspect-[4/3] w-full bg-surface-container overflow-hidden">
           <img
             src={batch.imageUrl}
@@ -149,7 +149,7 @@ export function TripBatchCard({
           </div>
         </div>
 
-        <div className="p-gutter-lg flex-1 flex flex-col justify-between gap-gutter-md">
+        <div className="p-6 flex-1 flex flex-col justify-between gap-gutter-lg">
           <div className="flex flex-col gap-gutter-md">
             <header className="flex flex-col gap-gutter-xs">
               <p className="font-label text-label-sm uppercase tracking-[0.14em] text-accent-ink">

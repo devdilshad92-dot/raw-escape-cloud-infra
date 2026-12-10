@@ -162,7 +162,7 @@ describe('LandingPage', () => {
       'href',
       'https://wa.me/910000000000',
     );
-    expect(screen.getByText('Trail Moments')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Trail Moments' })).toBeInTheDocument();
   });
 
   it('renders CMS logo image in the navbar when logoUrl is provided', () => {

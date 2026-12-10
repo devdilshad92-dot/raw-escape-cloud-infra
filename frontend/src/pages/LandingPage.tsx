@@ -160,7 +160,7 @@ export function LandingPage({
         isHomepage
       />
 
-      <main className="flex-1 w-full max-w-6xl mx-auto flex flex-col gap-section px-page-margin md:px-gutter-xl py-gutter-lg md:py-gutter-xl">
+      <main className="flex-1 w-full max-w-6xl mx-auto flex flex-col gap-16 md:gap-24 px-5 md:px-gutter-xl py-gutter-lg md:py-gutter-xl pb-16 md:pb-24 [&>section+section]:border-t [&>section+section]:border-stone-300/60 [&>section+section]:pt-16 md:[&>section+section]:pt-24">
         {/* Trust badges sit directly under the hero, or lead the page when the hero is hidden. */}
         {!orderedSections.some((section) => section.key === 'hero') && trustStrip}
         {orderedSections.map((section) =>

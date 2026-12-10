@@ -4,6 +4,7 @@ import { SnapCarousel } from '../common/SnapCarousel';
 import { MotionReveal } from '../motion/MotionReveal';
 import { CheckCircleIcon } from '../common/Icons';
 import { ShareStoryModal } from './ShareStoryModal';
+import { EditorialHeading } from '../common/EditorialHeading';
 
 interface ReviewsSectionProps {
   reviews: Review[] | null | undefined;
@@ -36,12 +37,12 @@ function StarRating({ rating }: { rating: number }) {
 
 function ReviewCard({ review }: { review: Review }) {
   return (
-    <article className="h-full p-gutter-xl rounded-2xl bg-surface-container-lowest border border-stone-200/70 shadow-card flex flex-col gap-gutter-md">
+    <article className="h-full p-6 md:p-8 rounded-2xl bg-surface-container-lowest border border-champagne/25 shadow-card flex flex-col gap-gutter-md">
       <StarRating rating={review.rating} />
       <blockquote className="font-display text-title-lg font-normal leading-relaxed text-on-surface whitespace-pre-line before:content-['“'] after:content-['”']">
         {review.comment}
       </blockquote>
-      <footer className="mt-auto flex flex-col gap-0.5 pt-gutter-md border-t border-stone-200/70">
+      <footer className="mt-auto flex flex-col gap-0.5 pt-gutter-md border-t border-champagne/25">
         <span className="font-label text-title-sm text-on-surface">{review.authorName}</span>
         {review.tripTitle && (
           <span className="font-label text-label-sm uppercase tracking-[0.12em] text-accent-ink">
@@ -83,9 +84,7 @@ export function ReviewsSection({
       className="flex flex-col gap-gutter-lg scroll-mt-28"
     >
       <div className="flex flex-wrap items-end justify-between gap-gutter-sm">
-        <h2 id="reviews-heading" className="font-display text-headline-lg text-on-surface tracking-tight">
-          {copy?.storiesHeading}
-        </h2>
+        <EditorialHeading id="reviews-heading" eyebrow="Traveller stories" text={copy?.storiesHeading} />
         <div className="flex flex-wrap items-center gap-gutter-md">
           {items.length > 0 && (
             <p className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
