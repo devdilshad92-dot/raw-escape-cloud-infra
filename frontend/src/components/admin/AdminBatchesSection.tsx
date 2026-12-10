@@ -217,154 +217,134 @@ export function AdminBatchesSection({
   };
 
   return (
-    <section
-      aria-labelledby="batches-mgr-heading"
-      className="bg-white border border-admin-gray-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
-    >
-      <div>
-        <h2 id="batches-mgr-heading" className="font-headline text-headline-md text-admin-gray-900">
-          Batch &amp; Seat Capacity Management
-        </h2>
-        <p className="font-body text-body-md text-admin-gray-500">
-          Schedule departure batches, adjust capacity limits, and monitor live booked/reserved
-          seats.
-        </p>
-      </div>
-
-      {statusMessage && (
-        <p role="status" className="font-body text-body-md text-success">
-          {statusMessage}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="font-body text-body-md text-error">
-          {error}
-        </p>
-      )}
-
-      {canManageBatches && (
-        <form
-          ref={createFormRef}
-          onSubmit={handleCreateBatch}
-          className="scroll-mt-24 border-t border-admin-gray-200/60 pt-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-gutter-md gap-y-gutter-sm items-end"
-        >
-          <StudioFormHeader eyebrow="Batches & capacity" title="New departure batch" />
-          <label className="md:col-span-2 lg:col-span-1 flex flex-col gap-1">
-            <span className="font-label text-label-sm text-admin-gray-500">Trip</span>
-            <select
-              value={tripId || trips[0]?.id || ''}
-              onChange={(e) => setTripId(e.target.value)}
-              className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-2 font-body text-body-sm"
+    <section aria-labelledby="batches-mgr-heading" className="flex flex-col gap-6">
+      {(statusMessage || error) && (
+        <div className="flex flex-col gap-1">
+          {statusMessage && (
+            <p
+              role="status"
+              className="rounded-xl bg-admin-green-100 px-4 py-2.5 font-body text-body-md text-admin-green-700"
             >
-              {trips.map((trip) => (
-                <option key={trip.id} value={trip.id}>
-                  {trip.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-label-sm text-admin-gray-500">Batch Code</span>
-            <input
-              type="text"
-              value={batchCode}
-              onChange={(e) => setBatchCode(e.target.value)}
-              placeholder="Batch #40"
-              className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-2 font-mono text-mono-sm"
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-label-sm text-admin-gray-500">Start Date</span>
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-2 font-mono text-mono-sm"
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-label-sm text-admin-gray-500">End Date</span>
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-2 font-mono text-mono-sm"
-            />
-          </label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-1">
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-admin-gray-500">Price ₹</span>
+              {statusMessage}
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="rounded-xl bg-[#FFDAD6] px-4 py-2.5 font-body text-body-md text-[#93000A]">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
+
+      <div className="studio-card flex flex-col gap-5">
+        <div>
+          <h2
+            id="batches-mgr-heading"
+            className="font-admin-sans text-2xl font-semibold tracking-tight text-admin-gray-900"
+          >
+            {canManageBatches ? 'New Departure Batch' : 'Departure Batches'}
+          </h2>
+          <p className="mt-1 font-body text-body-md text-admin-gray-600">
+            Schedule departure batches, adjust capacity limits, and monitor live booked/reserved seats.
+          </p>
+        </div>
+
+        {canManageBatches && (
+          <form
+            ref={createFormRef}
+            onSubmit={handleCreateBatch}
+            className="scroll-mt-24 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end"
+          >
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm font-semibold text-admin-gray-800">Trip</span>
+              <select value={tripId || trips[0]?.id || ''} onChange={(e) => setTripId(e.target.value)}>
+                {trips.map((trip) => (
+                  <option key={trip.id} value={trip.id}>
+                    {trip.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm font-semibold text-admin-gray-800">Batch Code</span>
               <input
-                type="number"
-                min={0}
-                value={priceInr}
-                onChange={(e) => setPriceInr(e.target.value)}
-                className="w-full min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-2 font-mono text-mono-sm"
+                type="text"
+                value={batchCode}
+                onChange={(e) => setBatchCode(e.target.value)}
+                placeholder="Batch #40"
+                className="font-mono"
               />
             </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-admin-gray-500">Seats</span>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm font-semibold text-admin-gray-800">Start Date</span>
+              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm font-semibold text-admin-gray-800">End Date</span>
+              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm font-semibold text-admin-gray-800">Price ₹</span>
+              <input type="number" min={0} value={priceInr} onChange={(e) => setPriceInr(e.target.value)} />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm font-semibold text-admin-gray-800">Seats</span>
               <input
                 type="number"
                 min={1}
                 value={totalSeats}
                 onChange={(e) => setTotalSeats(e.target.value)}
-                className="w-full min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-2 font-mono text-mono-sm"
               />
             </label>
-          </div>
-          <div className="col-span-full flex flex-wrap items-end justify-between gap-gutter-sm">
-            <label className="w-full sm:w-auto flex flex-col gap-1">
-              <span className="font-label text-label-sm text-admin-gray-500">
-                Reference (was) price ₹ — optional
-              </span>
-              <input
-                type="number"
-                min={1}
-                inputMode="numeric"
-                value={originalPriceInr}
-                onChange={(e) => setOriginalPriceInr(e.target.value)}
-                placeholder="Leave blank for none"
-                className="w-full min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-2 font-mono text-mono-sm"
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-admin-gray-500">
-                Advance deposit per seat ₹ — optional
-              </span>
-              <input
-                type="number"
-                min={1}
-                inputMode="numeric"
-                value={advanceAmountInr}
-                onChange={(e) => setAdvanceAmountInr(e.target.value)}
-                placeholder="Leave blank for full payment only"
-                className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-2 font-mono text-mono-sm"
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-admin-gray-500">
-                Vibe badges — comma-separated, up to {MAX_VIBE_BADGES}
-              </span>
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-label-sm font-semibold text-admin-gray-800">Vibe badges — comma-separated, up to {MAX_VIBE_BADGES}</span>
               <input
                 type="text"
                 value={vibeBadgesText}
                 onChange={(e) => setVibeBadgesText(e.target.value)}
                 placeholder="e.g. Full Moon Batch"
-                className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-2 font-body text-body-sm"
               />
             </label>
             <button
               type="submit"
               disabled={isBusy || trips.length === 0}
-              className="min-h-[40px] px-gutter-lg rounded-md bg-admin-green-700 text-white font-label text-label-md disabled:opacity-60"
+              className="min-h-[44px] px-6 rounded-xl bg-admin-green-700 text-white font-label text-label-lg shadow-sm disabled:opacity-60"
             >
               Add Batch
             </button>
-          </div>
-        </form>
-      )}
+            <div className="col-span-full mt-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 border-t border-admin-gray-200 pt-4">
+              <p className="col-span-full font-mono text-[11px] uppercase tracking-[0.06em] text-admin-green-500">
+                Optional pricing
+              </p>
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-sm font-semibold text-admin-gray-800">Reference (was) price ₹ — optional</span>
+                <input
+                  type="number"
+                  min={1}
+                  inputMode="numeric"
+                  value={originalPriceInr}
+                  onChange={(e) => setOriginalPriceInr(e.target.value)}
+                  placeholder="Leave blank for none"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-sm font-semibold text-admin-gray-800">Advance deposit per seat ₹ — optional</span>
+                <input
+                  type="number"
+                  min={1}
+                  inputMode="numeric"
+                  value={advanceAmountInr}
+                  onChange={(e) => setAdvanceAmountInr(e.target.value)}
+                  placeholder="Leave blank for full payment only"
+                />
+              </label>
+            </div>
+          </form>
+        )}
+      </div>
 
+      <div className="studio-card flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
       <div role="tablist" aria-label="Batch timeline" className="flex flex-wrap gap-2">
         {BATCH_VIEWS.map((tab) => {
           const count = tab.id === 'past' ? pastBatches.length : upcomingBatches.length;
@@ -379,19 +359,24 @@ export function AdminBatchesSection({
                 setView(tab.id);
                 setCurrentPage(1);
               }}
-              className={`min-h-[36px] px-4 rounded-full border font-label text-label-md transition-colors ${
+              className={`min-h-[38px] px-4 rounded-full border font-label text-label-sm transition-colors ${
                 selected
                   ? 'bg-admin-green-700 text-white border-admin-green-700'
-                  : 'bg-white text-admin-gray-500 border-admin-gray-200 hover:border-admin-green-700'
+                  : 'bg-white text-admin-gray-700 border-admin-gray-300 hover:border-admin-green-700'
               }`}
             >
               {tab.label} <span className="tabular-nums opacity-80">({count})</span>
             </button>
           );
         })}
-      </div>
+          </div>
+          <span className="font-mono text-[12px] text-admin-gray-600">
+            {visibleBatches.length} {view === 'past' ? 'past' : 'upcoming'} batch
+            {visibleBatches.length === 1 ? '' : 'es'}
+          </span>
+        </div>
 
-      <div className={ADMIN_TABLE_WRAP}>
+        <div className={ADMIN_TABLE_WRAP}>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -503,12 +488,13 @@ export function AdminBatchesSection({
         onPageChange={setCurrentPage}
         onPageSizeChange={setPageSize}
       />
+      </div>
 
       {editingBatchId && canManageBatches && (
         <form
           ref={editFormRef}
           onSubmit={handleSaveBatchEdit}
-          className="scroll-mt-24 border-t border-admin-gray-200/60 pt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-gutter-md gap-y-gutter-sm items-start"
+          className="studio-card scroll-mt-24 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-gutter-md gap-y-gutter-sm items-start"
         >
           <StudioFormHeader eyebrow="Batches & capacity" title="Edit batch" />
           <label className="flex flex-col gap-1">
@@ -615,7 +601,7 @@ export function AdminBatchesSection({
             <button
               type="submit"
               disabled={isBusy}
-              className="min-h-[40px] px-gutter-lg rounded-md bg-admin-green-700 text-white font-label text-label-md"
+              className="min-h-[44px] px-6 rounded-xl bg-admin-green-700 text-white font-label text-label-lg"
             >
               Save
             </button>
