@@ -309,14 +309,37 @@ export function AdminOfflineBookingDesk({
   };
 
   const createdTrip = created ? tripsById.get(batchesById.get(created.batchId)?.tripId ?? '') ?? null : null;
+  const todaysDeskCount = recentOffline.filter((b) => isToday(b.createdAt)).length;
+  const deskSeatsHeld = recentOffline.reduce((acc, b) => acc + b.seatCount, 0);
+  const deskPendingBalance = recentOffline.reduce((acc, b) => acc + (b.balanceDueInr ?? 0), 0);
 
   return (
-    <section aria-labelledby="offline-desk-heading" className="mx-auto w-full max-w-xl space-y-4 lg:max-w-6xl" data-testid="offline-booking-desk">
-      <header>
-        <p className="text-xs font-semibold uppercase tracking-wide text-[#1E4635]">WhatsApp Desk</p>
-        <h2 id="offline-desk-heading" className="font-display text-2xl font-semibold text-primary">
-          New Offline Booking
-        </h2>
+    <section aria-labelledby="offline-desk-heading" className="mx-auto w-full max-w-xl space-y-6 lg:max-w-6xl" data-testid="offline-booking-desk">
+      <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-gutter-lg pb-gutter-lg border-b border-outline-variant">
+        <div className="flex flex-col gap-gutter-xs">
+          <span className="font-mono text-mono-sm text-secondary uppercase tracking-wider">WhatsApp Desk</span>
+          <h2 id="offline-desk-heading" className="font-headline text-headline-lg text-on-surface">
+            New Offline Booking
+          </h2>
+          <p className="font-body text-body-md text-on-surface-variant max-w-prose">
+            Log WhatsApp, Instagram, or walk-in reservations with instant roster links and live batch seat locking.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-3 gap-gutter-sm shrink-0">
+          <div className="px-gutter-md py-gutter-sm rounded-md bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-sm text-on-surface-variant">Today&apos;s Desk</span>
+            <span className="font-mono text-title-md text-primary tabular-nums">{todaysDeskCount}</span>
+          </div>
+          <div className="px-gutter-md py-gutter-sm rounded-md bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-sm text-on-surface-variant">Seats Held</span>
+            <span className="font-mono text-title-md text-on-surface tabular-nums">{deskSeatsHeld}</span>
+          </div>
+          <div className="px-gutter-md py-gutter-sm rounded-md bg-surface-container-low border border-outline-variant flex flex-col gap-gutter-xs">
+            <span className="font-label text-label-sm text-on-surface-variant">Pending Bal.</span>
+            <span className="font-mono text-title-md text-warning tabular-nums">{formatInr(deskPendingBalance)}</span>
+          </div>
+        </div>
       </header>
 
       <div className="space-y-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 lg:space-y-0">
