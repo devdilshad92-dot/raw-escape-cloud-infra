@@ -10,6 +10,8 @@ from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import AppError, ConflictError, NotFoundError
 from app.models import (
+    AdminRole,
+    AdminRoleSlug,
     AdminUser,
     AuditLog,
     Batch,
@@ -30,6 +32,8 @@ from app.models.settings import with_default_sections
 from app.schemas.admin_cms import (
     GROUP_DISCOUNT_PAIR_MESSAGE,
     AdminBalancePaymentRequest,
+    AdminBatchCoordinatorRequest,
+    AdminBatchCoordinatorResponse,
     AdminBatchCreateRequest,
     AdminBatchResponse,
     AdminBatchUpdateRequest,
@@ -40,6 +44,7 @@ from app.schemas.admin_cms import (
     AdminCategoryResponse,
     AdminCategoryUpdateRequest,
     AdminCheckInUpdateRequest,
+    AdminCoordinatorOption,
     AdminForestPermitUpdateRequest,
     AdminGearPaymentSummary,
     AdminOfflineBookingCreateRequest,
@@ -257,6 +262,7 @@ def _to_batch_response(batch: Batch) -> AdminBatchResponse:
         status=batch.status,
         is_published=batch.is_published,
         vibe_badges=merge_vibe_badges(batch.vibe_badges),
+        coordinator_admin_id=batch.coordinator_admin_id,
         created_at=_as_utc(batch.created_at) or datetime.now(UTC),
         updated_at=_as_utc(batch.updated_at) or datetime.now(UTC),
     )
@@ -935,7 +941,15 @@ async def list_admin_bookings(
 
 
 async def list_referral_sources(db: AsyncSession, *, limit: int = 12) -> list[str]:
-    """Distinct lead/referral sources ordered by most recent use (case-insensitive dedupe)."""
+    """Active staff names first (so desk referrals feed payroll), then distinct past sources
+    ordered by most recent use (case-insensitive dedupe)."""
+    staff_names = (
+        await db.execute(
+            select(AdminUser.full_name)
+            .where(AdminUser.is_active.is_(True))
+            .order_by(AdminUser.full_name.asc())
+        )
+    ).scalars()
     rows = await db.execute(
         select(Booking.lead_referral_source, func.max(Booking.created_at).label("last_used"))
         .where(Booking.lead_referral_source.is_not(None))
@@ -945,15 +959,110 @@ async def list_referral_sources(db: AsyncSession, *, limit: int = 12) -> list[st
     )
     seen: set[str] = set()
     sources: list[str] = []
+    for name in staff_names:
+        key = " ".join(name.split()).casefold()
+        if key and key not in seen:
+            seen.add(key)
+            sources.append(" ".join(name.split()))
+    past: list[str] = []
     for source, _ in rows.all():
-        key = source.strip().casefold()
+        key = " ".join(source.split()).casefold()
         if not key or key in seen:
             continue
         seen.add(key)
-        sources.append(source.strip())
-        if len(sources) == limit:
+        past.append(source.strip())
+        if len(past) == limit:
             break
-    return sources
+    return sources + past
+
+
+_COORDINATOR_ROLES = (
+    AdminRoleSlug.TREK_LEADER.value,
+    AdminRoleSlug.OPERATIONS_MANAGER.value,
+)
+
+
+async def list_coordinator_options(db: AsyncSession) -> list[AdminCoordinatorOption]:
+    rows = await db.execute(
+        select(AdminUser.id, AdminUser.full_name, AdminRole.slug)
+        .join(AdminRole, AdminUser.role_id == AdminRole.id)
+        .where(AdminUser.is_active.is_(True), AdminRole.slug.in_(_COORDINATOR_ROLES))
+        .order_by(AdminUser.full_name.asc())
+    )
+    return [
+        AdminCoordinatorOption(id=staff_id, full_name=name, role=slug)
+        for staff_id, name, slug in rows.all()
+    ]
+
+
+async def assign_batch_coordinator(
+    db: AsyncSession,
+    batch_id: uuid.UUID,
+    payload: AdminBatchCoordinatorRequest,
+    *,
+    admin: AdminUser,
+) -> AdminBatchCoordinatorResponse:
+    batch = (
+        await db.execute(select(Batch).where(Batch.id == batch_id).with_for_update())
+    ).scalar_one_or_none()
+    if batch is None:
+        raise NotFoundError("Batch was not found.")
+
+    warnings: list[str] = []
+    coordinator_id = payload.coordinator_admin_id
+    if coordinator_id is not None:
+        coordinator = (
+            await db.execute(
+                select(AdminUser)
+                .options(selectinload(AdminUser.role))
+                .where(AdminUser.id == coordinator_id)
+            )
+        ).scalar_one_or_none()
+        if coordinator is None or not coordinator.is_active:
+            raise NotFoundError("Coordinator was not found or is suspended.")
+        if coordinator.role.slug not in _COORDINATOR_ROLES:
+            raise AppError(
+                "Only trek leaders and operations managers can coordinate a batch.",
+                status_code=422,
+            )
+        overlaps = (
+            await db.execute(
+                select(Batch.batch_code, Batch.start_date, Batch.end_date, Trip.title)
+                .join(Trip, Batch.trip_id == Trip.id)
+                .where(
+                    Batch.coordinator_admin_id == coordinator_id,
+                    Batch.id != batch.id,
+                    Batch.status != "CANCELLED",
+                    Batch.start_date <= batch.end_date,
+                    Batch.end_date >= batch.start_date,
+                )
+                .order_by(Batch.start_date.asc())
+            )
+        ).all()
+        warnings = [
+            f"{coordinator.full_name} already runs {title} · {code} "
+            f"({start:%d %b} – {end:%d %b}), which overlaps these dates."
+            for code, start, end, title in overlaps
+        ]
+
+    previous = batch.coordinator_admin_id
+    if previous != coordinator_id:
+        batch.coordinator_admin_id = coordinator_id
+        _record_audit(
+            db,
+            admin=admin,
+            action="batch.coordinator_assigned",
+            resource_type="batch",
+            resource_id=str(batch.id),
+            details={
+                "from": str(previous) if previous else None,
+                "to": str(coordinator_id) if coordinator_id else None,
+                "overlap_warnings": len(warnings),
+            },
+        )
+        await db.commit()
+        await db.refresh(batch)
+    return AdminBatchCoordinatorResponse(batch=_to_batch_response(batch), warnings=warnings)
 
 
 async def create_admin_offline_booking(
