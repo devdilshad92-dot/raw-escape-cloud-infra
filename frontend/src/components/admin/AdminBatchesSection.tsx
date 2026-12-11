@@ -9,11 +9,16 @@ import { AdminFinancePnlPanel } from './AdminFinancePnlPanel';
 import { FieldLabel } from './InfoTip';
 import {
   ADMIN_TABLE_ACTION_BTN,
-  ADMIN_TABLE_TD,
   ADMIN_TABLE_TH,
   ADMIN_TABLE_THEAD_ROW,
-  ADMIN_TABLE_TR,
-  ADMIN_TABLE_WRAP,
+  RT_TABLE,
+  RT_TBODY,
+  RT_TD,
+  RT_TD_ACTIONS,
+  RT_TD_TITLE,
+  RT_THEAD,
+  RT_TR,
+  RT_WRAP,
   statusBadgeClass,
   StudioFormHeader,
 } from './AdminFormPrimitives';
@@ -376,10 +381,10 @@ export function AdminBatchesSection({
           </span>
         </div>
 
-        <div className={ADMIN_TABLE_WRAP}>
+        <div className={RT_WRAP}>
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
+          <table className={RT_TABLE}>
+            <thead className={RT_THEAD}>
               <tr className={ADMIN_TABLE_THEAD_ROW}>
                 <th className={ADMIN_TABLE_TH}>Trip</th>
                 <th className={ADMIN_TABLE_TH}>Code</th>
@@ -390,12 +395,12 @@ export function AdminBatchesSection({
                 {canManageBatches && <th className={`${ADMIN_TABLE_TH} text-right`}>Actions</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-admin-gray-100 font-body text-body-sm">
+            <tbody className={`${RT_TBODY} font-body text-body-sm`}>
               {visibleBatches.length === 0 && (
-                <tr>
+                <tr className="block md:table-row">
                   <td
                     colSpan={canManageBatches ? 7 : 6}
-                    className="px-5 py-8 text-center text-admin-gray-500"
+                    className="block md:table-cell px-5 py-8 text-center text-admin-gray-500"
                   >
                     {trips.length === 0
                       ? 'No departure batches yet. Add a destination first, then schedule its batches here.'
@@ -406,15 +411,15 @@ export function AdminBatchesSection({
                 </tr>
               )}
               {paginateItems(visibleBatches, currentPage, pageSize).map((batch) => (
-                <tr key={batch.id} className={ADMIN_TABLE_TR}>
-                  <td className={`${ADMIN_TABLE_TD} font-medium text-admin-gray-900`}>
+                <tr key={batch.id} className={RT_TR}>
+                  <td className={`${RT_TD_TITLE} font-medium text-admin-gray-900`.trim()}>
                     {tripTitleMap.get(batch.tripId) ?? batch.tripId}
                   </td>
-                  <td className={`${ADMIN_TABLE_TD} font-mono text-admin-gray-900`}>{batch.batchCode}</td>
-                  <td className={`${ADMIN_TABLE_TD} font-mono text-admin-gray-600`}>
+                  <td data-label="Code" className={`${RT_TD} font-mono text-admin-gray-900`}>{batch.batchCode}</td>
+                  <td data-label="Dates" className={`${RT_TD} font-mono text-admin-gray-600`}>
                     {batch.startDate} → {batch.endDate}
                   </td>
-                  <td className={`${ADMIN_TABLE_TD} font-mono tabular-nums`}>
+                  <td data-label="Price" className={`${RT_TD} font-mono tabular-nums`}>
                     {batch.originalPriceInr != null && (
                       <s className="block text-admin-gray-400">
                         <span className="sr-only">Reference price </span>₹
@@ -428,10 +433,10 @@ export function AdminBatchesSection({
                       </span>
                     )}
                   </td>
-                  <td className={`${ADMIN_TABLE_TD} font-mono tabular-nums`}>
+                  <td data-label="Booked / Held / Cap" className={`${RT_TD} font-mono tabular-nums`}>
                     {batch.bookedSeats} booked • {batch.reservedSeats} held / {batch.totalSeats}
                   </td>
-                  <td className={ADMIN_TABLE_TD}>
+                  <td data-label="Status" className={RT_TD}>
                     {isBatchCompleted(batch, today) ? (
                       <span
                         className={COMPLETED_BADGE}
@@ -444,7 +449,7 @@ export function AdminBatchesSection({
                     )}
                   </td>
                   {canManageBatches && (
-                    <td className={`${ADMIN_TABLE_TD} text-right whitespace-nowrap`}>
+                    <td className={RT_TD_ACTIONS}>
                       <button
                         type="button"
                         onClick={() => {

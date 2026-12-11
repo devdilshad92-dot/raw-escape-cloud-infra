@@ -16,11 +16,16 @@ import {
 import { DEFAULT_PAGE_SIZE, paginateItems, TablePagination } from './TablePagination';
 import {
   ADMIN_TABLE_ACTION_BTN,
-  ADMIN_TABLE_TD,
   ADMIN_TABLE_TH,
   ADMIN_TABLE_THEAD_ROW,
-  ADMIN_TABLE_TR,
-  ADMIN_TABLE_WRAP,
+  RT_TABLE,
+  RT_TBODY,
+  RT_TD,
+  RT_TD_ACTIONS,
+  RT_TD_TITLE,
+  RT_THEAD,
+  RT_TR,
+  RT_WRAP,
   statusBadgeClass,
   StudioFormHeader,
 } from './AdminFormPrimitives';
@@ -458,10 +463,10 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
         </p>
       ) : (
         <>
-        <div className={ADMIN_TABLE_WRAP}>
+        <div className={RT_WRAP}>
           <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
+          <table className={RT_TABLE}>
+            <thead className={RT_THEAD}>
               <tr className={ADMIN_TABLE_THEAD_ROW}>
                 <th className={ADMIN_TABLE_TH}>Code</th>
                 <th className={ADMIN_TABLE_TH}>Discount</th>
@@ -472,7 +477,7 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
                 <th className={`${ADMIN_TABLE_TH} text-right`}>Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-admin-gray-100 font-body text-body-sm">
+            <tbody className={`${RT_TBODY} font-body text-body-sm`}>
               {paginateItems(items, currentPage, pageSize).map((promo) => {
                 const conditions = [
                   promo.minSeats > 1 ? `${promo.minSeats}+ travellers` : null,
@@ -486,28 +491,28 @@ export function AdminPromoCodesSection({ getToken, trips }: AdminPromoCodesSecti
                 ].filter(Boolean);
                 const status = statusLabel(promo, now);
                 return (
-                  <tr key={promo.id} className={ADMIN_TABLE_TR}>
-                    <td className={ADMIN_TABLE_TD}>
+                  <tr key={promo.id} className={RT_TR}>
+                    <td className={RT_TD_TITLE}>
                       <span className="font-mono text-label-lg text-admin-gray-900">{promo.code}</span>
                       {promo.description && (
                         <span className="block text-admin-gray-500">{promo.description}</span>
                       )}
                     </td>
-                    <td className={ADMIN_TABLE_TD}>{describePromoDiscount(promo)}</td>
-                    <td className={`${ADMIN_TABLE_TD} text-admin-gray-600`}>
+                    <td data-label="Discount" className={RT_TD}>{describePromoDiscount(promo)}</td>
+                    <td data-label="Conditions" className={`${RT_TD} text-admin-gray-600`}>
                       {conditions.join(' · ')}
                     </td>
-                    <td className={`${ADMIN_TABLE_TD} text-admin-gray-600`}>
+                    <td data-label="Validity" className={`${RT_TD} text-admin-gray-600`}>
                       {validityLabel(promo)}
                     </td>
-                    <td className={`${ADMIN_TABLE_TD} font-mono tabular-nums`}>
+                    <td data-label="Uses" className={`${RT_TD} font-mono tabular-nums`}>
                       {promo.uses}
                       {promo.maxUses !== null ? ` / ${promo.maxUses}` : ''}
                     </td>
-                    <td className={ADMIN_TABLE_TD}>
+                    <td data-label="Status" className={RT_TD}>
                       <span className={statusBadgeClass(status)}>{status}</span>
                     </td>
-                    <td className={`${ADMIN_TABLE_TD} text-right`}>
+                    <td className={RT_TD_ACTIONS}>
                       <div className="inline-flex flex-wrap justify-end gap-1.5">
                         <button
                           type="button"

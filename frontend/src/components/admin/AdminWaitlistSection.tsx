@@ -4,11 +4,16 @@ import type { AdminWaitlistEntry } from '../../types/admin';
 import { describeWaitlistStatus } from '../../utils/waitlistStatus';
 import {
   ADMIN_TABLE_ACTION_BTN,
-  ADMIN_TABLE_TD,
   ADMIN_TABLE_TH,
   ADMIN_TABLE_THEAD_ROW,
-  ADMIN_TABLE_TR,
-  ADMIN_TABLE_WRAP,
+  RT_TABLE,
+  RT_TBODY,
+  RT_TD,
+  RT_TD_ACTIONS,
+  RT_TD_TITLE,
+  RT_THEAD,
+  RT_TR,
+  RT_WRAP,
   statusBadgeClass,
 } from './AdminFormPrimitives';
 
@@ -142,9 +147,9 @@ export function AdminWaitlistSection({ getToken }: AdminWaitlistSectionProps) {
         groups.map((group) => (
           <div
             key={group.batchId}
-            className={ADMIN_TABLE_WRAP}
+            className={`${RT_WRAP} mb-6 md:mb-0`}
           >
-            <div className="flex flex-wrap items-center justify-between gap-gutter-sm px-5 py-3.5 bg-admin-gray-50 border-b border-admin-gray-200/80">
+            <div className="mb-3 md:mb-0 flex flex-wrap items-center justify-between gap-gutter-sm px-4 md:px-5 py-3.5 rounded-2xl md:rounded-none border md:border-0 md:border-b border-admin-gray-200 bg-admin-gray-100/80 md:bg-admin-gray-50">
               <h3 className="font-headline text-title-sm text-admin-gray-900">{group.label}</h3>
               <span className="font-mono text-mono-sm text-admin-gray-600 tabular-nums">
                 {group.entries.length} waiting ·{' '}
@@ -153,8 +158,8 @@ export function AdminWaitlistSection({ getToken }: AdminWaitlistSectionProps) {
               </span>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
+              <table className={RT_TABLE}>
+                <thead className={RT_THEAD}>
                   <tr className={ADMIN_TABLE_THEAD_ROW}>
                     <th className={ADMIN_TABLE_TH}>Traveller</th>
                     <th className={ADMIN_TABLE_TH}>Seats</th>
@@ -163,27 +168,27 @@ export function AdminWaitlistSection({ getToken }: AdminWaitlistSectionProps) {
                     <th className={`${ADMIN_TABLE_TH} text-right`}>Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-admin-gray-100 font-body text-body-sm">
+                <tbody className={`${RT_TBODY} font-body text-body-sm`}>
                   {group.entries.map((entry) => {
                     const statusText = describeWaitlistStatus(entry);
                     return (
-                    <tr key={entry.id} className={ADMIN_TABLE_TR}>
-                      <td className={ADMIN_TABLE_TD}>
+                    <tr key={entry.id} className={RT_TR}>
+                      <td className={RT_TD_TITLE}>
                         <div className="font-medium text-admin-gray-900">{entry.name}</div>
                         <div className="font-mono text-mono-sm text-admin-gray-500">
                           {entry.email} • {entry.phone}
                         </div>
                       </td>
-                      <td className={`${ADMIN_TABLE_TD} font-mono tabular-nums`}>
+                      <td data-label="Seats" className={`${RT_TD} font-mono tabular-nums`}>
                         {entry.seatsRequested}
                       </td>
-                      <td className={`${ADMIN_TABLE_TD} text-admin-gray-600`}>
+                      <td data-label="Joined" className={`${RT_TD} text-admin-gray-600`}>
                         {dateFormatter.format(new Date(entry.createdAt))}
                       </td>
-                      <td className={ADMIN_TABLE_TD}>
+                      <td data-label="Status" className={RT_TD}>
                         <span className={statusBadgeClass(statusText)}>{statusText}</span>
                       </td>
-                      <td className={`${ADMIN_TABLE_TD} text-right`}>
+                      <td className={RT_TD_ACTIONS}>
                         <button
                           type="button"
                           disabled={busyId === entry.id}
