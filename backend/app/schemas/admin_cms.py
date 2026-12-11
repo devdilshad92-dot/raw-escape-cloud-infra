@@ -1166,6 +1166,9 @@ class AdminFinancePnlResponse(CamelModel):
 class AuditLogResponse(CamelModel):
     id: uuid.UUID
     actor_admin_id: uuid.UUID | None = None
+    # Display name and role slug of the acting admin; None for system or deleted actors.
+    actor_name: str | None = None
+    actor_role: str | None = None
     action: str
     resource_type: str
     resource_id: str | None = None

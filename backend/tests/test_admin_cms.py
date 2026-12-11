@@ -243,3 +243,7 @@ async def test_content_and_operations_crud_end_to_end(
         "booking.status_updated",
     }
     assert expected_actions.issubset(actions)
+    # Each entry names its acting admin and role, so the log reads "who did what".
+    with_actor = [item for item in audit_res.json() if item["actorAdminId"]]
+    assert with_actor
+    assert all(item["actorName"] and item["actorRole"] for item in with_actor)

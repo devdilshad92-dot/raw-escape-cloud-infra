@@ -1517,7 +1517,17 @@ async def update_admin_booking_roster(
 
 async def list_audit_logs(db: AsyncSession, *, limit: int = 100) -> list[AuditLogResponse]:
     result = await db.execute(
-        select(AuditLog).order_by(AuditLog.created_at.desc()).limit(limit)
+        select(AuditLog)
+        .options(selectinload(AuditLog.actor_admin).selectinload(AdminUser.role))
+        .order_by(AuditLog.created_at.desc())
+        .limit(limit)
     )
-    return [AuditLogResponse.model_validate(item) for item in result.scalars().all()]
+    out: list[AuditLogResponse] = []
+    for item in result.scalars().all():
+        entry = AuditLogResponse.model_validate(item)
+        if item.actor_admin is not None:
+            entry.actor_name = item.actor_admin.full_name
+            entry.actor_role = item.actor_admin.role.slug if item.actor_admin.role else None
+        out.append(entry)
+    return out
 
