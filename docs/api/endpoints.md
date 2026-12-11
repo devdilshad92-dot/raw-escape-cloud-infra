@@ -233,23 +233,37 @@ booking not payable/refundable, `502 payment_gateway_error`,
 | POST | `/api/admin/categories` | `content_manager` | 201 | `AdminCategoryResponse` |
 | PATCH | `/api/admin/categories/{categoryId}` | `content_manager` | 200 | `AdminCategoryResponse` |
 | DELETE | `/api/admin/categories/{categoryId}` | `content_manager` | 204 | — |
-| GET | `/api/admin/trips` | `content_manager`, `operations_manager` | 200 | `AdminTripResponse[]` |
+| GET | `/api/admin/trips` | `content_manager`, `operations_manager`, `trek_leader` | 200 | `AdminTripResponse[]` |
 | POST | `/api/admin/trips` | `content_manager`, `operations_manager` | 201 | `AdminTripResponse` |
 | PATCH | `/api/admin/trips/{tripId}` | `content_manager`, `operations_manager` | 200 | `AdminTripResponse` |
-| DELETE | `/api/admin/trips/{tripId}` | `content_manager`, `operations_manager` | 204 | — |
-| GET | `/api/admin/batches?trip_id=` | `operations_manager`, `finance_manager` | 200 | `AdminBatchResponse[]` |
+| DELETE | `/api/admin/trips/{tripId}` | `super_admin` only | 204 | — |
+| GET | `/api/admin/batches?trip_id=` | `operations_manager`, `finance_manager`, `trek_leader` | 200 | `AdminBatchResponse[]` |
 | POST | `/api/admin/batches` | `operations_manager` | 201 | `AdminBatchResponse` |
 | PATCH | `/api/admin/batches/{batchId}` | `operations_manager` | 200 | `AdminBatchResponse` |
-| POST | `/api/admin/bookings/{bookingId}/balance-payment` | `operations_manager`, `finance_manager` | 200 | `AdminBookingSummaryResponse` |
+| POST | `/api/admin/bookings/{bookingId}/balance-payment` | `operations_manager`, `finance_manager`, `trek_leader` | 200 | `AdminBookingSummaryResponse` |
 | GET | `/api/admin/waitlist?batch_id=` | `operations_manager` | 200 | `AdminWaitlistEntryResponse[]` |
 | DELETE | `/api/admin/waitlist/{entryId}` | `operations_manager` | 204 | — |
 | GET | `/api/admin/promo-codes` | `operations_manager`, `finance_manager` | 200 | `AdminPromoCodeResponse[]` |
 | POST | `/api/admin/promo-codes` | `operations_manager`, `finance_manager` | 201 | `AdminPromoCodeResponse` |
 | PATCH | `/api/admin/promo-codes/{promoId}` | `operations_manager`, `finance_manager` | 200 | `AdminPromoCodeResponse` |
 | DELETE | `/api/admin/promo-codes/{promoId}` | `operations_manager`, `finance_manager` | 204 | — |
-| GET | `/api/admin/bookings?status=&search=` | `operations_manager`, `finance_manager` | 200 | `AdminBookingSummaryResponse[]` |
+| GET | `/api/admin/bookings?status=&search=` | `operations_manager`, `finance_manager`, `trek_leader` | 200 | `AdminBookingSummaryResponse[]` |
 | PATCH | `/api/admin/bookings/{bookingId}/status` | `operations_manager` | 200 | `AdminBookingSummaryResponse` |
 | GET | `/api/admin/audit-logs?limit=` | `super_admin` only | 200 | `AuditLogResponse[]` |
+
+### Team & Roles (`super_admin` only)
+
+| Method | Path | Success | Response | Notes |
+| --- | --- | --- | --- | --- |
+| GET | `/api/admin/team/roles` | 200 | `AdminRoleOption[]` | `slug`, `name`, `description` for the five roles |
+| GET | `/api/admin/team` | 200 | `AdminStaffResponse[]` | `id`, `fullName`, `email`, `role`, `roleName`, `isActive`, `createdAt`, `lastLoginAt`; never the password hash |
+| POST | `/api/admin/team` | 201 / 409 / 422 | `AdminStaffResponse` | Body `{ fullName, email, role, password }`; email normalised to lower case, 409 if taken; password at least 12 characters, stored hashed |
+| PATCH | `/api/admin/team/{staffId}` | 200 / 404 / 409 / 422 | `AdminStaffResponse` | Any of `fullName`, `role`, `isActive`, `password` (reset). 409 when the change would demote or suspend the last active super admin |
+
+Every change writes an audit log (`resource_type = "admin_user"`): `team.staff_created`,
+`team.role_changed`, `team.staff_suspended`, `team.staff_reactivated`, `team.password_reset`,
+or `team.staff_updated` for a combined change. Passwords never appear in audit details.
+A suspended admin is rejected (401) on the next request, at login and at token refresh.
 
 Booking status updates take `{ "status": "CONFIRMED" | "CANCELLED" | "COMPLETED", "reason" }`.
 `COMPLETED` issues completion certificates (see "Trek completion certificates").
@@ -531,9 +545,9 @@ Friends can send `referralCode` (or enter `SQUAD-...` in `promoCode`) on
 
 | Method | Path | Auth | Success | Response | Notes |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/api/admin/bookings/offline` | Bearer: `operations_manager` | 201 / 409 / 422 | `AdminBookingSummaryResponse` | Uses `SELECT ... FOR UPDATE` on batch; rejects overbook unless `allowOverbook: true` |
+| POST | `/api/admin/bookings/offline` | Bearer: `operations_manager`, `trek_leader` | 201 / 409 / 422 | `AdminBookingSummaryResponse` | Uses `SELECT ... FOR UPDATE` on batch; rejects overbook unless `allowOverbook: true` |
 | POST | `/api/admin/bookings/{bookingId}/record-payment` | Bearer: `operations_manager`, `finance_manager` | 200 / 404 / 409 | `AdminBookingSummaryResponse` | Partial or full offline balance collection (`CASH`, `UPI_DIRECT`, `BANK_TRANSFER`, `UPI`) |
-| PATCH | `/api/admin/bookings/{bookingId}/check-in` | Bearer: `operations_manager` | 200 / 404 / 409 | `AdminBookingSummaryResponse` | Body `{ "checkedIn": true \| false }`; stamps `checkedInAt` |
+| PATCH | `/api/admin/bookings/{bookingId}/check-in` | Bearer: `operations_manager`, `trek_leader` | 200 / 404 / 409 | `AdminBookingSummaryResponse` | Body `{ "checkedIn": true \| false }`; stamps `checkedInAt` |
 | GET | `/api/admin/bookings/export.xlsx` | Bearer: `operations_manager`, `finance_manager` | 200 | `.xlsx` workbook | Filters: `batchId`, `status` (supports `DROPPED`), `source` (`ALL`\|`WEBSITE`\|`OFFLINE`), `search`; max 1,000 rows; formula-sanitized |
 | GET | `/api/admin/bookings/export.pdf` | Bearer: `operations_manager`, `finance_manager` | 200 | `application/pdf` | Print-ready A4 Trip Leader Field Manifest with emergency contacts, gear, and balance alerts |
 

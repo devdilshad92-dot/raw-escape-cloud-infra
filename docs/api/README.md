@@ -67,10 +67,14 @@ every role check.
 
 | Role slug | Scope |
 | --- | --- |
-| `super_admin` | Everything, including audit logs |
-| `content_manager` | Site settings, categories, trips, public media |
-| `operations_manager` | Trips, batches, bookings, customer documents, telemetry |
-| `finance_manager` | Bookings (read), batches (read), refunds, finance documents |
+| `super_admin` | Everything, including audit logs, Team & Roles, trip deletion |
+| `content_manager` | Site settings, categories, trips (no delete), reviews, Q&A, FAQs, gallery, public media |
+| `operations_manager` | Desk, trips (no delete), batches, bookings, customer ID photos, waitlist, leads, telemetry; finance ledger limited to batch `EXPENSE` lines |
+| `finance_manager` | Bookings (read/export), batches (read), refunds, P&L, expenses, margins, monthly overheads, finance documents |
+| `trek_leader` | Ground only: batches, trips and bookings (read), check-in, forest permits, balance collected, offline desk bookings. No ID photos, refunds, finance, CMS, promos or audit logs |
+
+`/api/admin/auth/login`, `/refresh` and `/me` return the admin's `role` and `isActive`.
+Every protected request reloads the admin, so a suspended account is rejected at once.
 
 The exact role required by each endpoint is listed in [endpoints.md](endpoints.md).
 
