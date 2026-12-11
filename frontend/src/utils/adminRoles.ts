@@ -1,3 +1,5 @@
+import type { StaffCapability } from '../types/admin';
+
 export type AdminTabKey =
   | 'overview'
   | 'offline'
@@ -49,6 +51,8 @@ export interface AdminRoleCapabilities {
   canManageLeads: boolean;
   /** Mirrors the ops-or-finance guard on /api/admin/finance/*. */
   canViewFinance: boolean;
+  /** Batch expense lines and the batch ledger (`can_manage_expenses`). */
+  canManageExpenses: boolean;
   /** Monthly overheads (salaries) and ancillary margins; ops log batch expenses only. */
   canManageOverheads: boolean;
   canUploadMedia: boolean;
@@ -57,11 +61,9 @@ export interface AdminRoleCapabilities {
   canManageTeam: boolean;
 }
 
-/**
- * Derive UI capabilities matching FastAPI `require_roles(...)` guards.
- * Backend authorization remains authoritative for every operation.
- */
-export function getRoleCapabilities(role: string): AdminRoleCapabilities {
+export type CapabilityOverrides = Partial<Record<StaffCapability, boolean>>;
+
+function baseRoleCapabilities(role: string): AdminRoleCapabilities {
   const isSuper = role === 'super_admin';
   const isOps = role === 'operations_manager';
   const isContent = role === 'content_manager';
@@ -96,6 +98,7 @@ export function getRoleCapabilities(role: string): AdminRoleCapabilities {
     // Leads hold names and phone numbers: sales follow-up (operations) and super admin.
     canManageLeads: isSuper || isOps,
     canViewFinance: isSuper || isOps || isFinance,
+    canManageExpenses: isSuper || isOps || isFinance,
     canManageOverheads: isSuper || isFinance,
     canUploadMedia: isSuper || isOps || isContent || isFinance,
     canViewAuditLogs: isSuper,
@@ -103,9 +106,40 @@ export function getRoleCapabilities(role: string): AdminRoleCapabilities {
   };
 }
 
+/**
+ * Derive UI capabilities matching FastAPI `require_roles(...)` guards, then apply the
+ * per-user overrides a super admin set in Team & Roles (the API applies the same rules).
+ * Backend authorization remains authoritative for every operation.
+ */
+export function getRoleCapabilities(
+  role: string,
+  overrides: CapabilityOverrides = {},
+): AdminRoleCapabilities {
+  const caps = baseRoleCapabilities(role);
+  if (role === 'super_admin') return caps;
+  const o = overrides ?? {};
+  if (o.can_view_id_photos !== undefined) caps.canViewIdPhotos = o.can_view_id_photos;
+  if (o.can_issue_refunds !== undefined) caps.canInitiateRefund = o.can_issue_refunds;
+  if (o.can_edit_cms !== undefined) {
+    caps.canManageSettings = o.can_edit_cms;
+    caps.canManageSocialGallery = o.can_edit_cms;
+  }
+  if (o.can_manage_batches !== undefined) {
+    caps.canManageBatches = o.can_manage_batches;
+    if (o.can_manage_batches) caps.canViewBatches = true;
+  }
+  if (o.can_manage_expenses !== undefined) {
+    caps.canManageExpenses = o.can_manage_expenses;
+    // A grant opens the full ledger (overheads and margins); a revoke closes all editing.
+    caps.canManageOverheads = o.can_manage_expenses;
+    if (o.can_manage_expenses) caps.canViewFinance = true;
+  }
+  return caps;
+}
+
 /** Allowed tabs in Command Center order (Desk, Bookings, Trips, Money, Website & System). */
-export function getAllowedTabs(role: string): AdminTabKey[] {
-  const caps = getRoleCapabilities(role);
+export function getAllowedTabs(role: string, overrides: CapabilityOverrides = {}): AdminTabKey[] {
+  const caps = getRoleCapabilities(role, overrides);
   const tabs: AdminTabKey[] = [];
   if (caps.canCreateOfflineBookings) tabs.push('offline');
   if (caps.canViewTelemetry) tabs.push('overview');
@@ -137,8 +171,11 @@ const DEFAULT_TAB_BY_ROLE: Record<string, AdminTabKey> = {
   content_manager: 'cms',
 };
 
-export function getDefaultTab(role: string): AdminTabKey | null {
-  const allowed = getAllowedTabs(role);
+export function getDefaultTab(
+  role: string,
+  overrides: CapabilityOverrides = {},
+): AdminTabKey | null {
+  const allowed = getAllowedTabs(role, overrides);
   const preferred = DEFAULT_TAB_BY_ROLE[role];
   if (preferred && allowed.includes(preferred)) return preferred;
   return allowed[0] ?? null;
