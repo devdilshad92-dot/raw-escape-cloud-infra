@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.api.routes.admin_auth import admin_auth_router
 from app.api.routes.admin_cms import admin_cms_router
 from app.api.routes.admin_promo_codes import admin_promo_codes_router
+from app.api.routes.admin_team import admin_team_router
 from app.api.routes.bookings import bookings_router, pricing_router
 from app.api.routes.brochures import admin_brochure_router, public_brochure_router
 from app.api.routes.certificates import public_certificates_router
@@ -26,6 +27,7 @@ from app.api.routes.waitlist import admin_waitlist_router, public_waitlist_route
 api_router = APIRouter(prefix="/api")
 api_router.include_router(admin_auth_router)
 api_router.include_router(admin_cms_router)
+api_router.include_router(admin_team_router)
 api_router.include_router(admin_brochure_router)
 api_router.include_router(admin_faqs_router)
 api_router.include_router(admin_leads_router)
