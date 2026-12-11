@@ -1,3 +1,4 @@
+import { MessageCircle } from 'lucide-react';
 import { useState } from 'react';
 import { recordAdminBalancePayment, toggleAdminForestPermit } from '../../services/adminCmsApi';
 import type { AdminBookingSummary, BalancePaymentMethod } from '../../types/admin';
@@ -92,8 +93,8 @@ export function AdminBookingRosterCard({
               toggleAdminForestPermit(token, booking.id, { forestPermitTaken: !permit }),
             )
           }
-          className={`min-h-[48px] rounded-xl px-3 font-mono text-[13px] font-medium transition-colors disabled:opacity-60 ${
-            permit ? 'bg-admin-green-100 text-admin-green-700' : 'bg-[#FFEDD5] text-[#9A5800] hover:bg-[#FFE2BF]'
+          className={`min-h-[44px] rounded-xl px-3 text-sm font-semibold transition-[background-color,transform] active:scale-[0.98] disabled:opacity-60 ${
+            permit ? 'bg-admin-green-50 text-admin-green-600' : 'bg-amber-100 text-amber-800 hover:bg-amber-200/70'
           }`}
         >
           {busy === 'permit' ? 'Saving…' : permit ? 'Permit Taken ✓' : 'Permit: Pending'}
@@ -104,12 +105,12 @@ export function AdminBookingRosterCard({
             disabled={!canRecordBalance || !isActive || busy !== null}
             onClick={() => setPickMethod((v) => !v)}
             aria-expanded={pickMethod}
-            className="min-h-[48px] rounded-xl border border-admin-gray-300 bg-white px-3 text-sm font-semibold text-admin-gray-900 hover:bg-admin-gray-50 disabled:opacity-60"
+            className="min-h-[44px] rounded-xl border border-admin-gray-200 bg-admin-gray-100 px-3 text-sm font-semibold tabular-nums text-admin-gray-900 hover:bg-admin-gray-200/60 disabled:opacity-60"
           >
             Balance {formatInr(balance)} → Mark Paid
           </button>
         ) : (
-          <span className="flex min-h-[48px] items-center justify-center rounded-xl bg-admin-green-50 px-3 text-sm font-semibold text-admin-green-700">
+          <span className="flex min-h-[44px] items-center justify-center rounded-xl bg-admin-green-50 px-3 text-sm font-semibold text-admin-green-700">
             Paid in full ✓
           </span>
         )}
@@ -139,8 +140,9 @@ export function AdminBookingRosterCard({
         href={rosterWhatsAppUrl(booking, tripTitle)}
         target="_blank"
         rel="noopener noreferrer"
-        className="mt-2 flex min-h-[48px] items-center justify-center rounded-xl bg-admin-green-100 text-sm font-semibold text-admin-green-700 hover:bg-admin-green-200"
+        className="mt-2 flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-admin-green-600 text-sm font-semibold text-admin-green-600 hover:bg-admin-green-50"
       >
+        <MessageCircle className="h-4 w-4" strokeWidth={1.8} aria-hidden />
         Send Roster Link on WhatsApp
       </a>
       <TravelerIdPhotoLinks booking={booking} getToken={getToken} />

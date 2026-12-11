@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Armchair, Wallet, Zap } from 'lucide-react';
 import { rosterShareUrl, rosterWhatsAppUrl } from '../../utils/rosterLink';
 import { AdminBookingRosterCard } from './AdminBookingRosterCard';
 import { createAdminOfflineBooking, fetchAdminReferralSources } from '../../services/adminCmsApi';
@@ -315,32 +316,30 @@ export function AdminOfflineBookingDesk({
 
   return (
     <section aria-labelledby="offline-desk-heading" className="w-full space-y-6" data-testid="offline-booking-desk">
-      <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-gutter-lg pb-gutter-lg border-b border-admin-gray-200">
-        <div className="flex flex-col gap-gutter-xs">
-          <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-admin-green-500">WhatsApp Desk</span>
-          <h2 id="offline-desk-heading" className="font-admin-sans text-[1.75rem] sm:text-[2rem] leading-tight font-bold tracking-tight text-admin-gray-900">
-            New Offline Booking
-          </h2>
-          <p className="font-body text-body-md text-admin-gray-600 max-w-prose">
-            Log WhatsApp, Instagram, or walk-in reservations with instant roster links and live batch seat locking.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-3 gap-gutter-sm shrink-0">
-          <div className="min-w-[96px] px-4 py-3 rounded-xl bg-admin-gray-100/70 border border-admin-gray-200 flex flex-col gap-1">
-            <span className="font-label text-label-sm text-admin-gray-700">Today&apos;s Desk</span>
-            <span className="font-admin-sans text-xl font-bold text-admin-gray-900 tabular-nums">{todaysDeskCount}</span>
+      <section aria-label="Desk KPIs" className="grid grid-cols-3 gap-2 md:gap-gutter-md">
+        {[
+          { label: "Today's Desk", value: `${todaysDeskCount} ${todaysDeskCount === 1 ? 'Booking' : 'Bookings'}`, tone: 'text-admin-gray-900', Icon: Zap, chip: 'bg-admin-green-50 text-admin-green-600' },
+          { label: 'Seats Held', value: String(deskSeatsHeld), tone: 'text-admin-green-600', Icon: Armchair, chip: 'bg-admin-green-50 text-admin-green-600' },
+          { label: 'Pending Balance', value: formatInr(deskPendingBalance), tone: 'text-amber-800', Icon: Wallet, chip: 'bg-admin-gold-50 text-admin-gold-800' },
+        ].map(({ label, value, tone, Icon, chip }) => (
+          <div
+            key={label}
+            className="min-w-0 rounded-xl md:rounded-2xl border border-admin-gray-200 bg-white p-3 md:p-gutter-lg shadow-sm flex items-center justify-between gap-2"
+          >
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="font-mono text-[10px] md:text-[11px] font-semibold uppercase tracking-[0.04em] text-admin-gray-500 truncate">
+                {label}
+              </span>
+              <span className={`font-admin-display text-[15px] md:text-[22px] md:leading-7 font-bold tabular-nums truncate ${tone}`}>
+                {value}
+              </span>
+            </div>
+            <span aria-hidden className={`hidden md:flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${chip}`}>
+              <Icon className="h-5 w-5" strokeWidth={1.8} />
+            </span>
           </div>
-          <div className="min-w-[96px] px-4 py-3 rounded-xl bg-admin-gray-100/70 border border-admin-gray-200 flex flex-col gap-1">
-            <span className="font-label text-label-sm text-admin-gray-700">Seats Held</span>
-            <span className="font-admin-sans text-xl font-bold text-admin-gray-900 tabular-nums">{deskSeatsHeld}</span>
-          </div>
-          <div className="min-w-[96px] px-4 py-3 rounded-xl bg-admin-gray-100/70 border border-admin-gray-200 flex flex-col gap-1">
-            <span className="font-label text-label-sm text-admin-gray-700">Pending Bal.</span>
-            <span className="font-admin-sans text-xl font-bold text-[#9A5800] tabular-nums">{formatInr(deskPendingBalance)}</span>
-          </div>
-        </div>
-      </header>
+        ))}
+      </section>
 
       <div className="space-y-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-8 lg:space-y-0">
       <div className="space-y-4 lg:col-span-7">
@@ -382,9 +381,22 @@ export function AdminOfflineBookingDesk({
         </div>
       )}
 
-      <div className="overflow-hidden rounded-3xl border border-admin-gray-200 bg-admin-gray-100/70">
+      <div className="overflow-hidden rounded-2xl border border-admin-gray-200 bg-white shadow-sm">
           <form onSubmit={handleSubmit} aria-label="Quick offline booking" className="flex flex-col">
-            <div className="space-y-4 p-4">
+            <div className="space-y-4 p-4 sm:p-6">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-col gap-1">
+                  <h2 id="offline-desk-heading" className="font-admin-display text-lg sm:text-[22px] sm:leading-7 font-bold tracking-tight text-admin-gray-900">
+                    10-Second Offline Booking
+                  </h2>
+                  <p className="text-sm text-admin-gray-600">
+                    Instant seat hold, advance split, and WhatsApp roster dispatch.
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full bg-admin-gold-50 px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-admin-gold-800">
+                  Fast Desk
+                </span>
+              </div>
               <label className={LABEL}>
                 Batch
                 <select value={selectedBatch?.id ?? ''} onChange={(e) => setBatchId(e.target.value)} className={INPUT} required>
@@ -467,13 +479,20 @@ export function AdminOfflineBookingDesk({
                   />
                 </label>
               </div>
-              <p className="text-sm text-admin-gray-500" data-testid="offline-booking-estimate">
-                Total <span className="font-semibold tabular-nums text-admin-gray-900">{formatInr(estimatedTotal)}</span> · Balance{' '}
-                <span className="font-semibold tabular-nums text-admin-green-800">{formatInr(Math.max(0, estimatedTotal - paidVal))}</span>
+              <div className="rounded-xl border border-admin-gray-200 bg-admin-green-50 px-3 py-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-admin-green-600" data-testid="offline-booking-estimate">
+                    Total <span className="tabular-nums">{formatInr(estimatedTotal)}</span> · Balance{' '}
+                    <span className="tabular-nums">{formatInr(Math.max(0, estimatedTotal - paidVal))}</span>
+                  </p>
+                  <span className="shrink-0 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-admin-green-600">
+                    Instant Lock
+                  </span>
+                </div>
                 {selectedBatch && seatCount > seatsLeft && !allowOverbook && (
-                  <span className="block text-red-700">Only {Math.max(0, seatsLeft)} seat(s) left — enable overbook under More options.</span>
+                  <p className="mt-1 text-sm text-red-700">Only {Math.max(0, seatsLeft)} seat(s) left — enable overbook under More options.</p>
                 )}
-              </p>
+              </div>
 
               <fieldset>
                 <legend className="mb-2 text-xs font-semibold text-admin-gray-500">Lead / Referral Source</legend>
@@ -716,11 +735,11 @@ export function AdminOfflineBookingDesk({
                 </p>
               )}
             </div>
-            <div className="sticky bottom-0 border-t border-admin-gray-200 bg-white p-4">
+            <div className="sticky bottom-16 lg:bottom-0 border-t border-admin-gray-200 bg-white p-4 sm:px-6">
               <button
                 type="submit"
                 disabled={isSaving || !selectedBatch}
-                className="min-h-[52px] w-full rounded-2xl bg-admin-green-700 px-4 text-base font-semibold text-white disabled:opacity-50"
+                className="min-h-[48px] w-full rounded-xl bg-admin-green-700 px-4 text-base font-semibold text-white disabled:opacity-50"
               >
                 {isSaving ? 'Saving…' : 'Create Offline Booking'}
               </button>
@@ -729,10 +748,15 @@ export function AdminOfflineBookingDesk({
       </div>
       </div>
 
-      <section aria-labelledby="offline-recent-heading" className="space-y-3 rounded-3xl border border-admin-gray-200 bg-admin-gray-100/70 p-4 sm:p-5 lg:col-span-5">
-        <h3 id="offline-recent-heading" className="font-admin-sans text-xl font-semibold tracking-tight text-admin-gray-900">
-          Today&apos;s / Recent Offline Bookings
-        </h3>
+      <section aria-labelledby="offline-recent-heading" className="space-y-3 lg:col-span-5">
+        <div className="flex items-center justify-between gap-2">
+          <h3 id="offline-recent-heading" className="font-admin-display text-lg font-semibold tracking-tight text-admin-gray-900">
+            Today&apos;s / Recent Offline Bookings
+          </h3>
+          <span className="shrink-0 rounded-full bg-admin-gold-50 px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-admin-gold-800 tabular-nums">
+            {todaysDeskCount} Today
+          </span>
+        </div>
         {recentOffline.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-admin-gray-300 bg-white p-4 text-center text-sm text-admin-gray-600">No offline bookings yet.</p>
         ) : (
@@ -742,7 +766,7 @@ export function AdminOfflineBookingDesk({
               return (
                 <li key={b.id}>
                   {isToday(b.createdAt) && (
-                    <span className="mb-1.5 inline-block rounded-full bg-admin-green-100 px-2.5 py-0.5 font-mono text-[11px] font-medium text-admin-green-700">
+                    <span className="mb-1.5 inline-block rounded-full bg-admin-green-50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-admin-green-700">
                       Today
                     </span>
                   )}
