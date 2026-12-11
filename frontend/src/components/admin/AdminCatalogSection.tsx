@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { ArrowLeft, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
   createAdminCategory,
   createAdminTrip,
@@ -75,13 +76,17 @@ import { parseGearDrafts, toGearDrafts, type GearDraft } from '../../utils/gearD
 import { parsePackageDrafts, toPackageDrafts, type PackageDraft } from '../../utils/packageDraft';
 import {
   ADMIN_TABLE_ACTION_BTN,
-  ADMIN_TABLE_TD,
   ADMIN_TABLE_TH,
   ADMIN_TABLE_THEAD_ROW,
-  ADMIN_TABLE_TR,
-  ADMIN_TABLE_WRAP,
+  RT_TABLE,
+  RT_TBODY,
+  RT_TD,
+  RT_TD_ACTIONS,
+  RT_TD_TITLE,
+  RT_THEAD,
+  RT_TR,
+  RT_WRAP,
   statusBadgeClass,
-  StudioFormHeader,
 } from './AdminFormPrimitives';
 
 
@@ -729,40 +734,46 @@ export function AdminCatalogSection({
   };
 
   return (
-    <div className="flex flex-col gap-gutter-xl">
+    <div className="flex flex-col gap-6">
       {statusMessage && (
-        <p role="status" className="p-gutter-md rounded-md bg-admin-green-100/30 font-body text-body-md text-admin-gray-900">
+        <p role="status" className="rounded-xl bg-admin-green-100 px-4 py-2.5 font-body text-body-md text-admin-green-700">
           {statusMessage}
         </p>
       )}
       {error && (
-        <p role="alert" className="p-gutter-md rounded-md bg-error-container/40 font-body text-body-md text-error">
+        <p role="alert" className="rounded-xl bg-[#FFDAD6] px-4 py-2.5 font-body text-body-md text-[#93000A]">
           {error}
         </p>
       )}
 
-      {/* Categories Section */}
-      <section
-        aria-labelledby="categories-mgr-heading"
-        className="bg-white border border-admin-gray-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
-      >
-        <h2 id="categories-mgr-heading" className="font-headline text-title-lg text-admin-gray-900">
-          Trip Categories
-        </h2>
+      {/* Categories Section (hidden while a destination is open in the editor) */}
+      {!isTripFormOpen && (
+      <section aria-labelledby="categories-mgr-heading" className="studio-card flex flex-col gap-5">
+        <div>
+          <h2
+            id="categories-mgr-heading"
+            className="font-admin-sans text-2xl font-semibold tracking-tight text-admin-gray-900"
+          >
+            Trip Categories
+          </h2>
+          <p className="mt-1 font-body text-body-md text-admin-gray-600">
+            Organize storefront filter pills and destination groupings.
+          </p>
+        </div>
 
         {categories.length === 0 && (
           <p className="font-body text-body-md text-admin-gray-500">
             No categories yet.{canManageCategories ? ' Add one below to group trips on the website.' : ''}
           </p>
         )}
-        <div className="flex flex-wrap gap-gutter-xs">
+        <div className="flex flex-wrap gap-2">
           {categories.map((cat) => (
             <div
               key={cat.id}
-              className="px-gutter-md py-gutter-xs rounded-full bg-white border border-admin-gray-200 inline-flex items-center gap-gutter-sm"
+              className="min-h-[40px] pl-4 pr-1.5 rounded-full bg-white border border-admin-gray-300 inline-flex items-center gap-1.5"
             >
-              <span className="font-label text-label-md text-admin-gray-900">
-                {cat.label} ({cat.slug})
+              <span className="font-label text-label-sm font-semibold text-admin-gray-900">
+                {cat.label} <span className="font-mono font-normal text-admin-gray-600">({cat.slug})</span>
               </span>
               {canManageCategories && (
                 <>
@@ -774,9 +785,11 @@ export function AdminCatalogSection({
                       setCatLabel(cat.label);
                       setCatOrder(String(cat.displayOrder));
                     }}
-                    className="font-mono text-mono-sm text-admin-gray-900 hover:underline"
+                    aria-label={`Edit category "${cat.label}"`}
+                    title="Edit"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full text-admin-gray-700 hover:bg-admin-gray-100"
                   >
-                    Edit
+                    <Pencil className="h-4 w-4" aria-hidden />
                   </button>
                   {pendingDelete?.kind === 'category' && pendingDelete.id === cat.id ? (
                     <>
@@ -785,7 +798,7 @@ export function AdminCatalogSection({
                         disabled={busyAction}
                         onClick={() => void handleDeleteCategory(cat)}
                         aria-label={`Confirm delete category "${cat.label}"`}
-                        className="font-mono text-mono-sm text-error font-semibold hover:underline"
+                        className="min-h-[32px] rounded-full bg-error px-3 font-label text-label-sm text-on-error"
                       >
                         Confirm
                       </button>
@@ -793,7 +806,7 @@ export function AdminCatalogSection({
                         type="button"
                         disabled={busyAction}
                         onClick={() => setPendingDelete(null)}
-                        className="font-mono text-mono-sm text-admin-gray-500 hover:underline"
+                        className="min-h-[32px] rounded-full px-3 font-label text-label-sm text-admin-gray-700 hover:bg-admin-gray-100"
                       >
                         Keep
                       </button>
@@ -804,9 +817,10 @@ export function AdminCatalogSection({
                       disabled={busyAction}
                       onClick={() => setPendingDelete({ kind: 'category', id: cat.id })}
                       aria-label={`Delete category "${cat.label}"`}
-                      className="font-mono text-mono-sm text-error hover:underline"
+                      title="Delete"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-full text-error hover:bg-[#FFDAD6]"
                     >
-                      Delete
+                      <Trash2 className="h-4 w-4" aria-hidden />
                     </button>
                   )}
                 </>
@@ -819,10 +833,10 @@ export function AdminCatalogSection({
           <form
             ref={catFormRef}
             onSubmit={handleSaveCategory}
-            className="scroll-mt-24 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-sm items-end pt-gutter-xs"
+            className="scroll-mt-24 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end pt-4 border-t border-admin-gray-200"
           >
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-admin-gray-500">Slug</span>
+              <span className="font-label text-label-sm font-semibold text-admin-gray-800">Slug</span>
               <input
                 type="text"
                 disabled={Boolean(editingCatId)}
@@ -833,7 +847,7 @@ export function AdminCatalogSection({
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-admin-gray-500">Label</span>
+              <span className="font-label text-label-sm font-semibold text-admin-gray-800">Label</span>
               <input
                 type="text"
                 value={catLabel}
@@ -843,7 +857,7 @@ export function AdminCatalogSection({
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-admin-gray-500">Order</span>
+              <span className="font-label text-label-sm font-semibold text-admin-gray-800">Order</span>
               <input
                 type="number"
                 min={0}
@@ -855,25 +869,36 @@ export function AdminCatalogSection({
             <button
               type="submit"
               disabled={busyAction}
-              className="min-h-[40px] px-gutter-md rounded-md bg-admin-green-700 text-white font-label text-label-md"
+              className="min-h-[44px] px-6 rounded-xl bg-admin-green-700 text-white font-label text-label-lg shadow-sm disabled:opacity-60"
             >
               {editingCatId ? 'Update Category' : 'Add Category'}
             </button>
           </form>
         )}
       </section>
+      )}
 
       {/* Trips & Itineraries Manager */}
       <section
-        aria-labelledby="trips-mgr-heading"
-        className="bg-white border border-admin-gray-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
+        aria-labelledby={isTripFormOpen ? 'trip-editor-heading' : 'trips-mgr-heading'}
+        className={isTripFormOpen ? 'flex flex-col gap-4' : 'studio-card flex flex-col gap-5'}
       >
-        <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-          <div>
-            <h2 id="trips-mgr-heading" className="font-headline text-headline-md text-admin-gray-900">
-              Destinations &amp; Itineraries
-            </h2>
-            <p className="font-body text-body-md text-admin-gray-500">
+        {!isTripFormOpen && (
+        <>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2
+                id="trips-mgr-heading"
+                className="font-admin-sans text-2xl font-semibold tracking-tight text-admin-gray-900"
+              >
+                Destinations &amp; Itineraries
+              </h2>
+              <span className="rounded-full bg-admin-green-100 px-2.5 py-0.5 font-mono text-[11px] font-medium text-admin-green-700">
+                {trips.length} {trips.length === 1 ? 'Destination' : 'Destinations'}
+              </span>
+            </div>
+            <p className="mt-1 font-body text-body-md text-admin-gray-600">
               Manage published destinations, itineraries, pickup points, and S3 cover imagery.
             </p>
           </div>
@@ -881,17 +906,17 @@ export function AdminCatalogSection({
             <button
               type="button"
               onClick={openCreateTripForm}
-              className="min-h-[44px] px-gutter-lg rounded-md bg-admin-green-700 text-white font-label text-label-lg"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 min-h-[48px] px-6 rounded-xl bg-admin-green-700 text-white font-label text-label-lg shadow-sm hover:bg-admin-green-800"
             >
+              <Plus className="h-4 w-4" aria-hidden />
               Add Destination
             </button>
           )}
         </div>
 
-        <div className={ADMIN_TABLE_WRAP}>
-          <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
+        <div className={RT_WRAP}>
+          <table className={RT_TABLE}>
+            <thead className={RT_THEAD}>
               <tr className={ADMIN_TABLE_THEAD_ROW}>
                 <th className={ADMIN_TABLE_TH}>Title</th>
                 <th className={ADMIN_TABLE_TH}>Region</th>
@@ -901,29 +926,29 @@ export function AdminCatalogSection({
                 {canManageTrips && <th className={`${ADMIN_TABLE_TH} text-right`}>Actions</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-admin-gray-100 font-body text-body-md">
+            <tbody className={`${RT_TBODY} font-body text-body-md`}>
               {trips.length === 0 && (
-                <tr>
+                <tr className="block md:table-row">
                   <td
                     colSpan={canManageTrips ? 6 : 5}
-                    className="px-5 py-8 text-center text-admin-gray-500"
+                    className="block md:table-cell rounded-2xl border border-dashed border-admin-gray-300 bg-white px-5 py-8 text-center text-admin-gray-600 md:border-0"
                   >
                     No destinations yet.{canManageTrips ? ' Use Add Destination to create the first trip.' : ''}
                   </td>
                 </tr>
               )}
               {trips.map((trip) => (
-                <tr key={trip.id} className={ADMIN_TABLE_TR}>
-                  <td className={`${ADMIN_TABLE_TD} font-headline text-title-sm text-admin-gray-900`}>
+                <tr key={trip.id} className={RT_TR}>
+                  <td className={`${RT_TD_TITLE} font-admin-sans text-[17px] md:text-base font-semibold text-admin-gray-900`}>
                     {trip.title}
                   </td>
-                  <td className={`${ADMIN_TABLE_TD} text-admin-gray-600`}>
+                  <td data-label="Region" className={`${RT_TD} text-admin-gray-700`}>
                     {trip.locationSummary}
                   </td>
-                  <td className={`${ADMIN_TABLE_TD} font-mono text-mono-sm`}>
+                  <td data-label="Duration" className={`${RT_TD} font-mono text-mono-sm`}>
                     {trip.durationLabel}
                   </td>
-                  <td className={`${ADMIN_TABLE_TD} font-mono text-mono-sm tabular-nums`}>
+                  <td data-label="Base price" className={`${RT_TD} font-mono text-mono-sm tabular-nums`}>
                     {trip.originalPriceInr != null && (
                       <s className="block text-admin-gray-400">
                         <span className="sr-only">Reference price </span>₹
@@ -932,8 +957,8 @@ export function AdminCatalogSection({
                     )}
                     ₹{trip.basePriceInr.toLocaleString('en-IN')}
                   </td>
-                  <td className={`${ADMIN_TABLE_TD} font-mono text-mono-sm`}>
-                    <div className="flex flex-col items-start gap-1.5">
+                  <td data-label="Visibility" className={`${RT_TD} font-mono text-mono-sm`}>
+                    <div className="flex flex-col items-end md:items-start gap-1.5">
                       <span className={statusBadgeClass(trip.isPublished ? 'PUBLISHED' : 'DRAFT')}>
                         {trip.isPublished ? 'Published' : 'Draft'}
                       </span>
@@ -948,8 +973,8 @@ export function AdminCatalogSection({
                     </div>
                   </td>
                   {canManageTrips && (
-                    <td className={`${ADMIN_TABLE_TD} text-right`}>
-                      <div className="inline-flex items-center gap-1.5">
+                    <td className={RT_TD_ACTIONS}>
+                      <div className="flex flex-wrap md:inline-flex items-center gap-2 md:gap-1.5">
                         <button
                           type="button"
                           onClick={() => openEditTripForm(trip)}
@@ -1005,32 +1030,38 @@ export function AdminCatalogSection({
               ))}
             </tbody>
           </table>
-          </div>
         </div>
+        </>
+        )}
 
         {isTripFormOpen && (
-          <div ref={tripFormRef} className="scroll-mt-24 mt-2 pt-8 border-t border-admin-gray-200/60 flex flex-col gap-4">
+          <div ref={tripFormRef} className="scroll-mt-24 flex flex-col gap-4">
+            <div className="flex items-center gap-3 rounded-2xl border border-admin-gray-200 bg-white px-3 py-2.5 sm:px-4">
+              <button
+                type="button"
+                onClick={() => setIsTripFormOpen(false)}
+                aria-label="Back to destinations"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-admin-gray-200 bg-white text-admin-gray-900 hover:bg-admin-gray-100"
+              >
+                <ArrowLeft className="h-5 w-5" aria-hidden />
+              </button>
+              <div className="min-w-0 flex-1">
+                <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-admin-green-500">Categories &amp; trips</p>
+                <h2
+                  id="trip-editor-heading"
+                  className="truncate font-admin-sans text-lg sm:text-xl font-semibold tracking-tight text-admin-gray-900"
+                >
+                  {tripDraft.editingTripId ? `Edit ${tripDraft.title}` : 'New Destination'}
+                </h2>
+              </div>
+            </div>
             <StudioPaneSwitch value={tripPane} onChange={setTripPane} />
             <div className="flex flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start gap-8">
           <form
             onSubmit={handleSaveTrip}
             aria-label="Destination editor"
-            className={`${paneClass('editor', tripPane)} ${tripPane === 'editor' ? 'flex' : ''} min-w-0 pb-24 xl:pb-8 flex-col space-y-6`}
+            className={`${paneClass('editor', tripPane)} ${tripPane === 'editor' ? 'flex' : ''} studio-card min-w-0 pb-24 xl:pb-8 flex-col space-y-6`}
           >
-            <StudioFormHeader
-              eyebrow="Categories & trips"
-              title={tripDraft.editingTripId ? `Edit ${tripDraft.title}` : 'New Destination'}
-              action={
-                <button
-                  type="button"
-                  onClick={() => setIsTripFormOpen(false)}
-                  className="font-label text-label-md text-admin-gray-500"
-                >
-                  Cancel
-                </button>
-              }
-            />
-
             <StudioSubTabs
               label="Destination editor sections"
               tabs={TRIP_TABS}
