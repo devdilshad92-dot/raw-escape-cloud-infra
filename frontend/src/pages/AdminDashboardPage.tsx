@@ -114,15 +114,19 @@ export function AdminDashboardPage() {
   const navigate = useNavigate();
   const { admin, signOut, getValidAccessToken } = useAdminAuth();
 
+  const overrides = admin?.permissionOverrides;
   const capabilities = useMemo(
-    () => getRoleCapabilities(admin?.role ?? ''),
-    [admin?.role],
+    () => getRoleCapabilities(admin?.role ?? '', overrides),
+    [admin?.role, overrides],
   );
-  const allowedTabs = useMemo(() => getAllowedTabs(admin?.role ?? ''), [admin?.role]);
+  const allowedTabs = useMemo(
+    () => getAllowedTabs(admin?.role ?? '', overrides),
+    [admin?.role, overrides],
+  );
 
   // Land on the role's home tab: desk for ops and trek leaders, P&L for finance, CMS for content.
   const [activeTab, setActiveTab] = useState<AdminTabKey>(
-    () => getDefaultTab(admin?.role ?? '') ?? 'media',
+    () => getDefaultTab(admin?.role ?? '', admin?.permissionOverrides) ?? 'media',
   );
 
   const [settings, setSettings] = useState<AdminSettingsRecord | null>(null);
@@ -519,6 +523,7 @@ export function AdminDashboardPage() {
                   canInitiateRefund={capabilities.canInitiateRefund}
                   canRecordBalance={capabilities.canRecordBalancePayments}
                   canToggleFieldOps={capabilities.canToggleFieldOps}
+                  canViewIdPhotos={capabilities.canViewIdPhotos}
                   getToken={getValidAccessToken}
                   onBookingsChange={setBookings}
                   onOpenOfflineDesk={
@@ -577,6 +582,8 @@ export function AdminDashboardPage() {
                   getToken={getValidAccessToken}
                   mode="full"
                   canManageOverheads={capabilities.canManageOverheads}
+                  canManageExpenses={capabilities.canManageExpenses}
+                  onOpenPayroll={capabilities.canManageTeam ? () => setActiveTab('team') : undefined}
                 />
               )}
 
@@ -718,7 +725,11 @@ export function AdminDashboardPage() {
               )}
 
               {activeTab === 'team' && capabilities.canManageTeam && (
-                <AdminTeamSection getToken={getValidAccessToken} currentAdminId={admin.id} />
+                <AdminTeamSection
+                  getToken={getValidAccessToken}
+                  currentAdminId={admin.id}
+                  siteTitle={settings?.siteTitle}
+                />
               )}
             </Suspense>
           )}
