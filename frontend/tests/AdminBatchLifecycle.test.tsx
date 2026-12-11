@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { AdminBatchesSection } from '../src/components/admin/AdminBatchesSection';
-import type { AdminBatch, AdminTrip } from '../src/types/admin';
+import type { AdminBatch, AdminBookingSummary, AdminTrip } from '../src/types/admin';
 
 const TRIP = {
   id: 'trip-1',
@@ -104,5 +104,38 @@ describe('AdminBatchesSection lifecycle', () => {
     expect(screen.getByLabelText('Start Date')).toHaveValue('');
     expect(screen.getByLabelText('End Date')).toHaveValue('');
     expect(screen.getByLabelText('Batch Code')).toHaveValue('');
+  });
+});
+
+describe('AdminBatchesSection forest permit progress', () => {
+  const booking = (id: string, status: string, seatCount: number, forestPermitTaken: boolean) =>
+    ({ id, batchId: 'b-up', status, seatCount, forestPermitTaken }) as unknown as AdminBookingSummary;
+
+  it('counts permit seats on confirmed bookings only for permit treks', () => {
+    render(
+      <AdminBatchesSection
+        batches={[UPCOMING]}
+        trips={[{ ...TRIP, requiresPermit: true }]}
+        bookings={[
+          booking('k1', 'CONFIRMED', 3, true),
+          booking('k2', 'CONFIRMED', 1, false),
+          booking('k3', 'RESERVED', 5, true),
+        ]}
+        canManageBatches
+        getToken={async () => 'token'}
+        onBatchesChange={() => {}}
+      />,
+    );
+    expect(screen.getByText('3/4 Permits Taken')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Forest permits for UP-1' })).toHaveAttribute(
+      'aria-valuenow',
+      '3',
+    );
+  });
+
+  it('marks non-permit treks as not required', () => {
+    renderSection();
+    expect(screen.getAllByText('Not required').length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: '+ New Batch' })).toBeInTheDocument();
   });
 });

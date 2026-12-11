@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createAdminBatch, updateAdminBatch } from '../../services/adminCmsApi';
-import type { AdminBatch, AdminTrip, BatchStatus } from '../../types/admin';
+import type { AdminBatch, AdminBookingSummary, AdminTrip, BatchStatus } from '../../types/admin';
 import { isBatchCompleted, todayIst } from '../../utils/batchLifecycle';
 import { parseAdvanceDeposit, parseReferencePrice } from '../../utils/referencePrice';
 import { MAX_VIBE_BADGES, parseVibeBadgesText, vibeBadgesToText } from '../../utils/vibeBadges';
@@ -25,6 +25,8 @@ import {
 interface AdminBatchesSectionProps {
   batches: AdminBatch[];
   trips: AdminTrip[];
+  /** Loaded bookings, used for per-batch forest-permit progress (optional). */
+  bookings?: AdminBookingSummary[];
   canManageBatches: boolean;
   getToken: () => Promise<string | null>;
   onBatchesChange: (next: AdminBatch[]) => void;
@@ -48,10 +50,23 @@ const COMPLETED_BADGE =
 export function AdminBatchesSection({
   batches,
   trips,
+  bookings = [],
   canManageBatches,
   getToken,
   onBatchesChange,
 }: AdminBatchesSectionProps) {
+  // Seats on confirmed bookings, and how many of those have their forest permit taken.
+  const permitByBatch = useMemo(() => {
+    const map = new Map<string, { taken: number; total: number }>();
+    for (const b of bookings) {
+      if (b.status !== 'CONFIRMED') continue;
+      const row = map.get(b.batchId) ?? { taken: 0, total: 0 };
+      row.total += b.seatCount;
+      if (b.forestPermitTaken) row.taken += b.seatCount;
+      map.set(b.batchId, row);
+    }
+    return map;
+  }, [bookings]);
   const [tripId, setTripId] = useState<string>(trips[0]?.id ?? '');
   const [batchCode, setBatchCode] = useState<string>('');
   const [startDate, setStartDate] = useState<string>('');
@@ -71,6 +86,7 @@ export function AdminBatchesSection({
   const [editStatus, setEditStatus] = useState<BatchStatus>('OPEN');
   const editFormRef = useRef<HTMLFormElement>(null);
   const createFormRef = useRef<HTMLFormElement>(null);
+  const createCardRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<BatchView>('upcoming');
 
   useEffect(() => {
@@ -86,6 +102,7 @@ export function AdminBatchesSection({
   const [error, setError] = useState<string | null>(null);
 
   const tripTitleMap = new Map(trips.map((t) => [t.id, t.title]));
+  const tripPermitMap = new Map(trips.map((t) => [t.id, Boolean(t.requiresPermit)]));
   const today = todayIst();
   const pastBatches = batches.filter((b) => isBatchCompleted(b, today));
   const upcomingBatches = batches.filter((b) => !isBatchCompleted(b, today));
@@ -240,20 +257,230 @@ export function AdminBatchesSection({
         </div>
       )}
 
-      <div className="studio-card flex flex-col gap-5">
+      <div className="studio-card flex flex-col gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2
+              id="batches-mgr-heading"
+              className="font-admin-display text-[22px] leading-7 font-bold tracking-tight text-admin-gray-900"
+            >
+              Departure Batches
+            </h2>
+            <p className="mt-1 font-body text-body-md text-admin-gray-600">
+              Live occupancy and forest-permit progress for every departure.
+            </p>
+          </div>
+          {canManageBatches && (
+            <button
+              type="button"
+              onClick={() => {
+                createCardRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+                createCardRef.current?.querySelector('select')?.focus({ preventScroll: true });
+              }}
+              className="min-h-[40px] rounded-xl bg-admin-green-700 px-4 font-label text-label-sm text-white"
+            >
+              + New Batch
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div role="tablist" aria-label="Batch timeline" className="flex flex-wrap gap-2">
+        {BATCH_VIEWS.map((tab) => {
+          const count = tab.id === 'past' ? pastBatches.length : upcomingBatches.length;
+          const selected = view === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => {
+                setView(tab.id);
+                setCurrentPage(1);
+              }}
+              className={`min-h-[38px] px-4 rounded-full border font-label text-label-sm transition-colors ${
+                selected
+                  ? 'bg-admin-green-700 text-white border-admin-green-700'
+                  : 'bg-white text-admin-gray-700 border-admin-gray-300 hover:border-admin-green-700'
+              }`}
+            >
+              {tab.label} <span className="tabular-nums opacity-80">({count})</span>
+            </button>
+          );
+        })}
+          </div>
+          <span className="rounded-full bg-admin-gold-50 px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-admin-gold-800">
+            {visibleBatches.length} {view === 'past' ? 'past' : 'active'} batch
+            {visibleBatches.length === 1 ? '' : 'es'}
+          </span>
+        </div>
+
+        <div className={RT_WRAP}>
+        <div className="overflow-x-auto">
+          <table className={RT_TABLE}>
+            <thead className={RT_THEAD}>
+              <tr className={ADMIN_TABLE_THEAD_ROW}>
+                <th className={ADMIN_TABLE_TH}>Trip &amp; Batch</th>
+                <th className={ADMIN_TABLE_TH}>Price</th>
+                <th className={ADMIN_TABLE_TH}>Occupancy</th>
+                <th className={ADMIN_TABLE_TH}>Forest Permit Progress</th>
+                <th className={ADMIN_TABLE_TH}>Status</th>
+                {canManageBatches && <th className={`${ADMIN_TABLE_TH} text-right`}>Actions</th>}
+              </tr>
+            </thead>
+            <tbody className={`${RT_TBODY} font-body text-body-sm`}>
+              {visibleBatches.length === 0 && (
+                <tr className="block md:table-row">
+                  <td
+                    colSpan={canManageBatches ? 6 : 5}
+                    className="block md:table-cell px-5 py-8 text-center text-admin-gray-500"
+                  >
+                    {trips.length === 0
+                      ? 'No departure batches yet. Add a destination first, then schedule its batches here.'
+                      : view === 'past'
+                        ? 'No past or completed batches yet.'
+                        : 'No upcoming departure batches scheduled.'}
+                  </td>
+                </tr>
+              )}
+              {paginateItems(visibleBatches, currentPage, pageSize).map((batch) => (
+                <tr key={batch.id} className={RT_TR}>
+                  <td className={`${RT_TD_TITLE} text-admin-gray-900`.trim()}>
+                    <span className="block font-semibold">
+                      {tripTitleMap.get(batch.tripId) ?? batch.tripId} •{' '}
+                      <span className="font-mono">{batch.batchCode}</span>
+                    </span>
+                    <span className="block font-mono text-[12px] font-normal text-admin-gray-500 tabular-nums">
+                      {batch.startDate} → {batch.endDate}
+                    </span>
+                  </td>
+                  <td data-label="Price" className={`${RT_TD} font-mono tabular-nums`}>
+                    {batch.originalPriceInr != null && (
+                      <s className="block text-admin-gray-400">
+                        <span className="sr-only">Reference price </span>₹
+                        {batch.originalPriceInr.toLocaleString('en-IN')}
+                      </s>
+                    )}
+                    ₹{batch.priceInr.toLocaleString('en-IN')}
+                    {batch.advanceAmountInr != null && (
+                      <span className="block text-admin-gray-500">
+                        ₹{batch.advanceAmountInr.toLocaleString('en-IN')} advance
+                      </span>
+                    )}
+                  </td>
+                  <td data-label="Occupancy" className={`${RT_TD} tabular-nums`}>
+                    <span className="font-semibold text-admin-gray-900">
+                      {batch.bookedSeats}/{batch.totalSeats} booked
+                    </span>
+                    {batch.reservedSeats > 0 && (
+                      <span className="block font-mono text-[12px] text-admin-gray-500">
+                        {batch.reservedSeats} held
+                      </span>
+                    )}
+                  </td>
+                  <td data-label="Forest Permit" className={RT_TD}>
+                    {(() => {
+                      if (!tripPermitMap.get(batch.tripId)) {
+                        return <span className="text-admin-gray-500">Not required</span>;
+                      }
+                      const permit = permitByBatch.get(batch.id) ?? { taken: 0, total: 0 };
+                      if (permit.total === 0) {
+                        return <span className="text-admin-gray-500">No confirmed seats</span>;
+                      }
+                      const pct = Math.round((permit.taken / permit.total) * 100);
+                      return (
+                        <div className="flex min-w-[9rem] flex-col gap-1">
+                          <span className="text-[13px] font-semibold tabular-nums text-admin-gray-900">
+                            {permit.taken}/{permit.total} Permits Taken
+                          </span>
+                          <span
+                            role="progressbar"
+                            aria-label={`Forest permits for ${batch.batchCode}`}
+                            aria-valuemin={0}
+                            aria-valuemax={permit.total}
+                            aria-valuenow={permit.taken}
+                            className="block h-1.5 w-full overflow-hidden rounded-full bg-admin-gray-100"
+                          >
+                            <span
+                              className={`block h-full rounded-full ${pct === 100 ? 'bg-admin-green-600' : 'bg-amber-500'}`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </span>
+                        </div>
+                      );
+                    })()}
+                  </td>
+                  <td data-label="Status" className={RT_TD}>
+                    {isBatchCompleted(batch, today) ? (
+                      <span
+                        className={COMPLETED_BADGE}
+                        title={`Ended ${batch.endDate}; stored status ${batch.status}`}
+                      >
+                        COMPLETED
+                      </span>
+                    ) : (
+                      <span className={statusBadgeClass(batch.status)}>{batch.status}</span>
+                    )}
+                  </td>
+                  {canManageBatches && (
+                    <td className={RT_TD_ACTIONS}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingBatchId(batch.id);
+                          setEditPriceInr(String(batch.priceInr));
+                          setEditTotalSeats(String(batch.totalSeats));
+                          setEditOriginalPriceInr(
+                            batch.originalPriceInr != null ? String(batch.originalPriceInr) : '',
+                          );
+                          setEditAdvanceAmountInr(
+                            batch.advanceAmountInr != null ? String(batch.advanceAmountInr) : '',
+                          );
+                          setEditStatus((batch.status as BatchStatus) || 'OPEN');
+                          setEditVibeBadgesText(vibeBadgesToText(batch.vibeBadges));
+                        }}
+                        className={ADMIN_TABLE_ACTION_BTN}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRepeatBatch(batch)}
+                        aria-label={`Repeat ${batch.batchCode}`}
+                        className={`${ADMIN_TABLE_ACTION_BTN} ml-2`}
+                      >
+                        Repeat Batch
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <TablePagination
+        totalItems={visibleBatches.length}
+        currentPage={currentPage}
+        pageSize={pageSize}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={setPageSize}
+      />
+      </div>
+
+      {canManageBatches && (
+      <div ref={createCardRef} className="studio-card scroll-mt-28 flex flex-col gap-5">
         <div>
-          <h2
-            id="batches-mgr-heading"
-            className="font-admin-sans text-2xl font-semibold tracking-tight text-admin-gray-900"
-          >
-            {canManageBatches ? 'New Departure Batch' : 'Departure Batches'}
-          </h2>
+          <h3 className="font-admin-display text-lg font-semibold tracking-tight text-admin-gray-900">
+            New Departure Batch
+          </h3>
           <p className="mt-1 font-body text-body-md text-admin-gray-600">
-            Schedule departure batches, adjust capacity limits, and monitor live booked/reserved seats.
+            Schedule a departure with its dates, price and seat capacity.
           </p>
         </div>
 
-        {canManageBatches && (
+        {(
           <form
             ref={createFormRef}
             onSubmit={handleCreateBatch}
@@ -346,153 +573,8 @@ export function AdminBatchesSection({
           </form>
         )}
       </div>
+      )}
 
-      <div className="studio-card flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-      <div role="tablist" aria-label="Batch timeline" className="flex flex-wrap gap-2">
-        {BATCH_VIEWS.map((tab) => {
-          const count = tab.id === 'past' ? pastBatches.length : upcomingBatches.length;
-          const selected = view === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => {
-                setView(tab.id);
-                setCurrentPage(1);
-              }}
-              className={`min-h-[38px] px-4 rounded-full border font-label text-label-sm transition-colors ${
-                selected
-                  ? 'bg-admin-green-700 text-white border-admin-green-700'
-                  : 'bg-white text-admin-gray-700 border-admin-gray-300 hover:border-admin-green-700'
-              }`}
-            >
-              {tab.label} <span className="tabular-nums opacity-80">({count})</span>
-            </button>
-          );
-        })}
-          </div>
-          <span className="font-mono text-[12px] text-admin-gray-600">
-            {visibleBatches.length} {view === 'past' ? 'past' : 'upcoming'} batch
-            {visibleBatches.length === 1 ? '' : 'es'}
-          </span>
-        </div>
-
-        <div className={RT_WRAP}>
-        <div className="overflow-x-auto">
-          <table className={RT_TABLE}>
-            <thead className={RT_THEAD}>
-              <tr className={ADMIN_TABLE_THEAD_ROW}>
-                <th className={ADMIN_TABLE_TH}>Trip</th>
-                <th className={ADMIN_TABLE_TH}>Code</th>
-                <th className={ADMIN_TABLE_TH}>Dates</th>
-                <th className={ADMIN_TABLE_TH}>Price</th>
-                <th className={ADMIN_TABLE_TH}>Booked / Held / Cap</th>
-                <th className={ADMIN_TABLE_TH}>Status</th>
-                {canManageBatches && <th className={`${ADMIN_TABLE_TH} text-right`}>Actions</th>}
-              </tr>
-            </thead>
-            <tbody className={`${RT_TBODY} font-body text-body-sm`}>
-              {visibleBatches.length === 0 && (
-                <tr className="block md:table-row">
-                  <td
-                    colSpan={canManageBatches ? 7 : 6}
-                    className="block md:table-cell px-5 py-8 text-center text-admin-gray-500"
-                  >
-                    {trips.length === 0
-                      ? 'No departure batches yet. Add a destination first, then schedule its batches here.'
-                      : view === 'past'
-                        ? 'No past or completed batches yet.'
-                        : 'No upcoming departure batches scheduled.'}
-                  </td>
-                </tr>
-              )}
-              {paginateItems(visibleBatches, currentPage, pageSize).map((batch) => (
-                <tr key={batch.id} className={RT_TR}>
-                  <td className={`${RT_TD_TITLE} font-medium text-admin-gray-900`.trim()}>
-                    {tripTitleMap.get(batch.tripId) ?? batch.tripId}
-                  </td>
-                  <td data-label="Code" className={`${RT_TD} font-mono text-admin-gray-900`}>{batch.batchCode}</td>
-                  <td data-label="Dates" className={`${RT_TD} font-mono text-admin-gray-600`}>
-                    {batch.startDate} → {batch.endDate}
-                  </td>
-                  <td data-label="Price" className={`${RT_TD} font-mono tabular-nums`}>
-                    {batch.originalPriceInr != null && (
-                      <s className="block text-admin-gray-400">
-                        <span className="sr-only">Reference price </span>₹
-                        {batch.originalPriceInr.toLocaleString('en-IN')}
-                      </s>
-                    )}
-                    ₹{batch.priceInr.toLocaleString('en-IN')}
-                    {batch.advanceAmountInr != null && (
-                      <span className="block text-admin-gray-500">
-                        ₹{batch.advanceAmountInr.toLocaleString('en-IN')} advance
-                      </span>
-                    )}
-                  </td>
-                  <td data-label="Booked / Held / Cap" className={`${RT_TD} font-mono tabular-nums`}>
-                    {batch.bookedSeats} booked • {batch.reservedSeats} held / {batch.totalSeats}
-                  </td>
-                  <td data-label="Status" className={RT_TD}>
-                    {isBatchCompleted(batch, today) ? (
-                      <span
-                        className={COMPLETED_BADGE}
-                        title={`Ended ${batch.endDate}; stored status ${batch.status}`}
-                      >
-                        COMPLETED
-                      </span>
-                    ) : (
-                      <span className={statusBadgeClass(batch.status)}>{batch.status}</span>
-                    )}
-                  </td>
-                  {canManageBatches && (
-                    <td className={RT_TD_ACTIONS}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingBatchId(batch.id);
-                          setEditPriceInr(String(batch.priceInr));
-                          setEditTotalSeats(String(batch.totalSeats));
-                          setEditOriginalPriceInr(
-                            batch.originalPriceInr != null ? String(batch.originalPriceInr) : '',
-                          );
-                          setEditAdvanceAmountInr(
-                            batch.advanceAmountInr != null ? String(batch.advanceAmountInr) : '',
-                          );
-                          setEditStatus((batch.status as BatchStatus) || 'OPEN');
-                          setEditVibeBadgesText(vibeBadgesToText(batch.vibeBadges));
-                        }}
-                        className={ADMIN_TABLE_ACTION_BTN}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRepeatBatch(batch)}
-                        aria-label={`Repeat ${batch.batchCode}`}
-                        className={`${ADMIN_TABLE_ACTION_BTN} ml-2`}
-                      >
-                        Repeat
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <TablePagination
-        totalItems={visibleBatches.length}
-        currentPage={currentPage}
-        pageSize={pageSize}
-        onPageChange={setCurrentPage}
-        onPageSizeChange={setPageSize}
-      />
-      </div>
 
       {editingBatchId && canManageBatches && (
         <form

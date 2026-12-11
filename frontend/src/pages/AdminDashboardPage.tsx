@@ -444,6 +444,7 @@ export function AdminDashboardPage() {
                 <AdminBatchesSection
                   batches={batches}
                   trips={trips}
+                  bookings={bookings}
                   canManageBatches={capabilities.canManageBatches}
                   getToken={getValidAccessToken}
                   onBatchesChange={setBatches}
