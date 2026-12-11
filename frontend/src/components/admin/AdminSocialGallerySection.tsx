@@ -434,8 +434,8 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
                   onClick={() => void handleToggleActive(item)}
                   className={
                     item.isActive
-                      ? 'px-gutter-md py-1 rounded-full bg-admin-green-700 text-white font-mono text-mono-sm disabled:opacity-60'
-                      : 'px-gutter-md py-1 rounded-full bg-admin-gray-100 text-admin-gray-500 font-mono text-mono-sm disabled:opacity-60'
+                      ? 'min-h-[44px] md:min-h-0 px-gutter-md py-1 rounded-full bg-admin-green-700 text-white font-mono text-mono-sm disabled:opacity-60'
+                      : 'min-h-[44px] md:min-h-0 px-gutter-md py-1 rounded-full bg-admin-gray-100 text-admin-gray-500 font-mono text-mono-sm disabled:opacity-60'
                   }
                 >
                   {item.isActive ? 'Visible' : 'Hidden'}
@@ -446,7 +446,7 @@ export function AdminSocialGallerySection({ getToken }: AdminSocialGallerySectio
                     onClick={() => openEditForm(item)}
                     disabled={isBusy}
                     aria-label={`Edit "${label}"`}
-                    className="min-h-[40px] px-gutter-md rounded-md border border-admin-gray-300 font-label text-label-sm disabled:opacity-60"
+                    className="min-h-[44px] md:min-h-[40px] px-gutter-md rounded-md border border-admin-gray-300 font-label text-label-sm disabled:opacity-60"
                   >
                     Edit
                   </button>

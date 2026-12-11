@@ -172,7 +172,7 @@ export function AdminLeadsSection({ getToken, onConvertToDesk }: AdminLeadsSecti
                 setFilterKey(option.key);
                 setCurrentPage(1);
               }}
-              className={`shrink-0 min-h-[36px] rounded-full border px-gutter-md font-label text-label-md transition-colors active:scale-[0.98] ${
+              className={`shrink-0 min-h-[44px] md:min-h-[36px] rounded-full border px-gutter-md font-label text-label-md transition-colors active:scale-[0.98] ${
                 filterKey === option.key
                   ? 'border-admin-green-700 bg-admin-green-700 text-white'
                   : 'border-admin-gray-200 bg-white text-admin-gray-900 hover:bg-admin-gray-100'
@@ -203,7 +203,7 @@ export function AdminLeadsSection({ getToken, onConvertToDesk }: AdminLeadsSecti
           <button
             type="submit"
             aria-label="Search"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-admin-gray-200 hover:bg-admin-gray-100"
+            className="inline-flex h-11 w-11 md:h-10 md:w-10 shrink-0 items-center justify-center rounded-md border border-admin-gray-200 hover:bg-admin-gray-100"
           >
             <Search className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -269,7 +269,7 @@ export function AdminLeadsSection({ getToken, onConvertToDesk }: AdminLeadsSecti
                       value={lead.status}
                       disabled={busyId === lead.id}
                       onChange={(e) => void saveLead(lead, { status: e.target.value as LeadStatus })}
-                      className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-2 font-label text-label-md"
+                      className="min-h-[44px] md:min-h-[40px] min-w-[8.75rem] rounded-md border border-admin-gray-200 bg-white pl-3 !pr-10 font-label text-label-md"
                     >
                       {STATUSES.map((status) => (
                         <option key={status} value={status}>
@@ -282,7 +282,7 @@ export function AdminLeadsSection({ getToken, onConvertToDesk }: AdminLeadsSecti
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`WhatsApp ${lead.fullName}`}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-success px-gutter-sm font-label text-label-md text-success hover:bg-success hover:text-on-success active:scale-[0.98]"
+                      className="inline-flex min-h-[44px] md:min-h-[40px] items-center gap-1.5 rounded-md border border-success px-gutter-sm font-label text-label-md text-success hover:bg-success hover:text-on-success active:scale-[0.98]"
                     >
                       <MessageCircle className="h-4 w-4" aria-hidden="true" />
                       <span className="hidden sm:inline">WhatsApp</span>
@@ -292,7 +292,7 @@ export function AdminLeadsSection({ getToken, onConvertToDesk }: AdminLeadsSecti
                         type="button"
                         onClick={() => onConvertToDesk(lead)}
                         aria-label={`Convert ${lead.fullName} to desk booking`}
-                        className="inline-flex min-h-[40px] items-center rounded-md bg-admin-green-700 px-gutter-sm font-label text-label-sm text-white active:scale-[0.98]"
+                        className="inline-flex min-h-[44px] md:min-h-[40px] items-center rounded-md bg-admin-green-700 px-gutter-sm font-label text-label-sm text-white active:scale-[0.98]"
                       >
                         Convert to Desk
                       </button>
@@ -314,7 +314,7 @@ export function AdminLeadsSection({ getToken, onConvertToDesk }: AdminLeadsSecti
                       type="button"
                       disabled={busyId === lead.id}
                       onClick={() => void saveLead(lead, { agentNotes: notes[lead.id].trim() || null })}
-                      className="min-h-[40px] rounded-md bg-admin-green-700 px-gutter-md font-label text-label-md text-white disabled:opacity-60"
+                      className="min-h-[44px] md:min-h-[40px] rounded-md bg-admin-green-700 px-gutter-md font-label text-label-md text-white disabled:opacity-60"
                     >
                       Save notes
                     </button>

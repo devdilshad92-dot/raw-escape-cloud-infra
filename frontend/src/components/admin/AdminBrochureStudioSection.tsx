@@ -41,11 +41,11 @@ export function AdminBrochureStudioSection({
           No destinations yet. Add one under Trips &amp; Itineraries first.
         </p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {trips.map((trip) => (
             <li
               key={trip.id}
-              className="flex items-center gap-3 rounded-2xl border border-admin-gray-200 bg-white p-4"
+              className="flex min-w-0 items-center gap-3 rounded-2xl border border-admin-gray-200 bg-white p-4"
             >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-admin-green-50 text-admin-green-600">
                 <FileText className="h-5 w-5" strokeWidth={1.8} aria-hidden />
@@ -60,7 +60,7 @@ export function AdminBrochureStudioSection({
                 type="button"
                 onClick={() => setOpenTrip(trip)}
                 aria-label={`Open brochure studio for ${trip.title}`}
-                className="min-h-[40px] shrink-0 rounded-xl border border-admin-gray-200 bg-white px-3 text-sm font-semibold text-admin-gray-900 hover:bg-admin-gray-100"
+                className="min-h-[44px] shrink-0 rounded-xl border border-admin-gray-200 bg-white px-3.5 text-sm font-semibold text-admin-gray-900 hover:bg-admin-gray-100"
               >
                 Open
               </button>

@@ -309,7 +309,7 @@
 
   /* Checkboxes and radios become pill toggles; the native control stays focusable. */
   .admin-studio label:has(> input:is([type='checkbox'], [type='radio'])):not(.studio-raw) {
-    @apply relative inline-flex min-h-[34px] w-fit cursor-pointer select-none items-center gap-2 rounded-full border border-admin-gray-300/90 bg-white px-3.5 py-1.5 text-xs font-medium text-admin-gray-900 transition-colors duration-150;
+    @apply relative inline-flex min-h-[44px] md:min-h-[34px] w-fit cursor-pointer select-none items-center gap-2 rounded-full border border-admin-gray-300/90 bg-white px-3.5 py-1.5 text-xs font-medium text-admin-gray-900 transition-colors duration-150;
   }
   .admin-studio label:has(> input:is([type='checkbox'], [type='radio'])):not(.studio-raw)::before {
     content: '';

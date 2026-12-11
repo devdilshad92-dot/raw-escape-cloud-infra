@@ -787,7 +787,7 @@ export function AdminCatalogSection({
                     }}
                     aria-label={`Edit category "${cat.label}"`}
                     title="Edit"
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-full text-admin-gray-700 hover:bg-admin-gray-100"
+                    className="inline-flex h-11 w-11 md:h-9 md:w-9 items-center justify-center rounded-full text-admin-gray-700 hover:bg-admin-gray-100"
                   >
                     <Pencil className="h-4 w-4" aria-hidden />
                   </button>
@@ -818,7 +818,7 @@ export function AdminCatalogSection({
                       onClick={() => setPendingDelete({ kind: 'category', id: cat.id })}
                       aria-label={`Delete category "${cat.label}"`}
                       title="Delete"
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-full text-error hover:bg-[#FFDAD6]"
+                      className="inline-flex h-11 w-11 md:h-9 md:w-9 items-center justify-center rounded-full text-error hover:bg-[#FFDAD6]"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden />
                     </button>
@@ -1010,7 +1010,7 @@ export function AdminCatalogSection({
                               disabled={busyAction}
                               onClick={() => void handleDeleteTrip(trip)}
                               aria-label={`Confirm delete destination "${trip.title}"`}
-                              className="inline-flex items-center justify-center rounded-lg bg-error px-2.5 py-1.5 text-xs font-medium text-on-error"
+                              className="inline-flex min-h-[44px] md:min-h-0 items-center justify-center rounded-lg bg-error px-3 md:px-2.5 py-2 md:py-1.5 text-xs font-medium text-on-error"
                             >
                               Confirm
                             </button>
@@ -1029,7 +1029,7 @@ export function AdminCatalogSection({
                             disabled={busyAction}
                             onClick={() => setPendingDelete({ kind: 'trip', id: trip.id })}
                             aria-label={`Delete destination "${trip.title}"`}
-                            className="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:border-rose-400 transition-colors"
+                            className="inline-flex min-h-[44px] md:min-h-0 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 px-3 md:px-2.5 py-2 md:py-1.5 text-xs font-medium text-rose-700 hover:border-rose-400 transition-colors"
                           >
                             Delete
                           </button>
