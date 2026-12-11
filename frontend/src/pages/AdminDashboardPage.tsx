@@ -4,6 +4,7 @@ import { AdminBatchesSection } from '../components/admin/AdminBatchesSection';
 import { AdminBookingsSection } from '../components/admin/AdminBookingsSection';
 import { AdminOfflineBookingDesk } from '../components/admin/AdminOfflineBookingDesk';
 import { AdminCatalogSection } from '../components/admin/AdminCatalogSection';
+import { AdminBrochureStudioSection } from '../components/admin/AdminBrochureStudioSection';
 import { AdminOverviewSection } from '../components/admin/AdminOverviewSection';
 import {
   AdminBottomNav,
@@ -468,6 +469,15 @@ export function AdminDashboardPage() {
                     featuredBadgeLabel={featuredBadgeLabel}
                   />
                 )}
+
+              {activeTab === 'brochures' && capabilities.canGenerateBrochures && (
+                <AdminBrochureStudioSection
+                  trips={trips}
+                  getToken={getValidAccessToken}
+                  featuredTemplate={featuredTemplate}
+                  featuredBadgeLabel={featuredBadgeLabel}
+                />
+              )}
 
               {activeTab === 'batches' && capabilities.canViewBatches && (
                 <AdminBatchesSection

@@ -61,7 +61,7 @@ export const ADMIN_WORKSPACES: AdminWorkspace[] = [
     label: 'Trips & Batches',
     shortLabel: 'Trips',
     badge: 'Trips',
-    pills: [pill('batches'), pill('catalog')],
+    pills: [pill('batches'), pill('catalog'), pill('brochures')],
   },
   {
     key: 'money',

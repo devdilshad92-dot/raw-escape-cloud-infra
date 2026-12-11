@@ -7,6 +7,7 @@ export type AdminTabKey =
   | 'faqs'
   | 'questions'
   | 'catalog'
+  | 'brochures'
   | 'batches'
   | 'bookings'
   | 'promos'
@@ -96,6 +97,7 @@ export function getAllowedTabs(role: string): AdminTabKey[] {
   if (caps.canManagePromoCodes) tabs.push('promos');
   if (caps.canViewBatches) tabs.push('batches');
   if (caps.canViewTrips || caps.canViewCategories) tabs.push('catalog');
+  if (caps.canGenerateBrochures && caps.canViewTrips) tabs.push('brochures');
   if (caps.canViewFinance) tabs.push('money');
   if (caps.canManageSettings) tabs.push('cms');
   if (caps.canManageReviews) tabs.push('reviews');

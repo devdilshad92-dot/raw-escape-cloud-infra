@@ -10,6 +10,7 @@ export const ADMIN_TAB_LABELS: Record<AdminTabKey, string> = {
   faqs: 'FAQs',
   questions: 'Q&A',
   catalog: 'Trips & Itineraries',
+  brochures: 'Brochure Studio',
   batches: 'Batches & Capacity',
   bookings: 'All Bookings',
   promos: 'Promo Codes',
