@@ -37,6 +37,8 @@ class AdminProfileSchema(CamelModel):
     role: str
     permissions: list[str]
     is_active: bool = True
+    # Per-user capability overrides on top of the role (`can_view_id_photos`: true/false).
+    permission_overrides: dict[str, bool] = Field(default_factory=dict)
     last_login_at: datetime | None = None
 
 

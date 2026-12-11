@@ -10,8 +10,9 @@ from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db
 from app.core.exceptions import ForbiddenError, UnauthorizedError
+from app.core.permissions import capability_override
 from app.core.security import decode_token
-from app.models import AdminRoleSlug, AdminUser
+from app.models import AdminRoleSlug, AdminUser, StaffCapability
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -31,9 +32,7 @@ async def get_current_admin(
         raise UnauthorizedError("Invalid authentication subject.") from exc
 
     result = await db.execute(
-        select(AdminUser)
-        .options(selectinload(AdminUser.role))
-        .where(AdminUser.id == admin_id)
+        select(AdminUser).options(selectinload(AdminUser.role)).where(AdminUser.id == admin_id)
     )
     admin = result.scalar_one_or_none()
     if admin is None or not admin.is_active or admin.role is None:
@@ -44,15 +43,31 @@ async def get_current_admin(
 
 def require_roles(
     *allowed_roles: AdminRoleSlug,
+    capability: StaffCapability | None = None,
+    granted_by: StaffCapability | None = None,
 ) -> Callable[..., Coroutine[Any, Any, AdminUser]]:
-    """Enforce role-based access control on admin endpoints (Super Admin always permitted)."""
+    """Enforce role-based access control on admin endpoints (Super Admin always permitted).
+
+    `capability`: a per-user override grants or revokes access regardless of role.
+    `granted_by`: an override set to true grants access; it never revokes the role default.
+    """
     allowed = {role.value for role in allowed_roles}
 
     async def _role_guard(
         admin: Annotated[AdminUser, Depends(get_current_admin)],
     ) -> AdminUser:
         role_slug = admin.role.slug
-        if role_slug == AdminRoleSlug.SUPER_ADMIN.value or role_slug in allowed:
+        if role_slug == AdminRoleSlug.SUPER_ADMIN.value:
+            return admin
+        if capability is not None:
+            override = capability_override(admin, capability)
+            if override is not None:
+                if override:
+                    return admin
+                raise ForbiddenError("Your access to this operation has been revoked.")
+        if granted_by is not None and capability_override(admin, granted_by) is True:
+            return admin
+        if role_slug in allowed:
             return admin
         raise ForbiddenError("Your role does not permit this operation.")
 
@@ -74,4 +89,3 @@ def require_permissions(
         raise ForbiddenError("Missing required administrative permission.")
 
     return _permission_guard
-

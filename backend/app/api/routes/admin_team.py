@@ -3,7 +3,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps.auth import require_roles
@@ -14,8 +14,12 @@ from app.schemas.admin_team import (
     AdminStaffCreateRequest,
     AdminStaffResponse,
     AdminStaffUpdateRequest,
+    StaffPayoutRequest,
+    StaffPayrollLine,
+    StaffPayrollResponse,
 )
 from app.services.admin_team import create_staff, list_role_options, list_staff, update_staff
+from app.services.staff_payroll import get_staff_payroll, record_staff_payout
 
 admin_team_router = APIRouter(prefix="/admin/team", tags=["admin-team"])
 
@@ -54,3 +58,28 @@ async def admin_update_staff(
     admin: Annotated[AdminUser, Depends(_SUPER_ADMIN_GUARD)],
 ) -> AdminStaffResponse:
     return await update_staff(db, staff_id, payload, actor=admin)
+
+
+@admin_team_router.get("/payroll", response_model=StaffPayrollResponse)
+async def admin_staff_payroll(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_SUPER_ADMIN_GUARD)],
+    month: Annotated[str | None, Query(max_length=7)] = None,
+) -> StaffPayrollResponse:
+    """Per-staff payout for an IST month: base salary + trip fees + referral commission."""
+    return await get_staff_payroll(db, month=month)
+
+
+@admin_team_router.post(
+    "/{staff_id}/payouts",
+    response_model=StaffPayrollLine,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_record_staff_payout(
+    staff_id: uuid.UUID,
+    payload: StaffPayoutRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_SUPER_ADMIN_GUARD)],
+) -> StaffPayrollLine:
+    """Record the month's salary as a Monthly Overheads SALARY line; 409 if already paid."""
+    return await record_staff_payout(db, staff_id, month=payload.month, actor=admin)

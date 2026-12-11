@@ -78,7 +78,8 @@ async def test_fast_offline_booking_without_email_persists_referral_and_chips(
     await _quick_offline_booking(client, ops, batch.id, seatCount=1, leadReferralSource="shibil")
     chips = await client.get("/api/admin/bookings/referral-sources", headers=ops)
     assert chips.status_code == 200, chips.text
-    assert [c.casefold() for c in chips.json()] == ["shibil", "thasni"]
+    # Active staff names come first (they feed payroll referral commission), then past sources.
+    assert [c.casefold() for c in chips.json()] == ["operations manager", "shibil", "thasni"]
 
     content = await _auth_headers(db_session, role_slug=AdminRoleSlug.CONTENT_MANAGER)
     denied = await client.get("/api/admin/bookings/referral-sources", headers=content)

@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import BUSINESS_TZ, today_ist
 from app.core.exceptions import AppError, ForbiddenError, NotFoundError
+from app.core.permissions import capability_override
 from app.models import (
     FINANCE_CATEGORIES,
     AdminRoleSlug,
@@ -27,6 +28,7 @@ from app.models import (
     FinanceEntryKind,
     Payment,
     Refund,
+    StaffCapability,
     Trip,
 )
 from app.schemas.admin_cms import (
@@ -281,12 +283,15 @@ async def get_batch_finance(db: AsyncSession, batch_id: uuid.UUID) -> AdminBatch
 
 
 def _assert_kind_allowed(admin: AdminUser, kind: str) -> None:
-    """Operations managers log batch expenses only; overheads and margins are finance work."""
-    if (
-        admin.role.slug == AdminRoleSlug.OPERATIONS_MANAGER.value
-        and kind != FinanceEntryKind.EXPENSE.value
-    ):
-        raise ForbiddenError("Your role may only log batch expenses.")
+    """Batch expenses for anyone past the route guard; overheads and margins are finance work,
+    unless a super admin granted `can_manage_expenses` to this user."""
+    if kind == FinanceEntryKind.EXPENSE.value:
+        return
+    if admin.role.slug in {AdminRoleSlug.SUPER_ADMIN.value, AdminRoleSlug.FINANCE_MANAGER.value}:
+        return
+    if capability_override(admin, StaffCapability.MANAGE_EXPENSES) is True:
+        return
+    raise ForbiddenError("Your role may only log batch expenses.")
 
 
 async def create_finance_entry(

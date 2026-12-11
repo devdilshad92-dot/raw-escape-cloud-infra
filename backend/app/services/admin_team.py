@@ -9,14 +9,16 @@ from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import ConflictError, NotFoundError
 from app.core.security import hash_password
-from app.models import AdminRole, AdminRoleSlug, AdminUser, AuditLog
+from app.models import AdminRole, AdminRoleSlug, AdminUser, AuditLog, StaffPayType
 from app.schemas.admin_team import (
     AdminRoleOption,
     AdminStaffCreateRequest,
     AdminStaffResponse,
     AdminStaffUpdateRequest,
+    StaffProfileFields,
 )
 from app.services.admin_auth import DEFAULT_ROLE_DEFINITIONS, ensure_default_roles
+from app.services.finance import _to_paise
 
 
 def _to_response(user: AdminUser) -> AdminStaffResponse:
@@ -29,7 +31,57 @@ def _to_response(user: AdminUser) -> AdminStaffResponse:
         is_active=user.is_active,
         created_at=user.created_at,
         last_login_at=user.last_login_at,
+        phone=user.phone,
+        blood_group=user.blood_group,
+        emergency_contact_name=user.emergency_contact_name,
+        emergency_contact_phone=user.emergency_contact_phone,
+        certification_note=user.certification_note,
+        pay_type=StaffPayType(user.pay_type),
+        monthly_salary_paise=user.monthly_salary_paise,
+        per_trip_fee_paise=user.per_trip_fee_paise,
+        referral_commission_per_seat_paise=user.referral_commission_per_seat_paise,
+        upi_id=user.upi_id,
+        permission_overrides=dict(user.permission_overrides or {}),
     )
+
+
+# Contact and safety fields: the audit log records that they changed, never their values.
+_CONTACT_FIELDS = (
+    "phone",
+    "blood_group",
+    "emergency_contact_name",
+    "emergency_contact_phone",
+    "certification_note",
+)
+# Compensation: values are audited so payroll changes can be reconstructed.
+_PAY_AMOUNT_FIELDS = {
+    "monthly_salary_inr": "monthly_salary_paise",
+    "per_trip_fee_inr": "per_trip_fee_paise",
+    "referral_commission_per_seat_inr": "referral_commission_per_seat_paise",
+}
+
+
+def _apply_profile(user: AdminUser, payload: StaffProfileFields, changes: dict[str, Any]) -> None:
+    """Copy explicitly sent profile/pay fields onto the user, recording what changed."""
+    fields = payload.model_fields_set
+    for name in _CONTACT_FIELDS:
+        if name in fields and getattr(payload, name) != getattr(user, name):
+            setattr(user, name, getattr(payload, name))
+            changes.setdefault("profile_fields", []).append(name)
+    new_pay_type = payload.pay_type.value if payload.pay_type is not None else None
+    if "pay_type" in fields and new_pay_type and new_pay_type != user.pay_type:
+        changes["pay_type"] = {"from": user.pay_type, "to": new_pay_type}
+        user.pay_type = new_pay_type
+    for request_name, column in _PAY_AMOUNT_FIELDS.items():
+        amount = getattr(payload, request_name)
+        if request_name in fields and amount is not None:
+            paise = _to_paise(amount)
+            if paise != getattr(user, column):
+                changes[column] = {"from": getattr(user, column), "to": paise}
+                setattr(user, column, paise)
+    if "upi_id" in fields and payload.upi_id != user.upi_id:
+        user.upi_id = payload.upi_id
+        changes.setdefault("profile_fields", []).append("upi_id")
 
 
 def _audit(
@@ -88,8 +140,10 @@ async def create_staff(
         password_hash=hash_password(payload.password),
         role_id=role.id,
         is_active=True,
+        permission_overrides={},
     )
     user.role = role
+    _apply_profile(user, payload, {})
     db.add(user)
     await db.flush()
     _audit(
@@ -168,6 +222,17 @@ async def update_staff(
         changes["is_active"] = {"from": user.is_active, "to": new_active}
         user.is_active = new_active
 
+    _apply_profile(user, payload, changes)
+
+    if "permission_overrides" in fields and payload.permission_overrides is not None:
+        new_overrides = {cap.value: bool(v) for cap, v in payload.permission_overrides.items()}
+        if new_overrides != dict(user.permission_overrides or {}):
+            changes["permission_overrides"] = {
+                "from": dict(user.permission_overrides or {}),
+                "to": new_overrides,
+            }
+            user.permission_overrides = new_overrides
+
     if "password" in fields and payload.password:
         user.password_hash = hash_password(payload.password)
         changes["password_reset"] = True
@@ -180,6 +245,10 @@ async def update_staff(
             action = "team.role_changed"
         elif set(changes) == {"password_reset"}:
             action = "team.password_reset"
+        elif set(changes) == {"permission_overrides"}:
+            action = "team.permissions_changed"
+        elif set(changes) <= {"pay_type", *_PAY_AMOUNT_FIELDS.values()}:
+            action = "team.compensation_changed"
         _audit(db, actor=actor, action=action, target=user, details=changes)
         await db.commit()
         await db.refresh(user, attribute_names=["role"])

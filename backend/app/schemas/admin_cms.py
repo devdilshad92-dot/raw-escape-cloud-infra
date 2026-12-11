@@ -841,8 +841,27 @@ class AdminBatchResponse(CamelModel):
     status: str
     is_published: bool
     vibe_badges: list[str] = Field(default_factory=list)
+    coordinator_admin_id: uuid.UUID | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class AdminBatchCoordinatorRequest(CamelModel):
+    """Assign (or clear with null) the trek leader / operations manager running a batch."""
+
+    coordinator_admin_id: uuid.UUID | None = None
+
+
+class AdminCoordinatorOption(CamelModel):
+    id: uuid.UUID
+    full_name: str
+    role: str
+
+
+class AdminBatchCoordinatorResponse(CamelModel):
+    batch: AdminBatchResponse
+    # Overlapping departures already run by the same coordinator; assignment still saved.
+    warnings: list[str] = Field(default_factory=list)
 
 
 class AdminTravelerSummary(CamelModel):

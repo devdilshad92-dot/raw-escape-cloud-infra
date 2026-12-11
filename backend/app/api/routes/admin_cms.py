@@ -8,9 +8,11 @@ from app.api.deps.auth import require_roles
 from app.core.database import get_db
 from app.integrations.s3.client import S3Presigner, get_s3_presigner
 from app.integrations.whatsapp.client import NotificationGateway, get_notification_service
-from app.models import AdminRoleSlug, AdminUser
+from app.models import AdminRoleSlug, AdminUser, StaffCapability
 from app.schemas.admin_cms import (
     AdminBalancePaymentRequest,
+    AdminBatchCoordinatorRequest,
+    AdminBatchCoordinatorResponse,
     AdminBatchCreateRequest,
     AdminBatchFinanceResponse,
     AdminBatchResponse,
@@ -22,6 +24,7 @@ from app.schemas.admin_cms import (
     AdminCategoryResponse,
     AdminCategoryUpdateRequest,
     AdminCheckInUpdateRequest,
+    AdminCoordinatorOption,
     AdminFinanceEntryCreateRequest,
     AdminFinanceEntryResponse,
     AdminFinanceEntryUpdateRequest,
@@ -44,6 +47,7 @@ from app.schemas.admin_cms import (
 )
 from app.schemas.media import IdPhotoViewUrlResponse
 from app.services.admin_cms import (
+    assign_batch_coordinator,
     create_admin_batch,
     create_admin_category,
     create_admin_offline_booking,
@@ -62,6 +66,7 @@ from app.services.admin_cms import (
     list_admin_social_gallery_items,
     list_admin_trips,
     list_audit_logs,
+    list_coordinator_options,
     list_referral_sources,
     record_admin_balance_payment,
     record_admin_payment,
@@ -112,12 +117,36 @@ _ROSTER_READ_GUARD = require_roles(
 )
 _DESK_GUARD = require_roles(AdminRoleSlug.OPERATIONS_MANAGER, AdminRoleSlug.TREK_LEADER)
 _BALANCE_GUARD = _ROSTER_READ_GUARD
+# Per-user overrides (Team & Roles > Permissions) can grant or revoke these on top of the role.
+_CMS_GUARD = require_roles(AdminRoleSlug.CONTENT_MANAGER, capability=StaffCapability.EDIT_CMS)
+_BATCH_READ_GUARD = require_roles(
+    AdminRoleSlug.OPERATIONS_MANAGER,
+    AdminRoleSlug.FINANCE_MANAGER,
+    AdminRoleSlug.TREK_LEADER,
+    granted_by=StaffCapability.MANAGE_BATCHES,
+)
+_BATCH_WRITE_GUARD = require_roles(
+    AdminRoleSlug.OPERATIONS_MANAGER, capability=StaffCapability.MANAGE_BATCHES
+)
+_ID_PHOTO_GUARD = require_roles(
+    AdminRoleSlug.OPERATIONS_MANAGER, capability=StaffCapability.VIEW_ID_PHOTOS
+)
+_PNL_READ_GUARD = require_roles(
+    AdminRoleSlug.OPERATIONS_MANAGER,
+    AdminRoleSlug.FINANCE_MANAGER,
+    granted_by=StaffCapability.MANAGE_EXPENSES,
+)
+_EXPENSE_GUARD = require_roles(
+    AdminRoleSlug.OPERATIONS_MANAGER,
+    AdminRoleSlug.FINANCE_MANAGER,
+    capability=StaffCapability.MANAGE_EXPENSES,
+)
 
 
 @admin_cms_router.get("/settings", response_model=AdminSettingsResponse)
 async def admin_get_settings(
     db: Annotated[AsyncSession, Depends(get_db)],
-    _admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
+    _admin: Annotated[AdminUser, Depends(_CMS_GUARD)],
 ) -> AdminSettingsResponse:
     return await get_admin_settings(db)
 
@@ -126,7 +155,7 @@ async def admin_get_settings(
 async def admin_update_settings(
     payload: AdminSettingsUpdateRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
+    admin: Annotated[AdminUser, Depends(_CMS_GUARD)],
 ) -> AdminSettingsResponse:
     return await upsert_admin_settings(db, payload, admin=admin)
 
@@ -136,7 +165,7 @@ async def admin_update_settings(
 )
 async def admin_list_social_gallery_items(
     db: Annotated[AsyncSession, Depends(get_db)],
-    _admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
+    _admin: Annotated[AdminUser, Depends(_CMS_GUARD)],
 ) -> list[AdminSocialGalleryItemResponse]:
     return await list_admin_social_gallery_items(db)
 
@@ -149,7 +178,7 @@ async def admin_list_social_gallery_items(
 async def admin_create_social_gallery_item(
     payload: AdminSocialGalleryItemCreateRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
+    admin: Annotated[AdminUser, Depends(_CMS_GUARD)],
 ) -> AdminSocialGalleryItemResponse:
     return await create_admin_social_gallery_item(db, payload, admin=admin)
 
@@ -161,7 +190,7 @@ async def admin_patch_social_gallery_item(
     item_id: uuid.UUID,
     payload: AdminSocialGalleryItemUpdateRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
+    admin: Annotated[AdminUser, Depends(_CMS_GUARD)],
 ) -> AdminSocialGalleryItemResponse:
     return await update_admin_social_gallery_item(db, item_id, payload, admin=admin)
 
@@ -173,7 +202,7 @@ async def admin_patch_social_gallery_item(
 async def admin_delete_social_gallery_item(
     item_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
-    admin: Annotated[AdminUser, Depends(_CONTENT_GUARD)],
+    admin: Annotated[AdminUser, Depends(_CMS_GUARD)],
 ) -> None:
     await delete_admin_social_gallery_item(db, item_id, admin=admin)
 
@@ -306,7 +335,7 @@ async def admin_delete_trip(
 @admin_cms_router.get("/batches", response_model=list[AdminBatchResponse])
 async def admin_list_batches(
     db: Annotated[AsyncSession, Depends(get_db)],
-    _admin: Annotated[AdminUser, Depends(_ROSTER_READ_GUARD)],
+    _admin: Annotated[AdminUser, Depends(_BATCH_READ_GUARD)],
     trip_id: Annotated[uuid.UUID | None, Query()] = None,
 ) -> list[AdminBatchResponse]:
     return await list_admin_batches(db, trip_id=trip_id)
@@ -320,7 +349,7 @@ async def admin_list_batches(
 async def admin_create_batch(
     payload: AdminBatchCreateRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+    admin: Annotated[AdminUser, Depends(_BATCH_WRITE_GUARD)],
 ) -> AdminBatchResponse:
     return await create_admin_batch(db, payload, admin=admin)
 
@@ -330,13 +359,35 @@ async def admin_patch_batch(
     batch_id: uuid.UUID,
     payload: AdminBatchUpdateRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+    admin: Annotated[AdminUser, Depends(_BATCH_WRITE_GUARD)],
     notifier: Annotated[NotificationGateway, Depends(get_notification_service)],
 ) -> AdminBatchResponse:
     updated = await update_admin_batch(db, batch_id, payload, admin=admin)
     # Added capacity or a reopened batch may let waitlisted travellers book.
     await trigger_waitlist_notifications(db, batch_id, notifier=notifier)
     return updated
+
+
+@admin_cms_router.get("/batches/coordinators", response_model=list[AdminCoordinatorOption])
+async def admin_list_batch_coordinators(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_BATCH_WRITE_GUARD)],
+) -> list[AdminCoordinatorOption]:
+    """Active trek leaders and operations managers who can run a departure."""
+    return await list_coordinator_options(db)
+
+
+@admin_cms_router.put(
+    "/batches/{batch_id}/coordinator", response_model=AdminBatchCoordinatorResponse
+)
+async def admin_assign_batch_coordinator(
+    batch_id: uuid.UUID,
+    payload: AdminBatchCoordinatorRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_BATCH_WRITE_GUARD)],
+) -> AdminBatchCoordinatorResponse:
+    """Assign a coordinator; overlapping departures come back as warnings, not errors."""
+    return await assign_batch_coordinator(db, batch_id, payload, admin=admin)
 
 
 @admin_cms_router.get("/bookings/export.xlsx")
@@ -419,7 +470,7 @@ async def admin_view_traveler_id_photo(
     booking_id: uuid.UUID,
     traveler_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
-    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+    admin: Annotated[AdminUser, Depends(_ID_PHOTO_GUARD)],
     presigner: Annotated[S3Presigner, Depends(get_s3_presigner)],
 ) -> IdPhotoViewUrlResponse:
     """Short-lived presigned GET URL so coordinators can check ID photos for forest permits."""
@@ -536,7 +587,7 @@ async def admin_update_booking_roster(
 @admin_cms_router.get("/finance/pnl", response_model=AdminFinancePnlResponse)
 async def admin_get_finance_pnl(
     db: Annotated[AsyncSession, Depends(get_db)],
-    _admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+    _admin: Annotated[AdminUser, Depends(_PNL_READ_GUARD)],
     month: Annotated[str | None, Query(max_length=7)] = None,
 ) -> AdminFinancePnlResponse:
     return await get_finance_pnl(db, month=month)
@@ -546,7 +597,7 @@ async def admin_get_finance_pnl(
 async def admin_get_batch_finance(
     batch_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
-    _admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+    _admin: Annotated[AdminUser, Depends(_EXPENSE_GUARD)],
 ) -> AdminBatchFinanceResponse:
     return await get_batch_finance(db, batch_id)
 
@@ -559,7 +610,7 @@ async def admin_get_batch_finance(
 async def admin_create_finance_entry(
     payload: AdminFinanceEntryCreateRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+    admin: Annotated[AdminUser, Depends(_EXPENSE_GUARD)],
 ) -> AdminFinanceEntryResponse:
     return await create_finance_entry(db, payload, admin=admin)
 
@@ -569,7 +620,7 @@ async def admin_update_finance_entry(
     entry_id: uuid.UUID,
     payload: AdminFinanceEntryUpdateRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+    admin: Annotated[AdminUser, Depends(_EXPENSE_GUARD)],
 ) -> AdminFinanceEntryResponse:
     return await update_finance_entry(db, entry_id, payload, admin=admin)
 
@@ -578,7 +629,7 @@ async def admin_update_finance_entry(
 async def admin_delete_finance_entry(
     entry_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
-    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+    admin: Annotated[AdminUser, Depends(_EXPENSE_GUARD)],
 ) -> Response:
     await delete_finance_entry(db, entry_id, admin=admin)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
