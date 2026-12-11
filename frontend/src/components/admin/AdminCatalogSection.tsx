@@ -115,6 +115,8 @@ interface AdminCatalogSectionProps {
   canManageCategories: boolean;
   canManageTrips: boolean;
   canGenerateBrochures?: boolean;
+  /** Mirrors the super-admin-only guard on DELETE /api/admin/trips/{id}. */
+  canDeleteTrips?: boolean;
   getToken: () => Promise<string | null>;
   onCategoriesChange: (next: AdminCategory[]) => void;
   onTripsChange: (next: AdminTrip[]) => void;
@@ -287,6 +289,7 @@ export function AdminCatalogSection({
   canManageCategories,
   canManageTrips,
   canGenerateBrochures = false,
+  canDeleteTrips = false,
   getToken,
   onCategoriesChange,
   onTripsChange,
@@ -1003,7 +1006,7 @@ export function AdminCatalogSection({
                             Brochure
                           </button>
                         )}
-                        {pendingDelete?.kind === 'trip' && pendingDelete.id === trip.id ? (
+                        {!canDeleteTrips ? null : pendingDelete?.kind === 'trip' && pendingDelete.id === trip.id ? (
                           <>
                             <button
                               type="button"

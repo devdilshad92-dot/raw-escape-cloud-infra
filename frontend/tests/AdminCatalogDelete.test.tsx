@@ -44,6 +44,7 @@ function renderCatalog(handlers: {
       trips={[TRIP]}
       canManageCategories
       canManageTrips
+      canDeleteTrips
       getToken={async () => 'token'}
       onCategoriesChange={handlers.onCategoriesChange ?? vi.fn()}
       onTripsChange={handlers.onTripsChange ?? vi.fn()}
