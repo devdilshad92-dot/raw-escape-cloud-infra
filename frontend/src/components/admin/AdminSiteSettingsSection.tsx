@@ -64,13 +64,13 @@ const DEFAULT_SECTIONS: LandingSectionConfig[] = [
 
 const SECTION_LABELS = LANDING_SECTION_LABELS;
 
-type SettingsTab = 'brand' | 'hero' | 'leads' | 'sections';
+type SettingsTab = 'brand' | 'growth' | 'integrations';
 
+/** Stitch "Website & System" Site CMS split: three task-oriented tabs. */
 const SETTINGS_TABS: SubTab<SettingsTab>[] = [
-  { key: 'brand', label: 'Brand & Contact' },
-  { key: 'hero', label: 'Hero & Carousels' },
-  { key: 'leads', label: 'Popup & Leads' },
-  { key: 'sections', label: 'Sections & Order' },
+  { key: 'brand', label: 'Brand & Homepage' },
+  { key: 'growth', label: 'Booking Tools & Growth' },
+  { key: 'integrations', label: 'Integrations & Brochure' },
 ];
 
 const EMPTY_GALLERY_HEADER: SocialGalleryHeader = {
@@ -674,13 +674,6 @@ export function AdminSiteSettingsSection({
                 onChange={(navigation) => setDraft((prev) => ({ ...prev, navigation }))}
               />
             </fieldset>
-            <AdminBrochureBrandingFieldset
-              draft={draft}
-              onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
-            />
-          </StudioTabPanel>
-
-          <StudioTabPanel idBase={tabIds} tabKey="hero" active={tab === 'hero'}>
             <label className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-admin-gray-500">
                 Hero Headline
@@ -798,17 +791,6 @@ export function AdminSiteSettingsSection({
               getToken={getToken}
               onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
             />
-          </StudioTabPanel>
-
-          <StudioTabPanel idBase={tabIds} tabKey="leads" active={tab === 'leads'}>
-            <AdminLeadSettingsFieldset
-              draft={draft}
-              secretIsSet={settings?.socialWebhookSecretSet ?? false}
-              onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
-            />
-          </StudioTabPanel>
-
-          <StudioTabPanel idBase={tabIds} tabKey="sections" active={tab === 'sections'}>
             <fieldset className="flex flex-col gap-gutter-xs">
               <legend className="font-label text-label-sm text-admin-gray-500 mb-1">
                 Homepage Sections (visibility and order)
@@ -962,7 +944,10 @@ export function AdminSiteSettingsSection({
                 ))}
               </ol>
             </fieldset>
-            <fieldset className="flex flex-col gap-gutter-md pt-6 border-t border-admin-gray-200/60">
+          </StudioTabPanel>
+
+          <StudioTabPanel idBase={tabIds} tabKey="growth" active={tab === 'growth'}>
+            <fieldset className="flex flex-col gap-gutter-md">
               <legend className="font-label text-label-lg text-admin-gray-900">
                 Upcoming Batches Filters &amp; Cards
               </legend>
@@ -1025,6 +1010,18 @@ export function AdminSiteSettingsSection({
             </fieldset>
 
             <AdminExpeditionWaveFieldset
+              draft={draft}
+              onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+            />
+          </StudioTabPanel>
+
+          <StudioTabPanel idBase={tabIds} tabKey="integrations" active={tab === 'integrations'}>
+            <AdminLeadSettingsFieldset
+              draft={draft}
+              secretIsSet={settings?.socialWebhookSecretSet ?? false}
+              onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+            />
+            <AdminBrochureBrandingFieldset
               draft={draft}
               onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
             />

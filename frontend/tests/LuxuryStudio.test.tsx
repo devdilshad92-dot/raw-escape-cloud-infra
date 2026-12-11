@@ -252,24 +252,23 @@ describe('Site & Hero CMS studio', () => {
     return frame.contentDocument!;
   }
 
-  it('switches between the four sub-tabs while keeping every panel mounted', async () => {
+  it('switches between the three sub-tabs while keeping every panel mounted', async () => {
     await renderSettings();
     const tabs = screen.getAllByRole('tab');
     expect(tabs.map((t) => t.textContent)).toEqual([
-      'Brand & Contact',
-      'Hero & Carousels',
-      'Popup & Leads',
-      'Sections & Order',
+      'Brand & Homepage',
+      'Booking Tools & Growth',
+      'Integrations & Brochure',
     ]);
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
 
-    fireEvent.click(tabs[3]);
-    expect(tabs[3]).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(tabs[2]);
+    expect(tabs[2]).toHaveAttribute('aria-selected', 'true');
     const panels = screen.getAllByRole('tabpanel', { hidden: true });
-    expect(panels).toHaveLength(4);
-    expect(panels.find((p) => p.dataset.active === 'true')).toHaveAttribute('aria-labelledby', tabs[3].id);
+    expect(panels).toHaveLength(3);
+    expect(panels.find((p) => p.dataset.active === 'true')).toHaveAttribute('aria-labelledby', tabs[2].id);
 
-    fireEvent.keyDown(tabs[3], { key: 'ArrowRight' });
+    fireEvent.keyDown(tabs[2], { key: 'ArrowRight' });
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
     expect(tabs[0]).toHaveFocus();
   });
