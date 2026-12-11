@@ -175,16 +175,31 @@ fields stay optional behind a CMS toggle that is off by default.
 
 - [x] Multi-sheet Excel export (`GET /api/admin/bookings/export.xlsx`, `openpyxl`) with `Bookings & Revenue` and `Traveller Manifest` sheets, active filters (`batchId`, `status`, `source`, `search`), and formula-injection sanitization
 - [x] Print-ready A4 trip leader field manifest PDF (`GET /api/admin/bookings/export.pdf`, WeasyPrint) with emergency contacts, gear checklist and highlighted balance-due alerts
-- [ ] Admin batch expense and net profit (P&L) tracker: log per-batch operating expenses (homestay, transport, food, forest permits, guide fees) against collected revenue, refunds and payment fees, with bills/receipts stored in private S3
+- [x] Admin batch expense and net profit (P&L) tracker: itemized `finance_entries` ledger in integer paise (per-batch expenses, overheads), P&L computed from captured payments, processed refunds and ledger lines, with a quick expense logger in the Money workspace
+- [ ] Attach bills/receipts to finance ledger entries (private S3, presigned upload, authorized download)
 - [ ] Travel credit / reschedule voucher system for weather-postponed batches (auditable issue, redemption and expiry; separate from refunds)
 
 #### Legal Compliance, Waivers, Insurance & Payment Receipts
 
-- [ ] Digital indemnity waiver and medical self-declaration on `/booking/:bookingId`: CMS-editable legal text with a version number, per-traveller acceptance with signature and timestamp, and PDF archival in private S3
+- [x] Basic safety waiver and medical self-declaration on the booking pass (acceptance timestamp, emergency contact, blood group, medical notes)
+- [ ] Full indemnity waiver: CMS-editable legal text with a version number, per-traveller acceptance with signature, and PDF archival in private S3
 - [ ] Downloadable booking payment receipt PDF (WeasyPrint) built from payment records, with CMS company details and signature/stamp image; optional `enableGst` toggle (`gstin`, `sacCode`, `gstPercent`), off by default until GST registration
 - [ ] Optional adventure travel insurance checkout add-on, with policy number tracking on the field manifest
 - [ ] CMS-managed batch emergency and SOS contacts (nearest hospital, forest range office, rescue team) on the pass and field manifest
-- [ ] Traveller ID proof upload for forest permits (private S3, presigned upload, owner-only access, defined retention and deletion)
+- [x] Traveller ID photo upload for forest-permit treks (client-compressed, private S3, presigned PUT/GET, token-gated customer roster with masked ID numbers)
+- [ ] Define and automate retention/deletion of traveller ID photos after the trek
+
+#### Admin Command Center & Lead Funnel
+
+- [x] Five-workspace admin Command Center (WhatsApp Desk, Bookings & Refunds, Trips & Batches, Money & P&L, Website & System) with role-aware sidebar, workspace pills and a mobile thumb-bar
+- [x] Public `/enquire` "Find Your Trek" lead form that unlocks brochure and pricing, with admin lead tracking
+- [x] Convert leads and waitlist entries into prefilled WhatsApp Desk bookings; "Notify WhatsApp" link on waitlist entries
+- [x] Cmd/Ctrl+K booking finder in the bookings ledger
+- [x] Forest permit progress per batch, Repeat Batch, and per-trip permit badges
+- [x] Manual refund of post-booking gear payments from the bookings ledger
+- [x] Audit log shows the acting admin's name and role
+- [ ] Decide policy for automatically refunding gear payments when a booking is cancelled
+- [ ] Visual browser QA of all admin workspaces at 390px and 1440px against the Stitch designs
 
 #### Organic Growth & B2B Group Funnel
 
