@@ -1,6 +1,7 @@
-import { CheckCircle2, Download, MessageCircle } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Download, Map, MessageCircle, Zap } from 'lucide-react';
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { RawEscapeMark } from '../components/common/Icons';
 import { Seo } from '../components/seo/Seo';
 import { fetchPublicBrochure } from '../services/brochureApi';
 import {
@@ -33,8 +34,10 @@ const GROUP_SIZE_LABELS: Record<LeadGroupSize, string> = {
   '7+': '7+',
 };
 
+// Stitch "Find your trek": pill-shaped fields on a soft card.
 const FIELD_CLASS =
-  'min-h-[48px] w-full rounded-xl border border-stone-200 bg-surface-container-lowest px-3 font-body text-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary';
+  'min-h-[48px] w-full rounded-full border border-stone-200 bg-surface-container-lowest px-5 font-body text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary';
+const LABEL_CLASS = 'font-label text-label-sm text-on-surface';
 
 function toCampaignSource(raw: string | null): CampaignSource | null {
   const value = raw?.trim().toLowerCase();
@@ -59,6 +62,8 @@ interface PriceSummary {
   tiers: { id: string; name: string; priceInr: number }[];
   advanceInr: number | null;
   nextDeparture: string | null;
+  nextBatchId: string | null;
+  nextBatchLine: string | null;
 }
 
 function summarisePrice(trip: TripDetail): PriceSummary {
@@ -72,6 +77,12 @@ function summarisePrice(trip: TripDetail): PriceSummary {
     fromInr,
     tiers,
     advanceInr: next?.advanceAmountInr ?? null,
+    nextBatchId: next?.id ?? null,
+    nextBatchLine: next
+      ? [next.batchCode, trip.durationLabel, `${next.seatsLeft} ${next.seatsLeft === 1 ? 'seat' : 'seats'} left`]
+          .filter(Boolean)
+          .join(' • ')
+      : null,
     nextDeparture: next
       ? new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(
           new Date(next.startDate),
@@ -208,18 +219,22 @@ export function EnquirePage() {
   return (
     <div className="min-h-dvh bg-background text-on-surface flex flex-col">
       <Seo title={page?.heading ?? 'Enquire'} siteTitle={settings?.siteTitle} />
-      <header className="sticky top-0 z-30 border-b border-stone-200/70 bg-surface/80 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-xl items-center px-page-margin">
-          <Link to="/" className="flex items-center gap-2 font-display text-title-md text-primary">
-            {settings?.logoUrl && (
+      <header className="border-b border-stone-200/70 bg-surface">
+        <div className="mx-auto flex h-14 max-w-3xl items-center justify-center px-page-margin">
+          <Link to="/" className="group inline-flex items-center gap-2 font-display text-title-md text-on-surface">
+            {settings?.logoUrl ? (
               <img src={settings.logoUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
+            ) : (
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-on-primary transition-colors group-hover:bg-secondary">
+                <RawEscapeMark className="h-4 w-4" />
+              </span>
             )}
             {settings?.siteTitle}
           </Link>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-xl flex-1 px-page-margin py-gutter-lg pb-24">
+      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-page-margin py-gutter-lg pb-24">
         {loadError ? (
           <p role="alert" className="font-body text-body-md text-error">
             {loadError}
@@ -248,13 +263,29 @@ export function EnquirePage() {
             </div>
 
             {selectedTrip && (
-              <article className="flex flex-col gap-3 rounded-3xl border border-stone-200 bg-surface-container-lowest p-5 shadow-card">
-                <h2 className="font-display text-headline-sm">{selectedTrip.title}</h2>
-                {price ? (
-                  <dl className="flex flex-col gap-2 font-body text-body-md" data-testid="enquire-price">
+              <article className="flex flex-col gap-gutter-md rounded-3xl border border-stone-200 bg-surface-container-low p-5 shadow-card md:p-6">
+                <div className="flex items-start justify-between gap-3 rounded-2xl border border-stone-200 bg-surface-container-lowest p-4">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-mono-sm text-secondary">
+                      <span className="h-2 w-2 rounded-full bg-success" aria-hidden="true" />
+                      Brochure &amp; Pricing Unlocked
+                    </span>
+                    <h2 className="font-display text-title-lg text-on-surface">{selectedTrip.title}</h2>
+                    {price?.nextBatchLine && (
+                      <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                        {price.nextBatchLine}
+                      </span>
+                    )}
+                  </div>
+                  <span className="shrink-0 font-display text-title-lg tabular-nums text-primary">
+                    {price ? formatInr(price.fromInr) : selectedTrip.priceFormatted}
+                  </span>
+                </div>
+                {price && (
+                  <dl className="flex flex-col gap-2 px-1 font-body text-body-md" data-testid="enquire-price">
                     <div className="flex items-baseline justify-between gap-3">
                       <dt className="text-on-surface-variant">Starting from</dt>
-                      <dd className="font-display text-headline-sm tabular-nums text-primary">
+                      <dd className="tabular-nums text-on-surface">
                         {formatInr(price.fromInr)}
                         <span className="font-body text-body-sm text-on-surface-variant"> / person</span>
                       </dd>
@@ -278,31 +309,51 @@ export function EnquirePage() {
                       </div>
                     )}
                   </dl>
-                ) : (
-                  <p className="font-body text-body-md text-on-surface-variant tabular-nums">
-                    {selectedTrip.priceFormatted}
-                  </p>
                 )}
-                <button
-                  type="button"
-                  onClick={() => void handleBrochure()}
-                  disabled={isDownloading}
-                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-pine-gradient px-6 font-label text-label-lg text-on-primary shadow-card transition-transform active:scale-[0.98] disabled:opacity-60"
-                >
-                  <Download className="h-4 w-4" aria-hidden="true" />
-                  {isDownloading ? 'Preparing brochure…' : page.brochureCtaLabel}
-                </button>
+                <div className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2">
+                  <Link
+                    to={`/destinations/${selectedTrip.slug}`}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-secondary px-5 font-label text-label-lg text-on-secondary transition-[background-color,transform] hover:bg-primary active:scale-[0.98]"
+                  >
+                    <Map className="h-4 w-4" aria-hidden="true" />
+                    View Itinerary
+                  </Link>
+                  {price?.nextBatchId ? (
+                    <Link
+                      to={`/book/${price.nextBatchId}`}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-stone-200 bg-surface-container-lowest px-5 font-label text-label-lg text-on-surface transition-[background-color,transform] hover:bg-surface-container active:scale-[0.98]"
+                    >
+                      <Zap className="h-4 w-4" aria-hidden="true" />
+                      Reserve Seats
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void handleBrochure()}
+                      disabled={isDownloading}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-stone-200 bg-surface-container-lowest px-5 font-label text-label-lg text-on-surface transition-transform active:scale-[0.98] disabled:opacity-60"
+                    >
+                      <Download className="h-4 w-4" aria-hidden="true" />
+                      {isDownloading ? 'Preparing brochure…' : page.brochureCtaLabel}
+                    </button>
+                  )}
+                </div>
+                {price?.nextBatchId && (
+                  <button
+                    type="button"
+                    onClick={() => void handleBrochure()}
+                    disabled={isDownloading}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 self-center rounded-full px-4 font-label text-label-lg text-secondary underline-offset-4 hover:underline disabled:opacity-60"
+                  >
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                    {isDownloading ? 'Preparing brochure…' : page.brochureCtaLabel}
+                  </button>
+                )}
                 {downloadError && (
                   <p role="alert" className="font-body text-body-sm text-error">
                     {downloadError}
                   </p>
                 )}
-                <Link
-                  to={`/destinations/${selectedTrip.slug}`}
-                  className="self-center font-label text-label-md text-secondary underline-offset-4 hover:underline"
-                >
-                  {selectedTrip.title} →
-                </Link>
               </article>
             )}
 
@@ -320,8 +371,8 @@ export function EnquirePage() {
           </section>
         ) : (
           <section aria-labelledby={`${formId}-title`} className="flex flex-col gap-gutter-md">
-            <div className="flex flex-col gap-2">
-              <h1 id={`${formId}-title`} className="font-display text-headline-md text-balance">
+            <div className="flex flex-col gap-1.5">
+              <h1 id={`${formId}-title`} className="font-display text-headline-lg text-balance">
                 {page.heading}
               </h1>
               <p className="font-body text-body-md text-on-surface-variant">{page.subtitle}</p>
@@ -330,10 +381,10 @@ export function EnquirePage() {
             <form
               onSubmit={handleSubmit}
               noValidate
-              className="flex flex-col gap-4 rounded-3xl border border-stone-200 bg-surface-container-lowest p-5 shadow-card"
+              className="flex flex-col gap-gutter-md rounded-3xl border border-stone-200 bg-surface-container-low p-5 shadow-card md:p-6"
             >
               <label className="flex flex-col gap-1">
-                <span className="font-label text-label-md text-on-surface-variant">Full name</span>
+                <span className={LABEL_CLASS}>Full name</span>
                 <input
                   type="text"
                   autoComplete="name"
@@ -344,7 +395,7 @@ export function EnquirePage() {
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="font-label text-label-md text-on-surface-variant">WhatsApp number</span>
+                <span className={LABEL_CLASS}>WhatsApp number</span>
                 <input
                   type="tel"
                   inputMode="tel"
@@ -357,7 +408,7 @@ export function EnquirePage() {
               </label>
               {trips.length > 0 && (
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-md text-on-surface-variant">Preferred trek</span>
+                  <span className={LABEL_CLASS}>Preferred trek</span>
                   <select
                     value={tripSlug}
                     onChange={(e) => setTripSlug(e.target.value)}
@@ -373,7 +424,7 @@ export function EnquirePage() {
                 </label>
               )}
               <label className="flex flex-col gap-1">
-                <span className="font-label text-label-md text-on-surface-variant">Preferred month</span>
+                <span className={LABEL_CLASS}>Preferred month</span>
                 <select value={month} onChange={(e) => setMonth(e.target.value)} className={FIELD_CLASS}>
                   <option value="">Flexible</option>
                   {months.map((option) => (
@@ -384,15 +435,15 @@ export function EnquirePage() {
                 </select>
               </label>
               <fieldset className="flex flex-col gap-1.5">
-                <legend className="mb-1 font-label text-label-md text-on-surface-variant">Group size</legend>
+                <legend className={`mb-1 ${LABEL_CLASS}`}>Group size</legend>
                 <div className="grid grid-cols-4 gap-2">
                   {GROUP_SIZES.map((size) => (
                     <label
                       key={size}
-                      className={`relative flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border font-label text-label-md transition-colors active:scale-[0.98] focus-within:ring-2 focus-within:ring-primary ${
+                      className={`relative flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border px-2 font-label text-label-sm transition-[background-color,transform] active:scale-[0.96] focus-within:ring-2 focus-within:ring-primary ${
                         groupSize === size
                           ? 'border-primary bg-primary text-on-primary'
-                          : 'border-stone-200 bg-surface text-on-surface'
+                          : 'border-stone-200 bg-surface-container-lowest text-on-surface hover:bg-surface-container'
                       }`}
                     >
                       <input
@@ -416,9 +467,10 @@ export function EnquirePage() {
               <button
                 type="submit"
                 disabled={isSending}
-                className="min-h-[52px] rounded-full bg-pine-gradient font-label text-label-lg text-on-primary shadow-card transition-transform active:scale-[0.98] disabled:opacity-60"
+                className="mt-1 inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-primary px-6 font-label text-label-lg text-on-primary transition-[background-color,transform] hover:bg-secondary active:scale-[0.98] disabled:opacity-60"
               >
                 {isSending ? 'Sending…' : page.submitLabel}
+                {!isSending && <ArrowRight className="h-5 w-5" aria-hidden="true" />}
               </button>
             </form>
           </section>

@@ -578,7 +578,7 @@ export function AdminDashboardPage() {
                   className="bg-white border border-admin-gray-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
                 >
                   <h2 id="audit-logs-heading" className="font-headline text-headline-md text-admin-gray-900">
-                    Administrative Audit Log
+                    System &amp; Security Audit Logs
                   </h2>
                   {auditLogs.length === 0 ? (
                     <p className="font-body text-body-md text-admin-gray-500">
