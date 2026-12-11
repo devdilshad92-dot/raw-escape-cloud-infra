@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   createAdminFinanceEntry,
   deleteAdminFinanceEntry,
@@ -13,7 +13,12 @@ import type {
   AdminFinancePnlResponse,
   AdminMonthlyPnlSummary,
 } from '../../types/admin';
-import { categoryLabel, formatPaise } from '../../utils/financeLedger';
+import {
+  categoryLabel,
+  FINANCE_CATEGORY_LABELS,
+  formatPaise,
+  todayIso,
+} from '../../utils/financeLedger';
 import { AdminFinanceEntryForm, type FinanceEntryDraft } from './AdminFinanceEntryForm';
 
 type GetToken = () => Promise<string | null>;
@@ -122,6 +127,8 @@ function SummaryCard({
 function MonthCards({ summary, previous }: { summary: AdminMonthlyPnlSummary; previous: AdminMonthlyPnlSummary }) {
   const netCollected = summary.collectedPaise - summary.refundedPaise;
   const delta = summary.netProfitPaise - previous.netProfitPaise;
+  const income = netCollected + summary.marginPaise;
+  const marginPct = income > 0 ? Math.round((summary.netProfitPaise / income) * 1000) / 10 : null;
   const comparison = previous.hasActivity
     ? `${formatPaise(delta, true)} vs ${monthLabel(previous.month)}`
     : 'No data for previous month';
@@ -161,7 +168,7 @@ function MonthCards({ summary, previous }: { summary: AdminMonthlyPnlSummary; pr
         label={summary.netProfitPaise < 0 ? 'Net loss' : 'Net profit'}
         caption="What is left"
         value={formatPaise(summary.netProfitPaise)}
-        hint={comparison}
+        hint={marginPct === null ? comparison : `${marginPct}% margin · ${comparison}`}
       />
     </div>
   );
@@ -208,6 +215,156 @@ function MoneySplitBar({ summary }: { summary: AdminMonthlyPnlSummary }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+const QUICK_AMOUNT_RE = /^\d{1,8}(\.\d{1,2})?$/;
+
+/**
+ * Quick tap-chip expense logger (Stitch Money & P&L): pick a trip-expense chip, an amount
+ * and the departing batch, then log it to that batch's ledger in one tap.
+ */
+function QuickExpenseLogger({
+  getToken,
+  batches,
+  onLogged,
+}: {
+  getToken: GetToken;
+  batches: AdminBatchPnlRow[];
+  onLogged: () => Promise<void>;
+}) {
+  const categories = Object.entries(FINANCE_CATEGORY_LABELS.EXPENSE);
+  const [category, setCategory] = useState(categories[0][0]);
+  const [amount, setAmount] = useState('');
+  const [batchId, setBatchId] = useState('');
+  const [note, setNote] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!batches.some((b) => b.batchId === batchId)) setBatchId(batches[0]?.batchId ?? '');
+  }, [batches, batchId]);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const cleaned = amount.replace(/[,\s₹]/g, '');
+    if (!QUICK_AMOUNT_RE.test(cleaned) || Number(cleaned) <= 0) {
+      setMessage({ ok: false, text: 'Enter an amount in ₹, e.g. 1200.' });
+      return;
+    }
+    if (!batchId) {
+      setMessage({ ok: false, text: 'Pick the batch this expense belongs to.' });
+      return;
+    }
+    setIsSaving(true);
+    setMessage(null);
+    try {
+      await createAdminFinanceEntry(await requireToken(getToken), {
+        kind: 'EXPENSE',
+        category,
+        batchId,
+        amountInr: cleaned,
+        entryDate: todayIso(),
+        note: note.trim() || null,
+      });
+      setAmount('');
+      setNote('');
+      setMessage({ ok: true, text: `Logged ${categoryLabel('EXPENSE', category)} ₹${cleaned}.` });
+      await onLogged();
+    } catch (err) {
+      setMessage({ ok: false, text: errorMessage(err, 'Unable to log expense.') });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <section
+      aria-labelledby="quick-expense-heading"
+      className="rounded-2xl border border-admin-gray-200 bg-white p-4 sm:p-6 shadow-sm flex flex-col gap-4"
+    >
+      <div>
+        <h3 id="quick-expense-heading" className="font-admin-display text-lg font-semibold text-admin-gray-900">
+          Quick Tap-Chip Expense Logger
+        </h3>
+        <p className="text-sm text-admin-gray-600">
+          Select a category chip, enter the amount, and log directly to the batch ledger.
+        </p>
+      </div>
+      <div role="radiogroup" aria-label="Expense category" className="flex flex-wrap gap-2">
+        {categories.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={category === value}
+            onClick={() => setCategory(value)}
+            className={`min-h-[40px] rounded-full px-4 text-sm font-semibold transition-colors ${
+              category === value
+                ? 'bg-admin-green-700 text-white'
+                : 'border border-admin-gray-200 bg-admin-gray-50 text-admin-gray-900 hover:bg-admin-gray-100'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {batches.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-admin-gray-300 p-3 text-sm text-admin-gray-500">
+          No batches depart this month, so there is no batch ledger to log to.
+        </p>
+      ) : (
+        <form
+          onSubmit={(e) => void submit(e)}
+          className="grid gap-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
+        >
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-semibold text-admin-gray-800">Amount (₹)</span>
+            <input
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="1200"
+              className="tabular-nums"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-semibold text-admin-gray-800">Batch</span>
+            <select value={batchId} onChange={(e) => setBatchId(e.target.value)}>
+              {batches.map((b) => (
+                <option key={b.batchId} value={b.batchId}>
+                  {b.tripTitle} · {b.batchCode}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-semibold text-admin-gray-800">Vendor note</span>
+            <input
+              value={note}
+              maxLength={200}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Optional"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={isSaving}
+            className="min-h-[44px] rounded-xl bg-admin-green-700 px-5 text-sm font-semibold text-white disabled:opacity-60"
+          >
+            {isSaving ? 'Logging…' : 'Log Expense'}
+          </button>
+        </form>
+      )}
+      {message && (
+        <p
+          role={message.ok ? 'status' : 'alert'}
+          className={`text-sm ${message.ok ? 'text-admin-green-600' : 'text-rose-700'}`}
+        >
+          {message.text}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -477,15 +634,26 @@ export function AdminFinancePnlPanel({ getToken, mode = 'full' }: AdminFinancePn
 
   return (
     <section
-      className="space-y-5 rounded-3xl border border-admin-gray-200 bg-admin-gray-100 p-4 sm:p-6"
+      className={
+        mode === 'full'
+          ? 'space-y-5'
+          : 'space-y-5 rounded-3xl border border-admin-gray-200 bg-admin-gray-100 p-4 sm:p-6'
+      }
       aria-labelledby="pnl-heading"
     >
       <div className="flex flex-wrap items-center gap-3">
         <div className="mr-auto">
-          <h2 id="pnl-heading" className="font-display text-xl font-semibold text-admin-gray-900">
-            Profit & Loss
+          <h2
+            id="pnl-heading"
+            className={`font-display font-semibold text-admin-gray-900 ${mode === 'full' ? 'text-[22px] leading-7' : 'text-xl'}`}
+          >
+            {mode === 'full' ? 'Financial Command & Profit & Loss' : 'Profit & Loss'}
           </h2>
-          <p className="text-sm text-admin-gray-500">Money in, money out, and what is left for {monthLabel(month)}.</p>
+          <p className="text-sm text-admin-gray-600">
+            {mode === 'full'
+              ? 'Track batch revenue, field expenses, overheads, and net margin in real time.'
+              : `Money in, money out, and what is left for ${monthLabel(month)}.`}
+          </p>
         </div>
         <div className="flex items-center rounded-full border border-admin-gray-200 bg-white p-1 shadow-sm">
           <button
@@ -524,6 +692,7 @@ export function AdminFinancePnlPanel({ getToken, mode = 'full' }: AdminFinancePn
 
       {mode === 'full' && pnl && (
         <>
+          <QuickExpenseLogger getToken={getToken} batches={pnl.batches} onLogged={() => load()} />
           <div>
             <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="font-display text-lg font-semibold text-admin-gray-900">Batches departing {monthLabel(month)}</h3>

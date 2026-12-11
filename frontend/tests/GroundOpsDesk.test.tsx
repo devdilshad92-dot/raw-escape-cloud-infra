@@ -270,6 +270,84 @@ describe('Finance P&L panel', () => {
   });
 });
 
+describe('Quick tap-chip expense logger', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const money = (month: string, over: Record<string, unknown> = {}) => ({
+    month,
+    collectedPaise: 1000000,
+    refundedPaise: 0,
+    marginPaise: 0,
+    expensePaise: 200000,
+    overheadPaise: 100000,
+    overheadByCategoryPaise: {},
+    netProfitPaise: 700000,
+    hasActivity: true,
+    ...over,
+  });
+  const batchRow = {
+    batchId: 'b-38',
+    tripTitle: 'Netravathi Peak Trek',
+    batchCode: 'Batch #38',
+    bookedSeats: 16,
+    totalSeats: 20,
+    collectedPaise: 1000000,
+    refundedPaise: 0,
+    marginPaise: 0,
+    expensePaise: 0,
+    netProfitPaise: 1000000,
+  };
+  const pnlResponse = {
+    month: '2026-12',
+    summary: money('2026-12'),
+    previous: money('2026-11', { hasActivity: false }),
+    batches: [batchRow],
+    overheads: [],
+  };
+
+  it('logs a chip expense to the chosen departing batch and shows the margin', async () => {
+    const posts: Record<string, unknown>[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('/api/admin/finance/entries') && init?.method === 'POST') {
+        posts.push(JSON.parse(String(init.body)));
+        return json({}, 201);
+      }
+      if (url.includes('/api/admin/finance/pnl')) return json(pnlResponse);
+      return json([]);
+    });
+
+    render(<AdminFinancePnlPanel getToken={async () => 'tok'} mode="full" />);
+    expect(await screen.findByTestId('pnl-summary-cards')).toHaveTextContent('70% margin');
+
+    const logger = screen.getByRole('region', { name: 'Quick Tap-Chip Expense Logger' });
+    fireEvent.click(within(logger).getByRole('radio', { name: 'Local Guide' }));
+    fireEvent.change(within(logger).getByLabelText('Amount (₹)'), { target: { value: '1,200' } });
+    fireEvent.click(within(logger).getByRole('button', { name: 'Log Expense' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toMatchObject({
+      kind: 'EXPENSE',
+      category: 'LOCAL_GUIDE',
+      batchId: 'b-38',
+      amountInr: '1200',
+    });
+    expect(await within(logger).findByRole('status')).toHaveTextContent('Logged Local Guide ₹1200.');
+  });
+
+  it('rejects an invalid amount without calling the API', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => json(pnlResponse));
+    render(<AdminFinancePnlPanel getToken={async () => 'tok'} mode="full" />);
+    const logger = await screen.findByRole('region', { name: 'Quick Tap-Chip Expense Logger' });
+    const before = fetchSpy.mock.calls.length;
+    fireEvent.change(within(logger).getByLabelText('Amount (₹)'), { target: { value: '0' } });
+    fireEvent.click(within(logger).getByRole('button', { name: 'Log Expense' }));
+    expect(await within(logger).findByRole('alert')).toHaveTextContent('Enter an amount');
+    expect(fetchSpy.mock.calls.length).toBe(before);
+  });
+});
+
 describe('Customer roster card', () => {
   afterEach(() => vi.restoreAllMocks());
 
