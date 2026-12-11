@@ -482,27 +482,22 @@ export function AdminSiteSettingsSection({
     >
       <div className="flex flex-wrap items-end justify-between gap-gutter-md">
         <div className="flex flex-col gap-1">
-          <p className="font-label text-[11px] leading-4 font-semibold uppercase tracking-[0.14em] text-admin-green-800">
-            Site &amp; Hero CMS
-          </p>
           <h2
             id="cms-settings-heading"
-            className="font-display text-headline-md text-admin-gray-900 tracking-normal [font-kerning:normal]"
+            className="font-admin-sans text-2xl sm:text-[1.75rem] font-bold tracking-tight text-admin-gray-900"
           >
-            Global Site Settings{' '}
-            <em className="inline-block px-[0.14em] font-normal italic text-admin-green-700">&amp;</em>{' '}
-            Landing Builder
+            Global Site Settings &amp; Landing Builder
           </h2>
-          <p className="font-body text-body-md text-admin-gray-500">
+          <p className="font-body text-body-md text-admin-gray-600">
             Brand identity, contact links, homepage hero, announcement bar and section order.
           </p>
         </div>
         {isDirty && (
           <span
             data-testid="unsaved-indicator"
-            className="inline-flex items-center gap-1.5 rounded-full border border-admin-green-700/25 bg-white px-3 py-1 font-label text-label-sm font-semibold text-admin-green-800"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#FFEDD5] px-3 py-1 font-mono text-[12px] font-medium text-[#9A5800]"
           >
-            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-accent" />
+            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#9A5800]" />
             Unsaved changes
           </span>
         )}
@@ -1051,7 +1046,7 @@ export function AdminSiteSettingsSection({
             <button
               type="submit"
               disabled={isSaving}
-              className="min-h-[48px] px-gutter-xl rounded-full bg-admin-green-700 text-white font-label text-label-lg hover:bg-admin-green-800 disabled:opacity-60 transition-colors"
+              className="w-full sm:w-auto min-h-[48px] px-6 rounded-xl bg-admin-green-700 text-white font-label text-label-lg shadow-sm hover:bg-admin-green-800 disabled:opacity-60 transition-colors"
             >
               {isSaving ? 'Publishing...' : 'Publish Changes'}
             </button>

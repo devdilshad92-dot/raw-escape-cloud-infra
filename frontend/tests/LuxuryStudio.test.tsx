@@ -274,13 +274,11 @@ describe('Site & Hero CMS studio', () => {
     expect(tabs[0]).toHaveFocus();
   });
 
-  it('keeps the italic ampersand in its own box so it cannot overlap the heading', async () => {
+  it('renders the studio heading as plain text with no inline glyph boxes that could overlap', async () => {
     await renderSettings();
     const heading = screen.getByRole('heading', { name: 'Global Site Settings & Landing Builder' });
-    const em = heading.querySelector('em')!;
-    expect(em).toHaveTextContent('&');
-    expect(em.className).toContain('inline-block');
-    expect(em.className).toMatch(/px-\[0\.14em\]/);
+    expect(heading.querySelector('em')).toBeNull();
+    expect(heading.className).toContain('font-admin-sans');
   });
 
   it('syncs unsaved headline, announcement, section order and motion preset into the preview', async () => {
