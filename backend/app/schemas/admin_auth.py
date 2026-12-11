@@ -36,6 +36,7 @@ class AdminProfileSchema(CamelModel):
     full_name: str
     role: str
     permissions: list[str]
+    is_active: bool = True
     last_login_at: datetime | None = None
 
 

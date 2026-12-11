@@ -19,6 +19,7 @@ class AdminRoleSlug(StrEnum):
     OPERATIONS_MANAGER = "operations_manager"
     FINANCE_MANAGER = "finance_manager"
     CONTENT_MANAGER = "content_manager"
+    TREK_LEADER = "trek_leader"
 
 
 class AdminRole(TimestampMixin, Base):

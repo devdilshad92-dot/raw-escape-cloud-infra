@@ -15,9 +15,10 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import BUSINESS_TZ, today_ist
-from app.core.exceptions import AppError, NotFoundError
+from app.core.exceptions import AppError, ForbiddenError, NotFoundError
 from app.models import (
     FINANCE_CATEGORIES,
+    AdminRoleSlug,
     AdminUser,
     AuditLog,
     Batch,
@@ -279,9 +280,19 @@ async def get_batch_finance(db: AsyncSession, batch_id: uuid.UUID) -> AdminBatch
     return AdminBatchFinanceResponse(pnl=pnl, entries=[_entry_response(e) for e in entries])
 
 
+def _assert_kind_allowed(admin: AdminUser, kind: str) -> None:
+    """Operations managers log batch expenses only; overheads and margins are finance work."""
+    if (
+        admin.role.slug == AdminRoleSlug.OPERATIONS_MANAGER.value
+        and kind != FinanceEntryKind.EXPENSE.value
+    ):
+        raise ForbiddenError("Your role may only log batch expenses.")
+
+
 async def create_finance_entry(
     db: AsyncSession, payload: AdminFinanceEntryCreateRequest, *, admin: AdminUser
 ) -> AdminFinanceEntryResponse:
+    _assert_kind_allowed(admin, payload.kind)
     category = _validate_category(payload.kind, payload.category)
     if payload.kind == FinanceEntryKind.EXPENSE.value and payload.batch_id is None:
         raise AppError("Trip expenses must be logged against a batch.", status_code=422)
@@ -325,6 +336,7 @@ async def update_finance_entry(
     admin: AdminUser,
 ) -> AdminFinanceEntryResponse:
     entry = await _get_entry(db, entry_id)
+    _assert_kind_allowed(admin, entry.kind)
     fields = payload.model_fields_set
     if "category" in fields and payload.category is not None:
         entry.category = _validate_category(entry.kind, payload.category)
@@ -343,6 +355,7 @@ async def update_finance_entry(
 
 async def delete_finance_entry(db: AsyncSession, entry_id: uuid.UUID, *, admin: AdminUser) -> None:
     entry = await _get_entry(db, entry_id)
+    _assert_kind_allowed(admin, entry.kind)
     _audit(db, admin=admin, action="finance.entry_deleted", entry=entry)
     await db.delete(entry)
     await db.commit()
