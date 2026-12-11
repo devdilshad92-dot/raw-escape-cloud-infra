@@ -8,7 +8,7 @@ from app.api.deps.auth import require_roles
 from app.api.deps.rate_limit import limit_payment_calls
 from app.core.database import get_db
 from app.integrations.razorpay.client import RazorpayGateway, get_razorpay_gateway
-from app.models import AdminRoleSlug, AdminUser
+from app.models import AdminRoleSlug, AdminUser, StaffCapability
 from app.schemas.payment import (
     PaymentOrderCreateRequest,
     PaymentOrderResponse,
@@ -28,6 +28,10 @@ from app.services.payment import (
 public_payments_router = APIRouter(prefix="/public/payments", tags=["payments"])
 webhooks_router = APIRouter(prefix="/webhooks", tags=["webhooks"])
 admin_payments_router = APIRouter(prefix="/admin/bookings", tags=["admin-payments"])
+
+_REFUND_GUARD = require_roles(
+    AdminRoleSlug.FINANCE_MANAGER, capability=StaffCapability.ISSUE_REFUNDS
+)
 
 
 @public_payments_router.post(
@@ -102,7 +106,7 @@ async def request_booking_refund(
     payload: RefundCreateRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
     gateway: Annotated[RazorpayGateway, Depends(get_razorpay_gateway)],
-    admin: Annotated[AdminUser, Depends(require_roles(AdminRoleSlug.FINANCE_MANAGER))],
+    admin: Annotated[AdminUser, Depends(_REFUND_GUARD)],
 ) -> RefundResponse:
     """Initiate a Razorpay refund (restricted to Finance Manager / Super Admin)."""
     return await initiate_admin_refund(
