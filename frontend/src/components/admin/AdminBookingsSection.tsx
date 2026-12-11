@@ -45,6 +45,8 @@ interface AdminBookingsSectionProps {
   canInitiateRefund: boolean;
   /** Record an advance booking's balance collected offline. */
   canRecordBalance?: boolean;
+  /** Ground actions (check-in, forest permit); defaults to `canUpdateStatus`. */
+  canToggleFieldOps?: boolean;
   getToken: () => Promise<string | null>;
   onBookingsChange: (next: AdminBookingSummary[]) => void;
   /** Jump to the dedicated Offline Booking (WhatsApp Desk) section. */
@@ -141,6 +143,7 @@ export function AdminBookingsSection({
   canUpdateStatus,
   canInitiateRefund,
   canRecordBalance = false,
+  canToggleFieldOps = canUpdateStatus,
   getToken,
   onBookingsChange,
   onOpenOfflineDesk,
@@ -851,7 +854,7 @@ export function AdminBookingsSection({
               const batch = batchesById.get(booking.batchId);
               const trip = batch ? tripsById.get(batch.tripId) : undefined;
               const showCheckIn =
-                canUpdateStatus &&
+                canToggleFieldOps &&
                 (booking.status === 'CONFIRMED' || booking.status === 'COMPLETED');
               const showRecordBalance =
                 canRecordBalance &&
@@ -931,8 +934,9 @@ export function AdminBookingsSection({
                         {booking.checkedInAt ? 'Checked In ✓' : 'Check In'}
                       </button>
                     )}
-                    {canUpdateStatus && (
+                    {(canToggleFieldOps || canUpdateStatus) && (
                       <div className="grid grid-cols-2 gap-2">
+                        {canToggleFieldOps && (
                         <button
                           type="button"
                           disabled={isBusy}
@@ -945,6 +949,8 @@ export function AdminBookingsSection({
                         >
                           {booking.forestPermitTaken ? 'Permit Taken ✓' : 'Permit Pending'}
                         </button>
+                        )}
+                        {canUpdateStatus && (
                         <button
                           type="button"
                           onClick={() => openRosterEditor(booking)}
@@ -952,6 +958,7 @@ export function AdminBookingsSection({
                         >
                           Roster ({booking.travelers?.length ?? booking.seatCount})
                         </button>
+                        )}
                       </div>
                     )}
                     <div className="grid grid-cols-2 gap-2">
@@ -1045,7 +1052,7 @@ export function AdminBookingsSection({
               <th className={ADMIN_TABLE_TH}>Seats</th>
               <th className={ADMIN_TABLE_TH}>Amount</th>
               <th className={ADMIN_TABLE_TH}>Status</th>
-              {(canUpdateStatus || canInitiateRefund || canRecordBalance) && (
+              {(canUpdateStatus || canInitiateRefund || canRecordBalance || canToggleFieldOps) && (
                 <th className={`${ADMIN_TABLE_TH} text-right`}>Actions</th>
               )}
             </tr>
@@ -1147,7 +1154,7 @@ export function AdminBookingsSection({
                   <td className={ADMIN_TABLE_TD}>
                     <div className="flex flex-col items-start gap-1">
                       <span className={statusBadgeClass(booking.status)}>{booking.status}</span>
-                      {canUpdateStatus ? (
+                      {canToggleFieldOps ? (
                         <button
                           type="button"
                           disabled={isBusy}
@@ -1168,7 +1175,7 @@ export function AdminBookingsSection({
                       )}
                     </div>
                   </td>
-                  {(canUpdateStatus || canInitiateRefund || canRecordBalance) && (() => {
+                  {(canUpdateStatus || canInitiateRefund || canRecordBalance || canToggleFieldOps) && (() => {
                     const showComplete = canUpdateStatus && booking.status === 'CONFIRMED';
                     const showRecordBalance =
                       canRecordBalance &&
@@ -1207,7 +1214,7 @@ export function AdminBookingsSection({
                             Roster ({booking.travelers?.length ?? booking.seatCount})
                           </button>
                         )}
-                        {canUpdateStatus &&
+                        {canToggleFieldOps &&
                           (booking.status === 'CONFIRMED' || booking.status === 'COMPLETED') && (
                             <button
                               type="button"
