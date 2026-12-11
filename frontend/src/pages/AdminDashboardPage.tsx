@@ -11,6 +11,7 @@ import {
   AdminWorkspacePills,
 } from '../components/admin/AdminSidebar';
 import { AdminFinancePnlPanel } from '../components/admin/AdminFinancePnlPanel';
+import { AdminTeamSection } from '../components/admin/AdminTeamSection';
 import { ADMIN_TAB_LABELS } from '../utils/adminTabLabels';
 import {
   COMMUNITY_TABS,
@@ -68,6 +69,7 @@ import type {
 } from '../types/admin';
 import {
   getAllowedTabs,
+  getDefaultTab,
   getRoleCapabilities,
   type AdminTabKey,
 } from '../utils/adminRoles';
@@ -118,12 +120,9 @@ export function AdminDashboardPage() {
   );
   const allowedTabs = useMemo(() => getAllowedTabs(admin?.role ?? ''), [admin?.role]);
 
-  // Land on the role's primary desk: ops on the WhatsApp Desk, content on the Site CMS.
+  // Land on the role's home tab: desk for ops and trek leaders, P&L for finance, CMS for content.
   const [activeTab, setActiveTab] = useState<AdminTabKey>(
-    () =>
-      (['offline', 'overview', 'cms'] as AdminTabKey[]).find((t) => allowedTabs.includes(t)) ??
-      allowedTabs[0] ??
-      'media',
+    () => getDefaultTab(admin?.role ?? '') ?? 'media',
   );
 
   const [settings, setSettings] = useState<AdminSettingsRecord | null>(null);
@@ -480,6 +479,7 @@ export function AdminDashboardPage() {
                     trips={trips}
                     canManageCategories={capabilities.canManageCategories}
                     canManageTrips={capabilities.canManageTrips}
+                    canDeleteTrips={capabilities.canDeleteTrips}
                     canGenerateBrochures={capabilities.canGenerateBrochures}
                     getToken={getValidAccessToken}
                     onCategoriesChange={setCategories}
@@ -518,6 +518,7 @@ export function AdminDashboardPage() {
                   canUpdateStatus={capabilities.canUpdateBookingStatus}
                   canInitiateRefund={capabilities.canInitiateRefund}
                   canRecordBalance={capabilities.canRecordBalancePayments}
+                  canToggleFieldOps={capabilities.canToggleFieldOps}
                   getToken={getValidAccessToken}
                   onBookingsChange={setBookings}
                   onOpenOfflineDesk={
@@ -572,7 +573,11 @@ export function AdminDashboardPage() {
               )}
 
               {activeTab === 'money' && capabilities.canViewFinance && (
-                <AdminFinancePnlPanel getToken={getValidAccessToken} mode="full" />
+                <AdminFinancePnlPanel
+                  getToken={getValidAccessToken}
+                  mode="full"
+                  canManageOverheads={capabilities.canManageOverheads}
+                />
               )}
 
               {activeTab === 'media' && capabilities.canUploadMedia && (
@@ -710,6 +715,10 @@ export function AdminDashboardPage() {
                     </>
                   )}
                 </section>
+              )}
+
+              {activeTab === 'team' && capabilities.canManageTeam && (
+                <AdminTeamSection getToken={getValidAccessToken} currentAdminId={admin.id} />
               )}
             </Suspense>
           )}
