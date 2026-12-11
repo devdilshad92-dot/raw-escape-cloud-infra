@@ -205,10 +205,10 @@
 @layer components {
   .admin-studio,
   .admin-studio :is(.font-body, .font-label, .font-title) {
-    font-family: 'Instrument Sans', system-ui, sans-serif;
+    font-family: 'Inter', system-ui, sans-serif;
   }
   .admin-studio :is(.font-headline, .font-display, .font-serif) {
-    font-family: 'Mulish', 'Instrument Sans', system-ui, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
     font-weight: 700;
     letter-spacing: -0.01em;
   }
@@ -285,7 +285,7 @@
   /* Fieldset titles inside editors read as section headings (Stitch "Trust Badges"). */
   .admin-studio legend.font-label.text-label-lg {
     @apply text-[17px] font-semibold text-admin-gray-900;
-    font-family: 'Instrument Sans', system-ui, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   }
 
   /* Checkboxes and radios become pill toggles; the native control stays focusable. */
@@ -320,7 +320,7 @@
     @apply transition-[background-color,box-shadow,transform] duration-150;
   }
   .admin-studio button:is([class~='bg-admin-green-700']):not(:disabled):hover {
-    @apply bg-admin-green-800 shadow-[0_6px_16px_-8px_rgba(11,31,23,0.45)];
+    @apply bg-admin-green-600 shadow-[0_6px_16px_-8px_rgba(11,31,23,0.45)];
   }
   .admin-studio button:is([class~='bg-admin-green-700'], [class~='border-admin-gray-200']):not(:disabled):active {
     transform: scale(0.98);

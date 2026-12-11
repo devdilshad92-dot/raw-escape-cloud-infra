@@ -11,34 +11,41 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Admin Studio palette from the Google Stitch admin screens: forest #1E3F24 primary,
-        // olive #4A6B22 accent, off-white #F8F9F6 canvas, #F0F1EE panels, #C2C8BF outlines.
-        // Shade scales mirror Tailwind's so admin classes read like slate/emerald.
+        // Admin Command Center palette (Google Stitch "Command Center" screens, 2026-12-11):
+        // canvas #FAF8F5, surface-muted #F5F2EC, stone border #E7E5E4, ink #111815,
+        // pine #0F2922 primary, emerald-deep #1E4D3B, emerald-soft #EBF3EC.
+        // Shade scales mirror Tailwind's so admin classes read like stone/emerald.
         'admin-gray': {
-          50: '#F8F9F6',
-          100: '#F0F1EE',
-          200: '#DCE0D8',
-          300: '#C2C8BF',
-          400: '#8F968D',
-          500: '#5C635B',
-          600: '#424841',
-          700: '#2F3430',
-          800: '#232724',
-          900: '#191C1B',
-          950: '#0F1210',
+          50: '#FAF8F5',
+          100: '#F5F2EC',
+          200: '#E7E5E4',
+          300: '#D6D3D1',
+          400: '#A8A29E',
+          500: '#78716C',
+          600: '#57534E',
+          700: '#44403C',
+          800: '#292524',
+          900: '#111815',
+          950: '#0A0F0D',
         },
         'admin-green': {
-          50: '#EEF6EA',
-          100: '#D3FBD4',
-          200: '#C5EDC6',
-          300: '#9CCB98',
-          400: '#6E9E66',
-          500: '#4A6B22',
-          600: '#2E6F38',
-          700: '#1E3F24',
-          800: '#16301B',
-          900: '#0F2413',
-          950: '#002109',
+          50: '#EBF3EC',
+          100: '#DCEBDD',
+          200: '#C3DCC6',
+          300: '#9CC3A3',
+          400: '#5E8F6F',
+          500: '#3F5B12',
+          600: '#1E4D3B',
+          700: '#0F2922',
+          800: '#0B211B',
+          900: '#071812',
+          950: '#04100A',
+        },
+        // Command Center chips: gold-soft eyebrow pills (#EEF4E3 / #3F5B12). Amber pills use
+        // Tailwind amber-100 / amber-800, which match the Stitch amber-soft tokens exactly.
+        'admin-gold': {
+          50: '#EEF4E3',
+          800: '#3F5B12',
         },
         // Brand aliases (AGENTS.md Section 7), retuned for the editorial luxury palette.
         'deep-forest-green': '#0B1F17',
@@ -120,8 +127,8 @@ const config: Config = {
         body: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
         label: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
         mono: ['"Spline Sans Mono"', 'monospace'],
-        'admin-sans': ['"Instrument Sans"', 'system-ui', 'sans-serif'],
-        'admin-display': ['"Mulish"', '"Instrument Sans"', 'system-ui', 'sans-serif'],
+        'admin-sans': ['"Inter"', 'system-ui', 'sans-serif'],
+        'admin-display': ['"Plus Jakarta Sans"', '"Inter"', 'system-ui', 'sans-serif'],
       },
       fontSize: {
         'display-xl': ['60px', { lineHeight: '62px', letterSpacing: '-1.5px', fontWeight: '600' }],
