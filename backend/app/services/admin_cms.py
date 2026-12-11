@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import case, func, or_, select, update
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -18,6 +19,7 @@ from app.models import (
     BookingStatusHistory,
     Category,
     Payment,
+    PaymentPurpose,
     Review,
     SiteSettings,
     SocialGalleryItem,
@@ -39,6 +41,7 @@ from app.schemas.admin_cms import (
     AdminCategoryUpdateRequest,
     AdminCheckInUpdateRequest,
     AdminForestPermitUpdateRequest,
+    AdminGearPaymentSummary,
     AdminOfflineBookingCreateRequest,
     AdminRecordPaymentRequest,
     AdminReviewCreateRequest,
@@ -830,14 +833,48 @@ def _to_admin_booking_summary(booking: Booking) -> AdminBookingSummaryResponse:
         summary.amount_paid_inr = max(0, booking.total_amount_inr - booking.balance_due_inr)
     else:
         summary.amount_paid_inr = 0
+    summary.gear_payments = _gear_payment_summaries(booking)
     return summary
+
+
+def _gear_payment_summaries(booking: Booking) -> list[AdminGearPaymentSummary]:
+    """Captured gear payments with what is already refunded or pending.
+
+    Only when payments and refunds were eager-loaded; never triggers a lazy load.
+    """
+    unloaded = sa_inspect(booking).unloaded
+    if "payments" in unloaded or "refunds" in unloaded:
+        return []
+    out: list[AdminGearPaymentSummary] = []
+    for payment in booking.payments:
+        if payment.purpose != PaymentPurpose.ADDONS.value or payment.status != "CAPTURED":
+            continue
+        refunded = sum(
+            r.amount_paise
+            for r in booking.refunds
+            if r.payment_id == payment.id and r.status in {"PENDING", "PROCESSED"}
+        )
+        out.append(
+            AdminGearPaymentSummary(
+                id=payment.id,
+                amount_paise=payment.amount_paise,
+                status=payment.status,
+                refunded_paise=refunded,
+                created_at=payment.created_at,
+            )
+        )
+    return out
 
 
 async def _reload_booking_for_summary(db: AsyncSession, booking_id: uuid.UUID) -> Booking:
     booking = (
         await db.execute(
             select(Booking)
-            .options(selectinload(Booking.travelers))
+            .options(
+                selectinload(Booking.travelers),
+                selectinload(Booking.payments),
+                selectinload(Booking.refunds),
+            )
             .where(Booking.id == booking_id)
             .execution_options(populate_existing=True)
         )
@@ -856,7 +893,11 @@ async def list_admin_bookings(
 ) -> list[AdminBookingSummaryResponse]:
     stmt = (
         select(Booking)
-        .options(selectinload(Booking.travelers))
+        .options(
+            selectinload(Booking.travelers),
+            selectinload(Booking.payments),
+            selectinload(Booking.refunds),
+        )
         .order_by(Booking.created_at.desc())
     )
     if trip_id is not None:

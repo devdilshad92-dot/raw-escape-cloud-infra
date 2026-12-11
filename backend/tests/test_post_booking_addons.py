@@ -510,6 +510,20 @@ async def test_admin_refunds_a_gear_payment_without_touching_the_booking(
     )
     assert again.status_code == 409
 
+    # The admin ledger lists the gear payment with its pending refund, so the UI can offer it.
+    listed = await client.get("/api/admin/bookings", headers=finance)
+    assert listed.status_code == 200, listed.text
+    row = next(b for b in listed.json() if b["id"] == str(booking.id))
+    assert row["gearPayments"] == [
+        {
+            "id": str(payment.id),
+            "amountPaise": payment.amount_paise,
+            "status": "CAPTURED",
+            "refundedPaise": payment.amount_paise,
+            "createdAt": row["gearPayments"][0]["createdAt"],
+        }
+    ]
+
     # The processed-refund webhook records the refund but leaves the booking alone.
     body = {
         "event": "refund.processed",

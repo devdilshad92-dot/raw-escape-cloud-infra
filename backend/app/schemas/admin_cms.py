@@ -858,6 +858,16 @@ class AdminTravelerSummary(CamelModel):
     id_photo_uploaded: bool = False
 
 
+class AdminGearPaymentSummary(CamelModel):
+    """A captured gear (ADDONS) payment on a booking, so admins can refund it."""
+
+    id: uuid.UUID
+    amount_paise: int
+    status: str
+    refunded_paise: int = 0
+    created_at: datetime
+
+
 class AdminBookingSummaryResponse(CamelModel):
     id: uuid.UUID
     public_reference: str
@@ -892,6 +902,7 @@ class AdminBookingSummaryResponse(CamelModel):
     package_pickup_location: str | None = None
     gear_addons: list[GearAddonSchema] = Field(default_factory=list)
     addons_total_inr: int = 0
+    gear_payments: list[AdminGearPaymentSummary] = Field(default_factory=list)
     travelers: list[AdminTravelerSummary] = Field(default_factory=list)
     reserved_until: datetime | None = None
     confirmed_at: datetime | None = None
