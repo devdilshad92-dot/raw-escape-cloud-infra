@@ -253,6 +253,8 @@ describe('AdminDashboardPage', () => {
 
     renderDashboard();
 
+    // Super admins land on the WhatsApp Desk; Overview & Health is its second pill.
+    fireEvent.click(await screen.findByRole('button', { name: 'Overview & Health' }));
     expect(
       await screen.findByRole('heading', { name: 'Live Operations & System Health' }),
     ).toBeInTheDocument();
@@ -269,8 +271,8 @@ describe('AdminDashboardPage', () => {
       ).not.toBeInTheDocument();
     });
 
-    // Switch to Site & Hero CMS and save settings
-    fireEvent.click(screen.getAllByRole('button', { name: 'Site & Hero CMS' })[0]);
+    // Switch to Website & System (opens Site CMS) and save settings
+    fireEvent.click(screen.getAllByRole('button', { name: 'Website & System' })[0]);
     expect(
       await screen.findByRole('heading', { name: /global site settings & landing builder/i }),
     ).toBeInTheDocument();
@@ -279,15 +281,15 @@ describe('AdminDashboardPage', () => {
       await screen.findByText('Site settings and landing layout published.'),
     ).toBeInTheDocument();
 
-    // Switch to S3 Media Upload and upload a file via presigned URL
-    fireEvent.click(screen.getAllByRole('button', { name: 'S3 Media Upload' })[0]);
+    // Switch to the Media Library pill and upload a file via presigned URL
+    fireEvent.click(screen.getByRole('button', { name: 'Media Library' }));
     const fileInput = screen.getByLabelText(/select file for direct s3 upload/i);
     const mockFile = new File(['image-bytes'], 'banner.webp', { type: 'image/webp' });
     fireEvent.change(fileInput, { target: { files: [mockFile] } });
     expect(await screen.findByText('[public] public/hero/banner.webp')).toBeInTheDocument();
 
-    // Switch to Batches & Capacity and create a batch
-    fireEvent.click(screen.getAllByRole('button', { name: 'Batches & Capacity' })[0]);
+    // Switch to Trips & Batches (opens Batches & Capacity) and create a batch
+    fireEvent.click(screen.getAllByRole('button', { name: 'Trips & Batches' })[0]);
     fireEvent.change(screen.getByPlaceholderText('Batch #40'), { target: { value: 'Batch #39' } });
     fireEvent.change(screen.getByLabelText('Start Date'), { target: { value: '2026-12-26' } });
     fireEvent.change(screen.getByLabelText('End Date'), { target: { value: '2026-12-27' } });
@@ -297,7 +299,8 @@ describe('AdminDashboardPage', () => {
     // Switch to Bookings & Refunds and initiate refund
     fireEvent.click(screen.getAllByRole('button', { name: 'Bookings & Refunds' })[0]);
     expect(await screen.findByText('RE-BOOK0001')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Refund' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'More actions for RE-BOOK0001' })[0]);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Refund' }));
     fireEvent.change(screen.getByPlaceholderText('Reason for refund'), {
       target: { value: 'Weather reschedule' },
     });
@@ -333,9 +336,10 @@ describe('AdminDashboardPage', () => {
     ).toBeInTheDocument();
 
     // Content manager sees CMS, Catalog, Media, but NOT Overview, Batches, Bookings, or Audit
-    expect(screen.getAllByRole('button', { name: 'Categories & Trips' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'Trips & Batches' }).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Bookings & Refunds' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Batches & Capacity' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'WhatsApp Desk' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Profit & Loss' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Admin Telemetry' })).not.toBeInTheDocument();
 
     // Ensure restricted admin endpoints were never called

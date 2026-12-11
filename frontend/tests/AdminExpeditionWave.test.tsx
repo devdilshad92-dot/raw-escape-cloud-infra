@@ -128,8 +128,9 @@ describe('Admin Expedition Wave CMS & Q&A Moderation', () => {
     });
     expect(screen.getByText('Site settings and landing layout published.')).toBeInTheDocument();
 
-    // Switch to Expedition Q&A tab (first match in responsive desktop/mobile tabs)
-    fireEvent.click(screen.getAllByRole('button', { name: 'Expedition Q&A' })[0]);
+    // Community Inbox pill, then its Q&A switcher
+    fireEvent.click(screen.getByRole('button', { name: 'Community Inbox' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Q&A' }));
     expect(await screen.findByText('Do you rent gaiters at Sankri base camp?')).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Expedition Leader Reply'), {

@@ -76,10 +76,12 @@ describe('Mobile admin section switcher', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Open admin navigation' }));
     const drawer = await screen.findByRole('dialog', { name: 'Admin navigation' });
 
-    fireEvent.click(within(drawer).getByRole('button', { name: 'Expedition Q&A' }));
-    expect(await screen.findByTestId('admin-questions-section')).toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Website & System' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Admin navigation' })).not.toBeInTheDocument(),
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Community Inbox' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Q&A' }));
+    expect(await screen.findByTestId('admin-questions-section')).toBeInTheDocument();
   });
 });

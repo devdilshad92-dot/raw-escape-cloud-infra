@@ -1,22 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  CalendarCheck,
-  CircleHelp,
-  CloudUpload,
-  Contact,
   ExternalLink,
-  Hourglass,
-  Images,
-  LayoutDashboard,
+  Globe,
+  Landmark,
   LogOut,
   MessageSquareText,
-  MessagesSquare,
   Mountain,
-  PanelsTopLeft,
-  ScrollText,
-  Star,
   Ticket,
-  TicketPercent,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
@@ -25,78 +15,95 @@ import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { SURFACE_ENTER_TRANSITION, SURFACE_EXIT_TRANSITION } from '../../styles/motion';
 import type { AdminProfile } from '../../types/admin';
 import type { AdminTabKey } from '../../utils/adminRoles';
-import { ADMIN_TAB_LABELS } from '../../utils/adminTabLabels';
+import type { AdminWorkspace, AdminWorkspaceKey } from '../../utils/adminWorkspaces';
 import { CloseIcon, RawEscapeMark } from '../common/Icons';
 
-interface AdminSidebarProps {
+const WORKSPACE_ICONS: Record<AdminWorkspaceKey, LucideIcon> = {
+  desk: MessageSquareText,
+  bookings: Ticket,
+  trips: Mountain,
+  money: Landmark,
+  website: Globe,
+};
+
+interface AdminNavProps {
   admin: AdminProfile;
   siteTitle?: string | null;
-  allowedTabs: AdminTabKey[];
-  activeTab: AdminTabKey;
-  onSelectTab: (tab: AdminTabKey) => void;
+  workspaces: AdminWorkspace[];
+  activeWorkspace: AdminWorkspaceKey;
+  onSelectWorkspace: (key: AdminWorkspaceKey) => void;
   onSignOut: () => void;
 }
 
-const TAB_ICONS: Record<AdminTabKey, LucideIcon> = {
-  overview: LayoutDashboard,
-  offline: MessageSquareText,
-  cms: PanelsTopLeft,
-  gallery: Images,
-  reviews: Star,
-  faqs: CircleHelp,
-  questions: MessagesSquare,
-  catalog: Mountain,
-  batches: CalendarCheck,
-  bookings: Ticket,
-  promos: TicketPercent,
-  waitlist: Hourglass,
-  leads: Contact,
-  media: CloudUpload,
-  audit: ScrollText,
-};
-
-function navButtonClass(selected: boolean): string {
+function navItemClass(selected: boolean): string {
   const base =
     'w-full flex items-center gap-2.5 text-left px-3 min-h-[40px] rounded-xl font-label text-label-sm transition-colors';
   return selected
-    ? `${base} bg-admin-green-700 text-white shadow-sm`
-    : `${base} text-admin-gray-700 hover:bg-admin-gray-200/70 hover:text-admin-gray-900`;
-}
-
-function NavLabel({ tab }: { tab: AdminTabKey }) {
-  const Icon = TAB_ICONS[tab];
-  return (
-    <>
-      <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} aria-hidden />
-      <span className="truncate">{ADMIN_TAB_LABELS[tab]}</span>
-    </>
-  );
+    ? `${base} bg-admin-green-700 text-white`
+    : `${base} text-admin-gray-600 hover:bg-admin-gray-100 hover:text-admin-gray-900`;
 }
 
 function Brand({ siteTitle }: { siteTitle?: string | null }) {
   return (
-    <div className="flex items-center gap-gutter-sm">
+    <div className="flex items-center gap-gutter-sm px-1">
       <div className="w-9 h-9 rounded-full bg-admin-green-700 text-white flex items-center justify-center shrink-0">
         <RawEscapeMark className="w-4 h-4" />
       </div>
       <div className="flex flex-col min-w-0">
-        <span className="font-admin-sans text-[17px] font-semibold text-admin-gray-900 leading-tight truncate">
+        <span className="font-admin-display text-[15px] font-semibold text-admin-gray-900 leading-tight truncate">
           {siteTitle ?? 'Operations CMS'}
         </span>
-        <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-admin-green-500 leading-tight">
-          Admin Studio
+        <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-admin-gold-800 leading-tight">
+          Command Center
         </span>
       </div>
     </div>
   );
 }
 
-function AccountFooter({ admin, onSignOut }: Pick<AdminSidebarProps, 'admin' | 'onSignOut'>) {
+function WorkspaceList({
+  workspaces,
+  activeWorkspace,
+  onSelect,
+  itemClassName = '',
+}: {
+  workspaces: AdminWorkspace[];
+  activeWorkspace: AdminWorkspaceKey;
+  onSelect: (key: AdminWorkspaceKey) => void;
+  itemClassName?: string;
+}) {
+  return (
+    <>
+      {workspaces.map((ws) => {
+        const Icon = WORKSPACE_ICONS[ws.key];
+        const selected = ws.key === activeWorkspace;
+        return (
+          <div key={ws.key} className="flex flex-col gap-1">
+            <span className="px-3 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-admin-gray-500">
+              {ws.group}
+            </span>
+            <button
+              type="button"
+              aria-current={selected ? 'page' : undefined}
+              onClick={() => onSelect(ws.key)}
+              className={`${navItemClass(selected)} ${itemClassName}`}
+            >
+              <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} aria-hidden />
+              <span className="truncate">{ws.label}</span>
+            </button>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+function AccountFooter({ admin, onSignOut }: Pick<AdminNavProps, 'admin' | 'onSignOut'>) {
   return (
     <div className="pt-gutter-md border-t border-admin-gray-200 flex flex-col gap-gutter-xs">
       <div className="px-1 flex flex-col gap-0.5 min-w-0">
         <span className="font-label text-label-sm text-admin-gray-900 truncate">{admin.fullName}</span>
-        <span className="font-mono text-mono-sm text-admin-green-700 truncate">{admin.role}</span>
+        <span className="font-mono text-mono-sm text-admin-gray-500 truncate">{admin.role}</span>
       </div>
       <Link
         to="/"
@@ -118,33 +125,27 @@ function AccountFooter({ admin, onSignOut }: Pick<AdminSidebarProps, 'admin' | '
 }
 
 /**
- * Pane 1 of the admin studio: a compact 220px navigation rail, shown from 1280px up.
- * Smaller screens use `AdminNavDrawer` from the frosted top bar instead.
+ * Command Center sidebar (Stitch): five grouped operational workspaces, shown from 1024px up.
+ * Smaller screens use `AdminBottomNav` plus `AdminNavDrawer` for account actions.
  */
 export function AdminSidebar({
   admin,
   siteTitle,
-  allowedTabs,
-  activeTab,
-  onSelectTab,
+  workspaces,
+  activeWorkspace,
+  onSelectWorkspace,
   onSignOut,
-}: AdminSidebarProps) {
+}: AdminNavProps) {
   return (
-    <aside className="hidden xl:flex xl:flex-col xl:w-[240px] xl:shrink-0 xl:sticky xl:top-0 xl:h-screen xl:overflow-y-auto bg-admin-gray-100 border-r border-admin-gray-200 px-3 py-gutter-md justify-between gap-gutter-md">
+    <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto bg-white border-r border-admin-gray-200 px-gutter-md py-gutter-lg justify-between gap-gutter-lg">
       <div className="flex flex-col gap-gutter-lg">
         <Brand siteTitle={siteTitle} />
-        <nav aria-label="Admin sections" className="flex flex-col gap-0.5">
-          {allowedTabs.map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              aria-current={activeTab === tab ? 'page' : undefined}
-              onClick={() => onSelectTab(tab)}
-              className={navButtonClass(activeTab === tab)}
-            >
-              <NavLabel tab={tab} />
-            </button>
-          ))}
+        <nav aria-label="Admin sections" className="flex flex-col gap-gutter-md">
+          <WorkspaceList
+            workspaces={workspaces}
+            activeWorkspace={activeWorkspace}
+            onSelect={onSelectWorkspace}
+          />
         </nav>
       </div>
       <AccountFooter admin={admin} onSignOut={onSignOut} />
@@ -152,20 +153,101 @@ export function AdminSidebar({
   );
 }
 
-interface AdminNavDrawerProps extends AdminSidebarProps {
+/** Fixed mobile thumb-bar with the five operational domains (Stitch mobile screens). */
+export function AdminBottomNav({
+  workspaces,
+  activeWorkspace,
+  onSelectWorkspace,
+}: Pick<AdminNavProps, 'workspaces' | 'activeWorkspace' | 'onSelectWorkspace'>) {
+  return (
+    <nav
+      aria-label="Admin sections (thumb bar)"
+      className="lg:hidden fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur-md border-t border-admin-gray-200 px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]"
+    >
+      <div
+        className="mx-auto grid max-w-md gap-1"
+        style={{ gridTemplateColumns: `repeat(${workspaces.length}, minmax(0, 1fr))` }}
+      >
+        {workspaces.map((ws) => {
+          const Icon = WORKSPACE_ICONS[ws.key];
+          const selected = ws.key === activeWorkspace;
+          return (
+            <button
+              key={ws.key}
+              type="button"
+              aria-current={selected ? 'page' : undefined}
+              aria-label={ws.label}
+              onClick={() => onSelectWorkspace(ws.key)}
+              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl transition-colors ${
+                selected
+                  ? 'bg-admin-green-50 text-admin-green-700'
+                  : 'text-admin-gray-600 hover:bg-admin-gray-100'
+              }`}
+            >
+              <Icon className="h-5 w-5" strokeWidth={1.8} aria-hidden />
+              <span className="font-label text-[11px] font-semibold leading-none" aria-hidden>
+                {ws.shortLabel}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
+/** Horizontal sub-pills for the active workspace (scrollable on phones). */
+export function AdminWorkspacePills({
+  workspace,
+  activeTab,
+  onSelectTab,
+}: {
+  workspace: AdminWorkspace;
+  activeTab: AdminTabKey;
+  onSelectTab: (tab: AdminTabKey) => void;
+}) {
+  if (workspace.pills.length < 2) return null;
+  return (
+    <nav
+      aria-label={`${workspace.label} sub-navigation`}
+      className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]"
+    >
+      {workspace.pills.map((p) => {
+        const selected = p.tabs.includes(activeTab);
+        return (
+          <button
+            key={p.label}
+            type="button"
+            aria-current={selected ? 'page' : undefined}
+            onClick={() => onSelectTab(p.tabs[0])}
+            className={`shrink-0 whitespace-nowrap rounded-full px-3.5 min-h-[34px] font-label text-label-sm transition-colors ${
+              selected
+                ? 'bg-admin-green-700 text-white'
+                : 'bg-white border border-admin-gray-200 text-admin-gray-600 hover:text-admin-gray-900'
+            }`}
+          >
+            {p.label}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+interface AdminNavDrawerProps extends AdminNavProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-/** Slide-over navigation for screens below 1280px; animates transform and opacity only. */
+/** Slide-over menu below 1024px: every workspace plus account actions. */
 export function AdminNavDrawer({
   isOpen,
   onClose,
   admin,
   siteTitle,
-  allowedTabs,
-  activeTab,
-  onSelectTab,
+  workspaces,
+  activeWorkspace,
+  onSelectWorkspace,
   onSignOut,
 }: AdminNavDrawerProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -178,7 +260,7 @@ export function AdminNavDrawer({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="xl:hidden fixed inset-0 z-50">
+        <div className="lg:hidden fixed inset-0 z-50">
           <motion.div
             aria-hidden="true"
             onClick={onClose}
@@ -210,21 +292,19 @@ export function AdminNavDrawer({
                 <CloseIcon className="w-5 h-5" />
               </button>
             </div>
-            <nav aria-label="Admin sections (menu)" className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5">
-              {allowedTabs.map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  aria-current={activeTab === tab ? 'page' : undefined}
-                  onClick={() => {
-                    onSelectTab(tab);
-                    onClose();
-                  }}
-                  className={`${navButtonClass(activeTab === tab)} min-h-[44px]`}
-                >
-                  <NavLabel tab={tab} />
-                </button>
-              ))}
+            <nav
+              aria-label="Admin sections (menu)"
+              className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-gutter-md"
+            >
+              <WorkspaceList
+                workspaces={workspaces}
+                activeWorkspace={activeWorkspace}
+                onSelect={(key) => {
+                  onSelectWorkspace(key);
+                  onClose();
+                }}
+                itemClassName="min-h-[44px]"
+              />
             </nav>
             <AccountFooter admin={admin} onSignOut={onSignOut} />
           </motion.div>

@@ -12,6 +12,7 @@ export type AdminTabKey =
   | 'promos'
   | 'waitlist'
   | 'leads'
+  | 'money'
   | 'media'
   | 'audit';
 
@@ -38,6 +39,8 @@ export interface AdminRoleCapabilities {
   canManagePromoCodes: boolean;
   canManageWaitlist: boolean;
   canManageLeads: boolean;
+  /** Mirrors the ops-or-finance guard on /api/admin/finance/*. */
+  canViewFinance: boolean;
   canUploadMedia: boolean;
   canViewAuditLogs: boolean;
 }
@@ -75,29 +78,31 @@ export function getRoleCapabilities(role: string): AdminRoleCapabilities {
     canManageWaitlist: isSuper || isOps,
     // Leads hold names and phone numbers: sales follow-up (operations) and super admin.
     canManageLeads: isSuper || isOps,
+    canViewFinance: isSuper || isOps || isFinance,
     canUploadMedia: isSuper || isOps || isContent || isFinance,
     canViewAuditLogs: isSuper,
   };
 }
 
+/** Allowed tabs in Command Center order (Desk, Bookings, Trips, Money, Website & System). */
 export function getAllowedTabs(role: string): AdminTabKey[] {
   const caps = getRoleCapabilities(role);
   const tabs: AdminTabKey[] = [];
-  if (caps.canViewTelemetry) tabs.push('overview');
   if (caps.canCreateOfflineBookings) tabs.push('offline');
-  if (caps.canManageSettings) tabs.push('cms');
-  if (caps.canManageSocialGallery) tabs.push('gallery');
-  if (caps.canManageReviews) tabs.push('reviews');
-  if (caps.canManageFaqs) tabs.push('faqs');
-  if (caps.canManageQuestions) tabs.push('questions');
-  if (caps.canViewTrips || caps.canViewCategories) tabs.push('catalog');
-  if (caps.canViewBatches) tabs.push('batches');
+  if (caps.canViewTelemetry) tabs.push('overview');
   if (caps.canViewBookings) tabs.push('bookings');
-  if (caps.canManagePromoCodes) tabs.push('promos');
   if (caps.canManageWaitlist) tabs.push('waitlist');
   if (caps.canManageLeads) tabs.push('leads');
+  if (caps.canManagePromoCodes) tabs.push('promos');
+  if (caps.canViewBatches) tabs.push('batches');
+  if (caps.canViewTrips || caps.canViewCategories) tabs.push('catalog');
+  if (caps.canViewFinance) tabs.push('money');
+  if (caps.canManageSettings) tabs.push('cms');
+  if (caps.canManageReviews) tabs.push('reviews');
+  if (caps.canManageQuestions) tabs.push('questions');
+  if (caps.canManageFaqs) tabs.push('faqs');
+  if (caps.canManageSocialGallery) tabs.push('gallery');
   if (caps.canUploadMedia) tabs.push('media');
   if (caps.canViewAuditLogs) tabs.push('audit');
   return tabs;
 }
-

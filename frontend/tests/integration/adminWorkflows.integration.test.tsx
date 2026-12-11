@@ -248,7 +248,8 @@ describe('admin workflows (integration)', () => {
       await screen.findByRole('heading', { name: /global site settings & landing builder/i }),
     ).toBeInTheDocument();
 
-    openTab('Traveller Reviews');
+    openTab('Website & System');
+    openTab('Community Inbox');
     await screen.findByText(/No reviews yet/);
     fireEvent.click(screen.getByRole('button', { name: 'Add Review' }));
     fireEvent.change(screen.getByLabelText('Author Name'), { target: { value: 'Meera S.' } });
@@ -286,7 +287,7 @@ describe('admin workflows (integration)', () => {
     renderApp('/admin/dashboard');
     await screen.findByRole('heading', { name: /global site settings & landing builder/i });
 
-    openTab('Categories & Trips');
+    openTab('Trips & Batches');
     fireEvent.change(await screen.findByPlaceholderText('coastal'), { target: { value: 'monsoon' } });
     fireEvent.change(screen.getByPlaceholderText('Coastal Treks'), {
       target: { value: 'Monsoon Treks' },
@@ -304,9 +305,10 @@ describe('admin workflows (integration)', () => {
     api.install();
 
     renderApp('/admin/dashboard');
-    expect((await screen.findAllByRole('button', { name: 'Batches & Capacity' })).length).toBeGreaterThan(0);
+    expect((await screen.findAllByRole('button', { name: 'Trips & Batches' })).length).toBeGreaterThan(0);
 
-    for (const hidden of ['Site & Hero CMS', 'Social Gallery', 'Traveller Reviews', 'Audit Logs']) {
+    openTab('Website & System');
+    for (const hidden of ['Site CMS', 'Social Gallery', 'Audit Logs']) {
       expect(screen.queryByRole('button', { name: hidden })).toBeNull();
     }
     await waitFor(() => expect(api.callsTo('GET', '/api/admin/bookings')).toHaveLength(1));
@@ -448,7 +450,8 @@ describe('admin workflows (integration)', () => {
     renderApp('/admin/dashboard');
     await screen.findByRole('heading', { name: /global site settings & landing builder/i });
 
-    openTab('Traveller Reviews');
+    openTab('Website & System');
+    openTab('Community Inbox');
     expect(await screen.findByText('Pending Approval')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Approve and publish story by Asha Menon' }));
     expect(await screen.findByText('Approved the story from Asha Menon.')).toBeInTheDocument();
@@ -459,7 +462,7 @@ describe('admin workflows (integration)', () => {
     // The filter no longer reports pending stories.
     expect(screen.getByRole('button', { name: 'Pending Approval' })).toBeInTheDocument();
 
-    openTab('FAQs');
+    fireEvent.click(screen.getByRole('tab', { name: 'FAQs' }));
     await screen.findByText(/No FAQs yet/);
     fireEvent.click(screen.getByRole('button', { name: 'Add FAQ' }));
     fireEvent.change(screen.getByLabelText('Question'), { target: { value: 'Is it safe?' } });

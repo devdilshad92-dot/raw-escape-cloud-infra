@@ -5,8 +5,20 @@ import { AdminBookingsSection } from '../components/admin/AdminBookingsSection';
 import { AdminOfflineBookingDesk } from '../components/admin/AdminOfflineBookingDesk';
 import { AdminCatalogSection } from '../components/admin/AdminCatalogSection';
 import { AdminOverviewSection } from '../components/admin/AdminOverviewSection';
-import { AdminNavDrawer, AdminSidebar } from '../components/admin/AdminSidebar';
-import { ADMIN_TAB_LABELS, ADMIN_TAB_TITLES } from '../utils/adminTabLabels';
+import {
+  AdminBottomNav,
+  AdminNavDrawer,
+  AdminSidebar,
+  AdminWorkspacePills,
+} from '../components/admin/AdminSidebar';
+import { AdminFinancePnlPanel } from '../components/admin/AdminFinancePnlPanel';
+import { ADMIN_TAB_LABELS } from '../utils/adminTabLabels';
+import {
+  COMMUNITY_TABS,
+  getAllowedWorkspaces,
+  workspaceForTab,
+  type AdminWorkspaceKey,
+} from '../utils/adminWorkspaces';
 import { MenuIcon } from '../components/common/Icons';
 import { AdminSiteSettingsSection } from '../components/admin/AdminSiteSettingsSection';
 import { AdminPromoCodesSection } from '../components/admin/AdminPromoCodesSection';
@@ -85,8 +97,12 @@ export function AdminDashboardPage() {
   );
   const allowedTabs = useMemo(() => getAllowedTabs(admin?.role ?? ''), [admin?.role]);
 
+  // Land on the role's primary desk: ops on the WhatsApp Desk, content on the Site CMS.
   const [activeTab, setActiveTab] = useState<AdminTabKey>(
-    () => allowedTabs[0] ?? 'media',
+    () =>
+      (['offline', 'overview', 'cms'] as AdminTabKey[]).find((t) => allowedTabs.includes(t)) ??
+      allowedTabs[0] ??
+      'media',
   );
 
   const [settings, setSettings] = useState<AdminSettingsRecord | null>(null);
@@ -112,6 +128,15 @@ export function AdminDashboardPage() {
 
   const [mediaCategory, setMediaCategory] = useState<UploadCategory>('trip_cover');
   const [uploadedAssets, setUploadedAssets] = useState<PresignedUploadResponse[]>([]);
+
+  const workspaces = useMemo(() => getAllowedWorkspaces(allowedTabs), [allowedTabs]);
+  const activeWorkspace =
+    workspaces.find((ws) => ws.key === workspaceForTab(activeTab).key) ?? workspaces[0];
+  const handleSelectWorkspace = (key: AdminWorkspaceKey) => {
+    const ws = workspaces.find((w) => w.key === key);
+    if (ws) setActiveTab(ws.pills[0].tabs[0]);
+  };
+  const communityTabs = COMMUNITY_TABS.filter((t) => allowedTabs.includes(t));
 
   useEffect(() => {
     if (allowedTabs.length > 0 && !allowedTabs.includes(activeTab)) {
@@ -233,14 +258,14 @@ export function AdminDashboardPage() {
   return (
     // overflow-x-clip (not hidden) keeps this from becoming a scroll container, so the sticky
     // top bar, navigation rail and live preview panes stick to the viewport.
-    <div className="admin-studio min-h-screen flex flex-col xl:flex-row bg-admin-gray-50 text-admin-gray-900 overflow-x-clip">
+    <div className="admin-studio min-h-screen flex flex-col lg:flex-row bg-admin-gray-50 text-admin-gray-900 overflow-x-clip">
       <Seo title="Admin Dashboard" siteTitle={settings?.siteTitle} noindex />
       <AdminSidebar
         admin={admin}
         siteTitle={settings?.siteTitle}
-        allowedTabs={allowedTabs}
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        workspaces={workspaces}
+        activeWorkspace={activeWorkspace?.key ?? 'desk'}
+        onSelectWorkspace={handleSelectWorkspace}
         onSignOut={handleSignOut}
       />
       <AdminNavDrawer
@@ -248,68 +273,96 @@ export function AdminDashboardPage() {
         onClose={() => setIsNavOpen(false)}
         admin={admin}
         siteTitle={settings?.siteTitle}
-        allowedTabs={allowedTabs}
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        workspaces={workspaces}
+        activeWorkspace={activeWorkspace?.key ?? 'desk'}
+        onSelectWorkspace={handleSelectWorkspace}
         onSignOut={handleSignOut}
       />
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 bg-admin-gray-50/85 backdrop-blur-md border-b border-admin-gray-200 px-3.5 sm:px-page-margin xl:px-gutter-lg py-2.5 xl:py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-gutter-sm min-w-0">
-            <button
-              type="button"
-              aria-label="Open admin navigation"
-              aria-expanded={isNavOpen}
-              onClick={() => setIsNavOpen(true)}
-              className="xl:hidden inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-full border border-admin-gray-200 bg-white hover:bg-admin-gray-100"
-            >
-              <MenuIcon className="w-5 h-5" />
-            </button>
-            <div className="min-w-0">
-              <p className="font-mono text-[11px] leading-4 uppercase tracking-[0.08em] text-admin-green-500 truncate">
-                {ADMIN_TAB_LABELS[activeTab]}
-              </p>
-              <h1 className="font-admin-sans text-[17px] xl:text-xl font-semibold tracking-tight text-admin-gray-900 truncate">
-                {ADMIN_TAB_TITLES[activeTab]}
-              </h1>
-              <p className="sr-only">
-                Signed in as {admin.fullName} ({admin.role})
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-gutter-sm">
-            {capabilities.canViewTelemetry && (
+        <header className="sticky top-0 z-30 bg-admin-gray-50/95 backdrop-blur-md border-b border-admin-gray-200 px-3.5 sm:px-page-margin lg:px-gutter-lg pt-2.5 pb-2 lg:py-3 flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-gutter-sm min-w-0">
               <button
                 type="button"
-                onClick={() => {
-                  setIsTelemetryDrawerOpen(true);
-                  void handleRefreshTelemetry();
-                }}
-                className="inline-flex items-center gap-gutter-xs px-gutter-md min-h-[40px] rounded-full bg-admin-gray-50 border border-admin-gray-200 font-mono text-mono-sm text-admin-gray-900 hover:bg-admin-gray-100 transition-colors"
+                aria-label="Open admin navigation"
+                aria-expanded={isNavOpen}
+                onClick={() => setIsNavOpen(true)}
+                className="lg:hidden inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-full border border-admin-gray-200 bg-white hover:bg-admin-gray-100"
               >
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    telemetry?.databaseStatus === 'connected' ? 'bg-success' : 'bg-admin-gray-300'
-                  }`}
-                  aria-hidden="true"
-                />
-                <span>Admin Telemetry</span>
+                <MenuIcon className="w-5 h-5" />
               </button>
-            )}
+              <div className="min-w-0 flex flex-col lg:flex-row lg:items-center lg:gap-gutter-md">
+                <p className="lg:order-2 w-fit font-mono text-[11px] font-semibold leading-4 uppercase tracking-[0.04em] text-admin-gold-800 lg:px-2.5 lg:py-1 lg:rounded-full lg:bg-admin-gold-50 truncate">
+                  {activeWorkspace?.badge}
+                </p>
+                <h1 className="font-admin-display text-[17px] lg:text-lg font-semibold tracking-tight text-admin-gray-900 truncate">
+                  {activeWorkspace?.title}
+                </h1>
+                <p className="sr-only">
+                  Signed in as {admin.fullName} ({admin.role})
+                </p>
+              </div>
+            </div>
 
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="hidden sm:inline-flex xl:hidden items-center min-h-[40px] px-gutter-md rounded-full border border-admin-gray-300 bg-white font-label text-label-sm"
-            >
-              Sign Out
-            </button>
+            <div className="flex items-center gap-gutter-sm">
+              {capabilities.canViewTelemetry && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsTelemetryDrawerOpen(true);
+                    void handleRefreshTelemetry();
+                  }}
+                  className="inline-flex items-center gap-gutter-xs px-3 sm:px-gutter-md min-h-[40px] rounded-full bg-white border border-admin-gray-200 font-mono text-mono-sm text-admin-green-600 hover:bg-admin-gray-100 transition-colors"
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      telemetry?.databaseStatus === 'connected'
+                        ? 'bg-admin-green-600 motion-safe:animate-pulse'
+                        : 'bg-admin-gray-300'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>Admin Telemetry</span>
+                </button>
+              )}
+            </div>
           </div>
+          {activeWorkspace && (
+            <AdminWorkspacePills
+              workspace={activeWorkspace}
+              activeTab={activeTab}
+              onSelectTab={setActiveTab}
+            />
+          )}
         </header>
 
-        <main className="flex-1 px-3.5 sm:px-page-margin xl:px-gutter-lg py-4 xl:py-gutter-lg max-w-6xl xl:max-w-[1600px] w-full mx-auto flex flex-col gap-6 xl:gap-gutter-lg">
+        <main className="flex-1 px-3.5 sm:px-page-margin lg:px-gutter-lg pt-4 pb-24 lg:py-gutter-lg max-w-6xl xl:max-w-[1600px] w-full mx-auto flex flex-col gap-6 xl:gap-gutter-lg">
+          {COMMUNITY_TABS.includes(activeTab) && communityTabs.length > 1 && (
+            <div
+              role="tablist"
+              aria-label="Community Inbox"
+              className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-admin-gray-200 bg-white p-1"
+            >
+              {communityTabs.map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={`shrink-0 rounded-full px-4 min-h-[34px] font-label text-label-sm transition-colors ${
+                    activeTab === tab
+                      ? 'bg-admin-green-50 text-admin-green-700'
+                      : 'text-admin-gray-600 hover:text-admin-gray-900'
+                  }`}
+                >
+                  {ADMIN_TAB_LABELS[tab]}
+                </button>
+              ))}
+            </div>
+          )}
+
           {loadError && (
             <div
               role="alert"
@@ -437,6 +490,10 @@ export function AdminDashboardPage() {
 
               {activeTab === 'leads' && capabilities.canManageLeads && (
                 <AdminLeadsSection getToken={getValidAccessToken} />
+              )}
+
+              {activeTab === 'money' && capabilities.canViewFinance && (
+                <AdminFinancePnlPanel getToken={getValidAccessToken} mode="full" />
               )}
 
               {activeTab === 'media' && capabilities.canUploadMedia && (
@@ -581,6 +638,14 @@ export function AdminDashboardPage() {
           isLoading={isTelemetryLoading}
           onRefresh={() => void handleRefreshTelemetry()}
           onClose={() => setIsTelemetryDrawerOpen(false)}
+        />
+      )}
+
+      {activeWorkspace && (
+        <AdminBottomNav
+          workspaces={workspaces}
+          activeWorkspace={activeWorkspace.key}
+          onSelectWorkspace={handleSelectWorkspace}
         />
       )}
     </div>

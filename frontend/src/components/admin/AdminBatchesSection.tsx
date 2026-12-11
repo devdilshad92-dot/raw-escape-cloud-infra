@@ -5,7 +5,6 @@ import { isBatchCompleted, todayIst } from '../../utils/batchLifecycle';
 import { parseAdvanceDeposit, parseReferencePrice } from '../../utils/referencePrice';
 import { MAX_VIBE_BADGES, parseVibeBadgesText, vibeBadgesToText } from '../../utils/vibeBadges';
 import { DEFAULT_PAGE_SIZE, paginateItems, TablePagination } from './TablePagination';
-import { AdminFinancePnlPanel } from './AdminFinancePnlPanel';
 import { FieldLabel } from './InfoTip';
 import {
   ADMIN_TABLE_ACTION_BTN,
@@ -620,7 +619,6 @@ export function AdminBatchesSection({
           </div>
         </form>
       )}
-      <AdminFinancePnlPanel getToken={getToken} mode="full" />
     </section>
   );
 }

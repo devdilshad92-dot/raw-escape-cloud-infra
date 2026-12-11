@@ -1,0 +1,104 @@
+import type { AdminTabKey } from './adminRoles';
+import { ADMIN_TAB_LABELS } from './adminTabLabels';
+
+/**
+ * Command Center information architecture (Google Stitch, 2026-12-11): five operational
+ * workspaces in the sidebar and mobile thumb-bar, each with sub-pills in the top bar.
+ * Role filtering still comes from `getAllowedTabs`; a workspace shows only if one of its
+ * tabs is allowed.
+ */
+export type AdminWorkspaceKey = 'desk' | 'bookings' | 'trips' | 'money' | 'website';
+
+export interface AdminSubPill {
+  label: string;
+  /** Tabs this pill covers; the first allowed one opens on click. */
+  tabs: AdminTabKey[];
+}
+
+export interface AdminWorkspace {
+  key: AdminWorkspaceKey;
+  /** Sidebar group eyebrow. */
+  group: string;
+  /** Sidebar item label. */
+  label: string;
+  /** Mobile bottom thumb-bar label. */
+  shortLabel: string;
+  /** Top bar heading. */
+  title: string;
+  /** Gold eyebrow badge beside the heading. */
+  badge: string;
+  pills: AdminSubPill[];
+}
+
+const pill = (tab: AdminTabKey): AdminSubPill => ({ label: ADMIN_TAB_LABELS[tab], tabs: [tab] });
+
+/** Reviews, Q&A and FAQs share one "Community Inbox" pill with a secondary switcher. */
+export const COMMUNITY_TABS: AdminTabKey[] = ['reviews', 'questions', 'faqs'];
+
+export const ADMIN_WORKSPACES: AdminWorkspace[] = [
+  {
+    key: 'desk',
+    title: 'Operations & CMS Console',
+    group: 'Desk',
+    label: 'WhatsApp Desk',
+    shortLabel: 'Desk',
+    badge: 'WhatsApp Desk',
+    pills: [pill('offline'), pill('overview')],
+  },
+  {
+    key: 'bookings',
+    title: 'Operations & CMS Console',
+    group: 'Bookings',
+    label: 'Bookings & Refunds',
+    shortLabel: 'Bookings',
+    badge: 'Bookings',
+    pills: [pill('bookings'), pill('waitlist'), pill('leads'), pill('promos')],
+  },
+  {
+    key: 'trips',
+    title: 'Trips & Batches',
+    group: 'Trips',
+    label: 'Trips & Batches',
+    shortLabel: 'Trips',
+    badge: 'Trips',
+    pills: [pill('batches'), pill('catalog')],
+  },
+  {
+    key: 'money',
+    title: 'Operations & CMS Console',
+    group: 'Money',
+    label: 'Profit & Loss',
+    shortLabel: 'Money',
+    badge: 'Money & P&L',
+    pills: [pill('money')],
+  },
+  {
+    key: 'website',
+    title: 'Website & System',
+    group: 'Website & System',
+    label: 'Website & System',
+    shortLabel: 'Site',
+    badge: 'Website & System',
+    pills: [
+      pill('cms'),
+      { label: 'Community Inbox', tabs: COMMUNITY_TABS },
+      pill('gallery'),
+      pill('media'),
+      pill('audit'),
+    ],
+  },
+];
+
+/** Workspaces with their pills narrowed to the tabs this role may open. */
+export function getAllowedWorkspaces(allowedTabs: AdminTabKey[]): AdminWorkspace[] {
+  return ADMIN_WORKSPACES.map((ws) => ({
+    ...ws,
+    pills: ws.pills
+      .map((p) => ({ ...p, tabs: p.tabs.filter((t) => allowedTabs.includes(t)) }))
+      .filter((p) => p.tabs.length > 0),
+  })).filter((ws) => ws.pills.length > 0);
+}
+
+export function workspaceForTab(tab: AdminTabKey): AdminWorkspace {
+  return ADMIN_WORKSPACES.find((ws) => ws.pills.some((p) => p.tabs.includes(tab))) ?? ADMIN_WORKSPACES[0];
+}
