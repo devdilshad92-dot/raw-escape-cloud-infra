@@ -20,6 +20,7 @@ import {
   type AdminWorkspaceKey,
 } from '../utils/adminWorkspaces';
 import { MenuIcon } from '../components/common/Icons';
+import { leadToPrefill, waitlistToPrefill, type DeskPrefill } from '../utils/deskPrefill';
 import { AdminSiteSettingsSection } from '../components/admin/AdminSiteSettingsSection';
 import { AdminPromoCodesSection } from '../components/admin/AdminPromoCodesSection';
 import { AdminFaqsSection } from '../components/admin/AdminFaqsSection';
@@ -52,6 +53,8 @@ import {
   fetchAdminTelemetry,
   fetchAdminTrips,
   fetchAuditLogs,
+  deleteAdminWaitlistEntry,
+  updateAdminLead,
 } from '../services/adminCmsApi';
 import type {
   AdminBatch,
@@ -125,6 +128,32 @@ export function AdminDashboardPage() {
   const [publicFeatured, setPublicFeatured] = useState<{ template?: string; label?: string } | null>(
     null,
   );
+
+  const [deskPrefill, setDeskPrefill] = useState<DeskPrefill | null>(null);
+  const [deskNotice, setDeskNotice] = useState<string | null>(null);
+  const canConvertToDesk = capabilities.canCreateOfflineBookings && allowedTabs.includes('offline');
+
+  const openDeskWith = (prefill: DeskPrefill) => {
+    setDeskPrefill(prefill);
+    setDeskNotice(null);
+    setActiveTab('offline');
+  };
+
+  // Close out the converted lead or waitlist entry once its booking exists.
+  const handlePrefillBooked = async (prefill: DeskPrefill) => {
+    try {
+      const token = await getValidAccessToken();
+      if (!token) return;
+      if (prefill.leadId) await updateAdminLead(token, prefill.leadId, { status: 'CONVERTED' });
+      if (prefill.waitlistId) await deleteAdminWaitlistEntry(token, prefill.waitlistId);
+    } catch (err) {
+      setDeskNotice(
+        `Booking saved, but ${prefill.leadId ? 'the lead status' : 'the waitlist entry'} was not updated: ${
+          err instanceof Error ? err.message : 'unknown error'
+        }`,
+      );
+    }
+  };
 
   const [mediaCategory, setMediaCategory] = useState<UploadCategory>('trip_cover');
   const [uploadedAssets, setUploadedAssets] = useState<PresignedUploadResponse[]>([]);
@@ -470,6 +499,12 @@ export function AdminDashboardPage() {
                 />
               )}
 
+              {activeTab === 'offline' && deskNotice && (
+                <p role="alert" className="rounded-xl bg-amber-100 px-4 py-2.5 text-sm text-amber-800">
+                  {deskNotice}
+                </p>
+              )}
+
               {activeTab === 'offline' && capabilities.canCreateOfflineBookings && (
                 <AdminOfflineBookingDesk
                   batches={batches}
@@ -478,6 +513,8 @@ export function AdminDashboardPage() {
                   getToken={getValidAccessToken}
                   onBookingsChange={setBookings}
                   canRecordBalance={capabilities.canRecordBalancePayments}
+                  prefill={deskPrefill}
+                  onPrefillBooked={(prefill) => void handlePrefillBooked(prefill)}
                 />
               )}
 
@@ -486,11 +523,23 @@ export function AdminDashboardPage() {
               )}
 
               {activeTab === 'waitlist' && capabilities.canManageWaitlist && (
-                <AdminWaitlistSection getToken={getValidAccessToken} />
+                <AdminWaitlistSection
+                  getToken={getValidAccessToken}
+                  onConvertToBooking={
+                    canConvertToDesk ? (entry) => openDeskWith(waitlistToPrefill(entry)) : undefined
+                  }
+                />
               )}
 
               {activeTab === 'leads' && capabilities.canManageLeads && (
-                <AdminLeadsSection getToken={getValidAccessToken} />
+                <AdminLeadsSection
+                  getToken={getValidAccessToken}
+                  onConvertToDesk={
+                    canConvertToDesk
+                      ? (lead) => openDeskWith(leadToPrefill(lead, trips, batches))
+                      : undefined
+                  }
+                />
               )}
 
               {activeTab === 'money' && capabilities.canViewFinance && (

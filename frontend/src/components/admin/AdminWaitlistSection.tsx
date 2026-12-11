@@ -19,6 +19,8 @@ import {
 
 interface AdminWaitlistSectionProps {
   getToken: () => Promise<string | null>;
+  /** Opens the WhatsApp Desk prefilled with this entry (ops roles only). */
+  onConvertToBooking?: (entry: AdminWaitlistEntry) => void;
 }
 
 const dateFormatter = new Intl.DateTimeFormat('en-IN', {
@@ -37,7 +39,15 @@ interface BatchGroup {
 /**
  * Sold-out batch waitlists grouped by departure, with notification outcomes (Operations).
  */
-export function AdminWaitlistSection({ getToken }: AdminWaitlistSectionProps) {
+/** wa.me chat with the traveller about their waitlisted batch (opens WhatsApp; nothing is sent automatically). */
+function waitlistWhatsAppHref(entry: AdminWaitlistEntry): string {
+  const digits = entry.phone.replace(/\D+/g, '');
+  const firstName = entry.name.split(' ')[0];
+  const text = `Hi ${firstName}, about your waitlist spot for ${entry.tripTitle} (${entry.batchCode}): `;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+}
+
+export function AdminWaitlistSection({ getToken, onConvertToBooking }: AdminWaitlistSectionProps) {
   const headingId = useId();
   const [entries, setEntries] = useState<AdminWaitlistEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -189,6 +199,25 @@ export function AdminWaitlistSection({ getToken }: AdminWaitlistSectionProps) {
                         <span className={statusBadgeClass(statusText)}>{statusText}</span>
                       </td>
                       <td className={RT_TD_ACTIONS}>
+                        {onConvertToBooking && (
+                          <button
+                            type="button"
+                            onClick={() => onConvertToBooking(entry)}
+                            aria-label={`Convert ${entry.name} to booking`}
+                            className={`${ADMIN_TABLE_ACTION_BTN} mr-2`}
+                          >
+                            Convert to Booking
+                          </button>
+                        )}
+                        <a
+                          href={waitlistWhatsAppHref(entry)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Notify ${entry.name} on WhatsApp`}
+                          className={`${ADMIN_TABLE_ACTION_BTN} mr-2 inline-flex items-center`}
+                        >
+                          Notify WhatsApp
+                        </a>
                         <button
                           type="button"
                           disabled={busyId === entry.id}

@@ -7,6 +7,8 @@ import { DEFAULT_PAGE_SIZE, paginateItems, TablePagination } from './TablePagina
 
 interface AdminLeadsSectionProps {
   getToken: () => Promise<string | null>;
+  /** Opens the WhatsApp Desk prefilled with this lead (ops roles only). */
+  onConvertToDesk?: (lead: AdminLead) => void;
 }
 
 type FilterKey = 'ALL' | 'HOT' | 'WARM' | 'NEW' | 'CONTACTED' | 'CONVERTED';
@@ -60,7 +62,7 @@ function leadWhatsAppHref(lead: Pick<AdminLead, 'fullName' | 'phone'>): string {
  * Enquiry leads for sales follow-up (Operations / Super Admin): score and status filters,
  * search, inline status and notes, a WhatsApp follow-up link and an Excel export.
  */
-export function AdminLeadsSection({ getToken }: AdminLeadsSectionProps) {
+export function AdminLeadsSection({ getToken, onConvertToDesk }: AdminLeadsSectionProps) {
   const headingId = useId();
   const [filterKey, setFilterKey] = useState<FilterKey>('HOT');
   const [search, setSearch] = useState('');
@@ -285,6 +287,16 @@ export function AdminLeadsSection({ getToken }: AdminLeadsSectionProps) {
                       <MessageCircle className="h-4 w-4" aria-hidden="true" />
                       <span className="hidden sm:inline">WhatsApp</span>
                     </a>
+                    {onConvertToDesk && lead.status !== 'CONVERTED' && (
+                      <button
+                        type="button"
+                        onClick={() => onConvertToDesk(lead)}
+                        aria-label={`Convert ${lead.fullName} to desk booking`}
+                        className="inline-flex min-h-[40px] items-center rounded-md bg-admin-green-700 px-gutter-sm font-label text-label-sm text-white active:scale-[0.98]"
+                      >
+                        Convert to Desk
+                      </button>
+                    )}
                   </div>
                 </div>
                 <div className="flex flex-col gap-gutter-xs sm:flex-row sm:items-start">

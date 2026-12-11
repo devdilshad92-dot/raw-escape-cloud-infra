@@ -20,6 +20,7 @@ import {
   type GearQuantities,
 } from '../../utils/gear';
 import { formatInr } from '../../utils/tripPackages';
+import { splitDialCode, type DeskPrefill } from '../../utils/deskPrefill';
 
 interface AdminOfflineBookingDeskProps {
   batches: AdminBatch[];
@@ -28,6 +29,10 @@ interface AdminOfflineBookingDeskProps {
   getToken: () => Promise<string | null>;
   onBookingsChange: (bookings: AdminBookingSummary[]) => void;
   canRecordBalance: boolean;
+  /** Lead or waitlist details to load into the form ("Convert to Desk"). */
+  prefill?: DeskPrefill | null;
+  /** Called once the prefilled booking is created, so its source can be closed out. */
+  onPrefillBooked?: (prefill: DeskPrefill, booking: AdminBookingSummary) => void;
 }
 
 const RECENT_LIMIT = 12;
@@ -96,6 +101,8 @@ export function AdminOfflineBookingDesk({
   getToken,
   onBookingsChange,
   canRecordBalance,
+  prefill = null,
+  onPrefillBooked,
 }: AdminOfflineBookingDeskProps) {
   const openBatches = useMemo(
     () => batches.filter((b) => b.status !== 'CANCELLED' && b.status !== 'CLOSED'),
@@ -132,6 +139,26 @@ export function AdminOfflineBookingDesk({
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<AdminBookingSummary | null>(null);
   const [copied, setCopied] = useState(false);
+  const [activePrefill, setActivePrefill] = useState<DeskPrefill | null>(null);
+
+  useEffect(() => {
+    if (!prefill) return;
+    const { code, local } = splitDialCode(prefill.phone, COUNTRY_CODES);
+    setActivePrefill(prefill);
+    setLeadName(prefill.leadName);
+    setCountryCode(code);
+    setLeadPhone(toLocalDigits(local, code));
+    setLeadEmail(prefill.email);
+    setSeatCount(Math.max(1, Math.min(MAX_SEATS, prefill.seatCount)));
+    setCoTravelers([]);
+    setBookingSource(prefill.bookingSource);
+    setReferral(prefill.referral);
+    if (prefill.batchId) setBatchId(prefill.batchId);
+    setCreated(null);
+    setError(null);
+    // Re-apply only when a new conversion arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefill?.nonce]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -285,6 +312,10 @@ export function AdminOfflineBookingDesk({
       });
       onBookingsChange([booking, ...bookings]);
       setCreated(booking);
+      if (activePrefill) {
+        onPrefillBooked?.(activePrefill, booking);
+        setActivePrefill(null);
+      }
       setCopied(false);
       resetForm();
       if (referral.trim()) {
@@ -384,6 +415,28 @@ export function AdminOfflineBookingDesk({
       <div className="overflow-hidden rounded-2xl border border-admin-gray-200 bg-white shadow-sm">
           <form onSubmit={handleSubmit} aria-label="Quick offline booking" className="flex flex-col">
             <div className="space-y-4 p-4 sm:p-6">
+              {activePrefill && (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-admin-gray-200 bg-admin-gold-50 px-3 py-2 text-sm text-admin-gold-800"
+                >
+                  <span>
+                    Prefilled from {activePrefill.waitlistId ? 'waitlist' : 'lead'}:{' '}
+                    <span className="font-semibold">{activePrefill.leadName}</span>
+                    {activePrefill.batchId === null && ' · pick a batch'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActivePrefill(null);
+                      resetForm();
+                    }}
+                    className="min-h-[36px] rounded-full px-3 font-semibold underline-offset-4 hover:underline"
+                  >
+                    Clear
+                  </button>
+                </div>
+              )}
               <div className="flex items-start justify-between gap-3">
                 <div className="flex flex-col gap-1">
                   <h2 id="offline-desk-heading" className="font-admin-display text-lg sm:text-[22px] sm:leading-7 font-bold tracking-tight text-admin-gray-900">
