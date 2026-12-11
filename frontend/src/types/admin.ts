@@ -478,6 +478,8 @@ export interface AdminBookingSummary {
   packageName?: string | null;
   packagePickupLocation?: string | null;
   gearAddons?: GearAddon[];
+  /** Captured gear (ADDONS) payments; refundable even after the booking is cancelled. */
+  gearPayments?: AdminGearPayment[];
   addonsTotalInr?: number;
   manualDiscountInr?: number;
   manualDiscountReason?: string | null;
@@ -645,6 +647,17 @@ export interface AdminFinancePnlResponse {
 export interface RefundCreateInput {
   amountPaise?: number | null;
   reason: string;
+  /** Set to a gear payment id to refund that payment; omit for the booking payment. */
+  paymentId?: string | null;
+}
+
+export interface AdminGearPayment {
+  id: string;
+  amountPaise: number;
+  status: string;
+  /** Already refunded or pending refund. */
+  refundedPaise: number;
+  createdAt: string;
 }
 
 export interface AdminRefundResponse {

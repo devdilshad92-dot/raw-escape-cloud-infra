@@ -125,6 +125,11 @@ function useIsMobileViewport(): boolean {
   return isMobile;
 }
 
+/** Captured gear payments with money left to refund. */
+function refundableGearPayments(booking: AdminBookingSummary) {
+  return (booking.gearPayments ?? []).filter((p) => p.amountPaise > p.refundedPaise);
+}
+
 /**
  * Operational booking manifest, offline bookings, exports, check-in, and finance refund ledger.
  */
@@ -164,6 +169,8 @@ export function AdminBookingsSection({
 
   const [refundTarget, setRefundTarget] = useState<AdminBookingSummary | null>(null);
   const [refundAmountInr, setRefundAmountInr] = useState('');
+  // '' = the booking payment; otherwise a gear payment id.
+  const [refundPaymentId, setRefundPaymentId] = useState('');
   const [refundReason, setRefundReason] = useState('');
 
   const [balanceTarget, setBalanceTarget] = useState<AdminBookingSummary | null>(null);
@@ -554,6 +561,7 @@ export function AdminBookingsSection({
       const refund = await initiateAdminRefund(token, refundTarget.id, {
         amountPaise: parsedInr !== null ? Math.round(parsedInr * 100) : null,
         reason: refundReason.trim(),
+        paymentId: refundPaymentId || null,
       });
       setRefundTarget(null);
       setRefundAmountInr('');
@@ -1110,7 +1118,9 @@ export function AdminBookingsSection({
                       canRecordBalance &&
                       booking.status === 'CONFIRMED' &&
                       (booking.balanceDueInr ?? 0) > 0;
-                    const showRefund = canInitiateRefund && booking.status === 'CONFIRMED';
+                    const showRefund =
+                      canInitiateRefund &&
+                      (booking.status === 'CONFIRMED' || refundableGearPayments(booking).length > 0);
                     const showCancel =
                       canUpdateStatus &&
                       booking.status !== 'CANCELLED' &&
@@ -1231,6 +1241,11 @@ export function AdminBookingsSection({
                                     role="menuitem"
                                     onClick={() => {
                                       setRefundTarget(booking);
+                                      setRefundPaymentId(
+                                        booking.status === 'CONFIRMED'
+                                          ? ''
+                                          : (refundableGearPayments(booking)[0]?.id ?? ''),
+                                      );
                                       setRefundAmountInr('');
                                       setStatusTarget(null);
                                       setOpenMenuBookingId(null);
@@ -1398,6 +1413,20 @@ export function AdminBookingsSection({
             Initiate Refund for {refundTarget.publicReference} (Paid online ₹
             {(refundTarget.upfrontAmountInr ?? refundTarget.totalAmountInr).toLocaleString('en-IN')})
           </>} />
+          {refundableGearPayments(refundTarget).length > 0 && (
+            <label className="flex flex-col gap-1 max-w-md">
+              <span className="font-label text-label-sm text-admin-gray-500">Payment to refund</span>
+              <select value={refundPaymentId} onChange={(e) => setRefundPaymentId(e.target.value)}>
+                {refundTarget.status === 'CONFIRMED' && <option value="">Booking payment</option>}
+                {refundableGearPayments(refundTarget).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    Gear add-ons ₹{(p.amountPaise / 100).toLocaleString('en-IN')} (₹
+                    {((p.amountPaise - p.refundedPaise) / 100).toLocaleString('en-IN')} refundable)
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
             <label className="flex flex-col gap-1">
               <span className="font-label text-label-sm text-admin-gray-500">

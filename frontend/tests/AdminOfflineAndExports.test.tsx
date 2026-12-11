@@ -299,3 +299,64 @@ describe('AdminBookingsSection offline booking, check-in, WhatsApp templates & e
     expect(screen.getByRole('menuitem', { name: 'Cancel' })).toBeInTheDocument();
   });
 });
+
+describe('AdminBookingsSection gear payment refunds', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('refunds a stray gear payment on a cancelled booking with its payment id', async () => {
+    const cancelled = {
+      id: 'bk-gear-1',
+      publicReference: 'RE-GEAR1',
+      batchId: 'batch-1',
+      status: 'CANCELLED',
+      seatCount: 1,
+      totalAmountInr: 5000,
+      amountPaidInr: 0,
+      balanceDueInr: 0,
+      bookingSource: 'WEBSITE',
+      leadName: 'Gear Buyer',
+      leadEmail: 'gear@example.com',
+      leadPhone: '+919800009999',
+      createdAt: '2026-12-09T10:00:00Z',
+      gearPayments: [
+        { id: 'pay-gear-1', amountPaise: 60000, status: 'CAPTURED', refundedPaise: 0, createdAt: '2026-12-09T11:00:00Z' },
+        { id: 'pay-gear-2', amountPaise: 20000, status: 'CAPTURED', refundedPaise: 20000, createdAt: '2026-12-09T12:00:00Z' },
+      ],
+    } as unknown as AdminBookingSummary;
+    const refundBodies: Record<string, unknown>[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/api/admin/bookings/bk-gear-1/refund') && init?.method === 'POST') {
+        refundBodies.push(JSON.parse(String(init.body)));
+        return new Response(
+          JSON.stringify({ id: 'rf-1', bookingId: 'bk-gear-1', paymentId: 'pay-gear-1', amountPaise: 60000, status: 'PENDING' }),
+          { status: 202 },
+        );
+      }
+      return new Response(JSON.stringify([cancelled]), { status: 200 });
+    });
+
+    render(
+      <AdminBookingsSection
+        bookings={[cancelled]}
+        batches={SAMPLE_BATCHES}
+        trips={SAMPLE_TRIPS}
+        canUpdateStatus={false}
+        canInitiateRefund
+        canRecordBalance={false}
+        getToken={async () => 'admin-tok'}
+        onBookingsChange={() => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'More actions for RE-GEAR1' })[0]);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Refund' }));
+    const picker = screen.getByLabelText('Payment to refund');
+    // Cancelled: no booking-payment option, and fully refunded gear payments are hidden.
+    expect(Array.from((picker as HTMLSelectElement).options).map((o) => o.value)).toEqual(['pay-gear-1']);
+    fireEvent.change(screen.getByPlaceholderText('Reason for refund'), { target: { value: 'Trip cancelled' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Refund' }));
+    await waitFor(() => expect(refundBodies).toHaveLength(1));
+    expect(refundBodies[0]).toMatchObject({ paymentId: 'pay-gear-1', reason: 'Trip cancelled', amountPaise: null });
+  });
+});
