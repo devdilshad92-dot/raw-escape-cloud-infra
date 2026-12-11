@@ -31,13 +31,13 @@ describe('mobile-first polish', () => {
     expect(items[0]).toHaveClass('basis-[84vw]', 'snap-center', 'sm:snap-start');
   });
 
-  it('gives the hero a full-bleed 80dvh frame on phones', () => {
+  it('gives the hero a full-bleed 72svh frame on phones', () => {
     render(
       <MemoryRouter>
         <HeroCarousel slides={[SLIDE]} autoplayMs={0} />
       </MemoryRouter>,
     );
-    expect(screen.getByTestId('hero-carousel')).toHaveClass('min-h-[80dvh]', 'sm:min-h-[420px]');
+    expect(screen.getByTestId('hero-carousel')).toHaveClass('min-h-[72svh]', 'sm:min-h-[420px]');
   });
 
   it('opens filters as a rounded bottom sheet below the md breakpoint', () => {
