@@ -234,7 +234,7 @@ export function EnquirePage() {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-page-margin py-gutter-lg pb-24">
+      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col sm:justify-center px-page-margin py-gutter-lg pb-24">
         {loadError ? (
           <p role="alert" className="font-body text-body-md text-error">
             {loadError}
