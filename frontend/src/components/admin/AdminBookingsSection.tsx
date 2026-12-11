@@ -573,11 +573,11 @@ export function AdminBookingsSection({
   return (
     <section
       aria-labelledby="bookings-mgr-heading"
-      className="bg-white border border-admin-gray-200/80 rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
+      className="flex flex-col gap-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
         <div>
-          <h2 id="bookings-mgr-heading" className="font-headline text-headline-md text-admin-gray-900">
+          <h2 id="bookings-mgr-heading" className="font-headline text-[22px] leading-7 text-admin-gray-900">
             Booking, Payment &amp; Refund Ledger
           </h2>
           <p className="font-body text-body-md text-admin-gray-500">
@@ -622,7 +622,34 @@ export function AdminBookingsSection({
         </div>
       </div>
 
-      <div className="flex flex-col gap-3">
+      <div data-testid="bookings-kpi-strip" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+        {[
+          { label: 'Confirmed Seats', value: String(kpis.confirmedSeats), hint: 'Active trekkers booked', Icon: Users, tone: 'text-admin-gray-900' },
+          { label: 'Collected Amount', value: `₹${kpis.collectedAmountInr.toLocaleString('en-IN')}`, hint: 'Online & offline receipts', Icon: IndianRupee, tone: 'text-admin-green-600' },
+          { label: 'Pending Balance Due', value: `₹${kpis.pendingBalanceInr.toLocaleString('en-IN')}`, hint: 'Remaining advance dues', Icon: Clock, tone: 'text-amber-800' },
+          { label: 'Checked-In', value: `${kpis.checkedInCount} / ${kpis.eligibleCheckInCount}`, hint: 'Verified at basecamp', Icon: CheckCircle2, tone: 'text-admin-gray-900' },
+        ].map(({ label, value, hint, Icon, tone }) => (
+          <div
+            key={label}
+            className="min-w-0 rounded-2xl border border-admin-gray-200 bg-white p-3.5 sm:p-5 shadow-sm flex items-start justify-between gap-2"
+          >
+            <div className="min-w-0">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-admin-gray-500">
+                {label}
+              </p>
+              <p className={`mt-1 font-admin-display text-xl sm:text-[22px] sm:leading-7 font-bold tabular-nums ${tone}`}>
+                {value}
+              </p>
+              <p className="mt-0.5 hidden sm:block font-body text-xs text-admin-gray-500">{hint}</p>
+            </div>
+            <span className="hidden sm:inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-admin-green-50 text-admin-green-600">
+              <Icon className="h-4 w-4" aria-hidden="true" />
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-col gap-3 rounded-2xl border border-admin-gray-200 bg-white p-3 sm:p-4 shadow-sm">
         <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
           <input
             type="search"
@@ -746,71 +773,6 @@ export function AdminBookingsSection({
               </option>
             ))}
           </select>
-        </div>
-      </div>
-
-      <div
-        data-testid="bookings-kpi-strip"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"
-      >
-        <div className="bg-white border border-admin-gray-200/80 border-l-4 border-l-admin-green-700 rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(11,31,23,0.03)] flex items-start justify-between gap-3">
-          <div>
-            <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-admin-green-800">
-              Confirmed Seats
-            </p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-admin-gray-900">
-              {kpis.confirmedSeats}
-            </p>
-            <p className="mt-0.5 font-body text-xs text-admin-gray-500">Active trekkers booked</p>
-          </div>
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-admin-green-50 text-admin-green-800">
-            <Users className="h-4 w-4" aria-hidden="true" />
-          </span>
-        </div>
-
-        <div className="bg-white border border-admin-gray-200/80 border-l-4 border-l-admin-green-700 rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(11,31,23,0.03)] flex items-start justify-between gap-3">
-          <div>
-            <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-admin-green-800">
-              Collected Amount
-            </p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-admin-gray-900">
-              ₹{kpis.collectedAmountInr.toLocaleString('en-IN')}
-            </p>
-            <p className="mt-0.5 font-body text-xs text-admin-gray-500">Online &amp; offline receipts</p>
-          </div>
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-admin-green-50 text-admin-green-800">
-            <IndianRupee className="h-4 w-4" aria-hidden="true" />
-          </span>
-        </div>
-
-        <div className="bg-white border border-admin-gray-200/80 border-l-4 border-l-[#C5A059] rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(11,31,23,0.03)] flex items-start justify-between gap-3">
-          <div>
-            <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-admin-green-800">
-              Pending Balance Due
-            </p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-admin-green-800">
-              ₹{kpis.pendingBalanceInr.toLocaleString('en-IN')}
-            </p>
-            <p className="mt-0.5 font-body text-xs text-admin-gray-500">Remaining advance dues</p>
-          </div>
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-admin-green-800">
-            <Clock className="h-4 w-4" aria-hidden="true" />
-          </span>
-        </div>
-
-        <div className="bg-white border border-admin-gray-200/80 border-l-4 border-l-admin-green-700 rounded-2xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(11,31,23,0.03)] flex items-start justify-between gap-3">
-          <div>
-            <p className="font-label text-[11px] font-semibold uppercase tracking-wider text-admin-green-800">
-              Checked-In
-            </p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-admin-gray-900">
-              {kpis.checkedInCount} / {kpis.eligibleCheckInCount}
-            </p>
-            <p className="mt-0.5 font-body text-xs text-admin-gray-500">Verified at basecamp</p>
-          </div>
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-admin-green-50 text-admin-green-800">
-            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-          </span>
         </div>
       </div>
 
