@@ -27,6 +27,8 @@ interface AdminFinancePnlPanelProps {
   getToken: GetToken;
   /** summary: month cards only (Overview & Health). full: plus overheads and batch ledgers. */
   mode?: 'full' | 'summary';
+  /** Monthly overheads (salaries etc.) and ancillary margins: finance and super admin only. */
+  canManageOverheads?: boolean;
 }
 
 function currentYearMonth(): string {
@@ -373,11 +375,14 @@ function EntryList({
   onEdit,
   onDelete,
   busyId,
+  canModify = () => true,
 }: {
   entries: AdminFinanceEntry[];
   onEdit: (entry: AdminFinanceEntry) => void;
   onDelete: (entry: AdminFinanceEntry) => void;
   busyId: string | null;
+  /** Hide edit/delete on lines this role may not change (the API enforces it too). */
+  canModify?: (entry: AdminFinanceEntry) => boolean;
 }) {
   if (entries.length === 0) {
     return (
@@ -407,6 +412,8 @@ function EntryList({
             {entry.kind === 'MARGIN' ? '+' : '−'}
             {formatPaise(entry.amountPaise)}
           </p>
+          {canModify(entry) && (
+          <>
           <button
             type="button"
             onClick={() => onEdit(entry)}
@@ -424,6 +431,8 @@ function EntryList({
           >
             Delete
           </button>
+          </>
+          )}
         </li>
       ))}
     </ul>
@@ -488,12 +497,15 @@ export function AdminBatchLedgerDrawer({
   title,
   onClose,
   onChanged,
+  canManageMargins = true,
 }: {
   getToken: GetToken;
   batchId: string;
   title: string;
   onClose: () => void;
   onChanged?: () => void;
+  /** Operations managers log batch expenses only; margins are finance work. */
+  canManageMargins?: boolean;
 }) {
   const [data, setData] = useState<AdminBatchFinanceResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -576,7 +588,7 @@ export function AdminBatchLedgerDrawer({
           )}
           <section className="rounded-2xl border border-admin-gray-200/40 bg-white p-4">
             <AdminFinanceEntryForm
-              kinds={['EXPENSE', 'MARGIN']}
+              kinds={canManageMargins ? ['EXPENSE', 'MARGIN'] : ['EXPENSE']}
               editing={ledger.editing}
               isSaving={ledger.isSaving}
               onSubmit={(draft) => ledger.save(draft, batchId)}
@@ -585,7 +597,13 @@ export function AdminBatchLedgerDrawer({
             {ledger.error && <p role="alert" className="mt-2 text-sm text-red-700">{ledger.error}</p>}
           </section>
           {data && (
-            <EntryList entries={data.entries} onEdit={ledger.setEditing} onDelete={(e) => void ledger.remove(e)} busyId={ledger.busyId} />
+            <EntryList
+              entries={data.entries}
+              onEdit={ledger.setEditing}
+              onDelete={(e) => void ledger.remove(e)}
+              busyId={ledger.busyId}
+              canModify={(entry) => canManageMargins || entry.kind === 'EXPENSE'}
+            />
           )}
         </div>
       </div>
@@ -597,7 +615,11 @@ export function AdminBatchLedgerDrawer({
  * Monthly P&L (Overview & Health) and, in full mode, monthly overheads plus a
  * per-batch Profit & Expenses ledger (Batches & Capacity). All totals come from the API.
  */
-export function AdminFinancePnlPanel({ getToken, mode = 'full' }: AdminFinancePnlPanelProps) {
+export function AdminFinancePnlPanel({
+  getToken,
+  mode = 'full',
+  canManageOverheads = true,
+}: AdminFinancePnlPanelProps) {
   const [month, setMonth] = useState<string>(currentYearMonth);
   const [pnl, setPnl] = useState<AdminFinancePnlResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -764,7 +786,12 @@ export function AdminFinancePnlPanel({ getToken, mode = 'full' }: AdminFinancePn
                 Total this month <span className="font-semibold tabular-nums text-admin-gray-900">{formatPaise(total)}</span>
               </p>
             </div>
-            <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div
+              className={
+                canManageOverheads ? 'grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : 'grid gap-3'
+              }
+            >
+              {canManageOverheads && (
               <div className="rounded-2xl border border-admin-gray-200 bg-white p-4">
                 <AdminFinanceEntryForm
                   kinds={['OVERHEAD']}
@@ -779,11 +806,13 @@ export function AdminFinancePnlPanel({ getToken, mode = 'full' }: AdminFinancePn
                   </p>
                 )}
               </div>
+              )}
               <EntryList
                 entries={pnl.overheads}
                 onEdit={overheadLedger.setEditing}
                 onDelete={(e) => void overheadLedger.remove(e)}
                 busyId={overheadLedger.busyId}
+                canModify={() => canManageOverheads}
               />
             </div>
           </div>
@@ -797,6 +826,7 @@ export function AdminFinancePnlPanel({ getToken, mode = 'full' }: AdminFinancePn
           title={`${openBatch.tripTitle} · ${openBatch.batchCode}`}
           onClose={() => setOpenBatch(null)}
           onChanged={() => void load()}
+          canManageMargins={canManageOverheads}
         />
       )}
     </section>
