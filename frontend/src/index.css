@@ -280,7 +280,12 @@
 
   /* Field labels: one crisp, single-weight style everywhere. */
   .admin-studio .font-label.text-label-sm[class~='text-admin-gray-500'] {
-    @apply font-semibold tracking-wide text-admin-gray-700;
+    @apply font-semibold tracking-normal text-admin-gray-800;
+  }
+  /* Fieldset titles inside editors read as section headings (Stitch "Trust Badges"). */
+  .admin-studio legend.font-label.text-label-lg {
+    @apply text-[17px] font-semibold text-admin-gray-900;
+    font-family: 'Instrument Sans', system-ui, sans-serif;
   }
 
   /* Checkboxes and radios become pill toggles; the native control stays focusable. */

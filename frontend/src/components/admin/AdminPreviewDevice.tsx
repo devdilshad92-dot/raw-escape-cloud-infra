@@ -50,11 +50,11 @@ export function AdminPreviewDevice({
   return (
     <section
       aria-label={heading}
-      className={`flex flex-col gap-gutter-sm min-h-0 min-w-0 ${className}`.trim()}
+      className={`flex flex-col gap-3 min-h-0 min-w-0 rounded-3xl border border-admin-gray-200 bg-admin-gray-100/80 p-4 ${className}`.trim()}
     >
       <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-        <h3 className="font-label text-label-lg text-admin-gray-900">{heading}</h3>
-        <div role="group" aria-label="Preview viewport" className="inline-flex rounded-full border border-admin-gray-200 bg-white p-0.5">
+        <h3 className="font-admin-sans text-[17px] font-semibold text-admin-gray-900">{heading}</h3>
+        <div role="group" aria-label="Preview viewport" className="inline-flex w-full rounded-xl border border-admin-gray-200 bg-white p-1">
           {(
             [
               ['mobile', `Mobile ${PHONE_VIEWPORT.width}px`, Smartphone],
@@ -66,8 +66,8 @@ export function AdminPreviewDevice({
               type="button"
               aria-pressed={viewport === key}
               onClick={() => onViewportChange(key)}
-              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 font-label text-label-sm transition-colors ${
-                viewport === key ? 'bg-admin-green-700 text-white' : 'text-admin-gray-900 hover:bg-admin-gray-100'
+              className={`inline-flex flex-1 min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-3 font-mono text-[12px] transition-colors ${
+                viewport === key ? 'bg-admin-green-700 text-white' : 'text-admin-gray-700 hover:bg-admin-gray-100'
               }`}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
