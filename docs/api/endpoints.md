@@ -265,6 +265,44 @@ Every change writes an audit log (`resource_type = "admin_user"`): `team.staff_c
 or `team.staff_updated` for a combined change. Passwords never appear in audit details.
 A suspended admin is rejected (401) on the next request, at login and at token refresh.
 
+**Staff profile & pay.** `POST`/`PATCH /api/admin/team` also accept `phone` and
+`emergencyContactPhone` (normalised to E.164), `bloodGroup` (`A+`…`O-`),
+`emergencyContactName`, `certificationNote`, `payType`
+(`monthly_salary` | `per_trip_fee` | `commission_only` | `hybrid`), `monthlySalaryInr`,
+`perTripFeeInr`, `referralCommissionPerSeatInr` (decimal INR, max 2 places) and `upiId`.
+Responses return the amounts as `*Paise` integers. Contact changes are audited by field name
+only; pay changes (`team.compensation_changed`) record from/to values.
+
+**Permission overrides.** `PATCH` takes `permissionOverrides`, a map that replaces the stored
+one: `can_view_id_photos`, `can_manage_expenses`, `can_issue_refunds`, `can_manage_batches`,
+`can_edit_cms` → `true` (grant beyond the role) or `false` (revoke the role default). A missing
+key means the role default. Super admins are never narrowed. The map is returned by login,
+refresh and `/me` as `permissionOverrides`, and audited as `team.permissions_changed`.
+
+| Capability | Endpoints it grants or revokes |
+| --- | --- |
+| `can_view_id_photos` | `GET /api/admin/bookings/{id}/travelers/{id}/id-photo-url` |
+| `can_manage_expenses` | `GET /api/admin/finance/batches/{id}`, `POST/PATCH/DELETE /api/admin/finance/entries`; a grant also opens `GET /finance/pnl` and overhead/margin lines |
+| `can_issue_refunds` | `POST /api/admin/bookings/{id}/refund` |
+| `can_manage_batches` | `POST/PATCH /api/admin/batches`, coordinator endpoints; a grant also opens `GET /batches` |
+| `can_edit_cms` | `GET/PUT /api/admin/settings`, `/api/admin/social-gallery` |
+
+**Payroll.**
+
+| Method | Path | Success | Response | Notes |
+| --- | --- | --- | --- | --- |
+| GET | `/api/admin/team/payroll?month=YYYY-MM` | 200 | `StaffPayrollResponse` | Per staff: base salary (monthly/hybrid), trip fees (coordinated non-cancelled batches starting that IST month × fee; per-trip/hybrid), referral commission (seats on CONFIRMED/COMPLETED bookings created that month whose `leadReferralSource` matches the staff name, case- and space-insensitive × rate; every pay type), total and any recorded payout |
+| POST | `/api/admin/team/{staffId}/payouts` | 201 / 409 / 422 | `StaffPayrollLine` | Body `{ "month": "YYYY-MM" }`. Recomputes the total server-side and writes one `OVERHEAD`/`SALARY` finance entry. 409 if that month is already recorded (unique staff+month); 422 for a future month or nothing due. Audited as `team.payout_recorded`. Deleting the Salary ledger line removes the payout so the month can be recorded again |
+
+`GET /api/admin/bookings/referral-sources` now lists active staff names first, then past sources.
+
+### Batch coordinators (`operations_manager`, or `can_manage_batches`)
+
+| Method | Path | Success | Response | Notes |
+| --- | --- | --- | --- | --- |
+| GET | `/api/admin/batches/coordinators` | 200 | `AdminCoordinatorOption[]` | Active trek leaders and operations managers |
+| PUT | `/api/admin/batches/{batchId}/coordinator` | 200 / 404 / 422 | `{ batch, warnings[] }` | Body `{ "coordinatorAdminId": uuid \| null }`. Overlapping non-cancelled batches already run by the same person come back as `warnings`; the assignment is still saved. Audited as `batch.coordinator_assigned` |
+
 Booking status updates take `{ "status": "CONFIRMED" | "CANCELLED" | "COMPLETED", "reason" }`.
 `COMPLETED` issues completion certificates (see "Trek completion certificates").
 
