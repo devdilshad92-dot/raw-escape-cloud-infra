@@ -351,7 +351,7 @@ export function AdminOfflineBookingDesk({
         {[
           { label: "Today's Desk", value: `${todaysDeskCount} ${todaysDeskCount === 1 ? 'Booking' : 'Bookings'}`, tone: 'text-admin-gray-900', Icon: Zap, chip: 'bg-admin-green-50 text-admin-green-600' },
           { label: 'Seats Held', value: String(deskSeatsHeld), tone: 'text-admin-green-600', Icon: Armchair, chip: 'bg-admin-green-50 text-admin-green-600' },
-          { label: 'Pending Balance', value: formatInr(deskPendingBalance), tone: 'text-amber-800', Icon: Wallet, chip: 'bg-admin-gold-50 text-admin-gold-800' },
+          { label: 'Pending Due', value: formatInr(deskPendingBalance), tone: 'text-amber-800', Icon: Wallet, chip: 'bg-admin-gold-50 text-admin-gold-800' },
         ].map(({ label, value, tone, Icon, chip }) => (
           <div
             key={label}
@@ -465,17 +465,17 @@ export function AdminOfflineBookingDesk({
                 </select>
               </label>
 
-              <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className={LABEL}>
                   Lead Name
                   <input className={INPUT} value={leadName} onChange={(e) => setLeadName(e.target.value)} autoComplete="off" required />
                 </label>
                 <div className={LABEL}>
                   <label htmlFor="offline-lead-phone">Lead Phone</label>
-                  <div className="flex min-h-[44px] overflow-hidden rounded-xl border border-admin-gray-200 bg-white focus-within:border-admin-green-700 focus-within:ring-2 focus-within:ring-admin-green-600/30">
+                  <div className="flex min-h-[44px] overflow-hidden rounded-xl border border-admin-gray-300/90 bg-white shadow-[0_1px_0_rgba(11,31,23,0.03)] focus-within:border-admin-green-700 focus-within:ring-2 focus-within:ring-admin-green-600/15">
                     <select
                       aria-label="Lead phone country code"
-                      className="w-[5.5rem] shrink-0 border-0 border-r border-admin-gray-200 bg-admin-gray-50 pl-3 pr-1 text-base font-semibold tabular-nums text-admin-gray-900 focus:outline-none"
+                      className="studio-raw w-[4.75rem] shrink-0 border-0 border-r border-admin-gray-200 bg-admin-gray-50 pl-3 pr-2 font-mono text-base font-semibold tabular-nums text-admin-gray-900 focus:outline-none"
                       value={countryCode}
                       onChange={(e) => {
                         setCountryCode(e.target.value);
@@ -490,7 +490,7 @@ export function AdminOfflineBookingDesk({
                     </select>
                     <input
                       id="offline-lead-phone"
-                      className="min-w-0 flex-1 border-0 bg-transparent px-3 text-base tabular-nums text-admin-gray-900 focus:outline-none"
+                      className="studio-raw min-w-0 flex-1 border-0 bg-transparent px-3 font-mono text-base tabular-nums text-admin-gray-900 placeholder:text-admin-gray-400 focus:outline-none"
                       type="tel"
                       inputMode="numeric"
                       pattern="[0-9]*"
@@ -605,7 +605,7 @@ export function AdminOfflineBookingDesk({
                       value={leadName}
                       readOnly
                     />
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <input
                         type="date"
                         className={INPUT}
@@ -646,7 +646,7 @@ export function AdminOfflineBookingDesk({
                         value={t.fullName}
                         onChange={(e) => updateCoTraveler(idx, { fullName: e.target.value })}
                       />
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <input
                           type="date"
                           className={INPUT}
@@ -688,7 +688,7 @@ export function AdminOfflineBookingDesk({
                   <span aria-hidden="true" className="hidden h-6 w-6 items-center justify-center rounded-full bg-admin-gray-100 text-admin-green-700 group-open:inline-flex">−</span>
                   More options: Discount, Pickup, Email
                 </summary>
-                <div className="grid grid-cols-1 gap-3 px-4 pb-4 min-[400px]:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 px-4 pb-4 sm:grid-cols-2">
                   <label className={LABEL}>
                     Booking Channel
                     <select className={INPUT} value={bookingSource} onChange={(e) => setBookingSource(e.target.value as Exclude<BookingSource, 'WEBSITE'>)}>
@@ -788,7 +788,7 @@ export function AdminOfflineBookingDesk({
                 </p>
               )}
             </div>
-            <div className="sticky bottom-[var(--admin-thumbbar-h,0px)] z-10 border-t border-admin-gray-200 bg-white p-4 sm:px-6">
+            <div className="border-t border-admin-gray-200 bg-white p-4 sm:px-6 lg:sticky lg:bottom-0 lg:z-10">
               <button
                 type="submit"
                 disabled={isSaving || !selectedBatch}

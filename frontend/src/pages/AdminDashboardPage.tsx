@@ -352,7 +352,7 @@ export function AdminDashboardPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-gutter-sm">
+            <div className="flex items-center gap-gutter-sm shrink-0">
               {capabilities.canViewTelemetry && (
                 <button
                   type="button"
@@ -360,17 +360,19 @@ export function AdminDashboardPage() {
                     setIsTelemetryDrawerOpen(true);
                     void handleRefreshTelemetry();
                   }}
-                  className="inline-flex items-center gap-gutter-xs px-3 sm:px-gutter-md min-h-[40px] rounded-full bg-white border border-admin-gray-200 font-mono text-mono-sm text-admin-green-600 hover:bg-admin-gray-100 transition-colors"
+                  className="inline-flex items-center gap-gutter-xs px-3 sm:px-gutter-md min-h-[44px] md:min-h-[40px] whitespace-nowrap rounded-full bg-white border border-admin-gray-200 font-mono text-mono-sm text-admin-green-600 hover:bg-admin-gray-100 transition-colors"
                 >
                   <span
-                    className={`w-2 h-2 rounded-full ${
+                    className={`w-2 h-2 shrink-0 rounded-full ${
                       telemetry?.databaseStatus === 'connected'
                         ? 'bg-admin-green-600 motion-safe:animate-pulse'
                         : 'bg-admin-gray-300'
                     }`}
                     aria-hidden="true"
                   />
-                  <span>Admin Telemetry</span>
+                  <span>
+                    <span className="hidden sm:inline">Admin </span>Telemetry
+                  </span>
                 </button>
               )}
             </div>
@@ -398,7 +400,7 @@ export function AdminDashboardPage() {
                   role="tab"
                   aria-selected={activeTab === tab}
                   onClick={() => setActiveTab(tab)}
-                  className={`shrink-0 rounded-full px-4 min-h-[34px] font-label text-label-sm transition-colors ${
+                  className={`shrink-0 rounded-full px-4 min-h-[44px] md:min-h-[34px] font-label text-label-sm transition-colors ${
                     activeTab === tab
                       ? 'bg-admin-green-50 text-admin-green-700'
                       : 'text-admin-gray-600 hover:text-admin-gray-900'

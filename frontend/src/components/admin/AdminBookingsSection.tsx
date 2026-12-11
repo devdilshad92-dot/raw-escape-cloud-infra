@@ -767,8 +767,8 @@ export function AdminBookingsSection({
                   }}
                   className={
                     isActive
-                      ? 'rounded-full bg-admin-green-700 px-3.5 py-1.5 font-label text-xs font-semibold text-white shadow-xs transition-colors'
-                      : 'rounded-full border border-admin-gray-200 bg-white px-3.5 py-1.5 font-label text-xs font-medium text-admin-gray-600 hover:border-admin-green-700/40 hover:text-admin-gray-900 transition-colors'
+                      ? 'min-h-[44px] md:min-h-0 rounded-full bg-admin-green-700 px-3.5 py-1.5 font-label text-xs font-semibold text-white shadow-xs transition-colors'
+                      : 'min-h-[44px] md:min-h-0 rounded-full border border-admin-gray-200 bg-white px-3.5 py-1.5 font-label text-xs font-medium text-admin-gray-600 hover:border-admin-green-700/40 hover:text-admin-gray-900 transition-colors'
                   }
                 >
                   {pill.label}
@@ -784,7 +784,7 @@ export function AdminBookingsSection({
               setStatusFilter(e.target.value);
               setCurrentPage(1);
             }}
-            className="min-h-[34px] rounded-full border border-admin-gray-200 bg-white px-3 font-mono text-xs text-admin-gray-700 focus:border-admin-green-700 focus:outline-none"
+            className="min-h-[44px] md:min-h-[34px] rounded-full border border-admin-gray-200 bg-white px-3 font-mono text-xs text-admin-gray-700 focus:border-admin-green-700 focus:outline-none"
           >
             {BOOKING_STATUS_FILTERS.map((st) => (
               <option key={st} value={st}>
@@ -857,6 +857,14 @@ export function AdminBookingsSection({
                 canRecordBalance &&
                 booking.status === 'CONFIRMED' &&
                 (booking.balanceDueInr ?? 0) > 0;
+              const showComplete = canUpdateStatus && booking.status === 'CONFIRMED';
+              const showRefund =
+                canInitiateRefund &&
+                (booking.status === 'CONFIRMED' || refundableGearPayments(booking).length > 0);
+              const showCancel =
+                canUpdateStatus &&
+                booking.status !== 'CANCELLED' &&
+                booking.status !== 'COMPLETED';
               return (
                 <article
                   key={booking.id}
@@ -972,6 +980,54 @@ export function AdminBookingsSection({
                         </a>
                       )}
                     </div>
+                    {(showComplete || showRefund || showCancel) && (
+                      <div className="flex flex-wrap gap-2">
+                        {showComplete && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStatusTarget(booking);
+                              setNextStatus('COMPLETED');
+                              setRefundTarget(null);
+                            }}
+                            className="min-h-[44px] flex-1 rounded-xl border border-admin-gray-200 bg-white px-3 text-xs font-semibold text-admin-gray-900"
+                          >
+                            Mark Completed
+                          </button>
+                        )}
+                        {showRefund && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRefundTarget(booking);
+                              setRefundPaymentId(
+                                booking.status === 'CONFIRMED'
+                                  ? ''
+                                  : (refundableGearPayments(booking)[0]?.id ?? ''),
+                              );
+                              setRefundAmountInr('');
+                              setStatusTarget(null);
+                            }}
+                            className="min-h-[44px] flex-1 rounded-xl border border-admin-gray-200 bg-white px-3 text-xs font-semibold text-admin-gray-900"
+                          >
+                            Refund
+                          </button>
+                        )}
+                        {showCancel && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStatusTarget(booking);
+                              setNextStatus('CANCELLED');
+                              setRefundTarget(null);
+                            }}
+                            className="min-h-[44px] flex-1 rounded-xl border border-rose-200 bg-rose-50/70 px-3 text-xs font-semibold text-rose-700"
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </article>
               );

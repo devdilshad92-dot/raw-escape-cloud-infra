@@ -273,8 +273,27 @@
     @apply leading-relaxed;
   }
   @media (max-width: 767px) {
-    .admin-studio :is(input, select, textarea):not([type='checkbox']):not([type='radio']):not(.studio-raw) {
+    .admin-studio
+      :is(
+        input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(
+            [type='color']
+          ),
+        select,
+        textarea
+      ):not(.studio-raw),
+    .admin-studio
+      input:is(
+        [type='number'],
+        [type='date'],
+        [type='datetime-local'],
+        [type='month'],
+        [type='time'],
+        [type='url'],
+        [type='email'],
+        [type='tel']
+      ):not(.studio-raw) {
       font-size: 16px;
+      min-height: 44px;
     }
   }
 

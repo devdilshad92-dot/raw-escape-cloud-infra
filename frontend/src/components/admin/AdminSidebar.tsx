@@ -220,7 +220,7 @@ export function AdminWorkspacePills({
             type="button"
             aria-current={selected ? 'page' : undefined}
             onClick={() => onSelectTab(p.tabs[0])}
-            className={`shrink-0 whitespace-nowrap rounded-full px-3.5 min-h-[34px] font-label text-label-sm transition-colors ${
+            className={`shrink-0 whitespace-nowrap rounded-full px-3.5 min-h-[44px] md:min-h-[34px] font-label text-label-sm transition-colors ${
               selected
                 ? 'bg-admin-green-700 text-white'
                 : 'bg-white border border-admin-gray-200 text-admin-gray-600 hover:text-admin-gray-900'

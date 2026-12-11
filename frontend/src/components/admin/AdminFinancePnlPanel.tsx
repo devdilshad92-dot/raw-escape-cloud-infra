@@ -299,7 +299,7 @@ function QuickExpenseLogger({
             role="radio"
             aria-checked={category === value}
             onClick={() => setCategory(value)}
-            className={`min-h-[40px] rounded-full px-4 text-sm font-semibold transition-colors ${
+            className={`min-h-[44px] md:min-h-[40px] rounded-full px-4 text-sm font-semibold transition-colors ${
               category === value
                 ? 'bg-admin-green-700 text-white'
                 : 'border border-admin-gray-200 bg-admin-gray-50 text-admin-gray-900 hover:bg-admin-gray-100'
@@ -659,7 +659,7 @@ export function AdminFinancePnlPanel({ getToken, mode = 'full' }: AdminFinancePn
           <button
             type="button"
             onClick={() => setMonth((m) => shiftMonth(m, -1))}
-            className="min-h-[40px] min-w-[40px] rounded-full text-lg text-admin-gray-600 hover:bg-admin-gray-100"
+            className="min-h-[44px] min-w-[44px] md:min-h-[40px] md:min-w-[40px] rounded-full text-lg text-admin-gray-600 hover:bg-admin-gray-100"
             aria-label="Previous month"
           >
             ‹
@@ -669,12 +669,12 @@ export function AdminFinancePnlPanel({ getToken, mode = 'full' }: AdminFinancePn
             aria-label="Month"
             value={month}
             onChange={(e) => e.target.value && setMonth(e.target.value)}
-            className="studio-raw min-h-[40px] rounded-full border-0 bg-transparent px-2 font-mono text-sm font-medium text-admin-gray-800 focus:outline-none focus:ring-2 focus:ring-admin-green-500/40"
+            className="studio-raw min-h-[44px] md:min-h-[40px] rounded-full border-0 bg-transparent px-2 font-mono text-sm font-medium text-admin-gray-800 focus:outline-none focus:ring-2 focus:ring-admin-green-500/40"
           />
           <button
             type="button"
             onClick={() => setMonth((m) => shiftMonth(m, 1))}
-            className="min-h-[40px] min-w-[40px] rounded-full text-lg text-admin-gray-600 hover:bg-admin-gray-100"
+            className="min-h-[44px] min-w-[44px] md:min-h-[40px] md:min-w-[40px] rounded-full text-lg text-admin-gray-600 hover:bg-admin-gray-100"
             aria-label="Next month"
           >
             ›

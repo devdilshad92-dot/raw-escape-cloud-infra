@@ -38,7 +38,7 @@ export function StudioPaneSwitch({
             type="button"
             aria-pressed={value === key}
             onClick={() => onChange(key)}
-            className={`flex-1 min-h-[40px] rounded-lg px-4 font-label text-label-sm transition-colors ${
+            className={`flex-1 min-h-[44px] md:min-h-[40px] rounded-lg px-4 font-label text-label-sm transition-colors ${
               value === key ? 'bg-admin-green-700 text-white' : 'text-admin-gray-800 hover:bg-admin-gray-100'
             }`}
           >
@@ -106,7 +106,7 @@ export function StudioSubTabs<K extends string>({
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(tab.key)}
             onKeyDown={(event) => onKeyDown(event, index)}
-            className={`snap-start shrink-0 min-h-[40px] rounded-lg px-3.5 font-label text-label-sm whitespace-nowrap transition-colors ${
+            className={`snap-start shrink-0 min-h-[44px] md:min-h-[40px] rounded-lg px-3.5 font-label text-label-sm whitespace-nowrap transition-colors ${
               selected
                 ? 'bg-admin-green-700 text-white shadow-sm'
                 : 'text-admin-gray-700 hover:bg-admin-gray-100 hover:text-admin-gray-900'
