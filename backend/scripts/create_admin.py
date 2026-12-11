@@ -38,6 +38,11 @@ ROLE_DEFINITIONS: dict[AdminRoleSlug, tuple[str, str, list[str]]] = {
         "Manage site settings, hero, gallery, reviews, FAQs, Q&A, and trip content.",
         ["settings:*", "gallery:*", "reviews:*", "faqs:*", "questions:*", "trips:*"],
     ),
+    AdminRoleSlug.TREK_LEADER: (
+        "Trek Leader",
+        "Ground role: check-in, forest permits, balance collection, and desk bookings.",
+        ["batches:read", "bookings:checkin", "bookings:offline", "balance:collect"],
+    ),
 }
 
 

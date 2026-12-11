@@ -38,6 +38,11 @@ DEFAULT_ROLE_DEFINITIONS: dict[AdminRoleSlug, dict[str, object]] = {
         "description": "Manage homepage, categories, destinations, and trip content.",
         "permissions": ["settings:write", "categories:write", "trips:write", "media:upload"],
     },
+    AdminRoleSlug.TREK_LEADER: {
+        "name": "Trek Leader",
+        "description": "Ground role: check-in, forest permits, balance collection, desk bookings.",
+        "permissions": ["batches:read", "bookings:checkin", "bookings:offline", "balance:collect"],
+    },
 }
 
 
@@ -68,6 +73,7 @@ def build_admin_profile(admin: AdminUser) -> AdminProfileSchema:
         full_name=admin.full_name,
         role=admin.role.slug,
         permissions=list(admin.role.permissions or []),
+        is_active=admin.is_active,
         last_login_at=admin.last_login_at,
     )
 
