@@ -650,14 +650,21 @@ export function AdminDashboardPage() {
                           <table className="w-full text-left border-collapse">
                             <thead>
                               <tr className={ADMIN_TABLE_THEAD_ROW}>
+                                <th className={ADMIN_TABLE_TH}>Actor</th>
                                 <th className={ADMIN_TABLE_TH}>Action</th>
-                                <th className={ADMIN_TABLE_TH}>Resource</th>
+                                <th className={ADMIN_TABLE_TH}>Target</th>
                                 <th className={`${ADMIN_TABLE_TH} text-right`}>Timestamp</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-admin-gray-100 font-mono text-mono-sm">
                               {paginateItems(auditLogs, auditPage, auditPageSize).map((entry) => (
                                 <tr key={entry.id} className={ADMIN_TABLE_TR}>
+                                  <td className={`${ADMIN_TABLE_TD} text-admin-gray-900`}>
+                                    {entry.actorName ?? 'System'}
+                                    {entry.actorRole && (
+                                      <span className="ml-1.5 text-admin-gray-500">({entry.actorRole})</span>
+                                    )}
+                                  </td>
                                   <td className={`${ADMIN_TABLE_TD} font-semibold text-admin-gray-900`}>
                                     {entry.action}
                                   </td>

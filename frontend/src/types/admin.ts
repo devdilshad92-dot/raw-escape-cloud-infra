@@ -714,6 +714,9 @@ export interface AdminTelemetry {
 export interface AuditLogEntry {
   id: string;
   actorAdminId: string | null;
+  /** Acting admin's name and role slug; null for system or deleted actors. */
+  actorName?: string | null;
+  actorRole?: string | null;
   action: string;
   resourceType: string;
   resourceId: string | null;

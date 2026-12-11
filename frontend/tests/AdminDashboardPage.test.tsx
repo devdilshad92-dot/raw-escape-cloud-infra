@@ -246,7 +246,22 @@ describe('AdminDashboardPage', () => {
         return new Response(JSON.stringify(TELEMETRY_FIXTURE), { status: 200 });
       }
       if (url.includes('/api/admin/audit-logs')) {
-        return new Response(JSON.stringify([]), { status: 200 });
+        return new Response(
+          JSON.stringify([
+            {
+              id: 'al-1',
+              actorAdminId: 'admin-1',
+              actorName: 'Shibil',
+              actorRole: 'super_admin',
+              action: 'booking.created_offline',
+              resourceType: 'booking',
+              resourceId: 'RE-NTV-3804',
+              details: {},
+              createdAt: '2026-12-11T01:32:00Z',
+            },
+          ]),
+          { status: 200 },
+        );
       }
       return new Response('{}', { status: 200 });
     });
@@ -306,6 +321,12 @@ describe('AdminDashboardPage', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Submit Refund' }));
     expect(await screen.findByText(/Refund PROCESSED initiated/i)).toBeInTheDocument();
+
+    // Audit Logs name who did what
+    fireEvent.click(screen.getAllByRole('button', { name: 'Website & System' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Audit Logs' }));
+    expect(await screen.findByText('Shibil')).toBeInTheDocument();
+    expect(screen.getByText('(super_admin)')).toBeInTheDocument();
   });
 
   it('enforces role-based navigation and skips restricted endpoints for content_manager', async () => {
