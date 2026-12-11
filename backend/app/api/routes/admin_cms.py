@@ -102,6 +102,16 @@ _OPS_OR_FINANCE_GUARD = require_roles(
     AdminRoleSlug.OPERATIONS_MANAGER, AdminRoleSlug.FINANCE_MANAGER
 )
 _SUPER_ADMIN_GUARD = require_roles(AdminRoleSlug.SUPER_ADMIN)
+# Trek leaders (ground staff) see batches, trips and the booking roster, and work the desk:
+# check-in, forest permits, balance collection and offline bookings. Nothing else.
+_TRIPS_READ_GUARD = require_roles(
+    AdminRoleSlug.CONTENT_MANAGER, AdminRoleSlug.OPERATIONS_MANAGER, AdminRoleSlug.TREK_LEADER
+)
+_ROSTER_READ_GUARD = require_roles(
+    AdminRoleSlug.OPERATIONS_MANAGER, AdminRoleSlug.FINANCE_MANAGER, AdminRoleSlug.TREK_LEADER
+)
+_DESK_GUARD = require_roles(AdminRoleSlug.OPERATIONS_MANAGER, AdminRoleSlug.TREK_LEADER)
+_BALANCE_GUARD = _ROSTER_READ_GUARD
 
 
 @admin_cms_router.get("/settings", response_model=AdminSettingsResponse)
@@ -256,7 +266,7 @@ async def admin_delete_category(
 @admin_cms_router.get("/trips", response_model=list[AdminTripResponse])
 async def admin_list_trips(
     db: Annotated[AsyncSession, Depends(get_db)],
-    _admin: Annotated[AdminUser, Depends(_CONTENT_OR_OPS_GUARD)],
+    _admin: Annotated[AdminUser, Depends(_TRIPS_READ_GUARD)],
 ) -> list[AdminTripResponse]:
     return await list_admin_trips(db)
 
@@ -288,7 +298,7 @@ async def admin_patch_trip(
 async def admin_delete_trip(
     trip_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
-    admin: Annotated[AdminUser, Depends(_CONTENT_OR_OPS_GUARD)],
+    admin: Annotated[AdminUser, Depends(_SUPER_ADMIN_GUARD)],
 ) -> None:
     await delete_admin_trip(db, trip_id, admin=admin)
 
@@ -296,7 +306,7 @@ async def admin_delete_trip(
 @admin_cms_router.get("/batches", response_model=list[AdminBatchResponse])
 async def admin_list_batches(
     db: Annotated[AsyncSession, Depends(get_db)],
-    _admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+    _admin: Annotated[AdminUser, Depends(_ROSTER_READ_GUARD)],
     trip_id: Annotated[uuid.UUID | None, Query()] = None,
 ) -> list[AdminBatchResponse]:
     return await list_admin_batches(db, trip_id=trip_id)
@@ -384,7 +394,7 @@ async def admin_export_bookings_pdf(
 @admin_cms_router.get("/bookings", response_model=list[AdminBookingSummaryResponse])
 async def admin_list_bookings(
     db: Annotated[AsyncSession, Depends(get_db)],
-    _admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+    _admin: Annotated[AdminUser, Depends(_ROSTER_READ_GUARD)],
     trip_id: Annotated[uuid.UUID | None, Query(alias="tripId")] = None,
     batch_id: Annotated[uuid.UUID | None, Query(alias="batchId")] = None,
     status_filter: Annotated[str | None, Query(alias="status", max_length=30)] = None,
@@ -421,7 +431,7 @@ async def admin_view_traveler_id_photo(
 @admin_cms_router.get("/bookings/referral-sources", response_model=list[str])
 async def admin_list_referral_sources(
     db: Annotated[AsyncSession, Depends(get_db)],
-    _admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+    _admin: Annotated[AdminUser, Depends(_DESK_GUARD)],
     limit: Annotated[int, Query(ge=1, le=30)] = 12,
 ) -> list[str]:
     """Most recently used lead/referral sources, for quick-tap chips."""
@@ -436,7 +446,7 @@ async def admin_list_referral_sources(
 async def admin_create_offline_booking(
     payload: AdminOfflineBookingCreateRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+    admin: Annotated[AdminUser, Depends(_DESK_GUARD)],
 ) -> AdminBookingSummaryResponse:
     return await create_admin_offline_booking(db, payload, admin=admin)
 
@@ -466,7 +476,7 @@ async def admin_record_balance_payment(
     booking_id: uuid.UUID,
     payload: AdminBalancePaymentRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+    admin: Annotated[AdminUser, Depends(_BALANCE_GUARD)],
 ) -> AdminBookingSummaryResponse:
     return await record_admin_balance_payment(db, booking_id, payload, admin=admin)
 
@@ -492,7 +502,7 @@ async def admin_toggle_booking_checkin(
     booking_id: uuid.UUID,
     payload: AdminCheckInUpdateRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+    admin: Annotated[AdminUser, Depends(_DESK_GUARD)],
 ) -> AdminBookingSummaryResponse:
     return await toggle_admin_booking_checkin(db, booking_id, payload, admin=admin)
 
@@ -505,7 +515,7 @@ async def admin_toggle_forest_permit(
     booking_id: uuid.UUID,
     payload: AdminForestPermitUpdateRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+    admin: Annotated[AdminUser, Depends(_DESK_GUARD)],
 ) -> AdminBookingSummaryResponse:
     return await toggle_admin_forest_permit(db, booking_id, payload, admin=admin)
 
