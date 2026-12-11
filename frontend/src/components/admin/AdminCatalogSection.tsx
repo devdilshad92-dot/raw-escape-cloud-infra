@@ -940,7 +940,18 @@ export function AdminCatalogSection({
               {trips.map((trip) => (
                 <tr key={trip.id} className={RT_TR}>
                   <td className={`${RT_TD_TITLE} font-admin-sans text-[17px] md:text-base font-semibold text-admin-gray-900`}>
-                    {trip.title}
+                    <span className="flex flex-wrap items-center gap-2">
+                      {trip.title}
+                      <span
+                        className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] ${
+                          trip.requiresPermit
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-admin-gray-100 text-admin-gray-600'
+                        }`}
+                      >
+                        Permit: {trip.requiresPermit ? 'On' : 'Off'}
+                      </span>
+                    </span>
                   </td>
                   <td data-label="Region" className={`${RT_TD} text-admin-gray-700`}>
                     {trip.locationSummary}
