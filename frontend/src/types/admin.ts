@@ -53,7 +53,8 @@ export type AdminRoleSlug =
   | 'super_admin'
   | 'operations_manager'
   | 'finance_manager'
-  | 'content_manager';
+  | 'content_manager'
+  | 'trek_leader';
 
 export interface AdminProfile {
   id: string;
@@ -61,6 +62,7 @@ export interface AdminProfile {
   fullName: string;
   role: string;
   permissions: string[];
+  isActive?: boolean;
   lastLoginAt: string | null;
 }
 
@@ -847,4 +849,36 @@ export interface AdminLeadFilters {
   score?: LeadScore;
   status?: LeadStatus;
   search?: string;
+}
+
+/** Team & Roles (super admin only): `/api/admin/team`. */
+export interface AdminStaffMember {
+  id: string;
+  fullName: string;
+  email: string;
+  role: AdminRoleSlug;
+  roleName: string;
+  isActive: boolean;
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+
+export interface AdminRoleOption {
+  slug: AdminRoleSlug;
+  name: string;
+  description: string | null;
+}
+
+export interface AdminStaffCreateInput {
+  fullName: string;
+  email: string;
+  role: AdminRoleSlug;
+  password: string;
+}
+
+export interface AdminStaffUpdateInput {
+  fullName?: string;
+  role?: AdminRoleSlug;
+  isActive?: boolean;
+  password?: string;
 }

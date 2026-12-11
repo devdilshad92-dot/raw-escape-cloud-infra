@@ -49,6 +49,10 @@ import type {
   PresignedUploadInput,
   PresignedUploadResponse,
   RefundCreateInput,
+  AdminRoleOption,
+  AdminStaffCreateInput,
+  AdminStaffMember,
+  AdminStaffUpdateInput,
 } from '../types/admin';
 import { notifyAdminSessionInvalid } from './adminSession';
 
@@ -813,5 +817,35 @@ export function fetchTravelerIdPhotoUrl(
     token,
     { method: 'GET' },
     'Unable to open the ID photo',
+  );
+}
+
+export function fetchAdminRoleOptions(token: string, signal?: AbortSignal): Promise<AdminRoleOption[]> {
+  return adminFetch<AdminRoleOption[]>('/api/admin/team/roles', token, { signal }, 'Unable to load roles');
+}
+
+export function fetchAdminTeam(token: string, signal?: AbortSignal): Promise<AdminStaffMember[]> {
+  return adminFetch<AdminStaffMember[]>('/api/admin/team', token, { signal }, 'Unable to load the team');
+}
+
+export function createAdminStaff(token: string, input: AdminStaffCreateInput): Promise<AdminStaffMember> {
+  return adminFetch<AdminStaffMember>(
+    '/api/admin/team',
+    token,
+    { method: 'POST', body: JSON.stringify(input) },
+    'Unable to add the staff member',
+  );
+}
+
+export function updateAdminStaff(
+  token: string,
+  staffId: string,
+  input: AdminStaffUpdateInput,
+): Promise<AdminStaffMember> {
+  return adminFetch<AdminStaffMember>(
+    `/api/admin/team/${encodeURIComponent(staffId)}`,
+    token,
+    { method: 'PATCH', body: JSON.stringify(input) },
+    'Unable to update the staff member',
   );
 }
