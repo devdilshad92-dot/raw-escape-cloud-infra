@@ -63,6 +63,8 @@ export interface AdminProfile {
   role: string;
   permissions: string[];
   isActive?: boolean;
+  /** Per-user capability overrides set in Team & Roles (`can_view_id_photos`: true/false). */
+  permissionOverrides?: Partial<Record<StaffCapability, boolean>>;
   lastLoginAt: string | null;
 }
 
@@ -409,8 +411,22 @@ export interface AdminBatch {
   status: string;
   isPublished: boolean;
   vibeBadges?: string[];
+  /** Trek leader / operations manager running this departure. */
+  coordinatorAdminId?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface AdminCoordinatorOption {
+  id: string;
+  fullName: string;
+  role: string;
+}
+
+export interface AdminBatchCoordinatorResult {
+  batch: AdminBatch;
+  /** Overlapping departures already run by the same coordinator (assignment still saved). */
+  warnings: string[];
 }
 
 export interface AdminBatchCreateInput {
@@ -852,6 +868,15 @@ export interface AdminLeadFilters {
 }
 
 /** Team & Roles (super admin only): `/api/admin/team`. */
+export type StaffPayType = 'monthly_salary' | 'per_trip_fee' | 'commission_only' | 'hybrid';
+
+export type StaffCapability =
+  | 'can_view_id_photos'
+  | 'can_manage_expenses'
+  | 'can_issue_refunds'
+  | 'can_manage_batches'
+  | 'can_edit_cms';
+
 export interface AdminStaffMember {
   id: string;
   fullName: string;
@@ -861,6 +886,62 @@ export interface AdminStaffMember {
   isActive: boolean;
   createdAt: string;
   lastLoginAt: string | null;
+  phone: string | null;
+  bloodGroup: string | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  certificationNote: string | null;
+  payType: StaffPayType;
+  monthlySalaryPaise: number;
+  perTripFeePaise: number;
+  referralCommissionPerSeatPaise: number;
+  upiId: string | null;
+  permissionOverrides: Partial<Record<StaffCapability, boolean>>;
+}
+
+/** Profile and pay fields shared by create and update; amounts are decimal INR strings. */
+export interface AdminStaffProfileInput {
+  phone?: string | null;
+  bloodGroup?: string | null;
+  emergencyContactName?: string | null;
+  emergencyContactPhone?: string | null;
+  certificationNote?: string | null;
+  payType?: StaffPayType;
+  monthlySalaryInr?: string;
+  perTripFeeInr?: string;
+  referralCommissionPerSeatInr?: string;
+  upiId?: string | null;
+}
+
+export interface StaffPayoutRecord {
+  id: string;
+  totalPaise: number;
+  financeEntryId: string | null;
+  recordedAt: string;
+}
+
+export interface StaffPayrollLine {
+  staffId: string;
+  fullName: string;
+  role: AdminRoleSlug;
+  isActive: boolean;
+  payType: StaffPayType;
+  upiId: string | null;
+  baseSalaryPaise: number;
+  tripCount: number;
+  tripFeesPaise: number;
+  referredBookingsCount: number;
+  referredSeatsCount: number;
+  earnedCommissionPaise: number;
+  totalPaise: number;
+  payout: StaffPayoutRecord | null;
+}
+
+export interface StaffPayrollResponse {
+  month: string;
+  lines: StaffPayrollLine[];
+  totalDuePaise: number;
+  totalPaidPaise: number;
 }
 
 export interface AdminRoleOption {
@@ -869,16 +950,18 @@ export interface AdminRoleOption {
   description: string | null;
 }
 
-export interface AdminStaffCreateInput {
+export interface AdminStaffCreateInput extends AdminStaffProfileInput {
   fullName: string;
   email: string;
   role: AdminRoleSlug;
   password: string;
 }
 
-export interface AdminStaffUpdateInput {
+export interface AdminStaffUpdateInput extends AdminStaffProfileInput {
   fullName?: string;
   role?: AdminRoleSlug;
   isActive?: boolean;
   password?: string;
+  /** Replaces the whole map; omit a capability to use the role default. */
+  permissionOverrides?: Partial<Record<StaffCapability, boolean>>;
 }

@@ -53,6 +53,10 @@ import type {
   AdminStaffCreateInput,
   AdminStaffMember,
   AdminStaffUpdateInput,
+  AdminBatchCoordinatorResult,
+  AdminCoordinatorOption,
+  StaffPayrollLine,
+  StaffPayrollResponse,
 } from '../types/admin';
 import { notifyAdminSessionInvalid } from './adminSession';
 
@@ -847,5 +851,56 @@ export function updateAdminStaff(
     token,
     { method: 'PATCH', body: JSON.stringify(input) },
     'Unable to update the staff member',
+  );
+}
+
+export function fetchAdminStaffPayroll(
+  token: string,
+  month: string,
+  signal?: AbortSignal,
+): Promise<StaffPayrollResponse> {
+  return adminFetch<StaffPayrollResponse>(
+    `/api/admin/team/payroll?month=${encodeURIComponent(month)}`,
+    token,
+    { signal },
+    'Unable to load payroll',
+  );
+}
+
+export function recordAdminStaffPayout(
+  token: string,
+  staffId: string,
+  month: string,
+): Promise<StaffPayrollLine> {
+  return adminFetch<StaffPayrollLine>(
+    `/api/admin/team/${encodeURIComponent(staffId)}/payouts`,
+    token,
+    { method: 'POST', body: JSON.stringify({ month }) },
+    'Unable to record the payout',
+  );
+}
+
+export function fetchAdminBatchCoordinators(
+  token: string,
+  signal?: AbortSignal,
+): Promise<AdminCoordinatorOption[]> {
+  return adminFetch<AdminCoordinatorOption[]>(
+    '/api/admin/batches/coordinators',
+    token,
+    { signal },
+    'Unable to load coordinators',
+  );
+}
+
+export function assignAdminBatchCoordinator(
+  token: string,
+  batchId: string,
+  coordinatorAdminId: string | null,
+): Promise<AdminBatchCoordinatorResult> {
+  return adminFetch<AdminBatchCoordinatorResult>(
+    `/api/admin/batches/${encodeURIComponent(batchId)}/coordinator`,
+    token,
+    { method: 'PUT', body: JSON.stringify({ coordinatorAdminId }) },
+    'Unable to assign the coordinator',
   );
 }
