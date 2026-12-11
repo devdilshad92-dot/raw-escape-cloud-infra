@@ -1071,7 +1071,7 @@ export function AdminCatalogSection({
           <form
             onSubmit={handleSaveTrip}
             aria-label="Destination editor"
-            className={`${paneClass('editor', tripPane)} ${tripPane === 'editor' ? 'flex' : ''} studio-card min-w-0 pb-24 xl:pb-8 flex-col space-y-6`}
+            className={`${paneClass('editor', tripPane)} ${tripPane === 'editor' ? 'flex' : ''} studio-card min-w-0 pb-40 lg:pb-24 xl:pb-8 flex-col space-y-6`}
           >
             <StudioSubTabs
               label="Destination editor sections"

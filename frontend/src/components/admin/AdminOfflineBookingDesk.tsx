@@ -735,7 +735,7 @@ export function AdminOfflineBookingDesk({
                 </p>
               )}
             </div>
-            <div className="sticky bottom-16 lg:bottom-0 border-t border-admin-gray-200 bg-white p-4 sm:px-6">
+            <div className="sticky bottom-[var(--admin-thumbbar-h,0px)] z-10 border-t border-admin-gray-200 bg-white p-4 sm:px-6">
               <button
                 type="submit"
                 disabled={isSaving || !selectedBatch}

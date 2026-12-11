@@ -519,7 +519,7 @@ export function AdminSiteSettingsSection({
         <form
           onSubmit={handleSubmit}
           aria-label="Site settings editor"
-          className={`${paneClass('editor', pane)} ${pane === 'editor' ? 'flex' : ''} flex-col space-y-6 min-w-0 pb-24 xl:pb-8 studio-card`}
+          className={`${paneClass('editor', pane)} ${pane === 'editor' ? 'flex' : ''} flex-col space-y-6 min-w-0 pb-40 lg:pb-24 xl:pb-8 studio-card`}
         >
           <StudioSubTabs
             label="Site settings sections"

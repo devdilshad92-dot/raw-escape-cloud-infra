@@ -258,7 +258,7 @@ export function AdminDashboardPage() {
   return (
     // overflow-x-clip (not hidden) keeps this from becoming a scroll container, so the sticky
     // top bar, navigation rail and live preview panes stick to the viewport.
-    <div className="admin-studio min-h-screen flex flex-col lg:flex-row bg-admin-gray-50 text-admin-gray-900 overflow-x-clip">
+    <div className="admin-studio [--admin-thumbbar-h:calc(3.5rem+env(safe-area-inset-bottom))] lg:[--admin-thumbbar-h:0px] min-h-screen flex flex-col lg:flex-row bg-admin-gray-50 text-admin-gray-900 overflow-x-clip">
       <Seo title="Admin Dashboard" siteTitle={settings?.siteTitle} noindex />
       <AdminSidebar
         admin={admin}
