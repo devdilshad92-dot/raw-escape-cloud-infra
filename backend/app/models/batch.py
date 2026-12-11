@@ -69,6 +69,13 @@ class Batch(TimestampMixin, Base):
     reserved_seats: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="OPEN")
     is_published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Trek leader / operations manager running this departure (drives per-trip fees).
+    coordinator_admin_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("admin_users.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
 
     trip: Mapped["Trip"] = relationship(back_populates="batches")
 

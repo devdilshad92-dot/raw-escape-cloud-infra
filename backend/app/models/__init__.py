@@ -1,6 +1,13 @@
 """SQLAlchemy ORM models package."""
 
-from app.models.admin import AdminRole, AdminRoleSlug, AdminUser
+from app.models.admin import (
+    AdminRole,
+    AdminRoleSlug,
+    AdminUser,
+    StaffCapability,
+    StaffPayout,
+    StaffPayType,
+)
 from app.models.audit import AuditLog
 from app.models.base import Base, TimestampMixin
 from app.models.batch import Batch
@@ -37,6 +44,9 @@ __all__ = [
     "AdminRole",
     "AdminRoleSlug",
     "AdminUser",
+    "StaffCapability",
+    "StaffPayType",
+    "StaffPayout",
     "AuditLog",
     "Base",
     "Batch",
