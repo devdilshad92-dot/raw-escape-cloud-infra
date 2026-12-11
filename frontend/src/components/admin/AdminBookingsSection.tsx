@@ -47,6 +47,8 @@ interface AdminBookingsSectionProps {
   canRecordBalance?: boolean;
   /** Ground actions (check-in, forest permit); defaults to `canUpdateStatus`. */
   canToggleFieldOps?: boolean;
+  /** Full customer ID photos inside the roster editor (`can_view_id_photos`). */
+  canViewIdPhotos?: boolean;
   getToken: () => Promise<string | null>;
   onBookingsChange: (next: AdminBookingSummary[]) => void;
   /** Jump to the dedicated Offline Booking (WhatsApp Desk) section. */
@@ -144,6 +146,7 @@ export function AdminBookingsSection({
   canInitiateRefund,
   canRecordBalance = false,
   canToggleFieldOps = canUpdateStatus,
+  canViewIdPhotos = canUpdateStatus,
   getToken,
   onBookingsChange,
   onOpenOfflineDesk,
@@ -1561,7 +1564,7 @@ export function AdminBookingsSection({
               />
             </label>
           </div>
-          <TravelerIdPhotoLinks booking={rosterTarget} getToken={getToken} />
+          {canViewIdPhotos && <TravelerIdPhotoLinks booking={rosterTarget} getToken={getToken} />}
 
           <div className="flex flex-col gap-2">
             {rosterRows.map((row, idx) => (
