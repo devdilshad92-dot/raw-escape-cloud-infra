@@ -1,10 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AdminBatchesSection } from '../components/admin/AdminBatchesSection';
 import { AdminBookingsSection } from '../components/admin/AdminBookingsSection';
 import { AdminOfflineBookingDesk } from '../components/admin/AdminOfflineBookingDesk';
-import { AdminCatalogSection } from '../components/admin/AdminCatalogSection';
-import { AdminBrochureStudioSection } from '../components/admin/AdminBrochureStudioSection';
 import { AdminOverviewSection } from '../components/admin/AdminOverviewSection';
 import {
   AdminBottomNav,
@@ -22,7 +20,6 @@ import {
 } from '../utils/adminWorkspaces';
 import { MenuIcon } from '../components/common/Icons';
 import { leadToPrefill, waitlistToPrefill, type DeskPrefill } from '../utils/deskPrefill';
-import { AdminSiteSettingsSection } from '../components/admin/AdminSiteSettingsSection';
 import { AdminPromoCodesSection } from '../components/admin/AdminPromoCodesSection';
 import { AdminFaqsSection } from '../components/admin/AdminFaqsSection';
 import { AdminReviewsSection } from '../components/admin/AdminReviewsSection';
@@ -30,6 +27,7 @@ import { AdminQuestionsSection } from '../components/admin/AdminQuestionsSection
 import { AdminLeadsSection } from '../components/admin/AdminLeadsSection';
 import { AdminWaitlistSection } from '../components/admin/AdminWaitlistSection';
 import { AdminSocialGallerySection } from '../components/admin/AdminSocialGallerySection';
+import { AdminSiteSettingsSection } from '../components/admin/AdminSiteSettingsSection';
 import { AdminTelemetryDrawer } from '../components/admin/AdminTelemetryDrawer';
 import {
   DEFAULT_PAGE_SIZE,
@@ -76,6 +74,25 @@ import {
 import { Seo } from '../components/seo/Seo';
 import { fetchPublicSettings } from '../services/landingApi';
 import { themeTemplateKey, type BrochureTemplateKey } from '../types/brochure';
+
+// The trip editor and brochure studio load on first open, so the WhatsApp Desk starts fast
+// on phones. Site CMS stays eager: content managers land on it.
+const AdminCatalogSection = lazy(() =>
+  import('../components/admin/AdminCatalogSection').then((m) => ({ default: m.AdminCatalogSection })),
+);
+const AdminBrochureStudioSection = lazy(() =>
+  import('../components/admin/AdminBrochureStudioSection').then((m) => ({
+    default: m.AdminBrochureStudioSection,
+  })),
+);
+
+const SECTION_FALLBACK = (
+  <div
+    aria-busy="true"
+    aria-label="Loading section"
+    className="h-64 rounded-2xl border border-admin-gray-200 bg-white animate-pulse"
+  />
+);
 
 const UPLOAD_CATEGORIES: Array<{ value: UploadCategory; label: string }> = [
   { value: 'hero_banner', label: 'Public: Hero Banner' },
@@ -416,7 +433,7 @@ export function AdminDashboardPage() {
               className="h-64 rounded-xl bg-admin-gray-50 border border-admin-gray-200 animate-pulse"
             />
           ) : (
-            <>
+            <Suspense fallback={SECTION_FALLBACK}>
               {activeTab === 'overview' && capabilities.canViewTelemetry && (
                 <AdminOverviewSection
                   trips={trips}
@@ -692,7 +709,7 @@ export function AdminDashboardPage() {
                   )}
                 </section>
               )}
-            </>
+            </Suspense>
           )}
         </main>
       </div>
