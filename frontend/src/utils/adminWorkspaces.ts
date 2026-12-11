@@ -85,6 +85,7 @@ export const ADMIN_WORKSPACES: AdminWorkspace[] = [
       pill('gallery'),
       pill('media'),
       pill('audit'),
+      pill('team'),
     ],
   },
 ];

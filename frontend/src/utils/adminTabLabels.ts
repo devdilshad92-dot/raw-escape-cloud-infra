@@ -19,4 +19,5 @@ export const ADMIN_TAB_LABELS: Record<AdminTabKey, string> = {
   money: 'Profit & Loss',
   media: 'Media Library',
   audit: 'Audit Logs',
+  team: 'Team & Roles',
 };
