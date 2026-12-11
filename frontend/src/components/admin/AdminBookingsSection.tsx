@@ -24,6 +24,7 @@ import { saveBlob } from '../../utils/download';
 import { describeGearLine } from '../../utils/gear';
 import { paginateItems, TablePagination } from './TablePagination';
 import { TravelerIdPhotoLinks } from './TravelerIdPhotoLinks';
+import { BookingCommandPalette } from './BookingCommandPalette';
 import {
   ADMIN_TABLE_ACTION_BTN,
   ADMIN_TABLE_TD,
@@ -595,6 +596,20 @@ export function AdminBookingsSection({
               + New Offline Booking
             </button>
           )}
+          <BookingCommandPalette
+            bookings={bookings}
+            batchesById={batchesById}
+            tripsById={tripsById}
+            onSelect={(b) => {
+              setSearchQuery(b.publicReference);
+              setTripFilter('ALL');
+              setBatchFilter('ALL');
+              setStatusFilter('ALL');
+              setSourceFilter('ALL');
+              setPermitPendingOnly(false);
+              setCurrentPage(1);
+            }}
+          />
           <button
             type="button"
             disabled={isBusy}
