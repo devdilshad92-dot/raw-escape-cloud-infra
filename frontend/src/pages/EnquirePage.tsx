@@ -310,7 +310,7 @@ export function EnquirePage() {
                     )}
                   </dl>
                 )}
-                <div className="grid grid-cols-1 gap-gutter-sm sm:grid-cols-2">
+                <div className={`grid grid-cols-1 gap-gutter-sm ${price?.nextBatchId ? 'sm:grid-cols-2' : ''}`}>
                   <Link
                     to={`/destinations/${selectedTrip.slug}`}
                     className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-secondary px-5 font-label text-label-lg text-on-secondary transition-[background-color,transform] hover:bg-primary active:scale-[0.98]"
@@ -318,7 +318,7 @@ export function EnquirePage() {
                     <Map className="h-4 w-4" aria-hidden="true" />
                     View Itinerary
                   </Link>
-                  {price?.nextBatchId ? (
+                  {price?.nextBatchId && (
                     <Link
                       to={`/book/${price.nextBatchId}`}
                       className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-stone-200 bg-surface-container-lowest px-5 font-label text-label-lg text-on-surface transition-[background-color,transform] hover:bg-surface-container active:scale-[0.98]"
@@ -326,29 +326,18 @@ export function EnquirePage() {
                       <Zap className="h-4 w-4" aria-hidden="true" />
                       Reserve Seats
                     </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => void handleBrochure()}
-                      disabled={isDownloading}
-                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-stone-200 bg-surface-container-lowest px-5 font-label text-label-lg text-on-surface transition-transform active:scale-[0.98] disabled:opacity-60"
-                    >
-                      <Download className="h-4 w-4" aria-hidden="true" />
-                      {isDownloading ? 'Preparing brochure…' : page.brochureCtaLabel}
-                    </button>
                   )}
                 </div>
-                {price?.nextBatchId && (
-                  <button
-                    type="button"
-                    onClick={() => void handleBrochure()}
-                    disabled={isDownloading}
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 self-center rounded-full px-4 font-label text-label-lg text-secondary underline-offset-4 hover:underline disabled:opacity-60"
-                  >
-                    <Download className="h-4 w-4" aria-hidden="true" />
-                    {isDownloading ? 'Preparing brochure…' : page.brochureCtaLabel}
-                  </button>
-                )}
+                {/* One stable brochure button so it never remounts when pricing arrives. */}
+                <button
+                  type="button"
+                  onClick={() => void handleBrochure()}
+                  disabled={isDownloading}
+                  className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-pine-gradient px-6 font-label text-label-lg text-on-primary shadow-card transition-transform active:scale-[0.98] disabled:opacity-60"
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  {isDownloading ? 'Preparing brochure…' : page.brochureCtaLabel}
+                </button>
                 {downloadError && (
                   <p role="alert" className="font-body text-body-sm text-error">
                     {downloadError}

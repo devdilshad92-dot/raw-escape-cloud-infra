@@ -123,6 +123,11 @@ describe('/enquire qualification funnel', () => {
     expect(price).toHaveTextContent('₹9,999');
     expect(price).toHaveTextContent('From Delhi');
     expect(price).toHaveTextContent('₹2,500');
+    expect(screen.getByRole('link', { name: 'Reserve Seats' })).toHaveAttribute('href', '/book/b1');
+    expect(screen.getByRole('link', { name: 'View Itinerary' })).toHaveAttribute(
+      'href',
+      '/destinations/kedarkantha',
+    );
 
     const chat = screen.getByRole('link', { name: /Continue to WhatsApp Specialist/ });
     const href = new URL(chat.getAttribute('href') ?? '');
