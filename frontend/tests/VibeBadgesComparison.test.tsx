@@ -325,7 +325,7 @@ describe('admin vibe badges and comparison settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(onBatchesChange).toHaveBeenCalled());
-    const body = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body)) as { vibeBadges: string[] };
+    const body = JSON.parse(String(fetchSpy.mock.calls.find(([, i]) => i?.method === 'PATCH')?.[1]?.body)) as { vibeBadges: string[] };
     expect(body.vibeBadges).toEqual(['Full Moon Batch', 'Women-Only']);
   });
 

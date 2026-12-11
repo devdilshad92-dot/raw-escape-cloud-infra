@@ -1,6 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createAdminBatch, updateAdminBatch } from '../../services/adminCmsApi';
-import type { AdminBatch, AdminBookingSummary, AdminTrip, BatchStatus } from '../../types/admin';
+import {
+  assignAdminBatchCoordinator,
+  createAdminBatch,
+  fetchAdminBatchCoordinators,
+  updateAdminBatch,
+} from '../../services/adminCmsApi';
+import type {
+  AdminBatch,
+  AdminBookingSummary,
+  AdminCoordinatorOption,
+  AdminTrip,
+  BatchStatus,
+} from '../../types/admin';
 import { isBatchCompleted, todayIst } from '../../utils/batchLifecycle';
 import { parseAdvanceDeposit, parseReferencePrice } from '../../utils/referencePrice';
 import { MAX_VIBE_BADGES, parseVibeBadgesText, vibeBadgesToText } from '../../utils/vibeBadges';
@@ -67,6 +78,48 @@ export function AdminBatchesSection({
     }
     return map;
   }, [bookings]);
+
+  // Batch coordinators (trek leaders / operations managers) and overlap warnings per batch.
+  const [coordinators, setCoordinators] = useState<AdminCoordinatorOption[]>([]);
+  const [coordinatorNotes, setCoordinatorNotes] = useState<Record<string, string[]>>({});
+  const [coordinatorBusyId, setCoordinatorBusyId] = useState<string | null>(null);
+  const coordinatorName = useMemo(
+    () => new Map(coordinators.map((c) => [c.id, c.fullName])),
+    [coordinators],
+  );
+  useEffect(() => {
+    if (!canManageBatches) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const token = await getToken();
+        if (!token) return;
+        const options = await fetchAdminBatchCoordinators(token, controller.signal);
+        if (Array.isArray(options)) setCoordinators(options);
+      } catch {
+        // Optional: the picker simply stays empty if this fails.
+      }
+    })();
+    return () => controller.abort();
+  }, [canManageBatches, getToken]);
+
+  const handleAssignCoordinator = async (batch: AdminBatch, coordinatorId: string) => {
+    setCoordinatorBusyId(batch.id);
+    try {
+      const token = await getToken();
+      if (!token) return;
+      const result = await assignAdminBatchCoordinator(token, batch.id, coordinatorId || null);
+      onBatchesChange(batches.map((b) => (b.id === batch.id ? result.batch : b)));
+      setCoordinatorNotes((prev) => ({ ...prev, [batch.id]: result.warnings }));
+    } catch (err) {
+      setCoordinatorNotes((prev) => ({
+        ...prev,
+        [batch.id]: [err instanceof Error ? err.message : 'Unable to assign the coordinator.'],
+      }));
+    } finally {
+      setCoordinatorBusyId(null);
+    }
+  };
   const [tripId, setTripId] = useState<string>(trips[0]?.id ?? '');
   const [batchCode, setBatchCode] = useState<string>('');
   const [startDate, setStartDate] = useState<string>('');
@@ -353,6 +406,20 @@ export function AdminBatchesSection({
                     <span className="block font-mono text-[12px] font-normal text-admin-gray-500 tabular-nums">
                       {batch.startDate} → {batch.endDate}
                     </span>
+                    {batch.coordinatorAdminId && coordinatorName.has(batch.coordinatorAdminId) && (
+                      <span className="mt-1 block text-[12px] font-normal text-admin-gray-600">
+                        Coordinator: {coordinatorName.get(batch.coordinatorAdminId)}
+                      </span>
+                    )}
+                    {(coordinatorNotes[batch.id] ?? []).map((note) => (
+                      <span
+                        key={note}
+                        role="alert"
+                        className="mt-1 block rounded-lg bg-amber-50 px-2 py-1 text-[12px] font-normal text-amber-800"
+                      >
+                        {note}
+                      </span>
+                    ))}
                   </td>
                   <td data-label="Price" className={`${RT_TD} font-mono tabular-nums`}>
                     {batch.originalPriceInr != null && (
@@ -451,6 +518,25 @@ export function AdminBatchesSection({
                       >
                         Repeat Batch
                       </button>
+                      {coordinators.length > 0 && (
+                        <label className="mt-2 flex flex-col gap-1 text-left text-[11px] font-semibold uppercase tracking-wide text-admin-gray-500">
+                          Coordinator
+                          <select
+                            value={batch.coordinatorAdminId ?? ''}
+                            disabled={coordinatorBusyId === batch.id}
+                            onChange={(e) => void handleAssignCoordinator(batch, e.target.value)}
+                            aria-label={`Coordinator for ${batch.batchCode}`}
+                            className="min-h-[44px] w-full rounded-lg border border-admin-gray-300 bg-white px-2 text-base font-normal normal-case tracking-normal text-admin-gray-900 md:min-h-0 md:py-1.5 md:text-sm"
+                          >
+                            <option value="">Unassigned</option>
+                            {coordinators.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.fullName}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
                     </td>
                   )}
                 </tr>

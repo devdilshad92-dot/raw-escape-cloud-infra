@@ -98,7 +98,7 @@ describe('AdminBatchesSection reference price', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(onBatchesChange).toHaveBeenCalled());
-    const [, init] = fetchSpy.mock.calls[0];
+    const [, init] = fetchSpy.mock.calls.find(([, i]) => i?.method === 'PATCH') ?? [];
     expect(init?.method).toBe('PATCH');
     expect(JSON.parse(String(init?.body))).toMatchObject({ priceInr: 2599, originalPriceInr: null });
   });
