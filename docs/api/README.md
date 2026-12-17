@@ -69,7 +69,7 @@ every role check.
 | --- | --- |
 | `super_admin` | Everything, including audit logs, Team & Roles, trip deletion |
 | `content_manager` | Site settings, categories, trips (no delete), reviews, Q&A, FAQs, gallery, public media |
-| `operations_manager` | Desk, trips (no delete), batches, bookings, customer ID photos, waitlist, leads, telemetry; finance ledger limited to batch `EXPENSE` lines |
+| `operations_manager` | Desk, trips (no delete), batches, bookings, customer ID photos, waitlist, leads, telemetry; batch-level finance only (batch ledger & `EXPENSE` lines; no monthly P&L) |
 | `finance_manager` | Bookings (read/export), batches (read), refunds, P&L, expenses, margins, monthly overheads, finance documents |
 | `trek_leader` | Ground only: batches, trips and bookings (read), check-in, forest permits, balance collected, offline desk bookings. No ID photos, refunds, finance, CMS, promos or audit logs |
 

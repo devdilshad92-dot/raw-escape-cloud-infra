@@ -132,7 +132,6 @@ _ID_PHOTO_GUARD = require_roles(
     AdminRoleSlug.OPERATIONS_MANAGER, capability=StaffCapability.VIEW_ID_PHOTOS
 )
 _PNL_READ_GUARD = require_roles(
-    AdminRoleSlug.OPERATIONS_MANAGER,
     AdminRoleSlug.FINANCE_MANAGER,
     granted_by=StaffCapability.MANAGE_EXPENSES,
 )
