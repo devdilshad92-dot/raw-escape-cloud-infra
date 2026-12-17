@@ -504,6 +504,7 @@ export interface AdminBookingSummary {
   amountPaidInr?: number;
   bookingSource?: BookingSource;
   leadReferralSource?: string | null;
+  referredByAdminId?: string | null;
   forestPermitTaken?: boolean;
   offlinePaymentNote?: string | null;
   recordedByAdminId?: string | null;
