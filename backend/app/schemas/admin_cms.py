@@ -907,6 +907,7 @@ class AdminBookingSummaryResponse(CamelModel):
     balance_paid_at: datetime | None = None
     booking_source: str = "WEBSITE"
     lead_referral_source: str | None = None
+    referred_by_admin_id: uuid.UUID | None = None
     forest_permit_taken: bool = False
     offline_payment_note: str | None = None
     recorded_by_admin_id: uuid.UUID | None = None

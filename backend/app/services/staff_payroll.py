@@ -2,8 +2,8 @@
 
 Everything is derived from data that already exists (no double entry):
 - trip fees from batches the staff member coordinates that start in the month;
-- referral commission from CONFIRMED/COMPLETED bookings created in the month whose WhatsApp
-  Desk referral source equals the staff member's name (case-insensitive);
+- referral commission from CONFIRMED/COMPLETED bookings created in the month whose
+  `referred_by_admin_id` points to the staff member;
 - a recorded payout writes one OVERHEAD/SALARY line to the finance ledger, so P&L picks it up.
 """
 
@@ -34,16 +34,14 @@ from app.schemas.admin_team import (
     StaffPayrollLine,
     StaffPayrollResponse,
 )
+from app.services.admin_team import normalize_staff_name
 from app.services.finance import _month_bounds, parse_month
 
 _REFERRAL_STATUSES = (BookingStatus.CONFIRMED.value, BookingStatus.COMPLETED.value)
 _SALARY_TYPES = {StaffPayType.MONTHLY_SALARY.value, StaffPayType.HYBRID.value}
 _TRIP_FEE_TYPES = {StaffPayType.PER_TRIP_FEE.value, StaffPayType.HYBRID.value}
 
-
-def staff_referral_key(name: str) -> str:
-    """How a referral source is matched to a staff member's name."""
-    return " ".join(name.split()).casefold()
+staff_referral_key = normalize_staff_name
 
 
 @dataclass
@@ -60,24 +58,19 @@ async def _referral_stats(
     db: AsyncSession, staff: list[AdminUser], year: int, month: int
 ) -> dict[uuid.UUID, _ReferralStats]:
     _, _, start_at, end_at = _month_bounds(year, month)
-    by_key: dict[str, uuid.UUID] = {}
-    for member in staff:
-        # First account wins if two staff share a name; rename one to split their referrals.
-        by_key.setdefault(staff_referral_key(member.full_name), member.id)
-
+    staff_ids = [member.id for member in staff]
     stats: dict[uuid.UUID, _ReferralStats] = {member.id: _ReferralStats() for member in staff}
+    if not staff_ids:
+        return stats
     rows = await db.execute(
-        select(Booking.lead_referral_source, Booking.seat_count).where(
-            Booking.lead_referral_source.is_not(None),
+        select(Booking.referred_by_admin_id, Booking.seat_count).where(
+            Booking.referred_by_admin_id.in_(staff_ids),
             Booking.status.in_(_REFERRAL_STATUSES),
             Booking.created_at >= start_at,
             Booking.created_at < end_at,
         )
     )
-    for source, seats in rows.all():
-        staff_id = by_key.get(staff_referral_key(source or ""))
-        if staff_id is None:
-            continue
+    for staff_id, seats in rows.all():
         stats[staff_id].bookings += 1
         stats[staff_id].seats += int(seats)
     return stats
