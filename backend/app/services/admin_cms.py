@@ -86,6 +86,7 @@ from app.schemas.public import (
     resolve_whatsapp_templates,
     stored_hero_slides,
 )
+from app.services.admin_team import normalize_staff_name, resolve_referring_staff
 from app.services.booking import _as_utc, transition_booking_status
 from app.services.certificates import issue_certificates
 from app.services.leads import convert_leads_for_booking
@@ -1169,6 +1170,7 @@ async def create_admin_offline_booking(
         notes=payload.notes,
         booking_source=payload.booking_source,
         lead_referral_source=payload.lead_referral_source,
+        referred_by_admin_id=await resolve_referring_staff(db, payload.lead_referral_source),
         offline_payment_note=payload.offline_payment_note,
         recorded_by_admin_id=admin.id,
         pass_access_token=secrets.token_urlsafe(24),
@@ -1579,7 +1581,13 @@ async def update_admin_booking_roster(
     if booking is None:
         raise NotFoundError("Booking was not found.")
 
+    prev_norm = normalize_staff_name(booking.lead_referral_source or "")
+    next_norm = normalize_staff_name(payload.lead_referral_source or "")
     booking.lead_referral_source = payload.lead_referral_source
+    if next_norm != prev_norm:
+        booking.referred_by_admin_id = await resolve_referring_staff(
+            db, payload.lead_referral_source
+        )
     if payload.forest_permit_taken is not None:
         booking.forest_permit_taken = payload.forest_permit_taken
 

@@ -21,6 +21,37 @@ from app.services.admin_auth import DEFAULT_ROLE_DEFINITIONS, ensure_default_rol
 from app.services.finance import _to_paise
 
 
+def normalize_staff_name(name: str) -> str:
+    """Normalise a staff name or referral source for case- and space-insensitive matching."""
+    return " ".join(name.split()).casefold()
+
+
+async def resolve_referring_staff(db: AsyncSession, source: str | None) -> uuid.UUID | None:
+    """Return the id of the single active staff member matching source, or None."""
+    key = normalize_staff_name(source or "")
+    if not key:
+        return None
+    rows = (
+        await db.execute(
+            select(AdminUser.id, AdminUser.full_name).where(AdminUser.is_active.is_(True))
+        )
+    ).all()
+    matches = [uid for uid, full_name in rows if normalize_staff_name(full_name) == key]
+    return matches[0] if len(matches) == 1 else None
+
+
+async def _ensure_unique_staff_name(
+    db: AsyncSession, full_name: str, *, exclude_id: uuid.UUID | None = None
+) -> None:
+    key = normalize_staff_name(full_name)
+    stmt = select(AdminUser.id, AdminUser.full_name)
+    if exclude_id is not None:
+        stmt = stmt.where(AdminUser.id != exclude_id)
+    rows = (await db.execute(stmt)).all()
+    if any(normalize_staff_name(existing_name) == key for _, existing_name in rows):
+        raise ConflictError("Another staff member already uses this name.")
+
+
 def _to_response(user: AdminUser) -> AdminStaffResponse:
     return AdminStaffResponse(
         id=str(user.id),
@@ -132,6 +163,7 @@ async def create_staff(
     existing = await db.execute(select(AdminUser.id).where(AdminUser.email == payload.email))
     if existing.scalar_one_or_none() is not None:
         raise ConflictError("A staff member with this email already exists.")
+    await _ensure_unique_staff_name(db, payload.full_name)
 
     role = await _role_for(db, payload.role)
     user = AdminUser(
@@ -209,6 +241,7 @@ async def update_staff(
         )
 
     if "full_name" in fields and payload.full_name and payload.full_name != user.full_name:
+        await _ensure_unique_staff_name(db, payload.full_name, exclude_id=user.id)
         changes["full_name"] = {"from": user.full_name, "to": payload.full_name}
         user.full_name = payload.full_name
 

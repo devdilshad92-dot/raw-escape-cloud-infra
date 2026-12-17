@@ -291,7 +291,7 @@ refresh and `/me` as `permissionOverrides`, and audited as `team.permissions_cha
 
 | Method | Path | Success | Response | Notes |
 | --- | --- | --- | --- | --- |
-| GET | `/api/admin/team/payroll?month=YYYY-MM` | 200 | `StaffPayrollResponse` | Per staff: base salary (monthly/hybrid), trip fees (coordinated non-cancelled batches starting that IST month × fee; per-trip/hybrid), referral commission (seats on CONFIRMED/COMPLETED bookings created that month whose `leadReferralSource` matches the staff name, case- and space-insensitive × rate; every pay type), total and any recorded payout |
+| GET | `/api/admin/team/payroll?month=YYYY-MM` | 200 | `StaffPayrollResponse` | Per staff: base salary (monthly/hybrid), trip fees (coordinated non-cancelled batches starting that IST month × fee; per-trip/hybrid), referral commission (seats on CONFIRMED/COMPLETED bookings created that month × rate; every pay type — attribution is stored on the booking (`referredByAdminId`) when the desk booking or admin roster edit is saved, by matching the source to a single active staff name; renames keep history; staff names must be unique (409)), total and any recorded payout |
 | POST | `/api/admin/team/{staffId}/payouts` | 201 / 409 / 422 | `StaffPayrollLine` | Body `{ "month": "YYYY-MM" }`. Recomputes the total server-side and writes one `OVERHEAD`/`SALARY` finance entry. 409 if that month is already recorded (unique staff+month); 422 for a future month or nothing due. Audited as `team.payout_recorded`. Deleting the Salary ledger line removes the payout so the month can be recorded again |
 
 `GET /api/admin/bookings/referral-sources` now lists active staff names first, then past sources.
