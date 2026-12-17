@@ -323,6 +323,93 @@ async def test_staff_referral_chips_and_commission_for_the_month(
     assert (await client.get("/api/admin/team/payroll", headers=ops)).status_code == 403
 
 
+@pytest.mark.asyncio
+async def test_staff_referral_survives_rename_and_rejects_duplicate_names(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    _, sa = await _make_admin(db_session, R.SUPER_ADMIN)
+    _, ops = await _make_admin(db_session, R.OPERATIONS_MANAGER)
+    staff = await _create_staff(
+        client,
+        sa,
+        fullName="Arun Leader",
+        payType="commission_only",
+        referralCommissionPerSeatInr="100",
+    )
+    other = await _create_staff(
+        client,
+        sa,
+        fullName="Binu Guide",
+        payType="commission_only",
+        referralCommissionPerSeatInr="100",
+    )
+    trip = await _trip(db_session)
+    batch = await _batch(db_session, trip, "REN-1", today_ist() + timedelta(days=20))
+
+    b1 = await _offline_booking(client, ops, batch.id, "Arun Leader", 2)
+    assert b1["referredByAdminId"] == staff["id"]
+    b_ig = await _offline_booking(client, ops, batch.id, "Instagram", 1)
+    assert b_ig["referredByAdminId"] is None
+
+    # Renaming the staff member keeps historical commission and rejects duplicate names.
+    renamed = await client.patch(
+        f"/api/admin/team/{staff['id']}", headers=sa, json={"fullName": "Arun K"}
+    )
+    assert renamed.status_code == 200, renamed.text
+
+    dup_create = await client.post(
+        "/api/admin/team",
+        headers=sa,
+        json={
+            "fullName": " arun k ",
+            "email": f"dup-{uuid.uuid4().hex[:6]}@rawescape.in",
+            "role": "trek_leader",
+            "password": "GroundCrew2026!",
+        },
+    )
+    assert dup_create.status_code == 409
+
+    dup_rename = await client.patch(
+        f"/api/admin/team/{other['id']}", headers=sa, json={"fullName": " arun k "}
+    )
+    assert dup_rename.status_code == 409
+
+    payroll = await client.get(f"/api/admin/team/payroll?month={_month()}", headers=sa)
+    line = next(row for row in payroll.json()["lines"] if row["staffId"] == staff["id"])
+    assert line["referredBookingsCount"] == 1
+    assert line["referredSeatsCount"] == 2
+    assert line["earnedCommissionPaise"] == 2 * 10_000
+
+    # Old name no longer credits anyone; new name credits the renamed staff member.
+    old_name_booking = await _offline_booking(client, ops, batch.id, "Arun Leader", 3)
+    assert old_name_booking["referredByAdminId"] is None
+    new_name_booking = await _offline_booking(client, ops, batch.id, "Arun K", 1)
+    assert new_name_booking["referredByAdminId"] == staff["id"]
+
+    payroll2 = await client.get(f"/api/admin/team/payroll?month={_month()}", headers=sa)
+    line2 = next(row for row in payroll2.json()["lines"] if row["staffId"] == staff["id"])
+    assert line2["referredBookingsCount"] == 2
+    assert line2["referredSeatsCount"] == 3
+    assert line2["earnedCommissionPaise"] == 3 * 10_000
+
+    # Roster PATCH clears referredByAdminId when changed away, and sets it when changed back.
+    cleared = await client.patch(
+        f"/api/admin/bookings/{new_name_booking['id']}/roster",
+        headers=ops,
+        json={"leadReferralSource": "Instagram"},
+    )
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["referredByAdminId"] is None
+
+    restored = await client.patch(
+        f"/api/admin/bookings/{new_name_booking['id']}/roster",
+        headers=ops,
+        json={"leadReferralSource": "Arun K"},
+    )
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["referredByAdminId"] == staff["id"]
+
+
 # --- Payroll payout ----------------------------------------------------------------------
 
 
