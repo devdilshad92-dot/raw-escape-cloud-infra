@@ -446,6 +446,7 @@ export function AdminDashboardPage() {
                   bookings={bookings}
                   telemetry={telemetry}
                   getToken={getValidAccessToken}
+                  showFinance={capabilities.canViewFinance}
                   onOpenTelemetry={() => setIsTelemetryDrawerOpen(true)}
                   allowedTabs={allowedTabs}
                   onNavigate={setActiveTab}
@@ -508,6 +509,8 @@ export function AdminDashboardPage() {
                   trips={trips}
                   bookings={bookings}
                   canManageBatches={capabilities.canManageBatches}
+                  canManageExpenses={capabilities.canManageExpenses}
+                  canManageOverheads={capabilities.canManageOverheads}
                   getToken={getValidAccessToken}
                   onBatchesChange={setBatches}
                 />

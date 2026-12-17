@@ -97,7 +97,7 @@ function baseRoleCapabilities(role: string): AdminRoleCapabilities {
     canManageWaitlist: isSuper || isOps,
     // Leads hold names and phone numbers: sales follow-up (operations) and super admin.
     canManageLeads: isSuper || isOps,
-    canViewFinance: isSuper || isOps || isFinance,
+    canViewFinance: isSuper || isFinance,
     canManageExpenses: isSuper || isOps || isFinance,
     canManageOverheads: isSuper || isFinance,
     canUploadMedia: isSuper || isOps || isContent || isFinance,

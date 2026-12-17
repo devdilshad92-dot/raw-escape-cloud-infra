@@ -56,6 +56,11 @@ describe('role-gated navigation', () => {
     expect(getRoleCapabilities('operations_manager').canManageOverheads).toBe(false);
     expect(getRoleCapabilities('finance_manager').canManageOverheads).toBe(true);
   });
+
+  it('keeps operations managers off the Money tab unless can_manage_expenses is granted', () => {
+    expect(getAllowedTabs('operations_manager')).not.toContain('money');
+    expect(getAllowedTabs('operations_manager', { can_manage_expenses: true })).toContain('money');
+  });
 });
 
 describe('<AdminCatalogSection> trip delete', () => {

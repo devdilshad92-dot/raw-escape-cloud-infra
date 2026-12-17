@@ -290,3 +290,73 @@ describe('<AdminBatchesSection> coordinator', () => {
     expect(JSON.parse(String(put?.[1]?.body))).toEqual({ coordinatorAdminId: 'u-2' });
   });
 });
+
+describe('<AdminBatchesSection> batch expenses drawer', () => {
+  it('shows Expenses when canManageBatches is false and canManageExpenses is true, and opens the drawer', async () => {
+    const batch = {
+      id: 'b-1',
+      tripId: 't-1',
+      batchCode: 'NET-01',
+      startDate: '2027-01-10',
+      endDate: '2027-01-12',
+      priceInr: 3000,
+      originalPriceInr: null,
+      totalSeats: 20,
+      bookedSeats: 0,
+      reservedSeats: 0,
+      seatsLeft: 20,
+      status: 'OPEN',
+      isPublished: true,
+      coordinatorAdminId: null,
+      createdAt: '2026-12-01T10:00:00Z',
+      updatedAt: '2026-12-01T10:00:00Z',
+    } as AdminBatch;
+    const trip = { id: 't-1', title: 'Netravathi Peak' } as AdminTrip;
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/admin/finance/batches/b-1')) {
+        return jsonResponse({
+          pnl: {
+            batchId: 'b-1',
+            tripId: 't-1',
+            tripTitle: 'Netravathi Peak',
+            batchCode: 'NET-01',
+            startDate: '2027-01-10',
+            endDate: '2027-01-12',
+            status: 'OPEN',
+            bookedSeats: 0,
+            totalSeats: 20,
+            collectedPaise: 0,
+            refundedPaise: 0,
+            marginPaise: 0,
+            expensePaise: 0,
+            expenseByCategoryPaise: {},
+            netProfitPaise: 0,
+          },
+          entries: [],
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    render(
+      <AdminBatchesSection
+        batches={[batch]}
+        trips={[trip]}
+        canManageBatches={false}
+        canManageExpenses
+        getToken={async () => 'token'}
+        onBatchesChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    const expensesBtn = screen.getByRole('button', { name: 'Batch expenses for NET-01' });
+    fireEvent.click(expensesBtn);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByText('Netravathi Peak · NET-01')).toBeInTheDocument();
+  });
+});

@@ -16,6 +16,7 @@ import { isBatchCompleted, todayIst } from '../../utils/batchLifecycle';
 import { parseAdvanceDeposit, parseReferencePrice } from '../../utils/referencePrice';
 import { MAX_VIBE_BADGES, parseVibeBadgesText, vibeBadgesToText } from '../../utils/vibeBadges';
 import { DEFAULT_PAGE_SIZE, paginateItems, TablePagination } from './TablePagination';
+import { AdminBatchLedgerDrawer } from './AdminFinancePnlPanel';
 import { FieldLabel } from './InfoTip';
 import {
   ADMIN_TABLE_ACTION_BTN,
@@ -39,6 +40,8 @@ interface AdminBatchesSectionProps {
   /** Loaded bookings, used for per-batch forest-permit progress (optional). */
   bookings?: AdminBookingSummary[];
   canManageBatches: boolean;
+  canManageExpenses?: boolean;
+  canManageOverheads?: boolean;
   getToken: () => Promise<string | null>;
   onBatchesChange: (next: AdminBatch[]) => void;
 }
@@ -63,6 +66,8 @@ export function AdminBatchesSection({
   trips,
   bookings = [],
   canManageBatches,
+  canManageExpenses = false,
+  canManageOverheads = false,
   getToken,
   onBatchesChange,
 }: AdminBatchesSectionProps) {
@@ -153,6 +158,7 @@ export function AdminBatchesSection({
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [ledgerBatch, setLedgerBatch] = useState<AdminBatch | null>(null);
 
   const tripTitleMap = new Map(trips.map((t) => [t.id, t.title]));
   const tripPermitMap = new Map(trips.map((t) => [t.id, Boolean(t.requiresPermit)]));
@@ -378,14 +384,16 @@ export function AdminBatchesSection({
                 <th className={ADMIN_TABLE_TH}>Occupancy</th>
                 <th className={ADMIN_TABLE_TH}>Forest Permit Progress</th>
                 <th className={ADMIN_TABLE_TH}>Status</th>
-                {canManageBatches && <th className={`${ADMIN_TABLE_TH} text-right`}>Actions</th>}
+                {(canManageBatches || canManageExpenses) && (
+                  <th className={`${ADMIN_TABLE_TH} text-right`}>Actions</th>
+                )}
               </tr>
             </thead>
             <tbody className={`${RT_TBODY} font-body text-body-sm`}>
               {visibleBatches.length === 0 && (
                 <tr className="block md:table-row">
                   <td
-                    colSpan={canManageBatches ? 6 : 5}
+                    colSpan={canManageBatches || canManageExpenses ? 6 : 5}
                     className="block md:table-cell px-5 py-8 text-center text-admin-gray-500"
                   >
                     {trips.length === 0
@@ -489,36 +497,50 @@ export function AdminBatchesSection({
                       <span className={statusBadgeClass(batch.status)}>{batch.status}</span>
                     )}
                   </td>
-                  {canManageBatches && (
+                  {(canManageBatches || canManageExpenses) && (
                     <td className={RT_TD_ACTIONS}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingBatchId(batch.id);
-                          setEditPriceInr(String(batch.priceInr));
-                          setEditTotalSeats(String(batch.totalSeats));
-                          setEditOriginalPriceInr(
-                            batch.originalPriceInr != null ? String(batch.originalPriceInr) : '',
-                          );
-                          setEditAdvanceAmountInr(
-                            batch.advanceAmountInr != null ? String(batch.advanceAmountInr) : '',
-                          );
-                          setEditStatus((batch.status as BatchStatus) || 'OPEN');
-                          setEditVibeBadgesText(vibeBadgesToText(batch.vibeBadges));
-                        }}
-                        className={ADMIN_TABLE_ACTION_BTN}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRepeatBatch(batch)}
-                        aria-label={`Repeat ${batch.batchCode}`}
-                        className={`${ADMIN_TABLE_ACTION_BTN} ml-2`}
-                      >
-                        Repeat Batch
-                      </button>
-                      {coordinators.length > 0 && (
+                      {canManageBatches && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingBatchId(batch.id);
+                              setEditPriceInr(String(batch.priceInr));
+                              setEditTotalSeats(String(batch.totalSeats));
+                              setEditOriginalPriceInr(
+                                batch.originalPriceInr != null ? String(batch.originalPriceInr) : '',
+                              );
+                              setEditAdvanceAmountInr(
+                                batch.advanceAmountInr != null ? String(batch.advanceAmountInr) : '',
+                              );
+                              setEditStatus((batch.status as BatchStatus) || 'OPEN');
+                              setEditVibeBadgesText(vibeBadgesToText(batch.vibeBadges));
+                            }}
+                            className={ADMIN_TABLE_ACTION_BTN}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRepeatBatch(batch)}
+                            aria-label={`Repeat ${batch.batchCode}`}
+                            className={`${ADMIN_TABLE_ACTION_BTN} ml-2`}
+                          >
+                            Repeat Batch
+                          </button>
+                        </>
+                      )}
+                      {canManageExpenses && (
+                        <button
+                          type="button"
+                          onClick={() => setLedgerBatch(batch)}
+                          aria-label={`Batch expenses for ${batch.batchCode}`}
+                          className={`${ADMIN_TABLE_ACTION_BTN} ml-2`}
+                        >
+                          Expenses
+                        </button>
+                      )}
+                      {canManageBatches && coordinators.length > 0 && (
                         <label className="mt-2 flex flex-col gap-1 text-left text-[11px] font-semibold uppercase tracking-wide text-admin-gray-500">
                           Coordinator
                           <select
@@ -786,6 +808,16 @@ export function AdminBatchesSection({
             </button>
           </div>
         </form>
+      )}
+      {ledgerBatch && (
+        <AdminBatchLedgerDrawer
+          getToken={getToken}
+          batchId={ledgerBatch.id}
+          title={`${tripTitleMap.get(ledgerBatch.tripId) ?? ledgerBatch.tripId} · ${ledgerBatch.batchCode}`}
+          onClose={() => setLedgerBatch(null)}
+          canManageMargins={canManageOverheads}
+          canEditLedger={canManageExpenses}
+        />
       )}
     </section>
   );

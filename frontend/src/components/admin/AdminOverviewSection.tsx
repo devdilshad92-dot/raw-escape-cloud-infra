@@ -9,6 +9,7 @@ interface AdminOverviewSectionProps {
   bookings: AdminBookingSummary[];
   telemetry: AdminTelemetry | null;
   getToken?: () => Promise<string | null>;
+  showFinance?: boolean;
   onOpenTelemetry: () => void;
   /** Tabs this admin may open; quick links only show for these. */
   allowedTabs?: AdminTabKey[];
@@ -29,6 +30,7 @@ export function AdminOverviewSection({
   bookings,
   telemetry,
   getToken,
+  showFinance = false,
   onOpenTelemetry,
   allowedTabs = [],
   onNavigate,
@@ -181,7 +183,7 @@ export function AdminOverviewSection({
         </article>
       </div>
 
-      {getToken && <AdminFinancePnlPanel getToken={getToken} mode="summary" />}
+      {showFinance && getToken && <AdminFinancePnlPanel getToken={getToken} mode="summary" />}
 
       {onNavigate && quickLinks.length > 0 && (
         <nav aria-label="Quick links" className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
