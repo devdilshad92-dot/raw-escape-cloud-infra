@@ -199,6 +199,12 @@ class Booking(TimestampMixin, Base):
     )
     offline_payment_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
     lead_referral_source: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    referred_by_admin_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("admin_users.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
     forest_permit_taken: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
