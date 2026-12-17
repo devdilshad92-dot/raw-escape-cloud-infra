@@ -73,7 +73,7 @@ MATRIX: list[tuple[str, str, set[AdminRoleSlug]]] = [
     ),
     ("PATCH", f"/api/admin/bookings/{_ANY_ID}/status", {R.OPERATIONS_MANAGER}),
     ("POST", f"/api/admin/bookings/{_ANY_ID}/refund", {R.FINANCE_MANAGER}),
-    ("GET", "/api/admin/finance/pnl", {R.OPERATIONS_MANAGER, R.FINANCE_MANAGER}),
+    ("GET", "/api/admin/finance/pnl", {R.FINANCE_MANAGER}),
     ("POST", "/api/admin/finance/entries", {R.OPERATIONS_MANAGER, R.FINANCE_MANAGER}),
     ("GET", "/api/admin/promo-codes", {R.OPERATIONS_MANAGER, R.FINANCE_MANAGER}),
     ("GET", "/api/admin/leads", {R.OPERATIONS_MANAGER}),
@@ -327,3 +327,41 @@ async def test_unknown_staff_member_returns_404(
     _, sa = await _make_admin(db_session, R.SUPER_ADMIN)
     response = await client.patch(f"/api/admin/team/{_ANY_ID}", headers=sa, json={"isActive": True})
     assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_operations_manager_has_batch_finance_only_until_override_granted(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    from tests.test_offline_bookings_and_exports import _seed_trip_and_batch
+
+    _, batch = await _seed_trip_and_batch(db_session, total_seats=10, price_inr=3000)
+    ops_user, ops = await _make_admin(db_session, R.OPERATIONS_MANAGER)
+    _, sa = await _make_admin(db_session, R.SUPER_ADMIN)
+
+    assert (await client.get("/api/admin/finance/pnl", headers=ops)).status_code == 403
+
+    ledger = await client.get(f"/api/admin/finance/batches/{batch.id}", headers=ops)
+    assert ledger.status_code == 200, ledger.text
+
+    expense = await client.post(
+        "/api/admin/finance/entries",
+        headers=ops,
+        json={
+            "kind": "EXPENSE",
+            "category": "LOCAL_GUIDE",
+            "amountInr": 1500,
+            "batchId": str(batch.id),
+        },
+    )
+    assert expense.status_code == 201, expense.text
+
+    granted = await client.patch(
+        f"/api/admin/team/{ops_user.id}",
+        headers=sa,
+        json={"permissionOverrides": {"can_manage_expenses": True}},
+    )
+    assert granted.status_code == 200, granted.text
+
+    pnl = await client.get("/api/admin/finance/pnl", headers=ops)
+    assert pnl.status_code == 200, pnl.text
