@@ -9,6 +9,9 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',');
 
+/** Open traps, oldest first. Only the newest reacts to keys, so nested dialogs close one at a time. */
+const openTraps: symbol[] = [];
+
 /**
  * Trap Tab focus inside `containerRef` while `isOpen` is true, move initial focus in,
  * close on Escape, and restore focus to the previously focused element on close.
@@ -26,6 +29,8 @@ export function useFocusTrap(
 
   useEffect(() => {
     if (!isOpen) return;
+    const trapId = Symbol('focus-trap');
+    openTraps.push(trapId);
     const prevFocused =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
@@ -37,6 +42,7 @@ export function useFocusTrap(
     });
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (openTraps[openTraps.length - 1] !== trapId) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
@@ -67,6 +73,7 @@ export function useFocusTrap(
 
     document.addEventListener('keydown', onKeyDown, true);
     return () => {
+      openTraps.splice(openTraps.indexOf(trapId), 1);
       window.cancelAnimationFrame(frame);
       document.removeEventListener('keydown', onKeyDown, true);
       prevFocused?.focus?.({ preventScroll: true });
