@@ -20,17 +20,17 @@ PostgreSQL application; nothing is rebuilt and no working feature is removed. In
 |---|---|---|
 | 1 | Access control: trek leader scoping, controlled overbooking | Backend done |
 | 2 | Daily-operations wave (steps 2 to 10 below) | Next |
-| 3 | Launch: `TODO.md` Phases 3 and 4 | After the wave |
-| 4 | Booking productivity, notifications, tasks, receipts | After launch |
-| 5 | Customer CRM, sales pipeline, quotations | After launch |
-| 6 | Finance depth, vendors, approvals, invoices | After launch |
-| 7 | Advanced field operations, offline mode | After launch |
-| 8 | Loyalty, campaigns, messaging | After launch |
-| 9 | CMS, brochure and media depth, customer portal | After launch |
-| 10 | Analytics, reports, automation, optional AI | After launch |
-| 11 | Dark mode, customisation, accessibility and performance review | After launch |
+| 3 | Launch: `TODO.md` Phases 3 and 4 | Docker, AWS, CI/CD and monitoring are done by the project owner |
+| 4 | Booking productivity, notifications, tasks, receipts | Planned |
+| 5 | Customer CRM, sales pipeline, quotations | Planned |
+| 6 | Finance depth, vendors, approvals, invoices | Planned |
+| 7 | Advanced field operations, offline mode | Planned |
+| 8 | Loyalty, campaigns, messaging | Planned |
+| 9 | CMS, brochure and media depth, customer portal | Planned |
+| 10 | Analytics, reports, automation, optional AI | Planned |
+| 11 | Dark mode, customisation, accessibility and performance review | Planned |
 
-Launch work comes before phases 4 to 11 unless the business reprioritises it.
+The owner builds the DevOps work personally, so phases 4 to 11 continue alongside it.
 
 ## Feature inventory
 
