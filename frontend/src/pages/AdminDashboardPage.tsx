@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import { useNavigate } from 'react-router-dom';
 import { AdminBatchesSection } from '../components/admin/AdminBatchesSection';
 import { AdminBookingsSection } from '../components/admin/AdminBookingsSection';
+import { AdminOnlineBookingSwitch } from '../components/admin/AdminOnlineBookingSwitch';
 import { AdminOfflineBookingDesk } from '../components/admin/AdminOfflineBookingDesk';
 import { AdminOverviewSection } from '../components/admin/AdminOverviewSection';
 import {
@@ -517,24 +518,30 @@ export function AdminDashboardPage() {
               )}
 
               {activeTab === 'bookings' && capabilities.canViewBookings && (
-                <AdminBookingsSection
-                  bookings={bookings}
-                  batches={batches}
-                  trips={trips}
-                  whatsappTemplates={settings?.whatsappTemplates}
-                  canUpdateStatus={capabilities.canUpdateBookingStatus}
-                  canInitiateRefund={capabilities.canInitiateRefund}
-                  canRecordBalance={capabilities.canRecordBalancePayments}
-                  canToggleFieldOps={capabilities.canToggleFieldOps}
-                  canViewIdPhotos={capabilities.canViewIdPhotos}
-                  getToken={getValidAccessToken}
-                  onBookingsChange={setBookings}
-                  onOpenOfflineDesk={
-                    capabilities.canCreateOfflineBookings && allowedTabs.includes('offline')
-                      ? () => setActiveTab('offline')
-                      : undefined
-                  }
-                />
+                <>
+                  <AdminOnlineBookingSwitch
+                    getToken={getValidAccessToken}
+                    canManage={capabilities.canUpdateBookingStatus}
+                  />
+                  <AdminBookingsSection
+                    bookings={bookings}
+                    batches={batches}
+                    trips={trips}
+                    whatsappTemplates={settings?.whatsappTemplates}
+                    canUpdateStatus={capabilities.canUpdateBookingStatus}
+                    canInitiateRefund={capabilities.canInitiateRefund}
+                    canRecordBalance={capabilities.canRecordBalancePayments}
+                    canToggleFieldOps={capabilities.canToggleFieldOps}
+                    canViewIdPhotos={capabilities.canViewIdPhotos}
+                    getToken={getValidAccessToken}
+                    onBookingsChange={setBookings}
+                    onOpenOfflineDesk={
+                      capabilities.canCreateOfflineBookings && allowedTabs.includes('offline')
+                        ? () => setActiveTab('offline')
+                        : undefined
+                    }
+                  />
+                </>
               )}
 
               {activeTab === 'offline' && deskNotice && (

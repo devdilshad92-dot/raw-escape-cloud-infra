@@ -162,6 +162,12 @@ export interface AdminSettingsRecord extends AdminSettingsPayload {
   socialWebhookSecretSet?: boolean;
 }
 
+/** Temporary kill-switch state for new online bookings (`/api/admin/online-booking`). */
+export interface OnlineBookingStatus {
+  enabled: boolean;
+  message: string | null;
+}
+
 /** Landing page social gallery photo (`AdminSocialGalleryItemResponse`). */
 export interface AdminSocialGalleryItem {
   id: string;

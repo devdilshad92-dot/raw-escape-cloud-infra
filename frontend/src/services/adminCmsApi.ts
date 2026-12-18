@@ -46,6 +46,7 @@ import type {
   AdminTripQuestionUpdateInput,
   AdminTripUpdateInput,
   AuditLogEntry,
+  OnlineBookingStatus,
   PresignedUploadInput,
   PresignedUploadResponse,
   RefundCreateInput,
@@ -132,6 +133,30 @@ export function updateAdminSettings(
     token,
     { method: 'PUT', body: JSON.stringify(payload) },
     'Unable to update site settings',
+  );
+}
+
+export function fetchOnlineBookingStatus(
+  token: string,
+  signal?: AbortSignal,
+): Promise<OnlineBookingStatus> {
+  return adminFetch<OnlineBookingStatus>(
+    '/api/admin/online-booking',
+    token,
+    { signal },
+    'Unable to load online booking status',
+  );
+}
+
+export function updateOnlineBookingStatus(
+  token: string,
+  status: OnlineBookingStatus,
+): Promise<OnlineBookingStatus> {
+  return adminFetch<OnlineBookingStatus>(
+    '/api/admin/online-booking',
+    token,
+    { method: 'PUT', body: JSON.stringify(status) },
+    'Unable to update online booking status',
   );
 }
 
