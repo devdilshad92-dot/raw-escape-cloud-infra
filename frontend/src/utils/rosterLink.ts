@@ -11,11 +11,21 @@ export function rosterShareUrl(
     : base;
 }
 
-export function rosterWhatsAppUrl(booking: AdminBookingSummary, tripTitle: string | null): string {
+export type RosterLinkBooking = Pick<
+  AdminBookingSummary,
+  'publicReference' | 'passAccessToken' | 'leadName' | 'leadPhone' | 'seatCount'
+>;
+
+/** Digits for a wa.me link; a bare 10-digit Indian mobile number gets its country code. */
+export function whatsAppDigits(phone: string): string {
+  const digits = phone.replace(/\D/g, '').replace(/^0+/, '');
+  return digits.length === 10 ? `91${digits}` : digits;
+}
+
+export function rosterWhatsAppUrl(booking: RosterLinkBooking, tripTitle: string | null): string {
   const text =
     `Hi ${booking.leadName}, your ${tripTitle ?? 'trek'} booking ${booking.publicReference} is confirmed ` +
     `for ${booking.seatCount} seat(s). Please add your group's names, DOB and ID proof here ` +
     `(needed for forest permits): ${rosterShareUrl(booking)}`;
-  const digits = booking.leadPhone.replace(/[^\d]/g, '');
-  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+  return `https://wa.me/${whatsAppDigits(booking.leadPhone)}?text=${encodeURIComponent(text)}`;
 }

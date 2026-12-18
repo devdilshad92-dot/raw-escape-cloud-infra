@@ -449,11 +449,13 @@ export function toggleAdminBookingCheckIn(
   token: string,
   bookingId: string,
   checkedIn: boolean,
+  travelerId?: string,
 ): Promise<AdminBookingSummary> {
+  const body = travelerId ? { checkedIn, travelerId } : { checkedIn };
   return adminFetch<AdminBookingSummary>(
     `/api/admin/bookings/${encodeURIComponent(bookingId)}/check-in`,
     token,
-    { method: 'PATCH', body: JSON.stringify({ checkedIn }) },
+    { method: 'PATCH', body: JSON.stringify(body) },
     'Unable to update check-in status',
   );
 }
