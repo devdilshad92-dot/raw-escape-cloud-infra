@@ -18,6 +18,7 @@ import { MAX_VIBE_BADGES, parseVibeBadgesText, vibeBadgesToText } from '../../ut
 import { DEFAULT_PAGE_SIZE, paginateItems, TablePagination } from './TablePagination';
 import { AdminBatchLedgerDrawer } from './AdminFinancePnlPanel';
 import { BatchCalendar } from './BatchCalendar';
+import { RepeatBatchDialog } from './RepeatBatchDialog';
 import { FieldLabel } from './InfoTip';
 import {
   ADMIN_TABLE_ACTION_BTN,
@@ -163,6 +164,7 @@ export function AdminBatchesSection({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ledgerBatch, setLedgerBatch] = useState<AdminBatch | null>(null);
+  const [repeatSourceBatch, setRepeatSourceBatch] = useState<AdminBatch | null>(null);
 
   const tripTitleMap = new Map(trips.map((t) => [t.id, t.title]));
   const tripPermitMap = new Map(trips.map((t) => [t.id, Boolean(t.requiresPermit)]));
@@ -176,19 +178,9 @@ export function AdminBatchesSection({
       : upcomingBatches;
 
   const handleRepeatBatch = (batch: AdminBatch) => {
-    setEditingBatchId(null);
-    setTripId(batch.tripId);
-    setBatchCode('');
-    setStartDate('');
-    setEndDate('');
-    setPriceInr(String(batch.priceInr));
-    setTotalSeats(String(batch.totalSeats));
-    setOriginalPriceInr(batch.originalPriceInr != null ? String(batch.originalPriceInr) : '');
-    setAdvanceAmountInr(batch.advanceAmountInr != null ? String(batch.advanceAmountInr) : '');
-    setVibeBadgesText(vibeBadgesToText(batch.vibeBadges));
     setError(null);
-    setStatusMessage(`Repeating ${batch.batchCode}: set a batch code and new dates, then add it.`);
-    createFormRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    setStatusMessage(null);
+    setRepeatSourceBatch(batch);
   };
 
   const handleCreateBatch = async (event: React.FormEvent) => {
@@ -854,6 +846,20 @@ export function AdminBatchesSection({
           onClose={() => setLedgerBatch(null)}
           canManageMargins={canManageOverheads}
           canEditLedger={canManageExpenses}
+        />
+      )}
+      {repeatSourceBatch && (
+        <RepeatBatchDialog
+          sourceBatch={repeatSourceBatch}
+          tripTitle={tripTitleMap.get(repeatSourceBatch.tripId) ?? repeatSourceBatch.tripId}
+          getToken={getToken}
+          onClose={() => setRepeatSourceBatch(null)}
+          onCreated={(created) => {
+            onBatchesChange([...batches, ...created]);
+            setStatusMessage(
+              `Created ${created.length} repeated batch${created.length === 1 ? '' : 'es'}.`,
+            );
+          }}
         />
       )}
     </section>
