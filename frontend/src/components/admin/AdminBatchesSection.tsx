@@ -17,6 +17,7 @@ import { parseAdvanceDeposit, parseReferencePrice } from '../../utils/referenceP
 import { MAX_VIBE_BADGES, parseVibeBadgesText, vibeBadgesToText } from '../../utils/vibeBadges';
 import { DEFAULT_PAGE_SIZE, paginateItems, TablePagination } from './TablePagination';
 import { AdminBatchLedgerDrawer } from './AdminFinancePnlPanel';
+import { BatchCalendar } from './BatchCalendar';
 import { FieldLabel } from './InfoTip';
 import {
   ADMIN_TABLE_ACTION_BTN,
@@ -44,6 +45,7 @@ interface AdminBatchesSectionProps {
   canManageOverheads?: boolean;
   getToken: () => Promise<string | null>;
   onBatchesChange: (next: AdminBatch[]) => void;
+  onOpenDeparture?: (batchId: string) => void;
 }
 
 const BATCH_STATUSES: BatchStatus[] = ['OPEN', 'FULL', 'CLOSED', 'CANCELLED'];
@@ -70,6 +72,7 @@ export function AdminBatchesSection({
   canManageOverheads = false,
   getToken,
   onBatchesChange,
+  onOpenDeparture,
 }: AdminBatchesSectionProps) {
   // Seats on confirmed bookings, and how many of those have their forest permit taken.
   const permitByBatch = useMemo(() => {
@@ -146,6 +149,7 @@ export function AdminBatchesSection({
   const createFormRef = useRef<HTMLFormElement>(null);
   const createCardRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<BatchView>('upcoming');
+  const [displayMode, setDisplayMode] = useState<'list' | 'month'>('list');
 
   useEffect(() => {
     if (editingBatchId) {
@@ -368,12 +372,43 @@ export function AdminBatchesSection({
           );
         })}
           </div>
-          <span className="rounded-full bg-admin-gold-50 px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-admin-gold-800">
-            {visibleBatches.length} {view === 'past' ? 'past' : 'active'} batch
-            {visibleBatches.length === 1 ? '' : 'es'}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="group"
+              aria-label="Batch display mode"
+              className="inline-flex rounded-full border border-admin-gray-200 bg-white p-1"
+            >
+              {(['list', 'month'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={displayMode === mode}
+                  onClick={() => setDisplayMode(mode)}
+                  className={`min-h-[44px] sm:min-h-[36px] rounded-full px-3.5 font-label text-label-sm transition-colors ${
+                    displayMode === mode
+                      ? 'bg-admin-green-700 text-white'
+                      : 'text-admin-gray-700 hover:text-admin-gray-900'
+                  }`}
+                >
+                  {mode === 'list' ? 'List' : 'Month'}
+                </button>
+              ))}
+            </div>
+            <span className="rounded-full bg-admin-gold-50 px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-admin-gold-800">
+              {visibleBatches.length} {view === 'past' ? 'past' : 'active'} batch
+              {visibleBatches.length === 1 ? '' : 'es'}
+            </span>
+          </div>
         </div>
 
+        {displayMode === 'month' ? (
+          <BatchCalendar
+            batches={batches}
+            trips={trips}
+            onOpenDeparture={onOpenDeparture}
+          />
+        ) : (
+        <>
         <div className={RT_WRAP}>
         <div className="overflow-x-auto">
           <table className={RT_TABLE}>
@@ -575,6 +610,8 @@ export function AdminBatchesSection({
         onPageChange={setCurrentPage}
         onPageSizeChange={setPageSize}
       />
+        </>
+        )}
       </div>
 
       {canManageBatches && (
