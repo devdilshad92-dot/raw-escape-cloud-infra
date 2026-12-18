@@ -683,4 +683,43 @@ describe('CheckoutPage advance deposit', () => {
     await screen.findByText('Netravathi Peak Trek');
     await waitFor(() => expect(screen.queryByText('Pay Advance Deposit')).not.toBeInTheDocument());
   });
+
+  it('shows the paused notice and hides the reservation form when online booking is paused', async () => {
+    const pausedSettings: SiteSettings = {
+      ...MOCK_SETTINGS,
+      onlineBookingEnabled: false,
+      onlineBookingPausedMessage: 'Bookings are paused while we finalize permits.',
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(pausedSettings), { status: 200 });
+      }
+      if (url.includes('/api/public/batches')) {
+        return new Response(JSON.stringify(MOCK_BATCH_CARDS), { status: 200 });
+      }
+      if (url.includes('/api/public/trips/netravathi-peak')) {
+        return new Response(JSON.stringify(MOCK_TRIP_DETAIL), { status: 200 });
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    renderCheckout();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Online booking is paused');
+    expect(alert).toHaveTextContent('Bookings are paused while we finalize permits.');
+    expect(screen.queryByPlaceholderText('As on government ID')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /reserve seats & continue to payment/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Contact on WhatsApp' })).toHaveAttribute(
+      'href',
+      MOCK_SETTINGS.whatsappUrl,
+    );
+    expect(screen.getByRole('link', { name: 'Back to trek' })).toHaveAttribute(
+      'href',
+      '/destinations/netravathi-peak',
+    );
+  });
 });

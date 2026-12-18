@@ -681,7 +681,38 @@ export function CheckoutPage() {
               />
             </header>
 
-            {batch.seatsLeft <= 0 && !reservation ? (
+            {siteSettings?.onlineBookingEnabled === false && !reservation ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-warning/40 bg-surface-container-low p-gutter-lg sm:p-gutter-xl text-center flex flex-col items-center gap-gutter-md"
+              >
+                <h2 className="font-headline text-title-lg text-on-surface">
+                  Online booking is paused
+                </h2>
+                <p className="font-body text-body-md text-on-surface-variant max-w-xl">
+                  {siteSettings.onlineBookingPausedMessage ||
+                    'Online booking is paused for now. Please contact us to reserve your seats.'}
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-gutter-sm">
+                  {siteSettings.whatsappUrl && (
+                    <a
+                      href={siteSettings.whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[44px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg inline-flex items-center"
+                    >
+                      Contact on WhatsApp
+                    </a>
+                  )}
+                  <Link
+                    to={`/destinations/${trip.slug}`}
+                    className="min-h-[44px] px-gutter-lg rounded-md border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-lg inline-flex items-center"
+                  >
+                    Back to trek
+                  </Link>
+                </div>
+              </div>
+            ) : batch.seatsLeft <= 0 && !reservation ? (
               <div
                 role="alert"
                 className="rounded-xl border border-warning/40 bg-surface-container-low p-gutter-lg sm:p-gutter-xl text-center flex flex-col items-center gap-gutter-md"

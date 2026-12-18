@@ -61,6 +61,9 @@ export interface SiteSettings {
   enquiryPage?: EnquiryPageCopy | null;
   /** Stories, trek Q&A and category pill labels. */
   sectionCopy?: SectionCopy | null;
+  /** Temporary kill-switch for new online bookings (missing = enabled; only false pauses). */
+  onlineBookingEnabled?: boolean;
+  onlineBookingPausedMessage?: string | null;
 }
 
 export interface EnquiryPageCopy {
