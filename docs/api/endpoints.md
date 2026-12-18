@@ -1240,3 +1240,34 @@ Limits are set by `BROCHURE_RATE_LIMIT_MAX_ATTEMPTS` (default 10) per
 | --- | --- | --- | --- | --- | --- |
 | GET | `/api/admin/notifications?limit=` | Any active admin | 200 | `AdminNotificationsListResponse` | Own notifications only; `limit` 1–50 (default 20) |
 | POST | `/api/admin/notifications/read` | Any active admin | 200 / 422 | `AdminNotificationsReadResponse` | Body `{ "ids": uuid[] }` or `{ "all": true }`. Marks own notifications read only |
+
+## Customers, sales pipeline & quotations
+
+### Customers
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/admin/customers/search` | `operations_manager` | 200 | `CustomerSearchResponse` | Body `{ "query"?, "tag"?, "page", "pageSize" (≤100) }`. Phone numbers are sent in POST body (never URLs). Hides merged profiles. Grouped aggregates (`bookingsCount`, `tripsCompleted`, `lastTripDate`, `outstandingBalanceInr`) |
+| GET | `/api/admin/customers/tags` | `operations_manager` | 200 | `string[]` | Distinct tags across non-merged customers |
+| GET | `/api/admin/customers/{customerId}` | `operations_manager` | 200 / 404 | `CustomerDetailResponse` | Profile, bookings (no ID photos, emergency contacts, or medical notes), leads, quotations, and payment-based lifetime value (`CAPTURED` payments minus `PROCESSED` refunds) |
+| PATCH | `/api/admin/customers/{customerId}` | `operations_manager` | 200 / 404 / 422 | `CustomerDetailResponse` | Editable: `fullName`, `email`, `tags` (≤10, 1–24 chars, unique ignoring case), `notes` (≤2000), `marketingConsent` (stamps timestamp and source `ADMIN`). Phone is immutable |
+| GET | `/api/admin/customers/{customerId}/merge-candidates` | `operations_manager` | 200 / 404 | `CustomerMergeCandidate[]` | Non-merged customers sharing email or normalised full name (max 10) |
+| POST | `/api/admin/customers/{customerId}/merge` | `operations_manager` | 200 / 404 / 409 | `CustomerMergeResponse` | Body `{ "duplicateId", "reason" }`. Locks both rows ordered by id; moves bookings, leads, and quotation links; unions tags; appends notes; `marketingConsent` is `true` only if both were `true`. Duplicate keeps its phone and sets `mergedIntoId`. `409` for self-merge or already-merged rows |
+
+### Sales pipeline (leads)
+
+- Lead statuses: `NEW`, `CONTACTED`, `QUALIFIED`, `QUOTED`, `CONVERTED`, `CLOSED`.
+- `GET /api/admin/leads` supports `assignee=me|none|<uuid>` and `followUp=overdue|today|week` (IST calendar).
+- `PATCH /api/admin/leads/{leadId}` accepts `assigneeAdminId` (active staff only; notifies assignee if someone else), `followUpOn`, and `lostReason`. Transitioning into `CLOSED` requires `lostReason`; leaving `CLOSED` clears it.
+- `GET /api/admin/attention` adds `followups_due` (`medium`, tab `leads`) for `operations_manager` when open leads have `followUpOn <= today_ist()`.
+
+### Quotations
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/admin/quotations` | `operations_manager` | 201 / 404 / 422 | `QuotationResponse` | Non-binding quote (`QT-` + 8 base32 chars). Server computes `totalInr = sum(items) - discountInr` (client total ignored; negative returns `422`). Reserves no seats |
+| GET | `/api/admin/quotations?leadId=&status=` | `operations_manager` | 200 | `QuotationResponse[]` | Newest first; computed `expired` flag when `SENT` past `validUntil` |
+| GET | `/api/admin/quotations/{quotationId}` | `operations_manager` | 200 / 404 | `QuotationResponse` | Single quotation |
+| PATCH | `/api/admin/quotations/{quotationId}` | `operations_manager` | 200 / 404 / 409 / 422 | `QuotationResponse` | Editable only while `DRAFT` (`409` otherwise) |
+| POST | `/api/admin/quotations/{quotationId}/status` | `operations_manager` | 200 / 404 / 409 | `QuotationResponse` | `DRAFT -> SENT -> ACCEPTED|DECLINED`. Sending moves linked lead from `NEW`/`CONTACTED`/`QUALIFIED` to `QUOTED`. Expired `SENT` quotes cannot become `ACCEPTED` (`409`) |
+| GET | `/api/admin/quotations/{quotationId}/quotation.pdf` | `operations_manager` | 200 / 404 | `application/pdf` | WeasyPrint PDF titled "Quotation" (no GST wording), HTML-escaped, stating that it reserves no seats. `Cache-Control: private, no-store` |
