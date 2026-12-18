@@ -10,6 +10,7 @@ import {
   updateAdminBookingRoster,
   updateAdminBookingStatus,
 } from '../../services/adminCmsApi';
+import { runBulkBookingAction } from '../../services/productivityApi';
 import type {
   AdminBatch,
   AdminBookingStatusUpdateInput,
@@ -20,8 +21,19 @@ import type {
 } from '../../types/admin';
 import type { IdProofType } from '../../types/booking';
 import type { WhatsAppTemplatesConfig } from '../../types/landing';
+import type { BookingBulkAction } from '../../types/productivity';
 import { saveBlob } from '../../utils/download';
 import { describeGearLine } from '../../utils/gear';
+import {
+  loadSavedViews,
+  makeViewId,
+  MAX_SAVED_VIEWS,
+  persistSavedViews,
+  type SavedBookingView,
+  type SavedBookingViewFilters,
+} from '../../utils/savedBookingViews';
+import { BookingDetailDrawer } from './bookings/BookingDetailDrawer';
+import { SavedViewsBar } from './bookings/SavedViewsBar';
 import { paginateItems, TablePagination } from './TablePagination';
 import { TravelerIdPhotoLinks } from './TravelerIdPhotoLinks';
 import {
@@ -54,6 +66,16 @@ interface AdminBookingsSectionProps {
   onOpenOfflineDesk?: () => void;
   /** External search override (e.g. from the command palette). */
   initialSearch?: { query: string; nonce: number } | null;
+  /** Per-admin key for saved views in localStorage. */
+  adminId?: string;
+  /** URL-synced open booking drawer id (controlled when provided). */
+  openBookingId?: string | null;
+  onOpenBooking?: (bookingId: string) => void;
+  onCloseBooking?: () => void;
+  canTransferBookings?: boolean;
+  canBulkBookingOps?: boolean;
+  canMarkNoShow?: boolean;
+  canDownloadReceipts?: boolean;
 }
 
 const BOOKING_STATUS_FILTERS = [
@@ -86,6 +108,11 @@ const STATUS_PILLS = [
 ] as const;
 
 const BOOKINGS_PAGE_SIZE_OPTIONS = [15, 30, 50, 100] as const;
+
+/** These forms open below the list; bring them into view or a tap looks like it did nothing. */
+function scrollToForm(form: HTMLFormElement | null) {
+  form?.scrollIntoView?.({ block: 'center' });
+}
 
 function formatBatchShortDate(isoDate: string): string {
   const parsed = new Date(`${isoDate}T00:00:00`);
@@ -152,15 +179,100 @@ export function AdminBookingsSection({
   onBookingsChange,
   onOpenOfflineDesk,
   initialSearch = null,
+  adminId = '',
+  openBookingId,
+  onOpenBooking,
+  onCloseBooking,
+  canTransferBookings = false,
+  canBulkBookingOps = canToggleFieldOps,
+  canMarkNoShow = canToggleFieldOps,
+  canDownloadReceipts = false,
 }: AdminBookingsSectionProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [tripFilter, setTripFilter] = useState('ALL');
   const [batchFilter, setBatchFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [sourceFilter, setSourceFilter] = useState('ALL');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(BOOKINGS_PAGE_SIZE_OPTIONS[0]);
   const [permitPendingOnly, setPermitPendingOnly] = useState(false);
+
+  // Saved views (per-admin-id localStorage; NEVER stores searchQuery).
+  const [savedViews, setSavedViews] = useState<SavedBookingView[]>(() =>
+    adminId ? loadSavedViews(adminId) : [],
+  );
+  useEffect(() => {
+    setSavedViews(adminId ? loadSavedViews(adminId) : []);
+  }, [adminId]);
+
+  const currentViewFilters: SavedBookingViewFilters = {
+    statusFilter,
+    tripFilter,
+    batchFilter,
+    sourceFilter,
+    dateFrom,
+    dateTo,
+  };
+
+  const handleSaveView = (name: string, filters: SavedBookingViewFilters) => {
+    if (!adminId || savedViews.length >= MAX_SAVED_VIEWS) return;
+    const next: SavedBookingView[] = [
+      ...savedViews,
+      { id: makeViewId(), name, ...filters },
+    ];
+    setSavedViews(next);
+    persistSavedViews(adminId, next);
+  };
+
+  const handleRenameView = (id: string, name: string) => {
+    if (!adminId) return;
+    const next = savedViews.map((v) => (v.id === id ? { ...v, name } : v));
+    setSavedViews(next);
+    persistSavedViews(adminId, next);
+  };
+
+  const handleDeleteView = (id: string) => {
+    if (!adminId) return;
+    const next = savedViews.filter((v) => v.id !== id);
+    setSavedViews(next);
+    persistSavedViews(adminId, next);
+  };
+
+  const handleApplyView = (view: SavedBookingView) => {
+    setStatusFilter(view.statusFilter);
+    setTripFilter(view.tripFilter);
+    setBatchFilter(view.batchFilter);
+    setSourceFilter(view.sourceFilter);
+    setDateFrom(view.dateFrom);
+    setDateTo(view.dateTo);
+    setPermitPendingOnly(false);
+    setCurrentPage(1);
+    setSelectedIds(new Set());
+  };
+
+  // Bulk selection state (clears on filter or page change).
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkFailures, setBulkFailures] = useState<Array<{ ref: string; error: string }>>([]);
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [searchQuery, tripFilter, batchFilter, statusFilter, sourceFilter, dateFrom, dateTo, permitPendingOnly, currentPage, pageSize]);
+
+  // Booking detail drawer (controlled by URL ?booking=<uuid> when provided).
+  const [localDrawerId, setLocalDrawerId] = useState<string | null>(null);
+  const activeDrawerId = openBookingId !== undefined ? openBookingId : localDrawerId;
+  const openDrawer = (id: string) => {
+    if (onOpenBooking) onOpenBooking(id);
+    else setLocalDrawerId(id);
+  };
+  const closeDrawer = () => {
+    if (onCloseBooking) onCloseBooking();
+    else setLocalDrawerId(null);
+  };
 
   useEffect(() => {
     if (!initialSearch) return;
@@ -169,6 +281,8 @@ export function AdminBookingsSection({
     setBatchFilter('ALL');
     setStatusFilter('ALL');
     setSourceFilter('ALL');
+    setDateFrom('');
+    setDateTo('');
     setPermitPendingOnly(false);
     setCurrentPage(1);
   }, [initialSearch]);
@@ -238,6 +352,13 @@ export function AdminBookingsSection({
     if (sourceFilter === 'WEBSITE' && src !== 'WEBSITE') return false;
     if (sourceFilter === 'OFFLINE' && src === 'WEBSITE') return false;
 
+    if (dateFrom || dateTo) {
+      const batch = batchesById.get(b.batchId);
+      const refDate = batch?.startDate ?? b.createdAt.slice(0, 10);
+      if (dateFrom && refDate < dateFrom) return false;
+      if (dateTo && refDate > dateTo) return false;
+    }
+
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
       return (
@@ -297,6 +418,67 @@ export function AdminBookingsSection({
   }, [filteredBookings]);
 
   const paginatedBookings = paginateItems(filteredBookings, currentPage, pageSize);
+  const bookingsById = useMemo(() => new Map(bookings.map((b) => [b.id, b])), [bookings]);
+  const pageIds = paginatedBookings.map((b) => b.id);
+  const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.has(id));
+  const toggleSelectId = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const toggleSelectPage = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allPageSelected) {
+        for (const id of pageIds) next.delete(id);
+      } else {
+        for (const id of pageIds) next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const handleBulkAction = async (action: BookingBulkAction) => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    setBulkFailures([]);
+    setError(null);
+    setFeedback(null);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Administrator session expired.');
+      const res = await runBulkBookingAction(token, { action, bookingIds: ids });
+      const failures = res.results
+        .filter((r) => !r.ok)
+        .map((r) => ({
+          ref: bookingsById.get(r.id)?.publicReference ?? r.id,
+          error: r.error ?? 'Failed',
+        }));
+      const okCount = res.results.filter((r) => r.ok).length;
+      setBulkFailures(failures);
+      if (okCount > 0) {
+        const label =
+          action === 'check_in'
+            ? 'checked in'
+            : action === 'permit_taken'
+              ? 'marked permit taken'
+              : 'marked permit pending';
+        setFeedback(`${okCount} booking(s) ${label}.`);
+      }
+      setSelectedIds(new Set());
+      await handleRefreshFromServer();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Bulk action failed.');
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const activeDrawerBooking = activeDrawerId ? bookingsById.get(activeDrawerId) ?? null : null;
 
   /** Reload bookings; only a manual sync announces itself, so action messages stay visible. */
   const handleRefreshFromServer = async (announce = false) => {
@@ -678,20 +860,32 @@ export function AdminBookingsSection({
       </div>
 
       <div className="flex flex-col gap-3 rounded-2xl border border-admin-gray-200 bg-white p-3 sm:p-4 shadow-sm">
-        <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
-          <input
-            type="search"
-            aria-label="Search bookings"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setCurrentPage(1);
-            }}
-            placeholder="Search reference, traveler name, email, or phone..."
-            className="flex-1 min-w-[220px] min-h-[42px] rounded-xl border border-admin-gray-200 bg-white px-3.5 font-body text-sm text-admin-gray-900 placeholder:text-admin-gray-400 focus:border-admin-green-700 focus:outline-none"
-          />
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-center gap-2">
+            <input
+              type="search"
+              aria-label="Search bookings"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+              placeholder="Search reference, traveler name, email, or phone..."
+              className="flex-1 min-w-0 min-h-[44px] rounded-xl border border-admin-gray-200 bg-white px-3.5 font-body text-base md:text-sm text-admin-gray-900 placeholder:text-admin-gray-400 focus:border-admin-green-700 focus:outline-none"
+            />
+            <button
+              type="button"
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((v) => !v)}
+              className="lg:hidden min-h-[44px] shrink-0 rounded-xl border border-admin-gray-300 bg-white px-3.5 text-sm font-semibold text-admin-gray-800"
+            >
+              {filtersOpen ? 'Hide Filters' : 'Filters'}
+            </button>
+          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:items-center gap-2.5 shrink-0">
+          <div
+            className={`${filtersOpen ? 'grid' : 'hidden'} lg:flex lg:flex-wrap grid-cols-1 sm:grid-cols-2 lg:items-center gap-2.5`}
+          >
             <select
               aria-label="Filter bookings by trip"
               value={tripFilter}
@@ -707,7 +901,7 @@ export function AdminBookingsSection({
                 }
                 setCurrentPage(1);
               }}
-              className="min-h-[42px] rounded-xl border border-admin-gray-200 bg-white px-3 font-mono text-xs text-admin-gray-900 focus:border-admin-green-700 focus:outline-none"
+              className="min-h-[44px] rounded-xl border border-admin-gray-200 bg-white px-3 font-mono text-base md:text-xs text-admin-gray-900 focus:border-admin-green-700 focus:outline-none"
             >
               <option value="ALL">All Trips</option>
               {activeTrips.map((trip) => (
@@ -724,7 +918,7 @@ export function AdminBookingsSection({
                 setBatchFilter(e.target.value);
                 setCurrentPage(1);
               }}
-              className="min-h-[42px] rounded-xl border border-admin-gray-200 bg-white px-3 font-mono text-xs text-admin-gray-900 focus:border-admin-green-700 focus:outline-none"
+              className="min-h-[44px] rounded-xl border border-admin-gray-200 bg-white px-3 font-mono text-base md:text-xs text-admin-gray-900 focus:border-admin-green-700 focus:outline-none"
             >
               <option value="ALL">All Batches</option>
               {availableBatches.map((batch) => {
@@ -747,7 +941,7 @@ export function AdminBookingsSection({
                 setSourceFilter(e.target.value);
                 setCurrentPage(1);
               }}
-              className="min-h-[42px] rounded-xl border border-admin-gray-200 bg-white px-3 font-mono text-xs text-admin-gray-900 focus:border-admin-green-700 focus:outline-none"
+              className="min-h-[44px] rounded-xl border border-admin-gray-200 bg-white px-3 font-mono text-base md:text-xs text-admin-gray-900 focus:border-admin-green-700 focus:outline-none"
             >
               {SOURCE_FILTERS.map((sf) => (
                 <option key={sf.value} value={sf.value}>
@@ -755,10 +949,37 @@ export function AdminBookingsSection({
                 </option>
               ))}
             </select>
+
+            <label className="flex items-center gap-2 text-xs font-semibold text-admin-gray-700">
+              <span className="w-10 lg:w-auto">From</span>
+              <input
+                type="date"
+                aria-label="Filter from date"
+                value={dateFrom}
+                onChange={(e) => {
+                  setDateFrom(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="min-w-0 flex-1 min-h-[44px] rounded-xl border border-admin-gray-200 bg-white px-3 font-mono text-base md:text-xs text-admin-gray-900 focus:border-admin-green-700 focus:outline-none"
+              />
+            </label>
+            <label className="flex items-center gap-2 text-xs font-semibold text-admin-gray-700">
+              <span className="w-10 lg:w-auto">To</span>
+              <input
+                type="date"
+                aria-label="Filter to date"
+                value={dateTo}
+                onChange={(e) => {
+                  setDateTo(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="min-w-0 flex-1 min-h-[44px] rounded-xl border border-admin-gray-200 bg-white px-3 font-mono text-base md:text-xs text-admin-gray-900 focus:border-admin-green-700 focus:outline-none"
+              />
+            </label>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+        <div className={`${filtersOpen ? 'flex' : 'hidden'} lg:flex flex-wrap items-center justify-between gap-2 pt-0.5`}>
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Quick status filters">
             {STATUS_PILLS.map((pill) => {
               const isActive = statusFilter === pill.value;
@@ -789,7 +1010,7 @@ export function AdminBookingsSection({
               setStatusFilter(e.target.value);
               setCurrentPage(1);
             }}
-            className="min-h-[44px] md:min-h-[34px] rounded-full border border-admin-gray-200 bg-white px-3 font-mono text-xs text-admin-gray-700 focus:border-admin-green-700 focus:outline-none"
+            className="min-h-[44px] md:min-h-[34px] rounded-full border border-admin-gray-200 bg-white px-3 font-mono text-base md:text-xs text-admin-gray-700 focus:border-admin-green-700 focus:outline-none"
           >
             {BOOKING_STATUS_FILTERS.map((st) => (
               <option key={st} value={st}>
@@ -802,6 +1023,19 @@ export function AdminBookingsSection({
             ))}
           </select>
         </div>
+
+        {adminId && (
+          <div className="border-t border-admin-gray-100 pt-2.5">
+            <SavedViewsBar
+              views={savedViews}
+              currentFilters={currentViewFilters}
+              onApply={handleApplyView}
+              onCreate={handleSaveView}
+              onRename={handleRenameView}
+              onDelete={handleDeleteView}
+            />
+          </div>
+        )}
       </div>
 
       {permitProgress.total > 0 && (
@@ -844,9 +1078,44 @@ export function AdminBookingsSection({
           {error}
         </p>
       )}
+      {bulkFailures.length > 0 && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-900 space-y-1.5"
+        >
+          <p className="font-semibold">
+            {bulkFailures.length} booking(s) could not be updated:
+          </p>
+          <ul className="list-disc pl-5 space-y-0.5 text-xs font-mono">
+            {bulkFailures.map((f) => (
+              <li key={f.ref}>
+                {f.ref}: {f.error}
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            onClick={() => setBulkFailures([])}
+            className="mt-1 min-h-[36px] rounded-lg border border-rose-300 bg-white px-3 text-xs font-semibold text-rose-800"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {isMobileViewport ? (
         <div data-testid="mobile-field-roster" className="flex flex-col gap-3">
+          {canBulkBookingOps && filteredBookings.length > 0 && (
+            <label className="inline-flex min-h-[44px] items-center gap-2.5 self-start px-1 text-sm font-semibold text-admin-gray-700">
+              <input
+                type="checkbox"
+                checked={allPageSelected}
+                onChange={toggleSelectPage}
+                className="h-5 w-5 accent-admin-green-700"
+              />
+              Select this page ({pageIds.length})
+            </label>
+          )}
           {filteredBookings.length === 0 ? (
             <div className="rounded-2xl border border-admin-gray-200 bg-white px-5 py-8 text-center text-admin-gray-500">
               No matching bookings found.
@@ -877,20 +1146,41 @@ export function AdminBookingsSection({
                   className="rounded-2xl border border-admin-gray-200/85 bg-white p-4 shadow-sm flex flex-col gap-3"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="font-mono text-xs font-semibold text-admin-green-800">
-                        {booking.publicReference}
-                        {booking.bookingSource && booking.bookingSource !== 'WEBSITE'
-                          ? ` · ${booking.bookingSource}`
-                          : ''}
-                        {booking.leadReferralSource ? ` · Lead: ${booking.leadReferralSource}` : ''}
-                      </p>
-                      <h3 className="font-body text-base font-semibold text-admin-gray-900 truncate">
-                        {booking.leadName}
-                      </h3>
-                      <p className="font-mono text-xs text-admin-gray-500 truncate">
-                        {booking.leadPhone}
-                      </p>
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      {canBulkBookingOps && (
+                        <label className="studio-raw -ml-3 -mt-3 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.has(booking.id)}
+                            onChange={() => toggleSelectId(booking.id)}
+                            aria-label={`Select booking ${booking.publicReference}`}
+                            className="h-5 w-5 accent-admin-green-700"
+                          />
+                        </label>
+                      )}
+                      <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => openDrawer(booking.id)}
+                          className="relative after:absolute after:-inset-3.5 after:content-[''] font-mono text-xs font-semibold text-admin-green-800 underline decoration-admin-green-300 underline-offset-2 text-left"
+                        >
+                          {booking.publicReference}
+                          {booking.bookingSource && booking.bookingSource !== 'WEBSITE'
+                            ? ` · ${booking.bookingSource}`
+                            : ''}
+                        </button>
+                        {booking.leadReferralSource && (
+                          <p className="font-label text-[11px] text-admin-green-700">
+                            Lead: {booking.leadReferralSource}
+                          </p>
+                        )}
+                        <h3 className="font-body text-base font-semibold text-admin-gray-900 truncate">
+                          {booking.leadName}
+                        </h3>
+                        <p className="font-mono text-xs text-admin-gray-500 truncate">
+                          {booking.leadPhone}
+                        </p>
+                      </div>
                     </div>
                     <span className={statusBadgeClass(booking.status)}>{booking.status}</span>
                   </div>
@@ -1049,6 +1339,17 @@ export function AdminBookingsSection({
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className={ADMIN_TABLE_THEAD_ROW}>
+              {canBulkBookingOps && (
+                <th className={`${ADMIN_TABLE_TH} w-10`}>
+                  <input
+                    type="checkbox"
+                    checked={allPageSelected}
+                    onChange={toggleSelectPage}
+                    aria-label="Select all bookings on this page"
+                    className="h-4 w-4 accent-admin-green-700"
+                  />
+                </th>
+              )}
               <th className={ADMIN_TABLE_TH}>Reference</th>
               <th className={ADMIN_TABLE_TH}>Lead Traveler</th>
               <th className={ADMIN_TABLE_TH}>Seats</th>
@@ -1062,7 +1363,7 @@ export function AdminBookingsSection({
           <tbody className="divide-y divide-admin-gray-100 font-body text-body-sm">
             {filteredBookings.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-5 py-8 text-center text-admin-gray-500">
+                <td colSpan={canBulkBookingOps ? 7 : 6} className="px-5 py-8 text-center text-admin-gray-500">
                   No matching bookings found.
                 </td>
               </tr>
@@ -1072,8 +1373,25 @@ export function AdminBookingsSection({
                 const trip = batch ? tripsById.get(batch.tripId) : undefined;
                 return (
                 <tr key={booking.id} className={ADMIN_TABLE_TR}>
+                  {canBulkBookingOps && (
+                    <td className={ADMIN_TABLE_TD}>
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(booking.id)}
+                        onChange={() => toggleSelectId(booking.id)}
+                        aria-label={`Select booking ${booking.publicReference}`}
+                        className="h-4 w-4 accent-admin-green-700"
+                      />
+                    </td>
+                  )}
                   <td className={`${ADMIN_TABLE_TD} font-mono text-admin-gray-900`}>
-                    <div>{booking.publicReference}</div>
+                    <button
+                      type="button"
+                      onClick={() => openDrawer(booking.id)}
+                      className="font-mono font-semibold text-admin-green-800 underline decoration-admin-green-300 underline-offset-2 hover:text-admin-green-950 text-left"
+                    >
+                      {booking.publicReference}
+                    </button>
                     {booking.bookingSource && booking.bookingSource !== 'WEBSITE' && (
                       <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-admin-green-50 text-admin-green-900 text-[10px]">
                         {booking.bookingSource}
@@ -1364,6 +1682,8 @@ export function AdminBookingsSection({
 
       {statusTarget && (
         <form
+          key={statusTarget.id}
+          ref={scrollToForm}
           onSubmit={handleStatusSubmit}
           className="border-t border-admin-gray-200/60 pt-6 flex flex-col space-y-6"
         >
@@ -1399,6 +1719,8 @@ export function AdminBookingsSection({
 
       {balanceTarget && (
         <form
+          key={balanceTarget.id}
+          ref={scrollToForm}
           aria-label={`Record balance for ${balanceTarget.publicReference}`}
           onSubmit={handleBalanceSubmit}
           className="border-t border-admin-gray-200/60 pt-6 flex flex-col space-y-6"
@@ -1471,6 +1793,8 @@ export function AdminBookingsSection({
 
       {refundTarget && (
         <form
+          key={refundTarget.id}
+          ref={scrollToForm}
           onSubmit={handleRefundSubmit}
           className="border-t border-admin-gray-200/60 pt-6 flex flex-col space-y-6"
         >
@@ -1676,6 +2000,100 @@ export function AdminBookingsSection({
             </button>
           </div>
         </form>
+      )}
+
+      {/* Sticky bulk action bar */}
+      {canBulkBookingOps && selectedIds.size > 0 && (
+        <div
+          role="region"
+          aria-label="Bulk booking actions"
+          className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-4 z-30 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-admin-green-700/30 bg-admin-green-950 px-4 py-3 text-white shadow-xl"
+        >
+          <span className="font-mono text-sm font-semibold tabular-nums">
+            {selectedIds.size} selected
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void handleBulkAction('check_in')}
+              className="min-h-[44px] rounded-xl bg-admin-green-600 px-3 text-xs font-semibold text-white disabled:opacity-50"
+            >
+              Check in
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void handleBulkAction('permit_taken')}
+              className="min-h-[44px] rounded-xl border border-white/30 bg-white/10 px-3 text-xs font-semibold text-white disabled:opacity-50"
+            >
+              Permit taken
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void handleBulkAction('permit_pending')}
+              className="min-h-[44px] rounded-xl border border-white/30 bg-white/10 px-3 text-xs font-semibold text-white disabled:opacity-50"
+            >
+              Permit pending
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => setSelectedIds(new Set())}
+              className="min-h-[44px] rounded-xl border border-white/30 px-3 text-xs font-semibold text-white/90 disabled:opacity-50"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+
+      {activeDrawerId && !activeDrawerBooking && (
+        <p role="alert" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          That booking isn&apos;t in your list. It may have moved to a departure you don&apos;t run.
+        </p>
+      )}
+
+      {activeDrawerBooking && (
+        <BookingDetailDrawer
+          booking={activeDrawerBooking}
+          batches={batches}
+          trips={trips}
+          getToken={getToken}
+          onClose={closeDrawer}
+          onBookingUpdated={(updated) =>
+            onBookingsChange(bookings.map((b) => (b.id === updated.id ? updated : b)))
+          }
+          onRefreshBookings={() => handleRefreshFromServer(false)}
+          canUpdateStatus={canUpdateStatus}
+          canToggleFieldOps={canToggleFieldOps}
+          canViewIdPhotos={canViewIdPhotos}
+          canInitiateRefund={canInitiateRefund}
+          canRecordBalance={canRecordBalance}
+          canTransferBookings={canTransferBookings}
+          canMarkNoShow={canMarkNoShow}
+          canDownloadReceipts={canDownloadReceipts}
+          onRequestStatus={(b, next) => {
+            setStatusTarget(b);
+            setNextStatus(next);
+            setRefundTarget(null);
+          }}
+          onRequestBalance={(b) => {
+            setBalanceTarget(b);
+            setBalanceAmountInr(String(b.balanceDueInr ?? 0));
+            setStatusTarget(null);
+            setRefundTarget(null);
+          }}
+          onRequestRefund={(b) => {
+            setRefundTarget(b);
+            setRefundPaymentId(
+              b.status === 'CONFIRMED' ? '' : (refundableGearPayments(b)[0]?.id ?? ''),
+            );
+            setRefundAmountInr('');
+            setStatusTarget(null);
+          }}
+        />
       )}
     </section>
   );
