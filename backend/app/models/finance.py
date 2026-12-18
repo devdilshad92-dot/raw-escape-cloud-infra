@@ -63,6 +63,7 @@ class FinanceEntry(TimestampMixin, Base):
     amount_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
     entry_date: Mapped[date] = mapped_column(Date, index=True, nullable=False)
     note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    receipt_object_key: Mapped[str | None] = mapped_column(String(300), nullable=True)
     created_by_admin_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("admin_users.id", ondelete="SET NULL"),

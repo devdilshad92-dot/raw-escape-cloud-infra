@@ -32,6 +32,13 @@ from app.models.enquiry_lead import (
 from app.models.faq import Faq
 from app.models.finance import FINANCE_CATEGORIES, FinanceEntry, FinanceEntryKind
 from app.models.payment import Payment, PaymentPurpose, Refund, WebhookEvent
+from app.models.productivity import (
+    AdminNotification,
+    BookingNote,
+    StaffTask,
+    StaffTaskPriority,
+    StaffTaskStatus,
+)
 from app.models.promo_code import PromoCode, PromoDiscountType, promo_code_trips
 from app.models.review import Review
 from app.models.settings import SiteSettings
@@ -42,12 +49,17 @@ from app.models.waitlist import BatchWaitlistEntry
 from app.models.weather import WeatherForecastCache
 
 __all__ = [
+    "AdminNotification",
     "AdminRole",
     "AdminRoleSlug",
     "AdminUser",
+    "BookingNote",
     "StaffCapability",
     "StaffPayType",
     "StaffPayout",
+    "StaffTask",
+    "StaffTaskPriority",
+    "StaffTaskStatus",
     "AuditLog",
     "Base",
     "Batch",
