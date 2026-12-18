@@ -1,6 +1,6 @@
 import secrets
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import case, func, or_, select, update
@@ -8,6 +8,7 @@ from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.clock import today_ist
 from app.core.exceptions import AppError, ConflictError, ForbiddenError, NotFoundError
 from app.core.permissions import has_capability
 from app.models import (
@@ -1240,10 +1241,11 @@ async def create_admin_offline_booking(
     await ensure_squad_referral_code(db, booking)
 
     if payload.travelers:
-        for item in payload.travelers:
+        for idx, item in enumerate(payload.travelers):
             db.add(
                 Traveler(
                     booking_id=booking.id,
+                    position=idx,
                     full_name=item.full_name,
                     age=item.age,
                     dob=item.dob,
@@ -1357,7 +1359,7 @@ async def update_admin_booking_status(
 
     if target == BookingStatus.COMPLETED:
         batch = await db.get(Batch, booking.batch_id)
-        if batch is None or batch.end_date > date.today():
+        if batch is None or batch.end_date > today_ist():
             raise ConflictError("A booking can be marked completed only after its batch has ended.")
 
     if target == BookingStatus.CANCELLED and previous in {
@@ -1695,6 +1697,7 @@ async def update_admin_booking_roster(
         booking.forest_permit_taken = payload.forest_permit_taken
 
     existing_by_id = {t.id: t for t in booking.travelers}
+    next_position = max((t.position for t in booking.travelers), default=-1) + 1
     for item in payload.travelers:
         if item.id is not None and item.id in existing_by_id:
             t = existing_by_id[item.id]
@@ -1709,6 +1712,7 @@ async def update_admin_booking_roster(
             db.add(
                 Traveler(
                     booking_id=booking.id,
+                    position=next_position,
                     full_name=item.full_name,
                     phone=item.phone,
                     age=item.age,
@@ -1718,6 +1722,7 @@ async def update_admin_booking_roster(
                     forest_permit_taken=item.forest_permit_taken,
                 )
             )
+            next_position += 1
 
     _record_audit(
         db,
