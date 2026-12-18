@@ -166,6 +166,11 @@ class SiteSettings(TimestampMixin, Base):
     lead_popup_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=true()
     )
+    # Temporary kill-switch for new online bookings (managed separately from CMS settings).
+    online_booking_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+    online_booking_paused_message: Mapped[str | None] = mapped_column(String(300), nullable=True)
     lead_popup_delay_seconds: Mapped[int] = mapped_column(
         Integer, nullable=False, default=6, server_default="6"
     )
