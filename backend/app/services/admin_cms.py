@@ -94,6 +94,7 @@ from app.services.admin_team import normalize_staff_name, resolve_referring_staf
 from app.services.batch_access import ensure_batch_access, is_batch_scoped
 from app.services.booking import _as_utc, transition_booking_status
 from app.services.certificates import issue_certificates
+from app.services.departures import ACTIVE_BOOKING_STATUSES
 from app.services.leads import convert_leads_for_booking
 from app.services.public_catalog import clean_gear_items, clean_packages
 
@@ -1558,10 +1559,11 @@ async def toggle_admin_booking_checkin(
     *,
     admin: AdminUser,
 ) -> AdminBookingSummaryResponse:
-    """Toggle base-camp check-in timestamp for a confirmed/completed booking."""
+    """Toggle base-camp check-in timestamp on a booking or an individual traveler."""
     booking = (
         await db.execute(
             select(Booking)
+            .options(selectinload(Booking.travelers))
             .where(Booking.id == booking_id)
             .with_for_update()
             .execution_options(populate_existing=True)
@@ -1570,17 +1572,42 @@ async def toggle_admin_booking_checkin(
     if booking is None:
         raise NotFoundError("Booking was not found.")
     await ensure_batch_access(db, admin, booking.batch_id)
-    if booking.status not in {BookingStatus.CONFIRMED.value, BookingStatus.COMPLETED.value}:
-        raise ConflictError("Only confirmed or completed bookings can be checked in.")
+    if booking.status not in ACTIVE_BOOKING_STATUSES:
+        raise ConflictError(
+            "Only confirmed, completed, or partly refunded bookings can be checked in."
+        )
 
-    booking.checked_in_at = datetime.now(UTC) if payload.checked_in else None
+    now = datetime.now(UTC)
+    if payload.traveler_id is not None:
+        target = next((t for t in booking.travelers if t.id == payload.traveler_id), None)
+        if target is None:
+            raise NotFoundError("Traveler was not found on this booking.")
+        target.checked_in_at = (target.checked_in_at or now) if payload.checked_in else None
+        if len(booking.travelers) >= booking.seat_count and all(
+            t.checked_in_at is not None for t in booking.travelers
+        ):
+            booking.checked_in_at = booking.checked_in_at or now
+        else:
+            booking.checked_in_at = None
+    elif payload.checked_in:
+        booking.checked_in_at = booking.checked_in_at or now
+        for t in booking.travelers:
+            t.checked_in_at = t.checked_in_at or now
+    else:
+        booking.checked_in_at = None
+        for t in booking.travelers:
+            t.checked_in_at = None
+
     _record_audit(
         db,
         admin=admin,
         action="booking.checkin_updated",
         resource_type="booking",
         resource_id=str(booking.id),
-        details={"checked_in": payload.checked_in},
+        details={
+            "checked_in": payload.checked_in,
+            "traveler_id": str(payload.traveler_id) if payload.traveler_id else None,
+        },
     )
     await db.commit()
     refreshed = await _reload_booking_for_summary(db, booking.id)
