@@ -71,7 +71,7 @@ Request body for `POST /api/public/bookings`:
 
 Common errors: `404` batch not found, `409` batch ended / not accepting bookings /
 not enough seats / idempotency key reused with a different payload (including a different
-`promoCode`), `422 invalid_promo_code`, `429` rate limited.
+`promoCode`, `leadEmail` or `leadPhone`), `422 invalid_promo_code`, `429` rate limited.
 
 ### Discounts and the price breakdown
 
@@ -193,10 +193,30 @@ before messages can be sent.
 | POST | `/api/public/payments/order` | `token` or `email` query | 201 | `PaymentOrderResponse` | Body `{ "bookingReference" }`. Creates a Razorpay order for the amount computed on the server |
 | POST | `/api/public/payments/verify` | `token` or `email` query | 200 | `PaymentVerifyResponse` | Body `{ "bookingReference", "razorpayOrderId", "razorpayPaymentId", "razorpaySignature" }`. Verifies the checkout signature |
 | POST | `/api/webhooks/razorpay` | `X-Razorpay-Signature` header | 200 | `WebhookProcessResponse` | Raw-body HMAC verification; idempotent by event ID |
-| POST | `/api/admin/bookings/{bookingId}/refund` | Bearer: `finance_manager` | 202 | `RefundResponse` | Body `{ "amountPaise"?, "reason" }`; omitting `amountPaise` requests a full refund |
+| POST | `/api/admin/bookings/{bookingId}/refund` | Bearer: `finance_manager` | 202 | `RefundResponse` | Body `{ "amountPaise"?, "reason", "paymentId"? }`; omitting `amountPaise` requests a full refund. Omit `paymentId` for the booking payment, or pass a captured `BALANCE` or `ADDONS` payment ID |
 
 The browser checkout callback is never proof of payment. A booking becomes `CONFIRMED`
 only after a verified signature or a verified webhook.
+
+- `payment.captured` for a `BALANCE` payment clears `balanceDueInr` idempotently (same
+  helper as `/balance/verify`). If the booking is no longer `CONFIRMED`, `COMPLETED` or
+  `PARTIALLY_REFUNDED`, or the balance was already collected, the capture is recorded with
+  a `failure_reason` noting a refund is required.
+- A delayed `payment.captured` for a `PAYMENT_FAILED`, `PENDING` or `EXPIRED` booking
+  recovers seats when capacity remains. If the booking is `CANCELLED` or sold out, the
+  payment stays `CAPTURED` and the booking moves to `REFUND_PENDING` without allocating
+  seats (and admin refunds work on it without decrementing `bookedSeats`).
+- Replayed captures for an already-`CAPTURED` booking payment never change booking status,
+  seats or timestamps.
+- Retrying `POST /api/public/payments/order` after `PAYMENT_FAILED` re-holds the seats
+  first with a fresh `reservedUntil`; if the gateway call fails nothing is committed.
+- When a booking, balance or gear order already has an `AUTHORIZED` payment, creating a
+  second order returns `409`.
+- `refund.failed` restores a `REFUND_PENDING` booking that still holds seats to
+  `PARTIALLY_REFUNDED` (if any non-gear refund is `PROCESSED`) or `CONFIRMED` when no
+  other non-gear refund is `PENDING`.
+- A booking with both advance and balance payments becomes `REFUNDED` (and releases seats)
+  only once `PROCESSED` refunds cover all `CAPTURED` `BOOKING` and `BALANCE` payments.
 
 Common errors: `401` invalid payment or webhook signature, `409` reservation expired or
 booking not payable/refundable, `502 payment_gateway_error`,
