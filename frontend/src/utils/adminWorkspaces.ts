@@ -52,7 +52,14 @@ export const ADMIN_WORKSPACES: AdminWorkspace[] = [
     label: 'Bookings & Refunds',
     shortLabel: 'Bookings',
     badge: 'Bookings',
-    pills: [pill('bookings'), pill('waitlist'), pill('leads'), pill('promos')],
+    pills: [
+      pill('bookings'),
+      pill('customers'),
+      pill('waitlist'),
+      pill('leads'),
+      pill('quotations'),
+      pill('promos'),
+    ],
   },
   {
     key: 'trips',

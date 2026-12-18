@@ -13,9 +13,11 @@ export type AdminTabKey =
   | 'departures'
   | 'batches'
   | 'bookings'
+  | 'customers'
   | 'promos'
   | 'waitlist'
   | 'leads'
+  | 'quotations'
   | 'money'
   | 'media'
   | 'audit'
@@ -48,11 +50,15 @@ export interface AdminRoleCapabilities {
   canViewIdPhotos: boolean;
   /** Returning-customer lookup by phone inside the WhatsApp Desk (ops and super admin). */
   canLookupCustomers: boolean;
+  /** Full customer directory, profile editor and merges (ops and super admin). */
+  canManageCustomers: boolean;
   canInitiateRefund: boolean;
   canRecordBalancePayments: boolean;
   canManagePromoCodes: boolean;
   canManageWaitlist: boolean;
   canManageLeads: boolean;
+  /** Non-binding trip quotations (ops and super admin). */
+  canManageQuotations: boolean;
   /** Mirrors the ops-or-finance guard on /api/admin/finance/*. */
   canViewFinance: boolean;
   /** Batch expense lines and the batch ledger (`can_manage_expenses`). */
@@ -103,12 +109,14 @@ function baseRoleCapabilities(role: string): AdminRoleCapabilities {
     canToggleFieldOps: isSuper || isOps || isLeader,
     canViewIdPhotos: isSuper || isOps,
     canLookupCustomers: isSuper || isOps,
+    canManageCustomers: isSuper || isOps,
     canInitiateRefund: isSuper || isFinance,
     canRecordBalancePayments: isSuper || isOps || isFinance || isLeader,
     canManagePromoCodes: isSuper || isOps || isFinance,
     canManageWaitlist: isSuper || isOps,
     // Leads hold names and phone numbers: sales follow-up (operations) and super admin.
     canManageLeads: isSuper || isOps,
+    canManageQuotations: isSuper || isOps,
     canViewFinance: isSuper || isFinance,
     canManageExpenses: isSuper || isOps || isFinance,
     canManageOverheads: isSuper || isFinance,
@@ -162,8 +170,10 @@ export function getAllowedTabs(role: string, overrides: CapabilityOverrides = {}
   if (caps.canCreateOfflineBookings) tabs.push('offline');
   if (caps.canViewTelemetry) tabs.push('overview');
   if (caps.canViewBookings) tabs.push('bookings');
+  if (caps.canManageCustomers) tabs.push('customers');
   if (caps.canManageWaitlist) tabs.push('waitlist');
   if (caps.canManageLeads) tabs.push('leads');
+  if (caps.canManageQuotations) tabs.push('quotations');
   if (caps.canManagePromoCodes) tabs.push('promos');
   if (caps.canViewBookings) tabs.push('departures');
   if (caps.canViewBatches) tabs.push('batches');

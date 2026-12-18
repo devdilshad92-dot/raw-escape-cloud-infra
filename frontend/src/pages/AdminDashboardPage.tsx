@@ -33,6 +33,8 @@ import { AdminFaqsSection } from '../components/admin/AdminFaqsSection';
 import { AdminReviewsSection } from '../components/admin/AdminReviewsSection';
 import { AdminQuestionsSection } from '../components/admin/AdminQuestionsSection';
 import { AdminLeadsSection } from '../components/admin/AdminLeadsSection';
+import { AdminCustomersSection } from '../components/admin/customers/AdminCustomersSection';
+import { AdminQuotationsSection } from '../components/admin/quotations/AdminQuotationsSection';
 import { AdminWaitlistSection } from '../components/admin/AdminWaitlistSection';
 import { AdminSocialGallerySection } from '../components/admin/AdminSocialGallerySection';
 import { AdminSiteSettingsSection } from '../components/admin/AdminSiteSettingsSection';
@@ -67,6 +69,7 @@ import type {
   AdminBatch,
   AdminBookingSummary,
   AdminCategory,
+  AdminLead,
   AdminSettingsRecord,
   AdminTelemetry,
   AdminTrip,
@@ -145,6 +148,7 @@ export function AdminDashboardPage() {
     : defaultTab;
   const activeBatchId = activeTab === 'departures' ? searchParams.get('batch') : null;
   const activeBookingId = activeTab === 'bookings' ? searchParams.get('booking') : null;
+  const activeCustomerId = activeTab === 'customers' ? searchParams.get('customer') : null;
 
   const [bookingsInitialSearch, setBookingsInitialSearch] = useState<{
     query: string;
@@ -154,7 +158,13 @@ export function AdminDashboardPage() {
   const openTab = useCallback(
     (
       tab: AdminTabKey,
-      opts?: { batch?: string | null; bookingId?: string | null; bookingRef?: string | null; replace?: boolean },
+      opts?: {
+        batch?: string | null;
+        bookingId?: string | null;
+        bookingRef?: string | null;
+        customerId?: string | null;
+        replace?: boolean;
+      },
     ) => {
       const next = new URLSearchParams();
       next.set('tab', tab);
@@ -163,6 +173,9 @@ export function AdminDashboardPage() {
       }
       if (tab === 'bookings' && opts?.bookingId) {
         next.set('booking', opts.bookingId);
+      }
+      if (tab === 'customers' && opts?.customerId) {
+        next.set('customer', opts.customerId);
       }
       if (tab === 'bookings' && opts?.bookingRef) {
         setBookingsInitialSearch((prev) => ({
@@ -175,7 +188,7 @@ export function AdminDashboardPage() {
     [setSearchParams],
   );
 
-  // Replace missing or disallowed ?tab= silently; strip stale ?batch= / ?booking= off other tabs.
+  // Replace missing or disallowed ?tab= silently; strip stale ?batch= / ?booking= / ?customer= off other tabs.
   useEffect(() => {
     if (!admin || allowedTabs.length === 0) return;
     if (!isTabParamValid) {
@@ -187,6 +200,10 @@ export function AdminDashboardPage() {
       return;
     }
     if (activeTab !== 'bookings' && searchParams.has('booking')) {
+      openTab(activeTab, { replace: true });
+      return;
+    }
+    if (activeTab !== 'customers' && searchParams.has('customer')) {
       openTab(activeTab, { replace: true });
     }
   }, [admin, allowedTabs, isTabParamValid, defaultTab, activeTab, searchParams, openTab]);
@@ -214,6 +231,7 @@ export function AdminDashboardPage() {
 
   const [deskPrefill, setDeskPrefill] = useState<DeskPrefill | null>(null);
   const [deskNotice, setDeskNotice] = useState<string | null>(null);
+  const [quotePrefillLead, setQuotePrefillLead] = useState<AdminLead | null>(null);
   const canConvertToDesk = capabilities.canCreateOfflineBookings && allowedTabs.includes('offline');
 
   const openDeskWith = (prefill: DeskPrefill) => {
@@ -689,12 +707,60 @@ export function AdminDashboardPage() {
                 />
               )}
 
+              {activeTab === 'customers' && capabilities.canManageCustomers && (
+                <AdminCustomersSection
+                  getToken={getValidAccessToken}
+                  activeCustomerId={activeCustomerId}
+                  onOpenCustomer={(id) => openTab('customers', { customerId: id })}
+                  onCloseCustomer={() => openTab('customers', { replace: true })}
+                  onOpenBooking={
+                    capabilities.canViewBookings
+                      ? (id) => openTab('bookings', { bookingId: id })
+                      : undefined
+                  }
+                />
+              )}
+
               {activeTab === 'leads' && capabilities.canManageLeads && (
                 <AdminLeadsSection
                   getToken={getValidAccessToken}
                   onConvertToDesk={
                     canConvertToDesk
                       ? (lead) => openDeskWith(leadToPrefill(lead, trips, batches))
+                      : undefined
+                  }
+                  onCreateQuote={
+                    capabilities.canManageQuotations
+                      ? (lead) => {
+                          setQuotePrefillLead(lead);
+                          openTab('quotations');
+                        }
+                      : undefined
+                  }
+                />
+              )}
+
+              {activeTab === 'quotations' && capabilities.canManageQuotations && (
+                <AdminQuotationsSection
+                  trips={trips}
+                  batches={batches}
+                  getToken={getValidAccessToken}
+                  prefillLead={quotePrefillLead}
+                  onConsumePrefillLead={() => setQuotePrefillLead(null)}
+                  onOpenInDesk={
+                    canConvertToDesk
+                      ? (quotation) =>
+                          openDeskWith({
+                            nonce: Date.now(),
+                            leadName: quotation.customerName,
+                            phone: quotation.customerPhone ?? '',
+                            email: '',
+                            batchId: quotation.batchId,
+                            seatCount: Math.max(1, Math.min(quotation.seatCount, 20)),
+                            bookingSource: 'WHATSAPP',
+                            referral: '',
+                            leadId: quotation.leadId ?? undefined,
+                          })
                       : undefined
                   }
                 />
