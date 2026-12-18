@@ -18,6 +18,7 @@ from app.schemas.productivity import (
     BookingNoShowRequest,
     BookingNoteCreateRequest,
     BookingNoteResponse,
+    BookingPaymentsResponse,
     BookingTimelineEntry,
     BookingTransferRequest,
     OfflineRefundRequest,
@@ -26,6 +27,7 @@ from app.schemas.productivity import (
 from app.services.booking_actions import (
     build_booking_receipt_pdf,
     create_booking_note,
+    get_booking_payments,
     get_booking_timeline,
     list_booking_notes,
     record_offline_refund,
@@ -147,6 +149,17 @@ async def admin_get_booking_timeline(
     admin: Annotated[AdminUser, Depends(_ROSTER_READ_GUARD)],
 ) -> list[BookingTimelineEntry]:
     return await get_booking_timeline(db, booking_id, admin=admin)
+
+
+@admin_booking_actions_router.get(
+    "/{booking_id}/payments", response_model=BookingPaymentsResponse
+)
+async def admin_get_booking_payments(
+    booking_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_ROSTER_READ_GUARD)],
+) -> BookingPaymentsResponse:
+    return await get_booking_payments(db, booking_id, admin=admin)
 
 
 @admin_booking_actions_router.get("/{booking_id}/receipt.pdf")
