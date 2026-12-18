@@ -90,20 +90,15 @@ describe('AdminBatchesSection lifecycle', () => {
     expect(screen.queryByText('UP-1')).not.toBeInTheDocument();
   });
 
-  it('repeats a batch into the new-batch form without dates', () => {
+  it('opens the repeat dialog for a past batch with only future dates', () => {
     renderSection();
     fireEvent.click(screen.getByRole('tab', { name: /Past & Completed/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Repeat PAST-1' }));
 
-    expect(screen.getByDisplayValue('Kedarkantha Trek')).toBeInTheDocument();
-    expect(screen.getByLabelText('Price ₹')).toHaveValue(8999);
-    expect(screen.getByLabelText('Seats')).toHaveValue(14);
-    expect(screen.getByLabelText(/Reference \(was\) price/)).toHaveValue(9999);
-    expect(screen.getByLabelText(/Advance deposit per seat/)).toHaveValue(2000);
-    expect(screen.getByLabelText(/Vibe badges — comma-separated/)).toHaveValue('Full Moon Batch');
-    expect(screen.getByLabelText('Start Date')).toHaveValue('');
-    expect(screen.getByLabelText('End Date')).toHaveValue('');
-    expect(screen.getByLabelText('Batch Code')).toHaveValue('');
+    const dialog = screen.getByRole('dialog', { name: 'Clone PAST-1' });
+    expect(within(dialog).getByText(/Kedarkantha Trek/)).toHaveTextContent('14 seats');
+    const first = within(dialog).getByLabelText<HTMLInputElement>('First start date');
+    expect(first.value > new Date().toISOString().slice(0, 10)).toBe(true);
   });
 });
 

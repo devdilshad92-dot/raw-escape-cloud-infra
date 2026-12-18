@@ -117,6 +117,6 @@ describe('AdminCommandPalette', () => {
     expect(screen.queryByText('Old Stale Result')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Meera Fresh'));
-    expect(onOpenTab).toHaveBeenCalledWith('bookings', { bookingRef: 'RE-FRESH' });
+    expect(onOpenTab).toHaveBeenCalledWith('bookings', { bookingId: 'b-2', bookingRef: 'RE-FRESH' });
   });
 });
