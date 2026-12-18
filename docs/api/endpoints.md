@@ -258,7 +258,7 @@ booking not payable/refundable, `502 payment_gateway_error`,
 | GET | `/api/admin/trips` | `content_manager`, `operations_manager`, `trek_leader` | 200 | `AdminTripResponse[]` |
 | POST | `/api/admin/trips` | `content_manager`, `operations_manager` | 201 | `AdminTripResponse` |
 | PATCH | `/api/admin/trips/{tripId}` | `content_manager`, `operations_manager` | 200 | `AdminTripResponse` |
-| DELETE | `/api/admin/trips/{tripId}` | `super_admin` only | 204 | — |
+| DELETE | `/api/admin/trips/{tripId}` | `super_admin` only | 204, or 409 when the trip has bookings or quotations | — |
 | GET | `/api/admin/batches?trip_id=` | `operations_manager`, `finance_manager`, `trek_leader` | 200 | `AdminBatchResponse[]` |
 | POST | `/api/admin/batches` | `operations_manager` | 201 | `AdminBatchResponse` |
 | PATCH | `/api/admin/batches/{batchId}` | `operations_manager` | 200 | `AdminBatchResponse` |
