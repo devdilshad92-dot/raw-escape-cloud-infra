@@ -1,0 +1,95 @@
+import uuid
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Query, Response, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.deps.auth import require_roles
+from app.core.database import get_db
+from app.models import AdminRoleSlug, AdminUser
+from app.schemas.quotations import (
+    QuotationCreateRequest,
+    QuotationResponse,
+    QuotationStatusUpdateRequest,
+    QuotationUpdateRequest,
+)
+from app.services.quotations import (
+    build_quotation_pdf,
+    create_quotation,
+    get_quotation,
+    list_quotations,
+    transition_quotation_status,
+    update_quotation,
+)
+
+admin_quotations_router = APIRouter(prefix="/admin/quotations", tags=["admin-quotations"])
+
+_OPS_GUARD = require_roles(AdminRoleSlug.OPERATIONS_MANAGER)
+QuotationStatusFilter = Literal["DRAFT", "SENT", "ACCEPTED", "DECLINED"]
+
+
+@admin_quotations_router.post(
+    "", response_model=QuotationResponse, status_code=status.HTTP_201_CREATED
+)
+async def admin_create_quotation(
+    payload: QuotationCreateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+) -> QuotationResponse:
+    return await create_quotation(db, payload, admin=admin)
+
+
+@admin_quotations_router.get("", response_model=list[QuotationResponse])
+async def admin_list_quotations(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+    lead_id: Annotated[uuid.UUID | None, Query(alias="leadId")] = None,
+    status_filter: Annotated[QuotationStatusFilter | None, Query(alias="status")] = None,
+) -> list[QuotationResponse]:
+    return await list_quotations(db, lead_id=lead_id, status=status_filter)
+
+
+@admin_quotations_router.get("/{quotation_id}", response_model=QuotationResponse)
+async def admin_get_quotation(
+    quotation_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+) -> QuotationResponse:
+    return await get_quotation(db, quotation_id)
+
+
+@admin_quotations_router.patch("/{quotation_id}", response_model=QuotationResponse)
+async def admin_update_quotation(
+    quotation_id: uuid.UUID,
+    payload: QuotationUpdateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+) -> QuotationResponse:
+    return await update_quotation(db, quotation_id, payload, admin=admin)
+
+
+@admin_quotations_router.post("/{quotation_id}/status", response_model=QuotationResponse)
+async def admin_transition_quotation_status(
+    quotation_id: uuid.UUID,
+    payload: QuotationStatusUpdateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+) -> QuotationResponse:
+    return await transition_quotation_status(db, quotation_id, payload, admin=admin)
+
+
+@admin_quotations_router.get("/{quotation_id}/quotation.pdf")
+async def admin_get_quotation_pdf(
+    quotation_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+) -> Response:
+    pdf_bytes, reference = await build_quotation_pdf(db, quotation_id)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="quotation-{reference}.pdf"',
+            "Cache-Control": "private, no-store",
+        },
+    )
