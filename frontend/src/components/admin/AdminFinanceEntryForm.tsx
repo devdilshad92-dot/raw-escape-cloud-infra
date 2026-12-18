@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { AdminFinanceEntry, FinanceEntryKind } from '../../types/admin';
 import { FINANCE_CATEGORY_LABELS, todayIso } from '../../utils/financeLedger';
+import { S3UploadField } from './S3UploadField';
 
 function paiseToInput(paise: number): string {
   return paise % 100 === 0 ? String(paise / 100) : (paise / 100).toFixed(2);
@@ -14,6 +15,7 @@ export interface FinanceEntryDraft {
   amountInr: string;
   entryDate: string;
   note: string | null;
+  receiptObjectKey?: string | null;
 }
 
 interface AdminFinanceEntryFormProps {
@@ -23,6 +25,8 @@ interface AdminFinanceEntryFormProps {
   isSaving: boolean;
   onSubmit: (draft: FinanceEntryDraft) => Promise<boolean>;
   onCancelEdit?: () => void;
+  /** When provided, enables optional private expense receipt upload. */
+  getToken?: () => Promise<string | null>;
 }
 
 const CHIP =
@@ -37,6 +41,7 @@ export function AdminFinanceEntryForm({
   isSaving,
   onSubmit,
   onCancelEdit,
+  getToken,
 }: AdminFinanceEntryFormProps) {
   const [kind, setKind] = useState<FinanceEntryKind>(kinds[0]);
   const [category, setCategory] = useState<string>(
@@ -45,6 +50,7 @@ export function AdminFinanceEntryForm({
   const [amount, setAmount] = useState('');
   const [entryDate, setEntryDate] = useState(todayIso);
   const [note, setNote] = useState('');
+  const [receiptObjectKey, setReceiptObjectKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -54,6 +60,7 @@ export function AdminFinanceEntryForm({
     setAmount(paiseToInput(editing.amountPaise));
     setEntryDate(editing.entryDate);
     setNote(editing.note ?? '');
+    setReceiptObjectKey(null);
     setError(null);
   }, [editing]);
 
@@ -65,6 +72,7 @@ export function AdminFinanceEntryForm({
   const reset = () => {
     setAmount('');
     setNote('');
+    setReceiptObjectKey(null);
     setEntryDate(todayIso());
     setError(null);
   };
@@ -83,6 +91,7 @@ export function AdminFinanceEntryForm({
       amountInr: cleaned,
       entryDate,
       note: note.trim() || null,
+      ...(receiptObjectKey ? { receiptObjectKey } : {}),
     });
     if (ok) reset();
   };
@@ -170,6 +179,15 @@ export function AdminFinanceEntryForm({
           placeholder="Bill no., vendor…"
         />
       </label>
+      {getToken && kind !== 'MARGIN' && (
+        <S3UploadField
+          category="expense_receipt"
+          label={receiptObjectKey || editing?.hasReceipt ? 'Receipt attached (replace)' : 'Attach receipt (optional)'}
+          accept="image/jpeg,image/png,image/webp,application/pdf"
+          getToken={getToken}
+          onUploaded={(res) => setReceiptObjectKey(res.objectKey)}
+        />
+      )}
       {error && (
         <p role="alert" className="text-sm font-medium text-red-700">
           {error}

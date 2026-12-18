@@ -6,6 +6,7 @@ import {
   fetchAdminFinancePnl,
   updateAdminFinanceEntry,
 } from '../../services/adminCmsApi';
+import { fetchFinanceEntryReceiptUrl } from '../../services/productivityApi';
 import type {
   AdminBatchFinanceResponse,
   AdminBatchPnlRow,
@@ -380,6 +381,8 @@ function EntryList({
   onDelete,
   busyId,
   canModify = () => true,
+  onViewReceipt,
+  viewingReceiptId = null,
 }: {
   entries: AdminFinanceEntry[];
   onEdit: (entry: AdminFinanceEntry) => void;
@@ -387,6 +390,8 @@ function EntryList({
   busyId: string | null;
   /** Hide edit/delete on lines this role may not change (the API enforces it too). */
   canModify?: (entry: AdminFinanceEntry) => boolean;
+  onViewReceipt?: (entry: AdminFinanceEntry) => void;
+  viewingReceiptId?: string | null;
 }) {
   if (entries.length === 0) {
     return (
@@ -398,7 +403,7 @@ function EntryList({
   return (
     <ul className="divide-y divide-admin-gray-100 overflow-hidden rounded-xl border border-admin-gray-200 bg-white">
       {entries.map((entry) => (
-        <li key={entry.id} className="flex items-center gap-2 p-3">
+        <li key={entry.id} className="flex flex-wrap items-center gap-2 p-3">
           <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-admin-gray-900">
               {categoryLabel(entry.kind, entry.category)}
@@ -416,6 +421,16 @@ function EntryList({
             {entry.kind === 'MARGIN' ? '+' : '−'}
             {formatPaise(entry.amountPaise)}
           </p>
+          {entry.hasReceipt && onViewReceipt && (
+            <button
+              type="button"
+              disabled={viewingReceiptId === entry.id}
+              onClick={() => onViewReceipt(entry)}
+              className="min-h-[44px] rounded-lg border border-admin-green-700/40 px-2.5 text-xs font-semibold text-admin-green-800 disabled:opacity-50"
+            >
+              {viewingReceiptId === entry.id ? 'Opening…' : 'View receipt'}
+            </button>
+          )}
           {canModify(entry) && (
           <>
           <button
@@ -448,7 +463,28 @@ function useLedgerActions(getToken: GetToken, onChanged: () => Promise<void>) {
   const [editing, setEditing] = useState<AdminFinanceEntry | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [viewingReceiptId, setViewingReceiptId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const viewReceipt = async (entry: AdminFinanceEntry) => {
+    // Open the tab during the tap or phones block it. With 'noopener' window.open returns null,
+    // so cut the link back to this page by hand before navigating.
+    const tab = window.open('', '_blank');
+    if (tab) tab.opener = null;
+    setViewingReceiptId(entry.id);
+    setError(null);
+    try {
+      const token = await requireToken(getToken);
+      const { viewUrl } = await fetchFinanceEntryReceiptUrl(token, entry.id);
+      if (tab) tab.location.href = viewUrl;
+      else setError('Allow pop-ups for this site to view the receipt.');
+    } catch (err) {
+      tab?.close();
+      setError(errorMessage(err, 'Unable to open receipt.'));
+    } finally {
+      setViewingReceiptId(null);
+    }
+  };
 
   const save = async (draft: FinanceEntryDraft, batchId: string | null): Promise<boolean> => {
     setIsSaving(true);
@@ -461,6 +497,7 @@ function useLedgerActions(getToken: GetToken, onChanged: () => Promise<void>) {
           amountInr: draft.amountInr,
           entryDate: draft.entryDate,
           note: draft.note,
+          ...(draft.receiptObjectKey ? { receiptObjectKey: draft.receiptObjectKey } : {}),
         });
         setEditing(null);
       } else {
@@ -491,7 +528,7 @@ function useLedgerActions(getToken: GetToken, onChanged: () => Promise<void>) {
     }
   };
 
-  return { editing, setEditing, isSaving, busyId, error, save, remove };
+  return { editing, setEditing, isSaving, busyId, viewingReceiptId, error, save, remove, viewReceipt };
 }
 
 /** Bottom sheet (full screen on phones) with one batch's P&L and itemized ledger. */
@@ -601,6 +638,7 @@ export function AdminBatchLedgerDrawer({
               isSaving={ledger.isSaving}
               onSubmit={(draft) => ledger.save(draft, batchId)}
               onCancelEdit={() => ledger.setEditing(null)}
+              getToken={getToken}
             />
             {ledger.error && <p role="alert" className="mt-2 text-sm text-red-700">{ledger.error}</p>}
           </section>
@@ -612,6 +650,8 @@ export function AdminBatchLedgerDrawer({
               onDelete={(e) => void ledger.remove(e)}
               busyId={ledger.busyId}
               canModify={(entry) => canEditLedger && (canManageMargins || entry.kind === 'EXPENSE')}
+              onViewReceipt={(e) => void ledger.viewReceipt(e)}
+              viewingReceiptId={ledger.viewingReceiptId}
             />
           )}
         </div>
