@@ -439,6 +439,27 @@ async def release_expired_reservations(
     return expired_count
 
 
+DEFAULT_BOOKING_PAUSED_MESSAGE = (
+    "Online booking is paused for now. Please contact us to reserve your seats."
+)
+
+
+async def _ensure_online_booking_enabled(db: AsyncSession) -> None:
+    row = (
+        await db.execute(
+            select(
+                SiteSettings.online_booking_enabled,
+                SiteSettings.online_booking_paused_message,
+            )
+            .order_by(SiteSettings.id.asc())
+            .limit(1)
+        )
+    ).first()
+    if row is None or row[0]:
+        return
+    raise ConflictError(row[1] or DEFAULT_BOOKING_PAUSED_MESSAGE)
+
+
 async def create_seat_reservation(
     db: AsyncSession,
     payload: BookingCreateRequest,
@@ -477,6 +498,8 @@ async def create_seat_reservation(
             ):
                 raise ConflictError("Idempotency key already used for a different reservation.")
             return _map_booking_response(existing, include_lookup_token=True), False
+
+    await _ensure_online_booking_enabled(db)
 
     batch_res = await db.execute(
         select(Batch)

@@ -854,6 +854,8 @@ class SiteSettingsSchema(CamelModel):
     featured_brochure_badge_label: str = "Top Pick"
     # Visible homepage section keys, so menus on any page only link to sections that exist.
     homepage_sections: list[str] = []
+    online_booking_enabled: bool = True
+    online_booking_paused_message: str | None = None
 
 
 class AnnouncementBannerSchema(CamelModel):

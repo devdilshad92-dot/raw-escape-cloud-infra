@@ -118,6 +118,8 @@ def _map_site_settings(row: SiteSettings) -> SiteSettingsSchema:
             )
             if item.get("visible")
         ],
+        online_booking_enabled=row.online_booking_enabled,
+        online_booking_paused_message=row.online_booking_paused_message,
     )
 
 
