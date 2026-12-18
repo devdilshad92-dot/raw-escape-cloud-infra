@@ -516,6 +516,7 @@ async def get_departure_detail(
                         age=t.age,
                         phone=t.phone,
                         checked_in_at=t.checked_in_at,
+                        no_show_at=t.no_show_at,
                         forest_permit_taken=t.forest_permit_taken,
                         emergency_contact_name=t.emergency_contact_name,
                         emergency_contact_phone=t.emergency_contact_phone,

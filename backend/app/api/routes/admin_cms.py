@@ -16,6 +16,7 @@ from app.schemas.admin_cms import (
     AdminBatchCoordinatorResponse,
     AdminBatchCreateRequest,
     AdminBatchFinanceResponse,
+    AdminBatchRepeatRequest,
     AdminBatchResponse,
     AdminBatchUpdateRequest,
     AdminBookingRosterUpdateRequest,
@@ -74,6 +75,7 @@ from app.services.admin_cms import (
     list_referral_sources,
     record_admin_balance_payment,
     record_admin_payment,
+    repeat_admin_batches,
     toggle_admin_booking_checkin,
     toggle_admin_forest_permit,
     update_admin_batch,
@@ -97,6 +99,7 @@ from app.services.finance import (
     delete_finance_entry,
     get_batch_finance,
     get_finance_pnl,
+    issue_finance_receipt_view_url,
     update_finance_entry,
 )
 from app.services.id_photos import issue_id_photo_view_url
@@ -362,6 +365,19 @@ async def admin_list_batches(
     trip_id: Annotated[uuid.UUID | None, Query()] = None,
 ) -> list[AdminBatchResponse]:
     return await list_admin_batches(db, trip_id=trip_id)
+
+
+@admin_cms_router.post(
+    "/batches/repeat",
+    response_model=list[AdminBatchResponse],
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_repeat_batches(
+    payload: AdminBatchRepeatRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_BATCH_WRITE_GUARD)],
+) -> list[AdminBatchResponse]:
+    return await repeat_admin_batches(db, payload, admin=admin)
 
 
 @admin_cms_router.post(
@@ -651,6 +667,19 @@ async def admin_update_finance_entry(
     admin: Annotated[AdminUser, Depends(_EXPENSE_GUARD)],
 ) -> AdminFinanceEntryResponse:
     return await update_finance_entry(db, entry_id, payload, admin=admin)
+
+
+@admin_cms_router.get(
+    "/finance/entries/{entry_id}/receipt-url",
+    response_model=IdPhotoViewUrlResponse,
+)
+async def admin_get_finance_entry_receipt_url(
+    entry_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_EXPENSE_GUARD)],
+    presigner: Annotated[S3Presigner, Depends(get_s3_presigner)],
+) -> IdPhotoViewUrlResponse:
+    return await issue_finance_receipt_view_url(db, entry_id, admin=admin, presigner=presigner)
 
 
 @admin_cms_router.delete("/finance/entries/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)

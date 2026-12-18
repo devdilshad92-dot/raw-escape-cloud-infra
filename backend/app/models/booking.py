@@ -276,6 +276,7 @@ class Traveler(TimestampMixin, Base):
         Boolean, nullable=False, default=False, server_default="false"
     )
     checked_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    no_show_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     emergency_contact_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
     emergency_contact_phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
     medical_notes: Mapped[str | None] = mapped_column(Text, nullable=True)

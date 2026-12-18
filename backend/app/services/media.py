@@ -6,8 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.exceptions import AppError, ForbiddenError
+from app.core.permissions import has_capability
 from app.integrations.s3.client import S3Presigner
-from app.models import AdminRoleSlug, AdminUser, AuditLog
+from app.models import AdminRoleSlug, AdminUser, AuditLog, StaffCapability
 from app.schemas.media import (
     CarouselImageUploadResponse,
     PresignedUploadRequest,
@@ -45,6 +46,16 @@ _MIME_TO_EXTENSION: dict[str, str] = {
 def _authorize_upload_category(admin: AdminUser, category: UploadCategory) -> None:
     role_slug = admin.role.slug
     if role_slug == AdminRoleSlug.SUPER_ADMIN.value:
+        return
+    if category == UploadCategory.EXPENSE_RECEIPT:
+        if not has_capability(
+            admin,
+            StaffCapability.MANAGE_EXPENSES,
+            {AdminRoleSlug.OPERATIONS_MANAGER, AdminRoleSlug.FINANCE_MANAGER},
+        ):
+            raise ForbiddenError(
+                "Only staff permitted to manage expenses may upload expense receipts."
+            )
         return
     if category in _FINANCE_PRIVATE_CATEGORIES:
         if role_slug != AdminRoleSlug.FINANCE_MANAGER.value:

@@ -149,6 +149,7 @@ class DepartureTravelerRow(CamelModel):
     age: int | None = None
     phone: str | None = None
     checked_in_at: datetime | None = None
+    no_show_at: datetime | None = None
     forest_permit_taken: bool = False
     emergency_contact_name: str | None = None
     emergency_contact_phone: str | None = None

@@ -893,6 +893,7 @@ class AdminTravelerSummary(CamelModel):
     id_proof_number: str | None = None
     forest_permit_taken: bool = False
     checked_in_at: datetime | None = None
+    no_show_at: datetime | None = None
     id_photo_uploaded: bool = False
 
 
@@ -1122,6 +1123,7 @@ class AdminFinanceEntryCreateRequest(AdminFinanceEntryBase):
     kind: Literal["EXPENSE", "MARGIN", "OVERHEAD"]
     category: str = Field(min_length=2, max_length=32)
     batch_id: uuid.UUID | None = None
+    receipt_object_key: str | None = Field(default=None, max_length=300)
 
 
 class AdminFinanceEntryUpdateRequest(CamelModel):
@@ -1133,6 +1135,7 @@ class AdminFinanceEntryUpdateRequest(CamelModel):
     )
     entry_date: date | None = None
     note: str | None = Field(default=None, max_length=300)
+    receipt_object_key: str | None = Field(default=None, max_length=300)
 
     @field_validator("note", mode="before")
     @classmethod
@@ -1150,10 +1153,32 @@ class AdminFinanceEntryResponse(CamelModel):
     amount_paise: int
     entry_date: date
     note: str | None = None
+    has_receipt: bool = False
     created_by_admin_id: uuid.UUID | None = None
     updated_by_admin_id: uuid.UUID | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class AdminBatchRepeatRequest(CamelModel):
+    """Clone a batch onto multiple unique future start dates with sequential codes."""
+
+    source_batch_id: uuid.UUID
+    start_dates: list[date] = Field(min_length=1, max_length=26)
+    code_prefix: str = Field(min_length=2, max_length=40)
+
+    @field_validator("code_prefix", mode="before")
+    @classmethod
+    def clean_prefix(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().upper()
+        return value
+
+    @model_validator(mode="after")
+    def validate_unique_dates(self) -> "AdminBatchRepeatRequest":
+        if len(set(self.start_dates)) != len(self.start_dates):
+            raise ValueError("startDates must be unique.")
+        return self
 
 
 class AdminBatchPnlRow(CamelModel):
