@@ -21,6 +21,7 @@ from app.models.booking import (
 )
 from app.models.category import Category
 from app.models.certificate import TrekCertificate
+from app.models.departure import BatchChecklistTick, BatchOperations
 from app.models.enquiry_lead import (
     EnquiryLead,
     LeadGroupSize,
@@ -50,6 +51,8 @@ __all__ = [
     "AuditLog",
     "Base",
     "Batch",
+    "BatchChecklistTick",
+    "BatchOperations",
     "BatchWaitlistEntry",
     "Booking",
     "BookingSource",
