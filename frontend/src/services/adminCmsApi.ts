@@ -697,6 +697,8 @@ function leadQuery(filters: AdminLeadFilters): string {
   if (filters.score) qs.set('score', filters.score);
   if (filters.status) qs.set('status', filters.status);
   if (filters.search?.trim()) qs.set('search', filters.search.trim());
+  if (filters.assignee) qs.set('assignee', filters.assignee);
+  if (filters.followUp) qs.set('followUp', filters.followUp);
   const query = qs.toString();
   return query ? `?${query}` : '';
 }

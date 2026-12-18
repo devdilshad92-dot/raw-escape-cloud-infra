@@ -841,7 +841,13 @@ export interface AdminTripQuestionUpdateInput {
 }
 
 export type LeadScore = 'HOT' | 'WARM' | 'LOW';
-export type LeadStatus = 'NEW' | 'CONTACTED' | 'CONVERTED' | 'CLOSED';
+export type LeadStatus =
+  | 'NEW'
+  | 'CONTACTED'
+  | 'QUALIFIED'
+  | 'QUOTED'
+  | 'CONVERTED'
+  | 'CLOSED';
 
 export interface AdminLead {
   id: string;
@@ -855,6 +861,11 @@ export interface AdminLead {
   leadScore: LeadScore;
   status: LeadStatus;
   agentNotes: string | null;
+  assigneeAdminId?: string | null;
+  assigneeName?: string | null;
+  followUpOn?: string | null;
+  lostReason?: string | null;
+  customerId?: string | null;
   googleSheetSyncedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -863,6 +874,9 @@ export interface AdminLead {
 export interface AdminLeadUpdateInput {
   status?: LeadStatus;
   agentNotes?: string | null;
+  assigneeAdminId?: string | null;
+  followUpOn?: string | null;
+  lostReason?: string | null;
 }
 
 /** Response of `POST /api/admin/uploads/carousel-image`. */
@@ -877,6 +891,8 @@ export interface AdminLeadFilters {
   score?: LeadScore;
   status?: LeadStatus;
   search?: string;
+  assignee?: string;
+  followUp?: 'overdue' | 'today' | 'week';
 }
 
 /** Team & Roles (super admin only): `/api/admin/team`. */
