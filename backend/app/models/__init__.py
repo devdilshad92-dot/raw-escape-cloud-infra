@@ -21,6 +21,7 @@ from app.models.booking import (
 )
 from app.models.category import Category
 from app.models.certificate import TrekCertificate
+from app.models.customer import Customer
 from app.models.departure import BatchChecklistTick, BatchOperations
 from app.models.enquiry_lead import (
     EnquiryLead,
@@ -40,6 +41,7 @@ from app.models.productivity import (
     StaffTaskStatus,
 )
 from app.models.promo_code import PromoCode, PromoDiscountType, promo_code_trips
+from app.models.quotation import Quotation, QuotationStatus
 from app.models.review import Review
 from app.models.settings import SiteSettings
 from app.models.social_gallery import SocialGalleryItem
@@ -72,6 +74,7 @@ __all__ = [
     "BookingStatusHistory",
     "PaymentOption",
     "Category",
+    "Customer",
     "EnquiryLead",
     "Faq",
     "FINANCE_CATEGORIES",
@@ -85,6 +88,8 @@ __all__ = [
     "PaymentPurpose",
     "PromoCode",
     "PromoDiscountType",
+    "Quotation",
+    "QuotationStatus",
     "Refund",
     "Review",
     "SiteSettings",
