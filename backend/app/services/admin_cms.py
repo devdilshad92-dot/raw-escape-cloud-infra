@@ -8,7 +8,8 @@ from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.exceptions import AppError, ConflictError, NotFoundError
+from app.core.exceptions import AppError, ConflictError, ForbiddenError, NotFoundError
+from app.core.permissions import has_capability
 from app.models import (
     AdminRole,
     AdminRoleSlug,
@@ -25,6 +26,7 @@ from app.models import (
     Review,
     SiteSettings,
     SocialGalleryItem,
+    StaffCapability,
     Traveler,
     Trip,
 )
@@ -89,6 +91,7 @@ from app.schemas.public import (
     stored_hero_slides,
 )
 from app.services.admin_team import normalize_staff_name, resolve_referring_staff
+from app.services.batch_access import ensure_batch_access, is_batch_scoped
 from app.services.booking import _as_utc, transition_booking_status
 from app.services.certificates import issue_certificates
 from app.services.leads import convert_leads_for_booking
@@ -937,6 +940,7 @@ async def _reload_booking_for_summary(db: AsyncSession, booking_id: uuid.UUID) -
 async def list_admin_bookings(
     db: AsyncSession,
     *,
+    admin: AdminUser,
     trip_id: uuid.UUID | None = None,
     batch_id: uuid.UUID | None = None,
     status_filter: str | None = None,
@@ -952,6 +956,8 @@ async def list_admin_bookings(
         )
         .order_by(Booking.created_at.desc())
     )
+    if is_batch_scoped(admin):
+        stmt = stmt.where(Booking.batch.has(Batch.coordinator_admin_id == admin.id))
     if trip_id is not None:
         stmt = stmt.where(Booking.batch.has(Batch.trip_id == trip_id))
     if batch_id is not None:
@@ -1117,7 +1123,7 @@ async def create_admin_offline_booking(
     *,
     admin: AdminUser,
 ) -> AdminBookingSummaryResponse:
-    """Create a confirmed offline booking under batch row-lock (SELECT ... FOR UPDATE)."""
+    """Create a confirmed offline booking under batch row-lock (raises capacity if overbooked)."""
     from app.services.booking import _generate_public_reference, ensure_squad_referral_code
     from app.services.pricing import (
         GearSelectionError,
@@ -1137,11 +1143,17 @@ async def create_admin_offline_booking(
         raise ConflictError(f"Batch is {batch.status} and cannot accept offline bookings.")
 
     seats_left = batch.total_seats - (batch.booked_seats + batch.reserved_seats)
-    if seats_left < payload.seat_count and not payload.allow_overbook:
-        raise ConflictError(
-            f"Only {max(0, seats_left)} seat(s) left on this batch. "
-            "Enable allowOverbook to override."
-        )
+    overbooking = seats_left < payload.seat_count
+    if overbooking:
+        if not payload.allow_overbook:
+            raise ConflictError(
+                f"Only {max(0, seats_left)} seat(s) left on this batch. "
+                "Enable allowOverbook to override."
+            )
+        if not has_capability(
+            admin, StaffCapability.MANAGE_BATCHES, {AdminRoleSlug.OPERATIONS_MANAGER}
+        ):
+            raise ForbiddenError("Only staff who manage batches can overbook a departure.")
 
     trip = await db.get(Trip, batch.trip_id)
     if trip is None:
@@ -1276,6 +1288,21 @@ async def create_admin_offline_booking(
             )
         )
 
+    if overbooking:
+        old_total = batch.total_seats
+        batch.total_seats = batch.booked_seats + batch.reserved_seats + payload.seat_count
+        _record_audit(
+            db,
+            admin=admin,
+            action="batch.capacity_raised",
+            resource_type="batch",
+            resource_id=str(batch.id),
+            details={
+                "from": old_total,
+                "to": batch.total_seats,
+                "public_reference": booking.public_reference,
+            },
+        )
     batch.booked_seats += payload.seat_count
     if batch.booked_seats + batch.reserved_seats >= batch.total_seats:
         batch.status = "FULL"
@@ -1418,6 +1445,7 @@ async def record_admin_balance_payment(
     ).scalar_one_or_none()
     if booking is None:
         raise NotFoundError("Booking was not found.")
+    await ensure_batch_access(db, admin, booking.batch_id)
     if booking.status != BookingStatus.CONFIRMED.value:
         raise ConflictError("A balance can only be recorded for a confirmed booking.")
     if booking.balance_due_inr <= 0:
@@ -1475,6 +1503,7 @@ async def record_admin_payment(
     ).scalar_one_or_none()
     if booking is None:
         raise NotFoundError("Booking was not found.")
+    await ensure_batch_access(db, admin, booking.batch_id)
     if booking.status not in {BookingStatus.CONFIRMED.value, BookingStatus.COMPLETED.value}:
         raise ConflictError("Payments can only be recorded for confirmed or completed bookings.")
     if booking.balance_due_inr <= 0:
@@ -1540,6 +1569,7 @@ async def toggle_admin_booking_checkin(
     ).scalar_one_or_none()
     if booking is None:
         raise NotFoundError("Booking was not found.")
+    await ensure_batch_access(db, admin, booking.batch_id)
     if booking.status not in {BookingStatus.CONFIRMED.value, BookingStatus.COMPLETED.value}:
         raise ConflictError("Only confirmed or completed bookings can be checked in.")
 
@@ -1576,6 +1606,7 @@ async def toggle_admin_forest_permit(
     ).scalar_one_or_none()
     if booking is None:
         raise NotFoundError("Booking was not found.")
+    await ensure_batch_access(db, admin, booking.batch_id)
 
     if payload.traveler_id is not None:
         target = next((t for t in booking.travelers if t.id == payload.traveler_id), None)

@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps.auth import require_roles
 from app.core.database import get_db
+from app.core.exceptions import AppError
 from app.integrations.s3.client import S3Presigner, get_s3_presigner
 from app.integrations.whatsapp.client import NotificationGateway, get_notification_service
 from app.models import AdminRoleSlug, AdminUser, StaffCapability
@@ -85,6 +86,7 @@ from app.services.admin_cms import (
     update_online_booking_status,
     upsert_admin_settings,
 )
+from app.services.batch_access import ensure_batch_access, is_batch_scoped
 from app.services.booking_exports import (
     build_bookings_xlsx,
     build_manifest_pdf,
@@ -111,8 +113,9 @@ _OPS_OR_FINANCE_GUARD = require_roles(
     AdminRoleSlug.OPERATIONS_MANAGER, AdminRoleSlug.FINANCE_MANAGER
 )
 _SUPER_ADMIN_GUARD = require_roles(AdminRoleSlug.SUPER_ADMIN)
-# Trek leaders (ground staff) see batches, trips and the booking roster, and work the desk:
-# check-in, forest permits, balance collection and offline bookings. Nothing else.
+# Trek leaders (ground staff) see batches and trips, and work the desk (check-in, forest
+# permits, balance collection, offline bookings); customer data is limited to batches they
+# coordinate.
 _TRIPS_READ_GUARD = require_roles(
     AdminRoleSlug.CONTENT_MANAGER, AdminRoleSlug.OPERATIONS_MANAGER, AdminRoleSlug.TREK_LEADER
 )
@@ -439,13 +442,17 @@ async def admin_export_bookings_xlsx(
 @admin_cms_router.get("/bookings/export.pdf")
 async def admin_export_bookings_pdf(
     db: Annotated[AsyncSession, Depends(get_db)],
-    _admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+    admin: Annotated[AdminUser, Depends(_ROSTER_READ_GUARD)],
     trip_id: Annotated[uuid.UUID | None, Query(alias="tripId")] = None,
     batch_id: Annotated[uuid.UUID | None, Query(alias="batchId")] = None,
     status_filter: Annotated[str | None, Query(alias="status", max_length=30)] = None,
     source: Annotated[str | None, Query(max_length=20)] = None,
     search: Annotated[str | None, Query(max_length=120)] = None,
 ) -> Response:
+    if is_batch_scoped(admin):
+        if batch_id is None:
+            raise AppError("Choose a departure to download its manifest.", status_code=422)
+        await ensure_batch_access(db, admin, batch_id, message="Batch was not found.")
     bookings = await load_export_bookings(
         db,
         trip_id=trip_id,
@@ -465,7 +472,7 @@ async def admin_export_bookings_pdf(
 @admin_cms_router.get("/bookings", response_model=list[AdminBookingSummaryResponse])
 async def admin_list_bookings(
     db: Annotated[AsyncSession, Depends(get_db)],
-    _admin: Annotated[AdminUser, Depends(_ROSTER_READ_GUARD)],
+    admin: Annotated[AdminUser, Depends(_ROSTER_READ_GUARD)],
     trip_id: Annotated[uuid.UUID | None, Query(alias="tripId")] = None,
     batch_id: Annotated[uuid.UUID | None, Query(alias="batchId")] = None,
     status_filter: Annotated[str | None, Query(alias="status", max_length=30)] = None,
@@ -474,6 +481,7 @@ async def admin_list_bookings(
 ) -> list[AdminBookingSummaryResponse]:
     return await list_admin_bookings(
         db,
+        admin=admin,
         trip_id=trip_id,
         batch_id=batch_id,
         status_filter=status_filter,

@@ -19,7 +19,16 @@ Full rules: AGENTS.md (read only the section you need). Repo map: docs/repo_map.
 - UI: mobile first, inputs 16px, tap targets 44px, keyboard accessible, `prefers-reduced-motion` respected.
   Champagne `#B8894A` is for hairlines only; text uses `champagne-ink`.
 
+## Check your work
+Run from the repo root, exactly in this form (other commands are denied), only for the side you changed:
+- `backend/.venv/bin/ruff check <changed files>`
+- `backend/.venv/bin/pytest -q backend/tests/test_<name>.py`
+- `frontend/node_modules/.bin/tsc --noEmit -p frontend/tsconfig.app.json`
+- `frontend/node_modules/.bin/vitest run --root frontend tests/<Name>.test.tsx`
+
+Always name the test files from the spec; never run a full suite. Fix failures your change caused, at most 3 rounds, then stop and report.
+Never weaken, skip or delete a test to make it pass. Report skipped tests as skipped.
+
 ## Saving tokens
 - Read only the files and line ranges the spec names; search with grep/rg before opening files.
-- Run only the targeted test files for your change if the session allows tests; never full suites.
 - Finish with a short report: files changed, anything unsure. No long summaries.
