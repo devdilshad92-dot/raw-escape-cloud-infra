@@ -1,7 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AdminBatchesSection } from '../components/admin/AdminBatchesSection';
 import { AdminBookingsSection } from '../components/admin/AdminBookingsSection';
+import { AdminCommandPalette } from '../components/admin/AdminCommandPalette';
+import { AdminCreateMenu } from '../components/admin/AdminCreateMenu';
+import { AdminDeparturesSection } from '../components/admin/departures/AdminDeparturesSection';
+import { AttentionList } from '../components/admin/AttentionList';
 import { AdminOnlineBookingSwitch } from '../components/admin/AdminOnlineBookingSwitch';
 import { AdminOfflineBookingDesk } from '../components/admin/AdminOfflineBookingDesk';
 import { AdminOverviewSection } from '../components/admin/AdminOverviewSection';
@@ -113,6 +117,7 @@ const UPLOAD_CATEGORIES: Array<{ value: UploadCategory; label: string }> = [
  */
 export function AdminDashboardPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { admin, signOut, getValidAccessToken } = useAdminAuth();
 
   const overrides = admin?.permissionOverrides;
@@ -124,11 +129,57 @@ export function AdminDashboardPage() {
     () => getAllowedTabs(admin?.role ?? '', overrides),
     [admin?.role, overrides],
   );
-
-  // Land on the role's home tab: desk for ops and trek leaders, P&L for finance, CMS for content.
-  const [activeTab, setActiveTab] = useState<AdminTabKey>(
-    () => getDefaultTab(admin?.role ?? '', admin?.permissionOverrides) ?? 'media',
+  const defaultTab = useMemo(
+    () => getDefaultTab(admin?.role ?? '', overrides) ?? allowedTabs[0] ?? 'media',
+    [admin?.role, overrides, allowedTabs],
   );
+
+  // Active tab & departure batch come from URL query params (?tab= & ?batch=).
+  const rawTabParam = searchParams.get('tab');
+  const isTabParamValid =
+    rawTabParam !== null && allowedTabs.includes(rawTabParam as AdminTabKey);
+  const activeTab: AdminTabKey = isTabParamValid
+    ? (rawTabParam as AdminTabKey)
+    : defaultTab;
+  const activeBatchId = activeTab === 'departures' ? searchParams.get('batch') : null;
+
+  const [bookingsInitialSearch, setBookingsInitialSearch] = useState<{
+    query: string;
+    nonce: number;
+  } | null>(null);
+
+  const openTab = useCallback(
+    (
+      tab: AdminTabKey,
+      opts?: { batch?: string | null; bookingRef?: string | null; replace?: boolean },
+    ) => {
+      const next = new URLSearchParams();
+      next.set('tab', tab);
+      if (tab === 'departures' && opts?.batch) {
+        next.set('batch', opts.batch);
+      }
+      if (tab === 'bookings' && opts?.bookingRef) {
+        setBookingsInitialSearch((prev) => ({
+          query: opts.bookingRef as string,
+          nonce: (prev?.nonce ?? 0) + 1,
+        }));
+      }
+      setSearchParams(next, { replace: Boolean(opts?.replace) });
+    },
+    [setSearchParams],
+  );
+
+  // Replace missing or disallowed ?tab= silently; strip stale ?batch= off other tabs.
+  useEffect(() => {
+    if (!admin || allowedTabs.length === 0) return;
+    if (!isTabParamValid) {
+      openTab(defaultTab, { replace: true });
+      return;
+    }
+    if (activeTab !== 'departures' && searchParams.has('batch')) {
+      openTab(activeTab, { replace: true });
+    }
+  }, [admin, allowedTabs, isTabParamValid, defaultTab, activeTab, searchParams, openTab]);
 
   const [settings, setSettings] = useState<AdminSettingsRecord | null>(null);
   const [categories, setCategories] = useState<AdminCategory[]>([]);
@@ -158,7 +209,7 @@ export function AdminDashboardPage() {
   const openDeskWith = (prefill: DeskPrefill) => {
     setDeskPrefill(prefill);
     setDeskNotice(null);
-    setActiveTab('offline');
+    openTab('offline');
   };
 
   // Close out the converted lead or waitlist entry once its booking exists.
@@ -185,18 +236,13 @@ export function AdminDashboardPage() {
     workspaces.find((ws) => ws.key === workspaceForTab(activeTab).key) ?? workspaces[0];
   const handleSelectWorkspace = (key: AdminWorkspaceKey) => {
     const ws = workspaces.find((w) => w.key === key);
-    if (ws) setActiveTab(ws.pills[0].tabs[0]);
+    if (ws) openTab(ws.pills[0].tabs[0]);
   };
   const communityTabs = COMMUNITY_TABS.filter((t) => allowedTabs.includes(t));
 
-  useEffect(() => {
-    if (allowedTabs.length > 0 && !allowedTabs.includes(activeTab)) {
-      setActiveTab(allowedTabs[0]);
-    }
-  }, [allowedTabs, activeTab]);
-
-  const loadWorkspaceData = useCallback(async () => {
-    setIsLoading(true);
+  // A quiet reload refreshes shared data without replacing the open screen with a skeleton.
+  const loadWorkspaceData = useCallback(async (opts?: { quiet?: boolean }) => {
+    if (!opts?.quiet) setIsLoading(true);
     setLoadError(null);
     try {
       const token = await getValidAccessToken();
@@ -356,7 +402,18 @@ export function AdminDashboardPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-gutter-sm shrink-0">
+            <div className="flex items-center gap-gutter-xs sm:gap-gutter-sm shrink-0">
+              <AdminCommandPalette
+                getToken={getValidAccessToken}
+                allowedTabs={allowedTabs}
+                capabilities={capabilities}
+                onOpenTab={openTab}
+              />
+              <AdminCreateMenu
+                allowedTabs={allowedTabs}
+                capabilities={capabilities}
+                onOpenTab={(tab) => openTab(tab)}
+              />
               {capabilities.canViewTelemetry && (
                 <button
                   type="button"
@@ -385,7 +442,7 @@ export function AdminDashboardPage() {
             <AdminWorkspacePills
               workspace={activeWorkspace}
               activeTab={activeTab}
-              onSelectTab={setActiveTab}
+              onSelectTab={(tab) => openTab(tab)}
             />
           )}
         </header>
@@ -403,7 +460,7 @@ export function AdminDashboardPage() {
                   type="button"
                   role="tab"
                   aria-selected={activeTab === tab}
-                  onClick={() => setActiveTab(tab)}
+                  onClick={() => openTab(tab)}
                   className={`shrink-0 rounded-full px-4 min-h-[44px] md:min-h-[34px] font-label text-label-sm transition-colors ${
                     activeTab === tab
                       ? 'bg-admin-green-50 text-admin-green-700'
@@ -450,7 +507,8 @@ export function AdminDashboardPage() {
                   showFinance={capabilities.canViewFinance}
                   onOpenTelemetry={() => setIsTelemetryDrawerOpen(true)}
                   allowedTabs={allowedTabs}
-                  onNavigate={setActiveTab}
+                  onNavigate={openTab}
+                  siteTitle={settings?.siteTitle}
                 />
               )}
 
@@ -504,6 +562,20 @@ export function AdminDashboardPage() {
                 />
               )}
 
+              {activeTab === 'departures' && capabilities.canViewBookings && (
+                <AdminDeparturesSection
+                  batchId={activeBatchId}
+                  onOpenBatch={(id) => openTab('departures', { batch: id })}
+                  getToken={getValidAccessToken}
+                  capabilities={capabilities}
+                  trips={trips}
+                  onBookingsStale={() => void loadWorkspaceData({ quiet: true })}
+                  role={admin.role}
+                  allowedTabs={allowedTabs}
+                  onOpenAttention={(tab, id) => openTab(tab, id ? { batch: id } : undefined)}
+                />
+              )}
+
               {activeTab === 'batches' && capabilities.canViewBatches && (
                 <AdminBatchesSection
                   batches={batches}
@@ -514,6 +586,7 @@ export function AdminDashboardPage() {
                   canManageOverheads={capabilities.canManageOverheads}
                   getToken={getValidAccessToken}
                   onBatchesChange={setBatches}
+                  onOpenDeparture={(id) => openTab('departures', { batch: id })}
                 />
               )}
 
@@ -537,9 +610,10 @@ export function AdminDashboardPage() {
                     onBookingsChange={setBookings}
                     onOpenOfflineDesk={
                       capabilities.canCreateOfflineBookings && allowedTabs.includes('offline')
-                        ? () => setActiveTab('offline')
+                        ? () => openTab('offline')
                         : undefined
                     }
+                    initialSearch={bookingsInitialSearch}
                   />
                 </>
               )}
@@ -559,6 +633,7 @@ export function AdminDashboardPage() {
                   onBookingsChange={setBookings}
                   canRecordBalance={capabilities.canRecordBalancePayments}
                   canOverbook={capabilities.canManageBatches}
+                  canLookupCustomers={capabilities.canLookupCustomers}
                   prefill={deskPrefill}
                   onPrefillBooked={(prefill) => void handlePrefillBooked(prefill)}
                 />
@@ -589,13 +664,22 @@ export function AdminDashboardPage() {
               )}
 
               {activeTab === 'money' && capabilities.canViewFinance && (
-                <AdminFinancePnlPanel
-                  getToken={getValidAccessToken}
-                  mode="full"
-                  canManageOverheads={capabilities.canManageOverheads}
-                  canManageExpenses={capabilities.canManageExpenses}
-                  onOpenPayroll={capabilities.canManageTeam ? () => setActiveTab('team') : undefined}
-                />
+                <div className="flex flex-col gap-5">
+                  {admin.role === 'finance_manager' && (
+                    <AttentionList
+                      getToken={getValidAccessToken}
+                      allowedTabs={allowedTabs}
+                      onOpen={(tab, id) => openTab(tab, id ? { batch: id } : undefined)}
+                    />
+                  )}
+                  <AdminFinancePnlPanel
+                    getToken={getValidAccessToken}
+                    mode="full"
+                    canManageOverheads={capabilities.canManageOverheads}
+                    canManageExpenses={capabilities.canManageExpenses}
+                    onOpenPayroll={capabilities.canManageTeam ? () => openTab('team') : undefined}
+                  />
+                </div>
               )}
 
               {activeTab === 'media' && capabilities.canUploadMedia && (

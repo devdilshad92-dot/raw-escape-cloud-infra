@@ -24,7 +24,6 @@ import { saveBlob } from '../../utils/download';
 import { describeGearLine } from '../../utils/gear';
 import { paginateItems, TablePagination } from './TablePagination';
 import { TravelerIdPhotoLinks } from './TravelerIdPhotoLinks';
-import { BookingCommandPalette } from './BookingCommandPalette';
 import {
   ADMIN_TABLE_ACTION_BTN,
   ADMIN_TABLE_TD,
@@ -53,6 +52,8 @@ interface AdminBookingsSectionProps {
   onBookingsChange: (next: AdminBookingSummary[]) => void;
   /** Jump to the dedicated Offline Booking (WhatsApp Desk) section. */
   onOpenOfflineDesk?: () => void;
+  /** External search override (e.g. from the command palette). */
+  initialSearch?: { query: string; nonce: number } | null;
 }
 
 const BOOKING_STATUS_FILTERS = [
@@ -150,6 +151,7 @@ export function AdminBookingsSection({
   getToken,
   onBookingsChange,
   onOpenOfflineDesk,
+  initialSearch = null,
 }: AdminBookingsSectionProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [tripFilter, setTripFilter] = useState('ALL');
@@ -159,6 +161,17 @@ export function AdminBookingsSection({
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(BOOKINGS_PAGE_SIZE_OPTIONS[0]);
   const [permitPendingOnly, setPermitPendingOnly] = useState(false);
+
+  useEffect(() => {
+    if (!initialSearch) return;
+    setSearchQuery(initialSearch.query);
+    setTripFilter('ALL');
+    setBatchFilter('ALL');
+    setStatusFilter('ALL');
+    setSourceFilter('ALL');
+    setPermitPendingOnly(false);
+    setCurrentPage(1);
+  }, [initialSearch]);
   const isMobileViewport = useIsMobileViewport();
   const [openMenuBookingId, setOpenMenuBookingId] = useState<string | null>(null);
 
@@ -610,20 +623,6 @@ export function AdminBookingsSection({
               + New Offline Booking
             </button>
           )}
-          <BookingCommandPalette
-            bookings={bookings}
-            batchesById={batchesById}
-            tripsById={tripsById}
-            onSelect={(b) => {
-              setSearchQuery(b.publicReference);
-              setTripFilter('ALL');
-              setBatchFilter('ALL');
-              setStatusFilter('ALL');
-              setSourceFilter('ALL');
-              setPermitPendingOnly(false);
-              setCurrentPage(1);
-            }}
-          />
           <button
             type="button"
             disabled={isBusy}
