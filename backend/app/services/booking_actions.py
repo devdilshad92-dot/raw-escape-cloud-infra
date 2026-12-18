@@ -37,6 +37,9 @@ from app.schemas.productivity import (
     BookingNoShowRequest,
     BookingNoteCreateRequest,
     BookingNoteResponse,
+    BookingPaymentLine,
+    BookingPaymentsResponse,
+    BookingRefundLine,
     BookingTimelineEntry,
     BookingTransferRequest,
     OfflineRefundRequest,
@@ -53,6 +56,25 @@ from app.services.booking import transition_booking_status
 from app.services.notifications import notify
 
 _NON_GEAR_PURPOSES = {PaymentPurpose.BOOKING.value, PaymentPurpose.BALANCE.value}
+
+_PURPOSE_LABELS = {
+    PaymentPurpose.BOOKING.value: "Booking payment",
+    PaymentPurpose.BALANCE.value: "Balance payment",
+    PaymentPurpose.ADDONS.value: "Gear payment",
+}
+
+
+def _provider_label(provider: str) -> str:
+    if not provider.startswith("offline_"):
+        return provider.title()
+    method = provider.removeprefix("offline_").replace("_", " ")
+    return "UPI (offline)" if method == "upi" else f"{method.capitalize()} (offline)"
+
+
+_OFFLINE_REFUND_STATUSES = {
+    BookingStatus.CONFIRMED.value,
+    BookingStatus.PARTIALLY_REFUNDED.value,
+}
 
 # Audit rows worth showing on a booking timeline. Anything else (notes, payments, refunds and
 # status changes) already has its own entry there.
@@ -78,6 +100,27 @@ def _allocated_refund_paise(booking: Booking, payment: Payment) -> int:
         r.amount_paise
         for r in booking.refunds
         if r.payment_id == payment.id and r.status in {"PENDING", "PROCESSED"}
+    )
+
+
+def _refundable_offline_payments(booking: Booking) -> list[Payment]:
+    """Captured cash, UPI or bank payments for the trip itself, oldest first."""
+    return sorted(
+        (
+            p
+            for p in booking.payments
+            if p.status == "CAPTURED"
+            and p.provider.startswith("offline_")
+            and p.purpose in _NON_GEAR_PURPOSES
+        ),
+        key=lambda p: (_as_utc(p.captured_at or p.created_at), str(p.id)),
+    )
+
+
+def _offline_refundable_paise(booking: Booking) -> int:
+    return sum(
+        max(0, p.amount_paise - _allocated_refund_paise(booking, p))
+        for p in _refundable_offline_payments(booking)
     )
 
 
@@ -287,38 +330,20 @@ async def record_offline_refund(
             )
             return result, booking.batch_id
 
-    if booking.status not in {
-        BookingStatus.CONFIRMED.value,
-        BookingStatus.PARTIALLY_REFUNDED.value,
-    }:
+    if booking.status not in _OFFLINE_REFUND_STATUSES:
         raise ConflictError(
             f"Booking in status {booking.status} is not eligible for an offline refund."
         )
 
-    offline_payments = sorted(
-        (
-            p
-            for p in booking.payments
-            if p.status == "CAPTURED"
-            and p.provider.startswith("offline_")
-            and p.purpose in _NON_GEAR_PURPOSES
-        ),
-        key=lambda p: (
-            p.captured_at or p.created_at or datetime.min.replace(tzinfo=UTC),
-            str(p.id),
-        ),
-    )
+    offline_payments = _refundable_offline_payments(booking)
     if not offline_payments:
         raise ConflictError("No captured offline payment found for this booking.")
 
-    remaining_total = sum(
-        max(0, p.amount_paise - _allocated_refund_paise(booking, p)) for p in offline_payments
-    )
+    remaining_total = _offline_refundable_paise(booking)
     amount_paise = _to_paise(payload.amount_inr)
     if amount_paise > remaining_total:
         raise ConflictError(
-            f"Requested refund exceeds remaining offline refundable amount "
-            f"({remaining_total} paise)."
+            f"Refund cannot exceed the ₹{remaining_total / 100:,.2f} left from offline payments."
         )
 
     now = datetime.now(UTC)
@@ -633,8 +658,8 @@ async def get_booking_timeline(
             BookingTimelineEntry(
                 at=_as_utc(p.captured_at or p.created_at),
                 kind="payment",
-                title=f"Payment captured ({p.purpose}): ₹{inr:,.2f}",
-                actor=p.provider,
+                title=f"{_PURPOSE_LABELS.get(p.purpose, 'Payment')} received: ₹{inr:,.2f}",
+                actor=_provider_label(p.provider),
             )
         )
     for r in refunds:
@@ -676,6 +701,55 @@ async def get_booking_timeline(
 
     entries.sort(key=lambda item: item.at, reverse=True)
     return entries
+
+
+async def get_booking_payments(
+    db: AsyncSession,
+    booking_id: uuid.UUID,
+    *,
+    admin: AdminUser,
+) -> BookingPaymentsResponse:
+    """Captured payments, refunds and what may still be refunded offline."""
+    booking = (
+        await db.execute(
+            select(Booking)
+            .options(selectinload(Booking.payments), selectinload(Booking.refunds))
+            .where(Booking.id == booking_id)
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+    if booking is None:
+        raise NotFoundError("Booking was not found.")
+    await ensure_batch_access(db, admin, booking.batch_id)
+    hide_refunds = is_batch_scoped(admin)
+
+    payments = [
+        BookingPaymentLine(
+            id=p.id,
+            purpose=p.purpose,
+            provider=_provider_label(p.provider),
+            amount_paise=p.amount_paise,
+            captured_at=_as_utc(p.captured_at or p.created_at),
+        )
+        for p in booking.payments
+        if p.status == "CAPTURED"
+    ]
+    refunds = [
+        BookingRefundLine(
+            id=r.id,
+            status=r.status,
+            offline=(r.provider_refund_id or "").startswith("offline_"),
+            amount_paise=None if hide_refunds else r.amount_paise,
+            at=_as_utc(r.processed_at or r.created_at),
+        )
+        for r in booking.refunds
+    ]
+    can_refund = not hide_refunds and booking.status in _OFFLINE_REFUND_STATUSES
+    return BookingPaymentsResponse(
+        payments=sorted(payments, key=lambda p: p.captured_at, reverse=True),
+        refunds=sorted(refunds, key=lambda r: r.at, reverse=True),
+        offline_refundable_paise=_offline_refundable_paise(booking) if can_refund else 0,
+    )
 
 
 async def build_booking_receipt_pdf(
@@ -740,8 +814,8 @@ async def build_booking_receipt_pdf(
     payment_rows = "".join(
         f"<tr>"
         f"<td>{_day(p.captured_at or p.created_at)}</td>"
-        f"<td>{html.escape(p.purpose)}</td>"
-        f"<td>{html.escape(p.provider)}</td>"
+        f"<td>{html.escape(_PURPOSE_LABELS.get(p.purpose, p.purpose))}</td>"
+        f"<td>{html.escape(_provider_label(p.provider))}</td>"
         f"<td>{html.escape(p.provider_payment_id or p.provider_order_id)}</td>"
         f"<td style='text-align:right'>{_fmt(p.amount_paise)}</td>"
         f"</tr>"

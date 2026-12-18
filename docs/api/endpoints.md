@@ -1209,6 +1209,7 @@ Limits are set by `BROCHURE_RATE_LIMIT_MAX_ATTEMPTS` (default 10) per
 | GET | `/api/admin/bookings/{bookingId}/notes` | `operations_manager`, `finance_manager`, `trek_leader` (scoped) | 200 / 404 | `BookingNoteResponse[]` | Append-only internal notes newest first |
 | POST | `/api/admin/bookings/{bookingId}/notes` | `operations_manager`, `finance_manager`, `trek_leader` (scoped) | 201 / 404 / 422 | `BookingNoteResponse` | Body `{ "body" (1–1000) }`. Audited without note text |
 | GET | `/api/admin/bookings/{bookingId}/timeline` | `operations_manager`, `finance_manager`, `trek_leader` (scoped) | 200 / 404 | `BookingTimelineEntry[]` | Merged newest first from status history, captured payments, refunds (amounts hidden for trek leaders), notes, and audit actions (no payloads) |
+| GET | `/api/admin/bookings/{bookingId}/payments` | `operations_manager`, `finance_manager`, `trek_leader` (scoped) | 200 / 404 | `BookingPaymentsResponse` | Captured payments, refunds (amounts null for trek leaders) and `offlineRefundablePaise`, the most the offline refund endpoint will accept |
 | GET | `/api/admin/bookings/{bookingId}/receipt.pdf` | `operations_manager`, `finance_manager` | 200 / 404 | `application/pdf` | Payment receipt built only from `CAPTURED` payments and `PROCESSED` refunds. `Cache-Control: private, no-store` |
 
 ### Repeat batches

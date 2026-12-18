@@ -100,6 +100,29 @@ class BookingTimelineEntry(CamelModel):
     actor: str | None = None
 
 
+class BookingPaymentLine(CamelModel):
+    id: uuid.UUID
+    purpose: str
+    provider: str
+    amount_paise: int
+    captured_at: datetime
+
+
+class BookingRefundLine(CamelModel):
+    id: uuid.UUID
+    status: str
+    offline: bool
+    # None for trek leaders, who may not see refund amounts.
+    amount_paise: int | None = None
+    at: datetime
+
+
+class BookingPaymentsResponse(CamelModel):
+    payments: list[BookingPaymentLine]
+    refunds: list[BookingRefundLine]
+    offline_refundable_paise: int = 0
+
+
 # --- Staff tasks ---
 
 

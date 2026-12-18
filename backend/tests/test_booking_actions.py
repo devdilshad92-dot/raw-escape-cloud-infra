@@ -370,6 +370,19 @@ async def test_offline_refund_partial_full_idempotency_and_gateway_only(
         )
     ).status_code == 403
 
+    # The payments view reports exactly what the refund endpoint will accept.
+    payments = (
+        await client.get(
+            f"/api/admin/bookings/{off_booking.id}/payments", headers=finance_headers
+        )
+    ).json()
+    assert payments["offlineRefundablePaise"] == 300000
+    assert [p["provider"] for p in payments["payments"]] == ["Cash (offline)", "UPI (offline)"]
+    gateway_only = await client.get(
+        f"/api/admin/bookings/{gw_booking.id}/payments", headers=finance_headers
+    )
+    assert gateway_only.json()["offlineRefundablePaise"] == 0
+
     # Over-amount rejected.
     assert (
         await client.post(
@@ -510,6 +523,11 @@ async def test_bulk_partial_failure_notes_timeline_and_receipt_pdf(
     ).json()
     refund_items = [i for i in tl_leader if i["kind"] == "refund"]
     assert refund_items and "777" not in refund_items[0]["title"]
+    leader_payments = (
+        await client.get(f"/api/admin/bookings/{b_ok_id}/payments", headers=leader_headers)
+    ).json()
+    assert leader_payments["refunds"][0]["amountPaise"] is None
+    assert leader_payments["offlineRefundablePaise"] == 0
 
     tl_ops = (
         await client.get(f"/api/admin/bookings/{b_ok_id}/timeline", headers=ops_headers)
@@ -621,3 +639,16 @@ async def test_receipt_shows_no_debt_after_a_full_refund(
     balance_row = rendered[0].split("<td>Balance</td>")[1].split("</tr>")[0]
     assert "&#8377;0.00" in balance_row
     assert "11 Jan 2026" in rendered[0]
+
+
+@pytest.mark.asyncio
+async def test_payments_view_is_hidden_from_other_leaders(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    _trip, batch = await _seed_trip_and_batch(db_session, total_seats=10)
+    _, leader_headers = await _make_admin(db_session, AdminRoleSlug.TREK_LEADER)
+    booking = await _seed_booking(db_session, batch, seat_count=1, total_inr=3000)
+    res = await client.get(
+        f"/api/admin/bookings/{booking.id}/payments", headers=leader_headers
+    )
+    assert res.status_code == 404
