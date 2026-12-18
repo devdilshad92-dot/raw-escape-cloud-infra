@@ -9,8 +9,9 @@ from typing import Any
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.clock import today_ist
 from app.core.config import get_settings
-from app.core.exceptions import NotFoundError, UnauthorizedError
+from app.core.exceptions import AppError, NotFoundError, UnauthorizedError
 from app.core.phone import to_e164
 from app.core.rate_limit import lead_submit_rate_limiter
 from app.integrations.google_sheets.client import post_lead_row
@@ -29,6 +30,7 @@ from app.schemas.leads import (
     PublicLeadCreateRequest,
     SocialLeadWebhookRequest,
 )
+from app.services.notifications import notify
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +40,13 @@ _GROUP_POINTS = {"1": 0, "2-3": 1, "4-6": 2, "7+": 3}
 _CHANNEL_POINTS = {"ENQUIRE_LINK": 1, "INSTAGRAM": 1, "WHATSAPP": 1, "META_AD": 1}
 HOT_THRESHOLD = 5
 WARM_THRESHOLD = 2
-_OPEN_STATUSES = (LeadStatus.NEW.value, LeadStatus.CONTACTED.value)
+OPEN_LEAD_STATUSES = (
+    LeadStatus.NEW.value,
+    LeadStatus.CONTACTED.value,
+    LeadStatus.QUALIFIED.value,
+    LeadStatus.QUOTED.value,
+)
+_OPEN_STATUSES = OPEN_LEAD_STATUSES
 
 
 def score_lead(
@@ -64,8 +72,12 @@ def score_lead(
     return LeadScore.LOW.value
 
 
-def to_admin_response(lead: EnquiryLead) -> AdminLeadResponse:
-    return AdminLeadResponse.model_validate(lead, from_attributes=True)
+def to_admin_response(
+    lead: EnquiryLead, *, assignee_name: str | None = None
+) -> AdminLeadResponse:
+    data = AdminLeadResponse.model_validate(lead, from_attributes=True)
+    data.assignee_name = assignee_name
+    return data
 
 
 def sheet_row(lead: EnquiryLead) -> dict[str, Any]:
@@ -197,15 +209,26 @@ async def push_lead_to_sheet(
             await db.commit()
 
 
-async def convert_leads_for_booking(db: AsyncSession, raw_phone: str | None) -> None:
+async def convert_leads_for_booking(
+    db: AsyncSession,
+    raw_phone: str | None,
+    *,
+    customer_id: uuid.UUID | None = None,
+) -> None:
     """Mark open leads with this phone CONVERTED. Runs inside the booking transaction."""
     e164 = to_e164(raw_phone or "")
     if e164 is None:
         return
+    values: dict[str, Any] = {
+        "status": LeadStatus.CONVERTED.value,
+        "updated_at": datetime.now(UTC),
+    }
+    if customer_id is not None:
+        values["customer_id"] = customer_id
     await db.execute(
         update(EnquiryLead)
         .where(EnquiryLead.phone == e164, EnquiryLead.status.in_(_OPEN_STATUSES))
-        .values(status=LeadStatus.CONVERTED.value, updated_at=datetime.now(UTC))
+        .values(**values)
     )
 
 
@@ -215,6 +238,9 @@ async def list_admin_leads(
     score: str | None = None,
     status: str | None = None,
     search: str | None = None,
+    assignee: str | None = None,
+    follow_up: str | None = None,
+    current_admin_id: uuid.UUID | None = None,
     limit: int = 500,
 ) -> list[EnquiryLead]:
     stmt = select(EnquiryLead).order_by(EnquiryLead.created_at.desc()).limit(limit)
@@ -222,6 +248,33 @@ async def list_admin_leads(
         stmt = stmt.where(EnquiryLead.lead_score == score)
     if status:
         stmt = stmt.where(EnquiryLead.status == status)
+    if assignee:
+        normalized_assignee = assignee.strip()
+        if normalized_assignee == "me" and current_admin_id is not None:
+            stmt = stmt.where(EnquiryLead.assignee_admin_id == current_admin_id)
+        elif normalized_assignee == "none":
+            stmt = stmt.where(EnquiryLead.assignee_admin_id.is_(None))
+        else:
+            try:
+                assignee_uuid = uuid.UUID(normalized_assignee)
+            except ValueError as exc:
+                raise AppError("Invalid assignee filter.", status_code=422) from exc
+            stmt = stmt.where(EnquiryLead.assignee_admin_id == assignee_uuid)
+    if follow_up:
+        today = today_ist()
+        stmt = stmt.where(
+            EnquiryLead.status.in_(_OPEN_STATUSES),
+            EnquiryLead.follow_up_on.is_not(None),
+        )
+        if follow_up == "overdue":
+            stmt = stmt.where(EnquiryLead.follow_up_on < today)
+        elif follow_up == "today":
+            stmt = stmt.where(EnquiryLead.follow_up_on == today)
+        elif follow_up == "week":
+            stmt = stmt.where(
+                EnquiryLead.follow_up_on >= today,
+                EnquiryLead.follow_up_on <= today + timedelta(days=6),
+            )
     if search and search.strip():
         pattern = f"%{search.strip()}%"
         stmt = stmt.where(
@@ -234,6 +287,18 @@ async def list_admin_leads(
     return list((await db.scalars(stmt)).all())
 
 
+async def resolve_assignee_names(
+    db: AsyncSession, leads: list[EnquiryLead]
+) -> dict[uuid.UUID, str]:
+    ids = {lead.assignee_admin_id for lead in leads if lead.assignee_admin_id is not None}
+    if not ids:
+        return {}
+    rows = (
+        await db.execute(select(AdminUser.id, AdminUser.full_name).where(AdminUser.id.in_(ids)))
+    ).all()
+    return {admin_id: name for admin_id, name in rows}
+
+
 async def update_admin_lead(
     db: AsyncSession, lead_id: uuid.UUID, payload: AdminLeadUpdateRequest, *, admin: AdminUser
 ) -> AdminLeadResponse:
@@ -243,18 +308,63 @@ async def update_admin_lead(
     changes = payload.model_dump(exclude_unset=True)
     if changes.get("status") is None:
         changes.pop("status", None)
+
+    previous_status = lead.status
+    previous_assignee = lead.assignee_admin_id
+    new_status = changes.get("status", previous_status)
+
+    if "assignee_admin_id" in changes and changes["assignee_admin_id"] is not None:
+        target_staff = await db.get(AdminUser, changes["assignee_admin_id"])
+        if target_staff is None or not target_staff.is_active:
+            raise AppError(
+                "Assignee must be an active staff member.",
+                status_code=422,
+                code="invalid_assignee",
+            )
+
+    # Apply the lostReason requirement only when the status actually changes to CLOSED.
+    if new_status == LeadStatus.CLOSED.value and previous_status != LeadStatus.CLOSED.value:
+        effective_reason = changes.get("lost_reason", lead.lost_reason)
+        if not effective_reason:
+            raise AppError(
+                "lostReason is required when closing a lead.",
+                status_code=422,
+                code="lost_reason_required",
+            )
+    elif previous_status == LeadStatus.CLOSED.value and new_status != LeadStatus.CLOSED.value:
+        changes["lost_reason"] = None
+
     for field, value in changes.items():
         setattr(lead, field, value)
+
+    if (
+        "assignee_admin_id" in changes
+        and lead.assignee_admin_id is not None
+        and lead.assignee_admin_id != previous_assignee
+    ):
+        notify(
+            db,
+            lead.assignee_admin_id,
+            "lead.assigned",
+            f"Lead assigned to you ({lead.interested_trip_slug or 'enquiry'}).",
+            "leads",
+            actor_admin_id=admin.id,
+        )
+
     db.add(
         AuditLog(
             actor_admin_id=admin.id,
             action="lead.updated",
             resource_type="enquiry_lead",
             resource_id=str(lead.id),
-            # Field names only: notes may hold personal details.
+            # Field names only: notes, names, phones and reasons may hold personal details.
             details={"fields": sorted(changes), "status": lead.status},
         )
     )
     await db.commit()
     await db.refresh(lead)
-    return to_admin_response(lead)
+    names = await resolve_assignee_names(db, [lead])
+    return to_admin_response(
+        lead,
+        assignee_name=names.get(lead.assignee_admin_id) if lead.assignee_admin_id else None,
+    )

@@ -21,6 +21,7 @@ from app.services.leads import (
     create_social_lead,
     list_admin_leads,
     push_lead_to_sheet,
+    resolve_assignee_names,
     to_admin_response,
     update_admin_lead,
 )
@@ -34,7 +35,8 @@ _LEADS_GUARD = require_roles(AdminRoleSlug.OPERATIONS_MANAGER)
 
 SessionFactory = Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)]
 ScoreFilter = Literal["HOT", "WARM", "LOW"]
-StatusFilter = Literal["NEW", "CONTACTED", "CONVERTED", "CLOSED"]
+StatusFilter = Literal["NEW", "CONTACTED", "QUALIFIED", "QUOTED", "CONVERTED", "CLOSED"]
+FollowUpFilter = Literal["overdue", "today", "week"]
 
 
 @public_leads_router.post(
@@ -74,13 +76,30 @@ async def social_lead_webhook(
 @admin_leads_router.get("", response_model=list[AdminLeadResponse])
 async def admin_list_leads(
     db: Annotated[AsyncSession, Depends(get_db)],
-    _admin: Annotated[AdminUser, Depends(_LEADS_GUARD)],
+    admin: Annotated[AdminUser, Depends(_LEADS_GUARD)],
     score: ScoreFilter | None = None,
     status_filter: Annotated[StatusFilter | None, Query(alias="status")] = None,
     search: Annotated[str | None, Query(max_length=120)] = None,
+    assignee: Annotated[str | None, Query(max_length=64)] = None,
+    follow_up: Annotated[FollowUpFilter | None, Query(alias="followUp")] = None,
 ) -> list[AdminLeadResponse]:
-    leads = await list_admin_leads(db, score=score, status=status_filter, search=search)
-    return [to_admin_response(lead) for lead in leads]
+    leads = await list_admin_leads(
+        db,
+        score=score,
+        status=status_filter,
+        search=search,
+        assignee=assignee,
+        follow_up=follow_up,
+        current_admin_id=admin.id,
+    )
+    names = await resolve_assignee_names(db, leads)
+    return [
+        to_admin_response(
+            lead,
+            assignee_name=names.get(lead.assignee_admin_id) if lead.assignee_admin_id else None,
+        )
+        for lead in leads
+    ]
 
 
 @admin_leads_router.get("/export.xlsx")

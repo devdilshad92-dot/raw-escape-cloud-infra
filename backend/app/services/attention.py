@@ -264,6 +264,35 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
                 ),
             )
 
+        open_statuses = (
+            LeadStatus.NEW.value,
+            LeadStatus.CONTACTED.value,
+            LeadStatus.QUALIFIED.value,
+            LeadStatus.QUOTED.value,
+        )
+        followups_count = int(
+            await db.scalar(
+                select(func.count(EnquiryLead.id)).where(
+                    EnquiryLead.status.in_(open_statuses),
+                    EnquiryLead.follow_up_on.is_not(None),
+                    EnquiryLead.follow_up_on <= today,
+                )
+            )
+            or 0
+        )
+        if followups_count > 0:
+            noun = "follow-up" if followups_count == 1 else "follow-ups"
+            _add(
+                date.max,
+                AttentionItem(
+                    key="followups_due",
+                    severity="medium",
+                    title=f"{followups_count} lead {noun} due",
+                    count=followups_count,
+                    tab="leads",
+                ),
+            )
+
         waitlist_count = int(
             await db.scalar(
                 select(func.count(BatchWaitlistEntry.id))

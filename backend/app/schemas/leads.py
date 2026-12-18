@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import Field, field_validator
@@ -14,7 +14,7 @@ LeadChannel = Literal[
 ]
 LeadGroupSizeValue = Literal["1", "2-3", "4-6", "7+"]
 LeadScoreValue = Literal["HOT", "WARM", "LOW"]
-LeadStatusValue = Literal["NEW", "CONTACTED", "CONVERTED", "CLOSED"]
+LeadStatusValue = Literal["NEW", "CONTACTED", "QUALIFIED", "QUOTED", "CONVERTED", "CLOSED"]
 
 _SLUG_PATTERN = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
 
@@ -79,6 +79,11 @@ class AdminLeadResponse(CamelModel):
     lead_score: LeadScoreValue
     status: LeadStatusValue
     agent_notes: str | None
+    assignee_admin_id: uuid.UUID | None = None
+    assignee_name: str | None = None
+    follow_up_on: date | None = None
+    lost_reason: str | None = None
+    customer_id: uuid.UUID | None = None
     google_sheet_synced_at: datetime | None
     created_at: datetime
     updated_at: datetime
@@ -88,5 +93,8 @@ class AdminLeadUpdateRequest(CamelModel):
     status: LeadStatusValue | None = None
     # Send null or "" to clear.
     agent_notes: str | None = Field(default=None, max_length=2000)
+    assignee_admin_id: uuid.UUID | None = None
+    follow_up_on: date | None = None
+    lost_reason: str | None = Field(default=None, max_length=200)
 
-    _notes = field_validator("agent_notes", mode="before")(_blank_to_none)
+    _notes = field_validator("agent_notes", "lost_reason", mode="before")(_blank_to_none)
