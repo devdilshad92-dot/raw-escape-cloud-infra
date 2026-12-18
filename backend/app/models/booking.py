@@ -16,6 +16,7 @@ from sqlalchemy import (
     Uuid,
     func,
 )
+from sqlalchemy.ext.orderinglist import ordering_list
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin
@@ -226,6 +227,8 @@ class Booking(TimestampMixin, Base):
     travelers: Mapped[list["Traveler"]] = relationship(
         back_populates="booking",
         cascade="all, delete-orphan",
+        order_by="Traveler.position, Traveler.created_at, Traveler.id",
+        collection_class=ordering_list("position"),
     )
     status_history: Mapped[list["BookingStatusHistory"]] = relationship(
         back_populates="booking",
@@ -255,6 +258,12 @@ class Traveler(TimestampMixin, Base):
         ForeignKey("bookings.id", ondelete="CASCADE"),
         index=True,
         nullable=False,
+    )
+    position: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default="0",
     )
     full_name: Mapped[str] = mapped_column(String(150), nullable=False)
     age: Mapped[int | None] = mapped_column(Integer, nullable=True)

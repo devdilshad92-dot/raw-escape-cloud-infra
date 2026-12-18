@@ -2,7 +2,7 @@ import hmac
 import logging
 import secrets
 import uuid
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import case, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -398,7 +398,7 @@ async def release_expired_reservations(
             Booking.reserved_until.is_not(None),
             Booking.reserved_until <= current_time,
         )
-        .with_for_update()
+        .with_for_update(skip_locked=True)
     )
     if batch_id is not None:
         stmt = stmt.where(Booking.batch_id == batch_id)
@@ -493,6 +493,8 @@ async def create_seat_reservation(
                 or existing.referral_code_used != referral_input
                 or existing.payment_option != payload.payment_option
                 or existing.package_id != payload.package_id
+                or existing.lead_email.lower() != payload.lead_email.lower()
+                or existing.lead_phone != payload.lead_phone
                 or gear_request_key(existing.gear_addons or [])
                 != gear_request_key(s.model_dump() for s in payload.gear)
             ):
@@ -870,7 +872,7 @@ async def update_safety_profile(
         raise NotFoundError("Booking was not found.")
     if booking.status not in {BookingStatus.CONFIRMED.value, BookingStatus.RESERVED.value}:
         raise ConflictError("Safety profile can only be updated on active bookings.")
-    if booking.batch.start_date < date.today():
+    if booking.batch.start_date < today_ist():
         raise ConflictError("This trek has already started. Message us to update safety details.")
 
     booking.blood_group = payload.blood_group
@@ -934,7 +936,7 @@ async def update_emergency_contacts(
         raise NotFoundError("Booking was not found.")
     if booking.status != BookingStatus.CONFIRMED.value:
         raise ConflictError("Emergency contacts can be added once the booking is confirmed.")
-    if booking.batch.start_date <= date.today():
+    if booking.batch.start_date <= today_ist():
         raise ConflictError("This trek has already started. Message us to update contacts.")
 
     travelers = {traveler.id: traveler for traveler in booking.travelers}

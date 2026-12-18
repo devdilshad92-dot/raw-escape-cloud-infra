@@ -10,13 +10,14 @@ concurrent verify/webhook deliveries add each order's gear exactly once. The boo
 in one transaction, keeping the database check constraints true.
 """
 
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.clock import today_ist
 from app.core.config import get_settings
 from app.core.exceptions import ConflictError, NotFoundError, UnauthorizedError
 from app.integrations.razorpay.client import (
@@ -161,8 +162,14 @@ async def create_addon_order(
     )
     if booking.status not in _ADDON_ELIGIBLE_STATUSES:
         raise ConflictError("Gear can only be added to a confirmed booking.")
-    if booking.batch.start_date <= date.today():
+    if booking.batch.start_date <= today_ist():
         raise ConflictError("Gear can no longer be added because the trek has started.")
+
+    if any(
+        p.purpose == PaymentPurpose.ADDONS.value and p.status == "AUTHORIZED"
+        for p in booking.payments
+    ):
+        raise ConflictError("Your payment is being processed. Please check again in a few minutes.")
 
     pricing = price_gear(booking.batch.trip, payload.items)
     amount_paise = pricing.total_inr * 100
