@@ -15,8 +15,10 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import BUSINESS_TZ, today_ist
+from app.core.config import get_settings
 from app.core.exceptions import AppError, ForbiddenError, NotFoundError
 from app.core.permissions import capability_override
+from app.integrations.s3.client import S3Presigner
 from app.models import (
     FINANCE_CATEGORIES,
     AdminRoleSlug,
@@ -40,8 +42,10 @@ from app.schemas.admin_cms import (
     AdminFinancePnlResponse,
     AdminMonthlyPnlSummary,
 )
+from app.schemas.media import IdPhotoViewUrlResponse
 
 _MONTH_RE = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])$")
+_RECEIPT_KEY_RE = re.compile(r"^private/expense_receipt/[0-9a-f]{32}\.(jpg|png|webp|pdf)$")
 _CAPTURED = "CAPTURED"
 _REFUND_DONE = "PROCESSED"
 
@@ -86,8 +90,29 @@ def _validate_category(kind: str, category: str) -> str:
     return normalized
 
 
+def _validate_receipt_key(key: str | None) -> str | None:
+    if key is None:
+        return None
+    if not _RECEIPT_KEY_RE.match(key):
+        raise AppError("Invalid expense receipt object key.", status_code=422)
+    return key
+
+
 def _entry_response(entry: FinanceEntry) -> AdminFinanceEntryResponse:
-    return AdminFinanceEntryResponse.model_validate(entry)
+    return AdminFinanceEntryResponse(
+        id=entry.id,
+        kind=entry.kind,
+        category=entry.category,
+        batch_id=entry.batch_id,
+        amount_paise=entry.amount_paise,
+        entry_date=entry.entry_date,
+        note=entry.note,
+        has_receipt=bool(entry.receipt_object_key),
+        created_by_admin_id=entry.created_by_admin_id,
+        updated_by_admin_id=entry.updated_by_admin_id,
+        created_at=entry.created_at,
+        updated_at=entry.updated_at,
+    )
 
 
 def _audit(db: AsyncSession, *, admin: AdminUser, action: str, entry: FinanceEntry) -> None:
@@ -313,6 +338,7 @@ async def create_finance_entry(
         amount_paise=_to_paise(payload.amount_inr),
         entry_date=payload.entry_date or today_ist(),
         note=payload.note,
+        receipt_object_key=_validate_receipt_key(payload.receipt_object_key),
         created_by_admin_id=admin.id,
         updated_by_admin_id=admin.id,
     )
@@ -351,6 +377,8 @@ async def update_finance_entry(
         entry.entry_date = payload.entry_date
     if "note" in fields:
         entry.note = payload.note
+    if "receipt_object_key" in fields:
+        entry.receipt_object_key = _validate_receipt_key(payload.receipt_object_key)
     entry.updated_by_admin_id = admin.id
     _audit(db, admin=admin, action="finance.entry_updated", entry=entry)
     await db.commit()
@@ -364,3 +392,42 @@ async def delete_finance_entry(db: AsyncSession, entry_id: uuid.UUID, *, admin: 
     _audit(db, admin=admin, action="finance.entry_deleted", entry=entry)
     await db.delete(entry)
     await db.commit()
+
+
+async def issue_finance_receipt_view_url(
+    db: AsyncSession,
+    entry_id: uuid.UUID,
+    *,
+    admin: AdminUser,
+    presigner: S3Presigner,
+) -> IdPhotoViewUrlResponse:
+    """Short-lived presigned GET URL for a finance entry's private receipt."""
+    entry = await db.get(FinanceEntry, entry_id)
+    if entry is None or not entry.receipt_object_key:
+        raise NotFoundError("No receipt was found for this finance entry.")
+    _assert_kind_allowed(admin, entry.kind)
+    settings = get_settings()
+    bucket = settings.s3_private_bucket
+    if not bucket:
+        raise AppError(
+            "Private document storage is not configured.",
+            status_code=503,
+            code="storage_unconfigured",
+        )
+    expires_in = settings.s3_presigned_expire_seconds
+    view_url = presigner.generate_presigned_get_url(
+        bucket=bucket,
+        object_key=entry.receipt_object_key,
+        expires_in=expires_in,
+    )
+    db.add(
+        AuditLog(
+            actor_admin_id=admin.id,
+            action="finance.receipt_viewed",
+            resource_type="finance_entry",
+            resource_id=str(entry.id),
+            details={"kind": entry.kind, "category": entry.category},
+        )
+    )
+    await db.commit()
+    return IdPhotoViewUrlResponse(view_url=view_url, expires_in_seconds=expires_in)

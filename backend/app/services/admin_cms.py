@@ -1,6 +1,6 @@
 import secrets
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import case, func, or_, select, update
@@ -38,6 +38,7 @@ from app.schemas.admin_cms import (
     AdminBatchCoordinatorRequest,
     AdminBatchCoordinatorResponse,
     AdminBatchCreateRequest,
+    AdminBatchRepeatRequest,
     AdminBatchResponse,
     AdminBatchUpdateRequest,
     AdminBookingRosterUpdateRequest,
@@ -878,6 +879,80 @@ async def update_admin_batch(
     return _to_batch_response(batch)
 
 
+async def repeat_admin_batches(
+    db: AsyncSession,
+    payload: AdminBatchRepeatRequest,
+    *,
+    admin: AdminUser,
+) -> list[AdminBatchResponse]:
+    """Clone a source batch across 1..26 unique future start dates atomically."""
+    today = today_ist()
+    if any(d <= today for d in payload.start_dates):
+        raise AppError("All startDates must be future dates.", status_code=422)
+
+    source = await db.get(Batch, payload.source_batch_id)
+    if source is None:
+        raise NotFoundError("Source batch was not found.")
+
+    duration_days = (source.end_date - source.start_date).days
+    sorted_dates = sorted(payload.start_dates)
+    codes = [f"{payload.code_prefix}-{d.strftime('%Y%m%d')}" for d in sorted_dates]
+    if any(len(code) > 60 for code in codes):
+        raise AppError("Generated batch code exceeds 60 characters.", status_code=422)
+
+    existing_codes = (
+        await db.execute(
+            select(Batch.batch_code).where(
+                Batch.trip_id == source.trip_id,
+                Batch.batch_code.in_(codes),
+            )
+        )
+    ).scalars().all()
+    if existing_codes:
+        dup_list = ", ".join(sorted(existing_codes))
+        raise ConflictError(f"Batch code(s) already exist for this trip: {dup_list}.")
+
+    created: list[Batch] = []
+    for start, code in zip(sorted_dates, codes, strict=True):
+        batch = Batch(
+            trip_id=source.trip_id,
+            batch_code=code,
+            start_date=start,
+            end_date=start + timedelta(days=duration_days),
+            price_inr=source.price_inr,
+            original_price_inr=source.original_price_inr,
+            advance_amount_inr=source.advance_amount_inr,
+            total_seats=source.total_seats,
+            booked_seats=0,
+            reserved_seats=0,
+            status="OPEN",
+            is_published=source.is_published,
+            vibe_badges=list(source.vibe_badges or []),
+            coordinator_admin_id=None,
+        )
+        db.add(batch)
+        created.append(batch)
+
+    await db.flush()
+    for batch in created:
+        _record_audit(
+            db,
+            admin=admin,
+            action="batch.created",
+            resource_type="batch",
+            resource_id=str(batch.id),
+            details={
+                "trip_id": str(batch.trip_id),
+                "batch_code": batch.batch_code,
+                "source_batch_id": str(source.id),
+            },
+        )
+    await db.commit()
+    for batch in created:
+        await db.refresh(batch)
+    return [_to_batch_response(b) for b in created]
+
+
 def _to_admin_booking_summary(booking: Booking) -> AdminBookingSummaryResponse:
     summary = AdminBookingSummaryResponse.model_validate(booking)
     if booking.status in {
@@ -1101,6 +1176,8 @@ async def assign_batch_coordinator(
 
     previous = batch.coordinator_admin_id
     if previous != coordinator_id:
+        from app.services.notifications import notify
+
         batch.coordinator_admin_id = coordinator_id
         _record_audit(
             db,
@@ -1114,6 +1191,26 @@ async def assign_batch_coordinator(
                 "overlap_warnings": len(warnings),
             },
         )
+        if previous is not None:
+            notify(
+                db,
+                previous,
+                "batch.coordinator_removed",
+                f"You were removed as coordinator for {batch.batch_code}.",
+                "departures",
+                batch_id=batch.id,
+                actor_admin_id=admin.id,
+            )
+        if coordinator_id is not None:
+            notify(
+                db,
+                coordinator_id,
+                "batch.coordinator_assigned",
+                f"You were assigned as coordinator for {batch.batch_code}.",
+                "departures",
+                batch_id=batch.id,
+                actor_admin_id=admin.id,
+            )
         await db.commit()
         await db.refresh(batch)
     return AdminBatchCoordinatorResponse(batch=_to_batch_response(batch), warnings=warnings)
@@ -1585,6 +1682,8 @@ async def toggle_admin_booking_checkin(
         if target is None:
             raise NotFoundError("Traveler was not found on this booking.")
         target.checked_in_at = (target.checked_in_at or now) if payload.checked_in else None
+        if payload.checked_in:
+            target.no_show_at = None
         if len(booking.travelers) >= booking.seat_count and all(
             t.checked_in_at is not None for t in booking.travelers
         ):
@@ -1595,6 +1694,7 @@ async def toggle_admin_booking_checkin(
         booking.checked_in_at = booking.checked_in_at or now
         for t in booking.travelers:
             t.checked_in_at = t.checked_in_at or now
+            t.no_show_at = None
     else:
         booking.checked_in_at = None
         for t in booking.travelers:
