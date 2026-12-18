@@ -17,6 +17,7 @@ interface DepartureDetailProps {
   getToken: () => Promise<string | null>;
   capabilities: AdminRoleCapabilities;
   onBookingsStale?: () => void;
+  onOpenBooking?: (bookingId: string) => void;
 }
 
 type DetailTab = 'roster' | 'checklist' | 'logistics' | 'money';
@@ -35,6 +36,7 @@ export function DepartureDetail({
   getToken,
   capabilities,
   onBookingsStale,
+  onOpenBooking,
 }: DepartureDetailProps) {
   const [departure, setDeparture] = useState<DepartureDetailResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -291,6 +293,7 @@ export function DepartureDetail({
           canRecordBalance={capabilities.canRecordBalancePayments}
           getToken={getToken}
           onMutated={handleMutated}
+          onOpenBooking={onOpenBooking}
         />
       </div>
 

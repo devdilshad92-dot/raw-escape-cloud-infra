@@ -4,6 +4,8 @@ import { AdminBatchesSection } from '../components/admin/AdminBatchesSection';
 import { AdminBookingsSection } from '../components/admin/AdminBookingsSection';
 import { AdminCommandPalette } from '../components/admin/AdminCommandPalette';
 import { AdminCreateMenu } from '../components/admin/AdminCreateMenu';
+import { NotificationBell } from '../components/admin/NotificationBell';
+import { AdminTasksSection } from '../components/admin/AdminTasksSection';
 import { AdminDeparturesSection } from '../components/admin/departures/AdminDeparturesSection';
 import { AttentionList } from '../components/admin/AttentionList';
 import { AdminOnlineBookingSwitch } from '../components/admin/AdminOnlineBookingSwitch';
@@ -142,6 +144,7 @@ export function AdminDashboardPage() {
     ? (rawTabParam as AdminTabKey)
     : defaultTab;
   const activeBatchId = activeTab === 'departures' ? searchParams.get('batch') : null;
+  const activeBookingId = activeTab === 'bookings' ? searchParams.get('booking') : null;
 
   const [bookingsInitialSearch, setBookingsInitialSearch] = useState<{
     query: string;
@@ -151,12 +154,15 @@ export function AdminDashboardPage() {
   const openTab = useCallback(
     (
       tab: AdminTabKey,
-      opts?: { batch?: string | null; bookingRef?: string | null; replace?: boolean },
+      opts?: { batch?: string | null; bookingId?: string | null; bookingRef?: string | null; replace?: boolean },
     ) => {
       const next = new URLSearchParams();
       next.set('tab', tab);
       if (tab === 'departures' && opts?.batch) {
         next.set('batch', opts.batch);
+      }
+      if (tab === 'bookings' && opts?.bookingId) {
+        next.set('booking', opts.bookingId);
       }
       if (tab === 'bookings' && opts?.bookingRef) {
         setBookingsInitialSearch((prev) => ({
@@ -169,7 +175,7 @@ export function AdminDashboardPage() {
     [setSearchParams],
   );
 
-  // Replace missing or disallowed ?tab= silently; strip stale ?batch= off other tabs.
+  // Replace missing or disallowed ?tab= silently; strip stale ?batch= / ?booking= off other tabs.
   useEffect(() => {
     if (!admin || allowedTabs.length === 0) return;
     if (!isTabParamValid) {
@@ -177,6 +183,10 @@ export function AdminDashboardPage() {
       return;
     }
     if (activeTab !== 'departures' && searchParams.has('batch')) {
+      openTab(activeTab, { replace: true });
+      return;
+    }
+    if (activeTab !== 'bookings' && searchParams.has('booking')) {
       openTab(activeTab, { replace: true });
     }
   }, [admin, allowedTabs, isTabParamValid, defaultTab, activeTab, searchParams, openTab]);
@@ -231,9 +241,12 @@ export function AdminDashboardPage() {
   const [mediaCategory, setMediaCategory] = useState<UploadCategory>('trip_cover');
   const [uploadedAssets, setUploadedAssets] = useState<PresignedUploadResponse[]>([]);
 
-  const workspaces = useMemo(() => getAllowedWorkspaces(allowedTabs), [allowedTabs]);
+  const workspaces = useMemo(
+    () => getAllowedWorkspaces(allowedTabs, admin?.role),
+    [allowedTabs, admin?.role],
+  );
   const activeWorkspace =
-    workspaces.find((ws) => ws.key === workspaceForTab(activeTab).key) ?? workspaces[0];
+    workspaces.find((ws) => ws.key === workspaceForTab(activeTab, admin?.role).key) ?? workspaces[0];
   const handleSelectWorkspace = (key: AdminWorkspaceKey) => {
     const ws = workspaces.find((w) => w.key === key);
     if (ws) openTab(ws.pills[0].tabs[0]);
@@ -414,6 +427,12 @@ export function AdminDashboardPage() {
                 capabilities={capabilities}
                 onOpenTab={(tab) => openTab(tab)}
               />
+              <NotificationBell
+                getToken={getValidAccessToken}
+                onOpenNotification={(tab, batchId) =>
+                  openTab(tab, batchId ? { batch: batchId } : undefined)
+                }
+              />
               {capabilities.canViewTelemetry && (
                 <button
                   type="button"
@@ -421,7 +440,8 @@ export function AdminDashboardPage() {
                     setIsTelemetryDrawerOpen(true);
                     void handleRefreshTelemetry();
                   }}
-                  className="inline-flex items-center gap-gutter-xs px-3 sm:px-gutter-md min-h-[44px] md:min-h-[40px] whitespace-nowrap rounded-full bg-white border border-admin-gray-200 font-mono text-mono-sm text-admin-green-600 hover:bg-admin-gray-100 transition-colors"
+                  aria-label="Admin Telemetry"
+                  className="inline-flex items-center justify-center gap-gutter-xs w-11 sm:w-auto sm:px-gutter-md min-h-[44px] md:min-h-[40px] whitespace-nowrap rounded-full bg-white border border-admin-gray-200 font-mono text-mono-sm text-admin-green-600 hover:bg-admin-gray-100 transition-colors"
                 >
                   <span
                     className={`w-2 h-2 shrink-0 rounded-full ${
@@ -431,9 +451,7 @@ export function AdminDashboardPage() {
                     }`}
                     aria-hidden="true"
                   />
-                  <span>
-                    <span className="hidden sm:inline">Admin </span>Telemetry
-                  </span>
+                  <span className="hidden sm:inline">Admin Telemetry</span>
                 </button>
               )}
             </div>
@@ -570,9 +588,20 @@ export function AdminDashboardPage() {
                   capabilities={capabilities}
                   trips={trips}
                   onBookingsStale={() => void loadWorkspaceData({ quiet: true })}
+                  onOpenBooking={(id) => openTab('bookings', { bookingId: id })}
                   role={admin.role}
                   allowedTabs={allowedTabs}
                   onOpenAttention={(tab, id) => openTab(tab, id ? { batch: id } : undefined)}
+                />
+              )}
+
+              {activeTab === 'tasks' && capabilities.canViewTasks && (
+                <AdminTasksSection
+                  currentAdminId={admin.id}
+                  canManageAllTasks={capabilities.canManageAllTasks}
+                  batches={batches}
+                  getToken={getValidAccessToken}
+                  onOpenDeparture={(id) => openTab('departures', { batch: id })}
                 />
               )}
 
@@ -614,6 +643,14 @@ export function AdminDashboardPage() {
                         : undefined
                     }
                     initialSearch={bookingsInitialSearch}
+                    adminId={admin.id}
+                    openBookingId={activeBookingId}
+                    onOpenBooking={(id) => openTab('bookings', { bookingId: id })}
+                    onCloseBooking={() => openTab('bookings', { replace: true })}
+                    canTransferBookings={capabilities.canTransferBookings}
+                    canBulkBookingOps={capabilities.canBulkBookingOps}
+                    canMarkNoShow={capabilities.canMarkNoShow}
+                    canDownloadReceipts={capabilities.canDownloadReceipts}
                   />
                 </>
               )}

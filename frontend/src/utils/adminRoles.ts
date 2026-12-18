@@ -19,7 +19,8 @@ export type AdminTabKey =
   | 'money'
   | 'media'
   | 'audit'
-  | 'team';
+  | 'team'
+  | 'tasks';
 
 export interface AdminRoleCapabilities {
   canViewTelemetry: boolean;
@@ -62,6 +63,13 @@ export interface AdminRoleCapabilities {
   canViewAuditLogs: boolean;
   /** Team & Roles: staff accounts and role assignment. */
   canManageTeam: boolean;
+  /** Task 8 booking productivity, tasks & receipts. */
+  canViewTasks: boolean;
+  canManageAllTasks: boolean;
+  canTransferBookings: boolean;
+  canBulkBookingOps: boolean;
+  canMarkNoShow: boolean;
+  canDownloadReceipts: boolean;
 }
 
 export type CapabilityOverrides = Partial<Record<StaffCapability, boolean>>;
@@ -107,6 +115,12 @@ function baseRoleCapabilities(role: string): AdminRoleCapabilities {
     canUploadMedia: isSuper || isOps || isContent || isFinance,
     canViewAuditLogs: isSuper,
     canManageTeam: isSuper,
+    canViewTasks: isSuper || isOps || isFinance || isContent || isLeader,
+    canManageAllTasks: isSuper || isOps,
+    canTransferBookings: isSuper || isOps,
+    canBulkBookingOps: isSuper || isOps || isLeader,
+    canMarkNoShow: isSuper || isOps || isLeader,
+    canDownloadReceipts: isSuper || isOps || isFinance,
   };
 }
 
@@ -153,6 +167,7 @@ export function getAllowedTabs(role: string, overrides: CapabilityOverrides = {}
   if (caps.canManagePromoCodes) tabs.push('promos');
   if (caps.canViewBookings) tabs.push('departures');
   if (caps.canViewBatches) tabs.push('batches');
+  if (caps.canViewTasks) tabs.push('tasks');
   if (caps.canViewCategories) tabs.push('catalog');
   if (caps.canGenerateBrochures && caps.canViewTrips) tabs.push('brochures');
   if (caps.canViewFinance) tabs.push('money');

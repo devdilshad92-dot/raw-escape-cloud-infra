@@ -90,16 +90,56 @@ export const ADMIN_WORKSPACES: AdminWorkspace[] = [
   },
 ];
 
+function shouldPutTasksInTrips(role?: string): boolean {
+  return !role || role === 'super_admin' || role === 'operations_manager' || role === 'trek_leader';
+}
+
 /** Workspaces with their pills narrowed to the tabs this role may open. */
-export function getAllowedWorkspaces(allowedTabs: AdminTabKey[]): AdminWorkspace[] {
-  return ADMIN_WORKSPACES.map((ws) => ({
+export function getAllowedWorkspaces(
+  allowedTabs: AdminTabKey[],
+  role?: string,
+): AdminWorkspace[] {
+  const tasksInTrips = shouldPutTasksInTrips(role);
+  const workspaces = ADMIN_WORKSPACES.map((ws) => ({
     ...ws,
     pills: ws.pills
       .map((p) => ({ ...p, tabs: p.tabs.filter((t) => allowedTabs.includes(t)) }))
       .filter((p) => p.tabs.length > 0),
   })).filter((ws) => ws.pills.length > 0);
+
+  if (!allowedTabs.includes('tasks')) return workspaces;
+
+  const taskPill = pill('tasks');
+  if (tasksInTrips) {
+    const tripsWs = workspaces.find((ws) => ws.key === 'trips');
+    if (tripsWs) {
+      return workspaces.map((ws) =>
+        ws.key === 'trips' ? { ...ws, pills: [...ws.pills, taskPill] } : ws,
+      );
+    }
+  }
+  // For finance_manager, content_manager, or roles without the trips workspace: first workspace.
+  if (workspaces.length === 0) return workspaces;
+  return workspaces.map((ws, idx) =>
+    idx === 0 ? { ...ws, pills: [...ws.pills, taskPill] } : ws,
+  );
 }
 
-export function workspaceForTab(tab: AdminTabKey): AdminWorkspace {
-  return ADMIN_WORKSPACES.find((ws) => ws.pills.some((p) => p.tabs.includes(tab))) ?? ADMIN_WORKSPACES[0];
+export function workspaceForTab(tab: AdminTabKey, role?: string): AdminWorkspace {
+  if (tab === 'tasks') {
+    if (shouldPutTasksInTrips(role)) {
+      return ADMIN_WORKSPACES.find((ws) => ws.key === 'trips') ?? ADMIN_WORKSPACES[0];
+    }
+    if (role === 'finance_manager') {
+      return ADMIN_WORKSPACES.find((ws) => ws.key === 'money') ?? ADMIN_WORKSPACES[0];
+    }
+    if (role === 'content_manager') {
+      return ADMIN_WORKSPACES.find((ws) => ws.key === 'website') ?? ADMIN_WORKSPACES[0];
+    }
+    return ADMIN_WORKSPACES[0];
+  }
+  return (
+    ADMIN_WORKSPACES.find((ws) => ws.pills.some((p) => p.tabs.includes(tab))) ??
+    ADMIN_WORKSPACES[0]
+  );
 }

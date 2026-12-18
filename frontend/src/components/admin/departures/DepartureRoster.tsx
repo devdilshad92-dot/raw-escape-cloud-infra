@@ -16,6 +16,7 @@ interface DepartureRosterProps {
   canRecordBalance: boolean;
   getToken: () => Promise<string | null>;
   onMutated: () => Promise<void>;
+  onOpenBooking?: (bookingId: string) => void;
 }
 
 const BALANCE_METHODS: Array<{ value: BalancePaymentMethod; label: string }> = [
@@ -55,6 +56,7 @@ export function DepartureRoster({
   canRecordBalance,
   getToken,
   onMutated,
+  onOpenBooking,
 }: DepartureRosterProps) {
   const [filter, setFilter] = useState('');
   const [busyKeys, setBusyKeys] = useState<Set<string>>(() => new Set());
@@ -272,8 +274,18 @@ export function DepartureRoster({
                             {booking.leadName}
                           </h4>
                           <p className="font-mono text-xs text-admin-gray-500">
-                            {booking.publicReference} · {booking.seatCount}{' '}
-                            {booking.seatCount === 1 ? 'seat' : 'seats'}
+                            {onOpenBooking ? (
+                              <button
+                                type="button"
+                                onClick={() => onOpenBooking(booking.id)}
+                                className="relative after:absolute after:-inset-3.5 after:content-[''] font-semibold text-admin-green-800 underline decoration-admin-green-300 underline-offset-2"
+                              >
+                                {booking.publicReference}
+                              </button>
+                            ) : (
+                              booking.publicReference
+                            )}{' '}
+                            · {booking.seatCount} {booking.seatCount === 1 ? 'seat' : 'seats'}
                           </p>
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">

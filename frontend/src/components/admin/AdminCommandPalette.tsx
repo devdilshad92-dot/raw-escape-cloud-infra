@@ -11,7 +11,10 @@ interface AdminCommandPaletteProps {
   getToken: () => Promise<string | null>;
   allowedTabs: AdminTabKey[];
   capabilities: AdminRoleCapabilities;
-  onOpenTab: (tab: AdminTabKey, opts?: { batch?: string | null; bookingRef?: string | null }) => void;
+  onOpenTab: (
+    tab: AdminTabKey,
+    opts?: { batch?: string | null; bookingId?: string | null; bookingRef?: string | null },
+  ) => void;
 }
 
 type PaletteEntry =
@@ -172,6 +175,15 @@ export function AdminCommandPalette({
         tab: 'batches',
       });
     }
+    if (allowedTabs.includes('tasks')) {
+      out.push({
+        id: 'action:new-task',
+        group: 'Actions',
+        title: 'New task',
+        subtitle: 'Open Tasks',
+        tab: 'tasks',
+      });
+    }
     return out;
   }, [capabilities, allowedTabs]);
 
@@ -226,8 +238,8 @@ export function AdminCommandPalette({
   const choose = (entry: PaletteEntry) => {
     if ('item' in entry) {
       const { item } = entry;
-      if (item.kind === 'booking' && item.reference) {
-        onOpenTab('bookings', { bookingRef: item.reference });
+      if (item.kind === 'booking') {
+        onOpenTab('bookings', { bookingId: item.id, bookingRef: item.reference });
       } else if (item.kind === 'batch') {
         const targetBatch = item.batchId ?? item.id;
         onOpenTab('departures', { batch: targetBatch });

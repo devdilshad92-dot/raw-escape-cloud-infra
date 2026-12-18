@@ -30,6 +30,9 @@ export function AdminCreateMenu({ allowedTabs, capabilities, onOpenTab }: AdminC
   if (capabilities.canManageExpenses && allowedTabs.includes('batches')) {
     items.push({ id: 'log-expense', label: 'Log expense', tab: 'batches' });
   }
+  if (allowedTabs.includes('tasks')) {
+    items.push({ id: 'new-task', label: 'New task', tab: 'tasks' });
+  }
 
   useEffect(() => {
     if (!open) return;

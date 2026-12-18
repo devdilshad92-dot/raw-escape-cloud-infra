@@ -21,4 +21,5 @@ export const ADMIN_TAB_LABELS: Record<AdminTabKey, string> = {
   media: 'Media Library',
   audit: 'Audit Logs',
   team: 'Team & Roles',
+  tasks: 'Tasks',
 };
