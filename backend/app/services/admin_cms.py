@@ -8,7 +8,8 @@ from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.exceptions import AppError, ConflictError, NotFoundError
+from app.core.exceptions import AppError, ConflictError, ForbiddenError, NotFoundError
+from app.core.permissions import has_capability
 from app.models import (
     AdminRole,
     AdminRoleSlug,
@@ -25,6 +26,7 @@ from app.models import (
     Review,
     SiteSettings,
     SocialGalleryItem,
+    StaffCapability,
     Traveler,
     Trip,
 )
@@ -1117,7 +1119,7 @@ async def create_admin_offline_booking(
     *,
     admin: AdminUser,
 ) -> AdminBookingSummaryResponse:
-    """Create a confirmed offline booking under batch row-lock (SELECT ... FOR UPDATE)."""
+    """Create a confirmed offline booking under batch row-lock (raises capacity if overbooked)."""
     from app.services.booking import _generate_public_reference, ensure_squad_referral_code
     from app.services.pricing import (
         GearSelectionError,
@@ -1137,11 +1139,17 @@ async def create_admin_offline_booking(
         raise ConflictError(f"Batch is {batch.status} and cannot accept offline bookings.")
 
     seats_left = batch.total_seats - (batch.booked_seats + batch.reserved_seats)
-    if seats_left < payload.seat_count and not payload.allow_overbook:
-        raise ConflictError(
-            f"Only {max(0, seats_left)} seat(s) left on this batch. "
-            "Enable allowOverbook to override."
-        )
+    overbooking = seats_left < payload.seat_count
+    if overbooking:
+        if not payload.allow_overbook:
+            raise ConflictError(
+                f"Only {max(0, seats_left)} seat(s) left on this batch. "
+                "Enable allowOverbook to override."
+            )
+        if not has_capability(
+            admin, StaffCapability.MANAGE_BATCHES, {AdminRoleSlug.OPERATIONS_MANAGER}
+        ):
+            raise ForbiddenError("Only staff who manage batches can overbook a departure.")
 
     trip = await db.get(Trip, batch.trip_id)
     if trip is None:
@@ -1280,6 +1288,21 @@ async def create_admin_offline_booking(
     if batch.booked_seats + batch.reserved_seats >= batch.total_seats:
         batch.status = "FULL"
 
+    if overbooking:
+        old_total = batch.total_seats
+        batch.total_seats = batch.booked_seats + batch.reserved_seats + payload.seat_count
+        _record_audit(
+            db,
+            admin=admin,
+            action="batch.capacity_raised",
+            resource_type="batch",
+            resource_id=str(batch.id),
+            details={
+                "from": old_total,
+                "to": batch.total_seats,
+                "public_reference": booking.public_reference,
+            },
+        )
     _record_audit(
         db,
         admin=admin,
