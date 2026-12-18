@@ -242,6 +242,9 @@ describe('AdminDashboardPage', () => {
       if (url === 'https://s3.mock.local/presigned-put') {
         return new Response(null, { status: 200 });
       }
+      if (url.endsWith('/api/admin/attention') || url.includes('/api/admin/departures')) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
       if (url.endsWith('/api/system/telemetry')) {
         return new Response(JSON.stringify(TELEMETRY_FIXTURE), { status: 200 });
       }
@@ -271,9 +274,8 @@ describe('AdminDashboardPage', () => {
     // Super admins land on the WhatsApp Desk; Overview & Health is its second pill.
     fireEvent.click(await screen.findByRole('button', { name: 'Overview & Health' }));
     expect(
-      await screen.findByRole('heading', { name: 'Live Operations & System Health' }),
+      await screen.findByRole('heading', { name: 'Today at Raw Escape' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('3.4 ms latency')).toBeInTheDocument();
 
     // Open restricted DevOps Telemetry drawer
     fireEvent.click(screen.getByRole('button', { name: 'Open DevOps Telemetry' }));
@@ -303,8 +305,9 @@ describe('AdminDashboardPage', () => {
     fireEvent.change(fileInput, { target: { files: [mockFile] } });
     expect(await screen.findByText('[public] public/hero/banner.webp')).toBeInTheDocument();
 
-    // Switch to Trips & Batches (opens Batches & Capacity) and create a batch
+    // Switch to Trips & Batches (opens Departures), then Batches & Capacity, and create a batch
     fireEvent.click(screen.getAllByRole('button', { name: 'Trips & Batches' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Batches & Capacity' }));
     fireEvent.change(screen.getByPlaceholderText('Batch #40'), { target: { value: 'Batch #39' } });
     fireEvent.change(screen.getByLabelText('Start Date'), { target: { value: '2026-12-26' } });
     fireEvent.change(screen.getByLabelText('End Date'), { target: { value: '2026-12-27' } });

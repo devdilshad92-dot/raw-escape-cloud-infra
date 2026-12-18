@@ -13,14 +13,14 @@ describe('role-gated navigation', () => {
   it('lands each role on its natural home tab', () => {
     expect(getDefaultTab('super_admin')).toBe('overview');
     expect(getDefaultTab('operations_manager')).toBe('offline');
-    expect(getDefaultTab('trek_leader')).toBe('offline');
+    expect(getDefaultTab('trek_leader')).toBe('departures');
     expect(getDefaultTab('finance_manager')).toBe('money');
     expect(getDefaultTab('content_manager')).toBe('cms');
     expect(getDefaultTab('unknown_role')).toBeNull();
   });
 
-  it('limits trek leaders to the desk, bookings and batches', () => {
-    expect(getAllowedTabs('trek_leader')).toEqual(['offline', 'bookings', 'batches']);
+  it('limits trek leaders to the desk, bookings, departures and batches', () => {
+    expect(getAllowedTabs('trek_leader')).toEqual(['offline', 'bookings', 'departures', 'batches']);
     const workspaces = getAllowedWorkspaces(getAllowedTabs('trek_leader')).map((w) => w.key);
     expect(workspaces).toEqual(['desk', 'bookings', 'trips']);
     const caps = getRoleCapabilities('trek_leader');
