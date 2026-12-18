@@ -23,6 +23,7 @@ from app.schemas.media import (
     IdPhotoUploadUrlResponse,
     IdPhotoViewUrlResponse,
 )
+from app.services.batch_access import ensure_batch_access
 from app.services.booking import (
     _ROSTER_EDITABLE_STATUSES,
     _is_authorized_for_booking,
@@ -158,6 +159,9 @@ async def issue_id_photo_view_url(
     )
     if traveler is None or not traveler.id_photo_object_key:
         raise NotFoundError("No ID photo was found for this traveller.")
+    await ensure_batch_access(
+        db, admin, traveler.booking.batch_id, message="No ID photo was found for this traveller."
+    )
     bucket = _private_bucket()
     expires_in = get_settings().s3_presigned_expire_seconds
     view_url = presigner.generate_presigned_get_url(
