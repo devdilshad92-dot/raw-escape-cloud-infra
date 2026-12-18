@@ -892,6 +892,7 @@ class AdminTravelerSummary(CamelModel):
     id_proof_type: str | None = None
     id_proof_number: str | None = None
     forest_permit_taken: bool = False
+    checked_in_at: datetime | None = None
     id_photo_uploaded: bool = False
 
 
@@ -1052,6 +1053,7 @@ class AdminRecordPaymentRequest(CamelModel):
 
 class AdminCheckInUpdateRequest(CamelModel):
     checked_in: bool
+    traveler_id: uuid.UUID | None = None
 
 
 class AdminForestPermitUpdateRequest(CamelModel):
