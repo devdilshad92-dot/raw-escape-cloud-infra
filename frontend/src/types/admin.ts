@@ -476,6 +476,8 @@ export interface AdminTravelerSummary {
   idProofType?: IdProofType | string | null;
   idProofNumber?: string | null;
   forestPermitTaken?: boolean;
+  checkedInAt?: string | null;
+  noShowAt?: string | null;
   idPhotoUploaded?: boolean;
 }
 
@@ -602,6 +604,7 @@ export interface AdminFinanceEntryCreateInput {
   amountInr: string | number;
   entryDate?: string | null;
   note?: string | null;
+  receiptObjectKey?: string | null;
 }
 
 export interface AdminFinanceEntryUpdateInput {
@@ -609,6 +612,7 @@ export interface AdminFinanceEntryUpdateInput {
   amountInr?: string | number;
   entryDate?: string;
   note?: string | null;
+  receiptObjectKey?: string | null;
 }
 
 export interface AdminFinanceEntry {
@@ -619,6 +623,7 @@ export interface AdminFinanceEntry {
   amountPaise: number;
   entryDate: string;
   note: string | null;
+  hasReceipt?: boolean;
   createdByAdminId: string | null;
   updatedByAdminId: string | null;
   createdAt: string;
