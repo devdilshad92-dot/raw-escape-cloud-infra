@@ -54,6 +54,7 @@ from app.services.admin_cms import (
 from app.services.batch_access import ensure_batch_access, is_batch_scoped
 from app.services.booking import transition_booking_status
 from app.services.notifications import notify
+from app.services.public_catalog import format_inr
 
 _NON_GEAR_PURPOSES = {PaymentPurpose.BOOKING.value, PaymentPurpose.BALANCE.value}
 
@@ -796,7 +797,8 @@ async def build_booking_receipt_pdf(
         return _as_utc(value).astimezone(BUSINESS_TZ).strftime("%d %b %Y")
 
     def _fmt(paise: int) -> str:
-        return f"&#8377;{paise / 100:,.2f}"
+        rupees, rest = divmod(paise, 100)
+        return f"{format_inr(rupees)}.{rest:02d}"
 
     ref = html.escape(booking.public_reference)
     trip_title = html.escape(
