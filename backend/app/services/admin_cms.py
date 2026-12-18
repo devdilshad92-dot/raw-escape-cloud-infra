@@ -24,6 +24,7 @@ from app.models import (
     Category,
     Payment,
     PaymentPurpose,
+    Quotation,
     Review,
     SiteSettings,
     SocialGalleryItem,
@@ -756,6 +757,20 @@ async def delete_admin_trip(
     if trip is None:
         raise NotFoundError("Trip was not found.")
 
+    has_bookings = await db.scalar(
+        select(Booking.id)
+        .join(Batch, Batch.id == Booking.batch_id)
+        .where(Batch.trip_id == trip.id)
+        .limit(1)
+    )
+    has_quotations = await db.scalar(
+        select(Quotation.id).where(Quotation.trip_id == trip.id).limit(1)
+    )
+    if has_bookings is not None or has_quotations is not None:
+        raise ConflictError(
+            "This trip has bookings or quotations, so it cannot be deleted. Unpublish it instead."
+        )
+
     slug = trip.slug
     await db.delete(trip)
     _record_audit(
@@ -1333,7 +1348,10 @@ async def create_admin_offline_booking(
     )
     db.add(booking)
     await db.flush()
-    await convert_leads_for_booking(db, booking.lead_phone)
+    from app.services.customers import link_customer
+
+    await link_customer(db, booking)
+    await convert_leads_for_booking(db, booking.lead_phone, customer_id=booking.customer_id)
 
     await ensure_squad_referral_code(db, booking)
 
