@@ -166,3 +166,24 @@ describe('Waitlist actions', () => {
     expect(href.searchParams.get('text')).toContain('Netravathi Peak Trek (B-LATE)');
   });
 });
+
+describe('WhatsApp Desk overbooking option', () => {
+  const desk = (canOverbook?: boolean) => (
+    <AdminOfflineBookingDesk
+      batches={BATCHES}
+      trips={TRIPS}
+      bookings={[] as AdminBookingSummary[]}
+      getToken={async () => null}
+      onBookingsChange={() => {}}
+      canRecordBalance
+      canOverbook={canOverbook}
+    />
+  );
+
+  it('is offered only to staff who manage batches', () => {
+    const { rerender } = render(desk());
+    expect(screen.queryByLabelText(/Allow overbooking/)).not.toBeInTheDocument();
+    rerender(desk(true));
+    expect(screen.getByLabelText(/Allow overbooking/)).toBeInTheDocument();
+  });
+});

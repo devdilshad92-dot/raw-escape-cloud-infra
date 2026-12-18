@@ -29,6 +29,8 @@ interface AdminOfflineBookingDeskProps {
   getToken: () => Promise<string | null>;
   onBookingsChange: (bookings: AdminBookingSummary[]) => void;
   canRecordBalance: boolean;
+  /** Overbooking raises the batch's capacity, so only batch managers may do it. */
+  canOverbook?: boolean;
   /** Lead or waitlist details to load into the form ("Convert to Desk"). */
   prefill?: DeskPrefill | null;
   /** Called once the prefilled booking is created, so its source can be closed out. */
@@ -101,6 +103,7 @@ export function AdminOfflineBookingDesk({
   getToken,
   onBookingsChange,
   canRecordBalance,
+  canOverbook = false,
   prefill = null,
   onPrefillBooked,
 }: AdminOfflineBookingDeskProps) {
@@ -543,7 +546,7 @@ export function AdminOfflineBookingDesk({
                   </span>
                 </div>
                 {selectedBatch && seatCount > seatsLeft && !allowOverbook && (
-                  <p className="mt-1 text-sm text-red-700">Only {Math.max(0, seatsLeft)} seat(s) left — enable overbook under More options.</p>
+                  <p className="mt-1 text-sm text-red-700">Only {Math.max(0, seatsLeft)} seat(s) left{canOverbook ? ' — enable overbook under More options.' : '. Ask a batch manager to add seats.'}</p>
                 )}
               </div>
 
@@ -775,10 +778,12 @@ export function AdminOfflineBookingDesk({
                       ))}
                     </div>
                   )}
-                  <label className="flex min-h-[44px] items-center gap-2 text-sm min-[400px]:col-span-2">
-                    <input type="checkbox" checked={allowOverbook} onChange={(e) => setAllowOverbook(e.target.checked)} className="h-5 w-5" />
-                    Allow overbooking this batch
-                  </label>
+                  {canOverbook && (
+                    <label className="flex min-h-[44px] items-center gap-2 text-sm min-[400px]:col-span-2">
+                      <input type="checkbox" checked={allowOverbook} onChange={(e) => setAllowOverbook(e.target.checked)} className="h-5 w-5" />
+                      Allow overbooking (adds seats to this batch)
+                    </label>
+                  )}
                 </div>
               </details>
 

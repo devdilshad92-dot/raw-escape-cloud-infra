@@ -558,6 +558,7 @@ export function AdminDashboardPage() {
                   getToken={getValidAccessToken}
                   onBookingsChange={setBookings}
                   canRecordBalance={capabilities.canRecordBalancePayments}
+                  canOverbook={capabilities.canManageBatches}
                   prefill={deskPrefill}
                   onPrefillBooked={(prefill) => void handlePrefillBooked(prefill)}
                 />
