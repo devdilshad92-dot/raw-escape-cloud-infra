@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Armchair, Wallet, Zap } from 'lucide-react';
 import { rosterShareUrl, rosterWhatsAppUrl } from '../../utils/rosterLink';
 import { AdminBookingRosterCard } from './AdminBookingRosterCard';
 import { createAdminOfflineBooking, fetchAdminReferralSources } from '../../services/adminCmsApi';
+import { lookupCustomerByPhone } from '../../services/departuresApi';
+import type { CustomerLookupResponse } from '../../types/departures';
 import type {
   AdminBatch,
   AdminBookingSummary,
@@ -31,6 +33,8 @@ interface AdminOfflineBookingDeskProps {
   canRecordBalance: boolean;
   /** Overbooking raises the batch's capacity, so only batch managers may do it. */
   canOverbook?: boolean;
+  /** Returning-customer lookup by phone (ops and super admin only). */
+  canLookupCustomers?: boolean;
   /** Lead or waitlist details to load into the form ("Convert to Desk"). */
   prefill?: DeskPrefill | null;
   /** Called once the prefilled booking is created, so its source can be closed out. */
@@ -104,6 +108,7 @@ export function AdminOfflineBookingDesk({
   onBookingsChange,
   canRecordBalance,
   canOverbook = false,
+  canLookupCustomers = false,
   prefill = null,
   onPrefillBooked,
 }: AdminOfflineBookingDeskProps) {
@@ -143,6 +148,8 @@ export function AdminOfflineBookingDesk({
   const [created, setCreated] = useState<AdminBookingSummary | null>(null);
   const [copied, setCopied] = useState(false);
   const [activePrefill, setActivePrefill] = useState<DeskPrefill | null>(null);
+  const [lookupResult, setLookupResult] = useState<CustomerLookupResponse | null>(null);
+  const lookupSeqRef = useRef(0);
 
   useEffect(() => {
     if (!prefill) return;
@@ -200,6 +207,59 @@ export function AdminOfflineBookingDesk({
   const batchesById = useMemo(() => new Map(batches.map((b) => [b.id, b])), [batches]);
 
   const selectedBatch = openBatches.find((b) => b.id === batchId) ?? openBatches[0] ?? null;
+
+  useEffect(() => {
+    if (!canLookupCustomers) {
+      setLookupResult(null);
+      return;
+    }
+    const minDigits = countryCode === '+91' ? PHONE_MAX_DIGITS : 7;
+    if (leadPhone.length < minDigits) {
+      lookupSeqRef.current += 1;
+      setLookupResult(null);
+      return;
+    }
+    // Never leave the previous customer's card next to a different number.
+    setLookupResult(null);
+    const fullPhone = `${countryCode}${leadPhone}`;
+    const controller = new AbortController();
+    const seq = lookupSeqRef.current + 1;
+    lookupSeqRef.current = seq;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const token = await getToken();
+          if (!token || controller.signal.aborted || seq !== lookupSeqRef.current) return;
+          const res = await lookupCustomerByPhone(
+            token,
+            fullPhone,
+            selectedBatch?.id ?? null,
+            controller.signal,
+          );
+          if (controller.signal.aborted || seq !== lookupSeqRef.current) return;
+          setLookupResult(res);
+        } catch {
+          // Lookup is a convenience; failures are silent.
+          if (!controller.signal.aborted && seq === lookupSeqRef.current) {
+            setLookupResult(null);
+          }
+        }
+      })();
+    }, 400);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [canLookupCustomers, countryCode, leadPhone, selectedBatch?.id, getToken]);
+
+  const applySavedDetails = () => {
+    if (!lookupResult?.found) return;
+    if (!leadName.trim() && lookupResult.name) setLeadName(lookupResult.name);
+    if (!leadEmail.trim() && lookupResult.email) setLeadEmail(lookupResult.email);
+    if (!pickupPoint.trim() && lookupResult.lastPickupPoint) {
+      setPickupPoint(lookupResult.lastPickupPoint);
+    }
+  };
   const selectedTrip = selectedBatch ? tripsById.get(selectedBatch.tripId) ?? null : null;
   const packages = selectedTrip?.packages ?? [];
   const activePackage = packages.find((p) => p.id === packageId) ?? packages[0] ?? null;
@@ -251,6 +311,7 @@ export function AdminOfflineBookingDesk({
     setManualDiscountReason('');
     setOfflinePaymentNote('');
     setAllowOverbook(false);
+    setLookupResult(null);
   };
 
   const replaceBooking = (updated: AdminBookingSummary) => {
@@ -507,6 +568,45 @@ export function AdminOfflineBookingDesk({
                   </div>
                 </div>
               </div>
+
+              {lookupResult?.found && (
+                <div
+                  role="status"
+                  data-testid="desk-returning-customer"
+                  className="flex flex-col gap-2 rounded-xl border border-admin-green-200 bg-admin-green-50 p-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <p className="text-sm font-medium text-admin-green-900">
+                    Returning customer · {lookupResult.tripsCount}{' '}
+                    {lookupResult.tripsCount === 1 ? 'trip' : 'trips'}
+                    {lookupResult.lastTripTitle ? ` · last: ${lookupResult.lastTripTitle}` : ''}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={applySavedDetails}
+                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg border border-admin-green-700 bg-white px-3.5 text-sm font-semibold text-admin-green-800 hover:bg-admin-green-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600"
+                  >
+                    Use saved details
+                  </button>
+                </div>
+              )}
+
+              {lookupResult && lookupResult.activeOnBatch.length > 0 && (
+                <div
+                  role="alert"
+                  data-testid="desk-duplicate-warning"
+                  className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+                >
+                  <p className="font-semibold">Already booked on this batch</p>
+                  <ul className="mt-1 space-y-0.5 font-mono text-xs">
+                    {lookupResult.activeOnBatch.map((b) => (
+                      <li key={b.id}>
+                        {b.publicReference} · {b.seatCount} {b.seatCount === 1 ? 'seat' : 'seats'} ·{' '}
+                        {b.status}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div className={LABEL}>

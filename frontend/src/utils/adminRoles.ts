@@ -10,6 +10,7 @@ export type AdminTabKey =
   | 'questions'
   | 'catalog'
   | 'brochures'
+  | 'departures'
   | 'batches'
   | 'bookings'
   | 'promos'
@@ -44,6 +45,8 @@ export interface AdminRoleCapabilities {
   canToggleFieldOps: boolean;
   /** Full customer ID photos and the roster editor (ops and super admin). */
   canViewIdPhotos: boolean;
+  /** Returning-customer lookup by phone inside the WhatsApp Desk (ops and super admin). */
+  canLookupCustomers: boolean;
   canInitiateRefund: boolean;
   canRecordBalancePayments: boolean;
   canManagePromoCodes: boolean;
@@ -91,6 +94,7 @@ function baseRoleCapabilities(role: string): AdminRoleCapabilities {
     canUpdateBookingStatus: isSuper || isOps,
     canToggleFieldOps: isSuper || isOps || isLeader,
     canViewIdPhotos: isSuper || isOps,
+    canLookupCustomers: isSuper || isOps,
     canInitiateRefund: isSuper || isFinance,
     canRecordBalancePayments: isSuper || isOps || isFinance || isLeader,
     canManagePromoCodes: isSuper || isOps || isFinance,
@@ -147,6 +151,7 @@ export function getAllowedTabs(role: string, overrides: CapabilityOverrides = {}
   if (caps.canManageWaitlist) tabs.push('waitlist');
   if (caps.canManageLeads) tabs.push('leads');
   if (caps.canManagePromoCodes) tabs.push('promos');
+  if (caps.canViewBookings) tabs.push('departures');
   if (caps.canViewBatches) tabs.push('batches');
   if (caps.canViewCategories) tabs.push('catalog');
   if (caps.canGenerateBrochures && caps.canViewTrips) tabs.push('brochures');
@@ -166,7 +171,7 @@ export function getAllowedTabs(role: string, overrides: CapabilityOverrides = {}
 const DEFAULT_TAB_BY_ROLE: Record<string, AdminTabKey> = {
   super_admin: 'overview',
   operations_manager: 'offline',
-  trek_leader: 'offline',
+  trek_leader: 'departures',
   finance_manager: 'money',
   content_manager: 'cms',
 };
