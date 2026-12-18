@@ -1,8 +1,18 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, DateTime, Index, Integer, String, Text, Uuid
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    Uuid,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin
@@ -27,6 +37,8 @@ class LeadScore(StrEnum):
 class LeadStatus(StrEnum):
     NEW = "NEW"
     CONTACTED = "CONTACTED"
+    QUALIFIED = "QUALIFIED"
+    QUOTED = "QUOTED"
     CONVERTED = "CONVERTED"
     CLOSED = "CLOSED"
 
@@ -77,6 +89,19 @@ class EnquiryLead(TimestampMixin, Base):
         String(10), nullable=False, default=LeadStatus.NEW.value, index=True
     )
     agent_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    assignee_admin_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("admin_users.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    follow_up_on: Mapped[date | None] = mapped_column(Date, index=True, nullable=True)
+    lost_reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("customers.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     google_sheet_synced_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

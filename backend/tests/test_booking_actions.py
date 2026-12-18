@@ -637,7 +637,7 @@ async def test_receipt_shows_no_debt_after_a_full_refund(
         )
     assert res.status_code == 200
     balance_row = rendered[0].split("<td>Balance</td>")[1].split("</tr>")[0]
-    assert "&#8377;0.00" in balance_row
+    assert "₹0.00" in balance_row
     assert "11 Jan 2026" in rendered[0]
 
 

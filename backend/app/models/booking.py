@@ -178,6 +178,12 @@ class Booking(TimestampMixin, Base):
     lead_name: Mapped[str] = mapped_column(String(150), nullable=False)
     lead_email: Mapped[str] = mapped_column(String(255), nullable=False)
     lead_phone: Mapped[str] = mapped_column(String(32), nullable=False)
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("customers.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
     pickup_point: Mapped[str | None] = mapped_column(String(150), nullable=True)
     # Snapshot of the trip package chosen at reservation, kept even if the package changes.
     package_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
