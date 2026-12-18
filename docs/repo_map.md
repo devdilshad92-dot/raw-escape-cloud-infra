@@ -7,9 +7,10 @@ Modular monolith trek booking & CMS platform (`React + Vite` storefront/admin + 
 - `frontend/src/main.tsx`, `frontend/src/App.tsx`: Vite/React 19 SPA routes (`/`, `/destinations`, `/destinations/:slug`, `/book/:batchId`, `/booking/:bookingId`, `/admin/login`, `/admin/dashboard`).
 - `frontend/src/pages/`, `frontend/src/components/`, `frontend/src/services/`, `frontend/src/context/`: Storefront & admin views, typed API clients, in-memory `AdminAuthProvider`.
 - `frontend/src/components/admin/departures/`: Departure Center (list, roster check-in, checklist, logistics). Admin tab and departure live in the URL (`?tab=&batch=`).
+- `frontend/src/components/admin/bookings/`: booking drawer (details, timeline, notes, payments; opens from `?tab=bookings&booking=`) and saved views. Tasks, notification bell and repeat-batch dialog sit in `components/admin/`.
 - `frontend/tests/`: Vitest + React Testing Library specs (`tests/*.test.{ts,tsx}`).
 - `backend/app/main.py`: FastAPI entrypoint wiring API routers and middleware.
-- `backend/app/api/routes/`: `public.py`, `bookings.py`, `payments.py`, `admin_auth.py`, `admin_cms.py`, `admin_departures.py`, `admin_search.py`, `media.py`, `system.py`, `seo.py`.
+- `backend/app/api/routes/`: `public.py`, `bookings.py`, `payments.py`, `admin_auth.py`, `admin_cms.py`, `admin_departures.py`, `admin_booking_actions.py`, `admin_tasks.py`, `admin_notifications.py`, `admin_search.py`, `media.py`, `system.py`, `seo.py`.
 - `backend/app/models/`, `schemas/`, `services/`, `integrations/`, `workers/`: Async SQLAlchemy models, Pydantic v2 `CamelModel` contracts, atomic seat-locking/payment/CMS services, Razorpay/WhatsApp/S3 integrations.
 - `backend/alembic/`, `backend/scripts/seed.py`: Schema migrations and idempotent local seed script (five flagship treks live in `backend/scripts/flagship_treks.py`).
 - `docker-compose.yml`: Local PostgreSQL 16 service (`raw-escape-postgres`).
