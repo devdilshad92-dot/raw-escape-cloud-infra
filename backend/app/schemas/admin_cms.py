@@ -370,6 +370,24 @@ class AdminSettingsResponse(_AdminSettingsFields):
     updated_at: datetime
 
 
+class OnlineBookingStatusResponse(CamelModel):
+    enabled: bool
+    message: str | None = None
+
+
+class OnlineBookingStatusUpdateRequest(CamelModel):
+    enabled: bool
+    message: str | None = Field(default=None, max_length=300)
+
+    @field_validator("message", mode="before")
+    @classmethod
+    def clean_message(cls, value: object) -> object:
+        if isinstance(value, str):
+            stripped = value.strip()
+            return stripped or None
+        return value
+
+
 class AdminSocialGalleryItemCreateRequest(CamelModel):
     image_url: str = Field(min_length=9, max_length=500, pattern=_IMAGE_URL_PATTERN)
     image_alt: str = Field(min_length=1, max_length=300)

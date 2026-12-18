@@ -217,6 +217,8 @@ booking not payable/refundable, `502 payment_gateway_error`,
 | --- | --- | --- | --- | --- |
 | GET | `/api/admin/settings` | `content_manager` | 200 | `AdminSettingsResponse` |
 | PUT | `/api/admin/settings` | `content_manager` | 200 | `AdminSettingsResponse` |
+| GET | `/api/admin/online-booking` | `operations_manager`, `finance_manager`, `trek_leader` | 200 | `OnlineBookingStatusResponse` |
+| PUT | `/api/admin/online-booking` | `operations_manager` | 200 | `OnlineBookingStatusResponse` |
 | GET | `/api/admin/social-gallery` | `content_manager` | 200 | `AdminSocialGalleryItemResponse[]` |
 | POST | `/api/admin/social-gallery` | `content_manager` | 201 | `AdminSocialGalleryItemResponse` |
 | PATCH | `/api/admin/social-gallery/{itemId}` | `content_manager` | 200 | `AdminSocialGalleryItemResponse` |
@@ -250,6 +252,24 @@ booking not payable/refundable, `502 payment_gateway_error`,
 | GET | `/api/admin/bookings?status=&search=` | `operations_manager`, `finance_manager`, `trek_leader` | 200 | `AdminBookingSummaryResponse[]` |
 | PATCH | `/api/admin/bookings/{bookingId}/status` | `operations_manager` | 200 | `AdminBookingSummaryResponse` |
 | GET | `/api/admin/audit-logs?limit=` | `super_admin` only | 200 | `AuditLogResponse[]` |
+
+### Online booking pause switch
+
+`GET /api/admin/online-booking` and `PUT /api/admin/online-booking` control a temporary kill-switch
+for new website reservations independently of `PUT /api/admin/settings` (neither request nor
+response of `/api/admin/settings` includes these fields, so a stale CMS save cannot undo a pause).
+
+- Request (`PUT`): `{ "enabled": bool, "message": string | null }` (`message` max 300 chars;
+  trimmed, blank normalized to `null`). Writes an `AuditLog` entry
+  (`settings.online_booking_paused` or `settings.online_booking_resumed`).
+- Response (`GET`/`PUT`): `OnlineBookingStatusResponse` (`{ "enabled", "message" }`).
+- Public settings (`GET /api/public/settings`) expose `onlineBookingEnabled` (default `true`) and
+  `onlineBookingPausedMessage` (`null` when unset).
+- While paused, `POST /api/public/bookings` returns `409` with the configured message (or
+  `"Online booking is paused for now. Please contact us to reserve your seats."`) and leaves
+  `reserved_seats` unchanged. Idempotent replays of existing reservations, payments for existing
+  holds, balance/gear payments, webhooks, cancellation, lookup, quotes, waitlist, enquiries, and
+  admin offline bookings keep working.
 
 ### Team & Roles (`super_admin` only)
 

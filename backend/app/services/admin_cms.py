@@ -61,6 +61,8 @@ from app.schemas.admin_cms import (
     AdminTripResponse,
     AdminTripUpdateRequest,
     AuditLogResponse,
+    OnlineBookingStatusResponse,
+    OnlineBookingStatusUpdateRequest,
     check_advance_below_price,
 )
 from app.schemas.brochure import (
@@ -309,6 +311,49 @@ async def upsert_admin_settings(
     await db.commit()
     await db.refresh(row)
     return _to_settings_response(row)
+
+
+async def get_online_booking_status(db: AsyncSession) -> OnlineBookingStatusResponse:
+    row = await db.scalar(select(SiteSettings).order_by(SiteSettings.id.asc()).limit(1))
+    if row is None:
+        raise NotFoundError("Site settings have not been initialized yet.")
+    return OnlineBookingStatusResponse(
+        enabled=row.online_booking_enabled,
+        message=row.online_booking_paused_message,
+    )
+
+
+async def update_online_booking_status(
+    db: AsyncSession,
+    payload: OnlineBookingStatusUpdateRequest,
+    *,
+    admin: AdminUser,
+) -> OnlineBookingStatusResponse:
+    row = await db.scalar(select(SiteSettings).order_by(SiteSettings.id.asc()).limit(1))
+    if row is None:
+        raise NotFoundError("Site settings have not been initialized yet.")
+    row.online_booking_enabled = payload.enabled
+    row.online_booking_paused_message = payload.message
+    action = (
+        "settings.online_booking_resumed" if payload.enabled else "settings.online_booking_paused"
+    )
+    _record_audit(
+        db,
+        admin=admin,
+        action=action,
+        resource_type="site_settings",
+        resource_id=str(row.id),
+        details={
+            "enabled": row.online_booking_enabled,
+            "message": row.online_booking_paused_message,
+        },
+    )
+    await db.commit()
+    await db.refresh(row)
+    return OnlineBookingStatusResponse(
+        enabled=row.online_booking_enabled,
+        message=row.online_booking_paused_message,
+    )
 
 
 async def list_admin_social_gallery_items(

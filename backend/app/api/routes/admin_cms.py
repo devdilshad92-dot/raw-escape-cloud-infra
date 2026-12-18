@@ -44,6 +44,8 @@ from app.schemas.admin_cms import (
     AdminTripResponse,
     AdminTripUpdateRequest,
     AuditLogResponse,
+    OnlineBookingStatusResponse,
+    OnlineBookingStatusUpdateRequest,
 )
 from app.schemas.media import IdPhotoViewUrlResponse
 from app.services.admin_cms import (
@@ -59,6 +61,7 @@ from app.services.admin_cms import (
     delete_admin_social_gallery_item,
     delete_admin_trip,
     get_admin_settings,
+    get_online_booking_status,
     list_admin_batches,
     list_admin_bookings,
     list_admin_categories,
@@ -79,6 +82,7 @@ from app.services.admin_cms import (
     update_admin_review,
     update_admin_social_gallery_item,
     update_admin_trip,
+    update_online_booking_status,
     upsert_admin_settings,
 )
 from app.services.booking_exports import (
@@ -157,6 +161,23 @@ async def admin_update_settings(
     admin: Annotated[AdminUser, Depends(_CMS_GUARD)],
 ) -> AdminSettingsResponse:
     return await upsert_admin_settings(db, payload, admin=admin)
+
+
+@admin_cms_router.get("/online-booking", response_model=OnlineBookingStatusResponse)
+async def admin_get_online_booking_status(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_ROSTER_READ_GUARD)],
+) -> OnlineBookingStatusResponse:
+    return await get_online_booking_status(db)
+
+
+@admin_cms_router.put("/online-booking", response_model=OnlineBookingStatusResponse)
+async def admin_update_online_booking_status(
+    payload: OnlineBookingStatusUpdateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+) -> OnlineBookingStatusResponse:
+    return await update_online_booking_status(db, payload, admin=admin)
 
 
 @admin_cms_router.get(
