@@ -271,6 +271,20 @@ response of `/api/admin/settings` includes these fields, so a stale CMS save can
   holds, balance/gear payments, webhooks, cancellation, lookup, quotes, waitlist, enquiries, and
   admin offline bookings keep working.
 
+### Operations settings, departures, attention, search & customer lookup
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/operations-settings` | `operations_manager` | 200 | `OperationsConfig` | Returns defaults when `site_settings` or `operations_config` is unset |
+| PUT | `/api/admin/operations-settings` | `operations_manager` | 200 / 404 / 422 | `OperationsConfig` | Replaces checklist (max 20 unique keys) and alert windows; untouched by `PUT /api/admin/settings`. Audited as `operations.settings_updated` (field names only) |
+| GET | `/api/admin/departures?view=upcoming\|past` | `operations_manager`, `finance_manager`, `trek_leader` (scoped) | 200 | `DepartureSummaryResponse[]` | `upcoming` (default): `endDate >= today`, non-cancelled. `past`: newest first, limit 50 |
+| GET | `/api/admin/departures/{batchId}` | `operations_manager`, `finance_manager`, `trek_leader` (scoped, else 404) | 200 / 404 | `DepartureDetailResponse` | Includes readiness checks, operations details, pickup groups (no ID numbers, medical notes, or email), and `finance` only when `can_manage_expenses` applies |
+| PUT | `/api/admin/departures/{batchId}/operations` | `operations_manager` (or `can_manage_batches`; trek leaders still scoped) | 200 / 404 / 422 | `DepartureDetailResponse` | Full replace of vehicle, stay, reporting note, and `minSeats`; blank strings become `null`. Audited as `departure.operations_updated` (field names only) |
+| PUT | `/api/admin/departures/{batchId}/checklist/{itemKey}` | `operations_manager`, `trek_leader` (scoped) | 200 / 404 | `DepartureDetailResponse` | Body `{ "done": bool }`. Idempotent both ways; 404 if key not in active checklist. Audited as `departure.checklist_updated` |
+| GET | `/api/admin/attention` | Any authenticated admin | 200 | `AttentionItem[]` | Live role-scoped feed (`critical`, `high`, `medium`, `info`), ordered by severity then earliest departure |
+| POST | `/api/admin/search` | Any authenticated admin | 200 / 422 | `AdminSearchResponse` | Body `{ "query": string }` (2–80 chars). Max 5 results per kind (`booking`, `lead`, `trip`, `batch`, `staff`), role-filtered; LIKE wildcards escaped; digits-only phone match when 4+ digits |
+| POST | `/api/admin/customers/lookup` | `operations_manager` | 200 / 422 | `CustomerLookupResponse` | Body `{ "phone": string, "batchId"?: uuid }`. Normalised with `to_e164` (`422` if invalid); matches past/active bookings and flags active bookings on `batchId` |
+
 ### Team & Roles (`super_admin` only)
 
 | Method | Path | Success | Response | Notes |
@@ -605,7 +619,7 @@ Friends can send `referralCode` (or enter `SQUAD-...` in `promoCode`) on
 | --- | --- | --- | --- | --- | --- |
 | POST | `/api/admin/bookings/offline` | Bearer: `operations_manager`, `trek_leader` | 201 / 403 / 409 / 422 | `AdminBookingSummaryResponse` | Uses `SELECT ... FOR UPDATE` on batch; rejects overbook unless `allowOverbook: true` (requires `can_manage_batches` / ops; raises `totalSeats` and audits `batch.capacity_raised`) |
 | POST | `/api/admin/bookings/{bookingId}/record-payment` | Bearer: `operations_manager`, `finance_manager` | 200 / 404 / 409 | `AdminBookingSummaryResponse` | Partial or full offline balance collection (`CASH`, `UPI_DIRECT`, `BANK_TRANSFER`, `UPI`); 404 for out-of-scope `trek_leader` |
-| PATCH | `/api/admin/bookings/{bookingId}/check-in` | Bearer: `operations_manager`, `trek_leader` (own batches, else 404) | 200 / 404 / 409 | `AdminBookingSummaryResponse` | Body `{ "checkedIn": true \| false }`; stamps `checkedInAt` |
+| PATCH | `/api/admin/bookings/{bookingId}/check-in` | Bearer: `operations_manager`, `trek_leader` (own batches, else 404) | 200 / 404 / 409 | `AdminBookingSummaryResponse` | Body `{ "checkedIn": true \| false, "travelerId"?: uuid }`. With `travelerId` only that traveller changes and the booking is checked in once every seat has a checked-in traveller; without it booking and all travellers update together |
 | PATCH | `/api/admin/bookings/{bookingId}/forest-permit` | Bearer: `operations_manager`, `trek_leader` (own batches, else 404) | 200 / 404 | `AdminBookingSummaryResponse` | Body `{ "forestPermitTaken": true \| false, "travelerId"?: uuid }`. With `travelerId` only that traveller changes and the booking flag becomes true when every traveller has a permit; without it the booking and all travellers change together. Audited as `booking.forest_permit_updated` |
 | GET | `/api/admin/bookings/export.xlsx` | Bearer: `operations_manager`, `finance_manager` | 200 | `.xlsx` workbook | Filters: `batchId`, `status` (supports `DROPPED`), `source` (`ALL`\|`WEBSITE`\|`OFFLINE`), `search`; max 1,000 rows; formula-sanitized |
 | GET | `/api/admin/bookings/export.pdf` | Bearer: `operations_manager`, `finance_manager`, `trek_leader` (requires `batchId` for own batch; else 422 / 404) | 200 / 404 / 422 | `application/pdf` | Print-ready A4 Trip Leader Field Manifest with emergency contacts, gear, and balance alerts |
