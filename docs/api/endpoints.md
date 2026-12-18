@@ -1195,3 +1195,47 @@ Limits are set by `BROCHURE_RATE_LIMIT_MAX_ATTEMPTS` (default 10) per
 `BROCHURE_RATE_LIMIT_WINDOW_SECONDS` (default 60). `BROCHURE_MAX_CONCURRENT_RENDERS`
 (default 2) caps simultaneous renders per process. Identical documents are served from a
 32-entry in-memory PDF cache.
+
+## Booking productivity, tasks, notifications & receipts
+
+### Booking actions
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/admin/bookings/{bookingId}/transfer` | `operations_manager` | 200 / 404 / 409 | `AdminBookingSummaryResponse` | Body `{ "targetBatchId", "reason" (3–200) }`. Same trip, `CONFIRMED` booking, `OPEN` non-departed target with enough seats. Locks booking then both batches ordered by id. Clears check-in, no-show, and forest permits. Money untouched. Notifies old/new coordinators and triggers waitlist notifications for the old batch |
+| PATCH | `/api/admin/bookings/{bookingId}/no-show` | `operations_manager`, `trek_leader` (scoped) | 200 / 404 / 409 | `AdminBookingSummaryResponse` | Body `{ "travelerId", "noShow" }`. Allowed from batch `startDate` onward. Checked-in travellers cannot be marked no-show (`409`); checking in clears `noShowAt` |
+| POST | `/api/admin/bookings/{bookingId}/offline-refund` | `finance_manager` (or `can_issue_refunds`) | 200 / 404 / 409 / 422 | `OfflineRefundResponse` | Required `Idempotency-Key` header (8–64 chars). Body `{ "amountInr", "method": "CASH"\|"UPI"\|"BANK_TRANSFER", "reference"?, "reason" }`. Allocates across captured `offline_*` payments oldest first, writes `PROCESSED` `Refund` rows, updates booking status (`PARTIALLY_REFUNDED` / `REFUNDED`), and releases seats once on full refund |
+| POST | `/api/admin/bookings/bulk` | `operations_manager`, `trek_leader` (scoped) | 200 / 422 | `BookingBulkActionResponse` | Body `{ "action": "check_in"\|"permit_taken"\|"permit_pending", "bookingIds" (1–100 unique) }`. Returns per-id `{ id, ok, error }` |
+| GET | `/api/admin/bookings/{bookingId}/notes` | `operations_manager`, `finance_manager`, `trek_leader` (scoped) | 200 / 404 | `BookingNoteResponse[]` | Append-only internal notes newest first |
+| POST | `/api/admin/bookings/{bookingId}/notes` | `operations_manager`, `finance_manager`, `trek_leader` (scoped) | 201 / 404 / 422 | `BookingNoteResponse` | Body `{ "body" (1–1000) }`. Audited without note text |
+| GET | `/api/admin/bookings/{bookingId}/timeline` | `operations_manager`, `finance_manager`, `trek_leader` (scoped) | 200 / 404 | `BookingTimelineEntry[]` | Merged newest first from status history, captured payments, refunds (amounts hidden for trek leaders), notes, and audit actions (no payloads) |
+| GET | `/api/admin/bookings/{bookingId}/receipt.pdf` | `operations_manager`, `finance_manager` | 200 / 404 | `application/pdf` | Payment receipt built only from `CAPTURED` payments and `PROCESSED` refunds. `Cache-Control: private, no-store` |
+
+### Repeat batches
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/admin/batches/repeat` | `operations_manager` (or `can_manage_batches`) | 201 / 404 / 409 / 422 | `AdminBatchResponse[]` | Body `{ "sourceBatchId", "startDates" (1–26 unique future dates), "codePrefix" (2–40) }`. Clones trip, price, reference price, advance, seats, badges, and duration with codes `{prefix}-YYYYMMDD`; all-or-nothing (`409` if any code exists) |
+
+### Expense receipts
+
+- `POST /api/admin/finance/entries` and `PATCH /api/admin/finance/entries/{entryId}` accept `receiptObjectKey` matching `^private/expense_receipt/[0-9a-f]{32}\.(jpg|png|webp|pdf)$` (`null` clears). Responses expose `hasReceipt` (boolean), never the key.
+- `GET /api/admin/finance/entries/{entryId}/receipt-url` (`operations_manager`, `finance_manager`, or `can_manage_expenses`): returns a short-lived presigned GET URL (`IdPhotoViewUrlResponse`), audited as `finance.receipt_viewed`. `OVERHEAD` and `MARGIN` receipts require the same rights as editing them.
+- `POST /api/admin/upload-url` allows `expense_receipt` for anyone with `can_manage_expenses` (defaults: `operations_manager`, `finance_manager`, `super_admin`).
+
+### Staff tasks
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/tasks/assignees` | `operations_manager` | 200 | `TaskAssigneeOption[]` | Active staff eligible for assignment |
+| GET | `/api/admin/tasks?scope=mine\|all&status=open\|done` | Any active admin (`scope=all`: `operations_manager`) | 200 / 403 | `StaffTaskResponse[]` | `mine` returns tasks assigned to or created by the caller |
+| POST | `/api/admin/tasks` | Any active admin | 201 / 403 / 404 / 422 | `StaffTaskResponse` | Assigning someone else requires `operations_manager`. Trek leaders may link only coordinated batches/bookings (`404`). Sends notification on cross-assignment |
+| PATCH | `/api/admin/tasks/{taskId}` | Any active admin (scoped) | 200 / 403 / 404 | `StaffTaskResponse` | Assignees may change `status` only; creator and `operations_manager` may edit all fields. `completedAt` tracks `DONE` status |
+| DELETE | `/api/admin/tasks/{taskId}` | Creator or `operations_manager` | 204 / 403 / 404 | — | Audited as `task.deleted` |
+
+### Admin notifications
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/notifications?limit=` | Any active admin | 200 | `AdminNotificationsListResponse` | Own notifications only; `limit` 1–50 (default 20) |
+| POST | `/api/admin/notifications/read` | Any active admin | 200 / 422 | `AdminNotificationsReadResponse` | Body `{ "ids": uuid[] }` or `{ "all": true }`. Marks own notifications read only |
