@@ -250,7 +250,9 @@ Status per feature group: `docs/admin_dashboard_3_master_plan.md`.
 - [ ] Fill in the missing weather locations and altitudes (the Trips list shows what each trek lacks)
 - [x] Trek form: say why Save is blocked, and move to the missing field
 - [ ] Smart upgrade 4.0 (checklist in `docs/raw_escape_smart_upgrade_plan.md`, Stage 0 awaiting approval)
-- [ ] Replace the free Open-Meteo forecast before launch: its terms do not allow commercial use
+- [x] Replace the free Open-Meteo forecast: its terms do not allow commercial use (now MET Norway)
+- [x] Smart trek creation (4.0 Stage 2): suggestions, day details, choice lists, templates, copy, progress
+- [ ] Set a real `WEATHER_CONTACT` and check the forecast against the live MET Norway service
 - [ ] Batch 2: storytelling content
 - [ ] Batch 3: trust and conversion
 - [ ] Batch 4: CMS layout, analytics, SEO and speed

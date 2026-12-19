@@ -14,7 +14,7 @@ Update this list as work lands. One stage at a time, with a review stop after ea
 
 - [x] Stage 0: review, architecture, documents (**waiting for approval**)
 - [x] Stage 1: location library (L1 to L3), built 2026-12-19, waiting for owner review
-- [ ] Stage 2: smart trek creation (L4 to L11)
+- [x] Stage 2: smart trek creation (L4 to L11). Built locally 2026-12-19, awaiting owner review. Internet place search (L5) is not built: it needs an approved outside service
 - [ ] Stage 3: research the eight existing treks (L12); save nothing without approval
 - [ ] Stage 4: booking and financial analysis (C1); mostly written already, needs owner decisions
 - [ ] Stage 5: cancellations and travel credit (C2 to C7)
@@ -189,7 +189,7 @@ Counts and explanations follow the same rules, so a number never reveals somethi
 
 | Need | Position |
 |---|---|
-| Weather | **Problem today.** The free Open-Meteo service is for non-commercial use only. Choose a licensed source, or switch the weather card off, before launch |
+| Weather | Switched to MET Norway (free, CC BY 4.0). Stays unavailable until `WEATHER_CONTACT` holds a real business contact. Not yet tested against the live service |
 | Place search and elevation | Not needed for Stage 1. GeoNames India file is free and allows commercial use, but is untested for our treks |
 | Razorpay refunds | Built to its documented rules. Not tested against the real service |
 | WhatsApp, email | Manual links only. Automatic sending needs onboarding and approval |

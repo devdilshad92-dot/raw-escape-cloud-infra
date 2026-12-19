@@ -1,11 +1,15 @@
 # Location library and smart trek form
 
-Stage 0 (2026-12-19): analysis and proposal only. No code, schema or trek data has changed.
+Stage 0 wrote this proposal. Stage 1 (library) and Stage 2 (smart trek form) were built on 2026-12-19;
+no existing trek data was changed. "What exists today" describes the state before Stage 1.
 Order, permissions and open decisions are in the [master plan](raw_escape_smart_upgrade_plan.md).
 
-## Needs attention first: forecast licence
+## Forecast licence (settled 2026-12-19: MET Norway)
 
-The live weather card uses Open-Meteo's free service. Its terms say: "You may only use the free API
+The card now uses MET Norway, with a credit line and rain amount in mm. It needs `WEATHER_CONTACT`.
+The comparison below is the original reasoning.
+
+The weather card used Open-Meteo's free service. Its terms say: "You may only use the free API
 services for non-commercial purposes." Raw Escape sells trips, so the card should not go live on the
 free service. This covers its place search and elevation lookups too.
 
