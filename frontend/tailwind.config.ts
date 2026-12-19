@@ -1,4 +1,11 @@
 import type { Config } from 'tailwindcss';
+import plugin from 'tailwindcss/plugin';
+import {
+  adminBackgroundColors,
+  adminDarkBaseStyles,
+  adminLineColors,
+  adminTextColors,
+} from './src/styles/adminPalette';
 
 /**
  * Raw Escape — Design System tokens synced from Google Stitch
@@ -10,6 +17,13 @@ const config: Config = {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      // Themed for the admin dark mode; every light value equals the token in `colors`.
+      backgroundColor: adminBackgroundColors.colors,
+      textColor: adminTextColors.colors,
+      placeholderColor: adminTextColors.colors,
+      borderColor: adminLineColors.colors,
+      ringColor: adminLineColors.colors,
+      outlineColor: adminLineColors.colors,
       colors: {
         // Admin Command Center palette (Google Stitch "Command Center" screens, 2026-12-11):
         // canvas #FAF8F5, surface-muted #F5F2EC, stone border #E7E5E4, ink #111815,
@@ -45,7 +59,10 @@ const config: Config = {
         // Tailwind amber-100 / amber-800, which match the Stitch amber-soft tokens exactly.
         'admin-gold': {
           50: '#EEF4E3',
+          200: '#D5E2BE',
+          300: '#B9CD94',
           800: '#3F5B12',
+          900: '#2E430D',
         },
         // Brand aliases (AGENTS.md Section 7), retuned for the editorial luxury palette.
         'deep-forest-green': '#0B1F17',
@@ -99,6 +116,8 @@ const config: Config = {
         'on-error': '#FFFFFF',
         'error-container': '#FFDAD6',
         'on-error-container': '#410002',
+        // Admin error text and lines (Stitch #93000A).
+        'danger-ink': '#93000A',
       },
       borderRadius: {
         sm: '4px',
@@ -193,7 +212,7 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [plugin(({ addBase }) => addBase(adminDarkBaseStyles))],
 };
 
 export default config;
