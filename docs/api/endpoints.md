@@ -255,6 +255,7 @@ booking not payable/refundable, `502 payment_gateway_error`,
 | PUT | `/api/admin/settings` | `content_manager` | 200 | `AdminSettingsResponse` |
 | GET | `/api/admin/online-booking` | `operations_manager`, `finance_manager`, `trek_leader` | 200 | `OnlineBookingStatusResponse` |
 | PUT | `/api/admin/online-booking` | `operations_manager` | 200 | `OnlineBookingStatusResponse` |
+| PATCH | `/api/admin/online-booking/pauses` | `operations_manager` (points and credit: `super_admin`) | 200 | `OnlineBookingStatusResponse` |
 | GET | `/api/admin/social-gallery` | `content_manager` | 200 | `AdminSocialGalleryItemResponse[]` |
 | POST | `/api/admin/social-gallery` | `content_manager` | 201 | `AdminSocialGalleryItemResponse` |
 | PATCH | `/api/admin/social-gallery/{itemId}` | `content_manager` | 200 | `AdminSocialGalleryItemResponse` |
@@ -312,6 +313,23 @@ response of `/api/admin/settings` includes these fields, so a stale CMS save can
   `reserved_seats` unchanged. Idempotent replays of existing reservations, payments for existing
   holds, balance/gear payments, webhooks, cancellation, lookup, quotes, waitlist, enquiries, and
   admin offline bookings keep working.
+
+#### Pausing payments and offers
+
+`PATCH /api/admin/online-booking/pauses` takes any of `onlinePaymentsPaused`, `promoCodesPaused`,
+`squadReferralsPaused`, `loyaltyPaused` and `travelCreditPaused`. Only the fields sent change, each
+change is audited (`settings.pauses_updated`), and the feature's own settings are left alone, so
+resuming restores them. The same flags are returned by `GET /api/admin/online-booking`.
+
+- **Online payments:** new Razorpay orders (booking, balance, gear) and new website reservations
+  return `409`. Signature verification, webhooks, refunds and desk bookings keep working, so a
+  payment already under way is still recorded.
+- **Promo and squad codes:** quotes return no discount with `promoError`; reservations refuse the
+  code. Bookings already made keep their price.
+- **Loyalty points:** cannot be spent; completed trips still earn them.
+- **Travel credit:** cannot be given or used. Expiry dates do not move.
+- `GET /api/public/settings` adds `onlinePaymentsEnabled` and `promoCodesEnabled`;
+  `enableSquadReferrals` is `false` while squad codes are paused.
 
 ### Operations settings, departures, attention, search & customer lookup
 
