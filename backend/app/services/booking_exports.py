@@ -11,6 +11,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.clock import BUSINESS_TZ
 from app.core.search import like_pattern
 from app.models import (
     TRAVELLING_STATUSES,
@@ -73,8 +74,12 @@ async def load_export_bookings(
     status_filter: str | None = None,
     source: str | None = None,
     search: str | None = None,
+    travelling_only: bool = False,
 ) -> list[Booking]:
-    """Load filtered bookings (capped at 1,000 rows) with batch, trip, and travelers."""
+    """Load filtered bookings (capped at 1,000 rows) with batch, trip, and travelers.
+
+    `travelling_only` drops cancelled, expired and refunded bookings when no status is chosen.
+    """
     stmt = (
         select(Booking)
         .options(
@@ -98,6 +103,10 @@ async def load_export_bookings(
             )
         else:
             stmt = stmt.where(Booking.status == normalized_status)
+    elif travelling_only:
+        stmt = stmt.where(
+            Booking.status.in_([*TRAVELLING_STATUSES, BookingStatus.COMPLETED.value])
+        )
     if source:
         normalized_source = source.strip().upper()
         if normalized_source == "WEBSITE":
@@ -406,7 +415,7 @@ def build_manifest_pdf(bookings: list[Booking]) -> bytes:
             "No bookings match the selected filters.</td></tr>"
         )
 
-    generated_at = datetime.now().strftime("%d %b %Y %H:%M")
+    generated_at = datetime.now(BUSINESS_TZ).strftime("%d %b %Y %H:%M")
     document_html = f"""<!doctype html>
 <html lang="en">
 <head>

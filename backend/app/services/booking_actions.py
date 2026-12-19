@@ -9,6 +9,7 @@ from decimal import Decimal
 from sqlalchemy import case, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from starlette.concurrency import run_in_threadpool
 
 from app.core.clock import BUSINESS_TZ, today_ist
 from app.core.exceptions import AppError, ConflictError, NotFoundError
@@ -922,5 +923,6 @@ async def build_booking_receipt_pdf(
   </table>
 </body>
 </html>"""
-    pdf_bytes = weasyprint.HTML(string=document_html).write_pdf()
+    # Rendering is slow CPU work, so it must not hold up every other request.
+    pdf_bytes = await run_in_threadpool(weasyprint.HTML(string=document_html).write_pdf)
     return pdf_bytes, booking.public_reference

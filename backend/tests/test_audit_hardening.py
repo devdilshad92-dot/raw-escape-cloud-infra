@@ -489,3 +489,28 @@ async def test_provider_refund_event_on_a_cancelled_booking_is_recorded_once(
     booking = await db_session.get(Booking, booking_id)
     assert booking is not None
     assert booking.status == "CANCELLED"
+
+
+@pytest.mark.asyncio
+async def test_field_manifest_leaves_out_people_who_are_not_coming(
+    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, boss = await _staff(db_session, AdminRoleSlug.SUPER_ADMIN, "boss@rawescape.in")
+    _, booking_id = await _paid_booking(client, db_session, boss, paid=5000)
+    printed: list[list[str]] = []
+
+    def fake_pdf(bookings: list[Booking]) -> bytes:
+        printed.append([b.status for b in bookings])
+        return b"%PDF"
+
+    monkeypatch.setattr("app.api.routes.admin_cms.build_manifest_pdf", fake_pdf)
+    url = "/api/admin/bookings/export.pdf"
+    await client.post(url, json={}, headers=boss)
+    await client.patch(
+        f"/api/admin/bookings/{booking_id}/status",
+        json={"status": "CANCELLED", "reason": "Plans changed"},
+        headers=boss,
+    )
+    await client.post(url, json={}, headers=boss)
+    await client.post(url, json={"status": "CANCELLED"}, headers=boss)
+    assert printed == [["CONFIRMED"], [], ["CANCELLED"]]
