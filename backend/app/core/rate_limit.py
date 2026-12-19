@@ -5,6 +5,8 @@ from time import monotonic
 
 from app.core.exceptions import RateLimitExceededError
 
+_SWEEP_SECONDS = 60
+
 
 class SlidingWindowRateLimiter:
     """Thread-safe in-memory sliding-window rate limiter for abuse-sensitive routes."""
@@ -12,6 +14,15 @@ class SlidingWindowRateLimiter:
     def __init__(self) -> None:
         self._buckets: dict[str, deque[float]] = defaultdict(deque)
         self._lock = Lock()
+        self._longest_window = 0
+        self._next_sweep = 0.0
+
+    def _sweep(self, now: float) -> None:
+        """Drop keys with no recent attempt so one-off callers do not use memory for ever."""
+        cutoff = now - self._longest_window
+        for key in [k for k, hits in self._buckets.items() if not hits or hits[-1] <= cutoff]:
+            del self._buckets[key]
+        self._next_sweep = now + _SWEEP_SECONDS
 
     def check(self, key: str, max_attempts: int, window_seconds: int) -> None:
         """Record an attempt for `key` and raise RateLimitExceededError if limit is exceeded."""
@@ -19,6 +30,9 @@ class SlidingWindowRateLimiter:
         cutoff = now - window_seconds
 
         with self._lock:
+            self._longest_window = max(self._longest_window, window_seconds)
+            if now >= self._next_sweep:
+                self._sweep(now)
             bucket = self._buckets[key]
             while bucket and bucket[0] <= cutoff:
                 bucket.popleft()

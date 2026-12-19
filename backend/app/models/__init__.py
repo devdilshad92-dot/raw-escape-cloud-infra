@@ -3,6 +3,7 @@
 from app.models.admin import (
     AdminRole,
     AdminRoleSlug,
+    AdminSession,
     AdminUser,
     StaffCapability,
     StaffPayout,
@@ -96,6 +97,7 @@ __all__ = [
     "AdminNotification",
     "AdminRole",
     "AdminRoleSlug",
+    "AdminSession",
     "AdminUser",
     "BookingNote",
     "StaffCapability",

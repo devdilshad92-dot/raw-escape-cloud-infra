@@ -18,6 +18,7 @@ from app.schemas.admin_team import (
     StaffProfileFields,
 )
 from app.services.admin_auth import DEFAULT_ROLE_DEFINITIONS, ensure_default_roles
+from app.services.admin_sessions import revoke_sessions
 from app.services.finance import _to_paise
 
 
@@ -269,6 +270,9 @@ async def update_staff(
     if "password" in fields and payload.password:
         user.password_hash = hash_password(payload.password)
         changes["password_reset"] = True
+
+    if "password_reset" in changes or changes.get("is_active", {}).get("to") is False:
+        await revoke_sessions(db, user.id)
 
     if changes:
         action = "team.staff_updated"

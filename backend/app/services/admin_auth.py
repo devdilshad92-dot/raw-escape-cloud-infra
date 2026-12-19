@@ -16,6 +16,7 @@ from app.core.security import (
 )
 from app.models import AdminRole, AdminRoleSlug, AdminUser, AuditLog
 from app.schemas.admin_auth import AdminProfileSchema, AdminTokenResponse
+from app.services.admin_sessions import get_live_session, open_session, revoke_sessions
 
 DEFAULT_ROLE_DEFINITIONS: dict[AdminRoleSlug, dict[str, object]] = {
     AdminRoleSlug.SUPER_ADMIN: {
@@ -85,6 +86,7 @@ async def authenticate_admin(
     email: str,
     password: str,
     client_ip: str | None,
+    user_agent: str | None = None,
 ) -> tuple[AdminTokenResponse, str]:
     """Authenticate an administrator, enforce login rate limiting, and audit the outcome."""
     settings = get_settings()
@@ -93,6 +95,11 @@ async def authenticate_admin(
         rate_key,
         max_attempts=settings.login_rate_limit_max_attempts,
         window_seconds=settings.login_rate_limit_window_seconds,
+    )
+    login_rate_limiter.check(
+        f"login-ip:{client_ip or 'unknown'}",
+        max_attempts=settings.login_ip_rate_limit_max_attempts,
+        window_seconds=settings.login_ip_rate_limit_window_seconds,
     )
 
     result = await db.execute(
@@ -122,6 +129,7 @@ async def authenticate_admin(
         raise UnauthorizedError("Invalid email or password.")
 
     admin.last_login_at = datetime.now(UTC)
+    session = await open_session(db, admin.id, user_agent=user_agent)
     db.add(
         AuditLog(
             actor_admin_id=admin.id,
@@ -138,8 +146,9 @@ async def authenticate_admin(
         subject=str(admin.id),
         role=admin.role.slug,
         permissions=list(admin.role.permissions or []),
+        session_id=str(session.id),
     )
-    refresh_token = create_refresh_token(subject=str(admin.id))
+    refresh_token = create_refresh_token(subject=str(admin.id), session_id=str(session.id))
 
     return (
         AdminTokenResponse(
@@ -167,14 +176,32 @@ async def refresh_admin_session(db: AsyncSession, refresh_token: str) -> AdminTo
     admin = result.scalar_one_or_none()
     if admin is None or not admin.is_active or admin.role is None:
         raise UnauthorizedError("Administrator account is inactive or unavailable.")
+    session = await get_live_session(db, payload.get("sid"), admin.id)
+    if session is None:
+        raise UnauthorizedError("This sign-in has ended. Please sign in again.")
+    session.last_used_at = datetime.now(UTC)
+    await db.commit()
 
     access_token, expires_in = create_access_token(
         subject=str(admin.id),
         role=admin.role.slug,
         permissions=list(admin.role.permissions or []),
+        session_id=str(session.id),
     )
     return AdminTokenResponse(
         access_token=access_token,
         expires_in=expires_in,
         admin=build_admin_profile(admin),
     )
+
+
+async def end_admin_session(db: AsyncSession, refresh_token: str) -> None:
+    """Revoke the session behind a refresh token; a bad or old token is simply ignored."""
+    try:
+        payload = decode_token(refresh_token, expected_type="refresh")
+        admin_id = uuid.UUID(str(payload["sub"]))
+        session_id = uuid.UUID(str(payload.get("sid")))
+    except (UnauthorizedError, ValueError):
+        return
+    await revoke_sessions(db, admin_id, only=session_id)
+    await db.commit()

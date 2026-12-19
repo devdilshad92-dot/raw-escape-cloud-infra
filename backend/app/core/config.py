@@ -46,10 +46,15 @@ class Settings(BaseSettings):
 
     login_rate_limit_max_attempts: int = Field(default=5, ge=1)
     login_rate_limit_window_seconds: int = Field(default=60, ge=1)
+    # Stops one address from trying a password against many staff emails.
+    login_ip_rate_limit_max_attempts: int = Field(default=30, ge=1)
+    login_ip_rate_limit_window_seconds: int = Field(default=300, ge=1)
 
     reservation_hold_minutes: int = Field(default=15, ge=1, le=60)
     booking_rate_limit_max_attempts: int = Field(default=10, ge=1)
     booking_rate_limit_window_seconds: int = Field(default=60, ge=1)
+    # Unpaid seat holds one customer (email or phone) may keep open at the same time.
+    max_open_holds_per_customer: int = Field(default=3, ge=1)
 
     booking_update_rate_limit_max_attempts: int = Field(
         default=10, ge=1, description="Booking-pass updates (emergency contacts) per client."
