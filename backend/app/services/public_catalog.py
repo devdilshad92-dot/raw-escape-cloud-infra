@@ -9,6 +9,7 @@ from app.core.clock import today_ist
 from app.core.exceptions import NotFoundError
 from app.core.search import like_pattern
 from app.models import Batch, Category, Review, SiteSettings, SocialGalleryItem, Trip
+from app.models.batch import is_batch_booking_closed
 from app.models.settings import with_default_sections
 from app.models.trip import TripAvailability, open_for_booking, publicly_listed
 from app.schemas.public import (
@@ -167,8 +168,9 @@ def _map_batch_card(
             _reference_price(batch.original_price_inr, batch.price_inr)
         ),
         seats_left=batch.seats_left,
-        seats_filled=batch.seats_filled,
+        seats_filled=batch.public_seats_filled,
         total_seats=batch.total_seats,
+        booking_closed=is_batch_booking_closed(batch),
         image_url=trip.cover_image_url,
         image_alt=trip.cover_image_alt,
         category_slugs=category_slugs,
@@ -194,6 +196,7 @@ def _date_pills_by_trip(batches: list[Batch]) -> dict[Any, list[BatchDatePillSch
                     start_date=batch.start_date,
                     end_date=batch.end_date,
                     seats_left=batch.seats_left,
+                    booking_closed=is_batch_booking_closed(batch),
                 )
             )
     return pills
@@ -263,10 +266,12 @@ def _map_batch_availability(batch: Batch) -> BatchAvailabilitySchema:
         **_reference_price_fields(batch.original_price_inr, batch.price_inr),
         advance_amount_inr=batch.advance_amount_inr,
         total_seats=batch.total_seats,
-        booked_seats=batch.booked_seats,
+        # Held-back seats count as taken, so the numbers never reveal them.
+        booked_seats=batch.public_seats_filled - batch.reserved_seats,
         reserved_seats=batch.reserved_seats,
-        seats_filled=batch.seats_filled,
+        seats_filled=batch.public_seats_filled,
         seats_left=batch.seats_left,
+        booking_closed=is_batch_booking_closed(batch),
         status=batch.status,
         vibe_badges=merge_vibe_badges(batch.vibe_badges),
     )

@@ -29,6 +29,7 @@ from app.core.phone import to_e164
 from app.core.rate_limit import waitlist_rate_limiter
 from app.integrations.whatsapp.client import NotificationGateway
 from app.models import AdminUser, AuditLog, Batch, BatchWaitlistEntry, Customer
+from app.models.batch import BOOKING_CLOSED_MESSAGE, is_batch_booking_closed
 from app.models.trip import is_trip_published_now
 from app.schemas.waitlist import (
     AdminWaitlistEntryResponse,
@@ -67,6 +68,8 @@ async def join_waitlist(
     ensure_trip_open_for_booking(batch.trip)
     if batch.start_date < today_ist() or batch.status not in {"OPEN", "FULL"}:
         raise ConflictError("This departure is no longer taking bookings or waitlist sign-ups.")
+    if is_batch_booking_closed(batch):
+        raise ConflictError(BOOKING_CLOSED_MESSAGE)
     if batch.seats_left >= payload.seats_requested:
         raise ConflictError("Seats are available for this departure. Please book directly.")
 
@@ -108,6 +111,7 @@ async def _claim_entries(
         or batch.seats_left <= 0
         or batch.status not in {"OPEN", "FULL"}
         or batch.start_date < today_ist()
+        or is_batch_booking_closed(batch)
     ):
         await db.rollback()
         return None, []

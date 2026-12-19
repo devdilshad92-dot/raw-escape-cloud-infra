@@ -29,6 +29,7 @@ from app.models import (
     Refund,
     WebhookEvent,
 )
+from app.models.batch import BOOKING_CLOSED_MESSAGE, is_batch_booking_closed
 from app.schemas.booking import BalanceVerifyRequest, BookingReservationResponse
 from app.schemas.payment import (
     PaymentOrderResponse,
@@ -167,7 +168,8 @@ async def _confirm_captured_payment(
                 booked_seats=Batch.booked_seats + booking.seat_count,
                 status=case(
                     (
-                        Batch.booked_seats + booking.seat_count + decremented >= Batch.total_seats,
+                        Batch.booked_seats + booking.seat_count + decremented + Batch.blocked_seats
+                        >= Batch.total_seats,
                         "FULL",
                     ),
                     else_=Batch.status,
@@ -184,13 +186,17 @@ async def _confirm_captured_payment(
             update(Batch)
             .where(
                 Batch.id == batch.id,
-                Batch.booked_seats + Batch.reserved_seats + booking.seat_count <= Batch.total_seats,
+                Batch.booked_seats + Batch.reserved_seats + Batch.blocked_seats + booking.seat_count
+                <= Batch.total_seats,
             )
             .values(
                 booked_seats=Batch.booked_seats + booking.seat_count,
                 status=case(
                     (
-                        Batch.booked_seats + Batch.reserved_seats + booking.seat_count
+                        Batch.booked_seats
+                        + Batch.reserved_seats
+                        + Batch.blocked_seats
+                        + booking.seat_count
                         >= Batch.total_seats,
                         "FULL",
                     ),
@@ -313,6 +319,8 @@ async def create_payment_order(
             raise NotFoundError("Associated batch not found.")
         if batch.start_date < today_ist():
             raise ConflictError("This departure batch has already departed.")
+        if is_batch_booking_closed(batch, now=now):
+            raise ConflictError(BOOKING_CLOSED_MESSAGE)
         if batch.status not in {"OPEN", "FULL"}:
             raise ConflictError(f"Batch is currently {batch.status} and not accepting bookings.")
         await release_expired_reservations(db, now=now, batch_id=batch.id, auto_commit=False)
@@ -320,13 +328,17 @@ async def create_payment_order(
             update(Batch)
             .where(
                 Batch.id == batch.id,
-                Batch.booked_seats + Batch.reserved_seats + booking.seat_count <= Batch.total_seats,
+                Batch.booked_seats + Batch.reserved_seats + Batch.blocked_seats + booking.seat_count
+                <= Batch.total_seats,
             )
             .values(
                 reserved_seats=Batch.reserved_seats + booking.seat_count,
                 status=case(
                     (
-                        Batch.booked_seats + Batch.reserved_seats + booking.seat_count
+                        Batch.booked_seats
+                        + Batch.reserved_seats
+                        + Batch.blocked_seats
+                        + booking.seat_count
                         >= Batch.total_seats,
                         "FULL",
                     ),
@@ -831,19 +843,27 @@ async def _handle_refund_event(
 
     if booking.status != target_status.value:
         if target_status == BookingStatus.REFUNDED and booking.confirmed_at is not None:
+            decremented_booked = case(
+                (
+                    Batch.booked_seats >= booking.seat_count,
+                    Batch.booked_seats - booking.seat_count,
+                ),
+                else_=0,
+            )
             await db.execute(
                 update(Batch)
                 .where(Batch.id == booking.batch_id)
                 .values(
-                    booked_seats=case(
-                        (
-                            Batch.booked_seats >= booking.seat_count,
-                            Batch.booked_seats - booking.seat_count,
-                        ),
-                        else_=0,
-                    ),
+                    booked_seats=decremented_booked,
                     status=case(
-                        (Batch.status == "FULL", "OPEN"),
+                        (
+                            (Batch.status == "FULL")
+                            & (
+                                decremented_booked + Batch.reserved_seats + Batch.blocked_seats
+                                < Batch.total_seats
+                            ),
+                            "OPEN",
+                        ),
                         else_=Batch.status,
                     ),
                 )

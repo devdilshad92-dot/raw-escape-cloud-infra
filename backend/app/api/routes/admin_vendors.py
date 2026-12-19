@@ -19,6 +19,7 @@ from app.schemas.vendors import (
     VendorDirectoryItem,
     VendorPaymentCreateRequest,
     VendorPaymentResponse,
+    VendorPaymentVoidRequest,
     VendorStatementResponse,
     VendorSummaryResponse,
     VendorUpdateRequest,
@@ -35,6 +36,7 @@ from app.services.vendors import (
     record_vendor_payment,
     update_vendor,
     update_vendor_bill,
+    void_vendor_payment,
 )
 
 admin_vendors_router = APIRouter(prefix="/admin/vendors", tags=["admin-vendors"])
@@ -113,6 +115,19 @@ async def admin_record_vendor_payment(
     return await record_vendor_payment(
         db, bill_id, payload, idempotency_key=idempotency_key, admin=admin
     )
+
+
+@admin_vendors_router.post(
+    "/payments/{payment_id}/void",
+    response_model=VendorPaymentResponse,
+)
+async def admin_void_vendor_payment(
+    payment_id: uuid.UUID,
+    payload: VendorPaymentVoidRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_FINANCE_GUARD)],
+) -> VendorPaymentResponse:
+    return await void_vendor_payment(db, payment_id, payload, admin=admin)
 
 
 @admin_vendors_router.get("/{vendor_id}", response_model=VendorDetailResponse)

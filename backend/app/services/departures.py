@@ -30,6 +30,7 @@ from app.models import (
     StaffCapability,
     Trip,
 )
+from app.models.batch import is_batch_booking_closed
 from app.schemas.admin_cms import AdminBatchPnlRow
 from app.schemas.departures import (
     BatchOperationsUpdateRequest,
@@ -452,6 +453,9 @@ def _build_summary(
         status=batch.status,
         total_seats=batch.total_seats,
         booked_seats=batch.booked_seats,
+        blocked_seats=batch.blocked_seats,
+        booking_closes_at=batch.booking_closes_at,
+        booking_closed=is_batch_booking_closed(batch),
         active_seats=sum(b.seat_count for b in active_bookings),
         checked_in_count=checked_in_count,
         balance_due_inr=sum(b.balance_due_inr for b in active_bookings),

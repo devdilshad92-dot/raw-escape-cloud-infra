@@ -198,6 +198,9 @@ class DepartureSummaryResponse(CamelModel):
     status: str
     total_seats: int
     booked_seats: int
+    blocked_seats: int = 0
+    booking_closes_at: datetime | None = None
+    booking_closed: bool = False
     active_seats: int
     checked_in_count: int
     balance_due_inr: int

@@ -864,12 +864,16 @@ class AdminBatchCreateRequest(CamelModel):
     # Optional per-seat advance deposit; must be below priceInr.
     advance_amount_inr: int | None = Field(default=None, gt=0)
     total_seats: int = Field(gt=0, le=500)
+    blocked_seats: int = Field(default=0, ge=0, le=500)
+    blocked_seats_note: str | None = Field(default=None, max_length=160)
+    booking_closes_at: AwareDatetime | None = None
     status: Literal["OPEN", "FULL", "CLOSED", "CANCELLED"] = "OPEN"
     is_published: bool = True
     # Departure-only tags, e.g. "Full Moon Batch"; cards also show the trip's badges.
     vibe_badges: list[VibeBadge] = Field(default_factory=list, max_length=MAX_VIBE_BADGES)
 
     _vibe = field_validator("vibe_badges", mode="before")(clean_vibe_badges)
+    _blocked_note = field_validator("blocked_seats_note", mode="before")(clean_optional_line)
 
     @model_validator(mode="after")
     def validate_dates(self) -> "AdminBatchCreateRequest":
@@ -878,6 +882,8 @@ class AdminBatchCreateRequest(CamelModel):
         _check_original_price(self.original_price_inr, self.price_inr, "priceInr")
         if not check_advance_below_price(self.advance_amount_inr, self.price_inr):
             raise ValueError(ADVANCE_BELOW_PRICE_MESSAGE)
+        if self.blocked_seats > self.total_seats:
+            raise ValueError(f"Only {self.total_seats} seats are free to block.")
         return self
 
 
@@ -890,12 +896,35 @@ class AdminBatchUpdateRequest(CamelModel):
     # Send null to stop offering a deposit.
     advance_amount_inr: int | None = Field(default=None, gt=0)
     total_seats: int | None = Field(default=None, gt=0, le=500)
+    blocked_seats: int | None = Field(default=None, ge=0, le=500)
+    blocked_seats_note: str | None = Field(default=None, max_length=160)
+    # Send null to clear the online booking cutoff.
+    booking_closes_at: AwareDatetime | None = None
     status: Literal["OPEN", "FULL", "CLOSED", "CANCELLED"] | None = None
     is_published: bool | None = None
     # Replaces the list; null or [] clears it.
     vibe_badges: list[VibeBadge] | None = Field(default=None, max_length=MAX_VIBE_BADGES)
 
     _vibe = field_validator("vibe_badges", mode="before")(clean_vibe_badges)
+    _blocked_note = field_validator("blocked_seats_note", mode="before")(clean_optional_line)
+
+    @model_validator(mode="after")
+    def reject_null_not_null(self) -> "AdminBatchUpdateRequest":
+        if "blocked_seats" in self.model_fields_set and self.blocked_seats is None:
+            raise ValueError("blockedSeats cannot be null.")
+        if "total_seats" in self.model_fields_set and self.total_seats is None:
+            raise ValueError("totalSeats cannot be null.")
+        if "price_inr" in self.model_fields_set and self.price_inr is None:
+            raise ValueError("priceInr cannot be null.")
+        if "start_date" in self.model_fields_set and self.start_date is None:
+            raise ValueError("startDate cannot be null.")
+        if "end_date" in self.model_fields_set and self.end_date is None:
+            raise ValueError("endDate cannot be null.")
+        if "status" in self.model_fields_set and self.status is None:
+            raise ValueError("status cannot be null.")
+        if "is_published" in self.model_fields_set and self.is_published is None:
+            raise ValueError("isPublished cannot be null.")
+        return self
 
 
 class AdminBatchResponse(CamelModel):
@@ -910,6 +939,10 @@ class AdminBatchResponse(CamelModel):
     total_seats: int
     booked_seats: int
     reserved_seats: int
+    blocked_seats: int = 0
+    blocked_seats_note: str | None = None
+    booking_closes_at: datetime | None = None
+    booking_closed: bool = False
     seats_left: int
     status: str
     is_published: bool

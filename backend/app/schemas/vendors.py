@@ -99,6 +99,15 @@ class VendorPaymentCreateRequest(CamelModel):
         return _blank_to_none(value)
 
 
+class VendorPaymentVoidRequest(CamelModel):
+    reason: str = Field(min_length=3, max_length=300)
+
+    @field_validator("reason", mode="before")
+    @classmethod
+    def _strip_reason(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
 class VendorPaymentResponse(CamelModel):
     id: uuid.UUID
     bill_id: uuid.UUID
@@ -109,6 +118,9 @@ class VendorPaymentResponse(CamelModel):
     idempotency_key: str
     created_by_admin_id: uuid.UUID | None = None
     created_at: datetime
+    voided_at: datetime | None = None
+    voided_by_admin_id: uuid.UUID | None = None
+    void_reason: str | None = None
 
 
 class VendorBillCreateRequest(CamelModel):

@@ -1,5 +1,5 @@
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
@@ -7,6 +7,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Date,
+    DateTime,
     ForeignKey,
     Integer,
     String,
@@ -15,10 +16,36 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.clock import BUSINESS_TZ
 from app.models.base import Base, TimestampMixin
 
 if TYPE_CHECKING:
     from app.models.trip import Trip
+
+BOOKING_CLOSED_MESSAGE = (
+    "Online booking for this departure has closed. "
+    "Message us on WhatsApp to check for seats."
+)
+
+
+def end_of_day_ist(day: date) -> datetime:
+    """Return 23:59:59.999999 IST on `day` converted to UTC."""
+    end = datetime(day.year, day.month, day.day, 23, 59, 59, 999999, tzinfo=BUSINESS_TZ)
+    return end.astimezone(UTC)
+
+
+def _utc_datetime(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def is_batch_booking_closed(batch: "Batch", *, now: datetime | None = None) -> bool:
+    """True when online booking cutoff is set and has passed (timezone-safe)."""
+    if batch.booking_closes_at is None:
+        return False
+    current = now if now is not None else datetime.now(UTC)
+    return _utc_datetime(current) >= _utc_datetime(batch.booking_closes_at)
 
 
 class Batch(TimestampMixin, Base):
@@ -40,8 +67,9 @@ class Batch(TimestampMixin, Base):
         CheckConstraint("total_seats > 0", name="positive_total_seats"),
         CheckConstraint("booked_seats >= 0", name="non_negative_booked_seats"),
         CheckConstraint("reserved_seats >= 0", name="non_negative_reserved_seats"),
+        CheckConstraint("blocked_seats >= 0", name="non_negative_blocked_seats"),
         CheckConstraint(
-            "booked_seats + reserved_seats <= total_seats",
+            "booked_seats + reserved_seats + blocked_seats <= total_seats",
             name="seats_within_capacity",
         ),
     )
@@ -67,6 +95,13 @@ class Batch(TimestampMixin, Base):
     total_seats: Mapped[int] = mapped_column(Integer, nullable=False)
     booked_seats: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     reserved_seats: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    blocked_seats: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    blocked_seats_note: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    booking_closes_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     status: Mapped[str] = mapped_column(String(30), nullable=False, default="OPEN")
     is_published: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     # Trek leader / operations manager running this departure (drives per-trip fees).
@@ -87,4 +122,11 @@ class Batch(TimestampMixin, Base):
     @property
     def seats_left(self) -> int:
         """Remaining bookable seats for this batch."""
-        return max(0, self.total_seats - self.seats_filled)
+        return max(
+            0, self.total_seats - self.booked_seats - self.reserved_seats - self.blocked_seats
+        )
+
+    @property
+    def public_seats_filled(self) -> int:
+        """Public filled count matching total_seats - seats_left (hides blocked seats)."""
+        return self.total_seats - self.seats_left

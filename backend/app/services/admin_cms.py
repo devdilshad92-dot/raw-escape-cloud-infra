@@ -36,6 +36,7 @@ from app.models import (
     Traveler,
     Trip,
 )
+from app.models.batch import end_of_day_ist, is_batch_booking_closed
 from app.models.settings import with_default_sections
 from app.schemas.admin_cms import (
     GROUP_DISCOUNT_PAIR_MESSAGE,
@@ -284,6 +285,10 @@ def _to_batch_response(batch: Batch) -> AdminBatchResponse:
         total_seats=batch.total_seats,
         booked_seats=batch.booked_seats,
         reserved_seats=batch.reserved_seats,
+        blocked_seats=batch.blocked_seats,
+        blocked_seats_note=batch.blocked_seats_note,
+        booking_closes_at=_as_utc(batch.booking_closes_at),
+        booking_closed=is_batch_booking_closed(batch),
         seats_left=batch.seats_left,
         status=batch.status,
         is_published=batch.is_published,
@@ -899,7 +904,24 @@ async def create_admin_batch(
             f"Batch code '{payload.batch_code}' already exists for trip '{trip.slug}'."
         )
 
+    if payload.blocked_seats > payload.total_seats:
+        raise AppError(
+            f"Only {payload.total_seats} seats are free to block.",
+            status_code=422,
+            code="validation_error",
+        )
+    if payload.booking_closes_at is not None:
+        closes_utc = _as_utc(payload.booking_closes_at)
+        if closes_utc is not None and closes_utc > end_of_day_ist(payload.start_date):
+            raise AppError(
+                "Online booking cannot close after the end of the start date (IST).",
+                status_code=422,
+                code="validation_error",
+            )
+
     batch = Batch(**payload.model_dump())
+    if batch.status == "OPEN" and payload.blocked_seats == payload.total_seats:
+        batch.status = "FULL"
     db.add(batch)
     await db.flush()
     _record_audit(
@@ -937,10 +959,27 @@ async def update_admin_batch(
     if next_end < next_start:
         raise ConflictError("endDate must be on or after startDate.")
 
-    if "total_seats" in changes and changes["total_seats"] < batch.seats_filled:
+    next_total = changes.get("total_seats", batch.total_seats)
+    next_blocked = changes.get("blocked_seats", batch.blocked_seats)
+    if "total_seats" in changes and next_total < batch.seats_filled:
         raise ConflictError(
             f"Cannot lower totalSeats below already allocated seats ({batch.seats_filled})."
         )
+    if ("total_seats" in changes or "blocked_seats" in changes) and (
+        batch.seats_filled + next_blocked > next_total
+    ):
+        free_to_block = max(0, next_total - batch.seats_filled)
+        raise ConflictError(f"Only {free_to_block} seats are free to block.")
+
+    next_closes_at = changes.get("booking_closes_at", batch.booking_closes_at)
+    if next_closes_at is not None:
+        closes_utc = _as_utc(next_closes_at)
+        if closes_utc is not None and closes_utc > end_of_day_ist(next_start):
+            raise AppError(
+                "Online booking cannot close after the end of the start date (IST).",
+                status_code=422,
+                code="validation_error",
+            )
 
     _ensure_original_price_above(
         changes.get("original_price_inr", batch.original_price_inr),
@@ -1338,7 +1377,9 @@ async def create_admin_offline_booking(
     if batch.status in {"CANCELLED", "CLOSED"}:
         raise ConflictError(f"Batch is {batch.status} and cannot accept offline bookings.")
 
-    seats_left = batch.total_seats - (batch.booked_seats + batch.reserved_seats)
+    seats_left = (
+        batch.total_seats - (batch.booked_seats + batch.reserved_seats + batch.blocked_seats)
+    )
     overbooking = seats_left < payload.seat_count
     if overbooking:
         if not payload.allow_overbook:
@@ -1540,7 +1581,9 @@ async def create_admin_offline_booking(
 
     if overbooking:
         old_total = batch.total_seats
-        batch.total_seats = batch.booked_seats + batch.reserved_seats + payload.seat_count
+        batch.total_seats = (
+            batch.booked_seats + batch.reserved_seats + batch.blocked_seats + payload.seat_count
+        )
         _record_audit(
             db,
             admin=admin,
@@ -1554,7 +1597,7 @@ async def create_admin_offline_booking(
             },
         )
     batch.booked_seats += payload.seat_count
-    if batch.booked_seats + batch.reserved_seats >= batch.total_seats:
+    if batch.booked_seats + batch.reserved_seats + batch.blocked_seats >= batch.total_seats:
         batch.status = "FULL"
 
     _record_audit(
@@ -1641,34 +1684,56 @@ async def update_admin_booking_status(
         BookingStatus.RESERVED.value,
         BookingStatus.PAYMENT_PENDING.value,
     }:
+        decremented_reserved = case(
+            (
+                Batch.reserved_seats >= booking.seat_count,
+                Batch.reserved_seats - booking.seat_count,
+            ),
+            else_=0,
+        )
         await db.execute(
             update(Batch)
             .where(Batch.id == booking.batch_id)
             .values(
-                reserved_seats=case(
+                reserved_seats=decremented_reserved,
+                status=case(
                     (
-                        Batch.reserved_seats >= booking.seat_count,
-                        Batch.reserved_seats - booking.seat_count,
+                        (Batch.status == "FULL")
+                        & (
+                            Batch.booked_seats + decremented_reserved + Batch.blocked_seats
+                            < Batch.total_seats
+                        ),
+                        "OPEN",
                     ),
-                    else_=0,
+                    else_=Batch.status,
                 ),
-                status=case((Batch.status == "FULL", "OPEN"), else_=Batch.status),
             )
         )
         booking.cancelled_at = datetime.now(UTC)
     elif target == BookingStatus.CANCELLED and previous in TRAVELLING_STATUSES:
+        decremented_booked = case(
+            (
+                Batch.booked_seats >= booking.seat_count,
+                Batch.booked_seats - booking.seat_count,
+            ),
+            else_=0,
+        )
         await db.execute(
             update(Batch)
             .where(Batch.id == booking.batch_id)
             .values(
-                booked_seats=case(
+                booked_seats=decremented_booked,
+                status=case(
                     (
-                        Batch.booked_seats >= booking.seat_count,
-                        Batch.booked_seats - booking.seat_count,
+                        (Batch.status == "FULL")
+                        & (
+                            decremented_booked + Batch.reserved_seats + Batch.blocked_seats
+                            < Batch.total_seats
+                        ),
+                        "OPEN",
                     ),
-                    else_=0,
+                    else_=Batch.status,
                 ),
-                status=case((Batch.status == "FULL", "OPEN"), else_=Batch.status),
             )
         )
         booking.cancelled_at = datetime.now(UTC)

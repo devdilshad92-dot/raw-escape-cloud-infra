@@ -8,6 +8,7 @@ from datetime import date
 from typing import Any
 
 from app.models import Batch, Review, SiteSettings, Trip
+from app.models.batch import is_batch_booking_closed
 from app.schemas.brochure import (
     MAGAZINE_TEMPLATES,
     AdminBrochureRequest,
@@ -228,6 +229,7 @@ def _live_batches(batches: list[Batch], today: date) -> list[dict[str, Any]]:
     )
     rows = []
     for batch in upcoming:
+        closed = is_batch_booking_closed(batch)
         sold_out = batch.status == "FULL" or batch.seats_left <= 0
         rows.append(
             {
@@ -235,10 +237,12 @@ def _live_batches(batches: list[Batch], today: date) -> list[dict[str, Any]]:
                 "dates": _date_range(batch.start_date, batch.end_date),
                 "price": format_inr(batch.price_inr),
                 "original_price": _reference(batch.original_price_inr, batch.price_inr),
-                "availability": "Sold out"
+                "availability": "Bookings closed"
+                if closed
+                else "Sold out"
                 if sold_out
                 else f"{batch.seats_left} seat{'s' if batch.seats_left != 1 else ''} left",
-                "sold_out": sold_out,
+                "sold_out": sold_out or closed,
             }
         )
     return rows

@@ -949,6 +949,7 @@ class BatchDatePillSchema(CamelModel):
     start_date: date
     end_date: date
     seats_left: int
+    booking_closed: bool = False
 
 
 MAX_DATE_PILLS = 3
@@ -966,6 +967,7 @@ class TripBatchCardSchema(CamelModel):
     seats_left: int
     seats_filled: int
     total_seats: int
+    booking_closed: bool = False
     image_url: str
     image_alt: str
     category_slugs: list[str]
@@ -1153,6 +1155,7 @@ class BatchAvailabilitySchema(CamelModel):
     reserved_seats: int
     seats_filled: int
     seats_left: int
+    booking_closed: bool = False
     status: str
     # Badges specific to this departure, e.g. "Full Moon Batch".
     vibe_badges: list[str] = []
