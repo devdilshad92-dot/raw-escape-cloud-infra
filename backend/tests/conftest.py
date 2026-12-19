@@ -20,6 +20,7 @@ from app.core.rate_limit import (
     review_submit_rate_limiter,
     two_factor_rate_limiter,
     waitlist_rate_limiter,
+    weather_preview_rate_limiter,
 )
 from app.integrations.razorpay.client import get_razorpay_gateway
 from app.main import app
@@ -50,6 +51,7 @@ def reset_rate_limiter() -> None:
     payment_rate_limiter.reset()
     portal_session_rate_limiter.reset()
     lead_submit_rate_limiter.reset()
+    weather_preview_rate_limiter.reset()
 
 
 @pytest.fixture

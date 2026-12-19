@@ -429,7 +429,7 @@ async def test_admin_saves_and_returns_brochure_customizer_fields(
         {"tripHighlights": [{"icon": "rocket", "label": "x", "value": "y"}]},
         {"tripHighlights": [{"icon": "sun", "label": "x", "value": "y"}] * 7},
         {"hotelDetails": [{"city": "A", "nights": 99, "propertyName": "B"}]},
-        {"itinerary": [{"day": 1, "title": "a", "description": "b", "meals": ["Brunch"]}]},
+        {"itinerary": [{"day": 1, "title": "a", "description": "b", "meals": ["x" * 41]}]},
     ],
 )
 async def test_admin_rejects_invalid_customizer_values(
