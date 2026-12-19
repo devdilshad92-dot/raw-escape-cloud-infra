@@ -81,6 +81,13 @@ from app.models.finance import (
     FinanceEntryKind,
     ReimbursementMethod,
 )
+from app.models.location import (
+    Location,
+    LocationLink,
+    LocationRelation,
+    LocationStatus,
+    LocationType,
+)
 from app.models.loyalty import LoyaltyEntry, LoyaltyEntryKind
 from app.models.messaging import (
     Campaign,
@@ -192,6 +199,11 @@ __all__ = [
     "LeadScore",
     "LeadSourceChannel",
     "LeadStatus",
+    "Location",
+    "LocationLink",
+    "LocationRelation",
+    "LocationStatus",
+    "LocationType",
     "LoyaltyEntry",
     "LoyaltyEntryKind",
     "MediaAsset",

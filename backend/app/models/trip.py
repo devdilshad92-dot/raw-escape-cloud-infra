@@ -142,6 +142,12 @@ class Trip(TimestampMixin, Base):
     slug: Mapped[str] = mapped_column(String(120), unique=True, index=True, nullable=False)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     location_summary: Mapped[str] = mapped_column(String(200), nullable=False)
+    location_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("locations.id", ondelete="RESTRICT"),
+        index=True,
+        nullable=True,
+    )
     duration_label: Mapped[str] = mapped_column(String(60), nullable=False)
     difficulty: Mapped[str] = mapped_column(String(40), nullable=False, default="Moderate")
     # Broad area used by the homepage region filter, e.g. "Western Ghats" or "Himalayas".

@@ -271,9 +271,9 @@ booking not payable/refundable, `502 payment_gateway_error`,
 | POST | `/api/admin/categories` | `content_manager` | 201 | `AdminCategoryResponse` |
 | PATCH | `/api/admin/categories/{categoryId}` | `content_manager` | 200 | `AdminCategoryResponse` |
 | DELETE | `/api/admin/categories/{categoryId}` | `content_manager` | 204 | — |
-| GET | `/api/admin/trips` | `content_manager`, `operations_manager`, `trek_leader` | 200 | `AdminTripResponse[]` |
-| POST | `/api/admin/trips` | `content_manager`, `operations_manager` | 201 | `AdminTripResponse` |
-| PATCH | `/api/admin/trips/{tripId}` | `content_manager`, `operations_manager` | 200 | `AdminTripResponse` |
+| GET | `/api/admin/trips` | `content_manager`, `operations_manager`, `trek_leader` | 200 | `AdminTripResponse[]` (includes optional `locationId`) |
+| POST | `/api/admin/trips` | `content_manager`, `operations_manager` | 201 | `AdminTripResponse` (accepts optional `locationId`) |
+| PATCH | `/api/admin/trips/{tripId}` | `content_manager`, `operations_manager` | 200 | `AdminTripResponse` (omit `locationId` to keep, send `null` to clear) |
 | DELETE | `/api/admin/trips/{tripId}` | `super_admin` only | 204, or 409 when the trip has bookings or quotations | — |
 | GET | `/api/admin/batches?trip_id=` | `operations_manager`, `finance_manager`, `trek_leader` | 200 | `AdminBatchResponse[]` |
 | POST | `/api/admin/batches` | `operations_manager` | 201 | `AdminBatchResponse` |
@@ -1690,3 +1690,31 @@ A month that only refunds an earlier month's payment shows a negative tax share.
 - Issued invoices are never changed; `invoiceNeedsCorrection` asks staff to use the existing
   correction.
 - Travel credits and moving part of a group are not built yet.
+
+## Location library (Upgrade 4.0 Stage 1)
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/api/admin/locations` | ops, content | Filters: `search`, `country`, `state`, `district`, `type` (repeated), `status`, `archived` (`active`/`archived`/`all`), `relatedTo`, `ids` (max 50), `page`, `pageSize` (1–100, default 25) |
+| GET | `/api/admin/locations/facets` | ops, content | Distinct sorted `countries`, `states` (filtered by `country`), `districts` (filtered by `country` and `state`); active places only |
+| GET | `/api/admin/locations/duplicates` | ops | Query: `name`, `state`, `district` (repeated), `latitude`, `longitude`, `excludeId`; includes archived, returns up to 10 |
+| POST | `/api/admin/locations` | ops | 201. `confirmDuplicate: true` saves past duplicate warnings (`409 possible_duplicate`) |
+| GET | `/api/admin/locations/{id}` | ops, content | Full place record with `related` (`out`/`in`), `children`, `missing` labels, `mapUrl`, `tripCount` |
+| PUT | `/api/admin/locations/{id}` | ops | Full replacement of the place and its own outgoing `related` links; archived places return `409` |
+| GET | `/api/admin/locations/{id}/usage` | ops | Trips currently linked to this place (`id`, `title`, `slug`, `isPublished`) |
+| POST | `/api/admin/locations/{id}/verify` | super admin | Requires a non-empty `source` and an active place; idempotent and keeps the first verification date |
+| POST | `/api/admin/locations/{id}/archive` | ops | Idempotent; allowed while trips link to the place. There is no delete endpoint |
+| POST | `/api/admin/locations/{id}/restore` | ops | Idempotent |
+
+- `super_admin` and `operations_manager` see every place. `content_manager` sees only active,
+  `VERIFIED`, `isPublic: true` places across list, facets, detail, `related`, `children`, and
+  `parentName`; hidden ids return `404`.
+- Editing factual fields (`name`, `altNames`, `types`, `parentId`, `country`, `countryCode`,
+  `state`, `districts`, `region`, `town`, `latitude`, `longitude`, `elevationM`, or `source`) on
+  a `VERIFIED` place resets it to `REVIEW`. Editing only `description`, `sourceReference`,
+  `isPublic`, `timezone`, or `related` keeps it `VERIFIED`.
+- Admin trips accept and return `locationId` (omitting on `PATCH` keeps it, `null` clears it).
+  Linking a place does not alter any other trip field, and `locationId` is never exposed on
+  public trip schemas, public endpoints, or content version snapshots.
+- Every create, update (changed field names only), verify, archive, and restore writes an
+  `AuditLog` row in the same transaction.
