@@ -34,6 +34,8 @@ interface AdminFinancePnlPanelProps {
   canManageExpenses?: boolean;
   /** Super admin: jump to Team & Roles payroll. */
   onOpenPayroll?: () => void;
+  /** Change it to reload the figures for the month on screen. */
+  refreshKey?: number;
 }
 
 function currentYearMonth(): string {
@@ -405,10 +407,20 @@ function EntryList({
       {entries.map((entry) => (
         <li key={entry.id} className="flex flex-wrap items-center gap-2 p-3">
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-admin-gray-900">
-              {categoryLabel(entry.kind, entry.category)}
+            <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-admin-gray-900">
+              <span>{categoryLabel(entry.kind, entry.category)}</span>
               {entry.kind === 'MARGIN' && (
-                <span className="ml-2 rounded-full bg-admin-green-50 px-2 py-0.5 text-xs text-admin-green-700">margin</span>
+                <span className="rounded-full bg-admin-green-50 px-2 py-0.5 text-xs text-admin-green-700">margin</span>
+              )}
+              {entry.approvalStatus === 'PENDING' && (
+                <span className="rounded-full bg-[#FFEDD5] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#9A5800]">
+                  Pending
+                </span>
+              )}
+              {entry.approvalStatus === 'REJECTED' && (
+                <span className="rounded-full bg-[#FFDAD6] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#93000A]">
+                  Rejected
+                </span>
               )}
             </p>
             <p className="truncate text-xs text-admin-gray-500">
@@ -416,6 +428,9 @@ function EntryList({
               {entry.note ? ` · ${entry.note}` : ''}
               {entry.updatedAt !== entry.createdAt ? ' · edited' : ''}
             </p>
+            {entry.approvalStatus === 'REJECTED' && entry.decisionNote && (
+              <p className="mt-0.5 text-xs text-[#93000A]">Rejected: {entry.decisionNote}</p>
+            )}
           </div>
           <p className={`text-sm font-semibold tabular-nums ${entry.kind === 'MARGIN' ? 'text-admin-green-700' : 'text-admin-gray-900'}`}>
             {entry.kind === 'MARGIN' ? '+' : '−'}
@@ -623,6 +638,11 @@ export function AdminBatchLedgerDrawer({
               <div className="rounded-xl bg-white p-3">
                 <dt className="text-xs text-admin-gray-500">Expenses</dt>
                 <dd className="font-semibold tabular-nums">−{formatPaise(pnl.expensePaise)}</dd>
+                {(pnl.pendingExpensesPaise ?? 0) > 0 && (
+                  <dd className="mt-0.5 text-[11px] font-medium text-[#9A5800] tabular-nums">
+                    Pending, not counted: {formatPaise(pnl.pendingExpensesPaise ?? 0)}
+                  </dd>
+                )}
               </div>
               <div className={`rounded-xl p-3 ${pnl.netProfitPaise < 0 ? 'bg-red-50 text-red-900' : 'bg-gradient-to-br from-admin-green-800 to-admin-green-950 text-white'}`}>
                 <dt className="text-xs opacity-80">Net batch profit</dt>
@@ -670,6 +690,7 @@ export function AdminFinancePnlPanel({
   canManageOverheads = true,
   canManageExpenses = true,
   onOpenPayroll,
+  refreshKey = 0,
 }: AdminFinancePnlPanelProps) {
   const [month, setMonth] = useState<string>(currentYearMonth);
   const [pnl, setPnl] = useState<AdminFinancePnlResponse | null>(null);
@@ -699,7 +720,7 @@ export function AdminFinancePnlPanel({
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
-  }, [load]);
+  }, [load, refreshKey]);
 
   const overheadLedger = useLedgerActions(getToken, () => load());
 
@@ -803,6 +824,11 @@ export function AdminFinancePnlPanel({
                               </span>
                             ) : (
                               <span className="tabular-nums text-amber-800">exp {formatPaise(row.expensePaise)}</span>
+                            )}
+                            {(row.pendingExpensesPaise ?? 0) > 0 && (
+                              <span className="tabular-nums font-medium text-[#9A5800]">
+                                Pending, not counted: {formatPaise(row.pendingExpensesPaise ?? 0)}
+                              </span>
                             )}
                           </span>
                           <span className="mt-2 block h-1.5 w-full overflow-hidden rounded-full bg-admin-gray-100" aria-hidden>
