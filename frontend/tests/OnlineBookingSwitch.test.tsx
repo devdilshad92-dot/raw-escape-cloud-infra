@@ -84,4 +84,57 @@ describe('AdminOnlineBookingSwitch', () => {
     expect(screen.queryByLabelText('Message shown to customers')).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
+
+  it('pauses and resumes offers, and keeps points and credit for a super admin', async () => {
+    const state: Record<string, unknown> = {
+      enabled: true,
+      message: null,
+      onlinePaymentsPaused: false,
+      promoCodesPaused: false,
+      squadReferralsPaused: false,
+      loyaltyPaused: false,
+      travelCreditPaused: false,
+    };
+    const sent: unknown[] = [];
+    let fail = false;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (init?.method === 'PATCH') {
+        expect(String(input)).toMatch(/\/api\/admin\/online-booking\/pauses$/);
+        if (fail) {
+          return new Response(JSON.stringify({ error: { message: 'Server unavailable' } }), {
+            status: 500,
+          });
+        }
+        const body = JSON.parse(String(init.body));
+        sent.push(body);
+        Object.assign(state, body);
+      }
+      return new Response(JSON.stringify(state), { status: 200 });
+    });
+    const getToken = vi.fn().mockResolvedValue('token');
+
+    const ops = render(<AdminOnlineBookingSwitch getToken={getToken} canManage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Pause promo codes' }));
+    expect(await screen.findByRole('button', { name: 'Resume promo codes' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pause loyalty points' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pause travel credit' })).not.toBeInTheDocument();
+    ops.unmount();
+
+    render(<AdminOnlineBookingSwitch getToken={getToken} canManage isSuperAdmin />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Resume promo codes' }));
+    expect(await screen.findByRole('button', { name: 'Pause promo codes' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Pause travel credit' }));
+    expect(await screen.findByRole('button', { name: 'Resume travel credit' })).toBeInTheDocument();
+    expect(sent).toEqual([
+      { promoCodesPaused: true },
+      { promoCodesPaused: false },
+      { travelCreditPaused: true },
+    ]);
+
+    // A failed save must not look paused.
+    fail = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Pause online payments' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Server unavailable');
+    expect(screen.getByRole('button', { name: 'Pause online payments' })).toBeInTheDocument();
+  });
 });

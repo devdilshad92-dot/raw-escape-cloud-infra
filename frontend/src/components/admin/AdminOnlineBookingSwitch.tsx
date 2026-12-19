@@ -4,10 +4,13 @@ import {
   updateOnlineBookingStatus,
 } from '../../services/adminCmsApi';
 import type { OnlineBookingStatus } from '../../types/admin';
+import { AdminPauseList } from './AdminPauseList';
 
 interface AdminOnlineBookingSwitchProps {
   getToken: () => Promise<string | null>;
   canManage: boolean;
+  /** Points and travel credit belong to the super admin. */
+  isSuperAdmin?: boolean;
 }
 
 const HELPER_TEXT =
@@ -20,6 +23,7 @@ const HELPER_TEXT =
 export function AdminOnlineBookingSwitch({
   getToken,
   canManage,
+  isSuperAdmin = false,
 }: AdminOnlineBookingSwitchProps) {
   const inputId = useId();
   const [status, setStatus] = useState<OnlineBookingStatus | null>(null);
@@ -205,6 +209,16 @@ export function AdminOnlineBookingSwitch({
             </button>
           </div>
         </div>
+      )}
+
+      {!isLoading && status !== null && (
+        <AdminPauseList
+          status={status}
+          getToken={getToken}
+          canManage={canManage}
+          isSuperAdmin={isSuperAdmin}
+          onChange={setStatus}
+        />
       )}
     </section>
   );

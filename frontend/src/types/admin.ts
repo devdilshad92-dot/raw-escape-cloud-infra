@@ -185,8 +185,17 @@ export interface AdminSettingsRecord extends AdminSettingsPayload {
   socialWebhookSecretSet?: boolean;
 }
 
+/** Temporary pauses saved by `PATCH /api/admin/online-booking/pauses`. */
+export interface PauseFlags {
+  onlinePaymentsPaused: boolean;
+  promoCodesPaused: boolean;
+  squadReferralsPaused: boolean;
+  loyaltyPaused: boolean;
+  travelCreditPaused: boolean;
+}
+
 /** Temporary kill-switch state for new online bookings (`/api/admin/online-booking`). */
-export interface OnlineBookingStatus {
+export interface OnlineBookingStatus extends Partial<PauseFlags> {
   enabled: boolean;
   message: string | null;
   /** Whether Razorpay keys are configured on the server (keys themselves are never sent). */

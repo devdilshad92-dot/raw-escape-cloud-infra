@@ -47,6 +47,7 @@ import type {
   AdminTripUpdateInput,
   AuditLogEntry,
   OnlineBookingStatus,
+  PauseFlags,
   PresignedUploadInput,
   PresignedUploadResponse,
   RefundCreateInput,
@@ -157,6 +158,18 @@ export function updateOnlineBookingStatus(
     token,
     { method: 'PUT', body: JSON.stringify(status) },
     'Unable to update online booking status',
+  );
+}
+
+export function updatePauses(
+  token: string,
+  changes: Partial<PauseFlags>,
+): Promise<OnlineBookingStatus> {
+  return adminFetch<OnlineBookingStatus>(
+    '/api/admin/online-booking/pauses',
+    token,
+    { method: 'PATCH', body: JSON.stringify(changes) },
+    'Unable to change the pause',
   );
 }
 

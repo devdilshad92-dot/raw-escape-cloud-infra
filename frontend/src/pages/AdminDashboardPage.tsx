@@ -872,6 +872,7 @@ export function AdminDashboardPage() {
                   <AdminOnlineBookingSwitch
                     getToken={getValidAccessToken}
                     canManage={capabilities.canUpdateBookingStatus}
+                    isSuperAdmin={admin.role === 'super_admin'}
                   />
                   {capabilities.canManageChangeRequests && (
                     <AdminChangeRequestsPanel getToken={getValidAccessToken} />
