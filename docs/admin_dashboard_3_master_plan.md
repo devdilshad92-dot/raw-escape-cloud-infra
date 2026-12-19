@@ -23,7 +23,7 @@ PostgreSQL application; nothing is rebuilt and no working feature is removed. In
 | 3 | Launch: `TODO.md` Phases 3 and 4 | Docker, AWS, CI/CD and monitoring are done by the project owner |
 | 4 | Booking productivity, notifications, tasks, receipts | Built |
 | 5 | Customer CRM, sales pipeline, quotations | Built |
-| 6 | Finance depth, vendors, approvals | Built; GST invoices wait for registration |
+| 6 | Finance depth, vendors, approvals | Built. Standard invoicing: approved for implementation. GST registration: optional, disabled by default. Live GST tax treatment: pending registration and accounting review |
 | 7 | Advanced field operations | Built; offline mode waits for a retention decision |
 | 8 | Loyalty, campaigns, messaging | Built for manual WhatsApp; automatic sending needs a provider |
 | 9 | CMS, brochure and media depth, customer portal | Built |
@@ -52,7 +52,7 @@ Component names are in `frontend/src/components/admin/`; services are in `backen
 | 12 | Sales pipeline and quotations | Built | None |
 | 13 | WhatsApp templates | Built | None |
 | 14 | Communication automation | Partial, External | Meta template approval, delivery status, automatic reminders |
-| 15 | Finance and expenses | Partial, Approval | GST invoices wait for registration |
+| 15 | Finance and expenses | Partial | Standard invoicing: approved for implementation. GST registration: optional, disabled by default. Live GST tax treatment: pending registration and accounting review |
 | 16 | Vendors | Built | None |
 | 17 | Loyalty and referrals | Built | Off until the owner sets the rates |
 | 18 | Marketing campaigns | Partial, External | Automatic sending, email, attribution |
@@ -127,5 +127,5 @@ Super admins have access to every endpoint.
 | Email provider | Phase 8 email campaigns |
 | Retention period for ID photos and medical notes | Launch, phase 7 offline mode |
 | Policy for refunding gear payments on cancellation | Phase 4 cancellations |
-| GST registration status | Phase 6 tax invoices |
+| GST registration and accountant review | Live GST tax treatment only; standard invoices and receipts do not wait for it |
 | AI provider, budget and data rules | Phase 10 assistant |
