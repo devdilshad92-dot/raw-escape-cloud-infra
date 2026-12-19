@@ -171,6 +171,22 @@ class SiteSettings(TimestampMixin, Base):
         Boolean, nullable=False, default=True, server_default=true()
     )
     online_booking_paused_message: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # Temporary pauses, kept apart from each feature's own settings so resuming restores them.
+    online_payments_paused: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    promo_codes_paused: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    squad_referrals_paused: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    loyalty_paused: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    travel_credit_paused: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     # Departure readiness checklist and alert thresholds (managed separately from CMS settings).
     operations_config: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     # Alert thresholds and suggestions (super admin only; see InsightsConfig).
