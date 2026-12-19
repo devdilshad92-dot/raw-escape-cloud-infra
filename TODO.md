@@ -177,7 +177,7 @@ fields stay optional behind a CMS toggle that is off by default.
 - [x] Print-ready A4 trip leader field manifest PDF (`GET /api/admin/bookings/export.pdf`, WeasyPrint) with emergency contacts, gear checklist and highlighted balance-due alerts
 - [x] Admin batch expense and net profit (P&L) tracker: itemized `finance_entries` ledger in integer paise (per-batch expenses, overheads), P&L computed from captured payments, processed refunds and ledger lines, with a quick expense logger in the Money workspace
 - [x] Attach bills/receipts to finance ledger entries (private S3, presigned upload, authorized download)
-- [ ] Travel credit / reschedule voucher system for weather-postponed batches (auditable issue, redemption and expiry; separate from refunds)
+- [x] Travel credit (issue, use, return, cancel and expiry; separate from refunds). Off until a super admin sets how long it lasts
 
 #### Legal Compliance, Waivers, Insurance & Payment Receipts
 
@@ -221,10 +221,10 @@ Status per feature group: `docs/admin_dashboard_3_master_plan.md`.
 - [x] Analytics with saved reports and Excel export; internal automation rules with their own worker
 - [x] Admin dark mode, pinned and recent tabs, sign-in sessions, accessibility pass
 - [x] Two-factor sign-in for staff (optional per person; set `TWO_FACTOR_KEY` first) and payment webhook history
-- [ ] Cancel part of a group booking (needs a refund policy)
+- [x] Cancel or move part of a group booking (the charge is entered by hand until a policy is published)
 - [x] Repeat-safe refunds, and offline refunds for any captured payment
 - [x] Cancellation policy versions and partial cancellation (backend; no policy active)
-- [ ] Cancellation screens, travel credits and rescheduling (plan in `docs/cancellation_and_travel_credit_plan.md`)
+- [x] Cancellation screens, travel credits and rescheduling (plan in `docs/cancellation_and_travel_credit_plan.md`)
 - [x] WhatsApp Desk: saved drafts, payment link, payment proof upload
 - [x] Booking cutoff time and held-back seats per batch
 - [x] Cancel a wrongly recorded vendor payment, with a reason
@@ -249,7 +249,8 @@ Status per feature group: `docs/admin_dashboard_3_master_plan.md`.
 - [x] Batch 1: itinerary details, quick facts, section links, gallery, departures, booking card and sheet
 - [ ] Fill in the missing weather locations and altitudes (the Trips list shows what each trek lacks)
 - [x] Trek form: say why Save is blocked, and move to the missing field
-- [ ] Smart upgrade 4.0 (checklist in `docs/raw_escape_smart_upgrade_plan.md`, Stage 0 awaiting approval)
+- [x] Smart upgrade 4.0 app stages (checklist and leftovers in `docs/raw_escape_smart_upgrade_plan.md`)
+- [ ] Owner decisions: publish a refund policy, set credit validity, approve trek places, review alert limits
 - [x] Replace the free Open-Meteo forecast: its terms do not allow commercial use (now MET Norway)
 - [x] Smart trek creation (4.0 Stage 2): suggestions, day details, choice lists, templates, copy, progress
 - [ ] Set a real `WEATHER_CONTACT` and check the forecast against the live MET Norway service

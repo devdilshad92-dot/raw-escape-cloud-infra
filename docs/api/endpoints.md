@@ -1782,3 +1782,45 @@ on admin, public detail, and content-version snapshots.
 
 Every write to form options (`form_options.updated`) and trek templates writes an `AuditLog` row.
 There is no template apply endpoint.
+
+## Travel credit, moving seats and gear handover
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET, PUT | `/api/admin/travel-credit-settings` | ops, finance; PUT super admin | `{ enabled, validMonths }`. Off by default |
+| GET | `/api/admin/travel-credits` | ops, finance | Credits with the total still owed |
+| POST | `/api/admin/travel-credits/{id}/cancel` | refund permission | Body `{ reason }` |
+| GET, POST | `/api/admin/bookings/{id}/travel-credits` | ops, finance; POST refund permission | POST gives credit for a cancellation. Required `Idempotency-Key` |
+| POST | `/api/admin/bookings/{id}/travel-credits/redeem` | ops, finance | `{ creditId, amountInr }`. Required `Idempotency-Key` |
+| POST | `/api/admin/bookings/{id}/travel-credits/restore` | ops, finance | `{ creditId }`. Takes the credit off the booking |
+| POST | `/api/admin/bookings/{id}/moves/preview` | ops | Figures only |
+| POST | `/api/admin/bookings/{id}/moves` | ops | Required `Idempotency-Key`. Moves seats to another departure, also of another trek |
+| POST | `/api/admin/bookings/{id}/cancellations/{cancellationId}/return-moved-money` | refund permission | Sends moved money back to the booking where it was paid |
+| GET, PUT | `/api/admin/bookings/{id}/gear` | ops, trek leader (own departures) | Handover status per gear line |
+
+- When part of a group moves, paid money moves in proportion to the price of those seats. Gear and
+  an earlier cancellation charge stay paid on the first booking.
+- Confirming sends the previewed figures back. If they changed meanwhile, the answer is 409.
+
+## Refund rules for customers
+
+- `GET /api/public/trips/{slug}/refund-rules`: the policy in force, or `null`.
+- `POST /api/public/bookings` takes `acceptedPolicyId`. While a policy is in force and the id is
+  missing or old, the answer is 409 with code `refund_policy_not_accepted`.
+
+## Insights
+
+| Method | Path | Who |
+|---|---|---|
+| GET, PUT | `/api/admin/insights-settings` | super admin |
+| GET | `/api/admin/insights/projections` | ops, finance (expense permission) |
+| GET, PUT | `/api/admin/batches/{batchId}/cost-estimates` | ops, finance (expense permission) |
+| GET | `/api/admin/insights/demand` | ops, finance |
+| GET | `/api/admin/insights/waitlist-matches`, `/lead-priorities`, `/follow-ups` | ops |
+| GET | `/api/admin/finance/review`, `/api/admin/finance/cash-flow` | finance |
+| GET | `/api/admin/batches/{batchId}/leader-suggestions` | ops |
+| GET | `/api/admin/data-quality` | ops, content |
+
+Super admins may use all of them. Everything is calculated when asked and only suggests: none of
+these routes changes a price, seat count, refund or message. Formulas are in
+[the admin intelligence plan](../admin_intelligence_4_master_plan.md).

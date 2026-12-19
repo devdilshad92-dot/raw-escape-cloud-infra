@@ -1,6 +1,6 @@
 # Raw Escape smart upgrade 4.0: master plan
 
-Stage 0 review, 2026-12-19. Nothing after Stage 0 starts without the owner's approval.
+Started 2026-12-19. The owner approved all app stages the same day; DevOps work stays out.
 
 Detail lives in three companion plans:
 
@@ -12,20 +12,24 @@ Detail lives in three companion plans:
 
 Update this list as work lands. One stage at a time, with a review stop after each.
 
-- [x] Stage 0: review, architecture, documents (**waiting for approval**)
+- [x] Stage 0: review, architecture, documents
 - [x] Stage 1: location library (L1 to L3), built 2026-12-19, waiting for owner review
 - [x] Stage 2: smart trek creation (L4 to L11). Built locally 2026-12-19, awaiting owner review. Internet place search (L5) is not built: it needs an approved outside service
 - [x] Stage 3: [research the eight existing treks](trek_place_research.md) (L12). Proposals only, nothing saved; owner to approve each value
-- [ ] Stage 4: booking and financial analysis (C1); mostly written already, needs owner decisions
-- [ ] Stage 5: cancellations and travel credit (C2 to C7)
+- [x] Stage 4: booking and financial analysis (C1)
+- [x] Stage 5: cancellations and travel credit (C2 to C7), no policy active and credit switched off
   - [x] Repeat-safe refunds, offline refunds for any captured payment
-  - [x] Policy versions, partial cancellation, preview and confirm (backend only, no active policy)
-  - [ ] Screens, gear fulfilment, travel credit, rescheduling, customer-facing policy
-- [ ] Stage 6: readiness, break-even, attention, data quality (I1 to I4, I14)
-- [ ] Stage 7: demand, waitlist, leads, follow-ups (I5 to I9)
-- [ ] Stage 8: finance review, cash flow, staff and resources (I10 to I12)
-- [ ] Stage 9: command palette, summaries, automation, settings (I13, I15 to I17)
-- [ ] Stage 10: full quality check
+  - [x] Policy versions, partial cancellation, preview and confirm (no active policy)
+  - [x] Screens, gear handover, travel credit, moving seats, refund rules on the trek page and at checkout
+- [x] Stage 6: readiness, break-even, attention, data quality (I1 to I4, I14)
+- [x] Stage 7: demand, waitlist, leads, follow-ups (I5 to I9)
+- [x] Stage 8: finance review, cash flow, staff and resources (I10 to I12)
+- [x] Stage 9: command palette, summaries, automation, settings (I13, I15 to I17)
+- [x] Stage 10: full quality check
+
+Not built, because each needs a decision or a service first: internet place search, required
+equipment lists per trek, tracking when a customer opens a quotation, customer matching by email or
+name while typing, opening and closing cash, automatic messages, and offline check-in.
 
 The cancellation backend was approved and started before this plan arrived. It was finished rather
 than left half-built. No policy is active, so it changes nothing for customers.
@@ -35,8 +39,8 @@ than left half-built. No policy is active, so it changes nothing for customers.
 | Item | State |
 |---|---|
 | Branches | `feat/fastapi-backend` is merged into `feat/frontend-ui`. Nothing pushed |
-| Database version | One head: `d5f7b9c1e3a5`, after `c4e6a8b0d2f4`, after `b2d4f6a8c0e2` |
-| Local database | Still at `b2d4f6a8c0e2`; needs `alembic upgrade head` before running the current backend |
+| Database version | One head: `d2f4a6b8c0e3` |
+| Local database | Still at `d5f7b9c1e3a5`; needs `alembic upgrade head` before running the current backend |
 | Backend tests | 797 passed, 18 skipped. Two PostgreSQL race tests for refunds and cancellations passed separately |
 | Frontend tests | 760 passed, build passed, lint has 0 errors and 3 warnings |
 | Migration check | Both new migrations ran on a copy of the local data. Bookings, payments, totals, travellers and trek content were unchanged |
