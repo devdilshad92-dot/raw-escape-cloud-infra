@@ -21,6 +21,7 @@ from app.schemas.admin_cms import (
     AdminBatchResponse,
     AdminBatchUpdateRequest,
     AdminBookingRosterUpdateRequest,
+    AdminBookingSearchRequest,
     AdminBookingStatusUpdateRequest,
     AdminBookingSummaryResponse,
     AdminCategoryCreateRequest,
@@ -520,6 +521,42 @@ async def admin_list_bookings(
         status_filter=status_filter,
         source=source,
         search=search,
+    )
+
+
+@admin_cms_router.post("/bookings/search", response_model=list[AdminBookingSummaryResponse])
+async def admin_search_bookings(
+    payload: AdminBookingSearchRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_ROSTER_READ_GUARD)],
+) -> list[AdminBookingSummaryResponse]:
+    """Same list as GET /bookings with the filters in the body."""
+    return await admin_list_bookings(
+        db, admin, payload.trip_id, payload.batch_id, payload.status, payload.source, payload.search
+    )
+
+
+@admin_cms_router.post("/bookings/export.xlsx")
+async def admin_export_bookings_xlsx_search(
+    payload: AdminBookingSearchRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+) -> Response:
+    """Same workbook as the GET export with the filters in the body."""
+    return await admin_export_bookings_xlsx(
+        db, admin, payload.trip_id, payload.batch_id, payload.status, payload.source, payload.search
+    )
+
+
+@admin_cms_router.post("/bookings/export.pdf")
+async def admin_export_bookings_pdf_search(
+    payload: AdminBookingSearchRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_ROSTER_READ_GUARD)],
+) -> Response:
+    """Same manifest as the GET export with the filters in the body."""
+    return await admin_export_bookings_pdf(
+        db, admin, payload.trip_id, payload.batch_id, payload.status, payload.source, payload.search
     )
 
 

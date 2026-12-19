@@ -962,6 +962,16 @@ class AdminGearPaymentSummary(CamelModel):
     created_at: datetime
 
 
+class AdminBookingSearchRequest(CamelModel):
+    """Booking filters sent in the body, so typed names and phones stay out of access logs."""
+
+    trip_id: uuid.UUID | None = None
+    batch_id: uuid.UUID | None = None
+    status: str | None = Field(default=None, max_length=30)
+    source: str | None = Field(default=None, max_length=20)
+    search: str | None = Field(default=None, max_length=120)
+
+
 class AdminBookingSummaryResponse(CamelModel):
     id: uuid.UUID
     public_reference: str

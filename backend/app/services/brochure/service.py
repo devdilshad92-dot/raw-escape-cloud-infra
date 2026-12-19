@@ -3,13 +3,13 @@
 import asyncio
 import re
 import uuid
-from datetime import date
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from starlette.concurrency import run_in_threadpool
 
+from app.core.clock import today_ist
 from app.core.config import get_settings
 from app.core.exceptions import NotFoundError
 from app.core.rate_limit import brochure_rate_limiter
@@ -93,7 +93,7 @@ async def _render_html(
         reviews=reviews,
         options=options,
         site_url=get_settings().public_site_url,
-        today=date.today(),
+        today=today_ist(),
         is_custom_quote=is_custom_quote,
     )
     # Image prefetching performs blocking network I/O, so render in a worker thread.

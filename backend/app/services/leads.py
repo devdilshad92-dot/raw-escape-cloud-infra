@@ -14,6 +14,7 @@ from app.core.config import get_settings
 from app.core.exceptions import AppError, NotFoundError, UnauthorizedError
 from app.core.phone import to_e164
 from app.core.rate_limit import lead_submit_rate_limiter
+from app.core.search import like_pattern
 from app.integrations.google_sheets.client import post_lead_row
 from app.models import (
     AdminUser,
@@ -277,12 +278,12 @@ async def list_admin_leads(
                 EnquiryLead.follow_up_on <= today + timedelta(days=6),
             )
     if search and search.strip():
-        pattern = f"%{search.strip()}%"
+        pattern = like_pattern(search.strip())
         stmt = stmt.where(
             or_(
-                EnquiryLead.full_name.ilike(pattern),
-                EnquiryLead.phone.ilike(pattern),
-                EnquiryLead.interested_trip_slug.ilike(pattern),
+                EnquiryLead.full_name.ilike(pattern, escape="\\"),
+                EnquiryLead.phone.ilike(pattern, escape="\\"),
+                EnquiryLead.interested_trip_slug.ilike(pattern, escape="\\"),
             )
         )
     return list((await db.scalars(stmt)).all())

@@ -11,6 +11,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.search import like_pattern
 from app.models import Batch, Booking, BookingSource, BookingStatus, EnquiryLead
 
 MAX_EXPORT_ROWS = 1000
@@ -97,13 +98,13 @@ async def load_export_bookings(
         elif normalized_source == "OFFLINE":
             stmt = stmt.where(Booking.booking_source != BookingSource.WEBSITE.value)
     if search:
-        pattern = f"%{search.strip()}%"
+        pattern = like_pattern(search.strip())
         stmt = stmt.where(
             or_(
-                Booking.public_reference.ilike(pattern),
-                Booking.lead_name.ilike(pattern),
-                Booking.lead_email.ilike(pattern),
-                Booking.lead_phone.ilike(pattern),
+                Booking.public_reference.ilike(pattern, escape="\\"),
+                Booking.lead_name.ilike(pattern, escape="\\"),
+                Booking.lead_email.ilike(pattern, escape="\\"),
+                Booking.lead_phone.ilike(pattern, escape="\\"),
             )
         )
     result = await db.execute(stmt)

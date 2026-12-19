@@ -89,6 +89,16 @@ class AdminLeadResponse(CamelModel):
     updated_at: datetime
 
 
+class AdminLeadSearchRequest(CamelModel):
+    """Lead filters sent in the body, so typed names and phones stay out of access logs."""
+
+    score: LeadScoreValue | None = None
+    status: LeadStatusValue | None = None
+    search: str | None = Field(default=None, max_length=120)
+    assignee: str | None = Field(default=None, max_length=64)
+    follow_up: Literal["overdue", "today", "week"] | None = None
+
+
 class AdminLeadUpdateRequest(CamelModel):
     status: LeadStatusValue | None = None
     # Send null or "" to clear.
