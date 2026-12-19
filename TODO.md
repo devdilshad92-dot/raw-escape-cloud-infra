@@ -184,7 +184,10 @@ fields stay optional behind a CMS toggle that is off by default.
 - [x] Basic safety waiver and medical self-declaration on the booking pass (acceptance timestamp, emergency contact, blood group, medical notes)
 - [ ] Full indemnity waiver: CMS-editable legal text with a version number, per-traveller acceptance with signature, and PDF archival in private S3
 - [x] Downloadable booking payment receipt PDF (WeasyPrint) built from payment records, with CMS company details and no GST wording
-- [ ] GST invoices (`gstin`, `sacCode`, `gstPercent`) and a signature/stamp image, once the company is GST-registered
+- [x] Standard invoicing, approved for implementation: numbered invoices, advance, balance and refund receipts with branded PDFs, register, export, void and correct, and expiring share links
+- [x] GST registration settings: optional, disabled by default (super admin, System > Business & tax)
+- [ ] Live GST tax treatment: pending registration and accounting review (tax on advances, credit notes for refunds, and charging tax on top of the price at checkout)
+- [ ] Signature or stamp image on invoices
 - [ ] Optional adventure travel insurance checkout add-on, with policy number tracking on the field manifest
 - [ ] CMS-managed batch emergency and SOS contacts (nearest hospital, forest range office, rescue team) on the pass and field manifest
 - [x] Traveller ID photo upload for forest-permit treks (client-compressed, private S3, presigned PUT/GET, token-gated customer roster with masked ID numbers)
@@ -223,6 +226,7 @@ Status per feature group: `docs/admin_dashboard_3_master_plan.md`.
 - [x] Booking cutoff time and held-back seats per batch
 - [x] Cancel a wrongly recorded vendor payment, with a reason
 - [x] Staff availability calendar, reimbursements and notification preferences
+- [x] Invoices and receipts with optional GST (off by default)
 - [ ] Automatic WhatsApp or email sending (needs a provider, approved templates and a budget)
 - [ ] Offline check-in for trek leaders (needs a data-retention decision)
 - [ ] AI assistant (needs a provider, budget and privacy decision)
