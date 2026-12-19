@@ -1386,7 +1386,7 @@ Every `PUT /api/admin/settings` (when settings exist) and `PATCH /api/admin/trip
 | Method | Path | Role | Success | Response | Notes |
 | --- | --- | --- | --- | --- | --- |
 | GET | `/api/admin/versions?resourceType=SETTINGS\|TRIP&resourceId=&limit=` | `content_manager` | 200 | `ContentVersionSummaryResponse[]` | Newest first, with `createdByName` |
-| GET | `/api/admin/versions/{versionId}` | `content_manager` | 200 / 404 | `ContentVersionDetailResponse` | Includes full `snapshot` Includes `changedFields`: what a restore would change right now. |
+| GET | `/api/admin/versions/{versionId}` | `content_manager` | 200 / 404 | `ContentVersionDetailResponse` | Includes full `snapshot` and `changedFields`: what a restore would change right now. |
 | POST | `/api/admin/versions/{versionId}/restore` | `content_manager` | 200 / 404 / 409 / 422 | `{ resourceType, resourceId, restoredVersionId }` | Runs through normal update schema and service (validation, audit log, and new version of current state apply) |
 
 ### Scheduled publishing & trip SEO
@@ -1451,7 +1451,7 @@ QR codes in brochures are already rendered using `segno` (`booking_qr_data_uri` 
 | Method | Path | Role | Success | Response | Notes |
 | --- | --- | --- | --- | --- | --- |
 | POST | `/api/public/portal/sessions` | None | 200 / 401 / 429 | `{ token, expiresInSeconds, publicReference }` | Verifies `{ publicReference, email }`; rate-limited per IP (10/15m) and per reference (5/15m); returns identical `401` message for every failure. Token TTL 30 min, purpose-bound |
-| GET | `/api/public/portal/trips` | Portal Bearer token | 200 / 401 | `PortalTripSummary[]` | Bookings where lead email **and** normalised phone match the verified booking, with per-booking `shareToken` and open change requests. Unpaid expired holds are left out |
+| GET | `/api/public/portal/trips` | Portal Bearer token | 200 / 401 | `PortalTripSummary[]` | Bookings where lead email **and** normalised phone match the verified booking, with per-booking `shareToken` and all its `changeRequests`, newest first, with the staff reply. Unpaid expired holds are left out |
 | POST | `/api/public/portal/bookings/{publicReference}/change-requests` | Portal Bearer token | 201 / 401 / 404 / 409 / 422 | `ChangeRequestResponse` | Kind: `DATE_CHANGE\|CANCELLATION\|DETAILS\|OTHER`, message 1–1000 chars. `CONFIRMED` or `PARTIALLY_REFUNDED` bookings before the departure day only; max one `OPEN` per kind. Notifies ops |
 | GET | `/api/public/portal/bookings/{publicReference}/change-requests` | Portal Bearer token | 200 / 401 / 404 | `ChangeRequestResponse[]` | Customer sees status and `staffNote` as the team's reply |
 | GET | `/api/admin/change-requests?status=&kind=&bookingId=` | `operations_manager` | 200 | `AdminChangeRequestResponse[]` | Open first, then newest; at most 200 |
