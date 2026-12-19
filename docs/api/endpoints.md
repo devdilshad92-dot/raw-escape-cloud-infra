@@ -1271,3 +1271,56 @@ Limits are set by `BROCHURE_RATE_LIMIT_MAX_ATTEMPTS` (default 10) per
 | PATCH | `/api/admin/quotations/{quotationId}` | `operations_manager` | 200 / 404 / 409 / 422 | `QuotationResponse` | Editable only while `DRAFT` (`409` otherwise) |
 | POST | `/api/admin/quotations/{quotationId}/status` | `operations_manager` | 200 / 404 / 409 | `QuotationResponse` | `DRAFT -> SENT -> ACCEPTED|DECLINED`. Sending moves linked lead from `NEW`/`CONTACTED`/`QUALIFIED` to `QUOTED`. Expired `SENT` quotes cannot become `ACCEPTED` (`409`) |
 | GET | `/api/admin/quotations/{quotationId}/quotation.pdf` | `operations_manager` | 200 / 404 | `application/pdf` | WeasyPrint PDF titled "Quotation" (no GST wording), HTML-escaped, stating that it reserves no seats. `Cache-Control: private, no-store` |
+
+## Vendors, expense approvals, receivables & reconciliation
+
+All monetary amounts in responses use integer paise; request amounts accept decimal INR (up to 2 decimal places). No GST fields are stored.
+
+### Vendors, bills & payments
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/vendors/directory?category=` | `operations_manager`, `finance_manager` | 200 | `VendorDirectoryItem[]` | Active vendors for logistics: `id`, `name`, `category`, `contactName`, `phone` only (never `paymentDetails` or totals) |
+| GET | `/api/admin/vendors?include_inactive=&category=&search=` | `finance_manager` | 200 | `VendorSummaryResponse[]` | Includes `billedPaise`, `paidPaise`, `outstandingPaise`, `overduePaise` computed in one grouped query (cancelled bills excluded) |
+| POST | `/api/admin/vendors` | `finance_manager` | 201 / 422 | `VendorSummaryResponse` | Categories: `TRANSPORT`, `STAY`, `FOOD`, `GUIDE`, `GEAR`, `PERMIT`, `OTHER`. Audited as `vendor.created` (`paymentDetails` value is never audited) |
+| GET | `/api/admin/vendors/{vendorId}` | `finance_manager` | 200 / 404 | `VendorDetailResponse` | Includes vendor bills and recorded payments |
+| PATCH | `/api/admin/vendors/{vendorId}` | `finance_manager` | 200 / 404 | `VendorSummaryResponse` | Deactivate via `isActive: false` (no delete route). Audited as `vendor.updated` (`paymentDetails` value is never audited) |
+| POST | `/api/admin/vendors/{vendorId}/bills` | `finance_manager` | 201 / 404 / 409 / 422 | `VendorBillResponse` | Unique `(vendor_id, bill_number)` when set. When `batchId` is provided, creates one linked `APPROVED` `EXPENSE` in `finance_entries` (`TRANSPORT -> TAXI_JEEP`, `STAY/FOOD -> RESORT_FOOD`, `GUIDE -> LOCAL_GUIDE`, else `OTHER`) in the same transaction |
+| PATCH | `/api/admin/vendors/bills/{billId}` | `finance_manager` | 200 / 404 / 409 / 422 | `VendorBillResponse` | Editable only while uncancelled and unpaid (`409` otherwise). Keeps linked `finance_entries` line in sync |
+| POST | `/api/admin/vendors/bills/{billId}/cancel` | `finance_manager` | 200 / 404 / 409 | `VendorBillResponse` | Allowed only while unpaid. Removes the linked `finance_entries` line |
+| POST | `/api/admin/vendors/bills/{billId}/payments` | `finance_manager` | 201 / 404 / 409 / 422 | `VendorPaymentResponse` | Append-only (`CASH`, `UPI`, `BANK_TRANSFER`). Requires `Idempotency-Key` header (1–64 chars); replay returns the stored payment. Locks bill row; rejects overpayment (`409`). Never creates another expense entry |
+| GET | `/api/admin/vendors/{vendorId}/statement?from=&to=` | `finance_manager` | 200 / 404 / 422 | `VendorStatementResponse` | Opening balance, chronological bill/payment rows with running balance, closing balance |
+| GET | `/api/admin/vendors/{vendorId}/statement.xlsx?from=&to=` | `finance_manager` | 200 / 404 / 422 | `.xlsx` workbook | Formula-sanitized Excel statement |
+
+Finance entries linked to a vendor bill cannot be edited or deleted through `PATCH/DELETE /api/admin/finance/entries/{entryId}` (`409`).
+`GET /api/admin/attention` adds `vendor_bills_due` (tab `finance`, `high` when overdue, `medium` when due within 7 days) for `finance_manager`.
+
+### Expense approvals
+
+- `OperationsConfig` adds `expenseApprovalThresholdInr: int | null` (default `null` = approvals OFF). Only `finance_manager` or `super_admin` may change this field (`403` for `operations_manager`).
+- When set, an `EXPENSE` above the threshold created by a non-finance user starts as `PENDING`; finance and super admin entries are auto-approved.
+- `PENDING` and `REJECTED` entries are excluded from all profit, summary, and export totals. Batch P&L exposes `pendingExpensesPaise`.
+- Editing a `PENDING` or `REJECTED` entry resubmits it as `PENDING`. Editing an `APPROVED` entry above the threshold as a non-finance user returns it to `PENDING`.
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/finance/approvals` | `finance_manager` | 200 | `AdminFinanceEntryResponse[]` | Lists all `PENDING` ledger entries (oldest first) |
+| POST | `/api/admin/finance/entries/{entryId}/decision` | `finance_manager` | 200 / 404 / 409 / 422 | `AdminFinanceEntryResponse` | Body `{ "decision": "APPROVED" \| "REJECTED", "note"? }`. Rejection requires `note` (`422`). Locks row; only from `PENDING` (`409`); self-approval blocked except `super_admin` (`409`). Notifies creator and audits |
+
+`GET /api/admin/attention` adds `approvals_pending` (`medium`, tab `finance`) for `finance_manager`.
+
+### Receivables aging
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/finance/receivables` | `finance_manager`, `operations_manager` | 200 | `ReceivablesResponse` | `CONFIRMED` / `PARTIALLY_REFUNDED` bookings with `balanceDueInr > 0`, bucketed by IST days to departure (`overdue`, `0-3`, `4-7`, `8-30`, `later`) |
+| GET | `/api/admin/finance/receivables.xlsx` | `finance_manager`, `operations_manager` | 200 | `.xlsx` workbook | Formula-sanitized Excel aging export |
+
+### Internal payment reconciliation
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/finance/reconciliation?from=&to=&state=open\|done\|all` | `finance_manager` | 200 / 422 | `ReconciliationListResponse` | Captured payments with internal consistency flags: `amountMismatch`, `missingProviderId`, `bookingNotConfirmed`, `hasFailureReason` (late/duplicate money). Always returns `providerChecked: false` |
+| POST | `/api/admin/finance/reconciliation/mark` | `finance_manager` | 200 / 404 / 409 / 422 | `ReconciliationMarkResponse` | Body `{ "paymentIds" (1..200), "settlementReference"?, "reconciled": bool }`. Locks rows; captured payments only (`409`). Audited |
+
+**Important:** Reconciliation is an **internal comparison only**. The backend does not call Razorpay, and `providerChecked` is always `false`. Finance staff must still compare payouts and refunds against actual Razorpay settlement reports.
