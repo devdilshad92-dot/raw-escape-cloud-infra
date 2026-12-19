@@ -52,6 +52,7 @@ from app.schemas.public import (
     strip_itinerary_location_ids,
 )
 from app.services.faqs import list_public_faqs
+from app.services.pauses import is_paused
 
 
 def format_inr(amount: int) -> str:
@@ -528,6 +529,7 @@ async def list_public_trips(
     result = await db.execute(stmt)
     trips = result.scalars().unique().all()
 
+    group_paused = await is_paused(db, "group_discounts_paused")
     summaries: list[TripSummarySchema] = []
     for trip in trips:
         active_batches = sorted(
@@ -548,7 +550,7 @@ async def list_public_trips(
                 price_formatted=format_inr(trip.base_price_inr),
                 **_reference_price_fields(trip.original_price_inr, trip.base_price_inr),
                 advance_amount_inr=trip.advance_amount_inr,
-                group_discount_label=trip.group_discount_label,
+                group_discount_label=None if group_paused else trip.group_discount_label,
                 cover_image_url=trip.cover_image_url,
                 cover_image_alt=trip.cover_image_alt,
                 is_featured=trip.is_featured,
@@ -579,6 +581,7 @@ async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSche
     if trip is None:
         raise NotFoundError(f"Trip '{slug}' was not found.")
 
+    group_paused = await is_paused(db, "group_discounts_paused")
     active_batches = sorted(
         [b for b in trip.batches if _is_bookable_batch(trip, b, today)],
         key=lambda b: b.start_date,
@@ -597,13 +600,13 @@ async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSche
         max_altitude_m=trip.max_altitude_m,
         vibe_badges=merge_vibe_badges(trip.vibe_badges),
         **_availability_fields(trip),
-        group_discount_min_seats=trip.group_discount_min_seats,
-        group_discount_percent=trip.group_discount_percent,
+        group_discount_min_seats=None if group_paused else trip.group_discount_min_seats,
+        group_discount_percent=None if group_paused else trip.group_discount_percent,
         base_price_inr=trip.base_price_inr,
         price_formatted=format_inr(trip.base_price_inr),
         **_reference_price_fields(trip.original_price_inr, trip.base_price_inr),
         advance_amount_inr=trip.advance_amount_inr,
-        group_discount_label=trip.group_discount_label,
+        group_discount_label=None if group_paused else trip.group_discount_label,
         cover_image_url=trip.cover_image_url,
         cover_image_alt=trip.cover_image_alt,
         is_featured=trip.is_featured,

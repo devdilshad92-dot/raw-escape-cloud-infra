@@ -684,6 +684,7 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
                     SiteSettings.online_payments_paused,
                     SiteSettings.promo_codes_paused,
                     SiteSettings.squad_referrals_paused,
+                    SiteSettings.group_discounts_paused,
                     SiteSettings.loyalty_paused,
                     SiteSettings.travel_credit_paused,
                 )
@@ -691,7 +692,14 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
                 .limit(1)
             )
         ).first()
-        names = ("online payments", "promo codes", "squad codes", "loyalty points", "travel credit")
+        names = (
+            "online payments",
+            "promo codes",
+            "squad codes",
+            "group discounts",
+            "loyalty points",
+            "travel credit",
+        )
         paused = [name for name, is_on in zip(names, pauses or (), strict=False) if is_on]
         if paused:
             _add(

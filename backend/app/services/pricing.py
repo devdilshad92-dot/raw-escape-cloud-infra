@@ -252,9 +252,12 @@ def calculate_price(
     promo: PromoCode | None = None,
     referral_code: str | None = None,
     referral_discount_target: int = 0,
+    group_discount_paused: bool = False,
 ) -> PriceBreakdown:
     subtotal = unit_price_inr * seat_count
-    group_percent, group_amount = group_discount_for(trip, seat_count, subtotal)
+    group_percent, group_amount = (
+        (None, 0) if group_discount_paused else group_discount_for(trip, seat_count, subtotal)
+    )
     promo_amount = promo_discount_for(promo, subtotal - group_amount) if promo else 0
     after_promo = subtotal - group_amount - promo_amount
     referral_amount = (

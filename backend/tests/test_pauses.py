@@ -64,6 +64,7 @@ async def test_who_may_pause_what_and_only_sent_fields_change(
         "onlinePaymentsPaused": False,
         "promoCodesPaused": True,
         "squadReferralsPaused": False,
+        "groupDiscountsPaused": False,
         "loyaltyPaused": True,
         "travelCreditPaused": True,
     }
@@ -209,6 +210,63 @@ async def test_paused_promo_and_squad_codes_give_no_discount(
     await _pause(client, ops, promoCodesPaused=False, squadReferralsPaused=False)
     assert await total("MONSOON10") == (4500, None)
     assert await total("SQUAD-ABC234") == (4800, None)
+
+
+@pytest.mark.asyncio
+async def test_paused_group_discount_is_left_out_everywhere(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    await _settings(db_session)
+    _, ops = await _make_admin(db_session, AdminRoleSlug.OPERATIONS_MANAGER)
+    batch = await _batch(db_session, group_min=2, group_percent=10)
+    await db_session.refresh(batch, ["trip"])
+    batch.trip.group_discount_label = "Groups save 10%"
+    await db_session.commit()
+    trip_url = "/api/public/trips/netravathi-peak"
+    booked = await client.post("/api/public/bookings", json=_booking_payload(batch))
+    assert booked.json()["totalAmountInr"] == 4500
+
+    async def seen() -> tuple[object, ...]:
+        quote = await client.post(
+            "/api/public/pricing/quote", json={"batchId": str(batch.id), "seatCount": 2}
+        )
+        desk = await client.post(
+            "/api/admin/bookings/offline",
+            headers=ops,
+            json={
+                "batchId": str(batch.id),
+                "seatCount": 2,
+                "leadName": "Meera",
+                "leadPhone": "+919800000010",
+            },
+        )
+        assert desk.status_code == 201, desk.text
+        trip = (await client.get(trip_url)).json()
+        listed = (await client.get("/api/public/trips")).json()[0]
+        return (
+            quote.json()["totalInr"],
+            quote.json()["groupDiscountMinSeats"],
+            desk.json()["totalAmountInr"],
+            trip["groupDiscountMinSeats"],
+            trip["groupDiscountPercent"],
+            trip["groupDiscountLabel"],
+            listed["groupDiscountLabel"],
+        )
+
+    normal = (4500, 2, 4500, 2, 10, "Groups save 10%", "Groups save 10%")
+    assert await seen() == normal
+    await _pause(client, ops, groupDiscountsPaused=True)
+    assert await seen() == (5000, None, 5000, None, None, None, None)
+    other = _booking_payload(batch, leadEmail="new@example.com", leadPhone="+919800000077")
+    assert (await client.post("/api/public/bookings", json=other)).json()["totalAmountInr"] == 5000
+
+    # The earlier booking keeps its price, and resuming brings the trek's own discount back.
+    first = await db_session.scalar(
+        select(Booking).where(Booking.public_reference == booked.json()["publicReference"])
+    )
+    assert first is not None and first.total_amount_inr == 4500
+    await _pause(client, ops, groupDiscountsPaused=False)
+    assert await seen() == normal
 
 
 @pytest.mark.asyncio
