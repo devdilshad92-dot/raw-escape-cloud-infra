@@ -1,11 +1,19 @@
 import uuid
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 
-from sqlalchemy import BigInteger, CheckConstraint, Date, ForeignKey, String, Uuid
+from sqlalchemy import BigInteger, CheckConstraint, Date, DateTime, ForeignKey, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin
+
+
+class FinanceApprovalStatus(StrEnum):
+    """Approval lifecycle for ledger lines; PENDING/REJECTED are excluded from totals."""
+
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
 
 
 class FinanceEntryKind(StrEnum):
@@ -49,6 +57,10 @@ class FinanceEntry(TimestampMixin, Base):
             "OR kind = 'MARGIN'",
             name="finance_entry_batch_scope",
         ),
+        CheckConstraint(
+            "approval_status IN ('PENDING', 'APPROVED', 'REJECTED')",
+            name="valid_finance_approval_status",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -74,3 +86,17 @@ class FinanceEntry(TimestampMixin, Base):
         ForeignKey("admin_users.id", ondelete="SET NULL"),
         nullable=True,
     )
+    approval_status: Mapped[str] = mapped_column(
+        String(10),
+        index=True,
+        nullable=False,
+        default=FinanceApprovalStatus.APPROVED.value,
+        server_default=FinanceApprovalStatus.APPROVED.value,
+    )
+    decided_by_admin_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("admin_users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    decision_note: Mapped[str | None] = mapped_column(String(300), nullable=True)

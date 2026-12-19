@@ -11,6 +11,7 @@ from app.api.routes.admin_quotations import admin_quotations_router
 from app.api.routes.admin_search import admin_search_router
 from app.api.routes.admin_tasks import admin_tasks_router
 from app.api.routes.admin_team import admin_team_router
+from app.api.routes.admin_vendors import admin_vendors_router
 from app.api.routes.bookings import bookings_router, pricing_router
 from app.api.routes.brochures import admin_brochure_router, public_brochure_router
 from app.api.routes.certificates import public_certificates_router
@@ -41,6 +42,7 @@ api_router.include_router(admin_notifications_router)
 api_router.include_router(admin_search_router)
 api_router.include_router(admin_tasks_router)
 api_router.include_router(admin_team_router)
+api_router.include_router(admin_vendors_router)
 api_router.include_router(admin_brochure_router)
 api_router.include_router(admin_faqs_router)
 api_router.include_router(admin_leads_router)

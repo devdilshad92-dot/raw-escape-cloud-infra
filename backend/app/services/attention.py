@@ -15,12 +15,16 @@ from app.models import (
     Booking,
     BookingStatus,
     EnquiryLead,
+    FinanceApprovalStatus,
+    FinanceEntry,
     LeadStatus,
     Review,
     SiteSettings,
     StaffCapability,
     Trip,
     TripQuestion,
+    VendorBill,
+    VendorPayment,
 )
 from app.schemas.departures import AttentionItem
 from app.services.batch_access import is_batch_scoped
@@ -237,6 +241,68 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
                     title=f"{refunds_count} {noun} waiting for refund",
                     count=refunds_count,
                     tab="bookings",
+                ),
+            )
+
+    if is_finance:
+        pending_approvals = int(
+            await db.scalar(
+                select(func.count(FinanceEntry.id)).where(
+                    FinanceEntry.approval_status == FinanceApprovalStatus.PENDING.value
+                )
+            )
+            or 0
+        )
+        if pending_approvals > 0:
+            noun = "expense" if pending_approvals == 1 else "expenses"
+            _add(
+                date.max,
+                AttentionItem(
+                    key="approvals_pending",
+                    severity="medium",
+                    title=f"{pending_approvals} {noun} awaiting approval",
+                    count=pending_approvals,
+                    tab="money",
+                ),
+            )
+
+        paid_sub = (
+            select(
+                VendorPayment.bill_id.label("bill_id"),
+                func.sum(VendorPayment.amount_paise).label("paid_paise"),
+            )
+            .group_by(VendorPayment.bill_id)
+            .subquery()
+        )
+        due_rows = (
+            await db.execute(
+                select(VendorBill.due_date)
+                .outerjoin(paid_sub, paid_sub.c.bill_id == VendorBill.id)
+                .where(
+                    VendorBill.cancelled_at.is_(None),
+                    VendorBill.due_date.is_not(None),
+                    VendorBill.due_date <= today + timedelta(days=7),
+                    (VendorBill.amount_paise - func.coalesce(paid_sub.c.paid_paise, 0)) > 0,
+                )
+            )
+        ).scalars().all()
+        if due_rows:
+            has_overdue = any(d < today for d in due_rows if d is not None)
+            earliest = min(d for d in due_rows if d is not None)
+            n = len(due_rows)
+            noun = "bill" if n == 1 else "bills"
+            _add(
+                earliest,
+                AttentionItem(
+                    key="vendor_bills_due",
+                    severity="high" if has_overdue else "medium",
+                    title=(
+                        f"{n} vendor {noun} overdue or due soon"
+                        if has_overdue
+                        else f"{n} vendor {noun} due within 7 days"
+                    ),
+                    count=n,
+                    tab="money",
                 ),
             )
 

@@ -63,6 +63,8 @@ class OperationsConfig(CamelModel):
     details_alert_days: int = Field(default=7, ge=1, le=60)
     min_seats_alert_days: int = Field(default=7, ge=1, le=60)
     lead_stale_hours: int = Field(default=24, ge=1, le=336)
+    # Null means expense approvals are off; when set, non-finance expenses above this need approval.
+    expense_approval_threshold_inr: int | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def _unique_checklist_keys(self) -> "OperationsConfig":
