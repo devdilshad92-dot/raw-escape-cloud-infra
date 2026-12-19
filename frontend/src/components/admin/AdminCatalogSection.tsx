@@ -1,13 +1,21 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeft, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, History, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
   createAdminCategory,
   createAdminTrip,
   deleteAdminCategory,
   deleteAdminTrip,
+  fetchAdminTrips,
   updateAdminCategory,
   updateAdminTrip,
 } from '../../services/adminCmsApi';
+import { ContentVersionDrawer } from './ContentVersionDrawer';
+import { SeoFieldsPanel } from './SeoFieldsPanel';
+import {
+  isoToIstInputValue,
+  istInputValueToIso,
+  scheduleLabel,
+} from '../../utils/cmsDepthHelpers';
 import { fetchPublicTripDetail } from '../../services/landingApi';
 import type {
   AdminCategory,
@@ -117,6 +125,8 @@ interface AdminCatalogSectionProps {
   canGenerateBrochures?: boolean;
   /** Mirrors the super-admin-only guard on DELETE /api/admin/trips/{id}. */
   canDeleteTrips?: boolean;
+  /** Mirrors content/super-admin guard on /api/admin/versions. */
+  canManageVersions?: boolean;
   getToken: () => Promise<string | null>;
   onCategoriesChange: (next: AdminCategory[]) => void;
   onTripsChange: (next: AdminTrip[]) => void;
@@ -174,6 +184,12 @@ interface TripDraftState {
   gearItems: GearDraft[];
   isFeatured: boolean;
   isPublished: boolean;
+  publishAt: string;
+  unpublishAt: string;
+  seoTitle: string;
+  seoDescription: string;
+  seoImageUrl: string;
+  seoNoindex: boolean;
   structuredLoaded: boolean;
   availabilityStatus: TripAvailabilityStatus;
   reopensLabel: string;
@@ -227,6 +243,12 @@ const EMPTY_TRIP_DRAFT: TripDraftState = {
   gearItems: [],
   isFeatured: false,
   isPublished: true,
+  publishAt: '',
+  unpublishAt: '',
+  seoTitle: '',
+  seoDescription: '',
+  seoImageUrl: '',
+  seoNoindex: false,
   structuredLoaded: true,
   availabilityStatus: 'ACTIVE',
   reopensLabel: '',
@@ -290,6 +312,7 @@ export function AdminCatalogSection({
   canManageTrips,
   canGenerateBrochures = false,
   canDeleteTrips = false,
+  canManageVersions = false,
   getToken,
   onCategoriesChange,
   onTripsChange,
@@ -297,6 +320,7 @@ export function AdminCatalogSection({
   featuredBadgeLabel = null,
 }: AdminCatalogSectionProps) {
   const [brochureTrip, setBrochureTrip] = useState<AdminTrip | null>(null);
+  const [isVersionDrawerOpen, setIsVersionDrawerOpen] = useState(false);
   const [tripTab, setTripTab] = useState<TripTab>('basics');
   const [tripPane, setTripPane] = useState<StudioPane>('editor');
   const [tripViewport, setTripViewport] = useState<PreviewViewport>('mobile');
@@ -446,6 +470,12 @@ export function AdminCatalogSection({
       gearItems: toGearDrafts(trip.gearItems),
       isFeatured: trip.isFeatured,
       isPublished: trip.isPublished,
+      publishAt: isoToIstInputValue(trip.publishAt),
+      unpublishAt: isoToIstInputValue(trip.unpublishAt),
+      seoTitle: trip.seoTitle ?? '',
+      seoDescription: trip.seoDescription ?? '',
+      seoImageUrl: trip.seoImageUrl ?? '',
+      seoNoindex: Boolean(trip.seoNoindex),
       structuredLoaded: false,
       availabilityStatus: trip.availabilityStatus ?? 'ACTIVE',
       reopensLabel: trip.reopensLabel ?? '',
@@ -634,6 +664,12 @@ export function AdminCatalogSection({
           categoryIds: tripDraft.categoryIds,
           isFeatured: tripDraft.isFeatured,
           isPublished: tripDraft.isPublished,
+          publishAt: istInputValueToIso(tripDraft.publishAt),
+          unpublishAt: istInputValueToIso(tripDraft.unpublishAt),
+          seoTitle: tripDraft.seoTitle.trim() || null,
+          seoDescription: tripDraft.seoDescription.trim() || null,
+          seoImageUrl: tripDraft.seoImageUrl.trim() || null,
+          seoNoindex: tripDraft.seoNoindex,
           ...seasonPayload,
           ...brochure.value,
         };
@@ -685,6 +721,12 @@ export function AdminCatalogSection({
           categoryIds: tripDraft.categoryIds,
           isFeatured: tripDraft.isFeatured,
           isPublished: tripDraft.isPublished,
+          publishAt: istInputValueToIso(tripDraft.publishAt),
+          unpublishAt: istInputValueToIso(tripDraft.unpublishAt),
+          seoTitle: tripDraft.seoTitle.trim() || null,
+          seoDescription: tripDraft.seoDescription.trim() || null,
+          seoImageUrl: tripDraft.seoImageUrl.trim() || null,
+          seoNoindex: tripDraft.seoNoindex,
           ...seasonPayload,
           ...brochure.value,
           galleryImages: galleryPayload,
@@ -973,9 +1015,16 @@ export function AdminCatalogSection({
                   </td>
                   <td data-label="Visibility" className={`${RT_TD} font-mono text-mono-sm`}>
                     <div className="flex flex-col items-end md:items-start gap-1.5">
-                      <span className={statusBadgeClass(trip.isPublished ? 'PUBLISHED' : 'DRAFT')}>
-                        {trip.isPublished ? 'Published' : 'Draft'}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={statusBadgeClass(trip.isPublished ? 'PUBLISHED' : 'DRAFT')}>
+                          {trip.isPublished ? 'Published' : 'Draft'}
+                        </span>
+                        {scheduleLabel(trip) && (
+                          <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900">
+                            {scheduleLabel(trip)}
+                          </span>
+                        )}
+                      </div>
                       {canManageTrips && (
                         <TripAvailabilityQuickSelect
                           tripTitle={trip.title}
@@ -1068,6 +1117,17 @@ export function AdminCatalogSection({
                   {tripDraft.editingTripId ? `Edit ${tripDraft.title}` : 'New Destination'}
                 </h2>
               </div>
+              {tripDraft.editingTripId && canManageVersions && (
+                <button
+                  type="button"
+                  onClick={() => setIsVersionDrawerOpen(true)}
+                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-admin-gray-200 bg-white px-3.5 text-sm font-medium text-admin-gray-800 hover:bg-admin-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-green-700"
+                >
+                  <History className="h-4 w-4" aria-hidden="true" />
+                  <span className="hidden sm:inline">Version history</span>
+                  <span className="sm:hidden">History</span>
+                </button>
+              )}
             </div>
             <StudioPaneSwitch value={tripPane} onChange={setTripPane} />
             <div className="flex flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start gap-8">
@@ -1569,7 +1629,7 @@ export function AdminCatalogSection({
                 ))}
               </div>
               <div className="flex flex-wrap items-center gap-gutter-lg">
-                <label className="inline-flex items-center gap-2">
+                <label className="studio-raw inline-flex min-h-[44px] items-center gap-2">
                   <input
                     type="checkbox"
                     checked={tripDraft.isPublished}
@@ -1580,7 +1640,7 @@ export function AdminCatalogSection({
                   />
                   <span className="font-label text-label-md">Published</span>
                 </label>
-                <label className="inline-flex items-center gap-2">
+                <label className="studio-raw inline-flex min-h-[44px] items-center gap-2">
                   <input
                     type="checkbox"
                     checked={tripDraft.isFeatured}
@@ -1592,6 +1652,56 @@ export function AdminCatalogSection({
                   <span className="font-label text-label-md">Featured on Explore</span>
                 </label>
               </div>
+              <fieldset className="rounded-xl border border-admin-gray-200 bg-admin-gray-50/60 p-4">
+                <legend className="px-1 text-sm font-semibold text-admin-gray-900">
+                  Publish schedule (IST)
+                </legend>
+                <p className="mb-3 text-xs text-admin-gray-600">
+                  Optional. Times are saved in India Standard Time (+05:30).
+                </p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-admin-gray-600">
+                      Publish at (IST)
+                    </span>
+                    <input
+                      type="datetime-local"
+                      value={tripDraft.publishAt}
+                      onChange={(e) =>
+                        setTripDraft((p) => ({ ...p, publishAt: e.target.value }))
+                      }
+                      className="min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-3 text-base text-admin-gray-900"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-admin-gray-600">
+                      Unpublish at (IST)
+                    </span>
+                    <input
+                      type="datetime-local"
+                      value={tripDraft.unpublishAt}
+                      onChange={(e) =>
+                        setTripDraft((p) => ({ ...p, unpublishAt: e.target.value }))
+                      }
+                      className="min-h-[44px] rounded-md border border-admin-gray-200 bg-white px-3 text-base text-admin-gray-900"
+                    />
+                  </label>
+                </div>
+              </fieldset>
+              <SeoFieldsPanel
+                idPrefix="trip-seo"
+                values={{
+                  seoTitle: tripDraft.seoTitle,
+                  seoDescription: tripDraft.seoDescription,
+                  seoImageUrl: tripDraft.seoImageUrl,
+                  seoNoindex: tripDraft.seoNoindex,
+                }}
+                fallbackTitle={tripDraft.title}
+                fallbackDescription={tripDraft.shortDescription || tripDraft.locationSummary}
+                fallbackImageUrl={tripDraft.coverImageUrl}
+                previewPath={`/destinations/${tripDraft.slug || 'trek-slug'}`}
+                onChange={(seo) => setTripDraft((p) => ({ ...p, ...seo }))}
+              />
             </StudioTabPanel>
 
             <StudioTabPanel idBase={tripTabIds} tabKey="itinerary" active={tripTab === 'itinerary'} className="gap-gutter-md">
@@ -2006,6 +2116,36 @@ export function AdminCatalogSection({
         featuredTemplate={featuredTemplate}
         featuredBadgeLabel={featuredBadgeLabel}
       />
+
+      {tripDraft.editingTripId && (
+        <ContentVersionDrawer
+          isOpen={isVersionDrawerOpen}
+          resourceType="TRIP"
+          resourceId={tripDraft.editingTripId}
+          title={tripDraft.title || tripDraft.slug}
+          getToken={getToken}
+          onClose={() => setIsVersionDrawerOpen(false)}
+          onRestored={() => {
+            void (async () => {
+              try {
+                const token = await getToken();
+                if (!token) return;
+                const refreshed = await fetchAdminTrips(token);
+                onTripsChange(refreshed);
+                const updated = refreshed.find((t) => t.id === tripDraft.editingTripId);
+                if (updated) {
+                  void openEditTripForm(updated);
+                }
+                setStatusMessage('Restored trip version from history.');
+              } catch (err) {
+                setError(
+                  err instanceof Error ? err.message : 'Restored, but failed to reload trips.',
+                );
+              }
+            })();
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -1,5 +1,7 @@
+import { History } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
-import { updateAdminSettings } from '../../services/adminCmsApi';
+import { fetchAdminSettings, updateAdminSettings } from '../../services/adminCmsApi';
+import { ContentVersionDrawer } from './ContentVersionDrawer';
 import type { AdminSettingsPayload, AdminSettingsRecord } from '../../types/admin';
 import type {
   BeginnerGuide,
@@ -239,6 +241,7 @@ export function AdminSiteSettingsSection({
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<SettingsTab>('brand');
   const [pane, setPane] = useState<StudioPane>('editor');
+  const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false);
   const tabIds = useId().replace(/:/g, '');
   const savedDraft = useMemo(() => JSON.stringify(toDraftPayload(settings)), [settings]);
   const isDirty = JSON.stringify(draft) !== savedDraft;
@@ -492,15 +495,27 @@ export function AdminSiteSettingsSection({
             Brand identity, contact links, homepage hero, announcement bar and section order.
           </p>
         </div>
-        {isDirty && (
-          <span
-            data-testid="unsaved-indicator"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#FFEDD5] px-3 py-1 font-mono text-[12px] font-medium text-[#9A5800]"
-          >
-            <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#9A5800]" />
-            Unsaved changes
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {settings && (
+            <button
+              type="button"
+              onClick={() => setIsHistoryOpen(true)}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-admin-gray-200 bg-white px-4 text-sm font-medium text-admin-gray-800 hover:bg-admin-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-green-700"
+            >
+              <History className="h-4 w-4" aria-hidden="true" />
+              Version history
+            </button>
+          )}
+          {isDirty && (
+            <span
+              data-testid="unsaved-indicator"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#FFEDD5] px-3 py-1 font-mono text-[12px] font-medium text-[#9A5800]"
+            >
+              <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#9A5800]" />
+              Unsaved changes
+            </span>
+          )}
+        </div>
       </div>
 
       {!settings && (
@@ -1057,6 +1072,27 @@ export function AdminSiteSettingsSection({
           <AdminHeroLivePreview draft={draft} />
         </aside>
       </div>
+      <ContentVersionDrawer
+        isOpen={isHistoryOpen}
+        resourceType="SETTINGS"
+        resourceId="global"
+        title="Global site settings"
+        getToken={getToken}
+        onClose={() => setIsHistoryOpen(false)}
+        onRestored={() => {
+          void (async () => {
+            try {
+              const token = await getToken();
+              if (!token) return;
+              const refreshed = await fetchAdminSettings(token);
+              onSaved(refreshed);
+              setStatusMessage('Restored site settings from history.');
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'Restored, but failed to reload settings.');
+            }
+          })();
+        }}
+      />
     </section>
   );
 }
