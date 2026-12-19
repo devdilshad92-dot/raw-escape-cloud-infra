@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ title }}{% if doc_number %} {{ doc_number }}{% endif %}</title>
+<style>
+{{ font_faces_css }}
+{{ billing_css }}
+</style>
+</head>
+<body>
+<div class="doc-wrap">
+
+  {% if state == "DRAFT" %}
+  <div class="stamp-banner">DRAFT - not issued</div>
+  {% elif state == "VOID" %}
+  <div class="stamp-banner void-banner">
+    VOID
+    {% if void_reason %}
+    <span class="banner-detail">Reason: {{ void_reason }}</span>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <header class="header">
+    <div class="brand-block">
+      {% if logo_data_uri %}
+      <img class="brand-logo" src="{{ logo_data_uri }}" alt="{{ business.name }}">
+      {% endif %}
+      <div>
+        <p class="brand-name">{{ business.name }}</p>
+        {% if tax and tax.legal_name and tax.legal_name != business.name %}
+        <p class="brand-meta">{{ tax.legal_name }}</p>
+        {% endif %}
+        {% if tax and tax.registered_address %}
+        <p class="brand-meta">{{ tax.registered_address }}</p>
+        {% elif business.address %}
+        <p class="brand-meta">{{ business.address }}</p>
+        {% endif %}
+        {% if business.email or business.phone %}
+        <p class="brand-meta">{% if business.email %}{{ business.email }}{% endif %}{% if business.email and business.phone %} · {% endif %}{% if business.phone %}{{ business.phone }}{% endif %}</p>
+        {% endif %}
+        {% if tax %}
+        <p class="brand-meta">GSTIN: {{ tax.gstin }}</p>
+        <p class="brand-meta">State: {{ tax.registration_state_name }} ({{ tax.registration_state }})</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="title-block">
+      <h1 class="doc-title">{{ title }}</h1>
+      {% if subtitle %}
+      <p class="doc-subtitle">{{ subtitle }}</p>
+      {% endif %}
+      <p class="doc-meta-row"><strong>Number:</strong> {{ doc_number if doc_number else "Unnumbered draft" }}</p>
+      <p class="doc-meta-row"><strong>Date:</strong> {{ issue_date_label }}</p>
+      <p class="doc-meta-row"><strong>Booking Ref:</strong> {{ booking_reference }}</p>
+      {% if fy_label %}
+      <p class="doc-meta-row"><strong>Financial Year:</strong> {{ fy_label }}</p>
+      {% endif %}
+      {% if replaces_number %}
+      <p class="replaces-note">Replaces {{ replaces_number }}</p>
+      {% endif %}
+    </div>
+  </header>
+
+  <section class="parties">
+    <div class="party-card">
+      <p class="section-label">Billed To</p>
+      <p class="party-name">{{ customer.legal_name if (tax and customer.legal_name) else customer.name }}</p>
+      {% if tax and customer.legal_name and customer.legal_name != customer.name %}
+      <p class="party-line">Traveller: {{ customer.name }}</p>
+      {% endif %}
+      {% if customer.address %}
+      <p class="party-line">{{ customer.address }}</p>
+      {% endif %}
+      {% if customer.phone %}
+      <p class="party-line">Phone: {{ customer.phone }}</p>
+      {% endif %}
+      {% if customer.email %}
+      <p class="party-line">Email: {{ customer.email }}</p>
+      {% endif %}
+      {% if tax and customer.gstin %}
+      <p class="party-line">GSTIN: {{ customer.gstin }}</p>
+      {% endif %}
+    </div>
+
+    <div class="party-card">
+      <p class="section-label">Trip Summary</p>
+      <p class="party-name">{{ trip.title }}</p>
+      <p class="party-line">Batch: {{ trip.batch_code }}</p>
+      <p class="party-line">Dates: {{ trip.dates_label }}</p>
+      {% if trip.package_name %}
+      <p class="party-line">Package: {{ trip.package_name }}</p>
+      {% endif %}
+      <p class="party-line">Travellers: {{ trip.seat_count }}</p>
+      {% if tax %}
+      <p class="party-line">Place of Supply: {{ tax.place_of_supply_name }} ({{ tax.place_of_supply }})</p>
+      <p class="party-line">SAC: {{ tax.sac_code }}</p>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if kind == "INVOICE" %}
+  <table class="lines-table">
+    <thead>
+      <tr>
+        <th style="width: 52%">Description</th>
+        <th class="num" style="width: 10%">Qty</th>
+        <th class="num" style="width: 19%">Rate</th>
+        <th class="num" style="width: 19%">Amount</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for line in lines %}
+      <tr>
+        <td>
+          {{ line.description }}
+          {% if line.detail %}
+          <span class="line-detail">{{ line.detail }}</span>
+          {% endif %}
+        </td>
+        <td class="num">{{ line.quantity }}</td>
+        <td class="num">{{ line.unit_formatted if line.unit_formatted else "—" }}</td>
+        <td class="num">{{ line.amount_formatted }}</td>
+      </tr>
+      {% endfor %}
+      {% for discount in discounts %}
+      <tr class="discount-row">
+        <td colspan="3">{{ discount.label }}</td>
+        <td class="num">-{{ discount.amount_formatted }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="totals-wrap">
+    <div class="notes-col">
+      <div class="status-pill">{{ payment_status_label }}</div>
+      {% if tax_note_line %}
+      <div class="compliance-note">{{ tax_note_line }}</div>
+      {% endif %}
+      {% if notes %}
+      <div class="compliance-note">{{ notes }}</div>
+      {% endif %}
+    </div>
+
+    <table class="totals-table">
+      <tbody>
+        {% if tax %}
+        <tr>
+          <td>Taxable value</td>
+          <td class="num">{{ tax.taxable_formatted }}</td>
+        </tr>
+        {% if tax.intra_state %}
+        <tr>
+          <td>CGST ({{ tax.half_rate_label }})</td>
+          <td class="num">{{ tax.cgst_formatted }}</td>
+        </tr>
+        <tr>
+          <td>{{ tax.sgst_label }} ({{ tax.half_rate_label }})</td>
+          <td class="num">{{ tax.sgst_formatted }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td>IGST ({{ tax.rate_label }})</td>
+          <td class="num">{{ tax.igst_formatted }}</td>
+        </tr>
+        {% endif %}
+        {% endif %}
+        <tr class="grand-total">
+          <td>Invoice Total</td>
+          <td class="num">{{ totals.total_formatted }}</td>
+        </tr>
+        <tr>
+          <td>Paid as on {{ totals.as_on_label }}</td>
+          <td class="num">{{ totals.paid_formatted }}</td>
+        </tr>
+        {% if totals.refunded_paise > 0 %}
+        <tr>
+          <td>Refunded as on {{ totals.as_on_label }}</td>
+          <td class="num">{{ totals.refunded_formatted }}</td>
+        </tr>
+        {% endif %}
+        <tr class="balance-row">
+          <td>Balance due as on {{ totals.as_on_label }}</td>
+          <td class="num">{{ totals.balance_formatted }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  {% if show_payment_instructions and business.payment_instructions %}
+  <div class="info-box">
+    <p class="section-label">Payment Instructions</p>
+    <p>{{ business.payment_instructions }}</p>
+  </div>
+  {% endif %}
+
+  {% elif kind == "PAYMENT_RECEIPT" %}
+  <table class="kv-table">
+    <tbody>
+      <tr>
+        <td class="kv-key">Amount received</td>
+        <td><strong>{{ receipt.amount_formatted }}</strong></td>
+      </tr>
+      <tr>
+        <td class="kv-key">Date received</td>
+        <td>{{ receipt.date_label }}</td>
+      </tr>
+      <tr>
+        <td class="kv-key">Payment method</td>
+        <td>{{ receipt.method_label }}</td>
+      </tr>
+      {% if receipt.reference %}
+      <tr>
+        <td class="kv-key">Reference</td>
+        <td>{{ receipt.reference }}</td>
+      </tr>
+      {% endif %}
+      {% if receipt.description %}
+      <tr>
+        <td class="kv-key">For</td>
+        <td>{{ receipt.description }}</td>
+      </tr>
+      {% endif %}
+    </tbody>
+  </table>
+
+  <div class="totals-wrap">
+    <div class="notes-col">
+      <div class="status-pill">{{ payment_status_label }}</div>
+      {% if notes %}
+      <div class="compliance-note">{{ notes }}</div>
+      {% endif %}
+    </div>
+    <table class="totals-table">
+      <tbody>
+        <tr>
+          <td>Booking Total</td>
+          <td class="num">{{ totals.total_formatted }}</td>
+        </tr>
+        <tr>
+          <td>Total received as on {{ totals.as_on_label }}</td>
+          <td class="num">{{ totals.paid_formatted }}</td>
+        </tr>
+        {% if totals.refunded_paise > 0 %}
+        <tr>
+          <td>Total refunded as on {{ totals.as_on_label }}</td>
+          <td class="num">{{ totals.refunded_formatted }}</td>
+        </tr>
+        {% endif %}
+        <tr class="balance-row">
+          <td>Balance due as on {{ totals.as_on_label }}</td>
+          <td class="num">{{ totals.balance_formatted }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  {% elif kind == "REFUND_RECEIPT" %}
+  <table class="kv-table">
+    <tbody>
+      <tr>
+        <td class="kv-key">Refund amount</td>
+        <td><strong>{{ refund.amount_formatted }}</strong></td>
+      </tr>
+      <tr>
+        <td class="kv-key">Date processed</td>
+        <td>{{ refund.date_label }}</td>
+      </tr>
+      <tr>
+        <td class="kv-key">Original payment method</td>
+        <td>{{ refund.original_method_label }}</td>
+      </tr>
+      {% if refund.reference %}
+      <tr>
+        <td class="kv-key">Refund reference</td>
+        <td>{{ refund.reference }}</td>
+      </tr>
+      {% endif %}
+      {% if refund.reason %}
+      <tr>
+        <td class="kv-key">Reason</td>
+        <td>{{ refund.reason }}</td>
+      </tr>
+      {% endif %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if business.terms %}
+  <div class="info-box">
+    <p class="section-label">Terms</p>
+    <p>{{ business.terms }}</p>
+  </div>
+  {% endif %}
+
+  <footer class="footer">
+    <p class="thanks">Thank you for choosing {{ business.name }}</p>
+    {% if business.footer %}
+    <p class="custom-footer">{{ business.footer }}</p>
+    {% endif %}
+  </footer>
+
+</div>
+</body>
+</html>
