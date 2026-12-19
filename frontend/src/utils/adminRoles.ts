@@ -19,6 +19,9 @@ export type AdminTabKey =
   | 'leads'
   | 'quotations'
   | 'money'
+  | 'vendors'
+  | 'receivables'
+  | 'reconciliation'
   | 'media'
   | 'audit'
   | 'team'
@@ -65,6 +68,16 @@ export interface AdminRoleCapabilities {
   canManageExpenses: boolean;
   /** Monthly overheads (salaries) and ancillary margins; ops log batch expenses only. */
   canManageOverheads: boolean;
+  /** Vendors, vendor bills, payments & statements (finance and super admin). */
+  canManageVendors: boolean;
+  /** Receivables aging report & export (finance, ops and super admin). */
+  canViewReceivables: boolean;
+  /** Internal payment reconciliation (finance and super admin). */
+  canReconcilePayments: boolean;
+  /** Expense approval queue (finance and super admin). */
+  canApproveExpenses: boolean;
+  /** Edit expense approval threshold in Operations settings (super admin only). */
+  canEditExpenseThreshold: boolean;
   canUploadMedia: boolean;
   canViewAuditLogs: boolean;
   /** Team & Roles: staff accounts and role assignment. */
@@ -120,6 +133,11 @@ function baseRoleCapabilities(role: string): AdminRoleCapabilities {
     canViewFinance: isSuper || isFinance,
     canManageExpenses: isSuper || isOps || isFinance,
     canManageOverheads: isSuper || isFinance,
+    canManageVendors: isSuper || isFinance,
+    canViewReceivables: isSuper || isFinance || isOps,
+    canReconcilePayments: isSuper || isFinance,
+    canApproveExpenses: isSuper || isFinance,
+    canEditExpenseThreshold: isSuper,
     canUploadMedia: isSuper || isOps || isContent || isFinance,
     canViewAuditLogs: isSuper,
     canManageTeam: isSuper,
@@ -181,6 +199,9 @@ export function getAllowedTabs(role: string, overrides: CapabilityOverrides = {}
   if (caps.canViewCategories) tabs.push('catalog');
   if (caps.canGenerateBrochures && caps.canViewTrips) tabs.push('brochures');
   if (caps.canViewFinance) tabs.push('money');
+  if (caps.canManageVendors) tabs.push('vendors');
+  if (caps.canViewReceivables) tabs.push('receivables');
+  if (caps.canReconcilePayments) tabs.push('reconciliation');
   if (caps.canManageSettings) tabs.push('cms');
   if (caps.canManageReviews) tabs.push('reviews');
   if (caps.canManageQuestions) tabs.push('questions');

@@ -18,6 +18,10 @@ import {
   AdminWorkspacePills,
 } from '../components/admin/AdminSidebar';
 import { AdminFinancePnlPanel } from '../components/admin/AdminFinancePnlPanel';
+import { ExpenseApprovalsPanel } from '../components/admin/finance/ExpenseApprovalsPanel';
+import { ReceivablesSection } from '../components/admin/finance/ReceivablesSection';
+import { ReconciliationSection } from '../components/admin/finance/ReconciliationSection';
+import { VendorsSection } from '../components/admin/finance/VendorsSection';
 import { AdminTeamSection } from '../components/admin/AdminTeamSection';
 import { ADMIN_TAB_LABELS } from '../utils/adminTabLabels';
 import {
@@ -231,6 +235,7 @@ export function AdminDashboardPage() {
 
   const [deskPrefill, setDeskPrefill] = useState<DeskPrefill | null>(null);
   const [deskNotice, setDeskNotice] = useState<string | null>(null);
+  const [pnlVersion, setPnlVersion] = useState(0);
   const [quotePrefillLead, setQuotePrefillLead] = useState<AdminLead | null>(null);
   const canConvertToDesk = capabilities.canCreateOfflineBookings && allowedTabs.includes('offline');
 
@@ -775,7 +780,16 @@ export function AdminDashboardPage() {
                       onOpen={(tab, id) => openTab(tab, id ? { batch: id } : undefined)}
                     />
                   )}
+                  {capabilities.canApproveExpenses && (
+                    <ExpenseApprovalsPanel
+                      getToken={getValidAccessToken}
+                      currentAdminId={admin.id}
+                      isSuperAdmin={admin.role === 'super_admin'}
+                      onDecided={() => setPnlVersion((v) => v + 1)}
+                    />
+                  )}
                   <AdminFinancePnlPanel
+                    refreshKey={pnlVersion}
                     getToken={getValidAccessToken}
                     mode="full"
                     canManageOverheads={capabilities.canManageOverheads}
@@ -783,6 +797,26 @@ export function AdminDashboardPage() {
                     onOpenPayroll={capabilities.canManageTeam ? () => openTab('team') : undefined}
                   />
                 </div>
+              )}
+
+              {activeTab === 'vendors' && capabilities.canManageVendors && (
+                <VendorsSection getToken={getValidAccessToken} batches={batches} />
+              )}
+
+              {activeTab === 'receivables' && capabilities.canViewReceivables && (
+                <ReceivablesSection
+                  getToken={getValidAccessToken}
+                  whatsappTemplates={settings?.whatsappTemplates}
+                  onOpenBooking={
+                    capabilities.canViewBookings
+                      ? (bookingId) => openTab('bookings', { bookingId })
+                      : undefined
+                  }
+                />
+              )}
+
+              {activeTab === 'reconciliation' && capabilities.canReconcilePayments && (
+                <ReconciliationSection getToken={getValidAccessToken} />
               )}
 
               {activeTab === 'media' && capabilities.canUploadMedia && (

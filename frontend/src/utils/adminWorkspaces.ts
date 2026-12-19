@@ -77,7 +77,7 @@ export const ADMIN_WORKSPACES: AdminWorkspace[] = [
     label: 'Profit & Loss',
     shortLabel: 'Money',
     badge: 'Money & P&L',
-    pills: [pill('money')],
+    pills: [pill('money'), pill('vendors'), pill('receivables'), pill('reconciliation')],
   },
   {
     key: 'website',
@@ -112,7 +112,14 @@ export function getAllowedWorkspaces(
     pills: ws.pills
       .map((p) => ({ ...p, tabs: p.tabs.filter((t) => allowedTabs.includes(t)) }))
       .filter((p) => p.tabs.length > 0),
-  })).filter((ws) => ws.pills.length > 0);
+  }))
+    .filter((ws) => ws.pills.length > 0)
+    // Operations see who owes money but not profit, so the workspace must not promise it.
+    .map((ws) =>
+      ws.key === 'money' && !allowedTabs.includes('money')
+        ? { ...ws, label: 'Receivables', badge: 'Money' }
+        : ws,
+    );
 
   if (!allowedTabs.includes('tasks')) return workspaces;
 
