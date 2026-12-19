@@ -841,6 +841,7 @@ export interface AdminTelemetry {
   dbLatencyMs: number | null;
   s3PublicConfigured: boolean;
   s3PrivateConfigured: boolean;
+  pdfRendererStatus?: 'ok' | 'fonts_missing' | 'libraries_missing' | 'render_failed';
   activeReservationsCount: number;
   confirmedBookingsCount: number;
   collectedRevenueInr?: number;
