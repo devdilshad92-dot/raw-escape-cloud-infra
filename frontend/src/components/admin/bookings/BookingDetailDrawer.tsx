@@ -49,10 +49,11 @@ import { TravelerIdPhotoLinks } from '../TravelerIdPhotoLinks';
 import { MessageTemplatePicker } from '../messaging/MessageTemplatePicker';
 import { PaymentLinkControl } from '../PaymentLinkControl';
 import { PaymentProofControl } from '../PaymentProofControl';
+import { BookingChangesPanel } from './BookingChangesPanel';
 import { BookingDocumentsPanel } from '../billing/BookingDocumentsPanel';
 import { holdsSeats, isTravelling } from '../../../utils/bookingStatus';
 
-export type BookingDrawerTab = 'details' | 'timeline' | 'notes' | 'payments';
+export type BookingDrawerTab = 'details' | 'timeline' | 'notes' | 'payments' | 'changes';
 
 interface BookingDetailDrawerProps {
   booking: AdminBookingSummary;
@@ -592,6 +593,9 @@ export function BookingDetailDrawer({
     { id: 'timeline', label: 'Timeline' },
     { id: 'notes', label: 'Notes' },
     { id: 'payments', label: 'Payments' },
+    ...(canTransferBookings || canViewBilling || canToggleFieldOps
+      ? [{ id: 'changes' as const, label: 'Changes' }]
+      : []),
   ];
 
   return createPortal(
@@ -701,6 +705,24 @@ export function BookingDetailDrawer({
             >
               {actionError}
             </p>
+          )}
+
+          {activeTab === 'changes' && (
+            <BookingChangesPanel
+              booking={booking}
+              batches={batches}
+              trips={trips}
+              getToken={getToken}
+              canChange={canTransferBookings}
+              canSeeMoney={canViewBilling}
+              canReturnMoney={canInitiateRefund}
+              canRecordGear={canToggleFieldOps}
+              onChanged={async () => {
+                setTimeline(null);
+                setPayments(null);
+                await onRefreshBookings?.();
+              }}
+            />
           )}
 
           {/* DETAILS TAB */}
