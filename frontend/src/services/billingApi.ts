@@ -1,6 +1,7 @@
 import { adminRequest } from './adminCmsApi';
 import { apiFetch, toApiError } from './apiError';
 import type {
+  BillingImage,
   BillingDocumentDetailResponse,
   BillingDocumentItem,
   BillingDocumentSearchRequest,
@@ -50,6 +51,30 @@ export function updateBillingSettings(
     token,
     { method: 'PUT', body: JSON.stringify(payload) },
     'Unable to save business & tax settings.',
+  );
+}
+
+export function fetchBillingImage(token: string, id: string): Promise<BillingImage> {
+  return readJson<BillingImage>(
+    `/api/admin/billing/images/${id}`,
+    token,
+    {},
+    'Unable to load the image.',
+  );
+}
+
+export function uploadBillingImage(
+  token: string,
+  kind: 'SIGNATURE' | 'STAMP',
+  file: File,
+): Promise<BillingImage> {
+  const body = new FormData();
+  body.append('file', file);
+  return readJson<BillingImage>(
+    `/api/admin/billing/images/${kind}`,
+    token,
+    { method: 'POST', body },
+    'Unable to upload the image.',
   );
 }
 

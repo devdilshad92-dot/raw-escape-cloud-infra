@@ -11,6 +11,7 @@ import type {
 } from '../../../types/billing';
 import { parseRatePercentToBps } from '../../../utils/billingLabels';
 import { S3UploadField } from '../S3UploadField';
+import { BillingImageField } from './BillingImageField';
 
 interface BusinessTaxSettingsProps {
   getToken: () => Promise<string | null>;
@@ -33,6 +34,10 @@ interface FormDraft {
   paymentInstructions: string;
   terms: string;
   invoiceFooter: string;
+  signatureImageId: string | null;
+  stampImageId: string | null;
+  signatoryName: string;
+  signatoryTitle: string;
   gstEnabled: boolean;
   legalName: string;
   gstin: string;
@@ -58,6 +63,10 @@ function toDraft(cfg: InvoicingConfig): FormDraft {
     paymentInstructions: cfg.paymentInstructions ?? '',
     terms: cfg.terms ?? '',
     invoiceFooter: cfg.invoiceFooter ?? '',
+    signatureImageId: cfg.signatureImageId ?? null,
+    stampImageId: cfg.stampImageId ?? null,
+    signatoryName: cfg.signatoryName ?? '',
+    signatoryTitle: cfg.signatoryTitle ?? '',
     gstEnabled: cfg.gst.enabled,
     legalName: cfg.gst.legalName ?? '',
     gstin: cfg.gst.gstin ?? '',
@@ -83,6 +92,10 @@ const EMPTY_DRAFT: FormDraft = {
   paymentInstructions: '',
   terms: '',
   invoiceFooter: '',
+  signatureImageId: null,
+  stampImageId: null,
+  signatoryName: '',
+  signatoryTitle: '',
   gstEnabled: false,
   legalName: '',
   gstin: '',
@@ -188,6 +201,10 @@ export function BusinessTaxSettings({ getToken }: BusinessTaxSettingsProps) {
       paymentInstructions: draft.paymentInstructions.trim() || null,
       terms: draft.terms.trim() || null,
       invoiceFooter: draft.invoiceFooter.trim() || null,
+      signatureImageId: draft.signatureImageId,
+      stampImageId: draft.stampImageId,
+      signatoryName: draft.signatoryName.trim() || null,
+      signatoryTitle: draft.signatoryTitle.trim() || null,
       gst: {
         enabled: draft.gstEnabled,
         legalName: draft.legalName.trim() || null,
@@ -343,6 +360,51 @@ export function BusinessTaxSettings({ getToken }: BusinessTaxSettingsProps) {
                 if (res.publicUrl) patch('logoUrl', res.publicUrl);
               }}
             />
+          </div>
+        </div>
+
+        {/* Signature & stamp */}
+        <div className="studio-card space-y-4">
+          <h3 className="text-sm font-semibold text-admin-gray-900">Signature &amp; stamp</h3>
+          <p className="text-sm text-admin-gray-600">
+            Printed on invoices and receipts issued after you save. Documents already issued do not
+            change, and drafts are never signed.
+          </p>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <BillingImageField
+              kind="SIGNATURE"
+              label="Signature"
+              imageId={draft.signatureImageId}
+              onChange={(id) => patch('signatureImageId', id)}
+              getToken={getToken}
+            />
+            <BillingImageField
+              kind="STAMP"
+              label="Stamp"
+              imageId={draft.stampImageId}
+              onChange={(id) => patch('stampImageId', id)}
+              getToken={getToken}
+            />
+            <label className={LABEL_CLASS}>
+              Signed by (name)
+              <input
+                type="text"
+                maxLength={120}
+                value={draft.signatoryName}
+                onChange={(e) => patch('signatoryName', e.target.value)}
+                className={INPUT_CLASS}
+              />
+            </label>
+            <label className={LABEL_CLASS}>
+              Their position
+              <input
+                type="text"
+                maxLength={120}
+                value={draft.signatoryTitle}
+                onChange={(e) => patch('signatoryTitle', e.target.value)}
+                className={INPUT_CLASS}
+              />
+            </label>
           </div>
         </div>
 

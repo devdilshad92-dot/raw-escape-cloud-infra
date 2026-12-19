@@ -34,7 +34,17 @@ export interface InvoicingConfig {
   invoiceFooter: string | null;
   terms: string | null;
   paymentInstructions: string | null;
+  signatureImageId?: string | null;
+  stampImageId?: string | null;
+  signatoryName?: string | null;
+  signatoryTitle?: string | null;
   gst: GstConfig;
+}
+
+export interface BillingImage {
+  id: string;
+  kind: string;
+  dataUri: string;
 }
 
 export interface GstStateOption {

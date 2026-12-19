@@ -570,6 +570,52 @@ describe('BusinessTaxSettings', () => {
   });
 });
 
+describe('signature and stamp', () => {
+  it('uploads privately, previews, and keeps every field when the form is saved', async () => {
+    const saved: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith('/billing/meta')) return json(META_GST_OFF);
+        if (url.endsWith('/billing/images/STAMP')) {
+          expect((init?.body as FormData).get('file')).toBeInstanceOf(File);
+          return json({ id: 'img-2', kind: 'STAMP', dataUri: 'data:image/png;base64,BB' }, 201);
+        }
+        if (url.endsWith('/billing/images/img-1')) {
+          return json({ id: 'img-1', kind: 'SIGNATURE', dataUri: 'data:image/png;base64,AA' });
+        }
+        if (url.endsWith('/billing/settings')) {
+          if (init?.method === 'PUT') saved.push(JSON.parse(String(init.body)));
+          return json({
+            ...BASE_SETTINGS,
+            signatureImageId: 'img-1',
+            stampImageId: null,
+            signatoryName: 'Asha Menon',
+            signatoryTitle: null,
+          });
+        }
+        return json({}, 404);
+      }),
+    );
+    render(<BusinessTaxSettings getToken={async () => 'tok'} />);
+    expect(await screen.findByAltText('Signature')).toHaveAttribute('src', 'data:image/png;base64,AA');
+    fireEvent.change(screen.getByLabelText('Upload stamp'), {
+      target: { files: [new File(['x'], 'stamp.png', { type: 'image/png' })] },
+    });
+    expect(await screen.findByAltText('Stamp')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Their position'), { target: { value: 'Owner' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({
+      signatureImageId: 'img-1',
+      stampImageId: 'img-2',
+      signatoryName: 'Asha Menon',
+      signatoryTitle: 'Owner',
+    });
+  });
+});
+
 describe('AdminFinancePnlPanel GST collected line', () => {
   it('shows GST collected when non-zero (including negative refund month) and hides it when zero', async () => {
     const baseSummary = {
