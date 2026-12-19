@@ -512,11 +512,11 @@ Each itinerary day accepts two optional figures:
 - `altitudeFt`: the highest point reached that day, in feet (0–30000);
 - `distanceKm`: the distance walked that day, in km (0–100, decimals allowed).
 
-**Required on published treks.** `POST` and `PATCH /api/admin/trips` return `409` when the
-result would be published without a weather location (`latitude` and `longitude`), without
-itinerary days, or with a day that has no `altitudeFt` (`0` is valid). `PATCH` checks this
-when it publishes a trip or sends `itinerary`, `latitude` or `longitude`; other edits to an
-older incomplete trip still work. Drafts can be saved without them.
+**Required for every trek.** `POST /api/admin/trips` returns `409` without a weather location
+(`latitude` and `longitude`), without itinerary days, or with a day that has no `altitudeFt`
+(`0` is valid), for drafts too. `PATCH` checks the same when the trip is being published, or is
+published and the request sends `itinerary`, `latitude` or `longitude`; other edits to an older
+incomplete trip still work.
 
 Admin trip responses list what is absent in `missingTrailDetails` (plain text, empty when
 complete) and include `itinerary`, `inclusions`, `exclusions`, `pickupPoints` and
@@ -559,8 +559,8 @@ the defaults.
 
 Trips have these admin fields:
 
-- `latitude` (−90 to 90) and `longitude` (−180 to 180), the base-camp location. Required on
-  published treks. Set both or neither; a PATCH that would leave only one returns `409`.
+- `latitude` (−90 to 90) and `longitude` (−180 to 180), the base-camp location. Required for
+  every new or published trek. Set both or neither; a PATCH that would leave only one returns `409`.
 - `trailCondition`: `CLEAR`, `SNOW_COVERED`, `MONSOON_LUSH`, `PERMIT_LIMITED` or `null`.
 - `trailStatusNote` (up to 200 characters; blank clears it).
 

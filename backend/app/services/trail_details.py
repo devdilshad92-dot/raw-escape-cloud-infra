@@ -42,13 +42,11 @@ def ensure_trail_details(
     latitude: float | None,
     longitude: float | None,
 ) -> None:
-    """Refuse to publish a trek without its weather location and daily altitudes."""
+    """Refuse a new or published trek without its weather location and daily altitudes."""
     missing = missing_trail_details(itinerary=itinerary, latitude=latitude, longitude=longitude)
     if missing:
         raise ConflictError(
-            "Weather and elevation are required on published treks. Add: "
-            + "; ".join(missing)
-            + ". You can save it as a draft until then."
+            "Weather and elevation are required for every trek. Add: " + "; ".join(missing) + "."
         )
 
 

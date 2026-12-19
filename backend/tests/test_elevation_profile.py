@@ -1,4 +1,4 @@
-"""Trek Elevation & Distance Profile: itinerary figures and the per-trip toggle."""
+"""Trek Elevation & Distance Profile: itinerary figures and the details every trek needs."""
 
 import pytest
 from httpx import AsyncClient
@@ -94,25 +94,31 @@ async def test_out_of_range_figures_are_rejected(
         ({"itinerary": [{"day": 1, "title": "A", "description": "B"}]}, "altitude for day 1"),
     ],
 )
-async def test_publishing_needs_weather_location_and_daily_altitude(
+async def test_treks_need_weather_location_and_daily_altitude(
     client: AsyncClient, db_session: AsyncSession, change: dict[str, object], expected: str
 ) -> None:
     headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.CONTENT_MANAGER)
     incomplete = {**TRIP, **change}
-    refused = await client.post("/api/admin/trips", json=incomplete, headers=headers)
-    assert refused.status_code == 409
-    assert expected in refused.text
+    # Saving as a draft is no way around it.
+    for is_published in (True, False):
+        refused = await client.post(
+            "/api/admin/trips", json={**incomplete, "isPublished": is_published}, headers=headers
+        )
+        assert refused.status_code == 409
+        assert expected in refused.text
 
-    # It can wait as a draft, and the editor gets its content and what is missing.
-    draft = await client.post(
-        "/api/admin/trips", json={**incomplete, "isPublished": False}, headers=headers
+    # An older draft can still lack them: the editor gets its content and what is missing.
+    created = await client.post(
+        "/api/admin/trips", json={**TRIP, "isPublished": False}, headers=headers
     )
-    assert draft.status_code == 201, draft.text
+    assert created.status_code == 201, created.text
+    url = f"/api/admin/trips/{created.json()['id']}"
+    draft = await client.patch(url, json=change, headers=headers)
+    assert draft.status_code == 200, draft.text
     body = draft.json()
     assert expected in body["missingTrailDetails"][0]
     assert len(body["itinerary"]) == len(incomplete["itinerary"])  # type: ignore[arg-type]
 
-    url = f"/api/admin/trips/{body['id']}"
     assert (await client.patch(url, json={"isPublished": True}, headers=headers)).status_code == 409
     fixed = {"isPublished": True, "itinerary": TRIP["itinerary"], **WEATHER_LOCATION}
     published = await client.patch(url, json=fixed, headers=headers)
