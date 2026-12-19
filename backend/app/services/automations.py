@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -566,7 +566,12 @@ async def find_matching_subjects(
                 .where(
                     Batch.start_date >= today,
                     Batch.status.in_(_OPEN_BATCH_STATUSES),
-                    (Batch.booked_seats + Batch.reserved_seats) < Batch.total_seats,
+                    or_(
+                        Batch.booking_closes_at.is_(None),
+                        Batch.booking_closes_at > current,
+                    ),
+                    (Batch.booked_seats + Batch.reserved_seats + Batch.blocked_seats)
+                    < Batch.total_seats,
                 )
                 .order_by(Batch.start_date.asc(), Batch.id)
                 .offset(offset)

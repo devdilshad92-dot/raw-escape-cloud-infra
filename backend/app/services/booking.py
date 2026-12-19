@@ -27,6 +27,7 @@ from app.models import (
     SiteSettings,
     Traveler,
 )
+from app.models.batch import BOOKING_CLOSED_MESSAGE, is_batch_booking_closed
 from app.models.trip import is_trip_published_now
 from app.schemas.booking import (
     ID_MASK_CHAR,
@@ -145,7 +146,7 @@ async def _release_batch_reserved_seats(
             status=case(
                 (
                     (Batch.status == "FULL")
-                    & (Batch.booked_seats + decremented < Batch.total_seats),
+                    & (Batch.booked_seats + decremented + Batch.blocked_seats < Batch.total_seats),
                     "OPEN",
                 ),
                 else_=Batch.status,
@@ -537,6 +538,8 @@ async def create_seat_reservation(
 
     if batch.start_date < today_ist():
         raise ConflictError("This departure batch has already departed.")
+    if is_batch_booking_closed(batch):
+        raise ConflictError(BOOKING_CLOSED_MESSAGE)
     if batch.status not in {"OPEN", "FULL"}:
         raise ConflictError(f"Batch is currently {batch.status} and not accepting bookings.")
 
@@ -591,13 +594,17 @@ async def create_seat_reservation(
         update(Batch)
         .where(
             Batch.id == batch.id,
-            Batch.booked_seats + Batch.reserved_seats + payload.seat_count <= Batch.total_seats,
+            Batch.booked_seats + Batch.reserved_seats + Batch.blocked_seats + payload.seat_count
+            <= Batch.total_seats,
         )
         .values(
             reserved_seats=Batch.reserved_seats + payload.seat_count,
             status=case(
                 (
-                    Batch.booked_seats + Batch.reserved_seats + payload.seat_count
+                    Batch.booked_seats
+                    + Batch.reserved_seats
+                    + Batch.blocked_seats
+                    + payload.seat_count
                     >= Batch.total_seats,
                     "FULL",
                 ),

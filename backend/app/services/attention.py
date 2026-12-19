@@ -311,6 +311,7 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
                 VendorPayment.bill_id.label("bill_id"),
                 func.sum(VendorPayment.amount_paise).label("paid_paise"),
             )
+            .where(VendorPayment.voided_at.is_(None))
             .group_by(VendorPayment.bill_id)
             .subquery()
         )
@@ -399,6 +400,7 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
                 ),
             )
 
+        now_utc = datetime.now(UTC)
         waitlist_count = int(
             await db.scalar(
                 select(func.count(BatchWaitlistEntry.id))
@@ -406,7 +408,17 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
                 .where(
                     Batch.end_date >= today,
                     Batch.status == "OPEN",
-                    (Batch.total_seats - Batch.booked_seats - Batch.reserved_seats) > 0,
+                    or_(
+                        Batch.booking_closes_at.is_(None),
+                        Batch.booking_closes_at > now_utc,
+                    ),
+                    (
+                        Batch.total_seats
+                        - Batch.booked_seats
+                        - Batch.reserved_seats
+                        - Batch.blocked_seats
+                    )
+                    > 0,
                 )
             )
             or 0

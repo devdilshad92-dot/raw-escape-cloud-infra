@@ -40,6 +40,7 @@ from app.schemas.vendors import (
     VendorDirectoryItem,
     VendorPaymentCreateRequest,
     VendorPaymentResponse,
+    VendorPaymentVoidRequest,
     VendorStatementResponse,
     VendorStatementRow,
     VendorSummaryResponse,
@@ -75,13 +76,16 @@ def _payment_response(payment: VendorPayment) -> VendorPaymentResponse:
         idempotency_key=payment.idempotency_key,
         created_by_admin_id=payment.created_by_admin_id,
         created_at=payment.created_at,
+        voided_at=payment.voided_at,
+        voided_by_admin_id=payment.voided_by_admin_id,
+        void_reason=payment.void_reason,
     )
 
 
 def _bill_response(
     bill: VendorBill, payments: list[VendorPayment]
 ) -> VendorBillResponse:
-    paid = sum(p.amount_paise for p in payments)
+    paid = sum(p.amount_paise for p in payments if p.voided_at is None)
     outstanding = 0 if bill.cancelled_at is not None else max(0, bill.amount_paise - paid)
     return VendorBillResponse(
         id=bill.id,
@@ -115,6 +119,7 @@ async def _vendor_totals_map(
             VendorPayment.bill_id.label("bill_id"),
             func.sum(VendorPayment.amount_paise).label("paid_paise"),
         )
+        .where(VendorPayment.voided_at.is_(None))
         .group_by(VendorPayment.bill_id)
         .subquery()
     )
@@ -417,7 +422,8 @@ async def _bill_paid_total(db: AsyncSession, bill_id: uuid.UUID) -> int:
     return int(
         await db.scalar(
             select(func.coalesce(func.sum(VendorPayment.amount_paise), 0)).where(
-                VendorPayment.bill_id == bill_id
+                VendorPayment.bill_id == bill_id,
+                VendorPayment.voided_at.is_(None),
             )
         )
         or 0
@@ -590,6 +596,10 @@ async def record_vendor_payment(
         select(VendorPayment).where(VendorPayment.idempotency_key == key)
     )
     if existing is not None:
+        if existing.voided_at is not None:
+            raise ConflictError(
+                "That payment was cancelled. Record it again as a new payment."
+            )
         if existing.bill_id != bill_id or existing.amount_paise != amount_paise:
             raise ConflictError("Idempotency-Key was already used for a different payment.")
         return _payment_response(existing)
@@ -638,6 +648,61 @@ async def record_vendor_payment(
     return _payment_response(payment)
 
 
+async def void_vendor_payment(
+    db: AsyncSession,
+    payment_id: uuid.UUID,
+    payload: VendorPaymentVoidRequest,
+    *,
+    admin: AdminUser,
+) -> VendorPaymentResponse:
+    """Soft-void an append-only vendor payment. Locks the bill row first (same as recording)."""
+    bill_id = await db.scalar(
+        select(VendorPayment.bill_id).where(VendorPayment.id == payment_id)
+    )
+    if bill_id is None:
+        raise NotFoundError("Vendor payment was not found.")
+
+    bill = (
+        await db.execute(select(VendorBill).where(VendorBill.id == bill_id).with_for_update())
+    ).scalar_one_or_none()
+    if bill is None:
+        raise NotFoundError("Vendor bill was not found.")
+
+    payment = (
+        await db.execute(
+            select(VendorPayment)
+            .where(VendorPayment.id == payment_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+    if payment is None:
+        raise NotFoundError("Vendor payment was not found.")
+    if payment.voided_at is not None:
+        raise ConflictError("This payment is already cancelled.")
+
+    payment.voided_at = datetime.now(UTC)
+    payment.voided_by_admin_id = admin.id
+    payment.void_reason = payload.reason
+    db.add(
+        AuditLog(
+            actor_admin_id=admin.id,
+            action="vendor.payment_voided",
+            resource_type="vendor_bill",
+            resource_id=str(bill.id),
+            details={
+                "payment_id": str(payment.id),
+                "vendor_id": str(bill.vendor_id),
+                "amount_paise": payment.amount_paise,
+                "reason": payload.reason,
+            },
+        )
+    )
+    await db.commit()
+    await db.refresh(payment)
+    return _payment_response(payment)
+
+
 async def get_vendor_statement(
     db: AsyncSession,
     vendor_id: uuid.UUID,
@@ -671,6 +736,7 @@ async def get_vendor_statement(
                 .where(
                     VendorBill.vendor_id == vendor.id,
                     VendorBill.cancelled_at.is_(None),
+                    VendorPayment.voided_at.is_(None),
                     VendorPayment.paid_on <= end_date,
                 )
             )

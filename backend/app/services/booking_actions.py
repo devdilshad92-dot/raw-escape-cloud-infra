@@ -399,19 +399,27 @@ async def record_offline_refund(
 
     if booking.status not in {target_status.value, BookingStatus.CANCELLED.value}:
         if target_status == BookingStatus.REFUNDED and booking.confirmed_at is not None:
+            decremented_booked = case(
+                (
+                    Batch.booked_seats >= booking.seat_count,
+                    Batch.booked_seats - booking.seat_count,
+                ),
+                else_=0,
+            )
             await db.execute(
                 update(Batch)
                 .where(Batch.id == booking.batch_id)
                 .values(
-                    booked_seats=case(
-                        (
-                            Batch.booked_seats >= booking.seat_count,
-                            Batch.booked_seats - booking.seat_count,
-                        ),
-                        else_=0,
-                    ),
+                    booked_seats=decremented_booked,
                     status=case(
-                        (Batch.status == "FULL", "OPEN"),
+                        (
+                            (Batch.status == "FULL")
+                            & (
+                                decremented_booked + Batch.reserved_seats + Batch.blocked_seats
+                                < Batch.total_seats
+                            ),
+                            "OPEN",
+                        ),
                         else_=Batch.status,
                     ),
                 )
