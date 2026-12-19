@@ -35,7 +35,7 @@ function DemandCard({
         <div className="min-w-0">
           <h3 className="break-words font-semibold text-admin-gray-900">{row.tripTitle}</h3>
           <p className="font-mono text-xs text-admin-gray-500">
-            {row.batchCode} · {formatIsoDate(row.startDate)} · {row.daysToStart} days
+            {row.batchCode} · {formatIsoDate(row.startDate)} · {row.daysToStart === 1 ? '1 day' : `${row.daysToStart} days`}
           </p>
         </div>
         <Badge tone={pace.tone}>{pace.label}</Badge>

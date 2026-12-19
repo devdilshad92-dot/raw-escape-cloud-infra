@@ -676,7 +676,7 @@ export function BookingDetailDrawer({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveTab(t.id)}
-                className={`min-h-[44px] shrink-0 rounded-full px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600 ${
+                className={`min-h-[44px] shrink-0 rounded-full px-2 text-sm sm:px-4 font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600 ${
                   active
                     ? 'bg-admin-green-700 text-white'
                     : 'text-admin-gray-600 hover:bg-admin-gray-100 hover:text-admin-gray-900'

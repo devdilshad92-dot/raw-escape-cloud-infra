@@ -4,9 +4,10 @@ const days = (n: number) => (n === 1 ? '1 day' : `${n} days`);
 
 /** Plain sentences for a refund policy, longest notice first. */
 export function describeTiers(rules: CancellationRules): string[] {
+  const say = (percent: number) => (percent === 0 ? 'no refund' : `${percent}% refund`);
   const tiers = [...rules.tiers].sort((a, b) => b.minDaysBefore - a.minDaysBefore);
   const lines = tiers.map((tier, i) => {
-    const refund = tier.refundPercent === 0 ? 'no refund' : `${tier.refundPercent}% refund`;
+    const refund = say(tier.refundPercent);
     if (i === 0) {
       return tier.minDaysBefore === 0
         ? `Any time before the trek: ${refund}`
@@ -19,8 +20,8 @@ export function describeTiers(rules: CancellationRules): string[] {
   });
   return [
     ...lines,
-    `If we cancel: ${rules.operatorRefundPercent}% refund`,
-    `If weather stops the trek: ${rules.weatherRefundPercent}% refund`,
-    `If you do not arrive: ${rules.noShowRefundPercent}% refund`,
+    `If we cancel: ${say(rules.operatorRefundPercent)}`,
+    `If weather stops the trek: ${say(rules.weatherRefundPercent)}`,
+    `If you do not arrive: ${say(rules.noShowRefundPercent)}`,
   ];
 }
