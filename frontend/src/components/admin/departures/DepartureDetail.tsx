@@ -195,6 +195,16 @@ export function DepartureDetail({
                 Ready
               </span>
             )}
+            {(departure.blockedSeats ?? 0) > 0 && (
+              <span className="inline-flex items-center rounded-full bg-admin-gold-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-admin-gold-800">
+                {departure.blockedSeats} held back
+              </span>
+            )}
+            {departure.bookingClosed && (
+              <span className="inline-flex items-center rounded-full bg-admin-gray-100 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-admin-gray-700">
+                Online closed
+              </span>
+            )}
           </div>
           <p className="text-sm text-admin-gray-600">
             {formatDateRange(departure.startDate, departure.endDate)}

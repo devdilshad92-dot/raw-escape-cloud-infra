@@ -12,7 +12,12 @@ import type {
   AdminTrip,
   BatchStatus,
 } from '../../types/admin';
-import { isBatchCompleted, todayIst } from '../../utils/batchLifecycle';
+import {
+  isBatchCompleted,
+  isoToIstDateTimeInput,
+  istDateTimeInputToIso,
+  todayIst,
+} from '../../utils/batchLifecycle';
 import { parseAdvanceDeposit, parseReferencePrice } from '../../utils/referencePrice';
 import { MAX_VIBE_BADGES, parseVibeBadgesText, vibeBadgesToText } from '../../utils/vibeBadges';
 import { DEFAULT_PAGE_SIZE, paginateItems, TablePagination } from './TablePagination';
@@ -139,6 +144,9 @@ export function AdminBatchesSection({
   const [originalPriceInr, setOriginalPriceInr] = useState<string>('');
   const [advanceAmountInr, setAdvanceAmountInr] = useState<string>('');
   const [vibeBadgesText, setVibeBadgesText] = useState<string>('');
+  const [blockedSeats, setBlockedSeats] = useState<string>('0');
+  const [blockedSeatsNote, setBlockedSeatsNote] = useState<string>('');
+  const [bookingClosesAt, setBookingClosesAt] = useState<string>('');
 
   const [editingBatchId, setEditingBatchId] = useState<string | null>(null);
   const [editPriceInr, setEditPriceInr] = useState<string>('');
@@ -146,6 +154,9 @@ export function AdminBatchesSection({
   const [editOriginalPriceInr, setEditOriginalPriceInr] = useState<string>('');
   const [editAdvanceAmountInr, setEditAdvanceAmountInr] = useState<string>('');
   const [editVibeBadgesText, setEditVibeBadgesText] = useState<string>('');
+  const [editBlockedSeats, setEditBlockedSeats] = useState<string>('0');
+  const [editBlockedSeatsNote, setEditBlockedSeatsNote] = useState<string>('');
+  const [editBookingClosesAt, setEditBookingClosesAt] = useState<string>('');
   const [editStatus, setEditStatus] = useState<BatchStatus>('OPEN');
   const editFormRef = useRef<HTMLFormElement>(null);
   const createFormRef = useRef<HTMLFormElement>(null);
@@ -216,6 +227,7 @@ export function AdminBatchesSection({
       const token = await getToken();
       if (!token) throw new Error('Administrator session expired.');
 
+      const parsedBlocked = Math.max(0, Number.parseInt(blockedSeats || '0', 10) || 0);
       const created = await createAdminBatch(token, {
         tripId: resolvedTripId,
         batchCode: batchCode.trim(),
@@ -225,6 +237,9 @@ export function AdminBatchesSection({
         originalPriceInr: reference.value,
         advanceAmountInr: advance.value,
         totalSeats: Number(totalSeats) || 1,
+        blockedSeats: parsedBlocked,
+        blockedSeatsNote: blockedSeatsNote.trim() || null,
+        bookingClosesAt: istDateTimeInputToIso(bookingClosesAt),
         status: 'OPEN',
         isPublished: true,
         vibeBadges: badges.value,
@@ -235,6 +250,9 @@ export function AdminBatchesSection({
       setOriginalPriceInr('');
       setAdvanceAmountInr('');
       setVibeBadgesText('');
+      setBlockedSeats('0');
+      setBlockedSeatsNote('');
+      setBookingClosesAt('');
       setStatusMessage(`Created ${created.batchCode}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create batch.');
@@ -271,6 +289,7 @@ export function AdminBatchesSection({
       const token = await getToken();
       if (!token) throw new Error('Administrator session expired.');
 
+      const parsedEditBlocked = Math.max(0, Number.parseInt(editBlockedSeats || '0', 10) || 0);
       const updated = await updateAdminBatch(token, editingBatchId, {
         priceInr: Number(editPriceInr),
         // Always sent so a blank field clears the reference price.
@@ -278,6 +297,9 @@ export function AdminBatchesSection({
         // Always sent so a blank field stops offering a deposit.
         advanceAmountInr: advance.value,
         totalSeats: Number(editTotalSeats),
+        blockedSeats: parsedEditBlocked,
+        blockedSeatsNote: editBlockedSeatsNote.trim() || null,
+        bookingClosesAt: istDateTimeInputToIso(editBookingClosesAt),
         status: editStatus,
         // Always sent so a blank field clears the badges.
         vibeBadges: badges.value,
@@ -472,6 +494,7 @@ export function AdminBatchesSection({
                     )}
                   </td>
                   <td data-label="Occupancy" className={`${RT_TD} tabular-nums`}>
+                    <div className="flex min-w-0 flex-col items-end gap-1 md:items-start">
                     <span className="font-semibold text-admin-gray-900">
                       {batch.bookedSeats}/{batch.totalSeats} booked
                     </span>
@@ -480,6 +503,17 @@ export function AdminBatchesSection({
                         {batch.reservedSeats} held
                       </span>
                     )}
+                    {(batch.blockedSeats ?? 0) > 0 && (
+                      <span className="inline-flex whitespace-nowrap items-center rounded-full bg-admin-gold-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-admin-gold-800">
+                        {batch.blockedSeats} held back
+                      </span>
+                    )}
+                    {batch.bookingClosed && (
+                      <span className="inline-flex whitespace-nowrap items-center rounded-full bg-admin-gray-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-admin-gray-700">
+                        Online closed
+                      </span>
+                    )}
+                    </div>
                   </td>
                   <td data-label="Forest Permit" className={RT_TD}>
                     {(() => {
@@ -543,6 +577,9 @@ export function AdminBatchesSection({
                               );
                               setEditStatus((batch.status as BatchStatus) || 'OPEN');
                               setEditVibeBadgesText(vibeBadgesToText(batch.vibeBadges));
+                              setEditBlockedSeats(String(batch.blockedSeats ?? 0));
+                              setEditBlockedSeatsNote(batch.blockedSeatsNote ?? '');
+                              setEditBookingClosesAt(isoToIstDateTimeInput(batch.bookingClosesAt));
                             }}
                             className={ADMIN_TABLE_ACTION_BTN}
                           >
@@ -569,14 +606,14 @@ export function AdminBatchesSection({
                         </button>
                       )}
                       {canManageBatches && coordinators.length > 0 && (
-                        <label className="mt-2 flex flex-col gap-1 text-left text-[11px] font-semibold uppercase tracking-wide text-admin-gray-500">
+                        <label className="mt-2 flex w-full flex-col gap-1 text-left text-[11px] font-semibold uppercase tracking-wide text-admin-gray-500">
                           Coordinator
                           <select
                             value={batch.coordinatorAdminId ?? ''}
                             disabled={coordinatorBusyId === batch.id}
                             onChange={(e) => void handleAssignCoordinator(batch, e.target.value)}
                             aria-label={`Coordinator for ${batch.batchCode}`}
-                            className="min-h-[44px] w-full rounded-lg border border-admin-gray-300 bg-white px-2 text-base font-normal normal-case tracking-normal text-admin-gray-900 md:min-h-0 md:py-1.5 md:text-sm"
+                            className="min-h-[44px] w-full rounded-lg border border-admin-gray-300 bg-white pl-2 pr-9 text-base font-normal normal-case tracking-normal text-admin-gray-900 md:min-h-0 md:py-1.5 md:text-sm"
                           >
                             <option value="">Unassigned</option>
                             {coordinators.map((c) => (
@@ -707,6 +744,52 @@ export function AdminBatchesSection({
                   placeholder="Leave blank for full payment only"
                 />
               </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-sm font-semibold text-admin-gray-800">Seats held back</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={500}
+                  inputMode="numeric"
+                  value={blockedSeats}
+                  onChange={(e) => setBlockedSeats(e.target.value)}
+                />
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-sm font-semibold text-admin-gray-800">Held back note (staff only)</span>
+                <input
+                  type="text"
+                  maxLength={160}
+                  value={blockedSeatsNote}
+                  onChange={(e) => setBlockedSeatsNote(e.target.value)}
+                  placeholder="Optional reason"
+                />
+              </label>
+              <div className="flex flex-col gap-1.5 sm:col-span-2">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="new-batch-closes" className="font-label text-label-sm font-semibold text-admin-gray-800">
+                    Online booking closes (IST)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                  id="new-batch-closes"
+                      type="datetime-local"
+                      value={bookingClosesAt}
+                      onChange={(e) => setBookingClosesAt(e.target.value)}
+                      className="min-h-[44px] min-w-0 flex-1"
+                    />
+                    {bookingClosesAt && (
+                      <button
+                        type="button"
+                        onClick={() => setBookingClosesAt('')}
+                        className="min-h-[44px] rounded-xl border border-admin-gray-300 bg-white px-3 text-xs font-semibold text-admin-gray-700"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
           </form>
         )}
@@ -796,6 +879,54 @@ export function AdminBatchesSection({
               className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-2 font-mono text-mono-sm"
             />
           </label>
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-sm text-admin-gray-500">Seats held back</span>
+            <input
+              type="number"
+              min={0}
+              max={500}
+              inputMode="numeric"
+              value={editBlockedSeats}
+              onChange={(e) => setEditBlockedSeats(e.target.value)}
+              className="min-h-[44px] md:min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-2 font-mono text-base md:text-mono-sm"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-label-sm text-admin-gray-500">Held back note (staff only)</span>
+            <input
+              type="text"
+              maxLength={160}
+              value={editBlockedSeatsNote}
+              onChange={(e) => setEditBlockedSeatsNote(e.target.value)}
+              placeholder="Optional reason"
+              className="min-h-[44px] md:min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-2 font-body text-base md:text-body-sm"
+            />
+          </label>
+          <div className="flex flex-col gap-1 sm:col-span-2 lg:col-span-2">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="edit-batch-closes" className="font-label text-label-sm text-admin-gray-500">
+                Online booking closes (IST)
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  id="edit-batch-closes"
+                  type="datetime-local"
+                  value={editBookingClosesAt}
+                  onChange={(e) => setEditBookingClosesAt(e.target.value)}
+                  className="min-h-[44px] md:min-h-[40px] min-w-0 flex-1 rounded-md border border-admin-gray-200 bg-white px-2 font-mono text-base md:text-mono-sm"
+                />
+                {editBookingClosesAt && (
+                  <button
+                    type="button"
+                    onClick={() => setEditBookingClosesAt('')}
+                    className="min-h-[44px] md:min-h-[40px] rounded-md border border-admin-gray-300 bg-white px-3 text-xs font-semibold text-admin-gray-700"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
           <div className="flex flex-col gap-1">
             <FieldLabel
               htmlFor="batch-status"

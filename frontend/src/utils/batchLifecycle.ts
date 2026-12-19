@@ -41,3 +41,30 @@ export function formatIsoDate(isoDate: string): string {
     year: 'numeric',
   });
 }
+
+/** Convert an ISO timestamp to `YYYY-MM-DDTHH:mm` in IST for `<input type="datetime-local">`. */
+export function isoToIstDateTimeInput(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(parsed);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
+}
+
+/** Convert an IST `YYYY-MM-DDTHH:mm` input string to an ISO-8601 UTC string (null if blank). */
+export function istDateTimeInputToIso(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const parsed = new Date(`${trimmed}:00+05:30`);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toISOString();
+}

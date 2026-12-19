@@ -108,6 +108,16 @@ export function BatchCalendar({ batches, trips, onOpenDeparture }: BatchCalendar
               SOLD OUT
             </span>
           )}
+          {(batch.blockedSeats ?? 0) > 0 && (
+            <span className="rounded bg-admin-gold-50 px-1 font-semibold text-admin-gold-800">
+              {batch.blockedSeats} held back
+            </span>
+          )}
+          {batch.bookingClosed && (
+            <span className="rounded bg-admin-gray-100 px-1 font-semibold text-admin-gray-700">
+              Online closed
+            </span>
+          )}
           {leaderMissing && (
             <span
               className="inline-flex items-center gap-0.5 rounded bg-warning-container px-1 font-semibold text-warning"

@@ -425,6 +425,10 @@ export interface AdminBatch {
   totalSeats: number;
   bookedSeats: number;
   reservedSeats: number;
+  blockedSeats?: number;
+  blockedSeatsNote?: string | null;
+  bookingClosesAt?: string | null;
+  bookingClosed?: boolean;
   seatsLeft: number;
   status: string;
   isPublished: boolean;
@@ -457,6 +461,9 @@ export interface AdminBatchCreateInput {
   /** Per-seat deposit; must be below priceInr. */
   advanceAmountInr?: number | null;
   totalSeats: number;
+  blockedSeats?: number;
+  blockedSeatsNote?: string | null;
+  bookingClosesAt?: string | null;
   status?: BatchStatus;
   isPublished?: boolean;
   /** Departure-only tags, up to 4 of 24 characters. */
@@ -472,6 +479,9 @@ export interface AdminBatchUpdateInput {
   /** Send null to stop offering a deposit. */
   advanceAmountInr?: number | null;
   totalSeats?: number;
+  blockedSeats?: number;
+  blockedSeatsNote?: string | null;
+  bookingClosesAt?: string | null;
   status?: BatchStatus;
   isPublished?: boolean;
   /** Replaces the list; [] clears it. */

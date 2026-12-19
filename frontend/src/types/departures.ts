@@ -104,6 +104,9 @@ export interface DepartureSummaryResponse {
   status: string;
   totalSeats: number;
   bookedSeats: number;
+  blockedSeats?: number;
+  bookingClosesAt?: string | null;
+  bookingClosed?: boolean;
   activeSeats: number;
   checkedInCount: number;
   balanceDueInr: number;

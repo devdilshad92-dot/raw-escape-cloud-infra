@@ -268,7 +268,13 @@ export function AdminOfflineBookingDesk({
   const packages = selectedTrip?.packages ?? [];
   const activePackage = packages.find((p) => p.id === packageId) ?? packages[0] ?? null;
   const seatsLeft = selectedBatch
-    ? selectedBatch.totalSeats - selectedBatch.bookedSeats - (selectedBatch.reservedSeats ?? 0)
+    ? Math.max(
+        0,
+        selectedBatch.totalSeats -
+          selectedBatch.bookedSeats -
+          (selectedBatch.reservedSeats ?? 0) -
+          (selectedBatch.blockedSeats ?? 0),
+      )
     : 0;
 
   const unitPrice = activePackage?.priceInr ?? selectedBatch?.priceInr ?? 0;
@@ -552,10 +558,21 @@ export function AdminOfflineBookingDesk({
                 <select value={selectedBatch?.id ?? ''} onChange={(e) => setBatchId(e.target.value)} className={INPUT} required>
                   {openBatches.length === 0 && <option value="">No open batches</option>}
                   {openBatches.map((b) => {
-                    const left = b.totalSeats - b.bookedSeats - (b.reservedSeats ?? 0);
+                    const blocked = b.blockedSeats ?? 0;
+                    const left = Math.max(
+                      0,
+                      b.totalSeats - b.bookedSeats - (b.reservedSeats ?? 0) - blocked,
+                    );
+                    const tags = [
+                      `${left} left`,
+                      blocked > 0 ? `${blocked} held back` : null,
+                      b.bookingClosed ? 'Online closed' : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ');
                     return (
                       <option key={b.id} value={b.id}>
-                        {tripsById.get(b.tripId)?.title ?? 'Trip'} · {b.startDate} · {left} left
+                        {tripsById.get(b.tripId)?.title ?? 'Trip'} · {b.startDate} · {tags}
                       </option>
                     );
                   })}
