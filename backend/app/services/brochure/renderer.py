@@ -46,7 +46,7 @@ PDF_CACHE_MAX_ENTRIES = 32
 FIT_NORMAL, FIT_TIGHT, FIT_GROUPED = (
     f'data-fit="{name}"' for name in ("normal", "tight", "grouped")
 )
-MIN_LAST_PAGE_FILL = 0.2
+MIN_LAST_PAGE_FILL = 0.25
 PDF_EXPORT_PROFILES: dict[BrochureExportProfile, dict[str, int | bool]] = {
     "whatsapp": {"dpi": 110, "jpeg_quality": 72, "optimize_images": True},
     "standard": {"dpi": 170, "jpeg_quality": 85, "optimize_images": True},
@@ -274,10 +274,18 @@ def layout_pdf(html: str, opts: dict[str, int | bool]) -> Any:
     return document
 
 
+def cached_pdf(html: str, profile: BrochureExportProfile = "standard") -> bytes | None:
+    return pdf_cache.get(pdf_cache_key(html, profile))
+
+
+def pdf_cache_key(html: str, profile: BrochureExportProfile) -> str:
+    return hashlib.sha256(f"{profile}\0{html}".encode()).hexdigest()
+
+
 def html_to_pdf(html: str, profile: BrochureExportProfile = "standard") -> bytes:
     """Convert brochure HTML to PDF bytes (CPU-bound; call from a worker thread)."""
     opts = PDF_EXPORT_PROFILES[profile]
-    key = hashlib.sha256(f"{profile}\0{html}".encode()).hexdigest()
+    key = pdf_cache_key(html, profile)
     cached = pdf_cache.get(key)
     if cached is not None:
         return cached

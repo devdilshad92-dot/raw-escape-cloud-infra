@@ -5,6 +5,7 @@ import re
 import uuid
 from datetime import date
 from typing import Any
+from weakref import WeakValueDictionary
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,9 +27,16 @@ from app.schemas.brochure import (
 from app.services.brochure.context import BrochureImages, absolute_image_url, build_brochure_context
 from app.services.brochure.photos import PhotoDetail
 from app.services.brochure.quality import assess_photos, check_brochure
-from app.services.brochure.renderer import html_to_pdf, render_brochure_html
+from app.services.brochure.renderer import (
+    cached_pdf,
+    html_to_pdf,
+    pdf_cache_key,
+    render_brochure_html,
+)
 
 _render_slots: asyncio.Semaphore | None = None
+# One lock per document being rendered; entries vanish when nobody holds them.
+_document_locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
 
 
 def _slots() -> asyncio.Semaphore:
@@ -50,8 +58,15 @@ def check_brochure_rate_limit(client_key: str) -> None:
 
 
 async def _to_pdf(html: str, profile: BrochureExportProfile = "standard") -> bytes:
-    async with _slots():
-        return await run_in_threadpool(html_to_pdf, html, profile)
+    """Render once per document: identical requests wait for the first and reuse its file."""
+    if (ready := cached_pdf(html, profile)) is not None:
+        return ready
+    lock = _document_locks.setdefault(pdf_cache_key(html, profile), asyncio.Lock())
+    async with lock:
+        if (ready := cached_pdf(html, profile)) is not None:
+            return ready
+        async with _slots():
+            return await run_in_threadpool(html_to_pdf, html, profile)
 
 
 async def _load_sources(db: AsyncSession) -> tuple[SiteSettings | None, list[Review]]:

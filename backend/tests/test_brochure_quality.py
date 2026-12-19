@@ -477,3 +477,45 @@ def test_every_magazine_booking_button_is_clickable_in_the_pdf() -> None:
     ]
     assert html.count("Book now") == 2
     assert len(pages) == 2
+
+
+@pytest.mark.asyncio
+async def test_identical_requests_share_one_render(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+    import time
+
+    from app.services.brochure import service
+
+    rendered: list[str] = []
+
+    def slow_render(html: str, profile: str = "standard") -> bytes:
+        rendered.append(f"{profile}:{html}")
+        time.sleep(0.05)
+        pdf = f"%PDF {profile} {html}".encode()
+        renderer.pdf_cache.set(renderer.pdf_cache_key(html, profile), pdf)
+        return pdf
+
+    monkeypatch.setattr(service, "html_to_pdf", slow_render)
+    same = await asyncio.gather(*(service._to_pdf("<p>dedupe</p>") for _ in range(4)))
+    assert len(set(same)) == 1
+    assert rendered == ["standard:<p>dedupe</p>"]
+
+    other = await service._to_pdf("<p>dedupe</p>", "whatsapp")
+    assert other != same[0]
+    assert len(rendered) == 2
+
+
+@pytest.mark.asyncio
+async def test_a_failed_render_does_not_block_the_next_request(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services.brochure import service
+
+    def broken(html: str, profile: str = "standard") -> bytes:
+        raise RuntimeError("render failed")
+
+    monkeypatch.setattr(service, "html_to_pdf", broken)
+    with pytest.raises(RuntimeError):
+        await service._to_pdf("<p>broken</p>")
+    monkeypatch.setattr(service, "html_to_pdf", lambda html, profile: b"%PDF ok")
+    assert await service._to_pdf("<p>broken</p>") == b"%PDF ok"
