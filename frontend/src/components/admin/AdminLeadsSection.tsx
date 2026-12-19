@@ -21,13 +21,19 @@ import type {
   AdminLeadUpdateInput,
   LeadScore,
   LeadStatus,
+  AdminTrip,
 } from '../../types/admin';
 import type { TaskAssigneeOption } from '../../types/productivity';
 import { formatDateTimeIst, formatIsoDate, todayIst } from '../../utils/batchLifecycle';
 import { saveBlob } from '../../utils/download';
 import { DEFAULT_PAGE_SIZE, paginateItems, TablePagination } from './TablePagination';
+import { MessageTemplatePicker } from './messaging/MessageTemplatePicker';
+
+const NO_TRIPS: AdminTrip[] = [];
 
 interface AdminLeadsSectionProps {
+  /** Used to write trip names in message templates. */
+  trips?: AdminTrip[];
   getToken: () => Promise<string | null>;
   /** Opens the WhatsApp Desk prefilled with this lead (ops roles only). */
   onConvertToDesk?: (lead: AdminLead) => void;
@@ -226,6 +232,7 @@ function CloseReasonDialog({ lead, isBusy, error, onCancel, onConfirm }: CloseRe
  * quote creation and WhatsApp Desk conversion.
  */
 export function AdminLeadsSection({
+  trips = NO_TRIPS,
   getToken,
   onConvertToDesk,
   onCreateQuote,
@@ -447,6 +454,18 @@ export function AdminLeadsSection({
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               <span className={compact ? 'sr-only' : 'hidden sm:inline'}>WhatsApp</span>
             </a>
+            <MessageTemplatePicker
+              phone={lead.phone}
+              recipientLabel={lead.fullName}
+              leadId={lead.id}
+              kind="FOLLOW_UP"
+              buttonLabel={compact ? 'Draft' : 'Template'}
+              getToken={getToken}
+              vars={{
+                name: lead.fullName,
+                trip: trips.find((t) => t.slug === lead.interestedTripSlug)?.title ?? '',
+              }}
+            />
             {onCreateQuote && lead.status !== 'CLOSED' && (
               <button
                 type="button"

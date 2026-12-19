@@ -308,6 +308,7 @@ export function DepartureDetail({
           departure={departure}
           canToggleFieldOps={capabilities.canToggleFieldOps}
           canRecordBalance={capabilities.canRecordBalancePayments}
+          canMessage={capabilities.canUseMessageTemplates}
           getToken={getToken}
           onMutated={handleMutated}
           onOpenBooking={onOpenBooking}

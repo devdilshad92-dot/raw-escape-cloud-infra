@@ -54,6 +54,7 @@ interface AdminBookingsSectionProps {
   whatsappTemplates?: WhatsAppTemplatesConfig | null;
   canUpdateStatus: boolean;
   canInitiateRefund: boolean;
+  canUseMessageTemplates?: boolean;
   /** Record an advance booking's balance collected offline. */
   canRecordBalance?: boolean;
   /** Ground actions (check-in, forest permit); defaults to `canUpdateStatus`. */
@@ -172,6 +173,7 @@ export function AdminBookingsSection({
   whatsappTemplates,
   canUpdateStatus,
   canInitiateRefund,
+  canUseMessageTemplates = false,
   canRecordBalance = false,
   canToggleFieldOps = canUpdateStatus,
   canViewIdPhotos = canUpdateStatus,
@@ -2070,6 +2072,7 @@ export function AdminBookingsSection({
           canToggleFieldOps={canToggleFieldOps}
           canViewIdPhotos={canViewIdPhotos}
           canInitiateRefund={canInitiateRefund}
+          canUseMessageTemplates={canUseMessageTemplates}
           canRecordBalance={canRecordBalance}
           canTransferBookings={canTransferBookings}
           canMarkNoShow={canMarkNoShow}

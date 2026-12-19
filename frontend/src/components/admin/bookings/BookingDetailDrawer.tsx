@@ -45,6 +45,7 @@ import { saveBlob } from '../../../utils/download';
 import { describeGearLine } from '../../../utils/gear';
 import { statusBadgeClass } from '../AdminFormPrimitives';
 import { TravelerIdPhotoLinks } from '../TravelerIdPhotoLinks';
+import { MessageTemplatePicker } from '../messaging/MessageTemplatePicker';
 
 export type BookingDrawerTab = 'details' | 'timeline' | 'notes' | 'payments';
 
@@ -62,6 +63,7 @@ interface BookingDetailDrawerProps {
   canToggleFieldOps: boolean;
   canViewIdPhotos: boolean;
   canInitiateRefund: boolean;
+  canUseMessageTemplates?: boolean;
   canRecordBalance: boolean;
   canTransferBookings: boolean;
   canMarkNoShow: boolean;
@@ -147,6 +149,7 @@ export function BookingDetailDrawer({
   canToggleFieldOps,
   canViewIdPhotos,
   canInitiateRefund,
+  canUseMessageTemplates = false,
   canRecordBalance,
   canTransferBookings,
   canMarkNoShow,
@@ -598,14 +601,31 @@ export function BookingDetailDrawer({
               {currentBatch ? ` · ${currentBatch.batchCode}` : ''}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close booking details"
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-admin-gray-200 bg-white text-admin-gray-700 hover:bg-admin-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600"
-          >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {canUseMessageTemplates && booking.leadPhone && (
+              <MessageTemplatePicker
+                phone={booking.leadPhone}
+                recipientLabel={booking.leadName}
+                bookingId={booking.id}
+                getToken={getToken}
+                vars={{
+                  name: booking.leadName,
+                  trip: trips.find((t) => t.id === currentBatch?.tripId)?.title ?? '',
+                  date: currentBatch ? formatIsoDate(currentBatch.startDate) : '',
+                  reference: booking.publicReference,
+                  balance: `₹${(booking.balanceDueInr ?? 0).toLocaleString('en-IN')}`,
+                }}
+              />
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close booking details"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-admin-gray-200 bg-white text-admin-gray-700 hover:bg-admin-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
         </header>
 
         {/* Tab strip */}

@@ -19,12 +19,15 @@ import type { DepartureBookingRow, DepartureDetailResponse } from '../../../type
 import { isClientError } from '../../../utils/checkInQueue';
 import { rosterWhatsAppUrl, whatsAppDigits } from '../../../utils/rosterLink';
 import { formatInr } from '../../../utils/tripPackages';
+import { formatIsoDate } from '../../../utils/batchLifecycle';
+import { MessageTemplatePicker } from '../messaging/MessageTemplatePicker';
 import { ScanCheckIn } from './ScanCheckIn';
 
 interface DepartureRosterProps {
   departure: DepartureDetailResponse;
   canToggleFieldOps: boolean;
   canRecordBalance: boolean;
+  canMessage?: boolean;
   getToken: () => Promise<string | null>;
   onMutated: () => Promise<void>;
   onOpenBooking?: (bookingId: string) => void;
@@ -65,6 +68,7 @@ export function DepartureRoster({
   departure,
   canToggleFieldOps,
   canRecordBalance,
+  canMessage = false,
   getToken,
   onMutated,
   onOpenBooking,
@@ -555,6 +559,23 @@ export function DepartureRoster({
                             <MessageCircle className="h-4 w-4" aria-hidden="true" />
                             <span>Send roster link</span>
                           </a>
+                        )}
+                        {canMessage && (
+                          <MessageTemplatePicker
+                            phone={booking.leadPhone}
+                            recipientLabel={booking.leadName}
+                            bookingId={booking.id}
+                            kind="DEPARTURE"
+                            buttonLabel="Template"
+                            getToken={getToken}
+                            vars={{
+                              name: booking.leadName,
+                              trip: departure.tripTitle,
+                              date: formatIsoDate(departure.startDate),
+                              reference: booking.publicReference,
+                              balance: formatInr(booking.balanceDueInr ?? 0),
+                            }}
+                          />
                         )}
                       </div>
 

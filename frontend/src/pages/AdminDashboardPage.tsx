@@ -102,6 +102,11 @@ const AdminBrochureStudioSection = lazy(() =>
     default: m.AdminBrochureStudioSection,
   })),
 );
+const AdminCampaignsSection = lazy(() =>
+  import('../components/admin/campaigns/AdminCampaignsSection').then((m) => ({
+    default: m.AdminCampaignsSection,
+  })),
+);
 
 const SECTION_FALLBACK = (
   <div
@@ -665,6 +670,7 @@ export function AdminDashboardPage() {
                     whatsappTemplates={settings?.whatsappTemplates}
                     canUpdateStatus={capabilities.canUpdateBookingStatus}
                     canInitiateRefund={capabilities.canInitiateRefund}
+                    canUseMessageTemplates={capabilities.canUseMessageTemplates}
                     canRecordBalance={capabilities.canRecordBalancePayments}
                     canToggleFieldOps={capabilities.canToggleFieldOps}
                     canViewIdPhotos={capabilities.canViewIdPhotos}
@@ -726,6 +732,7 @@ export function AdminDashboardPage() {
                 <AdminCustomersSection
                   getToken={getValidAccessToken}
                   activeCustomerId={activeCustomerId}
+                  canManageLoyalty={capabilities.canManageLoyalty}
                   onOpenCustomer={(id) => openTab('customers', { customerId: id })}
                   onCloseCustomer={() => openTab('customers', { replace: true })}
                   onOpenBooking={
@@ -736,8 +743,17 @@ export function AdminDashboardPage() {
                 />
               )}
 
+              {activeTab === 'campaigns' && capabilities.canManageCampaigns && (
+                <AdminCampaignsSection
+                  trips={trips}
+                  getToken={getValidAccessToken}
+                  canManageLoyalty={capabilities.canManageLoyalty}
+                />
+              )}
+
               {activeTab === 'leads' && capabilities.canManageLeads && (
                 <AdminLeadsSection
+                  trips={trips}
                   getToken={getValidAccessToken}
                   onConvertToDesk={
                     canConvertToDesk
