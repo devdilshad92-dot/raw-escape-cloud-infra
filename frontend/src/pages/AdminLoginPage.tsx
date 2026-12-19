@@ -5,6 +5,8 @@ import { useAdminAuth } from '../context/adminAuthStore';
 import { fetchPublicSettings } from '../services/landingApi';
 import type { SiteSettings } from '../types/landing';
 import { Seo } from '../components/seo/Seo';
+import { AdminThemeToggle } from '../components/admin/AdminThemeToggle';
+import { useAdminTheme } from '../hooks/useAdminTheme';
 
 interface LoginRedirectState {
   from?: {
@@ -19,6 +21,7 @@ export function AdminLoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { admin, isInitialized, ensureInitialized, signIn } = useAdminAuth();
+  const { preference: themePreference, setPreference: setThemePreference } = useAdminTheme();
 
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
   const [email, setEmail] = useState<string>('');
@@ -85,7 +88,9 @@ export function AdminLoginPage() {
   };
 
   return (
-    <div className="admin-studio relative min-h-screen flex flex-col items-center justify-center px-page-margin py-gutter-xl overflow-hidden bg-admin-gray-900 text-admin-gray-900">
+    <div
+      className="admin-studio relative min-h-screen flex flex-col items-center justify-center px-page-margin py-gutter-xl overflow-hidden bg-admin-gray-900 text-admin-gray-900"
+    >
       <Seo title="Admin Sign In" siteTitle={siteSettings?.siteTitle} noindex />
       <div
         className="absolute inset-0 bg-gradient-to-br from-admin-gray-900 via-admin-green-950 to-admin-green-800"
@@ -185,17 +190,20 @@ export function AdminLoginPage() {
             </button>
           </form>
 
-          <footer className="pt-gutter-md border-t border-admin-gray-200 flex items-center justify-between gap-gutter-sm">
-            <div className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-success/15 text-success font-mono text-mono-sm">
-              <span className="w-2 h-2 rounded-full bg-success shrink-0" aria-hidden="true" />
-              <span>JWT &amp; HttpOnly Protected</span>
+          <footer className="pt-gutter-md border-t border-admin-gray-200 flex flex-col gap-gutter-sm">
+            <AdminThemeToggle value={themePreference} onChange={setThemePreference} compact />
+            <div className="flex items-center justify-between gap-gutter-sm">
+              <div className="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-success/15 text-success font-mono text-mono-sm">
+                <span className="w-2 h-2 rounded-full bg-success shrink-0" aria-hidden="true" />
+                <span>JWT &amp; HttpOnly Protected</span>
+              </div>
+              <Link
+                to="/"
+                className="font-label text-label-sm text-admin-gray-500 hover:text-admin-gray-900 transition-colors"
+              >
+                Storefront →
+              </Link>
             </div>
-            <Link
-              to="/"
-              className="font-label text-label-sm text-admin-gray-500 hover:text-admin-gray-900 transition-colors"
-            >
-              Storefront →
-            </Link>
           </footer>
         </div>
       </main>

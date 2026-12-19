@@ -276,7 +276,14 @@ describe('admin workflows (integration)', () => {
     expect(state.reviews).toHaveLength(0);
 
     expect(new Set(bearerTokensUsed(api, '/api/admin/reviews'))).toEqual(new Set(['login-token']));
-    expect(window.localStorage.length).toBe(0);
+    // Only page shortcuts may be kept in the browser: never the token or anything typed in.
+    expect(Object.keys(window.localStorage)).toEqual([
+      expect.stringMatching(/^raw-escape-admin-prefs:/),
+    ]);
+    const stored = JSON.stringify({ ...window.localStorage });
+    for (const secret of ['login-token', 'refreshed-token', 'rawescape.in', 'Meera']) {
+      expect(stored).not.toContain(secret);
+    }
     expect(window.sessionStorage.length).toBe(0);
   });
 

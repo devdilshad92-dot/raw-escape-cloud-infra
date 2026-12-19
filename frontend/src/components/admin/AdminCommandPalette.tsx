@@ -10,6 +10,7 @@ import { ADMIN_TAB_LABELS } from '../../utils/adminTabLabels';
 interface AdminCommandPaletteProps {
   getToken: () => Promise<string | null>;
   allowedTabs: AdminTabKey[];
+  recentTabs?: AdminTabKey[];
   capabilities: AdminRoleCapabilities;
   onOpenTab: (
     tab: AdminTabKey,
@@ -20,14 +21,14 @@ interface AdminCommandPaletteProps {
 type PaletteEntry =
   | {
       id: string;
-      group: 'Bookings' | 'Departures' | 'Leads' | 'Trips' | 'Staff';
+      group: 'Recent' | 'Bookings' | 'Departures' | 'Leads' | 'Trips' | 'Staff';
       title: string;
       subtitle: string;
       item: AdminSearchResultItem;
     }
   | {
       id: string;
-      group: 'Pages';
+      group: 'Recent' | 'Pages';
       title: string;
       subtitle: string;
       tab: AdminTabKey;
@@ -41,6 +42,7 @@ type PaletteEntry =
     };
 
 const GROUP_ORDER: PaletteEntry['group'][] = [
+  'Recent',
   'Bookings',
   'Departures',
   'Leads',
@@ -68,6 +70,7 @@ function kindToGroup(kind: AdminSearchResultItem['kind']): 'Bookings' | 'Departu
 export function AdminCommandPalette({
   getToken,
   allowedTabs,
+  recentTabs = [],
   capabilities,
   onOpenTab,
 }: AdminCommandPaletteProps) {
@@ -226,6 +229,20 @@ export function AdminCommandPalette({
     }
     if (pages.length > 0) grouped.set('Pages', pages);
     if (matchingActions.length > 0) grouped.set('Actions', matchingActions);
+    if (!q && recentTabs.length > 0) {
+      const allowedSet = new Set(allowedTabs);
+      const recentEntries: PaletteEntry[] = recentTabs
+        .filter((tab) => allowedSet.has(tab))
+        .slice(0, 5)
+        .map((tab) => ({
+          id: `recent:${tab}`,
+          group: 'Recent' as const,
+          title: ADMIN_TAB_LABELS[tab],
+          subtitle: 'Recently visited',
+          tab,
+        }));
+      if (recentEntries.length > 0) grouped.set('Recent', recentEntries);
+    }
 
     const out: PaletteEntry[] = [];
     for (const g of GROUP_ORDER) {
@@ -233,7 +250,7 @@ export function AdminCommandPalette({
       if (items) out.push(...items);
     }
     return out;
-  }, [allowedTabs, actions, query, remoteResults]);
+  }, [allowedTabs, recentTabs, actions, query, remoteResults]);
 
   const choose = (entry: PaletteEntry) => {
     if ('item' in entry) {
@@ -268,7 +285,7 @@ export function AdminCommandPalette({
       {/* Rendered on <body>: the blurred sticky header would otherwise trap and clip it. */}
       {isOpen && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-stretch justify-center bg-admin-gray-900/40 backdrop-blur-sm sm:items-start sm:px-3 sm:pt-[10vh]"
+          className="admin-studio fixed inset-0 z-50 flex items-stretch justify-center bg-admin-gray-900/40 backdrop-blur-sm sm:items-start sm:px-3 sm:pt-[10vh]"
           role="presentation"
           onClick={() => setIsOpen(false)}
         >
@@ -326,7 +343,7 @@ export function AdminCommandPalette({
               </p>
             )}
             {searchError && (
-              <p role="alert" className="border-b border-[#FFDAD6] bg-[#FFDAD6]/30 px-4 py-2 text-xs text-[#93000A]">
+              <p role="alert" className="border-b border-error-container bg-error-container/30 px-4 py-2 text-xs text-danger-ink">
                 {searchError}
               </p>
             )}

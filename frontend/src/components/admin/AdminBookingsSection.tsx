@@ -47,6 +47,10 @@ import {
   StudioFormHeader,
 } from './AdminFormPrimitives';
 import { holdsSeats, isTravelling } from '../../utils/bookingStatus';
+import {
+  BOOKING_OPTIONAL_COLUMNS,
+  type BookingOptionalColumnKey,
+} from '../../utils/adminPreferences';
 
 interface AdminBookingsSectionProps {
   bookings: AdminBookingSummary[];
@@ -78,6 +82,9 @@ interface AdminBookingsSectionProps {
   canBulkBookingOps?: boolean;
   canMarkNoShow?: boolean;
   canDownloadReceipts?: boolean;
+  /** Optional columns hidden by the admin's personal preference (reference & status stay visible). */
+  hiddenColumns?: BookingOptionalColumnKey[];
+  onToggleColumn?: (column: BookingOptionalColumnKey) => void;
 }
 
 const BOOKING_STATUS_FILTERS = [
@@ -195,6 +202,8 @@ export function AdminBookingsSection({
   canBulkBookingOps = canToggleFieldOps,
   canMarkNoShow = canToggleFieldOps,
   canDownloadReceipts = false,
+  hiddenColumns = [],
+  onToggleColumn,
 }: AdminBookingsSectionProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [tripFilter, setTripFilter] = useState('ALL');
@@ -1343,6 +1352,35 @@ export function AdminBookingsSection({
         </div>
       ) : (
       <div className={ADMIN_TABLE_WRAP}>
+        {onToggleColumn && (
+          <div
+            role="group"
+            aria-label="Booking table columns"
+            className="flex flex-wrap items-center gap-1.5 border-b border-admin-gray-100 px-4 py-2.5"
+          >
+            <span className="mr-1 font-mono text-[11px] uppercase tracking-[0.04em] text-admin-gray-500">
+              Columns:
+            </span>
+            {BOOKING_OPTIONAL_COLUMNS.map((col) => {
+              const visible = !hiddenColumns.includes(col.key);
+              return (
+                <button
+                  key={col.key}
+                  type="button"
+                  aria-pressed={visible}
+                  onClick={() => onToggleColumn(col.key)}
+                  className={`min-h-[44px] md:min-h-[32px] rounded-full border px-3 md:px-2.5 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600 ${
+                    visible
+                      ? 'border-admin-green-700 bg-admin-green-50 text-admin-green-800'
+                      : 'border-admin-gray-200 bg-white text-admin-gray-500 hover:text-admin-gray-900'
+                  }`}
+                >
+                  {col.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
@@ -1359,11 +1397,12 @@ export function AdminBookingsSection({
                 </th>
               )}
               <th className={ADMIN_TABLE_TH}>Reference</th>
-              <th className={ADMIN_TABLE_TH}>Lead Traveler</th>
-              <th className={ADMIN_TABLE_TH}>Seats</th>
-              <th className={ADMIN_TABLE_TH}>Amount</th>
+              {!hiddenColumns.includes('lead') && <th className={ADMIN_TABLE_TH}>Lead Traveler</th>}
+              {!hiddenColumns.includes('seats') && <th className={ADMIN_TABLE_TH}>Seats</th>}
+              {!hiddenColumns.includes('amount') && <th className={ADMIN_TABLE_TH}>Amount</th>}
               <th className={ADMIN_TABLE_TH}>Status</th>
-              {(canUpdateStatus || canInitiateRefund || canRecordBalance || canToggleFieldOps) && (
+              {!hiddenColumns.includes('actions') &&
+                (canUpdateStatus || canInitiateRefund || canRecordBalance || canToggleFieldOps) && (
                 <th className={`${ADMIN_TABLE_TH} text-right`}>Actions</th>
               )}
             </tr>
@@ -1371,7 +1410,20 @@ export function AdminBookingsSection({
           <tbody className="divide-y divide-admin-gray-100 font-body text-body-sm">
             {filteredBookings.length === 0 ? (
               <tr>
-                <td colSpan={canBulkBookingOps ? 7 : 6} className="px-5 py-8 text-center text-admin-gray-500">
+                <td
+                  colSpan={
+                    (canBulkBookingOps ? 1 : 0) +
+                    2 +
+                    (hiddenColumns.includes('lead') ? 0 : 1) +
+                    (hiddenColumns.includes('seats') ? 0 : 1) +
+                    (hiddenColumns.includes('amount') ? 0 : 1) +
+                    (!hiddenColumns.includes('actions') &&
+                    (canUpdateStatus || canInitiateRefund || canRecordBalance || canToggleFieldOps)
+                      ? 1
+                      : 0)
+                  }
+                  className="px-5 py-8 text-center text-admin-gray-500"
+                >
                   No matching bookings found.
                 </td>
               </tr>
@@ -1411,6 +1463,7 @@ export function AdminBookingsSection({
                       </div>
                     )}
                   </td>
+                  {!hiddenColumns.includes('lead') && (
                   <td className={ADMIN_TABLE_TD}>
                     <div className="font-medium text-admin-gray-900">{booking.leadName}</div>
                     <div className="font-mono text-mono-sm text-admin-gray-500">
@@ -1448,9 +1501,13 @@ export function AdminBookingsSection({
                       </div>
                     )}
                   </td>
+                  )}
+                  {!hiddenColumns.includes('seats') && (
                   <td className={`${ADMIN_TABLE_TD} font-mono tabular-nums`}>
                     {booking.seatCount}
                   </td>
+                  )}
+                  {!hiddenColumns.includes('amount') && (
                   <td className={`${ADMIN_TABLE_TD} font-mono tabular-nums`}>
                     ₹{booking.totalAmountInr.toLocaleString('en-IN')}
                     {(booking.groupDiscountInr ?? 0) + (booking.promoDiscountInr ?? 0) > 0 && (
@@ -1479,6 +1536,7 @@ export function AdminBookingsSection({
                       </div>
                     )}
                   </td>
+                  )}
                   <td className={ADMIN_TABLE_TD}>
                     <div className="flex flex-col items-start gap-1">
                       <span className={statusBadgeClass(booking.status)}>{booking.status}</span>
@@ -1503,7 +1561,8 @@ export function AdminBookingsSection({
                       )}
                     </div>
                   </td>
-                  {(canUpdateStatus || canInitiateRefund || canRecordBalance || canToggleFieldOps) && (() => {
+                  {!hiddenColumns.includes('actions') &&
+                    (canUpdateStatus || canInitiateRefund || canRecordBalance || canToggleFieldOps) && (() => {
                     const showComplete = canUpdateStatus && isTravelling(booking.status);
                     const showRecordBalance =
                       canRecordBalance &&

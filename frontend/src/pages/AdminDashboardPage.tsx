@@ -31,6 +31,12 @@ import {
   type AdminWorkspaceKey,
 } from '../utils/adminWorkspaces';
 import { MenuIcon } from '../components/common/Icons';
+import { Pin } from 'lucide-react';
+import { useAdminTheme } from '../hooks/useAdminTheme';
+import { useAdminPreferences } from '../hooks/useAdminPreferences';
+import { AdminSessionsDrawer } from '../components/admin/AdminSessionsDrawer';
+import { AdminSectionErrorBoundary } from '../components/admin/AdminSectionErrorBoundary';
+import { MAX_PINNED_TABS } from '../utils/adminPreferences';
 import { leadToPrefill, waitlistToPrefill, type DeskPrefill } from '../utils/deskPrefill';
 import { AdminPromoCodesSection } from '../components/admin/AdminPromoCodesSection';
 import { AdminFaqsSection } from '../components/admin/AdminFaqsSection';
@@ -256,7 +262,25 @@ export function AdminDashboardPage() {
   const [telemetryError, setTelemetryError] = useState<string | null>(null);
   const [isTelemetryLoading, setIsTelemetryLoading] = useState<boolean>(false);
   const [isTelemetryDrawerOpen, setIsTelemetryDrawerOpen] = useState<boolean>(false);
+  const [isSessionsOpen, setIsSessionsOpen] = useState<boolean>(false);
   const [isNavOpen, setIsNavOpen] = useState<boolean>(false);
+  const {
+    preference: themePreference,
+    setPreference: setThemePreference,
+  } = useAdminTheme();
+  const {
+    prefs,
+    togglePin,
+    markVisited,
+    changeDensity,
+    toggleColumn,
+  } = useAdminPreferences(admin?.id, allowedTabs);
+
+  useEffect(() => {
+    if (admin && isTabParamValid) {
+      markVisited(activeTab);
+    }
+  }, [admin, isTabParamValid, activeTab, markVisited]);
   // Roles without settings access still see the CMS "Top Pick" via the public settings.
   const [publicFeatured, setPublicFeatured] = useState<{ template?: string; label?: string } | null>(
     null,
@@ -430,7 +454,16 @@ export function AdminDashboardPage() {
   return (
     // overflow-x-clip (not hidden) keeps this from becoming a scroll container, so the sticky
     // top bar, navigation rail and live preview panes stick to the viewport.
-    <div className="admin-studio [--admin-thumbbar-h:calc(3.5rem+env(safe-area-inset-bottom))] lg:[--admin-thumbbar-h:0px] min-h-screen flex flex-col lg:flex-row bg-admin-gray-50 text-admin-gray-900 overflow-x-clip">
+    <div
+      data-density={prefs.tableDensity}
+      className="admin-studio [--admin-thumbbar-h:calc(3.5rem+env(safe-area-inset-bottom))] lg:[--admin-thumbbar-h:0px] min-h-screen flex flex-col lg:flex-row bg-admin-gray-50 text-admin-gray-900 overflow-x-clip"
+    >
+      <a
+        href="#admin-main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:rounded-lg focus:bg-admin-green-700 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       <Seo title="Admin Dashboard" siteTitle={settings?.siteTitle} noindex />
       <AdminSidebar
         admin={admin}
@@ -439,9 +472,19 @@ export function AdminDashboardPage() {
         activeWorkspace={activeWorkspace?.key ?? 'desk'}
         onSelectWorkspace={handleSelectWorkspace}
         onSignOut={handleSignOut}
+        pinnedTabs={prefs.pinnedTabs}
+        activeTab={activeTab}
+        onSelectTab={(tab) => openTab(tab)}
+        onOpenSessions={() => setIsSessionsOpen(true)}
+        themePreference={themePreference}
+        onChangeTheme={setThemePreference}
+        tableDensity={prefs.tableDensity}
+        onChangeDensity={changeDensity}
       />
       <AdminNavDrawer
         isOpen={isNavOpen}
+        pinnedLimitReached={prefs.pinnedTabs.length >= MAX_PINNED_TABS}
+        onTogglePin={togglePin}
         onClose={() => setIsNavOpen(false)}
         admin={admin}
         siteTitle={settings?.siteTitle}
@@ -449,6 +492,14 @@ export function AdminDashboardPage() {
         activeWorkspace={activeWorkspace?.key ?? 'desk'}
         onSelectWorkspace={handleSelectWorkspace}
         onSignOut={handleSignOut}
+        pinnedTabs={prefs.pinnedTabs}
+        activeTab={activeTab}
+        onSelectTab={(tab) => openTab(tab)}
+        onOpenSessions={() => setIsSessionsOpen(true)}
+        themePreference={themePreference}
+        onChangeTheme={setThemePreference}
+        tableDensity={prefs.tableDensity}
+        onChangeDensity={changeDensity}
       />
 
       <div className="flex-1 flex flex-col min-w-0">
@@ -478,9 +529,38 @@ export function AdminDashboardPage() {
             </div>
 
             <div className="flex items-center gap-gutter-xs sm:gap-gutter-sm shrink-0">
+              {(() => {
+                const isPinned = prefs.pinnedTabs.includes(activeTab);
+                const canPin = isPinned || prefs.pinnedTabs.length < MAX_PINNED_TABS;
+                const tabLabel = ADMIN_TAB_LABELS[activeTab];
+                return (
+                  <button
+                    type="button"
+                    aria-pressed={isPinned}
+                    aria-label={isPinned ? `Unpin ${tabLabel}` : `Pin ${tabLabel}`}
+                    title={
+                      canPin
+                        ? isPinned
+                          ? `Unpin ${tabLabel}`
+                          : `Pin ${tabLabel}`
+                        : `You can pin up to ${MAX_PINNED_TABS} tabs`
+                    }
+                    disabled={!canPin}
+                    onClick={() => togglePin(activeTab)}
+                    className={`hidden sm:inline-flex items-center justify-center w-10 min-h-[40px] rounded-full border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600 disabled:opacity-50 ${
+                      isPinned
+                        ? 'border-admin-green-700 bg-admin-green-50 text-admin-green-800'
+                        : 'border-admin-gray-200 bg-white text-admin-gray-600 hover:bg-admin-gray-100'
+                    }`}
+                  >
+                    <Pin className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                );
+              })()}
               <AdminCommandPalette
                 getToken={getValidAccessToken}
                 allowedTabs={allowedTabs}
+                recentTabs={prefs.recentTabs.filter((tab) => tab !== activeTab)}
                 capabilities={capabilities}
                 onOpenTab={openTab}
               />
@@ -527,7 +607,11 @@ export function AdminDashboardPage() {
           )}
         </header>
 
-        <main className="flex-1 px-3.5 sm:px-page-margin lg:px-gutter-lg pt-4 pb-24 lg:py-gutter-lg max-w-6xl xl:max-w-[1600px] w-full mx-auto flex flex-col gap-6 xl:gap-gutter-lg">
+        <main
+          id="admin-main-content"
+          tabIndex={-1}
+          className="flex-1 px-3.5 sm:px-page-margin lg:px-gutter-lg pt-4 pb-24 lg:py-gutter-lg max-w-6xl xl:max-w-[1600px] w-full mx-auto flex flex-col gap-6 xl:gap-gutter-lg outline-none"
+        >
           {COMMUNITY_TABS.includes(activeTab) && communityTabs.length > 1 && (
             <div
               role="tablist"
@@ -576,6 +660,7 @@ export function AdminDashboardPage() {
               className="h-64 rounded-xl bg-admin-gray-50 border border-admin-gray-200 animate-pulse"
             />
           ) : (
+            <AdminSectionErrorBoundary resetKey={activeTab}>
             <Suspense fallback={SECTION_FALLBACK}>
               {activeTab === 'overview' && capabilities.canViewTelemetry && (
                 <AdminOverviewSection
@@ -726,6 +811,8 @@ export function AdminDashboardPage() {
                     canBulkBookingOps={capabilities.canBulkBookingOps}
                     canMarkNoShow={capabilities.canMarkNoShow}
                     canDownloadReceipts={capabilities.canDownloadReceipts}
+                    hiddenColumns={prefs.hiddenBookingColumns}
+                    onToggleColumn={toggleColumn}
                   />
                 </>
               )}
@@ -1057,9 +1144,16 @@ export function AdminDashboardPage() {
                 />
               )}
             </Suspense>
+            </AdminSectionErrorBoundary>
           )}
         </main>
       </div>
+
+      <AdminSessionsDrawer
+        isOpen={isSessionsOpen}
+        onClose={() => setIsSessionsOpen(false)}
+        getToken={getValidAccessToken}
+      />
 
       {capabilities.canViewTelemetry && (
         <AdminTelemetryDrawer

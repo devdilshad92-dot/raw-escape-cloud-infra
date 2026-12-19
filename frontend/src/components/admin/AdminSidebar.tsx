@@ -6,6 +6,8 @@ import {
   LogOut,
   MessageSquareText,
   Mountain,
+  Pin,
+  ShieldCheck,
   Ticket,
   type LucideIcon,
 } from 'lucide-react';
@@ -14,9 +16,13 @@ import { Link } from 'react-router-dom';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { SURFACE_ENTER_TRANSITION, SURFACE_EXIT_TRANSITION } from '../../styles/motion';
 import type { AdminProfile } from '../../types/admin';
+import type { AdminTableDensity } from '../../utils/adminPreferences';
 import type { AdminTabKey } from '../../utils/adminRoles';
+import { ADMIN_TAB_LABELS } from '../../utils/adminTabLabels';
+import type { AdminThemePreference } from '../../utils/adminTheme';
 import type { AdminWorkspace, AdminWorkspaceKey } from '../../utils/adminWorkspaces';
 import { CloseIcon, RawEscapeMark } from '../common/Icons';
+import { AdminThemeToggle } from './AdminThemeToggle';
 
 const WORKSPACE_ICONS: Record<AdminWorkspaceKey, LucideIcon> = {
   desk: MessageSquareText,
@@ -33,6 +39,14 @@ interface AdminNavProps {
   activeWorkspace: AdminWorkspaceKey;
   onSelectWorkspace: (key: AdminWorkspaceKey) => void;
   onSignOut: () => void;
+  pinnedTabs?: AdminTabKey[];
+  activeTab?: AdminTabKey;
+  onSelectTab?: (tab: AdminTabKey) => void;
+  onOpenSessions?: () => void;
+  themePreference?: AdminThemePreference;
+  onChangeTheme?: (next: AdminThemePreference) => void;
+  tableDensity?: AdminTableDensity;
+  onChangeDensity?: (next: AdminTableDensity) => void;
 }
 
 function navItemClass(selected: boolean): string {
@@ -98,13 +112,103 @@ function WorkspaceList({
   );
 }
 
-function AccountFooter({ admin, onSignOut }: Pick<AdminNavProps, 'admin' | 'onSignOut'>) {
+function PinnedTabList({
+  pinnedTabs = [],
+  activeTab,
+  onSelectTab,
+}: {
+  pinnedTabs?: AdminTabKey[];
+  activeTab?: AdminTabKey;
+  onSelectTab?: (tab: AdminTabKey) => void;
+}) {
+  if (!onSelectTab || pinnedTabs.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1 pb-2 border-b border-admin-gray-200">
+      <span className="px-3 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-admin-gray-500">
+        Pinned
+      </span>
+      {pinnedTabs.map((tab) => {
+        const selected = tab === activeTab;
+        return (
+          <button
+            key={tab}
+            type="button"
+            aria-current={selected ? 'page' : undefined}
+            onClick={() => onSelectTab(tab)}
+            className={navItemClass(selected)}
+          >
+            <Pin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.8} aria-hidden />
+            <span className="truncate">{ADMIN_TAB_LABELS[tab]}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function AccountFooter({
+  admin,
+  onSignOut,
+  onOpenSessions,
+  themePreference,
+  onChangeTheme,
+  tableDensity,
+  onChangeDensity,
+}: Pick<
+  AdminNavProps,
+  | 'admin'
+  | 'onSignOut'
+  | 'onOpenSessions'
+  | 'themePreference'
+  | 'onChangeTheme'
+  | 'tableDensity'
+  | 'onChangeDensity'
+>) {
   return (
     <div className="pt-gutter-md border-t border-admin-gray-200 flex flex-col gap-gutter-xs">
       <div className="px-1 flex flex-col gap-0.5 min-w-0">
         <span className="font-label text-label-sm text-admin-gray-900 truncate">{admin.fullName}</span>
         <span className="font-mono text-mono-sm text-admin-gray-500 truncate">{admin.role}</span>
       </div>
+      {themePreference && onChangeTheme && (
+        <AdminThemeToggle value={themePreference} onChange={onChangeTheme} compact />
+      )}
+      {tableDensity && onChangeDensity && (
+        <div
+          role="group"
+          aria-label="Table density"
+          className="inline-flex w-full items-center gap-1 rounded-xl border border-admin-gray-200 bg-admin-gray-50 p-1"
+        >
+          {(['comfortable', 'compact'] as const).map((mode) => {
+            const selected = tableDensity === mode;
+            return (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => onChangeDensity(mode)}
+                className={`flex-1 min-h-[44px] sm:min-h-[32px] rounded-lg px-2 font-label text-[11px] font-medium capitalize transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600 ${
+                  selected
+                    ? 'bg-admin-green-700 text-white'
+                    : 'text-admin-gray-600 hover:bg-admin-gray-100 hover:text-admin-gray-900'
+                }`}
+              >
+                {mode}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {onOpenSessions && (
+        <button
+          type="button"
+          onClick={onOpenSessions}
+          className="flex items-center gap-2 min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-admin-gray-200 bg-white text-admin-gray-900 hover:bg-admin-gray-100 font-label text-label-sm transition-colors"
+        >
+          <span className="flex-1 text-left">Sign-in Sessions</span>
+          <ShieldCheck className="h-4 w-4" aria-hidden />
+        </button>
+      )}
       <Link
         to="/"
         className="flex items-center gap-2 min-h-[40px] px-3 rounded-xl bg-white border border-admin-gray-200 text-admin-gray-900 hover:bg-admin-gray-100 font-label text-label-sm transition-colors"
@@ -135,12 +239,25 @@ export function AdminSidebar({
   activeWorkspace,
   onSelectWorkspace,
   onSignOut,
+  pinnedTabs,
+  activeTab,
+  onSelectTab,
+  onOpenSessions,
+  themePreference,
+  onChangeTheme,
+  tableDensity,
+  onChangeDensity,
 }: AdminNavProps) {
   return (
     <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto bg-white border-r border-admin-gray-200 px-gutter-md py-gutter-lg justify-between gap-gutter-lg">
       <div className="flex flex-col gap-gutter-lg">
         <Brand siteTitle={siteTitle} />
         <nav aria-label="Admin sections" className="flex flex-col gap-gutter-md">
+          <PinnedTabList
+            pinnedTabs={pinnedTabs}
+            activeTab={activeTab}
+            onSelectTab={onSelectTab}
+          />
           <WorkspaceList
             workspaces={workspaces}
             activeWorkspace={activeWorkspace}
@@ -148,7 +265,15 @@ export function AdminSidebar({
           />
         </nav>
       </div>
-      <AccountFooter admin={admin} onSignOut={onSignOut} />
+      <AccountFooter
+        admin={admin}
+        onSignOut={onSignOut}
+        onOpenSessions={onOpenSessions}
+        themePreference={themePreference}
+        onChangeTheme={onChangeTheme}
+        tableDensity={tableDensity}
+        onChangeDensity={onChangeDensity}
+      />
     </aside>
   );
 }
@@ -248,18 +373,31 @@ export function AdminWorkspacePills({
 interface AdminNavDrawerProps extends AdminNavProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Phones have no pin button in the header, so the menu offers it for the open page. */
+  onTogglePin?: (tab: AdminTabKey) => void;
+  pinnedLimitReached?: boolean;
 }
 
 /** Slide-over menu below 1024px: every workspace plus account actions. */
 export function AdminNavDrawer({
   isOpen,
   onClose,
+  onTogglePin,
+  pinnedLimitReached = false,
   admin,
   siteTitle,
   workspaces,
   activeWorkspace,
   onSelectWorkspace,
   onSignOut,
+  pinnedTabs,
+  activeTab,
+  onSelectTab,
+  onOpenSessions,
+  themePreference,
+  onChangeTheme,
+  tableDensity,
+  onChangeDensity,
 }: AdminNavDrawerProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
   useEscapeKey(isOpen, onClose);
@@ -307,6 +445,35 @@ export function AdminNavDrawer({
               aria-label="Admin sections (menu)"
               className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-gutter-md"
             >
+              <PinnedTabList
+                pinnedTabs={pinnedTabs}
+                activeTab={activeTab}
+                onSelectTab={
+                  onSelectTab
+                    ? (tab) => {
+                        onSelectTab(tab);
+                        onClose();
+                      }
+                    : undefined
+                }
+              />
+              {onTogglePin && activeTab && (
+                <button
+                  type="button"
+                  disabled={pinnedLimitReached && !pinnedTabs?.includes(activeTab)}
+                  onClick={() => onTogglePin(activeTab)}
+                  className="sm:hidden flex min-h-[44px] items-center gap-2 rounded-xl border border-admin-gray-200 px-3 text-left font-label text-label-sm text-admin-gray-700 disabled:opacity-60"
+                >
+                  <Pin className="h-4 w-4 shrink-0" aria-hidden />
+                  <span className="truncate">
+                    {pinnedTabs?.includes(activeTab)
+                      ? `Unpin ${ADMIN_TAB_LABELS[activeTab]}`
+                      : pinnedLimitReached
+                        ? 'Pin limit reached. Unpin a page first.'
+                        : `Pin ${ADMIN_TAB_LABELS[activeTab]}`}
+                  </span>
+                </button>
+              )}
               <WorkspaceList
                 workspaces={workspaces}
                 activeWorkspace={activeWorkspace}
@@ -317,7 +484,22 @@ export function AdminNavDrawer({
                 itemClassName="min-h-[44px]"
               />
             </nav>
-            <AccountFooter admin={admin} onSignOut={onSignOut} />
+            <AccountFooter
+              admin={admin}
+              onSignOut={onSignOut}
+              onOpenSessions={
+                onOpenSessions
+                  ? () => {
+                      onClose();
+                      onOpenSessions();
+                    }
+                  : undefined
+              }
+              themePreference={themePreference}
+              onChangeTheme={onChangeTheme}
+              tableDensity={tableDensity}
+              onChangeDensity={onChangeDensity}
+            />
           </motion.div>
         </div>
       )}
