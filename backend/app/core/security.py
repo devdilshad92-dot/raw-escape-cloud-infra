@@ -1,3 +1,4 @@
+import hashlib
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
@@ -73,10 +74,30 @@ def create_refresh_token(subject: str, session_id: str) -> str:
     return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
 
+def password_hash_fingerprint(password_hash: str) -> str:
+    """Short SHA-256 fingerprint of a stored password hash to invalidate stale challenges."""
+    return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()[:16]
+
+
+def create_two_factor_challenge_token(subject: str, password_hash: str) -> str:
+    """Create a 5-minute JWT challenge accepted only by POST /admin/auth/login/two-factor."""
+    settings = get_settings()
+    now = datetime.now(UTC)
+    payload: dict[str, Any] = {
+        "sub": subject,
+        "type": "two_factor",
+        "pwd_fp": password_hash_fingerprint(password_hash),
+        "jti": str(uuid.uuid4()),
+        "iat": now,
+        "exp": now + timedelta(minutes=5),
+    }
+    return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+
+
 def decode_token(
     token: str,
     expected_type: Literal[
-        "access", "refresh", "booking_lookup", "marketing_opt_out", "portal_session"
+        "access", "refresh", "two_factor", "booking_lookup", "marketing_opt_out", "portal_session"
     ],
 ) -> dict[str, Any]:
     """Decode and validate JWT signature, expiration, and expected token type."""

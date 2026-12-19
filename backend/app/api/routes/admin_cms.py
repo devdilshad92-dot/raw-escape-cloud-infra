@@ -59,6 +59,7 @@ from app.schemas.reconciliation import (
     ReconciliationListResponse,
     ReconciliationMarkRequest,
     ReconciliationMarkResponse,
+    WebhookHistoryResponse,
 )
 from app.services.admin_cms import (
     assign_batch_coordinator,
@@ -119,6 +120,7 @@ from app.services.reconciliation import (
     build_receivables_xlsx,
     get_receivables,
     list_reconciliation_payments,
+    list_webhook_history,
     mark_reconciliation_payments,
 )
 from app.services.waitlist import trigger_waitlist_notifications
@@ -813,6 +815,27 @@ async def admin_mark_reconciliation(
     admin: Annotated[AdminUser, Depends(_FINANCE_GUARD)],
 ) -> ReconciliationMarkResponse:
     return await mark_reconciliation_payments(db, payload, admin=admin)
+
+
+@admin_cms_router.get("/payments/webhooks", response_model=WebhookHistoryResponse)
+async def admin_list_payment_webhooks(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_FINANCE_GUARD)],
+    status_filter: Annotated[str | None, Query(alias="status", max_length=30)] = None,
+    event_type: Annotated[str | None, Query(alias="type", max_length=100)] = None,
+    days: Annotated[int | None, Query(ge=1, le=365)] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(alias="pageSize", ge=1, le=100)] = 25,
+) -> WebhookHistoryResponse:
+    """List recorded payment webhook deliveries (no payloads or customer data)."""
+    return await list_webhook_history(
+        db,
+        status_filter=status_filter,
+        event_type=event_type,
+        days=days,
+        page=page,
+        page_size=page_size,
+    )
 
 
 @admin_cms_router.get("/audit-logs", response_model=list[AuditLogResponse])

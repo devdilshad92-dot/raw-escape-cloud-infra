@@ -1,9 +1,11 @@
 """SQLAlchemy ORM models package."""
 
 from app.models.admin import (
+    AdminRecoveryCode,
     AdminRole,
     AdminRoleSlug,
     AdminSession,
+    AdminTwoFactor,
     AdminUser,
     StaffCapability,
     StaffPayout,
@@ -105,9 +107,11 @@ from app.models.weather import WeatherForecastCache
 __all__ = [
     "TRAVELLING_STATUSES",
     "AdminNotification",
+    "AdminRecoveryCode",
     "AdminRole",
     "AdminRoleSlug",
     "AdminSession",
+    "AdminTwoFactor",
     "AdminUser",
     "AutomationAction",
     "AutomationRule",

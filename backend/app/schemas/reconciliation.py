@@ -100,3 +100,24 @@ class ReconciliationMarkRequest(CamelModel):
 class ReconciliationMarkResponse(CamelModel):
     updated: int
     provider_checked: bool = False
+
+
+class WebhookEventSummary(CamelModel):
+    """Non-sensitive summary of one stored payment webhook delivery."""
+
+    id: uuid.UUID
+    provider: str
+    event_type: str
+    status: str
+    received_at: datetime
+    event_id_suffix: str
+
+
+class WebhookHistoryResponse(CamelModel):
+    """Paginated webhook delivery history with no payloads or customer data."""
+
+    last_received_at: datetime | None = None
+    total: int
+    page: int
+    page_size: int
+    items: list[WebhookEventSummary] = Field(default_factory=list)

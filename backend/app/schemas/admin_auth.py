@@ -72,3 +72,65 @@ class AdminRevokeOthersResponse(CamelModel):
 
     revoked_count: int
 
+
+class AdminTwoFactorChallengeResponse(CamelModel):
+    """Returned by POST /admin/auth/login when the account has confirmed two-factor sign-in."""
+
+    two_factor_required: Literal[True] = True
+    challenge_token: str
+
+
+class AdminTwoFactorLoginRequest(CamelModel):
+    """Second login step verifying a TOTP or single-use recovery code against a challenge JWT."""
+
+    challenge_token: str = Field(min_length=10, max_length=2048)
+    code: str = Field(min_length=1, max_length=32)
+
+
+class AdminTwoFactorStatusResponse(CamelModel):
+    """Caller's current two-factor enrolment status."""
+
+    enabled: bool
+    pending_setup: bool = False
+    confirmed_at: datetime | None = None
+    recovery_codes_remaining: int = 0
+
+
+class AdminTwoFactorSetupRequest(CamelModel):
+    """Current password required to start or restart two-factor setup."""
+
+    password: str = Field(min_length=1, max_length=128)
+
+
+class AdminTwoFactorSetupResponse(CamelModel):
+    """One-time setup payload shown only in memory while enrolling an authenticator app."""
+
+    otpauth_uri: str
+    secret: str
+
+
+class AdminTwoFactorConfirmRequest(CamelModel):
+    """6-digit authenticator code confirming an unfinished setup."""
+
+    code: str = Field(min_length=6, max_length=16)
+
+
+class AdminTwoFactorRecoveryCodesResponse(CamelModel):
+    """Fresh batch of 10 single-use recovery codes (shown once)."""
+
+    recovery_codes: list[str]
+
+
+class AdminTwoFactorDisableRequest(CamelModel):
+    """Current password and either a TOTP code or a recovery code to turn off two-factor."""
+
+    password: str = Field(min_length=1, max_length=128)
+    code: str = Field(min_length=1, max_length=32)
+
+
+class AdminTwoFactorRegenerateRequest(CamelModel):
+    """Current password and a valid TOTP code to replace all recovery codes."""
+
+    password: str = Field(min_length=1, max_length=128)
+    code: str = Field(min_length=6, max_length=16)
+
