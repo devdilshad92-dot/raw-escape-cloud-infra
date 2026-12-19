@@ -19,11 +19,14 @@ from app.models import (
     EnquiryLead,
     LeadStatus,
     Quotation,
+    QuotationEvent,
+    QuotationEventKind,
     QuotationStatus,
     QuotationVersion,
     Trip,
 )
 from app.schemas.quotations import (
+    QuotationActivity,
     QuotationCreateRequest,
     QuotationInstalmentSchema,
     QuotationItemSchema,
@@ -112,7 +115,7 @@ def _mirror_option(quotation: Quotation, option: dict[str, Any]) -> None:
     quotation.total_inr = int(option["totalInr"])
 
 
-def _is_expired(quotation: Quotation) -> bool:
+def is_expired(quotation: Quotation) -> bool:
     return quotation.status == QuotationStatus.SENT.value and quotation.valid_until < today_ist()
 
 
@@ -122,6 +125,7 @@ def _to_response(
     trip: Trip,
     batch: Batch | None,
     versions: list[QuotationVersionResponse],
+    activity: QuotationActivity,
 ) -> QuotationResponse:
     items = [QuotationItemSchema.model_validate(item) for item in (quotation.items or [])]
     return QuotationResponse(
@@ -143,7 +147,7 @@ def _to_response(
         total_inr=quotation.total_inr,
         valid_until=quotation.valid_until,
         status=quotation.status,  # type: ignore[arg-type]
-        expired=_is_expired(quotation),
+        expired=is_expired(quotation),
         note=quotation.note,
         design=quotation.design,  # type: ignore[arg-type]
         options=[QuotationOptionResponse.model_validate(o) for o in (quotation.options or [])],
@@ -153,6 +157,8 @@ def _to_response(
         revision=quotation.revision,
         accepted_option_key=quotation.accepted_option_key,
         accepted_at=quotation.accepted_at,
+        share_expires_at=quotation.share_expires_at if quotation.share_token_hash else None,
+        activity=activity,
         versions=versions,
         sent_at=quotation.sent_at,
         created_by_admin_id=quotation.created_by_admin_id,
@@ -190,6 +196,38 @@ async def _versions_for(
                 pdf_size_bytes=size,
             )
         )
+    return found
+
+
+async def _activity_for(
+    db: AsyncSession, quotation_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, QuotationActivity]:
+    """What each customer did with the revision the quotation is on now."""
+    found: dict[uuid.UUID, QuotationActivity] = {}
+    if not quotation_ids:
+        return found
+    rows = await db.scalars(
+        select(QuotationEvent)
+        .join(Quotation, Quotation.id == QuotationEvent.quotation_id)
+        .where(
+            QuotationEvent.quotation_id.in_(quotation_ids),
+            QuotationEvent.revision == Quotation.revision,
+        )
+        .order_by(QuotationEvent.created_at)
+    )
+    for event in rows:
+        activity = found.setdefault(event.quotation_id, QuotationActivity())
+        if event.kind == QuotationEventKind.OPENED.value:
+            activity.open_count += 1
+            activity.last_opened_at = event.created_at
+        elif event.kind == QuotationEventKind.PDF_DOWNLOADED.value:
+            activity.download_count += 1
+        elif event.kind == QuotationEventKind.CHANGES_REQUESTED.value:
+            activity.change_request = event.message
+            activity.change_requested_at = event.created_at
+        elif event.kind == QuotationEventKind.ACCEPTED.value:
+            activity.change_request = None
+            activity.change_requested_at = None
     return found
 
 
@@ -318,9 +356,17 @@ async def list_quotations(
     if status is not None:
         stmt = stmt.where(Quotation.status == status)
     rows = (await db.execute(stmt)).all()
-    versions = await _versions_for(db, [q.id for q, _, _ in rows])
+    ids = [q.id for q, _, _ in rows]
+    versions = await _versions_for(db, ids)
+    activity = await _activity_for(db, ids)
     return [
-        _to_response(q, trip=trip, batch=batch, versions=versions.get(q.id, []))
+        _to_response(
+            q,
+            trip=trip,
+            batch=batch,
+            versions=versions.get(q.id, []),
+            activity=activity.get(q.id, QuotationActivity()),
+        )
         for q, trip, batch in rows
     ]
 
@@ -340,7 +386,14 @@ async def get_quotation(
         raise NotFoundError("Quotation was not found.")
     q, trip, batch = row
     versions = await _versions_for(db, [q.id])
-    return _to_response(q, trip=trip, batch=batch, versions=versions.get(q.id, []))
+    activity = await _activity_for(db, [q.id])
+    return _to_response(
+        q,
+        trip=trip,
+        batch=batch,
+        versions=versions.get(q.id, []),
+        activity=activity.get(q.id, QuotationActivity()),
+    )
 
 
 async def update_quotation(
@@ -430,7 +483,7 @@ async def update_quotation(
     return await get_quotation(db, quotation.id)
 
 
-async def _locked(db: AsyncSession, quotation_id: uuid.UUID) -> Quotation:
+async def lock_quotation(db: AsyncSession, quotation_id: uuid.UUID) -> Quotation:
     quotation = (
         await db.execute(
             select(Quotation)
@@ -448,7 +501,7 @@ def accept_quotation(quotation: Quotation, option_key: str | None) -> None:
     """Record an acceptance on a locked quotation. Reserves no seats and takes no money."""
     if quotation.status != QuotationStatus.SENT.value:
         raise ConflictError("Only a sent quotation can be accepted.")
-    if _is_expired(quotation):
+    if is_expired(quotation):
         raise ConflictError("Expired quotations cannot be accepted.")
     options = quotation.options or []
     if options:
@@ -497,7 +550,7 @@ async def _send_quotation(
     )
     pdf_key = version.pdf_object_key
     try:
-        quotation = await _locked(db, quotation_id)
+        quotation = await lock_quotation(db, quotation_id)
         if quotation.status != current or quotation.updated_at != read_at:
             raise ConflictError("This quotation changed while it was being sent. Try again.")
         now = datetime.now(UTC)
@@ -563,7 +616,7 @@ async def transition_quotation_status(
         await _send_quotation(db, quotation_id, admin=admin)
         return await get_quotation(db, quotation_id)
 
-    quotation = await _locked(db, quotation_id)
+    quotation = await lock_quotation(db, quotation_id)
     current = QuotationStatus(quotation.status)
     if target not in _ALLOWED_TRANSITIONS[current]:
         raise ConflictError(
@@ -588,7 +641,7 @@ async def revise_quotation(
     db: AsyncSession, quotation_id: uuid.UUID, *, admin: AdminUser
 ) -> QuotationResponse:
     """Reopen a sent or declined quotation as the next revision. Earlier copies are kept."""
-    quotation = await _locked(db, quotation_id)
+    quotation = await lock_quotation(db, quotation_id)
     previous = quotation.status
     if previous not in {QuotationStatus.SENT.value, QuotationStatus.DECLINED.value}:
         raise ConflictError("Only a sent or declined quotation can be revised.")

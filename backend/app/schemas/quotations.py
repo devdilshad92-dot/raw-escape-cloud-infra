@@ -7,6 +7,7 @@ from pydantic import ConfigDict, Field, field_validator, model_validator
 from app.core.phone import to_e164
 from app.schemas.brochure import BrochureTemplate
 from app.schemas.public import CamelModel
+from app.schemas.quotation_document import QuotationDocument
 
 QuotationDesign = Literal["SIMPLE"] | BrochureTemplate
 MAX_OPTIONS = 4
@@ -164,6 +165,33 @@ class QuotationOptionResponse(QuotationOptionSchema):
     total_inr: int
 
 
+class QuotationActivity(CamelModel):
+    """What the customer did on the link to the current revision."""
+
+    open_count: int = 0
+    last_opened_at: datetime | None = None
+    download_count: int = 0
+    # Unanswered request for the revision the customer has now.
+    change_request: str | None = None
+    change_requested_at: datetime | None = None
+
+
+class QuotationShareResponse(CamelModel):
+    """The path is shown once; only its hash is stored."""
+
+    path: str
+    expires_at: datetime
+
+
+class QuotationEventResponse(CamelModel):
+    kind: Literal["OPENED", "PDF_DOWNLOADED", "CHANGES_REQUESTED", "ACCEPTED"]
+    revision: int
+    option_key: str | None
+    customer_name: str | None
+    message: str | None
+    created_at: datetime
+
+
 class QuotationVersionResponse(CamelModel):
     revision: int
     issued_at: datetime
@@ -199,9 +227,49 @@ class QuotationResponse(CamelModel):
     revision: int
     accepted_option_key: str | None
     accepted_at: datetime | None
+    share_expires_at: datetime | None
+    activity: QuotationActivity
     # Issued copies, newest first. A sent quotation with none was sent before copies were kept.
     versions: list[QuotationVersionResponse]
     sent_at: datetime | None
     created_by_admin_id: uuid.UUID | None
     created_at: datetime
     updated_at: datetime
+
+
+QuotationLinkState = Literal["OPEN", "EXPIRED", "ACCEPTED", "DECLINED", "UPDATING"]
+
+
+class QuotationLinkRequest(CamelModel):
+    token: str = Field(min_length=20, max_length=100)
+
+
+class QuotationLinkAcceptRequest(QuotationLinkRequest):
+    # The revision on the customer's screen, so nobody accepts an offer they have not seen.
+    revision: int = Field(ge=1)
+    option_key: str | None = Field(default=None, max_length=4)
+    name: str = Field(min_length=2, max_length=150)
+    agreed: Literal[True]
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _clean_name(cls, value: object) -> object:
+        return " ".join(value.split()) if isinstance(value, str) else value
+
+
+class QuotationLinkChangeRequest(QuotationLinkRequest):
+    revision: int = Field(ge=1)
+    message: str = Field(min_length=5, max_length=1000)
+
+    @field_validator("message", mode="before")
+    @classmethod
+    def _clean_message(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class QuotationLinkResponse(CamelModel):
+    state: QuotationLinkState
+    document: QuotationDocument
+    accepted_option_key: str | None
+    accepted_at: datetime | None
+    change_requested_at: datetime | None

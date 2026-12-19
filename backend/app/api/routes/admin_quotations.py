@@ -9,12 +9,15 @@ from app.core.database import get_db
 from app.models import AdminRoleSlug, AdminUser
 from app.schemas.quotations import (
     QuotationCreateRequest,
+    QuotationEventResponse,
     QuotationResponse,
+    QuotationShareResponse,
     QuotationStatusUpdateRequest,
     QuotationUpdateRequest,
 )
 from app.services.brochure.service import check_brochure_rate_limit
 from app.services.quotation_documents import quotation_pdf_for
+from app.services.quotation_links import list_events, share_quotation, unshare_quotation
 from app.services.quotations import (
     create_quotation,
     get_quotation,
@@ -87,6 +90,37 @@ async def admin_revise_quotation(
     admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
 ) -> QuotationResponse:
     return await revise_quotation(db, quotation_id, admin=admin)
+
+
+@admin_quotations_router.post("/{quotation_id}/share", response_model=QuotationShareResponse)
+async def admin_share_quotation(
+    quotation_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+) -> QuotationShareResponse:
+    return await share_quotation(db, quotation_id, admin=admin)
+
+
+@admin_quotations_router.post(
+    "/{quotation_id}/unshare", status_code=status.HTTP_204_NO_CONTENT
+)
+async def admin_unshare_quotation(
+    quotation_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+) -> None:
+    await unshare_quotation(db, quotation_id, admin=admin)
+
+
+@admin_quotations_router.get(
+    "/{quotation_id}/events", response_model=list[QuotationEventResponse]
+)
+async def admin_quotation_events(
+    quotation_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+) -> list[QuotationEventResponse]:
+    return await list_events(db, quotation_id)
 
 
 @admin_quotations_router.get("/{quotation_id}/quotation.pdf")
