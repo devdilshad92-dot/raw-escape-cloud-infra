@@ -6,6 +6,7 @@ import type { AdminTrip } from '../../../types/admin';
 import type { InsightsConfig, LeadWeights } from '../../../types/insights';
 import { Alert, Done, INSIGHT_INPUT, INSIGHT_LABEL, INSIGHT_PRIMARY } from './InsightParts';
 import { RefundPolicyEditor } from './RefundPolicyEditor';
+import { WaiverEditor } from './WaiverEditor';
 
 type GetToken = () => Promise<string | null>;
 
@@ -305,10 +306,11 @@ export function BusinessRulesSection({
       <div>
         <h2 className="font-headline text-headline-sm text-admin-gray-900">Policies and alerts</h2>
         <p className="text-sm text-admin-gray-600">
-          Refund rules, travel credit and the limits behind every suggestion.
+          Refund rules, the waiver, travel credit and the limits behind every suggestion.
         </p>
       </div>
       <RefundPolicyEditor getToken={getToken} trips={trips} />
+      <WaiverEditor getToken={getToken} />
       <CreditSettings getToken={getToken} />
       <AlertSettings getToken={getToken} />
     </div>
