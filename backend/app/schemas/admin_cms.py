@@ -1055,6 +1055,7 @@ class AdminRecordPaymentRequest(CamelModel):
 class AdminCheckInUpdateRequest(CamelModel):
     checked_in: bool
     traveler_id: uuid.UUID | None = None
+    occurred_at: datetime | None = None
 
 
 class AdminForestPermitUpdateRequest(CamelModel):

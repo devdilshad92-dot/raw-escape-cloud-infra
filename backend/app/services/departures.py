@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -20,8 +20,12 @@ from app.models import (
     Batch,
     BatchChecklistTick,
     BatchOperations,
+    BatchRoom,
+    BatchVehicle,
     Booking,
     BookingStatus,
+    IncidentReport,
+    IncidentStatus,
     SiteSettings,
     StaffCapability,
     Trip,
@@ -39,6 +43,11 @@ from app.schemas.departures import (
     OperationsConfig,
     ReadinessCheckResponse,
     resolve_operations_config,
+)
+from app.schemas.field_ops import (
+    BatchRoomResponse,
+    BatchVehicleResponse,
+    TravelerAssignmentResponse,
 )
 from app.services.batch_access import ensure_batch_access, is_batch_scoped
 from app.services.booking_exports import _gear_summary
@@ -534,6 +543,8 @@ async def get_departure_detail(
                         forest_permit_taken=t.forest_permit_taken,
                         emergency_contact_name=t.emergency_contact_name,
                         emergency_contact_phone=t.emergency_contact_phone,
+                        vehicle_id=t.vehicle_id,
+                        room_id=t.room_id,
                     )
                     for t in booking.travelers
                 ],
@@ -574,6 +585,52 @@ async def get_departure_detail(
         updated_at=operations.updated_at if operations else None,
     )
 
+    vehicle_rows = list(
+        (
+            await db.execute(
+                select(BatchVehicle)
+                .where(BatchVehicle.batch_id == batch.id)
+                .order_by(BatchVehicle.sort_order.asc(), BatchVehicle.created_at.asc())
+            )
+        ).scalars()
+    )
+    room_rows = list(
+        (
+            await db.execute(
+                select(BatchRoom)
+                .where(BatchRoom.batch_id == batch.id)
+                .order_by(BatchRoom.label.asc(), BatchRoom.created_at.asc())
+            )
+        ).scalars()
+    )
+    vehicle_counts: dict[uuid.UUID, int] = defaultdict(int)
+    room_counts: dict[uuid.UUID, int] = defaultdict(int)
+    assignments: list[TravelerAssignmentResponse] = []
+    for booking in roster_bookings:
+        if booking.status not in ACTIVE_BOOKING_STATUSES:
+            continue
+        for t in booking.travelers:
+            if t.vehicle_id is not None:
+                vehicle_counts[t.vehicle_id] += 1
+            if t.room_id is not None:
+                room_counts[t.room_id] += 1
+            assignments.append(
+                TravelerAssignmentResponse(
+                    traveler_id=t.id,
+                    vehicle_id=t.vehicle_id,
+                    room_id=t.room_id,
+                )
+            )
+    open_incident_count = int(
+        await db.scalar(
+            select(func.count(IncidentReport.id)).where(
+                IncidentReport.batch_id == batch.id,
+                IncidentReport.status == IncidentStatus.OPEN.value,
+            )
+        )
+        or 0
+    )
+
     return DepartureDetailResponse(
         **summary.model_dump(),
         requires_permit=trip.requires_permit,
@@ -582,6 +639,34 @@ async def get_departure_detail(
         coordinator_phone=coordinator_phone,
         pickup_groups=pickup_groups,
         finance=finance_row,
+        vehicles=[
+            BatchVehicleResponse(
+                id=v.id,
+                batch_id=v.batch_id,
+                vendor_id=v.vendor_id,
+                label=v.label,
+                registration=v.registration,
+                driver_name=v.driver_name,
+                driver_phone=v.driver_phone,
+                capacity=v.capacity,
+                sort_order=v.sort_order,
+                assigned_count=vehicle_counts.get(v.id, 0),
+            )
+            for v in vehicle_rows
+        ],
+        rooms=[
+            BatchRoomResponse(
+                id=r.id,
+                batch_id=r.batch_id,
+                label=r.label,
+                capacity=r.capacity,
+                notes=r.notes,
+                assigned_count=room_counts.get(r.id, 0),
+            )
+            for r in room_rows
+        ],
+        assignments=assignments,
+        open_incident_count=open_incident_count,
     )
 
 
