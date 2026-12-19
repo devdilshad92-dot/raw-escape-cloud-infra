@@ -13,7 +13,7 @@ Detail lives in three companion plans:
 Update this list as work lands. One stage at a time, with a review stop after each.
 
 - [x] Stage 0: review, architecture, documents (**waiting for approval**)
-- [ ] Stage 1: location library (L1 to L3)
+- [x] Stage 1: location library (L1 to L3), built 2026-12-19, waiting for owner review
 - [ ] Stage 2: smart trek creation (L4 to L11)
 - [ ] Stage 3: research the eight existing treks (L12); save nothing without approval
 - [ ] Stage 4: booking and financial analysis (C1); mostly written already, needs owner decisions

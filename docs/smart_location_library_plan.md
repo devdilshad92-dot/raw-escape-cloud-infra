@@ -87,10 +87,10 @@ approved public places. Internal places never appear in public APIs.
 
 | Batch | Feature | Status |
 |---|---|---|
-| L1 | Place records, links, verification | DB |
-| L2 | List, filters, drawer, usage by trek | DB, then UI |
-| L2 | Favourites and recent places | UI (IDs kept in the browser, no personal data) |
-| L3 | Search box and dependent dropdowns | UI; keyboard pattern exists in the command palette |
+| L1 | Place records, links, verification | Have |
+| L2 | List, filters, drawer, usage by trek | Have |
+| L2 | Favourites and recent places | Have (IDs kept in the browser, no personal data) |
+| L3 | Search box and dependent dropdowns | Have (`LocationPicker`, used in the trek form) |
 | L4 | Suggest and fill empty fields | Extend, UI |
 | L4 | Verified emergency contacts | DB, with Phase 2.5 Batch 3 |
 | L5 | Online place search and elevation | Provider |
