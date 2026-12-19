@@ -47,6 +47,11 @@ export function PackageSelector({ packages, selectedId, onSelect, labelledBy }: 
             {item.notes && (
               <span className="font-body text-body-sm text-on-surface-variant">{item.notes}</span>
             )}
+            {originalPrice && item.originalPriceInr ? (
+              <span className="font-label text-label-md text-success">
+                Save {formatInr(item.originalPriceInr - item.priceInr)} per seat
+              </span>
+            ) : null}
             {item.advanceAmountInr ? (
               <span className="font-mono text-mono-sm text-secondary">
                 Reserve with {formatInr(item.advanceAmountInr)} per seat
