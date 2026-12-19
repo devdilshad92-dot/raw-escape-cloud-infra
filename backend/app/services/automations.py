@@ -30,6 +30,7 @@ from app.models import (
     Customer,
     EnquiryLead,
     LeadStatus,
+    Quotation,
     StaffTask,
     StaffTaskStatus,
     Trip,
@@ -45,6 +46,12 @@ from app.schemas.analytics_automation import (
     AutomationRuleUpdateRequest,
     AutomationRunResponse,
     validate_rule_semantics,
+)
+from app.services.cancellations import unpaid_cancellations
+from app.services.departures import (
+    get_operations_config,
+    load_departure_bulk_data,
+    readiness_for,
 )
 from app.services.notifications import load_muted_kinds, notify
 
@@ -71,7 +78,10 @@ _MAX_CUSTOMER_TAGS = 10
 _CUSTOMER_ROLES = frozenset(
     {AdminRoleSlug.SUPER_ADMIN.value, AdminRoleSlug.OPERATIONS_MANAGER.value}
 )
-_SUBJECT_TABS = {"lead": "leads", "booking": "bookings", "batch": "departures"}
+_SUBJECT_TABS = {
+    "lead": "leads", "booking": "bookings", "batch": "departures",
+    "quotation": "quotations",
+}
 
 TRIGGER_METADATA: list[dict[str, Any]] = [
     {
@@ -109,6 +119,24 @@ TRIGGER_METADATA: list[dict[str, Any]] = [
         "label": "Waitlist with free seats",
         "description": "Upcoming batch with free seats and un-notified waitlist entries.",
         "conditionField": None,
+    },
+    {
+        "value": AutomationTrigger.QUOTATION_EXPIRING.value,
+        "label": "Quotation expiring",
+        "description": "Sent quotation that stops being valid within N days (IST).",
+        "conditionField": "days",
+    },
+    {
+        "value": AutomationTrigger.DEPARTURE_NOT_READY.value,
+        "label": "Departure not ready",
+        "description": "Departure within N days (IST) with a mandatory check still open.",
+        "conditionField": "days",
+    },
+    {
+        "value": AutomationTrigger.CANCELLATION_REFUND_DUE.value,
+        "label": "Refund not sent",
+        "description": "Cancellation with money still to return after the given number of hours.",
+        "conditionField": "hours",
     },
 ]
 
@@ -593,6 +621,99 @@ async def find_matching_subjects(
                 )
             )
 
+    elif trigger == AutomationTrigger.QUOTATION_EXPIRING.value:
+        days = int(conditions.get("days") or 0)
+        quotes = (
+            await db.scalars(
+                select(Quotation)
+                .where(
+                    Quotation.status == "SENT",
+                    Quotation.valid_until >= today,
+                    Quotation.valid_until <= today + timedelta(days=days),
+                )
+                .order_by(Quotation.valid_until, Quotation.id)
+                .offset(offset)
+                .limit(limit)
+            )
+        ).all()
+        for quote in quotes:
+            until = quote.valid_until.isoformat()
+            matches.append(
+                MatchedSubject(
+                    subject_type="quotation",
+                    subject_id=str(quote.id),
+                    label=f"Quotation {quote.reference} valid until {until}",
+                    reference=quote.reference,
+                    # A quotation given a new date may be flagged once more.
+                    dedupe_key=f"{rule.id}:quotation:{quote.id}:{until}"[:220],
+                    customer_id=quote.customer_id,
+                )
+            )
+
+    elif trigger == AutomationTrigger.DEPARTURE_NOT_READY.value:
+        # Readiness is worked out in code, so the page is cut after checking, not in SQL.
+        days = int(conditions.get("days") or 0)
+        pairs = [
+            (batch, trip)
+            for batch, trip in (
+                await db.execute(
+                    select(Batch, Trip)
+                    .join(Trip, Trip.id == Batch.trip_id)
+                    .where(
+                        Batch.start_date >= today,
+                        Batch.start_date <= today + timedelta(days=days),
+                        Batch.status.in_(_OPEN_BATCH_STATUSES),
+                    )
+                    .order_by(Batch.start_date, Batch.id)
+                )
+            ).all()
+        ]
+        config = await get_operations_config(db)
+        bulk = await load_departure_bulk_data(db, [batch for batch, _ in pairs])
+        for batch, trip in pairs:
+            still_open = [
+                c for c in readiness_for(batch, trip, bulk, config).checks
+                if c.mandatory and not c.done
+            ]
+            if not still_open:
+                continue
+            matches.append(
+                MatchedSubject(
+                    subject_type="batch",
+                    subject_id=str(batch.id),
+                    label=(
+                        f"{trip.title} · {batch.batch_code} ({batch.start_date.isoformat()}):"
+                        f" {len(still_open)} open"
+                    ),
+                    reference=f"{trip.title} · {batch.batch_code}",
+                    dedupe_key=(
+                        f"{rule.id}:not_ready:{batch.id}:{batch.start_date.isoformat()}"[:220]
+                    ),
+                    batch_id=batch.id,
+                )
+            )
+        matches = matches[offset : offset + limit]
+
+    elif trigger == AutomationTrigger.CANCELLATION_REFUND_DUE.value:
+        cutoff = current - timedelta(hours=int(conditions.get("hours") or 24))
+        for cancellation, booking, due_paise in await unpaid_cancellations(db):
+            made = _as_utc(cancellation.created_at)
+            if made is None or made > cutoff:
+                continue
+            matches.append(
+                MatchedSubject(
+                    subject_type="booking",
+                    subject_id=str(booking.id),
+                    label=f"{booking.public_reference}: ₹{due_paise / 100:,.0f} to return",
+                    reference=booking.public_reference,
+                    dedupe_key=f"{rule.id}:refund_due:{cancellation.id}"[:220],
+                    booking_id=booking.id,
+                    batch_id=booking.batch_id,
+                    customer_id=booking.customer_id,
+                )
+            )
+        matches = matches[offset : offset + limit]
+
     return matches
 
 
@@ -670,7 +791,7 @@ async def _can_open_subject(
     """Whether this person may see the subject in the dashboard (mirrors the API guards)."""
     if role in _CUSTOMER_ROLES:
         return True
-    if subject.subject_type == "lead":
+    if subject.subject_type in {"lead", "quotation"}:
         return False
     if role == AdminRoleSlug.FINANCE_MANAGER.value:
         return True
@@ -806,7 +927,12 @@ async def _rebuild_subject_for_retry(
         )
     if run.subject_type == "booking":
         booking = await db.get(Booking, subject_id, populate_existing=True)
-        if booking is None or booking.status not in _CONFIRMED_STATUSES:
+        if booking is None:
+            return None
+        if rule.trigger == AutomationTrigger.CANCELLATION_REFUND_DUE.value:
+            if not await unpaid_cancellations(db, booking_id=booking.id):
+                return None
+        elif booking.status not in _CONFIRMED_STATUSES:
             return None
         if (
             rule.trigger == AutomationTrigger.BALANCE_DUE_IN_DAYS.value
@@ -822,6 +948,18 @@ async def _rebuild_subject_for_retry(
             batch_id=booking.batch_id,
             customer_id=booking.customer_id,
             reference=booking.public_reference,
+        )
+    if run.subject_type == "quotation":
+        quote = await db.get(Quotation, subject_id, populate_existing=True)
+        if quote is None or quote.status != "SENT" or quote.valid_until < today_ist():
+            return None
+        return MatchedSubject(
+            subject_type="quotation",
+            subject_id=str(quote.id),
+            label=f"Quotation {quote.reference}",
+            dedupe_key=run.dedupe_key,
+            customer_id=quote.customer_id,
+            reference=quote.reference,
         )
     if run.subject_type == "batch":
         batch = await db.get(Batch, subject_id, populate_existing=True)

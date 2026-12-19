@@ -98,6 +98,8 @@ class ReadinessCheckResponse(CamelModel):
     mandatory: bool
     done: bool
     detail: str | None = None
+    # Where the missing thing is fixed, so the screen can open it directly.
+    fix: Literal["leader", "logistics", "roster", "checklist"] | None = None
     done_at: datetime | None = None
     done_by_name: str | None = None
 
@@ -231,3 +233,9 @@ class AttentionItem(CamelModel):
     count: int
     tab: str
     batch_id: uuid.UUID | None = None
+    # Stable while the problem lasts, so a screen can remember what was already seen.
+    id: str = ""
+    why: str = ""
+    action: str = ""
+    figures: list[str] = Field(default_factory=list)
+    calculated_at: datetime | None = None

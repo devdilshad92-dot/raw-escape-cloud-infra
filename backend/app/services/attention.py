@@ -22,6 +22,7 @@ from app.models import (
     IncidentReport,
     IncidentStatus,
     LeadStatus,
+    Quotation,
     Refund,
     Review,
     SiteSettings,
@@ -34,15 +35,49 @@ from app.models import (
 )
 from app.schemas.departures import AttentionItem
 from app.services.batch_access import is_batch_scoped
-from app.services.cancellations import count_unpaid_cancellations
+from app.services.cancellations import unpaid_cancellations
 from app.services.departures import (
     booking_details_missing,
     effective_min_seats,
-    evaluate_readiness,
     get_operations_config,
     load_departure_bulk_data,
-    ticks_for_evaluation,
+    readiness_for,
 )
+from app.services.insights.content import data_quality
+from app.services.insights.demand import get_demand
+from app.services.insights.finance_review import finance_review
+from app.services.insights.money import load_projections
+from app.services.insights.settings import get_insights_config
+
+# Why each item matters and what to do about it. Read once, acted on every day.
+_GUIDE: dict[str, tuple[str, str]] = {
+    "leader_missing": ("Travellers are booked and nobody leads them.", "Assign a trek leader"),
+    "departure_blocked": ("These checks must be done before it leaves.", "Finish the open checks"),
+    "balance_due": ("Balances are harder to collect after departure.", "Collect the balances"),
+    "details_missing": ("Permits and insurance need names and ID.", "Ask for the missing details"),
+    "permits_pending": ("Groups are turned back without a permit.", "Arrange the permits"),
+    "below_min_seats": ("The departure is below the seats you need.", "Fill seats or decide early"),
+    "resource_shortfall": ("Someone may be left without a place.", "Add a vehicle or room"),
+    "below_break_even": ("It loses money at today's bookings.", "Review costs and open seats"),
+    "demand_slow": ("Few seats are sold and the date is close.", "Promote this departure"),
+    "demand_fast": ("Seats are going quickly.", "Check whether another date is possible"),
+    "coordinator_on_leave": ("The leader marked time off on these dates.", "Choose another leader"),
+    "incident_open": ("An incident still needs a decision.", "Review the incident"),
+    "refunds_pending": ("Customers are waiting for their money.", "Complete the refunds"),
+    "cancellation_refunds_due": ("Cancelled seats still hold money.", "Return the money"),
+    "approvals_pending": ("Unapproved expenses are left out of profit.", "Approve or reject them"),
+    "vendor_bills_due": ("Late payment can cost a booking.", "Pay or update the bills"),
+    "finance_checks": ("These records may be mistakes.", "Check each one"),
+    "leads_waiting": ("New leads go cold quickly.", "Contact them"),
+    "followups_due": ("A promised follow-up is due.", "Follow up today"),
+    "quotations_expiring": ("These quotations stop being valid soon.", "Ask for a decision"),
+    "waitlist_ready": ("Seats are free and people are waiting.", "Offer them the seats"),
+    "online_booking_paused": ("Customers cannot book on the website.", "Switch it on when ready"),
+    "change_requests": ("A customer is waiting for an answer.", "Answer the requests"),
+    "content_gaps": ("Customers see pages with missing details.", "Complete the trek pages"),
+    "reviews_pending": ("Reviews are hidden until you approve them.", "Approve or reject"),
+    "questions_pending": ("People ask before they book.", "Answer the questions"),
+}
 
 _SEVERITY_RANK = {"critical": 0, "high": 1, "medium": 2, "info": 3}
 
@@ -69,11 +104,22 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
         admin, StaffCapability.ISSUE_REFUNDS, {AdminRoleSlug.FINANCE_MANAGER}
     )
 
+    sees_money = has_capability(
+        admin,
+        StaffCapability.MANAGE_EXPENSES,
+        {AdminRoleSlug.OPERATIONS_MANAGER, AdminRoleSlug.FINANCE_MANAGER},
+    ) and (is_ops or is_finance)
+
     today = today_ist()
+    now = datetime.now(UTC)
+    insights = await get_insights_config(db)
     config = await get_operations_config(db)
     sortable: list[tuple[int, date, str, AttentionItem]] = []
 
     def _add(sort_date: date, item: AttentionItem) -> None:
+        item.id = f"{item.key}:{item.batch_id}" if item.batch_id else item.key
+        item.why, item.action = _GUIDE[item.key]
+        item.calculated_at = now
         sortable.append((_SEVERITY_RANK[item.severity], sort_date, item.key, item))
 
     if is_ops or is_finance or is_leader:
@@ -106,17 +152,7 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
             operations = bulk.operations_by_batch.get(batch.id)
             active_bookings = bulk.bookings_by_batch.get(batch.id, [])
             active_seats = sum(b.seat_count for b in active_bookings)
-            ticks_map = ticks_for_evaluation(
-                bulk.ticks_by_batch.get(batch.id, {}), bulk.admins_by_id
-            )
-            readiness = evaluate_readiness(
-                batch=batch,
-                requires_permit=trip.requires_permit,
-                operations=operations,
-                config=config,
-                active_bookings=active_bookings,
-                ticks=ticks_map,
-            )
+            readiness = readiness_for(batch, trip, bulk, config)
 
             if (
                 is_ops
@@ -137,11 +173,7 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
                 )
 
             if (is_ops or is_leader) and days <= config.readiness_alert_days:
-                open_mandatory = [
-                    c
-                    for c in readiness.checks
-                    if c.mandatory and not c.done and c.key != "leader_missing"
-                ]
+                open_mandatory = [c for c in readiness.checks if c.mandatory and not c.done]
                 if open_mandatory:
                     n = len(open_mandatory)
                     label = "check" if n == 1 else "checks"
@@ -154,6 +186,28 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
                             count=n,
                             tab="departures",
                             batch_id=batch.id,
+                            figures=[
+                                f"{c.label}: {c.detail}" if c.detail else c.label
+                                for c in open_mandatory
+                            ],
+                        ),
+                    )
+                short = [
+                    c
+                    for c in readiness.checks
+                    if c.key in {"vehicle_seats", "room_beds"} and not c.done
+                ]
+                if short:
+                    _add(
+                        batch.start_date,
+                        AttentionItem(
+                            key="resource_shortfall",
+                            severity="high",
+                            title=f"{prefix} {when} with too few seats or beds",
+                            count=len(short),
+                            tab="departures",
+                            batch_id=batch.id,
+                            figures=[c.detail or c.label for c in short],
                         ),
                     )
 
@@ -228,6 +282,68 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
                             batch_id=batch.id,
                         ),
                     )
+
+        if sees_money and insights.break_even_alerts_enabled:
+            edge = today + timedelta(days=insights.break_even_alert_days)
+            near = list(
+                (
+                    await db.execute(
+                        select(Batch, Trip)
+                        .join(Trip, Trip.id == Batch.trip_id)
+                        .where(
+                            Batch.start_date >= today,
+                            Batch.start_date <= edge,
+                            Batch.status != "CANCELLED",
+                        )
+                    )
+                ).all()
+            )
+            forecasts = await load_projections(db, [(b, t) for b, t in near])
+            for batch, trip in near:
+                forecast = forecasts[batch.id]
+                if forecast.break_even_status in {"COSTS_MISSING", "REACHED"}:
+                    continue
+                needed = forecast.seats_needed
+                loss = -forecast.projected_profit_paise // 100
+                _add(
+                    batch.start_date,
+                    AttentionItem(
+                        key="below_break_even",
+                        severity="medium",
+                        title=(
+                            f"{trip.title} · {batch.batch_code} "
+                            + (
+                                f"needs {needed} more seat(s) to break even"
+                                if needed
+                                else "cannot break even with the seats it has"
+                            )
+                        ),
+                        count=needed or 1,
+                        tab="departures",
+                        batch_id=batch.id,
+                        figures=[f"₹{loss:,} short with {forecast.travellers} travellers"],
+                    ),
+                )
+
+        if (is_ops or is_finance) and insights.demand_alerts_enabled:
+            demand = await get_demand(db, config=insights, with_unmet=False)
+            for row in demand.departures:
+                if row.pace == "NORMAL":
+                    continue
+                slow = row.pace == "SLOW"
+                _add(
+                    row.start_date,
+                    AttentionItem(
+                        key="demand_slow" if slow else "demand_fast",
+                        severity="medium" if slow else "info",
+                        title=f"{row.trip_title} · {row.batch_code} is "
+                        + ("selling slowly" if slow else "selling fast"),
+                        count=row.seats_left,
+                        tab="demand",
+                        batch_id=row.batch_id,
+                        figures=[row.pace_reason, f"{row.seats_left} seats left"],
+                    ),
+                )
 
         if is_ops or is_leader:
             leave_stmt = (
@@ -334,7 +450,7 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
                     tab="bookings",
                 ),
             )
-        unpaid = await count_unpaid_cancellations(db)
+        unpaid = len(await unpaid_cancellations(db))
         if unpaid > 0:
             noun = "cancellation" if unpaid == 1 else "cancellations"
             _add(
@@ -411,7 +527,53 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
                 ),
             )
 
+        review = await finance_review(db)
+        # Old refunds, due bills and reimbursements have their own items and screens.
+        checks = [
+            i
+            for i in review.items
+            if i.check not in {"REFUND_OLD", "BILL_OVERDUE", "REIMBURSEMENT_WAITING"}
+        ]
+        if checks:
+            noun = "record" if len(checks) == 1 else "records"
+            _add(
+                date.max,
+                AttentionItem(
+                    key="finance_checks",
+                    severity="medium",
+                    title=f"{len(checks)} money {noun} worth checking",
+                    count=len(checks),
+                    tab="checks",
+                    figures=[i.title for i in checks[:3]],
+                ),
+            )
+
     if is_ops:
+        expiring = list(
+            await db.scalars(
+                select(Quotation.reference)
+                .where(
+                    Quotation.status == "SENT",
+                    Quotation.valid_until >= today,
+                    Quotation.valid_until
+                    <= today + timedelta(days=insights.quotation_expiry_days),
+                )
+                .order_by(Quotation.valid_until)
+            )
+        )
+        if expiring:
+            noun = "quotation" if len(expiring) == 1 else "quotations"
+            _add(
+                date.max,
+                AttentionItem(
+                    key="quotations_expiring",
+                    severity="medium",
+                    title=f"{len(expiring)} {noun} expiring soon",
+                    count=len(expiring),
+                    tab="quotations",
+                    figures=expiring[:5],
+                ),
+            )
         cutoff = datetime.now(UTC) - timedelta(hours=config.lead_stale_hours)
         leads_count = int(
             await db.scalar(
@@ -560,6 +722,25 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
             )
 
     if is_content or is_ops:
+        unfinished = [
+            (t.title, [g for g in t.gaps if g.level == "REQUIRED"])
+            for t in await data_quality(db)
+            if t.is_published
+        ]
+        unfinished = [row for row in unfinished if row[1]]
+        if unfinished:
+            noun = "trek" if len(unfinished) == 1 else "treks"
+            _add(
+                date.max,
+                AttentionItem(
+                    key="content_gaps",
+                    severity="medium",
+                    title=f"{len(unfinished)} published {noun} with missing details",
+                    count=len(unfinished),
+                    tab="quality",
+                    figures=[f"{title}: {gaps[0].message}" for title, gaps in unfinished[:5]],
+                ),
+            )
         questions_count = int(
             await db.scalar(
                 select(func.count(TripQuestion.id)).where(

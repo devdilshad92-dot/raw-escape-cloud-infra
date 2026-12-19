@@ -160,6 +160,9 @@ AutomationTriggerValue = Literal[
     "BALANCE_DUE_IN_DAYS",
     "BOOKING_CONFIRMED",
     "WAITLIST_SEATS_FREE",
+    "QUOTATION_EXPIRING",
+    "DEPARTURE_NOT_READY",
+    "CANCELLATION_REFUND_DUE",
 ]
 AutomationActionValue = Literal["CREATE_TASK", "NOTIFY_STAFF", "ADD_CUSTOMER_TAG"]
 AutomationRunStatusValue = Literal["DONE", "FAILED", "SKIPPED"]
@@ -190,7 +193,11 @@ class AutomationActionConfig(CamelModel):
 
 
 # These triggers point at a departure, which has no single customer to tag.
-_BATCH_TRIGGERS = frozenset({"DEPARTURE_IN_DAYS", "WAITLIST_SEATS_FREE"})
+_BATCH_TRIGGERS = frozenset({"DEPARTURE_IN_DAYS", "WAITLIST_SEATS_FREE", "DEPARTURE_NOT_READY"})
+_HOUR_TRIGGERS = frozenset({"LEAD_STALE", "CANCELLATION_REFUND_DUE"})
+_DAY_TRIGGERS = frozenset(
+    {"DEPARTURE_IN_DAYS", "BALANCE_DUE_IN_DAYS", "QUOTATION_EXPIRING", "DEPARTURE_NOT_READY"}
+)
 
 
 def validate_rule_semantics(
@@ -199,9 +206,9 @@ def validate_rule_semantics(
     action: str,
     action_config: AutomationActionConfig,
 ) -> None:
-    if trigger == "LEAD_STALE" and conditions.hours is None:
-        raise ValueError("LEAD_STALE requires conditions.hours (1 to 720).")
-    if trigger in {"DEPARTURE_IN_DAYS", "BALANCE_DUE_IN_DAYS"} and conditions.days is None:
+    if trigger in _HOUR_TRIGGERS and conditions.hours is None:
+        raise ValueError(f"{trigger} requires conditions.hours (1 to 720).")
+    if trigger in _DAY_TRIGGERS and conditions.days is None:
         raise ValueError(f"{trigger} requires conditions.days (0 to 90).")
     if action == "CREATE_TASK" and not action_config.title:
         raise ValueError("CREATE_TASK requires actionConfig.title.")

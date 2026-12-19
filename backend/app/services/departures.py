@@ -2,6 +2,7 @@
 
 import uuid
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal
@@ -93,6 +94,8 @@ class DepartureBulkData:
     bookings_by_batch: dict[uuid.UUID, list[Booking]]
     admins_by_id: dict[uuid.UUID, tuple[str, str | None]]
     roster_bookings_by_batch: dict[uuid.UUID, list[Booking]] = field(default_factory=dict)
+    vehicle_seats_by_batch: dict[uuid.UUID, list[int | None]] = field(default_factory=dict)
+    room_beds_by_batch: dict[uuid.UUID, list[int]] = field(default_factory=dict)
 
 
 def _record_audit(
@@ -151,6 +154,8 @@ def evaluate_readiness(
     config: OperationsConfig,
     active_bookings: list[Booking],
     ticks: dict[str, tuple[datetime | None, str | None]],
+    vehicle_seats: Sequence[int | None] = (),
+    room_beds: Sequence[int] = (),
 ) -> ReadinessEvaluation:
     """Evaluate all auto and manual readiness checks for a departure batch."""
     active_seats = sum(b.seat_count for b in active_bookings)
@@ -160,6 +165,7 @@ def evaluate_readiness(
     checks.append(
         ReadinessCheckResponse(
             key="leader_assigned",
+            fix="leader",
             label="Trek leader assigned",
             kind="auto",
             mandatory=True,
@@ -173,6 +179,7 @@ def evaluate_readiness(
         checks.append(
             ReadinessCheckResponse(
                 key="min_seats",
+                fix="roster",
                 label="Minimum seats reached",
                 kind="auto",
                 mandatory=True,
@@ -187,6 +194,7 @@ def evaluate_readiness(
     checks.append(
         ReadinessCheckResponse(
             key="balances_cleared",
+            fix="roster",
             label="Balances collected",
             kind="auto",
             mandatory=False,
@@ -210,6 +218,7 @@ def evaluate_readiness(
     checks.append(
         ReadinessCheckResponse(
             key="traveller_details",
+            fix="roster",
             label="Traveller details complete",
             kind="auto",
             mandatory=True,
@@ -229,6 +238,7 @@ def evaluate_readiness(
     checks.append(
         ReadinessCheckResponse(
             key="emergency_contacts",
+            fix="roster",
             label="Emergency contacts added",
             kind="auto",
             mandatory=True,
@@ -249,11 +259,41 @@ def evaluate_readiness(
         checks.append(
             ReadinessCheckResponse(
                 key="permits_taken",
+                fix="roster",
                 label="Forest permits taken",
                 kind="auto",
                 mandatory=True,
                 done=permits_done,
                 detail=permits_detail,
+            )
+        )
+
+    # Checked only once someone starts listing them; many treks use neither.
+    if vehicle_seats:
+        unknown = sum(1 for seats in vehicle_seats if seats is None)
+        known = sum(seats or 0 for seats in vehicle_seats)
+        checks.append(
+            ReadinessCheckResponse(
+                key="vehicle_seats",
+                fix="logistics",
+                label="Vehicle seats for everyone",
+                kind="auto",
+                mandatory=False,
+                done=known >= active_seats,
+                detail=f"{known} seats for {active_seats} travellers"
+                + (f", {unknown} vehicle(s) without a seat count" if unknown else ""),
+            )
+        )
+    if room_beds:
+        checks.append(
+            ReadinessCheckResponse(
+                key="room_beds",
+                fix="logistics",
+                label="Beds for everyone",
+                kind="auto",
+                mandatory=False,
+                done=sum(room_beds) >= active_seats,
+                detail=f"{sum(room_beds)} beds for {active_seats} travellers",
             )
         )
 
@@ -264,6 +304,7 @@ def evaluate_readiness(
             checks.append(
                 ReadinessCheckResponse(
                     key=item.key,
+                    fix="checklist",
                     label=item.label,
                     kind="manual",
                     mandatory=item.mandatory,
@@ -276,6 +317,7 @@ def evaluate_readiness(
             checks.append(
                 ReadinessCheckResponse(
                     key=item.key,
+                    fix="checklist",
                     label=item.label,
                     kind="manual",
                     mandatory=item.mandatory,
@@ -383,6 +425,23 @@ async def load_departure_bulk_data(
         if booking.status in ACTIVE_BOOKING_STATUSES:
             bookings_by_batch[booking.batch_id].append(booking)
 
+    vehicle_seats: dict[uuid.UUID, list[int | None]] = defaultdict(list)
+    for batch_id, capacity in (
+        await db.execute(
+            select(BatchVehicle.batch_id, BatchVehicle.capacity).where(
+                BatchVehicle.batch_id.in_(batch_ids)
+            )
+        )
+    ).all():
+        vehicle_seats[batch_id].append(capacity)
+    room_beds: dict[uuid.UUID, list[int]] = defaultdict(list)
+    for batch_id, beds in (
+        await db.execute(
+            select(BatchRoom.batch_id, BatchRoom.capacity).where(BatchRoom.batch_id.in_(batch_ids))
+        )
+    ).all():
+        room_beds[batch_id].append(beds)
+
     admins_by_id: dict[uuid.UUID, tuple[str, str | None]] = {}
     if admin_ids:
         admin_rows = (
@@ -400,6 +459,8 @@ async def load_departure_bulk_data(
         bookings_by_batch=bookings_by_batch,
         admins_by_id=admins_by_id,
         roster_bookings_by_batch=roster_bookings_by_batch,
+        vehicle_seats_by_batch=vehicle_seats,
+        room_beds_by_batch=room_beds,
     )
 
 
@@ -418,23 +479,29 @@ def ticks_for_evaluation(
     }
 
 
+def readiness_for(
+    batch: Batch, trip: Trip, bulk: DepartureBulkData, config: OperationsConfig
+) -> ReadinessEvaluation:
+    return evaluate_readiness(
+        batch=batch,
+        requires_permit=trip.requires_permit,
+        operations=bulk.operations_by_batch.get(batch.id),
+        config=config,
+        active_bookings=bulk.bookings_by_batch.get(batch.id, []),
+        ticks=ticks_for_evaluation(bulk.ticks_by_batch.get(batch.id, {}), bulk.admins_by_id),
+        vehicle_seats=bulk.vehicle_seats_by_batch.get(batch.id, []),
+        room_beds=bulk.room_beds_by_batch.get(batch.id, []),
+    )
+
+
 def _build_summary(
     batch: Batch,
     trip: Trip,
     bulk: DepartureBulkData,
     config: OperationsConfig,
 ) -> tuple[DepartureSummaryResponse, ReadinessEvaluation]:
-    operations = bulk.operations_by_batch.get(batch.id)
     active_bookings = bulk.bookings_by_batch.get(batch.id, [])
-    ticks_map = ticks_for_evaluation(bulk.ticks_by_batch.get(batch.id, {}), bulk.admins_by_id)
-    readiness = evaluate_readiness(
-        batch=batch,
-        requires_permit=trip.requires_permit,
-        operations=operations,
-        config=config,
-        active_bookings=active_bookings,
-        ticks=ticks_map,
-    )
+    readiness = readiness_for(batch, trip, bulk, config)
     checked_in_count = sum(
         1 for b in active_bookings for t in b.travelers if t.checked_in_at is not None
     )

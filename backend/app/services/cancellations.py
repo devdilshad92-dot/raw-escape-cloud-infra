@@ -573,8 +573,10 @@ async def refundable_for_cancellation(
     return left
 
 
-async def count_unpaid_cancellations(db: AsyncSession) -> int:
-    """Cancellations whose money has not been sent back yet."""
+async def unpaid_cancellations(
+    db: AsyncSession, *, booking_id: uuid.UUID | None = None
+) -> list[tuple[BookingCancellation, Booking, int]]:
+    """Cancellations whose money has not been sent back yet, with the amount, oldest first."""
     linked = (
         select(func.coalesce(func.sum(Refund.amount_paise), 0))
         .where(
@@ -588,8 +590,11 @@ async def count_unpaid_cancellations(db: AsyncSession) -> int:
             .join(Booking, Booking.id == BookingCancellation.booking_id)
             .options(selectinload(Booking.payments), selectinload(Booking.refunds))
             .where(
-                BookingCancellation.refundable_paise > linked + BookingCancellation.credited_paise
+                BookingCancellation.refundable_paise > linked + BookingCancellation.credited_paise,
+                *([Booking.id == booking_id] if booking_id else []),
             )
+            .order_by(BookingCancellation.created_at, BookingCancellation.id)
         )
     ).all()
-    return sum(1 for cancellation, booking in rows if outstanding_paise(booking, cancellation) > 0)
+    due = [(c, b, outstanding_paise(b, c)) for c, b in rows]
+    return [row for row in due if row[2] > 0]
