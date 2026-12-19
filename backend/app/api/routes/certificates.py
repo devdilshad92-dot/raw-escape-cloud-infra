@@ -2,10 +2,11 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Query, Request
+from fastapi import APIRouter, Depends, Path, Request
 from fastapi.responses import Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.deps.booking_access import BookingEmail, BookingToken
 from app.core.database import get_db
 from app.schemas.certificate import CertificateVerificationResponse
 from app.services.brochure.service import check_brochure_rate_limit
@@ -27,8 +28,8 @@ async def download_booking_certificate(
     request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     public_reference: Annotated[str, Path(max_length=40)],
-    email: Annotated[str | None, Query(max_length=255)] = None,
-    token: Annotated[str | None, Query(max_length=1024)] = None,
+    email: BookingEmail = None,
+    token: BookingToken = None,
 ) -> Response:
     """Every traveller's completion certificate for a COMPLETED booking (holder only)."""
     # Shares the brochure limiter: both are WeasyPrint renders.
