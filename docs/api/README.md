@@ -102,6 +102,7 @@ A missing or wrong proof returns `404 not_found`, so references cannot be enumer
 | Endpoint | Default limit | Settings |
 | --- | --- | --- |
 | `POST /api/admin/auth/login` | 5 attempts / 60 s | `LOGIN_RATE_LIMIT_MAX_ATTEMPTS`, `LOGIN_RATE_LIMIT_WINDOW_SECONDS` |
+| `POST /api/admin/auth/login`, any email from one address | 30 attempts / 300 s | `LOGIN_IP_RATE_LIMIT_MAX_ATTEMPTS`, `LOGIN_IP_RATE_LIMIT_WINDOW_SECONDS` |
 | `POST /api/public/bookings` | 10 attempts / 60 s | `BOOKING_RATE_LIMIT_MAX_ATTEMPTS`, `BOOKING_RATE_LIMIT_WINDOW_SECONDS` |
 
 Exceeding a limit returns `429 rate_limit_exceeded` with a `Retry-After` header (seconds).

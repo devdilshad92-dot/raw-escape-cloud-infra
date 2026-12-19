@@ -226,9 +226,9 @@ booking not payable/refundable, `502 payment_gateway_error`,
 
 | Method | Path | Auth | Success | Response | Notes |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/api/admin/auth/login` | None | 200 | `AdminTokenResponse` | Sets HttpOnly refresh cookie. Rate limited |
+| POST | `/api/admin/auth/login` | None | 200 | `AdminTokenResponse` | Sets HttpOnly refresh cookie and opens a stored session (`admin_sessions`). Rate limited per address + email and per address. Password reset or suspension ends every session of that person |
 | POST | `/api/admin/auth/refresh` | Refresh cookie (or body `refreshToken`) | 200 | `AdminTokenResponse` | |
-| POST | `/api/admin/auth/logout` | None | 204 | — | Clears refresh cookie |
+| POST | `/api/admin/auth/logout` | None | 204 | — | Ends this sign-in on the server (its refresh and access tokens stop working) and clears the cookie |
 | GET | `/api/admin/auth/me` | Bearer: any active admin | 200 | `AdminProfileSchema` | |
 
 ## Admin CMS
@@ -691,6 +691,7 @@ Friends can send `referralCode` (or enter `SQUAD-...` in `promoCode`) on
 | POST | `/api/admin/bookings/{bookingId}/record-payment` | Bearer: `operations_manager`, `finance_manager` | 200 / 404 / 409 | `AdminBookingSummaryResponse` | Partial or full offline balance collection (`CASH`, `UPI_DIRECT`, `BANK_TRANSFER`, `UPI`); 404 for out-of-scope `trek_leader` |
 | PATCH | `/api/admin/bookings/{bookingId}/check-in` | Bearer: `operations_manager`, `trek_leader` (own batches, else 404) | 200 / 404 / 409 | `AdminBookingSummaryResponse` | Body `{ "checkedIn": true \| false, "travelerId"?: uuid }`. With `travelerId` only that traveller changes and the booking is checked in once every seat has a checked-in traveller; without it booking and all travellers update together |
 | PATCH | `/api/admin/bookings/{bookingId}/forest-permit` | Bearer: `operations_manager`, `trek_leader` (own batches, else 404) | 200 / 404 | `AdminBookingSummaryResponse` | Body `{ "forestPermitTaken": true \| false, "travelerId"?: uuid }`. With `travelerId` only that traveller changes and the booking flag becomes true when every traveller has a permit; without it the booking and all travellers change together. Audited as `booking.forest_permit_updated` |
+| POST | `/api/admin/bookings/search`, `/bookings/export.xlsx`, `/bookings/export.pdf` | Same as the GET versions | 200 | Same as the GET versions | Body: `tripId`, `batchId`, `status`, `source`, `search`. Use these when there is typed text, so names and phones never reach access logs |
 | GET | `/api/admin/bookings/export.xlsx` | Bearer: `operations_manager`, `finance_manager` | 200 | `.xlsx` workbook | Filters: `batchId`, `status` (supports `DROPPED`), `source` (`ALL`\|`WEBSITE`\|`OFFLINE`), `search`; max 1,000 rows; formula-sanitized |
 | GET | `/api/admin/bookings/export.pdf` | Bearer: `operations_manager`, `finance_manager`, `trek_leader` (requires `batchId` for own batch; else 422 / 404) | 200 / 404 / 422 | `application/pdf` | Print-ready A4 Trip Leader Field Manifest with emergency contacts, gear, and balance alerts |
 
@@ -767,6 +768,7 @@ Admin (operations manager or super admin):
 
 - `GET /api/admin/leads?score=HOT|WARM|LOW&status=NEW|CONTACTED|CONVERTED|CLOSED&search=`
 - `PATCH /api/admin/leads/{id}` with `{ "status"?, "agentNotes"? }`
+- `POST /api/admin/leads/search` and `POST /api/admin/leads/export.xlsx` take the filters in the body (`score`, `status`, `search`, `assignee`, `followUp`); use these for typed text
 - `GET /api/admin/leads/export.xlsx` (same filters; formula-looking text is escaped)
 
 When an online reservation or an offline booking is created, `NEW` / `CONTACTED` leads with
@@ -1456,3 +1458,12 @@ QR codes in brochures are already rendered using `segno` (`booking_qr_data_uri` 
 | PATCH | `/api/admin/change-requests/{requestId}` | `operations_manager` | 200 / 404 / 422 | `AdminChangeRequestResponse` | Updates `status` (`APPROVED\|DECLINED\|DONE`) and `staffNote` (the customer sees it). Does not alter the booking itself; staff handle transfer/refund separately. Audited |
 
 `GET /api/admin/attention` adds `change_requests` (`high`, tab `bookings`) for `operations_manager` when any change requests are `OPEN`.
+
+## Booking rules fixed in the 2026-12 audit
+
+- **Proof of ownership:** every `/api/public/bookings/{ref}/...`, payment and certificate call accepts `X-Booking-Token` or `X-Booking-Email`. The `token` and `email` query parameters still work for older links.
+- **Unpaid holds:** one customer (email or phone) can keep at most `MAX_OPEN_HOLDS_PER_CUSTOMER` (3) unpaid reservations open; the next one returns 409.
+- **Confirming by hand:** moves the held seats to booked and shows the unpaid amount as balance due. An online payment that lands later pays that balance.
+- **Partly refunded bookings** still travel: they can be paid, edited, checked in, moved, completed or cancelled.
+- **Refund after cancelling:** allowed. The booking stays `CANCELLED` and its seats are not released a second time.
+- **Deleting a trip** switches off promo codes that were limited to that trip alone.
