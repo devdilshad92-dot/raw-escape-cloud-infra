@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Expand, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Expand, X, ZoomIn, ZoomOut } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -9,6 +9,7 @@ import {
   type PointerEvent,
 } from 'react';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { LG_UP, useMediaQuery } from '../../hooks/useMediaQuery';
 import { useMotionPreset } from '../../hooks/useMotionPreset';
 import type { GalleryImage } from '../../types/landing';
 
@@ -18,6 +19,9 @@ interface TrekGalleryProps {
 }
 
 const SWIPE_THRESHOLD_PX = 40;
+const TAP_MOVE_LIMIT_PX = 10;
+const DOUBLE_TAP_MS = 300;
+const GRID_PHOTOS = 5;
 
 /** Left/right swipe handlers for a pointer surface. */
 function useSwipe(onPrevious: () => void, onNext: () => void) {
@@ -69,29 +73,46 @@ function ArrowButton({
 }
 
 /**
- * Trek photo gallery: swipeable main photo with arrows, a "1 / 6" counter, arrow-key
- * navigation, a thumbnail strip, and a fullscreen lightbox.
+ * Trek photo gallery. Phones and small galleries get a swipeable main photo with arrows, a
+ * "1 / 6" counter and thumbnails; wide screens with enough photos get a five-photo grid.
+ * Both open a fullscreen viewer with thumbnails and double-tap zoom.
  */
 export function TrekGallery({ photos, tripTitle }: TrekGalleryProps) {
   const preset = useMotionPreset();
   const [index, setIndex] = useState(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const thumbsRef = useRef<HTMLDivElement | null>(null);
+  const lightboxThumbsRef = useRef<HTMLDivElement | null>(null);
+  // The control that opened the viewer gets focus back when it closes.
+  const openerRef = useRef<HTMLElement | null>(null);
   const expandButtonRef = useRef<HTMLButtonElement | null>(null);
+  const lastTap = useRef<{ time: number; x: number } | null>(null);
+  const [zoomOrigin, setZoomOrigin] = useState<string | null>(null);
+  const isZoomed = zoomOrigin !== null;
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
   const count = photos.length;
+  const showGrid = useMediaQuery(LG_UP) && count >= GRID_PHOTOS;
   const goTo = useCallback(
-    (next: number) => setIndex(count > 0 ? ((next % count) + count) % count : 0),
+    (next: number) => {
+      setIndex(count > 0 ? ((next % count) + count) % count : 0);
+      setZoomOrigin(null);
+    },
     [count],
   );
   const previous = useCallback(() => goTo(index - 1), [goTo, index]);
   const next = useCallback(() => goTo(index + 1), [goTo, index]);
   const closeLightbox = useCallback(() => {
     setIsLightboxOpen(false);
-    window.setTimeout(() => expandButtonRef.current?.focus(), 0);
+    setZoomOrigin(null);
+    window.setTimeout(() => (openerRef.current ?? expandButtonRef.current)?.focus(), 0);
   }, []);
+  const openLightbox = (opener: HTMLElement | null, photoIndex = index) => {
+    openerRef.current = opener;
+    goTo(photoIndex);
+    setIsLightboxOpen(true);
+  };
   useEscapeKey(isLightboxOpen, closeLightbox);
 
   const inlineSwipe = useSwipe(previous, next);
@@ -102,17 +123,18 @@ export function TrekGallery({ photos, tripTitle }: TrekGalleryProps) {
     setIndex(0);
   }, [photos]);
 
-  // Keep the selected thumbnail visible in the strip.
+  // Keep the selected thumbnail visible in each strip.
   useEffect(() => {
-    const strip = thumbsRef.current;
-    const thumb = strip?.children[index] as HTMLElement | undefined;
-    if (strip && thumb && typeof strip.scrollTo === 'function') {
-      strip.scrollTo({
-        left: thumb.offsetLeft - strip.clientWidth / 2 + thumb.offsetWidth / 2,
-        behavior: preset === 'NONE' ? 'auto' : 'smooth',
-      });
+    for (const strip of [thumbsRef.current, lightboxThumbsRef.current]) {
+      const thumb = strip?.children[index] as HTMLElement | undefined;
+      if (strip && thumb && typeof strip.scrollTo === 'function') {
+        strip.scrollTo({
+          left: thumb.offsetLeft - strip.clientWidth / 2 + thumb.offsetWidth / 2,
+          behavior: preset === 'NONE' ? 'auto' : 'smooth',
+        });
+      }
     }
-  }, [index, preset]);
+  }, [index, preset, isLightboxOpen]);
 
   // Lightbox: lock page scroll and move focus inside.
   useEffect(() => {
@@ -167,6 +189,107 @@ export function TrekGallery({ photos, tripTitle }: TrekGalleryProps) {
           transition: { duration: preset === 'CINEMATIC' ? 0.45 : 0.25 },
         };
 
+  // Two quick taps (or a double click) zoom in on that spot; two more zoom out.
+  const onPhotoPointerDown = (event: PointerEvent<HTMLElement>) => {
+    const previousTap = lastTap.current;
+    const isSecondTap =
+      previousTap !== null &&
+      event.timeStamp - previousTap.time < DOUBLE_TAP_MS &&
+      Math.abs(event.clientX - previousTap.x) < TAP_MOVE_LIMIT_PX * 2;
+    lastTap.current = isSecondTap ? null : { time: event.timeStamp, x: event.clientX };
+    if (!isSecondTap) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const percent = (value: number, size: number) => (size > 0 ? (value / size) * 100 : 50);
+    setZoomOrigin((current) =>
+      current !== null
+        ? null
+        : `${percent(event.clientX - box.left, box.width)}% ${percent(event.clientY - box.top, box.height)}%`,
+    );
+  };
+
+  const thumbnailStrip = (variant: 'inline' | 'lightbox') => (
+    <div
+      ref={variant === 'inline' ? thumbsRef : lightboxThumbsRef}
+      className={`scrollbar-none flex gap-gutter-sm overflow-x-auto snap-x ${
+        variant === 'inline' ? 'pb-1' : 'shrink-0 px-page-margin pb-gutter-lg pt-1'
+      }`}
+    >
+      {photos.map((thumb, thumbIndex) => {
+        const isSelected = thumbIndex === index;
+        return (
+          <button
+            key={`${thumb.url}-${thumbIndex}`}
+            type="button"
+            aria-pressed={isSelected}
+            aria-label={
+              variant === 'inline'
+                ? `View gallery image ${thumbIndex + 1}: ${thumb.alt}`
+                : `Show photo ${thumbIndex + 1}: ${thumb.alt}`
+            }
+            onClick={() => goTo(thumbIndex)}
+            className={`snap-start w-24 h-16 shrink-0 rounded-lg overflow-hidden transition-[opacity,box-shadow] ${
+              variant === 'lightbox' && thumbIndex === 0 ? 'ml-auto' : ''
+            } ${variant === 'lightbox' && thumbIndex === count - 1 ? 'mr-auto' : ''} ${
+              isSelected
+                ? variant === 'inline'
+                  ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface'
+                  : 'ring-2 ring-inset ring-white'
+                : 'opacity-70 hover:opacity-100'
+            }`}
+          >
+            <img
+              src={thumb.url}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className="w-full h-full object-cover"
+              draggable={false}
+            />
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const grid = (
+    <div
+      data-testid="gallery-grid"
+      className="grid aspect-[21/9] w-full grid-cols-4 grid-rows-2 gap-gutter-sm overflow-hidden rounded-2xl"
+    >
+      {photos.slice(0, GRID_PHOTOS).map((item, itemIndex) => {
+        const isLast = itemIndex === GRID_PHOTOS - 1;
+        return (
+          <button
+            key={`${item.url}-${itemIndex}`}
+            type="button"
+            aria-label={
+              isLast ? `View all ${count} photos` : `Open photo ${itemIndex + 1}: ${item.alt}`
+            }
+            onClick={(event) => openLightbox(event.currentTarget, itemIndex)}
+            className={`group relative min-h-0 overflow-hidden bg-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white ${
+              itemIndex === 0 ? 'col-span-2 row-span-2' : ''
+            }`}
+          >
+            <img
+              src={item.url}
+              alt=""
+              fetchPriority={itemIndex === 0 ? 'high' : 'auto'}
+              loading={itemIndex === 0 ? 'eager' : 'lazy'}
+              decoding="async"
+              draggable={false}
+              className="h-full w-full object-cover"
+            />
+            {isLast && (
+              <span className="absolute bottom-gutter-md right-gutter-md rounded-md bg-surface px-gutter-md py-gutter-sm font-label text-label-lg text-on-surface shadow-card">
+                View all {count} photos
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   const counter = (
     <span className="rounded-full bg-scrim/60 backdrop-blur-md px-gutter-md py-1 font-mono text-mono-sm text-white tabular-nums">
       <span className="sr-only">Photo </span>
@@ -179,9 +302,13 @@ export function TrekGallery({ photos, tripTitle }: TrekGalleryProps) {
       aria-label="Trek photo gallery"
       aria-roledescription="carousel"
       data-testid="trek-gallery"
-      onKeyDown={onArrowKeys}
+      onKeyDown={showGrid ? undefined : onArrowKeys}
       className="flex flex-col gap-gutter-sm"
     >
+      {showGrid ? (
+        grid
+      ) : (
+        <>
       <div
         {...inlineSwipe}
         className="relative aspect-[16/10] md:aspect-[16/9] w-full rounded-2xl overflow-hidden bg-surface-container shadow-card touch-pan-y select-none"
@@ -191,8 +318,10 @@ export function TrekGallery({ photos, tripTitle }: TrekGalleryProps) {
           {...fade}
           src={photo.url}
           alt={photo.alt}
+          fetchPriority={index === 0 ? 'high' : 'auto'}
+          decoding="async"
           draggable={false}
-          onClick={() => setIsLightboxOpen(true)}
+          onClick={() => openLightbox(expandButtonRef.current)}
           className="w-full h-full object-cover cursor-zoom-in"
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-scrim/50 via-transparent to-transparent" />
@@ -214,7 +343,7 @@ export function TrekGallery({ photos, tripTitle }: TrekGalleryProps) {
           <button
             ref={expandButtonRef}
             type="button"
-            onClick={() => setIsLightboxOpen(true)}
+            onClick={(event) => openLightbox(event.currentTarget)}
             aria-label="Open fullscreen photo viewer"
             className="shrink-0 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/30 bg-scrim/40 text-white backdrop-blur-md hover:bg-scrim/60 transition-colors"
           >
@@ -222,29 +351,8 @@ export function TrekGallery({ photos, tripTitle }: TrekGalleryProps) {
           </button>
         </div>
       </div>
-
-      {count > 1 && (
-        <div ref={thumbsRef} className="scrollbar-none flex gap-gutter-sm overflow-x-auto snap-x pb-1">
-          {photos.map((thumb, thumbIndex) => {
-            const isSelected = thumbIndex === index;
-            return (
-              <button
-                key={`${thumb.url}-${thumbIndex}`}
-                type="button"
-                aria-pressed={isSelected}
-                aria-label={`View gallery image ${thumbIndex + 1}: ${thumb.alt}`}
-                onClick={() => goTo(thumbIndex)}
-                className={`snap-start w-24 h-16 shrink-0 rounded-lg overflow-hidden transition-[opacity,box-shadow] ${
-                  isSelected
-                    ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface'
-                    : 'opacity-70 hover:opacity-100'
-                }`}
-              >
-                <img src={thumb.url} alt="" className="w-full h-full object-cover" draggable={false} />
-              </button>
-            );
-          })}
-        </div>
+          {count > 1 && thumbnailStrip('inline')}
+        </>
       )}
 
       <AnimatePresence>
@@ -265,6 +373,19 @@ export function TrekGallery({ photos, tripTitle }: TrekGalleryProps) {
             <div className="flex items-center justify-between gap-gutter-md px-page-margin py-gutter-md md:px-gutter-xl">
               {counter}
               <button
+                type="button"
+                aria-pressed={isZoomed}
+                aria-label="Zoom photo"
+                onClick={() => setZoomOrigin(isZoomed ? null : '50% 50%')}
+                className="ml-auto inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/30 bg-white/10 text-white hover:bg-white/20 transition-colors"
+              >
+                {isZoomed ? (
+                  <ZoomOut className="h-5 w-5" aria-hidden="true" />
+                ) : (
+                  <ZoomIn className="h-5 w-5" aria-hidden="true" />
+                )}
+              </button>
+              <button
                 ref={closeButtonRef}
                 type="button"
                 onClick={closeLightbox}
@@ -275,18 +396,20 @@ export function TrekGallery({ photos, tripTitle }: TrekGalleryProps) {
               </button>
             </div>
             <div
-              {...lightboxSwipe}
-              className="relative flex-1 min-h-0 flex items-center justify-center px-page-margin pb-gutter-lg md:px-20 touch-pan-y select-none"
+              {...(isZoomed ? {} : lightboxSwipe)}
+              className="relative flex-1 overflow-hidden min-h-0 flex items-center justify-center px-page-margin pb-gutter-lg md:px-20 touch-pan-y select-none"
             >
               <motion.img
                 key={`lightbox-${photo.url}`}
                 initial={preset === 'NONE' ? false : { opacity: 0, scale: 0.98 }}
-                animate={{ opacity: 1, scale: 1 }}
+                animate={{ opacity: 1, scale: isZoomed ? 2 : 1 }}
                 transition={{ duration: preset === 'NONE' ? 0 : 0.3 }}
+                style={{ transformOrigin: zoomOrigin ?? '50% 50%' }}
+                onPointerDown={onPhotoPointerDown}
                 src={photo.url}
                 alt={photo.alt}
                 draggable={false}
-                className="max-h-full max-w-full rounded-xl object-contain"
+                className="touch-manipulation max-h-full max-w-full rounded-xl object-contain"
               />
               {count > 1 && (
                 <>
@@ -296,10 +419,11 @@ export function TrekGallery({ photos, tripTitle }: TrekGalleryProps) {
               )}
             </div>
             {photo.caption && (
-              <p className="px-page-margin pb-gutter-xl text-center font-body text-body-md text-white/90">
+              <p className="px-page-margin pb-gutter-md text-center font-body text-body-md text-white/90">
                 {photo.caption}
               </p>
             )}
+            {count > 1 && thumbnailStrip('lightbox')}
           </motion.div>
         )}
       </AnimatePresence>
