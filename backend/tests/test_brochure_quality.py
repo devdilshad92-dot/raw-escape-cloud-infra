@@ -13,10 +13,12 @@ from app.models import AdminRoleSlug, MediaAsset
 from app.schemas.brochure import AdminBrochureRequest
 from app.services.brochure import renderer
 from app.services.brochure.context import build_brochure_context
-from app.services.brochure.quality import check_brochure
+from app.services.brochure.photos import PhotoDetail
+from app.services.brochure.quality import assess_photos, check_brochure
 from tests.test_brochures import _auth_headers, _create_trip, _fake_batch, _fake_trip
 
 TODAY = date(2026, 12, 8)
+COVER = "https://images.example.com/cover.jpg"
 
 
 def _settings(**overrides: object) -> SimpleNamespace:
@@ -71,7 +73,7 @@ def _run_check(
     batches: list[SimpleNamespace] | None = None,
     page_is_public: bool = True,
     booking_open: bool = True,
-    image_widths: dict[str, int] | None = None,
+    photo_details: dict[str, PhotoDetail] | None = None,
 ) -> list:
     trip_obj = trip or _complete_trip()
     opts = options or AdminBrochureRequest()
@@ -88,6 +90,7 @@ def _run_check(
         is_custom_quote=False,
         page_is_public=page_is_public,
         booking_open=booking_open,
+        photo_details=photo_details,
     )
     return check_brochure(
         trip=trip_obj,  # type: ignore[arg-type]
@@ -95,7 +98,7 @@ def _run_check(
         images=images,
         options=opts,
         today=TODAY,
-        image_widths=image_widths,
+        photo_quality=assess_photos(context, images),
     )
 
 
@@ -104,7 +107,7 @@ def _codes(issues: list) -> set[str]:
 
 
 def test_clean_published_trip_has_no_issues() -> None:
-    issues = _run_check(image_widths={"https://images.example.com/cover.jpg": 1600})
+    issues = _run_check(photo_details={COVER: PhotoDetail(2100, 2970)})
     assert issues == []
 
 
@@ -158,7 +161,7 @@ def test_all_quality_checks_fire_with_expected_severities() -> None:
     missing_itinerary_and_batches = _run_check(
         _complete_trip(itinerary=[]),
         batches=[],
-        image_widths={"https://images.example.com/cover.jpg": 800},
+        photo_details={COVER: PhotoDetail(800, 600)},
     )
     by_code_2 = {i.code: i.severity for i in missing_itinerary_and_batches}
     assert by_code_2["itinerary_missing"] == "warning"
@@ -166,8 +169,16 @@ def test_all_quality_checks_fire_with_expected_severities() -> None:
     assert by_code_2["cover_low_resolution"] == "warning"
 
 
-def test_unknown_cover_width_is_not_judged() -> None:
-    issues = _run_check(image_widths={})
+def test_wide_cover_is_judged_by_its_height_after_the_crop() -> None:
+    # 1920 px wide looks plenty, but only 1280 px cover the 297 mm page height: 109 DPI.
+    issues = _run_check(photo_details={COVER: PhotoDetail(1920, 1280)})
+    found = [i for i in issues if i.code == "cover_low_resolution"]
+    assert [i.severity for i in found] == ["suggestion"]
+    assert "109 DPI" in found[0].message
+
+
+def test_unknown_cover_size_is_not_judged() -> None:
+    issues = _run_check()
     assert "cover_low_resolution" not in _codes(issues)
 
 
@@ -229,6 +240,9 @@ def test_pdf_cache_keeps_export_profiles_apart(monkeypatch: pytest.MonkeyPatch) 
     class FakeHTML:
         def __init__(self, **kwargs: object) -> None:
             self.kwargs = kwargs
+
+        def render(self, **kwargs: object) -> "FakeHTML":
+            return self
 
         def write_pdf(self, **kwargs: object) -> bytes:
             calls.append(kwargs)
@@ -348,6 +362,8 @@ async def test_check_route_rbac_404_and_media_width_lookup(
     assert "quote_expired" in codes
     assert "page_not_public" in codes
     assert "cover_low_resolution" in codes
+    cover = body["images"][0]
+    assert (cover["placement"], cover["effectiveDpi"], cover["rating"]) == ("Cover", 51, "low")
 
 
 def test_not_bookable_and_missing_content_are_flagged() -> None:
