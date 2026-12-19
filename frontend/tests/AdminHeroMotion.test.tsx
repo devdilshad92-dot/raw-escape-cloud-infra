@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MotionConfig } from 'framer-motion';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../src/App';
 import type { AdminSettingsRecord, AdminTokenPayload } from '../src/types/admin';
 import type { HeroSlide } from '../src/types/landing';
@@ -90,6 +90,12 @@ describe('hero slide draft validation', () => {
 });
 
 describe('Admin hero carousel & motion editor', () => {
+  // The dashboard is a lazy chunk. Compile it here, or a busy machine spends the first
+  // findBy's whole wait on compiling and the test fails while the page is still loading.
+  beforeAll(async () => {
+    await import('../src/pages/AdminDashboardPage');
+  }, 60_000);
+
   it('reorders, removes and adds slides and publishes the preset and layouts', async () => {
     let saved: Record<string, unknown> | null = null;
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
