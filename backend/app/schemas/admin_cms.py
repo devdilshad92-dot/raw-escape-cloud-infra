@@ -13,6 +13,7 @@ from app.models.settings import (
     DEFAULT_LEAD_POPUP_SUBTITLE,
     DEFAULT_LEAD_POPUP_TITLE,
 )
+from app.schemas.availability import CoordinatorWarning
 from app.schemas.booking import TravelerCreateSchema
 from app.schemas.brochure import (
     DEFAULT_BROCHURE_COVER_LAYOUT,
@@ -967,8 +968,9 @@ class AdminCoordinatorOption(CamelModel):
 
 class AdminBatchCoordinatorResponse(CamelModel):
     batch: AdminBatchResponse
-    # Overlapping departures already run by the same coordinator; assignment still saved.
+    # Overlapping departures or time off for the coordinator; assignment still saved.
     warnings: list[str] = Field(default_factory=list)
+    warning_items: list[CoordinatorWarning] = Field(default_factory=list)
 
 
 class AdminTravelerSummary(CamelModel):
@@ -1227,6 +1229,7 @@ class AdminFinanceEntryCreateRequest(AdminFinanceEntryBase):
     category: str = Field(min_length=2, max_length=32)
     batch_id: uuid.UUID | None = None
     receipt_object_key: str | None = Field(default=None, max_length=300)
+    paid_by_admin_id: uuid.UUID | None = None
 
 
 class AdminFinanceEntryUpdateRequest(CamelModel):
@@ -1239,6 +1242,7 @@ class AdminFinanceEntryUpdateRequest(CamelModel):
     entry_date: date | None = None
     note: str | None = Field(default=None, max_length=300)
     receipt_object_key: str | None = Field(default=None, max_length=300)
+    paid_by_admin_id: uuid.UUID | None = None
 
     @field_validator("note", mode="before")
     @classmethod
@@ -1261,6 +1265,12 @@ class AdminFinanceEntryResponse(CamelModel):
     decided_by_admin_id: uuid.UUID | None = None
     decided_at: datetime | None = None
     decision_note: str | None = None
+    paid_by_admin_id: uuid.UUID | None = None
+    paid_by_name: str | None = None
+    reimbursed_at: datetime | None = None
+    reimbursed_by_admin_id: uuid.UUID | None = None
+    reimbursement_method: str | None = None
+    reimbursement_reference: str | None = None
     # Filled in the approvals queue only.
     batch_code: str | None = None
     trip_title: str | None = None

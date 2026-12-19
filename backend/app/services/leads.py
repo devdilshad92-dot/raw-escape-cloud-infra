@@ -32,7 +32,7 @@ from app.schemas.leads import (
     PublicLeadCreateRequest,
     SocialLeadWebhookRequest,
 )
-from app.services.notifications import notify
+from app.services.notifications import load_muted_kinds, notify
 
 logger = logging.getLogger(__name__)
 
@@ -344,6 +344,7 @@ async def update_admin_lead(
         and lead.assignee_admin_id is not None
         and lead.assignee_admin_id != previous_assignee
     ):
+        muted_by_admin = await load_muted_kinds(db, [lead.assignee_admin_id])
         notify(
             db,
             lead.assignee_admin_id,
@@ -351,6 +352,7 @@ async def update_admin_lead(
             f"Lead assigned to you ({lead.interested_trip_slug or 'enquiry'}).",
             "leads",
             actor_admin_id=admin.id,
+            muted_by_admin=muted_by_admin,
         )
 
     db.add(

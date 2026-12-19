@@ -49,7 +49,7 @@ from app.schemas.admin_cms import (
 from app.schemas.departures import resolve_operations_config
 from app.schemas.media import IdPhotoViewUrlResponse
 from app.schemas.reconciliation import FinanceEntryDecisionRequest
-from app.services.notifications import notify
+from app.services.notifications import load_muted_kinds, notify
 from app.services.public_catalog import format_paise
 
 _MONTH_RE = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])$")
@@ -147,7 +147,9 @@ async def _assert_not_linked_to_vendor_bill(db: AsyncSession, entry_id: uuid.UUI
         )
 
 
-def _entry_response(entry: FinanceEntry) -> AdminFinanceEntryResponse:
+def _entry_response(
+    entry: FinanceEntry, *, paid_by_name: str | None = None
+) -> AdminFinanceEntryResponse:
     return AdminFinanceEntryResponse(
         id=entry.id,
         kind=entry.kind,
@@ -161,11 +163,51 @@ def _entry_response(entry: FinanceEntry) -> AdminFinanceEntryResponse:
         decided_by_admin_id=entry.decided_by_admin_id,
         decided_at=entry.decided_at,
         decision_note=entry.decision_note,
+        paid_by_admin_id=entry.paid_by_admin_id,
+        paid_by_name=paid_by_name,
+        reimbursed_at=entry.reimbursed_at,
+        reimbursed_by_admin_id=entry.reimbursed_by_admin_id,
+        reimbursement_method=entry.reimbursement_method,
+        reimbursement_reference=entry.reimbursement_reference,
         created_by_admin_id=entry.created_by_admin_id,
         updated_by_admin_id=entry.updated_by_admin_id,
         created_at=entry.created_at,
         updated_at=entry.updated_at,
     )
+
+
+async def _resolve_paid_by_admin_id(
+    db: AsyncSession,
+    *,
+    admin: AdminUser,
+    kind: str,
+    paid_by_admin_id: uuid.UUID | None,
+) -> uuid.UUID | None:
+    if paid_by_admin_id is None:
+        return None
+    if kind not in {FinanceEntryKind.EXPENSE.value, FinanceEntryKind.OVERHEAD.value}:
+        raise AppError(
+            "Only expenses and overheads can be marked as paid by staff.",
+            status_code=422,
+        )
+    if paid_by_admin_id != admin.id and not _is_finance_or_super(admin):
+        raise ForbiddenError("You can only mark an expense as paid by yourself.")
+    target = await db.get(AdminUser, paid_by_admin_id)
+    if target is None or not target.is_active:
+        raise NotFoundError("Staff member was not found or is suspended.")
+    return target.id
+
+
+async def _load_paid_by_names(
+    db: AsyncSession, entries: list[FinanceEntry]
+) -> dict[uuid.UUID, str]:
+    ids = {e.paid_by_admin_id for e in entries if e.paid_by_admin_id is not None}
+    if not ids:
+        return {}
+    rows = (
+        await db.execute(select(AdminUser.id, AdminUser.full_name).where(AdminUser.id.in_(ids)))
+    ).all()
+    return {uid: name for uid, name in rows}
 
 
 def _audit(db: AsyncSession, *, admin: AdminUser, action: str, entry: FinanceEntry) -> None:
@@ -366,15 +408,27 @@ async def get_batch_finance(db: AsyncSession, batch_id: uuid.UUID) -> AdminBatch
     ).first()
     if row is None:
         raise NotFoundError("Batch was not found.")
-    entries = (
-        await db.execute(
-            select(FinanceEntry)
-            .where(FinanceEntry.batch_id == batch_id)
-            .order_by(FinanceEntry.entry_date.desc(), FinanceEntry.created_at.desc())
-        )
-    ).scalars()
+    entries = list(
+        (
+            await db.execute(
+                select(FinanceEntry)
+                .where(FinanceEntry.batch_id == batch_id)
+                .order_by(FinanceEntry.entry_date.desc(), FinanceEntry.created_at.desc())
+            )
+        ).scalars()
+    )
+    paid_names = await _load_paid_by_names(db, entries)
     pnl = (await _batch_pnl_rows(db, [(row[0], row[1])]))[0]
-    return AdminBatchFinanceResponse(pnl=pnl, entries=[_entry_response(e) for e in entries])
+    return AdminBatchFinanceResponse(
+        pnl=pnl,
+        entries=[
+            _entry_response(
+                e,
+                paid_by_name=paid_names.get(e.paid_by_admin_id) if e.paid_by_admin_id else None,
+            )
+            for e in entries
+        ],
+    )
 
 
 def _assert_kind_allowed(admin: AdminUser, kind: str) -> None:
@@ -401,6 +455,12 @@ async def create_finance_entry(
     if payload.batch_id is not None and await db.get(Batch, payload.batch_id) is None:
         raise NotFoundError("Batch was not found.")
 
+    paid_by_admin_id = await _resolve_paid_by_admin_id(
+        db,
+        admin=admin,
+        kind=payload.kind,
+        paid_by_admin_id=payload.paid_by_admin_id,
+    )
     amount_paise = _to_paise(payload.amount_inr)
     threshold_inr = await _get_approval_threshold_inr(db)
     approval_status = (
@@ -418,6 +478,7 @@ async def create_finance_entry(
         entry_date=payload.entry_date or today_ist(),
         note=payload.note,
         receipt_object_key=_validate_receipt_key(payload.receipt_object_key),
+        paid_by_admin_id=paid_by_admin_id,
         approval_status=approval_status,
         created_by_admin_id=admin.id,
         updated_by_admin_id=admin.id,
@@ -447,6 +508,8 @@ async def update_finance_entry(
     admin: AdminUser,
 ) -> AdminFinanceEntryResponse:
     entry = await _get_entry(db, entry_id)
+    if entry.reimbursed_at is not None:
+        raise ConflictError("Reimbursed entries cannot be edited.")
     await _assert_not_linked_to_vendor_bill(db, entry.id)
     _assert_kind_allowed(admin, entry.kind)
     fields = payload.model_fields_set
@@ -460,6 +523,15 @@ async def update_finance_entry(
         entry.note = payload.note
     if "receipt_object_key" in fields:
         entry.receipt_object_key = _validate_receipt_key(payload.receipt_object_key)
+    if "paid_by_admin_id" in fields and payload.paid_by_admin_id != entry.paid_by_admin_id:
+        if entry.paid_by_admin_id not in {None, admin.id} and not _is_finance_or_super(admin):
+            raise ForbiddenError("Only finance may change who paid for someone else's expense.")
+        entry.paid_by_admin_id = await _resolve_paid_by_admin_id(
+            db,
+            admin=admin,
+            kind=entry.kind,
+            paid_by_admin_id=payload.paid_by_admin_id,
+        )
     threshold_inr = await _get_approval_threshold_inr(db)
     if entry.approval_status in {
         FinanceApprovalStatus.PENDING.value,
@@ -480,6 +552,8 @@ async def update_finance_entry(
 
 async def delete_finance_entry(db: AsyncSession, entry_id: uuid.UUID, *, admin: AdminUser) -> None:
     entry = await _get_entry(db, entry_id)
+    if entry.reimbursed_at is not None:
+        raise ConflictError("Reimbursed entries cannot be deleted.")
     await _assert_not_linked_to_vendor_bill(db, entry.id)
     _assert_kind_allowed(admin, entry.kind)
     _audit(db, admin=admin, action="finance.entry_deleted", entry=entry)
@@ -499,8 +573,12 @@ async def list_pending_approvals(db: AsyncSession) -> list[AdminFinanceEntryResp
             .order_by(FinanceEntry.created_at.asc(), FinanceEntry.id.asc())
         )
     ).all()
+    paid_names = await _load_paid_by_names(db, [row[0] for row in rows])
     return [
-        _entry_response(entry).model_copy(
+        _entry_response(
+            entry,
+            paid_by_name=paid_names.get(entry.paid_by_admin_id) if entry.paid_by_admin_id else None,
+        ).model_copy(
             update={"batch_code": code, "trip_title": title, "created_by_name": name}
         )
         for entry, code, title, name in rows
@@ -515,6 +593,8 @@ async def decide_finance_entry(
     admin: AdminUser,
 ) -> AdminFinanceEntryResponse:
     entry = await _get_entry(db, entry_id)
+    if entry.reimbursed_at is not None:
+        raise ConflictError("Reimbursed entries cannot be modified or rejected.")
     if entry.approval_status != FinanceApprovalStatus.PENDING.value:
         raise ConflictError("Only pending finance entries can be approved or rejected.")
     if (
@@ -532,6 +612,7 @@ async def decide_finance_entry(
     action_word = (
         "approved" if payload.decision == FinanceApprovalStatus.APPROVED.value else "rejected"
     )
+    muted_by_admin = await load_muted_kinds(db, [entry.created_by_admin_id])
     notify(
         db,
         entry.created_by_admin_id,
@@ -541,6 +622,7 @@ async def decide_finance_entry(
         tab="departures" if entry.batch_id else "money",
         batch_id=entry.batch_id,
         actor_admin_id=admin.id,
+        muted_by_admin=muted_by_admin,
     )
     db.add(
         AuditLog(

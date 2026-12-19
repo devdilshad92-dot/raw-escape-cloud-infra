@@ -52,6 +52,7 @@ from app.schemas.admin_cms import (
     OnlineBookingStatusResponse,
     OnlineBookingStatusUpdateRequest,
 )
+from app.schemas.availability import CoordinatorWarning
 from app.schemas.media import IdPhotoViewUrlResponse
 from app.schemas.reconciliation import (
     FinanceEntryDecisionRequest,
@@ -99,6 +100,7 @@ from app.services.admin_cms import (
     update_online_booking_status,
     upsert_admin_settings,
 )
+from app.services.availability import check_coordinator_warnings
 from app.services.batch_access import ensure_batch_access, is_batch_scoped
 from app.services.booking_exports import (
     build_bookings_xlsx,
@@ -435,6 +437,19 @@ async def admin_list_batch_coordinators(
 ) -> list[AdminCoordinatorOption]:
     """Active trek leaders and operations managers who can run a departure."""
     return await list_coordinator_options(db)
+
+
+@admin_cms_router.get(
+    "/batches/{batch_id}/coordinator/check", response_model=list[CoordinatorWarning]
+)
+async def admin_check_batch_coordinator(
+    batch_id: uuid.UUID,
+    coordinator_id: Annotated[uuid.UUID, Query(alias="coordinatorId")],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_BATCH_WRITE_GUARD)],
+) -> list[CoordinatorWarning]:
+    """Pre-check overlap and time-off warnings before saving a coordinator assignment."""
+    return await check_coordinator_warnings(db, batch_id=batch_id, coordinator_id=coordinator_id)
 
 
 @admin_cms_router.put(

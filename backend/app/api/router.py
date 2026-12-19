@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.api.routes.admin_analytics import admin_analytics_router
 from app.api.routes.admin_auth import admin_auth_router
 from app.api.routes.admin_automations import admin_automations_router
+from app.api.routes.admin_availability import admin_availability_router
 from app.api.routes.admin_booking_actions import admin_booking_actions_router
 from app.api.routes.admin_cms import admin_cms_router
 from app.api.routes.admin_customers import admin_customers_router
@@ -14,6 +15,7 @@ from app.api.routes.admin_messaging import admin_messaging_router, public_market
 from app.api.routes.admin_notifications import admin_notifications_router
 from app.api.routes.admin_promo_codes import admin_promo_codes_router
 from app.api.routes.admin_quotations import admin_quotations_router
+from app.api.routes.admin_reimbursements import admin_reimbursements_router
 from app.api.routes.admin_search import admin_search_router
 from app.api.routes.admin_tasks import admin_tasks_router
 from app.api.routes.admin_team import admin_team_router
@@ -44,6 +46,7 @@ api_router = APIRouter(prefix="/api")
 api_router.include_router(admin_analytics_router)
 api_router.include_router(admin_auth_router)
 api_router.include_router(admin_automations_router)
+api_router.include_router(admin_availability_router)
 api_router.include_router(admin_booking_actions_router)
 api_router.include_router(admin_change_requests_router)
 api_router.include_router(admin_cms_depth_router)
@@ -55,6 +58,7 @@ api_router.include_router(admin_field_ops_router)
 api_router.include_router(admin_loyalty_router)
 api_router.include_router(admin_messaging_router)
 api_router.include_router(admin_notifications_router)
+api_router.include_router(admin_reimbursements_router)
 api_router.include_router(admin_search_router)
 api_router.include_router(admin_tasks_router)
 api_router.include_router(admin_team_router)
