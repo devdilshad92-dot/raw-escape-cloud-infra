@@ -1386,7 +1386,7 @@ Every `PUT /api/admin/settings` (when settings exist) and `PATCH /api/admin/trip
 | Method | Path | Role | Success | Response | Notes |
 | --- | --- | --- | --- | --- | --- |
 | GET | `/api/admin/versions?resourceType=SETTINGS\|TRIP&resourceId=&limit=` | `content_manager` | 200 | `ContentVersionSummaryResponse[]` | Newest first, with `createdByName` |
-| GET | `/api/admin/versions/{versionId}` | `content_manager` | 200 / 404 | `ContentVersionDetailResponse` | Includes full `snapshot` |
+| GET | `/api/admin/versions/{versionId}` | `content_manager` | 200 / 404 | `ContentVersionDetailResponse` | Includes full `snapshot` Includes `changedFields`: what a restore would change right now. |
 | POST | `/api/admin/versions/{versionId}/restore` | `content_manager` | 200 / 404 / 409 / 422 | `{ resourceType, resourceId, restoredVersionId }` | Runs through normal update schema and service (validation, audit log, and new version of current state apply) |
 
 ### Scheduled publishing & trip SEO

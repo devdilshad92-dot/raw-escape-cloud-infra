@@ -11,6 +11,9 @@ Modular monolith trek booking & CMS platform (`React + Vite` storefront/admin + 
 - `frontend/src/components/admin/customers/` and `quotations/`: customer directory, profile drawer (`?tab=customers&customer=`), duplicate merge, quotation list and editor. API client: `services/customersApi.ts`. The lead list and board are in `AdminLeadsSection.tsx`.
 - `frontend/src/components/admin/finance/`: vendors and bills, receivables, payment reconciliation, expense approvals. API client: `services/financeOpsApi.ts`.
 - `frontend/src/components/admin/campaigns/`, `loyalty/` and `messaging/`: manual WhatsApp campaigns, loyalty settings, message templates and the template picker. API client: `services/loyaltyMessagingApi.ts`. Backend: `services/loyalty.py`, `services/messaging.py`.
+- CMS depth: `components/admin/AdminPagesSection.tsx` (pages and journal), `AdminMediaLibrarySection.tsx`, `ContentVersionDrawer.tsx`, `AdminRedirectsPanel.tsx`. API client: `services/cmsDepthApi.ts`. Backend: `services/content_pages.py`, `content_versions.py`, `media_library.py`, `redirects.py`.
+- Customer portal: `pages/MyTripsPage.tsx` (token in memory only), `components/admin/AdminChangeRequestsPanel.tsx`, backend `services/customer_portal.py`.
+- Shared rules: `services/admin_sessions.py` (staff sign-ins that can be ended), `api/deps/booking_access.py` (booking ownership from headers), `core/search.py` (safe search patterns), frontend `utils/bookingStatus.ts`.
 - `frontend/tests/`: Vitest + React Testing Library specs (`tests/*.test.{ts,tsx}`).
 - `backend/app/main.py`: FastAPI entrypoint wiring API routers and middleware.
 - `backend/app/api/routes/`: `public.py`, `bookings.py`, `payments.py`, `admin_auth.py`, `admin_cms.py`, `admin_departures.py`, `admin_booking_actions.py`, `admin_tasks.py`, `admin_notifications.py`, `admin_search.py`, `media.py`, `system.py`, `seo.py`.
