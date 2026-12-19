@@ -43,7 +43,7 @@ from app.schemas.field_ops import (
 from app.services.batch_access import ensure_batch_access
 from app.services.booking_exports import _gear_summary
 from app.services.departures import ACTIVE_BOOKING_STATUSES, booking_details_missing
-from app.services.notifications import notify
+from app.services.notifications import load_muted_kinds, notify
 
 _ALERT_SEVERITIES: frozenset[str] = frozenset({"HIGH", "CRITICAL"})
 CLOCK_SKEW = timedelta(minutes=5)
@@ -604,21 +604,24 @@ async def create_incident(
     await db.flush()
 
     if incident.severity in _ALERT_SEVERITIES:
-        recipient_ids = (
-            await db.execute(
-                select(AdminUser.id)
-                .join(AdminRole, AdminRole.id == AdminUser.role_id)
-                .where(
-                    AdminUser.is_active.is_(True),
-                    AdminRole.slug.in_(
-                        (
-                            AdminRoleSlug.OPERATIONS_MANAGER.value,
-                            AdminRoleSlug.SUPER_ADMIN.value,
-                        )
-                    ),
+        recipient_ids = list(
+            (
+                await db.execute(
+                    select(AdminUser.id)
+                    .join(AdminRole, AdminRole.id == AdminUser.role_id)
+                    .where(
+                        AdminUser.is_active.is_(True),
+                        AdminRole.slug.in_(
+                            (
+                                AdminRoleSlug.OPERATIONS_MANAGER.value,
+                                AdminRoleSlug.SUPER_ADMIN.value,
+                            )
+                        ),
+                    )
                 )
-            )
-        ).scalars()
+            ).scalars()
+        )
+        muted_by_admin = await load_muted_kinds(db, recipient_ids)
         # Title holds batch code and severity only (never incident details).
         title = f"{batch.batch_code}: {incident.severity} incident reported"
         for recipient_id in recipient_ids:
@@ -630,6 +633,7 @@ async def create_incident(
                 "departures",
                 batch_id=batch.id,
                 actor_admin_id=admin.id,
+                muted_by_admin=muted_by_admin,
             )
 
     _record_audit(

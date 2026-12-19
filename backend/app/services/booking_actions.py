@@ -55,7 +55,7 @@ from app.services.admin_cms import (
 )
 from app.services.batch_access import ensure_batch_access, is_batch_scoped
 from app.services.booking import transition_booking_status
-from app.services.notifications import notify
+from app.services.notifications import load_muted_kinds, notify
 from app.services.public_catalog import format_inr
 
 _NON_GEAR_PURPOSES = {PaymentPurpose.BOOKING.value, PaymentPurpose.BALANCE.value}
@@ -214,6 +214,9 @@ async def transfer_booking(
             },
         )
     )
+    muted_by_admin = await load_muted_kinds(
+        db, [old_batch.coordinator_admin_id, target_batch.coordinator_admin_id]
+    )
     notify(
         db,
         old_batch.coordinator_admin_id,
@@ -222,6 +225,7 @@ async def transfer_booking(
         "departures",
         batch_id=old_batch.id,
         actor_admin_id=admin.id,
+        muted_by_admin=muted_by_admin,
     )
     notify(
         db,
@@ -231,6 +235,7 @@ async def transfer_booking(
         "departures",
         batch_id=target_batch.id,
         actor_admin_id=admin.id,
+        muted_by_admin=muted_by_admin,
     )
 
     await db.commit()

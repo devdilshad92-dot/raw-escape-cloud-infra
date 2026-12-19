@@ -46,7 +46,7 @@ from app.schemas.analytics_automation import (
     AutomationRunResponse,
     validate_rule_semantics,
 )
-from app.services.notifications import notify
+from app.services.notifications import load_muted_kinds, notify
 
 logger = logging.getLogger(__name__)
 
@@ -744,6 +744,7 @@ async def _execute_action(
                     recipients[uid] = slug
         if not recipients:
             return AutomationRunStatus.SKIPPED.value
+        muted_by_admin = await load_muted_kinds(db, recipients.keys())
         title = str(cfg.get("title") or rule.name)
         for uid, slug in recipients.items():
             can_open = await _can_open_subject(db, subject, uid, slug)
@@ -756,6 +757,7 @@ async def _execute_action(
                 text,
                 _SUBJECT_TABS[subject.subject_type] if can_open else "tasks",
                 batch_id=subject.batch_id if can_open else None,
+                muted_by_admin=muted_by_admin,
             )
         await db.flush()
         return AutomationRunStatus.DONE.value

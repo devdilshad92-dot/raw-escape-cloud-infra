@@ -25,6 +25,7 @@ from app.models import (
     Review,
     SiteSettings,
     StaffCapability,
+    StaffTimeOff,
     Trip,
     TripQuestion,
     VendorBill,
@@ -225,6 +226,50 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
                             batch_id=batch.id,
                         ),
                     )
+
+        if is_ops or is_leader:
+            leave_stmt = (
+                select(
+                    Batch.id,
+                    Batch.batch_code,
+                    Batch.start_date,
+                    Trip.title,
+                    AdminUser.full_name,
+                )
+                .join(Trip, Trip.id == Batch.trip_id)
+                .join(AdminUser, AdminUser.id == Batch.coordinator_admin_id)
+                .join(
+                    StaffTimeOff,
+                    (StaffTimeOff.admin_user_id == Batch.coordinator_admin_id)
+                    & (StaffTimeOff.start_date <= Batch.end_date)
+                    & (StaffTimeOff.end_date >= Batch.start_date),
+                )
+                .where(
+                    Batch.status != "CANCELLED",
+                    Batch.end_date >= today,
+                    Batch.start_date <= today + timedelta(days=7),
+                )
+                .order_by(Batch.start_date.asc(), Batch.batch_code.asc())
+            )
+            if is_batch_scoped(admin):
+                leave_stmt = leave_stmt.where(Batch.coordinator_admin_id == admin.id)
+            seen_leave_batches: set[object] = set()
+            for b_id, b_code, b_start, t_title, coord_name in (await db.execute(leave_stmt)).all():
+                if b_id in seen_leave_batches:
+                    continue
+                seen_leave_batches.add(b_id)
+                when = _when_phrase((b_start - today).days)
+                _add(
+                    b_start,
+                    AttentionItem(
+                        key="coordinator_on_leave",
+                        severity="high",
+                        title=f"{t_title} · {b_code} ({when}): {coord_name} has time off marked",
+                        count=1,
+                        tab="departures",
+                        batch_id=b_id,
+                    ),
+                )
 
     if is_ops or is_leader:
         incident_stmt = (

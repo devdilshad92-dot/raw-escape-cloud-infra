@@ -8,6 +8,14 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.models.base import Base, TimestampMixin
 
 
+class ReimbursementMethod(StrEnum):
+    """How a staff member's out-of-pocket expense was paid back."""
+
+    CASH = "CASH"
+    UPI = "UPI"
+    BANK_TRANSFER = "BANK_TRANSFER"
+
+
 class FinanceApprovalStatus(StrEnum):
     """Approval lifecycle for ledger lines; PENDING/REJECTED are excluded from totals."""
 
@@ -61,6 +69,11 @@ class FinanceEntry(TimestampMixin, Base):
             "approval_status IN ('PENDING', 'APPROVED', 'REJECTED')",
             name="valid_finance_approval_status",
         ),
+        CheckConstraint(
+            "reimbursement_method IS NULL OR "
+            "reimbursement_method IN ('CASH', 'UPI', 'BANK_TRANSFER')",
+            name="valid_reimbursement_method",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -100,3 +113,19 @@ class FinanceEntry(TimestampMixin, Base):
     )
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     decision_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    paid_by_admin_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("admin_users.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    reimbursed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), index=True, nullable=True
+    )
+    reimbursed_by_admin_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("admin_users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    reimbursement_method: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    reimbursement_reference: Mapped[str | None] = mapped_column(String(120), nullable=True)

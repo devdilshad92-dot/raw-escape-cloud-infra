@@ -67,6 +67,7 @@ from app.models.finance import (
     FinanceApprovalStatus,
     FinanceEntry,
     FinanceEntryKind,
+    ReimbursementMethod,
 )
 from app.models.loyalty import LoyaltyEntry, LoyaltyEntryKind
 from app.models.messaging import (
@@ -92,6 +93,7 @@ from app.models.quotation import Quotation, QuotationStatus
 from app.models.review import Review
 from app.models.settings import SiteSettings
 from app.models.social_gallery import SocialGalleryItem
+from app.models.staff_ops import AdminNotificationPref, StaffTimeOff
 from app.models.trip import TrailCondition, Trip, TripAvailability, trip_categories
 from app.models.trip_question import TripQuestion
 from app.models.vendor import (
@@ -108,6 +110,7 @@ from app.models.weather import WeatherForecastCache
 __all__ = [
     "TRAVELLING_STATUSES",
     "AdminNotification",
+    "AdminNotificationPref",
     "AdminRecoveryCode",
     "AdminRole",
     "AdminRoleSlug",
@@ -126,6 +129,7 @@ __all__ = [
     "StaffTask",
     "StaffTaskPriority",
     "StaffTaskStatus",
+    "StaffTimeOff",
     "AuditLog",
     "Base",
     "Batch",
@@ -157,6 +161,7 @@ __all__ = [
     "FinanceApprovalStatus",
     "FinanceEntry",
     "FinanceEntryKind",
+    "ReimbursementMethod",
     "IncidentCategory",
     "IncidentReport",
     "IncidentSeverity",

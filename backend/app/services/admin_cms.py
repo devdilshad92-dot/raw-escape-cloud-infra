@@ -1303,8 +1303,11 @@ async def assign_batch_coordinator(
         raise NotFoundError("Batch was not found.")
 
     warnings: list[str] = []
+    warning_items = []
     coordinator_id = payload.coordinator_admin_id
     if coordinator_id is not None:
+        from app.services.availability import get_coordinator_warnings
+
         coordinator = (
             await db.execute(
                 select(AdminUser)
@@ -1319,29 +1322,14 @@ async def assign_batch_coordinator(
                 "Only trek leaders and operations managers can coordinate a batch.",
                 status_code=422,
             )
-        overlaps = (
-            await db.execute(
-                select(Batch.batch_code, Batch.start_date, Batch.end_date, Trip.title)
-                .join(Trip, Batch.trip_id == Trip.id)
-                .where(
-                    Batch.coordinator_admin_id == coordinator_id,
-                    Batch.id != batch.id,
-                    Batch.status != "CANCELLED",
-                    Batch.start_date <= batch.end_date,
-                    Batch.end_date >= batch.start_date,
-                )
-                .order_by(Batch.start_date.asc())
-            )
-        ).all()
-        warnings = [
-            f"{coordinator.full_name} already runs {title} · {code} "
-            f"({start:%d %b} – {end:%d %b}), which overlaps these dates."
-            for code, start, end, title in overlaps
-        ]
+        warning_items = await get_coordinator_warnings(
+            db, batch=batch, coordinator=coordinator
+        )
+        warnings = [w.message for w in warning_items]
 
     previous = batch.coordinator_admin_id
     if previous != coordinator_id:
-        from app.services.notifications import notify
+        from app.services.notifications import load_muted_kinds, notify
 
         batch.coordinator_admin_id = coordinator_id
         _record_audit(
@@ -1356,6 +1344,7 @@ async def assign_batch_coordinator(
                 "overlap_warnings": len(warnings),
             },
         )
+        muted_by_admin = await load_muted_kinds(db, [previous, coordinator_id])
         if previous is not None:
             notify(
                 db,
@@ -1365,6 +1354,7 @@ async def assign_batch_coordinator(
                 "departures",
                 batch_id=batch.id,
                 actor_admin_id=admin.id,
+                muted_by_admin=muted_by_admin,
             )
         if coordinator_id is not None:
             notify(
@@ -1375,10 +1365,15 @@ async def assign_batch_coordinator(
                 "departures",
                 batch_id=batch.id,
                 actor_admin_id=admin.id,
+                muted_by_admin=muted_by_admin,
             )
         await db.commit()
         await db.refresh(batch)
-    return AdminBatchCoordinatorResponse(batch=_to_batch_response(batch), warnings=warnings)
+    return AdminBatchCoordinatorResponse(
+        batch=_to_batch_response(batch),
+        warnings=warnings,
+        warning_items=warning_items,
+    )
 
 
 async def create_admin_offline_booking(

@@ -34,7 +34,7 @@ from app.schemas.portal import (
     PortalSessionResponse,
     PortalTripSummary,
 )
-from app.services.notifications import notify
+from app.services.notifications import load_muted_kinds, notify
 
 _PORTAL_AUTH_ERROR = "Invalid booking reference or email."
 _PORTAL_IP_MAX_ATTEMPTS = 10
@@ -217,6 +217,7 @@ async def _notify_ops(
         )
     ).scalars().all()
     label = kind.replace("_", " ").lower()
+    muted_by_admin = await load_muted_kinds(db, ops_ids)
     for admin_id in ops_ids:
         notify(
             db,
@@ -225,6 +226,7 @@ async def _notify_ops(
             f"Change request ({label}) on {booking.public_reference}",
             "bookings",
             batch_id=booking.batch_id,
+            muted_by_admin=muted_by_admin,
         )
 
 
