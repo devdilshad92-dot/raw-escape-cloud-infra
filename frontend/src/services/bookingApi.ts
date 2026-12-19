@@ -28,12 +28,18 @@ async function requestJson<T>(url: string, init: RequestInit, fallbackError: str
   return (await response.json()) as T;
 }
 
-function authQuery(params: { email?: string; token?: string | null }): string {
-  const qs = new URLSearchParams();
-  if (params.token) qs.set('token', params.token);
-  if (params.email) qs.set('email', params.email);
-  const str = qs.toString();
-  return str ? `?${str}` : '';
+/** Proof of ownership goes in headers, never in the URL, so it stays out of access logs. */
+export function bookingAuthHeaders(params: {
+  email?: string;
+  token?: string | null;
+}): Record<string, string> {
+  return {
+    ...(params.token ? { 'X-Booking-Token': params.token } : {}),
+    // Headers only carry plain characters; anything else is escaped and simply will not match.
+    ...(params.email
+      ? { 'X-Booking-Email': /^[\x20-\x7e]*$/.test(params.email) ? params.email : encodeURI(params.email) }
+      : {}),
+  };
 }
 
 /**
@@ -72,10 +78,9 @@ export function fetchBookingByReference(
   auth: { email?: string; token?: string | null },
   signal?: AbortSignal,
 ): Promise<BookingReservation> {
-  const qs = authQuery(auth);
   return requestJson<BookingReservation>(
-    `/api/public/bookings/${encodeURIComponent(publicReference)}${qs}`,
-    { headers: { Accept: 'application/json' }, signal },
+    `/api/public/bookings/${encodeURIComponent(publicReference)}`,
+    { headers: { Accept: 'application/json', ...bookingAuthHeaders(auth) }, signal },
     'Unable to retrieve booking details',
   );
 }
@@ -89,10 +94,10 @@ export function updateEmergencyContacts(
   auth: { email?: string; token?: string | null },
 ): Promise<BookingReservation> {
   return requestJson<BookingReservation>(
-    `/api/public/bookings/${encodeURIComponent(publicReference)}/emergency-contacts${authQuery(auth)}`,
+    `/api/public/bookings/${encodeURIComponent(publicReference)}/emergency-contacts`,
     {
       method: 'PUT',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...bookingAuthHeaders(auth) },
       body: JSON.stringify({ contacts }),
     },
     'Unable to save the emergency contacts',
@@ -107,14 +112,14 @@ export function cancelBookingReservation(
   auth: { email?: string; token?: string | null },
   reason?: string,
 ): Promise<BookingReservation> {
-  const qs = authQuery(auth);
   return requestJson<BookingReservation>(
-    `/api/public/bookings/${encodeURIComponent(publicReference)}/cancel${qs}`,
+    `/api/public/bookings/${encodeURIComponent(publicReference)}/cancel`,
     {
       method: 'POST',
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
+        ...bookingAuthHeaders(auth),
       },
       body: JSON.stringify(reason ? { reason } : {}),
     },
@@ -129,14 +134,14 @@ export function createPaymentOrder(
   bookingReference: string,
   auth: { email?: string; token?: string | null },
 ): Promise<PaymentOrder> {
-  const qs = authQuery(auth);
   return requestJson<PaymentOrder>(
-    `/api/public/payments/order${qs}`,
+    '/api/public/payments/order',
     {
       method: 'POST',
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
+        ...bookingAuthHeaders(auth),
       },
       body: JSON.stringify({ bookingReference }),
     },
@@ -153,10 +158,10 @@ export function createAddonOrder(
   auth: { email?: string; token?: string | null },
 ): Promise<AddonOrder> {
   return requestJson<AddonOrder>(
-    `/api/public/bookings/${encodeURIComponent(bookingReference)}/addons/order${authQuery(auth)}`,
+    `/api/public/bookings/${encodeURIComponent(bookingReference)}/addons/order`,
     {
       method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...bookingAuthHeaders(auth) },
       body: JSON.stringify({ items }),
     },
     'Unable to start the gear payment',
@@ -172,10 +177,10 @@ export function verifyAddonPayment(
   auth: { email?: string; token?: string | null },
 ): Promise<AddonVerifyResult> {
   return requestJson<AddonVerifyResult>(
-    `/api/public/bookings/${encodeURIComponent(bookingReference)}/addons/verify${authQuery(auth)}`,
+    `/api/public/bookings/${encodeURIComponent(bookingReference)}/addons/verify`,
     {
       method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...bookingAuthHeaders(auth) },
       body: JSON.stringify(payload),
     },
     'Unable to verify the gear payment',
@@ -189,14 +194,14 @@ export function verifyRazorpayPayment(
   payload: PaymentVerifyInput,
   auth: { email?: string; token?: string | null },
 ): Promise<PaymentVerifyResult> {
-  const qs = authQuery(auth);
   return requestJson<PaymentVerifyResult>(
-    `/api/public/payments/verify${qs}`,
+    '/api/public/payments/verify',
     {
       method: 'POST',
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
+        ...bookingAuthHeaders(auth),
       },
       body: JSON.stringify(payload),
     },
@@ -246,10 +251,10 @@ export function saveSafetyProfile(
   auth: { email?: string; token?: string | null },
 ): Promise<BookingReservation> {
   return requestJson<BookingReservation>(
-    `/api/public/bookings/${encodeURIComponent(bookingReference)}/safety-profile${authQuery(auth)}`,
+    `/api/public/bookings/${encodeURIComponent(bookingReference)}/safety-profile`,
     {
       method: 'PUT',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...bookingAuthHeaders(auth) },
       body: JSON.stringify(payload),
     },
     'Unable to save safety profile',
@@ -262,10 +267,10 @@ export function createBalanceOrder(
   auth: { email?: string; token?: string | null },
 ): Promise<PaymentOrder> {
   return requestJson<PaymentOrder>(
-    `/api/public/bookings/${encodeURIComponent(bookingReference)}/balance/order${authQuery(auth)}`,
+    `/api/public/bookings/${encodeURIComponent(bookingReference)}/balance/order`,
     {
       method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...bookingAuthHeaders(auth) },
     },
     'Unable to initialize balance payment',
   );
@@ -278,10 +283,10 @@ export function verifyBalancePayment(
   auth: { email?: string; token?: string | null },
 ): Promise<BookingReservation> {
   return requestJson<BookingReservation>(
-    `/api/public/bookings/${encodeURIComponent(bookingReference)}/balance/verify${authQuery(auth)}`,
+    `/api/public/bookings/${encodeURIComponent(bookingReference)}/balance/verify`,
     {
       method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...bookingAuthHeaders(auth) },
       body: JSON.stringify(payload),
     },
     'Unable to verify balance payment',
@@ -296,10 +301,10 @@ export function saveCustomerRoster(
   token: string,
 ): Promise<BookingReservation> {
   return requestJson<BookingReservation>(
-    `/api/public/bookings/${encodeURIComponent(bookingReference)}/roster?token=${encodeURIComponent(token)}`,
+    `/api/public/bookings/${encodeURIComponent(bookingReference)}/roster`,
     {
       method: 'PUT',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...bookingAuthHeaders({ token }) },
       body: JSON.stringify({ travelers }),
     },
     'Unable to save your group details',
@@ -323,12 +328,12 @@ export async function uploadTravelerIdPhoto(
   photo: Blob,
 ): Promise<void> {
   const base = `/api/public/bookings/${encodeURIComponent(bookingReference)}/travelers/${encodeURIComponent(travelerId)}/id-photo`;
-  const query = `?token=${encodeURIComponent(token)}`;
+  const auth = bookingAuthHeaders({ token });
   const issued = await requestJson<IdPhotoUploadUrl>(
-    `${base}/upload-url${query}`,
+    `${base}/upload-url`,
     {
       method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...auth },
       body: JSON.stringify({ contentType: photo.type, fileSize: photo.size }),
     },
     'Unable to start the ID photo upload',
@@ -339,9 +344,9 @@ export async function uploadTravelerIdPhoto(
     body: photo,
   });
   if (!put.ok) throw new Error('ID photo upload failed. Check your connection and try again.');
-  const confirmed = await apiFetch(`${API_BASE_URL}${base}${query}`, {
+  const confirmed = await apiFetch(`${API_BASE_URL}${base}`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...auth },
     body: JSON.stringify({ objectKey: issued.objectKey }),
   });
   if (!confirmed.ok) throw await toApiError(confirmed, 'Unable to save the ID photo');

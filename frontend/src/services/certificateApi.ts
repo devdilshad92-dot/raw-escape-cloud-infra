@@ -1,6 +1,7 @@
 import type { CertificateVerification } from '../types/certificate';
 import { filenameFromContentDisposition } from '../utils/download';
 import { ApiError, apiFetch, readErrorEnvelope, toApiError } from './apiError';
+import { bookingAuthHeaders } from './bookingApi';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
@@ -17,12 +18,9 @@ export async function fetchBookingCertificate(
   publicReference: string,
   auth: { email?: string; token?: string | null },
 ): Promise<CertificateFile> {
-  const query = new URLSearchParams();
-  if (auth.token) query.set('token', auth.token);
-  if (auth.email) query.set('email', auth.email);
   const response = await apiFetch(
-    `${API_BASE_URL}/api/public/bookings/${encodeURIComponent(publicReference)}/certificate.pdf?${query}`,
-    { headers: { Accept: 'application/pdf' } },
+    `${API_BASE_URL}/api/public/bookings/${encodeURIComponent(publicReference)}/certificate.pdf`,
+    { headers: { Accept: 'application/pdf', ...bookingAuthHeaders(auth) } },
   );
   if (!response.ok) {
     const { code } = await readErrorEnvelope(response);

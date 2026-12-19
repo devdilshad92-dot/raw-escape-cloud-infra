@@ -388,7 +388,7 @@ describe('Customer roster card', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save group details' }));
 
     await waitFor(() => expect(onUpdated).toHaveBeenCalled());
-    expect(sentUrl).toContain('/api/public/bookings/RE-QUICK1/roster?token=pass-tok-1');
+    expect(sentUrl).toMatch(/\/api\/public\/bookings\/RE-QUICK1\/roster$/);
     expect(sent!.travelers[0]).toMatchObject({ travelerId: 'tr-1', idProofNumber: booking.travelers[0].idProofNumber });
     expect(sent!.travelers[1]).toMatchObject({ travelerId: null, fullName: 'Co One', idProofNumber: 'ABCDE1234F' });
     expect(JSON.stringify(sent)).not.toContain('forestPermitTaken');

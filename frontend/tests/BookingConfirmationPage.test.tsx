@@ -86,12 +86,12 @@ describe('BookingConfirmationPage', () => {
   });
 
   it('loads authorized booking via lookup token, renders QR pass SVG image, and copies booking reference', async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
       if (url.endsWith('/api/public/settings')) {
         return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
       }
-      if (url.includes('/api/public/bookings/RE-CONFIRM99?token=signed-tok')) {
+      if (url.includes('/api/public/bookings/RE-CONFIRM99') && new Headers(init?.headers).get('X-Booking-Token') === 'signed-tok') {
         return new Response(JSON.stringify(CONFIRMED_BOOKING), { status: 200 });
       }
       return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
@@ -127,12 +127,12 @@ describe('BookingConfirmationPage', () => {
   });
 
   it('requires email verification before fetching when no token is present (IDOR protection)', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
       if (url.endsWith('/api/public/settings')) {
         return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
       }
-      if (url.includes('/api/public/bookings/RE-CONFIRM99?email=aarav%40example.com')) {
+      if (url.includes('/api/public/bookings/RE-CONFIRM99') && new Headers(init?.headers).get('X-Booking-Email') === 'aarav@example.com') {
         return new Response(JSON.stringify(CONFIRMED_BOOKING), { status: 200 });
       }
       return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
@@ -350,7 +350,7 @@ describe('BookingConfirmationPage', () => {
       if (url.endsWith('/api/public/settings')) {
         return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
       }
-      if (url.includes('/api/public/bookings/RE-CONFIRM99?')) {
+      if (url.includes('/api/public/bookings/RE-CONFIRM99')) {
         return new Response(JSON.stringify({ ...CONFIRMED_BOOKING, status: 'COMPLETED' }), {
           status: 200,
         });
@@ -370,7 +370,7 @@ describe('BookingConfirmationPage', () => {
   it('hides the certificate download for bookings that are not completed', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      if (url.includes('/api/public/bookings/RE-CONFIRM99?')) {
+      if (url.includes('/api/public/bookings/RE-CONFIRM99')) {
         return new Response(JSON.stringify(CONFIRMED_BOOKING), { status: 200 });
       }
       return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });

@@ -157,7 +157,7 @@ function createBookingBackend(): { api: FakeApi; state: BackendState } {
       return json(state.booking, 201);
     })
     .on('GET', `/api/public/bookings/${REFERENCE}`, (req) => {
-      if (req.url.searchParams.get('token') !== LOOKUP_TOKEN) {
+      if (req.headers['X-Booking-Token'] !== LOOKUP_TOKEN) {
         return apiError(404, 'not_found', 'Booking was not found.');
       }
       return state.booking ? json(state.booking) : apiError(404, 'not_found', 'Not found.');
@@ -284,7 +284,7 @@ describe('customer booking journey (integration)', () => {
     expect(opened).toHaveLength(1);
     expect(opened[0]).toMatchObject({ order_id: 'order_rzp_1', amount: 259900, currency: 'INR' });
     const [verify] = api.callsTo('POST', '/api/public/payments/verify');
-    expect(verify.url.searchParams.get('token')).toBe(LOOKUP_TOKEN);
+    expect(verify.headers['X-Booking-Token']).toBe(LOOKUP_TOKEN);
     expect(verify.body).toEqual({
       bookingReference: REFERENCE,
       razorpayOrderId: 'order_rzp_1',

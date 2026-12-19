@@ -155,7 +155,7 @@ function createAdminBackend(options: AdminBackendOptions): { api: FakeApi; state
     )
     .on('GET', '/api/admin/trips', authorized(() => json([])))
     .on('GET', '/api/admin/batches', authorized(() => json([])))
-    .on('GET', '/api/admin/bookings', authorized(() => json([])))
+    .on('POST', '/api/admin/bookings/search', authorized(() => json([])))
     .on('GET', '/api/admin/audit-logs', authorized(() => json([])))
     .on('GET', '/api/system/telemetry', authorized(() => apiError(503, 'unavailable', 'Telemetry offline.')))
     .on('GET', '/api/admin/reviews', authorized(() => json(state.reviews)))
@@ -311,7 +311,7 @@ describe('admin workflows (integration)', () => {
     for (const hidden of ['Site CMS', 'Social Gallery', 'Audit Logs']) {
       expect(screen.queryByRole('button', { name: hidden })).toBeNull();
     }
-    await waitFor(() => expect(api.callsTo('GET', '/api/admin/bookings')).toHaveLength(1));
+    await waitFor(() => expect(api.callsTo('POST', '/api/admin/bookings/search')).toHaveLength(1));
     for (const restricted of ['/api/admin/settings', '/api/admin/reviews', '/api/admin/audit-logs']) {
       expect(api.callsTo('GET', restricted)).toHaveLength(0);
     }

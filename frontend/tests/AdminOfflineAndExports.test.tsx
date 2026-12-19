@@ -284,8 +284,10 @@ describe('AdminBookingsSection offline booking, check-in, WhatsApp templates & e
         String(u).includes('/api/admin/bookings/export.pdf'),
       );
       expect(exportCalls).toHaveLength(1);
-      expect(String(exportCalls[0][0])).toContain('tripId=trip-2');
-      expect(String(exportCalls[0][0])).toContain('batchId=batch-2');
+      expect(JSON.parse(String(exportCalls[0][1]?.body))).toMatchObject({
+        tripId: 'trip-2',
+        batchId: 'batch-2',
+      });
     });
 
     // Status filter pills + More Actions menu

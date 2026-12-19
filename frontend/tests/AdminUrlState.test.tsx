@@ -175,7 +175,7 @@ describe('AdminDashboardPage URL state', () => {
     const filter = await screen.findByLabelText('Filter roster');
     fireEvent.change(filter, { target: { value: 'meera' } });
     const bookingLoads = () =>
-      fetchMock.mock.calls.filter(([url]) => /\/api\/admin\/bookings(\?|$)/.test(String(url))).length;
+      fetchMock.mock.calls.filter(([url]) => /\/api\/admin\/bookings\/search$/.test(String(url))).length;
     const before = bookingLoads();
 
     fireEvent.click(screen.getByRole('button', { name: 'Check in' }));

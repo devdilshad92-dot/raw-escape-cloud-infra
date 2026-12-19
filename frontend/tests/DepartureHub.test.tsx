@@ -239,7 +239,8 @@ describe('EmergencyContactsForm', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('Contacts saved.');
     const [url, init] = fetchSpy.mock.calls[0];
-    expect(String(url)).toContain('/api/public/bookings/RE-HUB12345/emergency-contacts?token=tok');
+    expect(String(url)).toContain('/api/public/bookings/RE-HUB12345/emergency-contacts');
+    expect(new Headers(init?.headers).get('X-Booking-Token')).toBe('tok');
     expect(init?.method).toBe('PUT');
     expect(JSON.parse(String(init?.body))).toEqual({
       contacts: [

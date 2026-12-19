@@ -399,23 +399,35 @@ export function updateAdminBatch(
   );
 }
 
+interface BookingFilters {
+  tripId?: string;
+  batchId?: string;
+  status?: string;
+  source?: string;
+  search?: string;
+}
+
+/** Filters go in the request body so typed names and phones never reach access logs. */
+function bookingFilterBody(params: BookingFilters): string {
+  return JSON.stringify({
+    tripId: params.tripId || null,
+    batchId: params.batchId || null,
+    status: params.status && params.status !== 'ALL' ? params.status : null,
+    source: params.source && params.source !== 'ALL' ? params.source : null,
+    search: params.search?.trim() || null,
+  });
+}
+
 /** Bookings & Refunds */
 export function fetchAdminBookings(
   token: string,
-  params: { tripId?: string; batchId?: string; status?: string; source?: string; search?: string } = {},
+  params: BookingFilters = {},
   signal?: AbortSignal,
 ): Promise<AdminBookingSummary[]> {
-  const query = new URLSearchParams();
-  if (params.tripId) query.set('tripId', params.tripId);
-  if (params.batchId) query.set('batchId', params.batchId);
-  if (params.status && params.status !== 'ALL') query.set('status', params.status);
-  if (params.source && params.source !== 'ALL') query.set('source', params.source);
-  if (params.search?.trim()) query.set('search', params.search.trim());
-  const qs = query.toString();
   return adminFetch<AdminBookingSummary[]>(
-    `/api/admin/bookings${qs ? `?${qs}` : ''}`,
+    '/api/admin/bookings/search',
     token,
-    { signal },
+    { method: 'POST', body: bookingFilterBody(params), signal },
     'Unable to load bookings',
   );
 }
@@ -467,19 +479,12 @@ export function toggleAdminBookingCheckIn(
 export async function downloadBookingsExport(
   token: string,
   format: 'xlsx' | 'pdf',
-  params: { tripId?: string; batchId?: string; status?: string; source?: string; search?: string } = {},
+  params: BookingFilters = {},
 ): Promise<Blob> {
-  const query = new URLSearchParams();
-  if (params.tripId) query.set('tripId', params.tripId);
-  if (params.batchId) query.set('batchId', params.batchId);
-  if (params.status && params.status !== 'ALL') query.set('status', params.status);
-  if (params.source && params.source !== 'ALL') query.set('source', params.source);
-  if (params.search?.trim()) query.set('search', params.search.trim());
-  const qs = query.toString();
   const res = await adminRequest(
-    `/api/admin/bookings/export.${format}${qs ? `?${qs}` : ''}`,
+    `/api/admin/bookings/export.${format}`,
     token,
-    { method: 'GET', headers: { Accept: format === 'pdf' ? 'application/pdf' : '*/*' } },
+    { method: 'POST', body: bookingFilterBody(params), headers: { Accept: format === 'pdf' ? 'application/pdf' : '*/*' } },
     `Unable to export ${format.toUpperCase()}`,
   );
   return await res.blob();
@@ -696,15 +701,14 @@ export function uploadCarouselImage(token: string, file: File): Promise<Carousel
   );
 }
 
-function leadQuery(filters: AdminLeadFilters): string {
-  const qs = new URLSearchParams();
-  if (filters.score) qs.set('score', filters.score);
-  if (filters.status) qs.set('status', filters.status);
-  if (filters.search?.trim()) qs.set('search', filters.search.trim());
-  if (filters.assignee) qs.set('assignee', filters.assignee);
-  if (filters.followUp) qs.set('followUp', filters.followUp);
-  const query = qs.toString();
-  return query ? `?${query}` : '';
+function leadFilterBody(filters: AdminLeadFilters): string {
+  return JSON.stringify({
+    score: filters.score || null,
+    status: filters.status || null,
+    search: filters.search?.trim() || null,
+    assignee: filters.assignee || null,
+    followUp: filters.followUp || null,
+  });
 }
 
 /** Enquiry leads (Operations / Super Admin). */
@@ -714,9 +718,9 @@ export function fetchAdminLeads(
   signal?: AbortSignal,
 ): Promise<AdminLead[]> {
   return adminFetch<AdminLead[]>(
-    `/api/admin/leads${leadQuery(filters)}`,
+    '/api/admin/leads/search',
     token,
-    { signal },
+    { method: 'POST', body: leadFilterBody(filters), signal },
     'Unable to load leads',
   );
 }
@@ -736,9 +740,9 @@ export function updateAdminLead(
 
 export async function exportAdminLeads(token: string, filters: AdminLeadFilters = {}): Promise<Blob> {
   const response = await adminRequest(
-    `/api/admin/leads/export.xlsx${leadQuery(filters)}`,
+    '/api/admin/leads/export.xlsx',
     token,
-    {},
+    { method: 'POST', body: leadFilterBody(filters) },
     'Unable to export leads',
   );
   return await response.blob();

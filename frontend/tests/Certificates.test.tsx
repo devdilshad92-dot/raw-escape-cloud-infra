@@ -83,8 +83,9 @@ describe('<CertificateDownload>', () => {
 
     await vi.waitFor(() => expect(saveSpy).toHaveBeenCalled());
     expect(String(fetchSpy.mock.calls[0][0])).toContain(
-      '/api/public/bookings/RE-DONE01/certificate.pdf?token=signed-tok',
+      '/api/public/bookings/RE-DONE01/certificate.pdf',
     );
+    expect(new Headers(fetchSpy.mock.calls[0][1]?.headers).get('X-Booking-Token')).toBe('signed-tok');
     expect(saveSpy.mock.calls[0][1]).toBe('RE-DONE01-completion-certificate.pdf');
   });
 

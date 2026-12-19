@@ -202,7 +202,7 @@ describe('adding gear on the booking pass', () => {
     expect(opened[0]).toMatchObject({ order_id: 'order_gear_1', amount: 30000 });
 
     const orderCall = fetchSpy.mock.calls.find(([url]) => String(url).includes('/addons/order'));
-    expect(String(orderCall?.[0])).toContain('token=signed-tok');
+    expect(new Headers(orderCall?.[1]?.headers).get('X-Booking-Token')).toBe('signed-tok');
     expect(JSON.parse(String(orderCall?.[1]?.body))).toEqual({
       items: [{ itemId: 'poles', mode: 'RENT', quantity: 2 }],
     });
