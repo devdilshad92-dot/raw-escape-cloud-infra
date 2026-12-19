@@ -107,4 +107,63 @@ describe('Desk customer lookup', () => {
     expect(emailInput.value).toBe('saved@example.com');
     expect(pickupInput.value).toBe('Aluva');
   });
+
+  it('uses only the points of the looked-up phone and includes them in the total', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.includes('/api/admin/customers/lookup')) {
+        return Promise.resolve(
+          json({
+            found: true,
+            name: 'Asha',
+            email: null,
+            lastPickupPoint: null,
+            tripsCount: 1,
+            bookingsCount: 1,
+            lastTripTitle: null,
+            activeOnBatch: [],
+            loyalty: { points: 400, inrPerPoint: 0.5, minRedeemPoints: 50, maxRedeemPercent: 10 },
+          }),
+        );
+      }
+      if (url.includes('/referral-sources')) return Promise.resolve(json([]));
+      if (init?.method === 'POST') bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      return Promise.resolve(json({}));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(
+      <AdminOfflineBookingDesk
+        batches={BATCHES}
+        trips={TRIPS}
+        bookings={[]}
+        getToken={async () => 'tok'}
+        onBookingsChange={() => {}}
+        canRecordBalance
+        canLookupCustomers
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Lead Phone'), { target: { value: '9876543210' } });
+    await act(async () => {
+      vi.advanceTimersByTime(450);
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const points = screen.getByLabelText(/Use loyalty points \(400 available\)/);
+    const total = () =>
+      Number(/Total ₹([\d,]+)/.exec(screen.getByTestId('offline-booking-estimate').textContent ?? '')![1].replace(/,/g, ''));
+    const before = total();
+    fireEvent.change(points, { target: { value: '100' } });
+    expect(total()).toBe(before - 50);
+    fireEvent.change(points, { target: { value: '20' } });
+    expect(screen.getByText('Use at least 50 points.')).toBeInTheDocument();
+    expect(total()).toBe(before);
+    fireEvent.change(points, { target: { value: '500' } });
+    expect(screen.getByText('Only 400 points are available.')).toBeInTheDocument();
+    // No customer directory search: that could match somebody else.
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/customers/search'))).toBe(false);
+    expect(bodies).toHaveLength(0);
+  });
 });

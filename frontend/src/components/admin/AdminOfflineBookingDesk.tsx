@@ -149,6 +149,7 @@ export function AdminOfflineBookingDesk({
   const [copied, setCopied] = useState(false);
   const [activePrefill, setActivePrefill] = useState<DeskPrefill | null>(null);
   const [lookupResult, setLookupResult] = useState<CustomerLookupResponse | null>(null);
+  const [redeemPoints, setRedeemPoints] = useState('');
   const lookupSeqRef = useRef(0);
 
   useEffect(() => {
@@ -211,16 +212,19 @@ export function AdminOfflineBookingDesk({
   useEffect(() => {
     if (!canLookupCustomers) {
       setLookupResult(null);
+      setRedeemPoints('');
       return;
     }
     const minDigits = countryCode === '+91' ? PHONE_MAX_DIGITS : 7;
     if (leadPhone.length < minDigits) {
       lookupSeqRef.current += 1;
       setLookupResult(null);
+      setRedeemPoints('');
       return;
     }
     // Never leave the previous customer's card next to a different number.
     setLookupResult(null);
+    setRedeemPoints('');
     const fullPhone = `${countryCode}${leadPhone}`;
     const controller = new AbortController();
     const seq = lookupSeqRef.current + 1;
@@ -278,7 +282,33 @@ export function AdminOfflineBookingDesk({
   const gearList = gearSelections(selectedTrip?.gearItems, gearQuantities);
   const addons = addonsTotal(estimateGearAddons(selectedTrip?.gearItems, gearList));
   const discountVal = Math.max(0, Number.parseInt(manualDiscountInr || '0', 10) || 0);
-  const estimatedTotal = Math.max(0, subtotal - groupDiscount - discountVal + addons);
+  const loyalty = lookupResult?.loyalty ?? null;
+  const pointsVal = loyalty ? Number.parseInt(redeemPoints || '0', 10) || 0 : 0;
+  // toFixed removes floating-point noise (100 × 0.29) before rounding down like the server.
+  const pointsInr = loyalty
+    ? Math.floor(Number((pointsVal * loyalty.inrPerPoint).toFixed(4)))
+    : 0;
+  const pointsCapInr = loyalty
+    ? Math.floor(
+        (Math.max(0, subtotal - groupDiscount - discountVal) * loyalty.maxRedeemPercent) / 100,
+      )
+    : 0;
+  const pointsError =
+    !loyalty || pointsVal === 0
+      ? null
+      : pointsVal > loyalty.points
+        ? `Only ${loyalty.points.toLocaleString('en-IN')} points are available.`
+        : pointsVal < loyalty.minRedeemPoints
+          ? `Use at least ${loyalty.minRedeemPoints.toLocaleString('en-IN')} points.`
+          : pointsInr < 1
+            ? 'These points are worth less than ₹1.'
+            : pointsInr > pointsCapInr
+              ? `Points can cover at most ${formatInr(pointsCapInr)} of this booking.`
+              : null;
+  const estimatedTotal = Math.max(
+    0,
+    subtotal - groupDiscount - discountVal - (pointsError ? 0 : pointsInr) + addons,
+  );
   const paidVal = Math.max(0, Number.parseInt(amountPaidInr || '0', 10) || 0);
 
   const changeSeats = (delta: number) => {
@@ -312,6 +342,7 @@ export function AdminOfflineBookingDesk({
     setOfflinePaymentNote('');
     setAllowOverbook(false);
     setLookupResult(null);
+    setRedeemPoints('');
   };
 
   const replaceBooking = (updated: AdminBookingSummary) => {
@@ -329,6 +360,7 @@ export function AdminOfflineBookingDesk({
       return setError(countryCode === '+91' ? 'Enter a 10-digit mobile number.' : 'Enter a valid phone number.');
     const fullPhone = `${countryCode}${leadPhone}`;
     if (leadEmail.trim() && !leadEmail.includes('@')) return setError('Enter a valid email or leave it blank.');
+    if (pointsError) return setError(pointsError);
     if (paidVal > estimatedTotal) return setError(`Advance cannot exceed the total (${formatInr(estimatedTotal)}).`);
 
     const filledCo = coTravelers.filter((t) => t.fullName.trim().length >= 2);
@@ -369,6 +401,7 @@ export function AdminOfflineBookingDesk({
         travelers,
         manualDiscountInr: discountVal,
         manualDiscountReason: manualDiscountReason.trim() || null,
+        redeemPoints: pointsVal,
         amountPaidInr: paidVal,
         paymentMethod,
         offlinePaymentNote: offlinePaymentNote.trim() || null,
@@ -649,6 +682,32 @@ export function AdminOfflineBookingDesk({
                   <p className="mt-1 text-sm text-red-700">Only {Math.max(0, seatsLeft)} seat(s) left{canOverbook ? ' — enable overbook under More options.' : '. Ask a batch manager to add seats.'}</p>
                 )}
               </div>
+
+              {loyalty && (
+                <label className={LABEL}>
+                  Use loyalty points ({loyalty.points.toLocaleString('en-IN')} available)
+                  <input
+                    className={`${INPUT} tabular-nums`}
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    placeholder="0"
+                    value={redeemPoints}
+                    aria-invalid={pointsError ? true : undefined}
+                    onChange={(e) => setRedeemPoints(e.target.value.replace(/[^\d]/g, ''))}
+                  />
+                  {pointsError ? (
+                    <span role="alert" className="text-xs font-medium text-error">
+                      {pointsError}
+                    </span>
+                  ) : (
+                    <span className="text-xs font-normal text-admin-gray-600">
+                      {pointsVal > 0
+                        ? `Takes ${formatInr(pointsInr)} off this booking.`
+                        : `Up to ${formatInr(pointsCapInr)} of this booking.`}
+                    </span>
+                  )}
+                </label>
+              )}
 
               <fieldset>
                 <legend className="mb-2 text-xs font-semibold text-admin-gray-500">Lead / Referral Source</legend>
