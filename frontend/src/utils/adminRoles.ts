@@ -21,10 +21,12 @@ export type AdminTabKey =
   | 'leads'
   | 'quotations'
   | 'money'
+  | 'analytics'
   | 'vendors'
   | 'receivables'
   | 'reconciliation'
   | 'media'
+  | 'automations'
   | 'audit'
   | 'team'
   | 'tasks';
@@ -90,6 +92,11 @@ export interface AdminRoleCapabilities {
   canViewReceivables: boolean;
   /** Internal payment reconciliation (finance and super admin). */
   canReconcilePayments: boolean;
+  /** Analytics & reports (ops, finance, super). */
+  canViewAnalytics: boolean;
+  /** Automations view/dry-run (ops, super) and manage (super only). */
+  canViewAutomations: boolean;
+  canManageAutomations: boolean;
   /** Expense approval queue (finance and super admin). */
   canApproveExpenses: boolean;
   /** Edit expense approval threshold in Operations settings (super admin only). */
@@ -162,6 +169,9 @@ function baseRoleCapabilities(role: string): AdminRoleCapabilities {
     canManageVendors: isSuper || isFinance,
     canViewReceivables: isSuper || isFinance || isOps,
     canReconcilePayments: isSuper || isFinance,
+    canViewAnalytics: isSuper || isOps || isFinance,
+    canViewAutomations: isSuper || isOps,
+    canManageAutomations: isSuper,
     canApproveExpenses: isSuper || isFinance,
     canEditExpenseThreshold: isSuper,
     canUploadMedia: isSuper || isOps || isContent || isFinance,
@@ -226,6 +236,7 @@ export function getAllowedTabs(role: string, overrides: CapabilityOverrides = {}
   if (caps.canViewCategories) tabs.push('catalog');
   if (caps.canGenerateBrochures && caps.canViewTrips) tabs.push('brochures');
   if (caps.canViewFinance) tabs.push('money');
+  if (caps.canViewAnalytics) tabs.push('analytics');
   if (caps.canManageVendors) tabs.push('vendors');
   if (caps.canViewReceivables) tabs.push('receivables');
   if (caps.canReconcilePayments) tabs.push('reconciliation');
@@ -236,6 +247,7 @@ export function getAllowedTabs(role: string, overrides: CapabilityOverrides = {}
   if (caps.canManageFaqs) tabs.push('faqs');
   if (caps.canManageSocialGallery) tabs.push('gallery');
   if (caps.canUploadMedia) tabs.push('media');
+  if (caps.canViewAutomations) tabs.push('automations');
   if (caps.canViewAuditLogs) tabs.push('audit');
   if (caps.canManageTeam) tabs.push('team');
   return tabs;

@@ -78,7 +78,13 @@ export const ADMIN_WORKSPACES: AdminWorkspace[] = [
     label: 'Profit & Loss',
     shortLabel: 'Money',
     badge: 'Money & P&L',
-    pills: [pill('money'), pill('vendors'), pill('receivables'), pill('reconciliation')],
+    pills: [
+      pill('money'),
+      pill('analytics'),
+      pill('vendors'),
+      pill('receivables'),
+      pill('reconciliation'),
+    ],
   },
   {
     key: 'website',
@@ -93,6 +99,7 @@ export const ADMIN_WORKSPACES: AdminWorkspace[] = [
       { label: 'Community Inbox', tabs: COMMUNITY_TABS },
       pill('gallery'),
       pill('media'),
+      pill('automations'),
       pill('audit'),
       pill('team'),
     ],

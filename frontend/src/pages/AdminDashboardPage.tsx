@@ -120,6 +120,16 @@ const AdminChangeRequestsPanel = lazy(() =>
     default: m.AdminChangeRequestsPanel,
   })),
 );
+const AnalyticsSection = lazy(() =>
+  import('../components/admin/analytics/AnalyticsSection').then((m) => ({
+    default: m.AnalyticsSection,
+  })),
+);
+const AutomationsSection = lazy(() =>
+  import('../components/admin/automations/AutomationsSection').then((m) => ({
+    default: m.AutomationsSection,
+  })),
+);
 
 const SECTION_FALLBACK = (
   <div
@@ -849,6 +859,21 @@ export function AdminDashboardPage() {
                     onOpenPayroll={capabilities.canManageTeam ? () => openTab('team') : undefined}
                   />
                 </div>
+              )}
+
+              {activeTab === 'analytics' && capabilities.canViewAnalytics && (
+                <Suspense fallback={SECTION_FALLBACK}>
+                  <AnalyticsSection getToken={getValidAccessToken} />
+                </Suspense>
+              )}
+
+              {activeTab === 'automations' && capabilities.canViewAutomations && (
+                <Suspense fallback={SECTION_FALLBACK}>
+                  <AutomationsSection
+                    getToken={getValidAccessToken}
+                    canManage={capabilities.canManageAutomations}
+                  />
+                </Suspense>
               )}
 
               {activeTab === 'vendors' && capabilities.canManageVendors && (
