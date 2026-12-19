@@ -1,13 +1,12 @@
-"""Non-binding sales quotations: server-computed totals, transitions, expiry, and PDF."""
+"""Non-binding sales quotations: server-computed totals, transitions, revisions and expiry."""
 
-import html
 import secrets
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.concurrency import run_in_threadpool
 
 from app.core.clock import today_ist
 from app.core.exceptions import AppError, ConflictError, NotFoundError
@@ -21,18 +20,22 @@ from app.models import (
     LeadStatus,
     Quotation,
     QuotationStatus,
-    SiteSettings,
+    QuotationVersion,
     Trip,
 )
 from app.schemas.quotations import (
     QuotationCreateRequest,
+    QuotationInstalmentSchema,
     QuotationItemSchema,
+    QuotationOptionResponse,
+    QuotationOptionSchema,
     QuotationResponse,
     QuotationStatusUpdateRequest,
     QuotationUpdateRequest,
+    QuotationVersionResponse,
 )
 from app.services.customers import resolve_active_customer
-from app.services.public_catalog import format_inr
+from app.services.quotation_documents import discard_pdf, issue_version
 
 _LIST_LIMIT = 300
 _BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
@@ -78,6 +81,37 @@ def _serialize_items(items: list[QuotationItemSchema]) -> list[dict[str, object]
     ]
 
 
+def _serialize_options(options: list[QuotationOptionSchema]) -> list[dict[str, Any]]:
+    """Number the options A, B, C and total each one; the first is recommended by default."""
+    any_recommended = any(option.recommended for option in options)
+    rows: list[dict[str, Any]] = []
+    for index, option in enumerate(options):
+        items = _serialize_items(option.items)
+        rows.append(
+            {
+                "key": "ABCD"[index],
+                "name": option.name,
+                "description": option.description,
+                "recommended": option.recommended or (not any_recommended and index == 0),
+                "items": items,
+                "discountInr": option.discount_inr,
+                "totalInr": _compute_total(items, option.discount_inr),
+            }
+        )
+    return rows
+
+
+def _serialize_schedule(schedule: list[QuotationInstalmentSchema]) -> list[dict[str, Any]]:
+    return [part.model_dump(mode="json", by_alias=True) for part in schedule]
+
+
+def _mirror_option(quotation: Quotation, option: dict[str, Any]) -> None:
+    """Keep the quotation's own price equal to one option, so every report uses one total."""
+    quotation.items = list(option["items"])
+    quotation.discount_inr = int(option["discountInr"])
+    quotation.total_inr = int(option["totalInr"])
+
+
 def _is_expired(quotation: Quotation) -> bool:
     return quotation.status == QuotationStatus.SENT.value and quotation.valid_until < today_ist()
 
@@ -87,6 +121,7 @@ def _to_response(
     *,
     trip: Trip,
     batch: Batch | None,
+    versions: list[QuotationVersionResponse],
 ) -> QuotationResponse:
     items = [QuotationItemSchema.model_validate(item) for item in (quotation.items or [])]
     return QuotationResponse(
@@ -110,11 +145,52 @@ def _to_response(
         status=quotation.status,  # type: ignore[arg-type]
         expired=_is_expired(quotation),
         note=quotation.note,
+        design=quotation.design,  # type: ignore[arg-type]
+        options=[QuotationOptionResponse.model_validate(o) for o in (quotation.options or [])],
+        payment_schedule=[
+            QuotationInstalmentSchema.model_validate(p) for p in (quotation.payment_schedule or [])
+        ],
+        revision=quotation.revision,
+        accepted_option_key=quotation.accepted_option_key,
+        accepted_at=quotation.accepted_at,
+        versions=versions,
         sent_at=quotation.sent_at,
         created_by_admin_id=quotation.created_by_admin_id,
         created_at=quotation.created_at,
         updated_at=quotation.updated_at,
     )
+
+
+async def _versions_for(
+    db: AsyncSession, quotation_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[QuotationVersionResponse]]:
+    """Issued copies by quotation, without loading their full contents."""
+    found: dict[uuid.UUID, list[QuotationVersionResponse]] = {}
+    if not quotation_ids:
+        return found
+    rows = await db.execute(
+        select(
+            QuotationVersion.quotation_id,
+            QuotationVersion.revision,
+            QuotationVersion.issued_at,
+            QuotationVersion.total_inr,
+            QuotationVersion.valid_until,
+            QuotationVersion.pdf_size_bytes,
+        )
+        .where(QuotationVersion.quotation_id.in_(quotation_ids))
+        .order_by(QuotationVersion.revision.desc())
+    )
+    for quotation_id, revision, issued_at, total, valid_until, size in rows:
+        found.setdefault(quotation_id, []).append(
+            QuotationVersionResponse(
+                revision=revision,
+                issued_at=issued_at,
+                total_inr=total,
+                valid_until=valid_until,
+                pdf_size_bytes=size,
+            )
+        )
+    return found
 
 
 async def _resolve_customer_id(
@@ -180,8 +256,9 @@ async def create_quotation(
         if lead is None:
             raise NotFoundError("Lead was not found.")
 
+    options = _serialize_options(payload.options)
     serialized_items = _serialize_items(payload.items)
-    total_inr = _compute_total(serialized_items, payload.discount_inr)
+    total_inr = 0 if options else _compute_total(serialized_items, payload.discount_inr)
     customer_id = await _resolve_customer_id(db, lead=lead, phone=payload.customer_phone)
 
     quotation = Quotation(
@@ -199,8 +276,14 @@ async def create_quotation(
         valid_until=payload.valid_until,
         status=QuotationStatus.DRAFT.value,
         note=payload.note,
+        design=payload.design,
+        options=options,
+        payment_schedule=_serialize_schedule(payload.payment_schedule),
+        revision=1,
         created_by_admin_id=admin.id,
     )
+    if options:
+        _mirror_option(quotation, next(o for o in options if o["recommended"]))
     db.add(quotation)
     await db.flush()
     db.add(
@@ -214,7 +297,7 @@ async def create_quotation(
     )
     await db.commit()
     await db.refresh(quotation)
-    return _to_response(quotation, trip=trip, batch=batch)
+    return await get_quotation(db, quotation.id)
 
 
 async def list_quotations(
@@ -235,7 +318,11 @@ async def list_quotations(
     if status is not None:
         stmt = stmt.where(Quotation.status == status)
     rows = (await db.execute(stmt)).all()
-    return [_to_response(q, trip=trip, batch=batch) for q, trip, batch in rows]
+    versions = await _versions_for(db, [q.id for q, _, _ in rows])
+    return [
+        _to_response(q, trip=trip, batch=batch, versions=versions.get(q.id, []))
+        for q, trip, batch in rows
+    ]
 
 
 async def get_quotation(
@@ -252,7 +339,8 @@ async def get_quotation(
     if row is None:
         raise NotFoundError("Quotation was not found.")
     q, trip, batch = row
-    return _to_response(q, trip=trip, batch=batch)
+    versions = await _versions_for(db, [q.id])
+    return _to_response(q, trip=trip, batch=batch, versions=versions.get(q.id, []))
 
 
 async def update_quotation(
@@ -299,7 +387,17 @@ async def update_quotation(
         quotation.valid_until = changes["valid_until"]
     if "note" in changes:
         quotation.note = changes["note"]
+    if changes.get("design") is not None:
+        quotation.design = changes["design"]
+    if payload.payment_schedule is not None:
+        quotation.payment_schedule = _serialize_schedule(payload.payment_schedule)
 
+    options = (
+        _serialize_options(payload.options)
+        if payload.options is not None
+        else list(quotation.options or [])
+    )
+    quotation.options = options
     items = (
         _serialize_items(payload.items)
         if "items" in changes and payload.items is not None
@@ -312,7 +410,10 @@ async def update_quotation(
     )
     quotation.items = items
     quotation.discount_inr = discount_inr
-    quotation.total_inr = _compute_total(items, discount_inr)
+    if options:
+        _mirror_option(quotation, next(o for o in options if o["recommended"]))
+    else:
+        quotation.total_inr = _compute_total(items, discount_inr)
 
     db.add(
         AuditLog(
@@ -326,16 +427,10 @@ async def update_quotation(
     )
     await db.commit()
     await db.refresh(quotation)
-    return _to_response(quotation, trip=trip, batch=batch)
+    return await get_quotation(db, quotation.id)
 
 
-async def transition_quotation_status(
-    db: AsyncSession,
-    quotation_id: uuid.UUID,
-    payload: QuotationStatusUpdateRequest,
-    *,
-    admin: AdminUser,
-) -> QuotationResponse:
+async def _locked(db: AsyncSession, quotation_id: uuid.UUID) -> Quotation:
     quotation = (
         await db.execute(
             select(Quotation)
@@ -346,22 +441,69 @@ async def transition_quotation_status(
     ).scalar_one_or_none()
     if quotation is None:
         raise NotFoundError("Quotation was not found.")
+    return quotation
 
-    current = QuotationStatus(quotation.status)
-    target = QuotationStatus(payload.status)
-    if target not in _ALLOWED_TRANSITIONS[current]:
-        raise ConflictError(
-            f"Cannot transition quotation from {current.value} to {target.value}."
-        )
-    if target == QuotationStatus.ACCEPTED and _is_expired(quotation):
+
+def accept_quotation(quotation: Quotation, option_key: str | None) -> None:
+    """Record an acceptance on a locked quotation. Reserves no seats and takes no money."""
+    if quotation.status != QuotationStatus.SENT.value:
+        raise ConflictError("Only a sent quotation can be accepted.")
+    if _is_expired(quotation):
         raise ConflictError("Expired quotations cannot be accepted.")
+    options = quotation.options or []
+    if options:
+        chosen = next((o for o in options if o["key"] == option_key), None)
+        if chosen is None:
+            raise AppError(
+                "Choose which package option was accepted.",
+                status_code=422,
+                code="quotation_option_required",
+            )
+        _mirror_option(quotation, chosen)
+        quotation.accepted_option_key = chosen["key"]
+    quotation.status = QuotationStatus.ACCEPTED.value
+    quotation.accepted_at = datetime.now(UTC)
 
-    if target == QuotationStatus.SENT and quotation.valid_until < today_ist():
+
+async def _send_quotation(
+    db: AsyncSession, quotation_id: uuid.UUID, *, admin: AdminUser
+) -> None:
+    """Freeze the quotation, then mark it sent.
+
+    The PDF takes a few seconds, so it is made before the row is locked; anything that changed
+    meanwhile cancels the send instead of issuing a document that no longer matches.
+    """
+    row = (
+        await db.execute(
+            select(Quotation, Trip, Batch)
+            .join(Trip, Trip.id == Quotation.trip_id)
+            .outerjoin(Batch, Batch.id == Quotation.batch_id)
+            .where(Quotation.id == quotation_id)
+            .execution_options(populate_existing=True)
+        )
+    ).first()
+    if row is None:
+        raise NotFoundError("Quotation was not found.")
+    quotation, trip, batch = row
+    current = quotation.status
+    if current != QuotationStatus.DRAFT.value:
+        raise ConflictError(f"Cannot transition quotation from {current} to SENT.")
+    if quotation.valid_until < today_ist():
         raise ConflictError("Set a valid-until date of today or later before sending.")
 
-    quotation.status = target.value
-    if target == QuotationStatus.SENT:
-        quotation.sent_at = datetime.now(UTC)
+    read_at = quotation.updated_at
+    version, storage = await issue_version(
+        db, quotation, trip=trip, batch=batch, admin_id=admin.id
+    )
+    pdf_key = version.pdf_object_key
+    try:
+        quotation = await _locked(db, quotation_id)
+        if quotation.status != current or quotation.updated_at != read_at:
+            raise ConflictError("This quotation changed while it was being sent. Try again.")
+        now = datetime.now(UTC)
+        quotation.status = QuotationStatus.SENT.value
+        quotation.sent_at = now
+        db.add(version)
         if quotation.lead_id is not None:
             await db.execute(
                 update(EnquiryLead)
@@ -369,189 +511,95 @@ async def transition_quotation_status(
                     EnquiryLead.id == quotation.lead_id,
                     EnquiryLead.status.in_(_QUOTABLE_LEAD_STATUSES),
                 )
-                .values(status=LeadStatus.QUOTED.value, updated_at=datetime.now(UTC))
+                .values(status=LeadStatus.QUOTED.value, updated_at=now)
             )
+        _audit(
+            db,
+            quotation,
+            "quotation.status_updated",
+            admin_id=admin.id,
+            details={
+                "from": current,
+                "to": QuotationStatus.SENT.value,
+                "revision": version.revision,
+                "pdf_sha256": version.pdf_sha256,
+            },
+        )
+        await db.commit()
+    except BaseException:
+        await db.rollback()
+        await discard_pdf(storage, pdf_key)
+        raise
 
+
+def _audit(
+    db: AsyncSession,
+    quotation: Quotation,
+    action: str,
+    *,
+    admin_id: uuid.UUID | None,
+    details: dict[str, Any],
+) -> None:
     db.add(
         AuditLog(
-            actor_admin_id=admin.id,
-            action="quotation.status_updated",
+            actor_admin_id=admin_id,
+            action=action,
             resource_type="quotation",
             resource_id=str(quotation.id),
-            details={"from": current.value, "to": target.value},
+            details=details,
         )
+    )
+
+
+async def transition_quotation_status(
+    db: AsyncSession,
+    quotation_id: uuid.UUID,
+    payload: QuotationStatusUpdateRequest,
+    *,
+    admin: AdminUser,
+) -> QuotationResponse:
+    target = QuotationStatus(payload.status)
+    if target == QuotationStatus.SENT:
+        await _send_quotation(db, quotation_id, admin=admin)
+        return await get_quotation(db, quotation_id)
+
+    quotation = await _locked(db, quotation_id)
+    current = QuotationStatus(quotation.status)
+    if target not in _ALLOWED_TRANSITIONS[current]:
+        raise ConflictError(
+            f"Cannot transition quotation from {current.value} to {target.value}."
+        )
+    if target == QuotationStatus.ACCEPTED:
+        accept_quotation(quotation, payload.option_key)
+    else:
+        quotation.status = target.value
+    _audit(
+        db,
+        quotation,
+        "quotation.status_updated",
+        admin_id=admin.id,
+        details={"from": current.value, "to": target.value, "option": payload.option_key},
     )
     await db.commit()
     return await get_quotation(db, quotation.id)
 
 
-async def build_quotation_pdf(
-    db: AsyncSession, quotation_id: uuid.UUID
-) -> tuple[bytes, str]:
-    """Render a WeasyPrint Quotation PDF (no GST wording, escapes all dynamic text)."""
-    import weasyprint
-
-    row = (
-        await db.execute(
-            select(Quotation, Trip, Batch)
-            .join(Trip, Trip.id == Quotation.trip_id)
-            .outerjoin(Batch, Batch.id == Quotation.batch_id)
-            .where(Quotation.id == quotation_id)
-        )
-    ).first()
-    if row is None:
-        raise NotFoundError("Quotation was not found.")
-    quotation, trip, batch = row
-
-    site = await db.scalar(select(SiteSettings).order_by(SiteSettings.id.asc()).limit(1))
-    company_name = html.escape(site.site_title if site and site.site_title else "Raw Escape")
-    company_email = html.escape(site.contact_email) if site and site.contact_email else "—"
-    company_phone = html.escape(site.contact_phone) if site and site.contact_phone else "—"
-
-    def _day(value: date) -> str:
-        return value.strftime("%d %b %Y")
-
-    ref = html.escape(quotation.reference)
-    customer_name = html.escape(quotation.customer_name)
-    customer_phone = html.escape(quotation.customer_phone) if quotation.customer_phone else "—"
-    trip_title = html.escape(trip.title)
-    dates = (
-        f"{_day(batch.start_date)} to {_day(batch.end_date)}"
-        if batch
-        else "To be scheduled"
+async def revise_quotation(
+    db: AsyncSession, quotation_id: uuid.UUID, *, admin: AdminUser
+) -> QuotationResponse:
+    """Reopen a sent or declined quotation as the next revision. Earlier copies are kept."""
+    quotation = await _locked(db, quotation_id)
+    previous = quotation.status
+    if previous not in {QuotationStatus.SENT.value, QuotationStatus.DECLINED.value}:
+        raise ConflictError("Only a sent or declined quotation can be revised.")
+    quotation.revision += 1
+    quotation.status = QuotationStatus.DRAFT.value
+    _audit(
+        db,
+        quotation,
+        "quotation.revised",
+        admin_id=admin.id,
+        details={"from": previous, "revision": quotation.revision},
     )
-    valid_until = _day(quotation.valid_until)
-
-    # Only a draft is marked; a sent quote should not show internal status words.
-    draft_label = "<strong>DRAFT</strong>" if quotation.status == "DRAFT" else ""
-
-    item_rows = []
-    for item in quotation.items or []:
-        label = html.escape(str(item.get("label", "")))
-        qty = int(item.get("quantity", 0))
-        unit = int(item.get("unitAmountInr", 0))
-        line_total = qty * unit
-        item_rows.append(
-            f"<tr>"
-            f"<td>{label}</td>"
-            f"<td style='text-align:right'>{qty}</td>"
-            f"<td style='text-align:right'>{format_inr(unit)}</td>"
-            f"<td style='text-align:right'>{format_inr(line_total)}</td>"
-            f"</tr>"
-        )
-    items_html = "".join(item_rows)
-
-    discount_row = (
-        "<tr><td>Discount</td>"
-        f"<td style='text-align:right'>-{format_inr(quotation.discount_inr)}</td></tr>"
-        if quotation.discount_inr > 0
-        else ""
-    )
-    note_section = (
-        f"<div class='note'><strong>Notes:</strong> {html.escape(quotation.note)}</div>"
-        if quotation.note
-        else ""
-    )
-
-    cancellation_section = ""
-    policy = site.brochure_cancellation_policy if site else None
-    if isinstance(policy, dict) and (policy.get("intro") or policy.get("items")):
-        intro = html.escape(str(policy.get("intro") or ""))
-        policy_items = "".join(
-            f"<li>{html.escape(str(line))}</li>" for line in (policy.get("items") or [])
-        )
-        intro_html = f"<p>{intro}</p>" if intro else ""
-        list_html = f"<ul>{policy_items}</ul>" if policy_items else ""
-        cancellation_section = (
-            f"<h2>Cancellation policy</h2><div class='policy'>{intro_html}{list_html}</div>"
-        )
-
-    document_html = f"""<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<style>
-  @page {{ size: A4; margin: 16mm; }}
-  body {{ font-family: sans-serif; color: #191C1B; font-size: 11px; line-height: 1.45; }}
-  header {{
-    background: #0B1F17;
-    color: #F6F3EC;
-    padding: 16px 18px;
-    border-radius: 6px;
-    margin-bottom: 18px;
-  }}
-  header h1 {{ margin: 0; font-size: 20px; }}
-  header p {{ margin: 4px 0 0; font-size: 10.5px; opacity: 0.9; }}
-  h2 {{ font-size: 13px; color: #0B1F17; margin: 16px 0 6px; }}
-  table {{ width: 100%; border-collapse: collapse; margin-bottom: 10px; }}
-  th {{
-    background: #F6F3EC;
-    color: #0B1F17;
-    text-align: left;
-    padding: 6px 8px;
-    border-bottom: 1.5px solid #B8894A;
-    font-size: 10px;
-  }}
-  td {{ padding: 6px 8px; border-bottom: 1px solid #E5E1D8; }}
-  .summary {{ width: 48%; margin-left: auto; margin-top: 12px; }}
-  .summary td {{ padding: 4px 8px; border-bottom: 1px solid #E5E1D8; }}
-  .summary tr.total td {{ font-weight: 700; border-top: 1.5px solid #0B1F17; }}
-  .notice {{
-    margin-top: 16px;
-    padding: 8px 12px;
-    background: #F6F3EC;
-    border-left: 3px solid #B8894A;
-    font-size: 10.5px;
-  }}
-  .note {{ margin-top: 12px; font-size: 10.5px; }}
-  .policy {{ font-size: 10px; color: #444; }}
-  .policy ul {{ margin: 4px 0 0 18px; padding: 0; }}
-</style>
-</head>
-<body>
-  <header>
-    <h1>Quotation</h1>
-    <p>{company_name} · {company_email} · {company_phone}</p>
-  </header>
-  <table>
-    <tbody>
-      <tr><td><strong>Reference</strong></td><td>{ref}</td>
-          <td><strong>Prepared for</strong></td><td>{customer_name}</td></tr>
-      <tr><td><strong>Trip</strong></td><td>{trip_title}</td>
-          <td><strong>Phone</strong></td><td>{customer_phone}</td></tr>
-      <tr><td><strong>Dates</strong></td><td>{dates}</td>
-          <td><strong>Seats</strong></td><td>{quotation.seat_count}</td></tr>
-      <tr><td><strong>Valid until</strong></td><td>{valid_until}</td>
-          <td>{draft_label}</td><td></td></tr>
-    </tbody>
-  </table>
-  <h2>Price breakdown</h2>
-  <table>
-    <thead>
-      <tr>
-        <th>Description</th>
-        <th style='text-align:right'>Qty</th>
-        <th style='text-align:right'>Unit price</th>
-        <th style='text-align:right'>Amount</th>
-      </tr>
-    </thead>
-    <tbody>{items_html}</tbody>
-  </table>
-  <table class="summary">
-    <tbody>
-      {discount_row}
-      <tr class="total">
-        <td>Total</td><td style="text-align:right">{format_inr(quotation.total_inr)}</td>
-      </tr>
-    </tbody>
-  </table>
-  {note_section}
-  <div class="notice">
-    This quotation does not reserve seats. Prices and availability are confirmed only upon booking.
-  </div>
-  {cancellation_section}
-</body>
-</html>"""
-    # Rendering is slow CPU work, so it must not hold up every other request.
-    pdf_bytes = await run_in_threadpool(weasyprint.HTML(string=document_html).write_pdf)
-    return pdf_bytes, quotation.reference
+    await db.commit()
+    return await get_quotation(db, quotation.id)

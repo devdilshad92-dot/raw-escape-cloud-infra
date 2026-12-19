@@ -1,9 +1,11 @@
 from collections.abc import AsyncGenerator
+from pathlib import Path
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.rate_limit import (
     booking_rate_limiter,
@@ -52,6 +54,15 @@ def reset_rate_limiter() -> None:
     portal_session_rate_limiter.reset()
     lead_submit_rate_limiter.reset()
     weather_preview_rate_limiter.reset()
+
+
+@pytest.fixture(autouse=True)
+def private_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Private documents go to a throwaway folder, never to a real bucket."""
+    folder = tmp_path / "private"
+    monkeypatch.setattr(get_settings(), "local_private_dir", str(folder))
+    monkeypatch.setattr(get_settings(), "s3_private_bucket", "")
+    return folder
 
 
 @pytest.fixture

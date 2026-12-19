@@ -13,11 +13,13 @@ from app.schemas.quotations import (
     QuotationStatusUpdateRequest,
     QuotationUpdateRequest,
 )
+from app.services.brochure.service import check_brochure_rate_limit
+from app.services.quotation_documents import quotation_pdf_for
 from app.services.quotations import (
-    build_quotation_pdf,
     create_quotation,
     get_quotation,
     list_quotations,
+    revise_quotation,
     transition_quotation_status,
     update_quotation,
 )
@@ -78,18 +80,31 @@ async def admin_transition_quotation_status(
     return await transition_quotation_status(db, quotation_id, payload, admin=admin)
 
 
+@admin_quotations_router.post("/{quotation_id}/revise", response_model=QuotationResponse)
+async def admin_revise_quotation(
+    quotation_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+) -> QuotationResponse:
+    return await revise_quotation(db, quotation_id, admin=admin)
+
+
 @admin_quotations_router.get("/{quotation_id}/quotation.pdf")
 async def admin_get_quotation_pdf(
     quotation_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
-    _admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+    revision: Annotated[int | None, Query(ge=1)] = None,
 ) -> Response:
-    pdf_bytes, reference = await build_quotation_pdf(db, quotation_id)
+    """The issued PDF exactly as sent, or a live rendering while the quotation is a draft."""
+    check_brochure_rate_limit(str(admin.id))
+    pdf_bytes, reference, number = await quotation_pdf_for(db, quotation_id, revision)
+    suffix = f"-r{number}" if number > 1 else ""
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'attachment; filename="quotation-{reference}.pdf"',
+            "Content-Disposition": f'attachment; filename="quotation-{reference}{suffix}.pdf"',
             "Cache-Control": "private, no-store",
         },
     )
