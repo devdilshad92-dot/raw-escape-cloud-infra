@@ -17,6 +17,8 @@ from app.models import (
     EnquiryLead,
     FinanceApprovalStatus,
     FinanceEntry,
+    IncidentReport,
+    IncidentStatus,
     LeadStatus,
     Review,
     SiteSettings,
@@ -221,6 +223,42 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
                             batch_id=batch.id,
                         ),
                     )
+
+    if is_ops or is_leader:
+        incident_stmt = (
+            select(
+                IncidentReport.batch_id,
+                IncidentReport.severity,
+                Batch.batch_code,
+                Batch.start_date,
+                Trip.title,
+            )
+            .join(Batch, Batch.id == IncidentReport.batch_id)
+            .join(Trip, Trip.id == Batch.trip_id)
+            .where(IncidentReport.status == IncidentStatus.OPEN.value)
+        )
+        if is_batch_scoped(admin):
+            incident_stmt = incident_stmt.where(Batch.coordinator_admin_id == admin.id)
+        open_incidents = list((await db.execute(incident_stmt)).all())
+        by_batch: dict[object, list[tuple[str, str, date, str]]] = {}
+        for b_id, severity, batch_code, start_date, trip_title in open_incidents:
+            by_batch.setdefault(b_id, []).append((severity, batch_code, start_date, trip_title))
+        for b_id, items in by_batch.items():
+            has_urgent = any(sev in {"HIGH", "CRITICAL"} for sev, _, _, _ in items)
+            _, batch_code, start_date, trip_title = items[0]
+            count = len(items)
+            noun = "incident" if count == 1 else "incidents"
+            _add(
+                start_date,
+                AttentionItem(
+                    key="incident_open",
+                    severity="critical" if has_urgent else "medium",
+                    title=f"{trip_title} · {batch_code} has {count} open {noun}",
+                    count=count,
+                    tab="departures",
+                    batch_id=b_id,  # type: ignore[arg-type]
+                ),
+            )
 
     if can_refund:
         refunds_count = int(
