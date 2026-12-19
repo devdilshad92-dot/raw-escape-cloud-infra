@@ -26,6 +26,16 @@ if TYPE_CHECKING:
     from app.models.payment import Payment, Refund
 
 
+def born_under_18(dob: date, day: date) -> bool:
+    had_birthday = (day.month, day.day) >= (dob.month, dob.day)
+    return day.year - dob.year - (not had_birthday) < 18
+
+
+def same_person(one: str | None, other: str | None) -> bool:
+    """Names match, ignoring capitals and spacing."""
+    return " ".join((one or "").split()).casefold() == " ".join((other or "").split()).casefold()
+
+
 class PaymentOption(StrEnum):
     """How much of the booking total is collected online at checkout."""
 
@@ -329,7 +339,14 @@ class Traveler(TimestampMixin, Base):
     no_show_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     emergency_contact_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
     emergency_contact_phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    emergency_contact_relationship: Mapped[str | None] = mapped_column(String(40), nullable=True)
     medical_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Copied from the latest WaiverSignature; see `waiver_signed`.
+    waiver_signed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    waiver_signed_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    waiver_signed_as_minor: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     # Private S3 key of the traveller's ID photo for forest permits; never exposed or logged.
     id_photo_object_key: Mapped[str | None] = mapped_column(String(300), nullable=True)
     vehicle_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -355,6 +372,27 @@ class Traveler(TimestampMixin, Base):
     )
 
     booking: Mapped["Booking"] = relationship(back_populates="travelers")
+
+    def is_minor_on(self, day: date) -> bool | None:
+        """Under 18 on that day; null when neither date of birth nor age is known."""
+        if self.dob is not None:
+            return born_under_18(self.dob, day)
+        return None if self.age is None else self.age < 18
+
+    def waiver_signed(self, trek_start: date) -> bool:
+        """The signature is still this person's: same name, and signed as adult or minor."""
+        return (
+            self.waiver_signed_at is not None
+            and same_person(self.waiver_signed_name, self.full_name)
+            and self.waiver_signed_as_minor == bool(self.is_minor_on(trek_start))
+        )
+
+    @property
+    def has_emergency_contact(self) -> bool:
+        return bool(
+            (self.emergency_contact_name or "").strip()
+            and (self.emergency_contact_phone or "").strip()
+        )
 
     @property
     def id_photo_uploaded(self) -> bool:

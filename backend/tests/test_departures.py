@@ -517,7 +517,7 @@ async def test_partially_refunded_active_and_refund_pending_listed_only(
     checks = {c["key"]: c for c in detail["checks"]}
     assert checks["balances_cleared"]["detail"] == "₹500 due from 1 booking(s)"
     assert checks["traveller_details"]["detail"] == "2 of 2 missing"
-    assert checks["emergency_contacts"]["detail"] == "1 of 1 booking(s) missing"
+    assert checks["emergency_contacts"]["detail"] == "2 of 2 traveller(s) missing"
     assert checks["permits_taken"]["detail"] == "1 of 1 booking(s) pending"
 
     # Partially refunded booking can be checked in and counts toward checkedInCount.

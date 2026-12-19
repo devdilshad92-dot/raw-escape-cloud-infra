@@ -332,6 +332,7 @@ async def test_safety_profile_manifest_export_and_self_serve_balance(
         json={
             "emergencyContactName": "Suresh Krishnan",
             "emergencyContactPhone": "+919845009999",
+            "emergencyContactRelationship": "Brother",
             "bloodGroup": "O+",
             "medicalNotes": "Mild dust allergy",
             "waiverAccepted": True,

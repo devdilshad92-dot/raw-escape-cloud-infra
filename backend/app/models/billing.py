@@ -15,10 +15,12 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Uuid,
     event,
     false,
+    func,
     inspect,
     text,
 )
@@ -65,6 +67,34 @@ class BillingCounter(Base):
     fy_start_year: Mapped[int] = mapped_column(Integer, primary_key=True)
     last_number: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
+    )
+
+
+class BillingImageKind(StrEnum):
+    SIGNATURE = "SIGNATURE"
+    STAMP = "STAMP"
+
+
+class BillingImage(Base):
+    """A signature or stamp printed on issued documents.
+
+    Kept in the database, not in public media, so nobody can copy it from a link. Rows are never
+    changed: an issued document keeps pointing at the image it was issued with.
+    """
+
+    __tablename__ = "billing_images"
+    __table_args__ = (
+        CheckConstraint("kind IN ('SIGNATURE', 'STAMP')", name="valid_billing_image_kind"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    kind: Mapped[str] = mapped_column(String(12), nullable=False)
+    png_data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_by_admin_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("admin_users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
 

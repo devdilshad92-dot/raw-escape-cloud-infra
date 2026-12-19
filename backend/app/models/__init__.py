@@ -27,6 +27,8 @@ from app.models.billing import (
     BillingDocument,
     BillingDocumentKind,
     BillingDocumentState,
+    BillingImage,
+    BillingImageKind,
 )
 from app.models.booking import (
     TRAVELLING_STATUSES,
@@ -136,9 +138,13 @@ from app.models.vendor import (
     VendorPaymentMethod,
 )
 from app.models.waitlist import BatchWaitlistEntry
+from app.models.waiver import WaiverSignature, WaiverStatus, WaiverVersion
 from app.models.weather import WeatherForecastCache
 
 __all__ = [
+    "WaiverSignature",
+    "WaiverStatus",
+    "WaiverVersion",
     "BatchCostEstimate",
     "CostEstimateBasis",
     "BookingTransfer",
@@ -180,6 +186,8 @@ __all__ = [
     "BillingDocument",
     "BillingDocumentKind",
     "BillingDocumentState",
+    "BillingImage",
+    "BillingImageKind",
     "BatchChecklistTick",
     "BatchOperations",
     "BatchRoom",

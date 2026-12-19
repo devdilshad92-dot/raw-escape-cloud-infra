@@ -30,6 +30,8 @@ from app.models import (
     SiteSettings,
     StaffCapability,
     Trip,
+    WaiverStatus,
+    WaiverVersion,
 )
 from app.models.batch import is_batch_booking_closed
 from app.schemas.admin_cms import AdminBatchPnlRow
@@ -96,6 +98,7 @@ class DepartureBulkData:
     roster_bookings_by_batch: dict[uuid.UUID, list[Booking]] = field(default_factory=dict)
     vehicle_seats_by_batch: dict[uuid.UUID, list[int | None]] = field(default_factory=dict)
     room_beds_by_batch: dict[uuid.UUID, list[int]] = field(default_factory=dict)
+    waiver_in_force: bool = False
 
 
 def _record_audit(
@@ -130,12 +133,9 @@ def booking_details_missing(booking: Booking) -> int:
     return max(0, booking.seat_count - complete)
 
 
-def booking_has_emergency_contact(booking: Booking) -> bool:
-    """True when at least one traveller on the booking has an emergency contact name and phone."""
-    return any(
-        (t.emergency_contact_name or "").strip() and (t.emergency_contact_phone or "").strip()
-        for t in booking.travelers
-    )
+def emergency_contacts_missing(booking: Booking) -> int:
+    """Count seats whose traveller has no emergency contact name and phone."""
+    return max(0, booking.seat_count - sum(t.has_emergency_contact for t in booking.travelers))
 
 
 def effective_min_seats(
@@ -156,6 +156,7 @@ def evaluate_readiness(
     ticks: dict[str, tuple[datetime | None, str | None]],
     vehicle_seats: Sequence[int | None] = (),
     room_beds: Sequence[int] = (),
+    waiver_in_force: bool = False,
 ) -> ReadinessEvaluation:
     """Evaluate all auto and manual readiness checks for a departure batch."""
     active_seats = sum(b.seat_count for b in active_bookings)
@@ -227,12 +228,12 @@ def evaluate_readiness(
         )
     )
 
-    missing_ec = sum(1 for b in active_bookings if not booking_has_emergency_contact(b))
+    missing_ec = sum(emergency_contacts_missing(b) for b in active_bookings)
     ec_done = has_active and missing_ec == 0
     if not has_active:
         ec_detail: str | None = "No active bookings"
     elif missing_ec > 0:
-        ec_detail = f"{missing_ec} of {len(active_bookings)} booking(s) missing"
+        ec_detail = f"{missing_ec} of {active_seats} traveller(s) missing"
     else:
         ec_detail = None
     checks.append(
@@ -246,6 +247,28 @@ def evaluate_readiness(
             detail=ec_detail,
         )
     )
+
+    if waiver_in_force:
+        unsigned = active_seats - sum(
+            t.waiver_signed(batch.start_date) for b in active_bookings for t in b.travelers
+        )
+        if not has_active:
+            waiver_detail: str | None = "No active bookings"
+        elif unsigned > 0:
+            waiver_detail = f"{unsigned} of {active_seats} traveller(s) have not signed"
+        else:
+            waiver_detail = None
+        checks.append(
+            ReadinessCheckResponse(
+                key="waivers_signed",
+                fix="roster",
+                label="Waivers signed",
+                kind="auto",
+                mandatory=True,
+                done=has_active and unsigned <= 0,
+                detail=waiver_detail,
+            )
+        )
 
     if requires_permit:
         missing_permits = sum(1 for b in active_bookings if not b.forest_permit_taken)
@@ -442,6 +465,12 @@ async def load_departure_bulk_data(
     ).all():
         room_beds[batch_id].append(beds)
 
+    waiver_in_force = (
+        await db.scalar(
+            select(WaiverVersion.id).where(WaiverVersion.status == WaiverStatus.PUBLISHED.value)
+        )
+    ) is not None
+
     admins_by_id: dict[uuid.UUID, tuple[str, str | None]] = {}
     if admin_ids:
         admin_rows = (
@@ -461,6 +490,7 @@ async def load_departure_bulk_data(
         roster_bookings_by_batch=roster_bookings_by_batch,
         vehicle_seats_by_batch=vehicle_seats,
         room_beds_by_batch=room_beds,
+        waiver_in_force=waiver_in_force,
     )
 
 
@@ -491,6 +521,7 @@ def readiness_for(
         ticks=ticks_for_evaluation(bulk.ticks_by_batch.get(batch.id, {}), bulk.admins_by_id),
         vehicle_seats=bulk.vehicle_seats_by_batch.get(batch.id, []),
         room_beds=bulk.room_beds_by_batch.get(batch.id, []),
+        waiver_in_force=bulk.waiver_in_force,
     )
 
 
@@ -614,6 +645,8 @@ async def get_departure_detail(
                         forest_permit_taken=t.forest_permit_taken,
                         emergency_contact_name=t.emergency_contact_name,
                         emergency_contact_phone=t.emergency_contact_phone,
+                        emergency_contact_relationship=t.emergency_contact_relationship,
+                        waiver_signed=t.waiver_signed(batch.start_date),
                         vehicle_id=t.vehicle_id,
                         room_id=t.room_id,
                     )

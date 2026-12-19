@@ -76,6 +76,9 @@ class CancellationQuote:
     remaining_prices: dict[str, int]
     remaining_gear: list[dict[str, Any]]
     cancelled_gear: list[dict[str, Any]]
+    gear_value_inr: int
+    # Kept from the gear's price; null when staff entered one charge for everything.
+    gear_charge_inr: int | None
 
 
 def _paid_and_refunded_paise(booking: Booking) -> tuple[int, int]:
@@ -126,13 +129,43 @@ def _split_gear(
     return kept, cancelled
 
 
+def _gear_not_collected(
+    lines: list[dict[str, Any]], statuses: dict[tuple[str, str], str], *, days_before: int
+) -> list[CancelledGearSchema]:
+    """Every gear line the customer has not collected.
+
+    Gear nobody has recorded counts as not collected only until the trek starts, because after
+    that it may well be on someone's back.
+    """
+    totals: dict[tuple[str, str], int] = {}
+    for line in lines:
+        key = (str(line["item_id"]), str(line["mode"]))
+        status = statuses.get(key)
+        if status == GearFulfilmentStatus.NOT_ISSUED.value or (
+            status is None and days_before > 0
+        ):
+            totals[key] = totals.get(key, 0) + int(line["quantity"])
+    return [
+        CancelledGearSchema.model_validate({"item_id": item, "mode": mode, "quantity": quantity})
+        for (item, mode), quantity in totals.items()
+    ]
+
+
 def quote_cancellation(
-    booking: Booking, request: CancellationPreviewRequest, *, days_before: int
+    booking: Booking,
+    request: CancellationPreviewRequest,
+    *,
+    days_before: int,
+    gear_status: dict[tuple[str, str], str] | None = None,
 ) -> CancellationQuote:
     """Price a cancellation from the booking's own saved figures.
 
     The remaining travellers keep their share of every discount, so leaving a group never
     reprices the people who stay.
+
+    Gear is given back at its full price, whatever the fare's refund percentage, because it was
+    never collected. A no-show gets the policy's percentage instead. With `gear_status`, a
+    whole-booking cancellation adds all uncollected gear by itself.
     """
     seats = len(request.traveler_ids) + request.unnamed_seats
     if seats > booking.seat_count:
@@ -150,12 +183,24 @@ def quote_cancellation(
         # Rounding each discount down can outweigh a nearly free fare by a rupee or two.
         prices["subtotal_inr"] -= fare_left
         fare_left = 0
-    kept, cancelled_gear = _split_gear(list(booking.gear_addons or []), request.gear)
+    gear_lines = list(booking.gear_addons or [])
+    gear_in_full = request.kind != "NO_SHOW"
+    gear_request = request.gear
+    if whole and gear_in_full and gear_status is not None:
+        uncollected = _gear_not_collected(gear_lines, gear_status, days_before=days_before)
+        added = {(g.item_id, g.mode) for g in uncollected}
+        gear_request = [
+            *uncollected,
+            *(g for g in request.gear if (g.item_id, g.mode) not in added),
+        ]
+    kept, cancelled_gear = _split_gear(gear_lines, gear_request)
     gear_value = sum(int(line["line_total_inr"]) for line in cancelled_gear)
-    cancelled_value = fare_now - fare_left + gear_value
+    fare_value = fare_now - fare_left
+    cancelled_value = fare_value + gear_value
 
     snapshot = booking.cancellation_policy_snapshot
     percent: int | None = None
+    gear_charge: int | None = 0
     if snapshot:
         rules = CancellationRulesSchema.model_validate(snapshot["rules"])
         percent = rules.percent_for(request.kind, days_before)
@@ -168,10 +213,13 @@ def quote_cancellation(
             )
         charge = request.charge_inr
         percent = None
+        gear_charge = None
     elif percent is not None:
-        charge = cancelled_value - cancelled_value * percent // 100
+        gear_charge = 0 if gear_in_full else gear_value - gear_value * percent // 100
+        charge = fare_value - fare_value * percent // 100 + gear_charge
     else:
         charge = cancelled_value
+        gear_charge = None
 
     new_total = booking.total_amount_inr - cancelled_value + charge
     paid, refunded = _paid_and_refunded_paise(booking)
@@ -194,6 +242,8 @@ def quote_cancellation(
         remaining_prices=prices,
         remaining_gear=kept,
         cancelled_gear=cancelled_gear,
+        gear_value_inr=gear_value,
+        gear_charge_inr=gear_charge,
     )
 
 
@@ -221,7 +271,9 @@ async def load_booking(
 
 
 def checked_quote(
-    booking: Booking, request: CancellationPreviewRequest
+    booking: Booking,
+    request: CancellationPreviewRequest,
+    gear_status: dict[tuple[str, str], str],
 ) -> tuple[CancellationQuote, list[Traveler]]:
     """Validate the chosen seats against the booking as it is now, then price them."""
     if booking.status not in TRAVELLING_STATUSES:
@@ -238,7 +290,11 @@ def checked_quote(
     days_before = (booking.batch.start_date - today_ist()).days
     if request.kind == "NO_SHOW" and days_before > 0:
         raise ConflictError("A no-show can only be recorded from the trek's start date.")
-    return quote_cancellation(booking, request, days_before=days_before), chosen
+    _ensure_gear_not_handed_over(request.gear, gear_status)
+    quote = quote_cancellation(
+        booking, request, days_before=days_before, gear_status=gear_status
+    )
+    return quote, chosen
 
 
 async def gear_statuses(db: AsyncSession, booking_id: uuid.UUID) -> dict[tuple[str, str], str]:
@@ -270,9 +326,17 @@ async def preview_cancellation(
     db: AsyncSession, booking_id: uuid.UUID, request: CancellationPreviewRequest
 ) -> CancellationQuoteResponse:
     booking = await load_booking(db, booking_id)
-    quote, _ = checked_quote(booking, request)
     gear_status = await gear_statuses(db, booking_id)
-    _ensure_gear_not_handed_over(request.gear, gear_status)
+    quote, _ = checked_quote(booking, request, gear_status)
+
+    def gear_options(lines: list[dict[str, Any]]) -> list[CancellationGearOption]:
+        return [
+            CancellationGearOption.model_validate(
+                {**g, "status": gear_status.get((str(g["item_id"]), str(g["mode"])))}
+            )
+            for g in lines
+        ]
+
     return CancellationQuoteResponse(
         seats=quote.seats,
         remaining_seats=booking.seat_count - quote.seats,
@@ -289,12 +353,10 @@ async def preview_cancellation(
         refunded_paise=quote.refunded_paise,
         refundable_paise=quote.refundable_paise,
         balance_due_inr=quote.balance_due_inr,
-        gear_to_review=[
-            CancellationGearOption.model_validate(
-                {**g, "status": gear_status.get((str(g["item_id"]), str(g["mode"])))}
-            )
-            for g in quote.remaining_gear
-        ],
+        gear_to_review=gear_options(quote.remaining_gear),
+        cancelled_gear=gear_options(quote.cancelled_gear),
+        gear_value_inr=quote.gear_value_inr,
+        gear_charge_inr=quote.gear_charge_inr,
         invoice_needs_correction=await has_issued_invoice(db, booking.id),
     )
 
@@ -415,8 +477,7 @@ async def confirm_cancellation(
     if earlier is not None:
         return await _confirm_response(db, booking.id, earlier, replay=True)
 
-    quote, chosen = checked_quote(booking, payload)
-    _ensure_gear_not_handed_over(payload.gear, await gear_statuses(db, booking.id))
+    quote, chosen = checked_quote(booking, payload, await gear_statuses(db, booking.id))
     if quote.needs_manual_charge:
         raise ConflictError(
             "No cancellation policy applies to this booking. Enter the cancellation charge."
@@ -497,6 +558,7 @@ async def confirm_cancellation(
                 "whole_booking": quote.whole_booking,
                 "charge_inr": quote.charge_inr,
                 "refundable_paise": quote.refundable_paise,
+                "gear_value_inr": quote.gear_value_inr,
                 "charge_entered_by_hand": payload.charge_inr is not None,
             },
         )

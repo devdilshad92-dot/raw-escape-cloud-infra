@@ -5,6 +5,7 @@ import re
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 import openpyxl
@@ -34,6 +35,7 @@ from app.models import (
 from app.services.billing import fy_label, fy_start_year_for
 from app.services.billing_pdf import render_billing_document_html
 from app.services.finance import get_batch_finance, get_finance_pnl
+from tests.test_carousel_image_upload import _image_bytes
 from tests.test_gst import make_test_gstin
 from tests.test_offline_bookings_and_exports import _seed_trip_and_batch
 from tests.test_rbac_team import _make_admin
@@ -1137,3 +1139,69 @@ async def test_cancelled_booking_flags_invoice_and_unshare_is_audited(
     detail = (await client.get(path, headers=ops_headers)).json()
     assert detail["item"]["isOutdated"] is True
     assert "billing.document_unshared" in [row["action"] for row in detail["auditHistory"]]
+
+
+@pytest.mark.asyncio
+async def test_signature_is_private_and_only_on_documents_issued_after_it(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    await _ensure_site_settings(db_session)
+    _trip, batch = await _seed_trip_and_batch(db_session)
+    _, super_headers = await _make_admin(db_session, AdminRoleSlug.SUPER_ADMIN)
+    _, fin_headers = await _make_admin(db_session, AdminRoleSlug.FINANCE_MANAGER)
+    first, _ = await _make_booking_with_payment(db_session, batch)
+    second, _ = await _make_booking_with_payment(db_session, batch)
+    base = "/api/admin/billing"
+    png = _image_bytes("PNG", (1600, 400))
+
+    async def upload(kind: str, headers: dict[str, str], data: bytes = png) -> Any:
+        return await client.post(
+            f"{base}/images/{kind}", headers=headers, files={"file": ("s.png", data, "image/png")}
+        )
+
+    async def invoice(booking_id: uuid.UUID) -> str:
+        res = await client.post(
+            f"{base}/bookings/{booking_id}/invoice", headers=fin_headers, json={}
+        )
+        assert res.status_code in (200, 201), res.text
+        return str(res.json()["id"])
+
+    async def html_of(doc_id: str) -> str:
+        pages: list[str] = []
+        with _mock_pdf_capture(pages):
+            res = await client.get(f"{base}/documents/{doc_id}/pdf", headers=fin_headers)
+        assert res.status_code == 200, res.text
+        return pages[0]
+
+    before = await invoice(first.id)
+    assert (await upload("SIGNATURE", fin_headers)).status_code == 403
+    assert (await upload("SIGNATURE", super_headers, b"not an image")).status_code == 415
+    sign = (await upload("SIGNATURE", super_headers)).json()
+    stamp = (await upload("STAMP", super_headers)).json()
+    url = f"{base}/images/{sign['id']}"
+    assert (await client.get(url)).status_code == 401
+    assert (await client.get(url, headers=fin_headers)).status_code == 403
+    assert (await client.get(url, headers=super_headers)).json() == sign
+
+    settings = (await client.get(f"{base}/settings", headers=super_headers)).json()
+    swapped = {**settings, "signatureImageId": stamp["id"]}
+    res = await client.put(f"{base}/settings", headers=super_headers, json=swapped)
+    assert res.status_code == 404
+    settings |= {
+        "signatureImageId": sign["id"],
+        "stampImageId": stamp["id"],
+        "signatoryName": "Asha <Menon>",
+    }
+    res = await client.put(f"{base}/settings", headers=super_headers, json=settings)
+    assert res.status_code == 200, res.text
+
+    after = await invoice(second.id)
+    signed = await html_of(after)
+    assert sign["dataUri"] in signed and stamp["dataUri"] in signed
+    assert "Asha &lt;Menon&gt;" in signed
+    assert "signatory-for" not in await html_of(before)
+
+    # Taking the signature off the settings leaves the issued document as it was.
+    settings |= {"signatureImageId": None, "stampImageId": None, "signatoryName": None}
+    await client.put(f"{base}/settings", headers=super_headers, json=settings)
+    assert sign["dataUri"] in await html_of(after)

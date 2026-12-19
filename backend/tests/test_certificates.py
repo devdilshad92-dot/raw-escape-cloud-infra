@@ -18,10 +18,11 @@ from app.services.certificates import (
     normalize_certificate_code,
     render_certificates_html,
 )
+from tests.contacts import LEAD_CONTACT
 from tests.test_promo_codes import BOOKINGS_URL, _auth_headers, _batch, _booking_payload
 
 COMPLETE = {"status": "COMPLETED", "reason": "Trek finished"}
-TRAVELERS = [{"fullName": "Asha Menon"}, {"fullName": "Rahul Nair"}]
+TRAVELERS = [{"fullName": "Asha Menon", **LEAD_CONTACT}, {"fullName": "Rahul Nair"}]
 
 
 def _status_url(booking: Booking) -> str:

@@ -10,6 +10,7 @@ from app.core.exceptions import ConflictError
 from app.models import Base, Batch, Booking, BookingStatus, Trip
 from app.schemas.booking import BookingCreateRequest
 from app.services.booking import create_seat_reservation, release_expired_reservations
+from tests.contacts import LEAD_CONTACT
 
 
 async def _create_open_batch(
@@ -67,7 +68,7 @@ async def test_reserve_seats_full_flow_and_marks_batch_full(
             "pickupPoint": "Indiranagar",
             "whatsappOptIn": True,
             "travelers": [
-                {"fullName": "Arjun Nair", "age": 27},
+                {"fullName": "Arjun Nair", "age": 27, **LEAD_CONTACT},
                 {"fullName": "Meera Menon", "age": 26},
             ],
         },

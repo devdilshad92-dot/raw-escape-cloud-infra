@@ -339,3 +339,25 @@ body {
   white-space: pre-line;
   margin: 2pt 0 0;
 }
+
+.signatory {
+  margin: 14pt 0 0 auto;
+  width: 70mm;
+  text-align: right;
+  break-inside: avoid;
+}
+
+.signatory p {
+  margin: 0;
+  font-size: 8.5pt;
+}
+
+.signatory-images img {
+  max-height: 22mm;
+  max-width: 32mm;
+  vertical-align: bottom;
+}
+
+.signatory-name {
+  font-weight: 700;
+}

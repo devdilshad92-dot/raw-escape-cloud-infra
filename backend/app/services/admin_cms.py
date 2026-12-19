@@ -1638,6 +1638,7 @@ async def create_admin_offline_booking(
                     id_proof_number=item.id_proof_number,
                     emergency_contact_name=item.emergency_contact_name,
                     emergency_contact_phone=item.emergency_contact_phone,
+                    emergency_contact_relationship=item.emergency_contact_relationship,
                     medical_notes=item.medical_notes,
                 )
             )

@@ -20,6 +20,7 @@ from app.models import (
     BookingSource,
     BookingStatus,
     EnquiryLead,
+    Traveler,
 )
 
 MAX_EXPORT_ROWS = 1000
@@ -127,6 +128,34 @@ async def load_export_bookings(
     return list(result.scalars().all())
 
 
+WAIVER_SIGNED = "Signed"
+# The old tick box: one person accepted for everyone, and nobody signed.
+WAIVER_TICKED = "Accepted online, not signed"
+WAIVER_PENDING = "Pending"
+
+
+def _waiver_label(booking: Booking, traveler: Traveler) -> str:
+    if booking.batch and traveler.waiver_signed(booking.batch.start_date):
+        return WAIVER_SIGNED
+    return WAIVER_TICKED if booking.waiver_accepted_at else WAIVER_PENDING
+
+
+def _booking_waiver_label(booking: Booking) -> str:
+    """Signed only when every seat's traveller has signed."""
+    labels = [_waiver_label(booking, t) for t in booking.travelers]
+    if len(labels) >= booking.seat_count and all(x == WAIVER_SIGNED for x in labels):
+        return WAIVER_SIGNED
+    signed = labels.count(WAIVER_SIGNED)
+    if signed:
+        return f"{signed} of {booking.seat_count} signed"
+    return WAIVER_TICKED if booking.waiver_accepted_at else WAIVER_PENDING
+
+
+def _waiver_badge(label: str) -> str:
+    css = "paid" if label == WAIVER_SIGNED else "due"
+    return f"<span class='{css}'>Waiver: {label}</span>"
+
+
 def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
     """Build a 2-sheet Excel workbook (`Bookings & Revenue` + `Traveller Manifest`)."""
     wb = openpyxl.Workbook()
@@ -198,7 +227,7 @@ def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
                 b.balance_due_inr,
                 "Yes" if b.checked_in_at else "No",
                 sanitize_excel_cell(b.blood_group or ""),
-                "Signed" if b.waiver_accepted_at else "Pending",
+                _booking_waiver_label(b),
                 sanitize_excel_cell(b.medical_notes or ""),
                 sanitize_excel_cell(b.offline_payment_note or b.notes or ""),
             ]
@@ -270,6 +299,7 @@ def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
         "Phone",
         "Emergency Contact",
         "Emergency Phone",
+        "Emergency Relationship",
         "Blood Group",
         "Medical Notes",
         "Waiver Status",
@@ -288,7 +318,6 @@ def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
         batch_code = b.batch.batch_code if b.batch else ""
         gear_text = _gear_summary(b)
         travelers = b.travelers or []
-        waiver_status = "Signed" if b.waiver_accepted_at else "Pending"
         blood_group = sanitize_excel_cell(b.blood_group or "")
         booking_medical = sanitize_excel_cell(b.medical_notes or "")
         if not travelers:
@@ -303,9 +332,10 @@ def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
                     sanitize_excel_cell(b.lead_phone),
                     "",
                     "",
+                    "",
                     blood_group,
                     booking_medical,
-                    waiver_status,
+                    _booking_waiver_label(b),
                     sanitize_excel_cell(b.pickup_point or ""),
                     sanitize_excel_cell(gear_text),
                     b.balance_due_inr,
@@ -326,9 +356,10 @@ def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
                     sanitize_excel_cell(t.phone or b.lead_phone),
                     sanitize_excel_cell(t.emergency_contact_name or ""),
                     sanitize_excel_cell(t.emergency_contact_phone or ""),
+                    sanitize_excel_cell(t.emergency_contact_relationship or ""),
                     blood_group,
                     sanitize_excel_cell(t.medical_notes or b.medical_notes or ""),
-                    waiver_status,
+                    _waiver_label(b, t),
                     sanitize_excel_cell(b.pickup_point or ""),
                     sanitize_excel_cell(gear_text),
                     b.balance_due_inr,
@@ -365,11 +396,6 @@ def build_manifest_pdf(bookings: list[Booking]) -> bytes:
         else:
             balance_badge = '<span class="paid">Paid</span>'
 
-        waiver_badge = (
-            "<span class='paid'>Waiver: Signed</span>"
-            if b.waiver_accepted_at
-            else "<span class='due'>Waiver: Pending</span>"
-        )
         blood_text = html.escape(b.blood_group or "—")
         medical_text = html.escape(b.medical_notes or "")
 
@@ -377,6 +403,8 @@ def build_manifest_pdf(bookings: list[Booking]) -> bytes:
         for idx, t in enumerate(b.travelers or []):
             ec_name = html.escape(t.emergency_contact_name or "Missing")
             ec_phone = html.escape(t.emergency_contact_phone or "—")
+            if t.emergency_contact_relationship:
+                ec_name += f" ({html.escape(t.emergency_contact_relationship)})"
             t_name = html.escape(t.full_name)
             t_age = f", {t.age}y" if t.age else ""
             t_phone = html.escape(t.phone or b.lead_phone)
@@ -384,7 +412,8 @@ def build_manifest_pdf(bookings: list[Booking]) -> bytes:
             traveler_lines.append(
                 f"<div><strong>{t_name}{t_age}</strong> "
                 f"<small>[{role_tag}]</small> ({t_phone})<br/>"
-                f"<small>EC: {ec_name} · {ec_phone}</small></div>"
+                f"<small>EC: {ec_name} · {ec_phone}<br/>"
+                f"{_waiver_badge(_waiver_label(b, t))}</small></div>"
             )
         if not traveler_lines:
             traveler_lines.append(
@@ -392,8 +421,8 @@ def build_manifest_pdf(bookings: list[Booking]) -> bytes:
                 f"({html.escape(b.lead_phone)})</div>"
             )
         traveler_lines.append(
-            f"<div style='margin-top:3px'><small>Blood: <strong>{blood_text}</strong> · "
-            f"{waiver_badge}</small></div>"
+            f"<div style='margin-top:3px'><small>Blood: <strong>{blood_text}</strong>"
+            f"</small></div>"
         )
         if medical_text:
             traveler_lines.append(f"<div><small>Medical: {medical_text}</small></div>")

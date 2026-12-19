@@ -314,6 +314,20 @@
   </div>
   {% endif %}
 
+  {% if signatory %}
+  <div class="signatory">
+    {% if signature_uri or stamp_uri %}
+    <div class="signatory-images">
+      {% if stamp_uri %}<img class="stamp-image" src="{{ stamp_uri }}" alt="Company stamp">{% endif %}
+      {% if signature_uri %}<img class="signature-image" src="{{ signature_uri }}" alt="Signature">{% endif %}
+    </div>
+    {% endif %}
+    <p class="signatory-for">For {{ business.name }}</p>
+    {% if signatory.name %}<p class="signatory-name">{{ signatory.name }}</p>{% endif %}
+    {% if signatory.title %}<p class="signatory-title">{{ signatory.title }}</p>{% endif %}
+  </div>
+  {% endif %}
+
   <footer class="footer">
     <p class="thanks">Thank you for choosing {{ business.name }}</p>
     {% if business.footer %}

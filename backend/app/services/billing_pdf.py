@@ -1,5 +1,6 @@
 """Render billing document snapshots (invoice, payment/refund receipts) to HTML and PDF."""
 
+import base64
 import re
 from datetime import date
 from typing import Any
@@ -13,6 +14,10 @@ from app.services.brochure.image_fetch import fetch_image_as_data_uri
 from app.services.brochure.renderer import _jinja_env, _read_css, font_faces_css
 from app.services.brochure.service import _to_pdf
 from app.services.public_catalog import format_paise
+
+
+def png_data_uri(data: bytes) -> str:
+    return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
 
 
 def format_display_date(value: date | str | None) -> str:
@@ -49,6 +54,7 @@ def _build_template_context(
     snapshot: dict[str, Any],
     logo_data_uri: str | None,
     for_pdf: bool,
+    images: dict[str, str],
 ) -> dict[str, Any]:
     business = snapshot.get("business") or {}
     customer = snapshot.get("customer") or {}
@@ -160,6 +166,10 @@ def _build_template_context(
         "payment_status_label": _payment_status_text(totals),
         "show_payment_instructions": kind == "INVOICE" and totals["balance_paise"] > 0,
         "logo_data_uri": logo_data_uri,
+        # A draft is not a signed document, so it never carries the signature.
+        "signatory": business.get("signatory") if state != "DRAFT" else None,
+        "signature_uri": images.get("signature_image_id"),
+        "stamp_uri": images.get("stamp_image_id"),
         "font_faces_css": Markup(font_faces_css(inline=not for_pdf)),
         "billing_css": Markup(_read_css("billing_document.css")),
     }
@@ -174,6 +184,7 @@ def render_billing_document_html(
     void_reason: str | None,
     snapshot: dict[str, Any],
     for_pdf: bool = True,
+    images: dict[str, str] | None = None,
 ) -> str:
     """Render billing snapshot HTML (fetches logo safely; omits it on failure)."""
     logo_url = (snapshot.get("business") or {}).get("logo_url")
@@ -189,6 +200,7 @@ def render_billing_document_html(
         snapshot=snapshot,
         logo_data_uri=logo_data_uri,
         for_pdf=for_pdf,
+        images=images or {},
     )
     return _jinja_env().get_template("billing_document.html.j2").render(**ctx)
 
@@ -201,6 +213,7 @@ async def render_billing_document_pdf(
     issue_date: date | None,
     void_reason: str | None,
     snapshot: dict[str, Any],
+    images: dict[str, str] | None = None,
 ) -> bytes:
     """Render a billing document snapshot to A4 PDF bytes using the brochure engine."""
     html = await run_in_threadpool(
@@ -212,6 +225,7 @@ async def render_billing_document_pdf(
         void_reason=void_reason,
         snapshot=snapshot,
         for_pdf=True,
+        images=images,
     )
     return await _to_pdf(html)
 

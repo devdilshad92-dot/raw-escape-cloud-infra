@@ -49,6 +49,7 @@ from app.api.routes.public import public_router
 from app.api.routes.questions import admin_questions_router, public_questions_router
 from app.api.routes.system import status_router
 from app.api.routes.waitlist import admin_waitlist_router, public_waitlist_router
+from app.api.routes.waivers import admin_waivers_router, public_waivers_router
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(admin_analytics_router)
@@ -58,6 +59,8 @@ api_router.include_router(admin_availability_router)
 api_router.include_router(admin_billing_router)
 api_router.include_router(admin_booking_actions_router)
 api_router.include_router(admin_cancellations_router)
+api_router.include_router(admin_waivers_router)
+api_router.include_router(public_waivers_router)
 api_router.include_router(admin_travel_credits_router)
 api_router.include_router(admin_insights_router)
 api_router.include_router(admin_change_requests_router)

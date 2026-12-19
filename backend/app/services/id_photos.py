@@ -7,17 +7,19 @@ short-lived presigned GET URLs. Object keys and ID details are never logged.
 import logging
 import re
 import uuid
+from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from starlette.concurrency import run_in_threadpool
 
 from app.core.clock import today_ist
 from app.core.config import get_settings
 from app.core.exceptions import AppError, ConflictError, NotFoundError
 from app.core.rate_limit import booking_update_rate_limiter
 from app.integrations.s3.client import S3Presigner
-from app.models import AdminUser, AuditLog, Booking, Traveler
+from app.models import AdminUser, AuditLog, Batch, Booking, Traveler
 from app.schemas.media import (
     IdPhotoUploadRequest,
     IdPhotoUploadUrlResponse,
@@ -34,6 +36,7 @@ logger = logging.getLogger(__name__)
 
 ID_PHOTO_MAX_BYTES = 5 * 1024 * 1024
 _EXTENSIONS = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
+_KEY_PREFIX = re.compile(r"^permits/bookings/[^/]+/[0-9a-f-]{36}/(?=[^/]+$)")
 _KEY_SUFFIX = re.compile(r"^[0-9a-f]{32}\.(jpg|png|webp)$")
 
 
@@ -178,3 +181,66 @@ async def issue_id_photo_view_url(
     )
     await db.commit()
     return IdPhotoViewUrlResponse(view_url=view_url, expires_in_seconds=expires_in)
+
+
+async def delete_expired_id_photos(
+    db: AsyncSession, *, presigner: S3Presigner, limit: int = 100
+) -> int:
+    """Delete ID photos once the retention period after the trek has passed.
+
+    Includes cancelled travellers. Each photo is committed alone and one that fails is left for
+    the next run, so a storage problem never blocks the rest.
+    """
+    settings = get_settings()
+    cutoff = today_ist() - timedelta(days=settings.id_photo_retention_days)
+    due = list(
+        await db.scalars(
+            select(Traveler.id)
+            .join(Booking, Booking.id == Traveler.booking_id)
+            .join(Batch, Batch.id == Booking.batch_id)
+            .where(Traveler.id_photo_object_key.is_not(None), Batch.end_date < cutoff)
+            .order_by(Batch.end_date, Traveler.id)
+            .limit(limit)
+        )
+    )
+    if due and not settings.s3_private_bucket:
+        logger.error("%d ID photo(s) are due for deletion but no bucket is set.", len(due))
+        return 0
+    deleted = 0
+    for traveler_id in due:
+        traveler = await db.scalar(
+            select(Traveler)
+            .where(Traveler.id == traveler_id, Traveler.id_photo_object_key.is_not(None))
+            .with_for_update(skip_locked=True)
+            .execution_options(populate_existing=True)
+        )
+        if traveler is None:
+            continue
+        # The folder also holds earlier photos the customer replaced. Take it from the saved key:
+        # a traveller moved to another booking keeps the first booking's folder.
+        prefix = _KEY_PREFIX.match(traveler.id_photo_object_key or "")
+        try:
+            if prefix is None:
+                raise ValueError("Unexpected ID photo key.")
+            await run_in_threadpool(
+                presigner.delete_prefix, bucket=settings.s3_private_bucket, prefix=prefix.group()
+            )
+        except Exception as exc:  # noqa: BLE001 - storage errors must not stop the others
+            await db.rollback()
+            # Only the error's type: its text can contain the private key.
+            logger.error(
+                "ID photo of traveller %s was not deleted (%s)", traveler_id, type(exc).__name__
+            )
+            continue
+        traveler.id_photo_object_key = None
+        db.add(
+            AuditLog(
+                action="traveler.id_photo_deleted",
+                resource_type="traveler",
+                resource_id=str(traveler_id),
+                details={"retention_days": settings.id_photo_retention_days},
+            )
+        )
+        await db.commit()
+        deleted += 1
+    return deleted

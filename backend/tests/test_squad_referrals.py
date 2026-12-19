@@ -7,6 +7,7 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import AdminRoleSlug, Batch, SiteSettings, Trip
+from tests.contacts import LEAD_CONTACT
 from tests.test_promo_codes import _auth_headers
 
 
@@ -96,7 +97,7 @@ async def test_confirmed_booking_generates_squad_code_and_friend_redeems_discoun
             "leadName": "Aarav Menon",
             "leadEmail": "aarav@example.com",
             "leadPhone": "+919845000001",
-            "travelers": [{"fullName": "Aarav Menon"}],
+            "travelers": [{"fullName": "Aarav Menon", **LEAD_CONTACT}],
         },
     )
     assert res1.status_code == 201, res1.text
@@ -154,7 +155,7 @@ async def test_confirmed_booking_generates_squad_code_and_friend_redeems_discoun
             "leadEmail": "aarav@example.com",
             "leadPhone": "+919845000001",
             "referralCode": squad_code,
-            "travelers": [{"fullName": "Aarav Menon"}],
+            "travelers": [{"fullName": "Aarav Menon", **LEAD_CONTACT}],
         },
     )
     assert self_ref.status_code == 422
@@ -169,7 +170,7 @@ async def test_confirmed_booking_generates_squad_code_and_friend_redeems_discoun
             "leadEmail": "friend@example.com",
             "leadPhone": "+919845000002",
             "referralCode": squad_code,
-            "travelers": [{"fullName": "Friend Trekker"}],
+            "travelers": [{"fullName": "Friend Trekker", **LEAD_CONTACT}],
         },
     )
     assert res2.status_code == 201, res2.text

@@ -17,6 +17,7 @@ from app.main import app
 from app.models import AdminRoleSlug, Batch, EnquiryLead, SiteSettings, Trip
 from app.services import leads as leads_service
 from app.services.leads import score_lead
+from tests.contacts import LEAD_CONTACT
 from tests.test_promo_codes import _auth_headers
 
 URL = "/api/public/leads"
@@ -264,7 +265,7 @@ async def test_leads_convert_when_the_same_phone_books_online_or_offline(
             "leadName": "Online Booker",
             "leadEmail": "online@example.com",
             "leadPhone": "+91 98450-12350",
-            "travelers": [{"fullName": "Online Booker"}],
+            "travelers": [{"fullName": "Online Booker", **LEAD_CONTACT}],
         },
     )
     assert online.status_code == 201, online.text

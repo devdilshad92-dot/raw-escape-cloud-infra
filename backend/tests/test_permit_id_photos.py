@@ -1,14 +1,19 @@
 """Traveller ID photo uploads for forest-permit treks: share-link auth and admin-only viewing."""
 
+import uuid
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import today_ist
 from app.core.config import get_settings
 from app.integrations.s3.client import get_s3_presigner
 from app.main import app
-from app.models import AdminRoleSlug, AuditLog, Traveler
+from app.models import AdminRoleSlug, AdminUser, AuditLog, Batch, Booking, Traveler, Trip
+from app.services.id_photos import delete_expired_id_photos
 from tests.test_manifest_and_finance_pnl import _quick_offline_booking
 from tests.test_offline_bookings_and_exports import _seed_trip_and_batch
 from tests.test_promo_codes import _auth_headers
@@ -18,6 +23,14 @@ class FakePresigner:
     def __init__(self) -> None:
         self.put_keys: list[str] = []
         self.get_keys: list[str] = []
+        self.deleted_prefixes: list[str] = []
+        self.fail_for: str | None = None
+
+    def delete_prefix(self, *, bucket: str, prefix: str) -> int:
+        if self.fail_for and self.fail_for in prefix:
+            raise RuntimeError("storage is down")
+        self.deleted_prefixes.append(prefix)
+        return 1
 
     def generate_presigned_put_url(
         self,
@@ -156,3 +169,57 @@ async def test_admin_id_photo_view_is_ops_only_and_audited(
     )
     assert log is not None and log.resource_id == traveler_id
     assert key not in str(log.details)
+
+
+@pytest.mark.asyncio
+async def test_id_photos_are_deleted_30_days_after_the_trek(
+    client: AsyncClient, db_session: AsyncSession, presigner: FakePresigner
+) -> None:
+    travelers, batches = [], []
+    for days_ago in (31, 30, 40):
+        booking, _ = await _booking(client, db_session, requires_permit=True)
+        stored = await db_session.get(Booking, uuid.UUID(booking["id"]))
+        assert stored is not None
+        batch = await db_session.get(Batch, stored.batch_id)
+        traveler = await db_session.get(Traveler, uuid.UUID(booking["travelers"][0]["id"]))
+        assert batch is not None and traveler is not None
+        trip = await db_session.get(Trip, batch.trip_id)
+        assert trip is not None
+        trip.slug = f"permit-trek-{days_ago}"
+        for admin in await db_session.scalars(select(AdminUser)):
+            admin.email = f"{admin.id}@rawescape.in"
+        batch.start_date = today_ist() - timedelta(days=days_ago + 2)
+        batch.end_date = today_ist() - timedelta(days=days_ago)
+        traveler.id_photo_object_key = (
+            f"permits/bookings/{booking['publicReference']}/{traveler.id}/{uuid.uuid4().hex}.jpg"
+        )
+        travelers.append(traveler)
+        batches.append(batch)
+    # Cancelled travellers are covered too; the third one's storage is failing.
+    travelers[0].cancelled_at = datetime.now(UTC)
+    await db_session.commit()
+    ids = [t.id for t in travelers]
+    prefix = travelers[0].id_photo_object_key.rsplit("/", 1)[0] + "/"
+    presigner.fail_for = str(ids[2])
+
+    assert await delete_expired_id_photos(db_session, presigner=presigner) == 1
+    assert presigner.deleted_prefixes == [prefix]
+    left = {
+        t.id: t.id_photo_object_key
+        for t in await db_session.scalars(
+            select(Traveler).execution_options(populate_existing=True)
+        )
+    }
+    assert left[ids[0]] is None
+    assert left[ids[1]] and left[ids[2]]
+    logs = list(
+        await db_session.scalars(
+            select(AuditLog).where(AuditLog.action == "traveler.id_photo_deleted")
+        )
+    )
+    assert [log.resource_id for log in logs] == [str(ids[0])]
+
+    # The failed one is tried again on the next run.
+    presigner.fail_for = None
+    assert await delete_expired_id_photos(db_session, presigner=presigner) == 1
+    assert await delete_expired_id_photos(db_session, presigner=presigner) == 0

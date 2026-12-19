@@ -737,7 +737,7 @@ async def scan_checkin_code(
     booking = (
         await db.execute(
             select(Booking)
-            .options(selectinload(Booking.travelers))
+            .options(selectinload(Booking.travelers), selectinload(Booking.batch))
             .where(
                 Booking.batch_id == batch_id,
                 Booking.public_reference == reference,
@@ -774,6 +774,8 @@ async def scan_checkin_code(
                 forest_permit_taken=t.forest_permit_taken,
                 emergency_contact_name=t.emergency_contact_name,
                 emergency_contact_phone=t.emergency_contact_phone,
+                emergency_contact_relationship=t.emergency_contact_relationship,
+                waiver_signed=t.waiver_signed(booking.batch.start_date),
                 vehicle_id=t.vehicle_id,
                 room_id=t.room_id,
             )

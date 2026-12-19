@@ -342,6 +342,7 @@ def _map_booking_response(
                 forest_permit_taken=traveler.forest_permit_taken,
                 emergency_contact_name=traveler.emergency_contact_name,
                 emergency_contact_phone=traveler.emergency_contact_phone,
+                emergency_contact_relationship=traveler.emergency_contact_relationship,
                 id_photo_uploaded=traveler.id_photo_uploaded,
             )
             for traveler in booking.travelers
@@ -683,6 +684,7 @@ async def create_seat_reservation(
                 id_proof_number=traveler.id_proof_number,
                 emergency_contact_name=traveler.emergency_contact_name,
                 emergency_contact_phone=traveler.emergency_contact_phone,
+                emergency_contact_relationship=traveler.emergency_contact_relationship,
                 medical_notes=traveler.medical_notes,
             )
         )
@@ -940,12 +942,12 @@ async def update_safety_profile(
         if not _keeps_stored_id(item.id_proof_number):
             traveler.id_proof_number = item.id_proof_number
 
-    for idx, traveler in enumerate(booking.travelers):
-        if idx == 0 or not traveler.emergency_contact_name:
-            traveler.emergency_contact_name = payload.emergency_contact_name
-            traveler.emergency_contact_phone = payload.emergency_contact_phone
-        if idx == 0:
-            traveler.medical_notes = booking.medical_notes
+    # Only the lead's own contact: the others may have different people to call.
+    for lead in booking.travelers[:1]:
+        lead.emergency_contact_name = payload.emergency_contact_name
+        lead.emergency_contact_phone = payload.emergency_contact_phone
+        lead.emergency_contact_relationship = payload.emergency_contact_relationship
+        lead.medical_notes = booking.medical_notes
 
     await db.commit()
     refreshed = await _load_booking_with_relations(db, booking_id=booking.id)
@@ -988,6 +990,7 @@ async def update_emergency_contacts(
             raise NotFoundError("Traveller was not found on this booking.")
         traveler.emergency_contact_name = contact.name
         traveler.emergency_contact_phone = contact.phone
+        traveler.emergency_contact_relationship = contact.relationship
     await db.commit()
     # Never log the contact details themselves.
     logger.info(

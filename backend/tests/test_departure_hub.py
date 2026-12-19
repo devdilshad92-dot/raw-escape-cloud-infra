@@ -97,11 +97,13 @@ def _contacts(travelers: list[Traveler], **override: Any) -> dict[str, Any]:
                 "travelerId": str(travelers[0].id),
                 "name": "  Meena   Rao ",
                 "phone": "+91 98450 12345",
+                "relationship": " Mother ",
             },
             {
                 "travelerId": str(travelers[1].id),
                 "name": "Kiran",
                 "phone": "080-2222-3333",
+                "relationship": "Friend",
                 **override,
             },
         ]
@@ -140,6 +142,7 @@ async def test_owner_adds_emergency_contacts(client: AsyncClient, db_session: As
     by_name = {t["fullName"]: t for t in res.json()["travelers"]}
     assert by_name["Asha"]["emergencyContactName"] == "Meena Rao"
     assert by_name["Asha"]["emergencyContactPhone"] == "+91 98450 12345"
+    assert by_name["Asha"]["emergencyContactRelationship"] == "Mother"
     assert by_name["Ravi"]["emergencyContactName"] == "Kiran"
 
     ravi_id = travelers[1].id
@@ -165,6 +168,7 @@ async def test_strangers_cannot_change_contacts(
                     "travelerId": "00000000-0000-0000-0000-000000000001",
                     "name": "Kiran",
                     "phone": "9845012345",
+                    "relationship": "Friend",
                 }
             ]
         },
@@ -197,11 +201,12 @@ async def test_invalid_contacts_are_rejected(client: AsyncClient, db_session: As
         _contacts(travelers, phone="call me"),
         _contacts(travelers, phone="12345"),
         _contacts(travelers, name="K"),
+        _contacts(travelers, relationship=" "),
         {"contacts": []},
         {
             "contacts": [
-                {"travelerId": one, "name": "Kiran", "phone": "9845012345"},
-                {"travelerId": one, "name": "Kiran", "phone": "9845012345"},
+                {"travelerId": one, "name": "Kiran", "phone": "9845012345", "relationship": "Aunt"},
+                {"travelerId": one, "name": "Kiran", "phone": "9845012345", "relationship": "Aunt"},
             ]
         },
     )

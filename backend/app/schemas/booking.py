@@ -28,6 +28,7 @@ class TravelerCreateSchema(CamelModel):
     id_proof_number: str | None = Field(default=None, max_length=64)
     emergency_contact_name: str | None = Field(default=None, max_length=150)
     emergency_contact_phone: str | None = Field(default=None, max_length=32)
+    emergency_contact_relationship: str | None = Field(default=None, max_length=40)
     medical_notes: str | None = Field(default=None, max_length=500)
 
     @field_validator("id_proof_number", mode="before")
@@ -91,6 +92,21 @@ class BookingCreateRequest(CamelModel):
     def validate_traveler_count(self) -> "BookingCreateRequest":
         if self.travelers and len(self.travelers) != self.seat_count:
             raise ValueError("When traveler details are supplied, count must match seatCount.")
+        if self.travelers:
+            # The lead's contact is needed to book. The others add theirs on the booking pass,
+            # and the departure is not ready until they have.
+            lead = self.travelers[0]
+            if not all(
+                (value or "").strip()
+                for value in (
+                    lead.emergency_contact_name,
+                    lead.emergency_contact_phone,
+                    lead.emergency_contact_relationship,
+                )
+            ):
+                raise ValueError(
+                    "Add an emergency contact name, phone and relationship for the lead traveller."
+                )
         return self
 
 
@@ -112,6 +128,7 @@ class TravelerResponseSchema(CamelModel):
     forest_permit_taken: bool = False
     emergency_contact_name: str | None = None
     emergency_contact_phone: str | None = None
+    emergency_contact_relationship: str | None = None
     id_photo_uploaded: bool = False
 
 
@@ -247,12 +264,21 @@ class PriceQuoteResponse(CamelModel):
 _PHONE_CHARS = set("0123456789+-() ")
 
 
+def check_phone_text(value: str) -> str:
+    cleaned = value.strip()
+    digits = sum(ch.isdigit() for ch in cleaned)
+    if not set(cleaned) <= _PHONE_CHARS or digits < 7:
+        raise ValueError("Enter a valid phone number.")
+    return cleaned
+
+
 class EmergencyContactUpdate(CamelModel):
     traveler_id: uuid.UUID
     name: str = Field(min_length=2, max_length=150)
     phone: str = Field(min_length=7, max_length=32)
+    relationship: str = Field(min_length=2, max_length=40)
 
-    @field_validator("name", mode="before")
+    @field_validator("name", "relationship", mode="before")
     @classmethod
     def collapse_name(cls, value: object) -> object:
         return " ".join(value.split()) if isinstance(value, str) else value
@@ -260,11 +286,7 @@ class EmergencyContactUpdate(CamelModel):
     @field_validator("phone")
     @classmethod
     def check_phone(cls, value: str) -> str:
-        cleaned = value.strip()
-        digits = sum(ch.isdigit() for ch in cleaned)
-        if not set(cleaned) <= _PHONE_CHARS or digits < 7:
-            raise ValueError("Enter a valid phone number.")
-        return cleaned
+        return check_phone_text(value)
 
 
 class EmergencyContactsUpdateRequest(CamelModel):
@@ -312,12 +334,13 @@ class SafetyProfileUpdateRequest(CamelModel):
 
     emergency_contact_name: str = Field(min_length=2, max_length=150)
     emergency_contact_phone: str = Field(min_length=7, max_length=32)
+    emergency_contact_relationship: str = Field(min_length=2, max_length=40)
     blood_group: Literal["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"] | None = None
     medical_notes: str | None = Field(default=None, max_length=500)
     waiver_accepted: bool = False
     travelers: list[SafetyProfileTravelerUpdate] = Field(default_factory=list, max_length=20)
 
-    @field_validator("emergency_contact_name", mode="before")
+    @field_validator("emergency_contact_name", "emergency_contact_relationship", mode="before")
     @classmethod
     def collapse_ec_name(cls, value: object) -> object:
         return " ".join(value.split()) if isinstance(value, str) else value
@@ -325,11 +348,7 @@ class SafetyProfileUpdateRequest(CamelModel):
     @field_validator("emergency_contact_phone")
     @classmethod
     def check_ec_phone(cls, value: str) -> str:
-        cleaned = value.strip()
-        digits = sum(ch.isdigit() for ch in cleaned)
-        if not set(cleaned) <= _PHONE_CHARS or digits < 7:
-            raise ValueError("Enter a valid phone number.")
-        return cleaned
+        return check_phone_text(value)
 
 
 class BalanceVerifyRequest(CamelModel):

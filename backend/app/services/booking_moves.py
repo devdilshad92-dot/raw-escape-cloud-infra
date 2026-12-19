@@ -223,6 +223,10 @@ def _set_money(booking: Booking, *, total_inr: int, balance_inr: int) -> None:
 def _reset_traveler(traveler: Traveler) -> None:
     traveler.no_show_at = None
     traveler.forest_permit_taken = False
+    # The signed copy is kept, but it names the departure they are leaving.
+    traveler.waiver_signed_at = None
+    traveler.waiver_signed_name = None
+    traveler.waiver_signed_as_minor = None
     traveler.vehicle_id = None
     traveler.room_id = None
 

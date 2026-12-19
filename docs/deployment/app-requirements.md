@@ -17,11 +17,12 @@ Notes for whoever builds the deployment. These are requirements of the applicati
 - **Rate limits are kept in memory, per process.** With 4 workers each limit is 4 times looser. Run one worker, or move the limits to a shared store first.
 - **Run `python -m app.workers.reservation_expiry` every minute.** It releases unpaid holds and tells the waitlist about free seats, including seats freed by refunds.
 - **Run `python -m app.workers.automations` every 5 to 10 minutes** if staff use automation rules. Without it active rules do nothing; the Automations screen shows when rules were last checked. Overlapping runs are safe.
+- **Run `python -m app.workers.id_photo_retention` once a day.** It deletes travellers' ID photos 30 days after their trek ends (`ID_PHOTO_RETENTION_DAYS`). Without it the photos are kept forever. Overlapping runs are safe, and a photo that fails is tried again the next day.
 - Run `alembic upgrade head` once per release, before the new version starts.
 
 ## Storage permissions
 
-The application role needs `PutObject`, `GetObject` and `DeleteObject` on the public media prefix (deleting from the media library removes the file), and `PutObject` and `GetObject` on the private prefix. `GetObject` also covers the check made after a payment proof is uploaded. Expired desk drafts are deleted by the existing reservation expiry job.
+The application role needs `PutObject`, `GetObject` and `DeleteObject` on the public media prefix (deleting from the media library removes the file), and `PutObject` and `GetObject` on the private prefix. `GetObject` also covers the check made after a payment proof is uploaded. The ID photo job also needs `DeleteObject` on `permits/*` in the private bucket, and `ListBucket` limited to that prefix. If the bucket keeps versions, add a lifecycle rule that removes old versions under `permits/`, or deleted photos stay recoverable. A lifecycle rule should also clear uploads the customer never confirmed. Expired desk drafts are deleted by the existing reservation expiry job.
 
 ## Settings added by the admin work
 

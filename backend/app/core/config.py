@@ -151,6 +151,12 @@ class Settings(BaseSettings):
     aws_region: str = Field(default="ap-south-1", description="AWS region for S3 operations.")
     s3_public_bucket: str = Field(default="", description="S3 bucket for public media.")
     s3_private_bucket: str = Field(default="", description="S3 bucket for private documents.")
+    id_photo_retention_days: int = Field(
+        default=30,
+        ge=1,
+        le=365,
+        description="Days after a trek ends before travellers' ID photos are deleted.",
+    )
     s3_public_cdn_base_url: str = Field(default="", description="Optional public CDN base URL.")
     s3_presigned_expire_seconds: int = Field(default=300, ge=60, le=900)
     s3_max_upload_bytes: int = Field(default=10 * 1024 * 1024, ge=1024)

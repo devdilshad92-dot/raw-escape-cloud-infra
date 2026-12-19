@@ -4,16 +4,18 @@ and public shared-document open endpoint."""
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Depends, File, Request, Response, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps.auth import require_roles
 from app.core.database import get_db
-from app.models import AdminRoleSlug, AdminUser
+from app.core.exceptions import AppError
+from app.models import AdminRoleSlug, AdminUser, BillingImageKind
 from app.schemas.billing import (
     BillingDocumentDetailResponse,
     BillingDocumentItem,
     BillingDocumentSearchRequest,
+    BillingImageResponse,
     BillingMetaResponse,
     BillingSearchResponse,
     BookingDocumentsResponse,
@@ -27,12 +29,15 @@ from app.schemas.billing import (
     InvoicingConfig,
 )
 from app.services.billing import (
+    BILLING_IMAGE_MAX_BYTES,
+    add_billing_image,
     correct_invoice,
     create_or_get_booking_invoice,
     create_or_get_payment_receipt,
     create_or_get_refund_receipt,
     delete_draft_document,
     export_billing_documents_items,
+    get_billing_image,
     get_billing_meta,
     get_booking_documents,
     get_document_detail,
@@ -97,6 +102,31 @@ async def admin_update_billing_settings(
     admin: Annotated[AdminUser, Depends(_SUPER_GUARD)],
 ) -> InvoicingConfig:
     return await update_invoicing_config(db, payload, admin=admin)
+
+
+@admin_billing_router.post(
+    "/images/{kind}", response_model=BillingImageResponse, status_code=status.HTTP_201_CREATED
+)
+async def admin_upload_billing_image(
+    kind: BillingImageKind,
+    file: Annotated[UploadFile, File(description="PNG, JPEG or WebP, up to 2 MB")],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_SUPER_GUARD)],
+) -> BillingImageResponse:
+    """Upload a signature or stamp. Save the settings with its id to start printing it."""
+    data = await file.read(BILLING_IMAGE_MAX_BYTES + 1)
+    if len(data) > BILLING_IMAGE_MAX_BYTES:
+        raise AppError("Use an image of 2 MB or less.", status_code=413, code="file_too_large")
+    return await add_billing_image(db, kind, data, file.content_type, admin=admin)
+
+
+@admin_billing_router.get("/images/{image_id}", response_model=BillingImageResponse)
+async def admin_get_billing_image(
+    image_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_SUPER_GUARD)],
+) -> BillingImageResponse:
+    return await get_billing_image(db, image_id)
 
 
 @admin_billing_router.get("/meta", response_model=BillingMetaResponse)
