@@ -1,9 +1,34 @@
 # Phase 2.5 Batch 2: cancellations, refunds, credits and rescheduling
 
-Checkpoint 1 (2026-12-19): analysis and proposal only. No code, schema or policy has changed.
-Alembic head: `b2d4f6a8c0e2`. `feat/fastapi-backend` is fully merged into `feat/frontend-ui`.
+Updated 2026-12-19. Order, permissions and open decisions are in the
+[master plan](raw_escape_smart_upgrade_plan.md).
 
-## What exists today
+## Status
+
+**Have** implemented · **Part** partially · **UI** frontend only · **Extend** existing backend ·
+**DB** migration required · **Policy** owner approval needed
+
+| Batch | Feature | Status |
+|---|---|---|
+| C1 | Analysis | Have (this document) |
+| C2 | Versioned policies with day tiers, operator, weather and no-show rules, trip override | Have (backend). Draft only: Policy |
+| C2 | Policy saved with each new booking | Have, once a policy is published |
+| C2 | Policy screen, terms on trek page and checkout, acceptance record | UI, DB, Policy |
+| C3 | Cancel some or all travellers, preview, confirm, history | Have (backend) |
+| C3 | Seats, roster, check-in, permits, pass | Have |
+| C3 | Screens and customer message draft | UI |
+| C4 | Repeat-safe refunds, saved first, retry, offline refunds | Have |
+| C4 | Choose the refund amount from a cancellation | Have (backend) |
+| C4 | Gear issued, returned or delivered | DB; unknown gear is checked by a person |
+| C5 | Travel credit | DB, Policy |
+| C6 | Same-trip whole-booking move | Have |
+| C6 | Part-group moves, other trips, price difference | DB, Extend |
+| C7 | Refund receipts, frozen invoices | Have |
+| C7 | Credit liability and cancellation charges in reports | Extend |
+
+Not tested: refunds against the real Razorpay service.
+
+## What existed before this batch
 
 | Area | Today | Where |
 |---|---|---|
@@ -21,9 +46,9 @@ Alembic head: `b2d4f6a8c0e2`. `feat/fastapi-backend` is fully merged into `feat/
 Seats are a number (`seat_count`); travellers are rows that may not all be filled in. Cancelling
 part of a group must therefore also handle seats with no name yet.
 
-## Problems in the current refund flow
+## Refund problems, now fixed
 
-Found by reading the code, not yet reproduced. Each gets a failing test before its fix.
+Found by reading the code; not reproduced against the old version. Tests cover the fixed behaviour.
 
 1. **Online refunds have no repeat protection.** Two submits of the same partial refund can both
    go through, up to the amount left on the payment. Offline refunds are protected.

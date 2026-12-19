@@ -1,6 +1,7 @@
 # Location library and smart trek form
 
-Batch A (2026-12-19): analysis and proposal only. No code, schema or trek data has changed.
+Stage 0 (2026-12-19): analysis and proposal only. No code, schema or trek data has changed.
+Order, permissions and open decisions are in the [master plan](raw_escape_smart_upgrade_plan.md).
 
 ## Needs attention first: forecast licence
 
@@ -43,12 +44,19 @@ The meaning of `altitude_ft` already matches "highest point visited", so it does
 
 ## Proposed data model
 
-**`locations`**: name, alternative names, type, country, state, district, parent, latitude,
-longitude, elevation (m), description, source, source reference, status (REVIEW/VERIFIED), verified
-by and at, internal flag, active flag. Google Maps links are built from the coordinates, not stored.
-Possible duplicates (same name and district, or very close by) are flagged before saving.
+**`locations`**: name, alternative names, types (one or more), main parent, country and country code,
+state, districts (one or more), region, town, latitude, longitude, elevation (m), time zone,
+description, source, source reference, status (REVIEW/VERIFIED), verified by and at, public or
+internal, active or archived. Google Maps links are built from the coordinates, not stored. Likely
+duplicates (same name and district, or very close by) are flagged, never merged.
+
+**`location_links`**: place, related place, relation (base camp, summit, start, end, pickup, stay,
+nearby). Loops in the parent chain are refused. Changes go to the existing audit log.
 
 **`trips`**: `location_id`, `weather_location_id`, `weather_location_label`.
+
+**`form_options`**: group (stay, meal, diet, terrain, transport, season and so on), label, order, active.
+Staff edit these choices. Old free text that matches no option stays as it is.
 
 **Itinerary days** (existing JSON, no table): optional start, highest point, end and waypoints, each a
 copy of `{locationId, name, elevationM}`. Because it is a copy, editing a shared location never
@@ -69,18 +77,57 @@ hardcoded. They start empty until places are added or imported.
 - Typing everything by hand always works. Required weather location and altitudes stay required.
 - Difficulty, permits and emergency contacts are never worked out from geography.
 
-Permissions: super admin, operations and content managers edit; only super admin and operations
-verify. Internal places never appear in public APIs.
+Permissions: super admin and operations edit places; only super admin verifies. Content managers use
+approved public places. Internal places never appear in public APIs.
 
-## Build order
+## Feature status
 
-- **B:** library, search box, dropdowns, duplicate check. No outside service needed.
-- **C:** form filling, itinerary pickers, feet/metres, maximum check, weather label.
-- **D:** terrain, transport, season, diet and stay options; templates.
-- **E:** research for the eight treks, presented with sources for confirmation, then browser checks at
-  360, 390 and 1440px.
+**Have** implemented · **Part** partially · **UI** frontend only · **Extend** existing backend ·
+**DB** migration required · **Provider** approval needed · **Policy** owner approval needed
 
-**Overlap:** D covers the same terrain, stay, food and season fields as Trek Details Batch 2. Build
+| Batch | Feature | Status |
+|---|---|---|
+| L1 | Place records, links, verification | DB |
+| L2 | List, filters, drawer, usage by trek | DB, then UI |
+| L2 | Favourites and recent places | UI (IDs kept in the browser, no personal data) |
+| L3 | Search box and dependent dropdowns | UI; keyboard pattern exists in the command palette |
+| L4 | Suggest and fill empty fields | Extend, UI |
+| L4 | Verified emergency contacts | DB, with Phase 2.5 Batch 3 |
+| L5 | Online place search and elevation | Provider |
+| L6 | Title, altitude, distance, stay, meals | Have |
+| L6 | Start, end, highest point, waypoints, duration, terrain, transport, notes | Extend (JSON, no migration) |
+| L6 | Feet and metres | UI; the typed value and unit are kept, so switching never drifts |
+| L6 | Reorder days | UI |
+| L7 | Coordinates and public forecast | Have |
+| L7 | Named forecast place, preview, "higher ground may differ" | DB, UI |
+| L8 | Editable choices | DB |
+| L9 | Templates | DB |
+| L10 | Tabs, live preview, missing-details list | Have |
+| L10 | Completion percent, jump to field, unsaved warning, duplicate a trek | UI, Extend |
+| L11 | Number, range, pair, zero and publish checks | Have |
+| L11 | Highest point against daily altitude, day order, duration, region and meal warnings | Extend (advice, never blocking) |
+| L12 | Research eight treks | Research, then owner approval |
+
+## API
+
+| Endpoint | Use |
+|---|---|
+| `GET, POST /admin/locations`, `GET, PUT /admin/locations/{id}` | Search, add, read, edit |
+| `POST /admin/locations/{id}/verify`, `/archive`, `/restore` | Status |
+| `GET /admin/locations/{id}/usage` | Treks that use it, and where they differ |
+| `GET /admin/locations/{id}/suggestions` | Values for the trek form |
+| `GET, PUT /admin/form-options/{group}` | Dropdown choices |
+| `GET, POST, PUT /admin/trek-templates` | Templates |
+| `POST /admin/trips/{id}/duplicate` | New draft from chosen sections |
+
+A used place can be archived but not deleted.
+
+## Screens
+
+Trips workspace gains one tab, Locations, and Templates sits inside Trips & Itineraries. The trek form
+keeps its tabs. Adding a place opens a drawer over the form, so unsaved work is kept.
+
+**Overlap:** L8 covers the same terrain, stay, food and season fields as Trek Details Batch 2. Build
 them once, there or here. Saved emergency contacts belong with Phase 2.5 Batch 3.
 
 ## Decisions needed from the owner
