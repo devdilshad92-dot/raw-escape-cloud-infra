@@ -81,6 +81,7 @@ export const ADMIN_WORKSPACES: AdminWorkspace[] = [
     pills: [
       pill('money'),
       pill('analytics'),
+      pill('invoices'),
       pill('vendors'),
       pill('receivables'),
       pill('reconciliation'),
@@ -100,6 +101,7 @@ export const ADMIN_WORKSPACES: AdminWorkspace[] = [
       pill('gallery'),
       pill('media'),
       pill('automations'),
+      pill('business'),
       pill('audit'),
       pill('team'),
     ],

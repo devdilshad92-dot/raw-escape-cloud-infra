@@ -21,12 +21,14 @@ export type AdminTabKey =
   | 'leads'
   | 'quotations'
   | 'money'
+  | 'invoices'
   | 'analytics'
   | 'vendors'
   | 'receivables'
   | 'reconciliation'
   | 'media'
   | 'automations'
+  | 'business'
   | 'audit'
   | 'team'
   | 'tasks'
@@ -116,6 +118,14 @@ export interface AdminRoleCapabilities {
   canBulkBookingOps: boolean;
   canMarkNoShow: boolean;
   canDownloadReceipts: boolean;
+  /** Invoices and receipts (ops, finance, super). */
+  canViewBilling: boolean;
+  /** Void, correct, export, GST report (finance, super). */
+  canManageBilling: boolean;
+  /** Business & tax settings (super admin only). */
+  canManageBillingSettings: boolean;
+  /** Issued payment receipts of their own departures only. */
+  canDownloadLeaderReceipts: boolean;
 }
 
 export type CapabilityOverrides = Partial<Record<StaffCapability, boolean>>;
@@ -189,6 +199,10 @@ function baseRoleCapabilities(role: string): AdminRoleCapabilities {
     canBulkBookingOps: isSuper || isOps || isLeader,
     canMarkNoShow: isSuper || isOps || isLeader,
     canDownloadReceipts: isSuper || isOps || isFinance,
+    canViewBilling: isSuper || isOps || isFinance,
+    canManageBilling: isSuper || isFinance,
+    canManageBillingSettings: isSuper,
+    canDownloadLeaderReceipts: isLeader,
   };
 }
 
@@ -244,6 +258,7 @@ export function getAllowedTabs(role: string, overrides: CapabilityOverrides = {}
   if (caps.canGenerateBrochures && caps.canViewTrips) tabs.push('brochures');
   if (caps.canViewFinance) tabs.push('money');
   if (caps.canViewAnalytics) tabs.push('analytics');
+  if (caps.canViewBilling) tabs.push('invoices');
   if (caps.canManageVendors) tabs.push('vendors');
   if (caps.canViewReceivables) tabs.push('receivables');
   if (caps.canReconcilePayments) tabs.push('reconciliation');
@@ -255,6 +270,7 @@ export function getAllowedTabs(role: string, overrides: CapabilityOverrides = {}
   if (caps.canManageSocialGallery) tabs.push('gallery');
   if (caps.canUploadMedia) tabs.push('media');
   if (caps.canViewAutomations) tabs.push('automations');
+  if (caps.canManageBillingSettings) tabs.push('business');
   if (caps.canViewAuditLogs) tabs.push('audit');
   if (caps.canManageTeam) tabs.push('team');
   return tabs;

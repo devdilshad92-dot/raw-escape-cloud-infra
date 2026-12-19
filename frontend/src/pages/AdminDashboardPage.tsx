@@ -138,6 +138,16 @@ const AutomationsSection = lazy(() =>
     default: m.AutomationsSection,
   })),
 );
+const InvoicesSection = lazy(() =>
+  import('../components/admin/billing/InvoicesSection').then((m) => ({
+    default: m.InvoicesSection,
+  })),
+);
+const BusinessTaxSettings = lazy(() =>
+  import('../components/admin/billing/BusinessTaxSettings').then((m) => ({
+    default: m.BusinessTaxSettings,
+  })),
+);
 
 const SECTION_FALLBACK = (
   <div
@@ -813,6 +823,9 @@ export function AdminDashboardPage() {
                     canBulkBookingOps={capabilities.canBulkBookingOps}
                     canMarkNoShow={capabilities.canMarkNoShow}
                     canDownloadReceipts={capabilities.canDownloadReceipts}
+                    canViewBilling={capabilities.canViewBilling}
+                    canManageBilling={capabilities.canManageBilling}
+                    canDownloadLeaderReceipts={capabilities.canDownloadLeaderReceipts}
                     hiddenColumns={prefs.hiddenBookingColumns}
                     onToggleColumn={toggleColumn}
                   />
@@ -959,6 +972,22 @@ export function AdminDashboardPage() {
                 </div>
               )}
 
+              {activeTab === 'invoices' && capabilities.canViewBilling && (
+                <Suspense fallback={SECTION_FALLBACK}>
+                  <InvoicesSection
+                    getToken={getValidAccessToken}
+                    trips={trips}
+                    batches={batches}
+                    canManageBilling={capabilities.canManageBilling}
+                    onOpenBooking={
+                      capabilities.canViewBookings
+                        ? (bookingId) => openTab('bookings', { bookingId })
+                        : undefined
+                    }
+                  />
+                </Suspense>
+              )}
+
               {activeTab === 'analytics' && capabilities.canViewAnalytics && (
                 <Suspense fallback={SECTION_FALLBACK}>
                   <AnalyticsSection getToken={getValidAccessToken} />
@@ -971,6 +1000,12 @@ export function AdminDashboardPage() {
                     getToken={getValidAccessToken}
                     canManage={capabilities.canManageAutomations}
                   />
+                </Suspense>
+              )}
+
+              {activeTab === 'business' && capabilities.canManageBillingSettings && (
+                <Suspense fallback={SECTION_FALLBACK}>
+                  <BusinessTaxSettings getToken={getValidAccessToken} />
                 </Suspense>
               )}
 
