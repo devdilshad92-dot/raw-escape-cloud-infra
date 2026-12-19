@@ -10,6 +10,7 @@ Modular monolith trek booking & CMS platform (`React + Vite` storefront/admin + 
 - `frontend/src/components/admin/bookings/`: booking drawer (details, timeline, notes, payments; opens from `?tab=bookings&booking=`) and saved views. Tasks, notification bell and repeat-batch dialog sit in `components/admin/`.
 - `frontend/src/components/admin/customers/` and `quotations/`: customer directory, profile drawer (`?tab=customers&customer=`), duplicate merge, quotation list and editor. API client: `services/customersApi.ts`. The lead list and board are in `AdminLeadsSection.tsx`.
 - `frontend/src/components/admin/finance/`: vendors and bills, receivables, payment reconciliation, expense approvals. API client: `services/financeOpsApi.ts`.
+- `frontend/src/components/admin/campaigns/`, `loyalty/` and `messaging/`: manual WhatsApp campaigns, loyalty settings, message templates and the template picker. API client: `services/loyaltyMessagingApi.ts`. Backend: `services/loyalty.py`, `services/messaging.py`.
 - `frontend/tests/`: Vitest + React Testing Library specs (`tests/*.test.{ts,tsx}`).
 - `backend/app/main.py`: FastAPI entrypoint wiring API routers and middleware.
 - `backend/app/api/routes/`: `public.py`, `bookings.py`, `payments.py`, `admin_auth.py`, `admin_cms.py`, `admin_departures.py`, `admin_booking_actions.py`, `admin_tasks.py`, `admin_notifications.py`, `admin_search.py`, `media.py`, `system.py`, `seo.py`.

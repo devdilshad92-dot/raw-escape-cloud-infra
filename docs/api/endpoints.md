@@ -327,6 +327,34 @@ response of `/api/admin/settings` includes these fields, so a stale CMS save can
 
 **Offline check-in queue note:** On weak trail signals, failed check-in requests are queued **in memory only** (`frontend/src/services/checkInSync.ts`, one queue per admin session, cleared on sign-out) and retried when `online` fires and every 20 seconds, warning before leaving the page. No customer data is written to `localStorage`, `sessionStorage`, or `IndexedDB`; full offline persistence awaits the owner's data-retention decision.
 
+### Loyalty, message templates and campaigns
+
+`super_admin` can call every endpoint below.
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET / PUT | `/api/admin/loyalty/settings` | `super_admin` only | 200 / 403 / 422 | `LoyaltyConfig` | Off by default. `maxRedeemPercent` must be at least 1 when the programme is on and `inrPerPoint` is above 0 |
+| POST | `/api/admin/loyalty/customers/{customerId}/adjust` | `super_admin` only | 200 / 404 / 409 | `LoyaltyAdjustResponse` | Body `{ "points": int (not 0), "note": string }`; 409 if the balance would go below zero |
+| GET | `/api/admin/message-templates?kind=&activeOnly=` | `operations_manager`, `trek_leader` | 200 | `MessageTemplateResponse[]` | |
+| POST | `/api/admin/message-templates` | `operations_manager` | 201 / 422 | `MessageTemplateResponse` | `CAMPAIGN` templates must use `{{link}}` and may also use `{{name}}`. Other kinds use `{{name}}`, `{{trip}}`, `{{date}}`, `{{reference}}`, `{{balance}}` |
+| PATCH / DELETE | `/api/admin/message-templates/{templateId}` | `operations_manager` | 200 / 204 / 404 / 409 | `MessageTemplateResponse` | 409 when changing the kind of, or deleting, a template that an unfinished campaign uses |
+| POST | `/api/admin/messages/log` | `operations_manager`, `trek_leader` (bookings on own departures only) | 201 / 403 / 404 / 409 / 422 | `MessageLogResponse` | Records that staff opened WhatsApp. The text is never stored. Needs `bookingId`, `leadId` or `customerId`. Campaign messages also need an `ACTIVE` campaign and current marketing consent, else 409 |
+| POST | `/api/admin/campaigns/preview` | `operations_manager` | 200 | `CampaignPreviewResponse` | Counts customers in a segment |
+| GET / POST | `/api/admin/campaigns` | `operations_manager` | 200 / 201 / 422 | `CampaignResponse` | `templateId` is required and must be an active `CAMPAIGN` template |
+| PATCH | `/api/admin/campaigns/{campaignId}` | `operations_manager` | 200 / 404 / 422 | `CampaignResponse` | Name, segment, template or status (`DRAFT`, `ACTIVE`, `DONE`) |
+| GET | `/api/admin/campaigns/{campaignId}/recipients?page=&pageSize=` | `operations_manager` | 200 / 404 | `CampaignRecipientsResponse` | Only customers with marketing consent who are not merged duplicates. Each row has a signed opt-out link |
+| POST | `/api/public/marketing/opt-out` | Public, rate limited | 200 / 401 / 429 | `MarketingOptOutResponse` | Body `{ "token": string }`. The page `/unsubscribe#<token>` keeps the token in the URL fragment so it never reaches server logs. Safe to repeat. A merged duplicate's link updates the surviving profile |
+
+**How points work**
+
+- Points are earned once, when a booking becomes `COMPLETED`, on money received less refunds. Gear is excluded. A later refund takes back its share.
+- Points are used at the desk through `redeemPoints` on `POST /api/admin/bookings/offline`. The server locks the customer row and checks the balance, the minimum and the cap. Trek leaders get 403.
+- Used points come back once if the booking is cancelled or fully refunded.
+- With `expiryMonths` set, unused points expire that long after they were earned, oldest first. The balance shown already excludes them; the `EXPIRE` entry is written at the next redemption or adjustment, so no scheduled job is needed.
+- `POST /api/admin/customers/lookup` returns `loyalty` (points and limits) only while the programme is on and that phone number has points.
+
+Campaigns are sent by hand, one customer at a time. Automatic sending needs an approved Meta template and a messaging budget.
+
 ### Team & Roles (`super_admin` only)
 
 | Method | Path | Success | Response | Notes |
