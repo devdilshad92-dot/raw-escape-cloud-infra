@@ -767,7 +767,7 @@ Friends can send `referralCode` (or enter `SQUAD-...` in `promoCode`) on
 | GET | `/api/admin/bookings/export.pdf` | Bearer: `operations_manager`, `finance_manager`, `trek_leader` (requires `batchId` for own batch; else 422 / 404) | 200 / 404 / 422 | `application/pdf` | Print-ready A4 Trip Leader Field Manifest with emergency contacts, gear, and balance alerts |
 
 - Offline bookings (`bookingSource != "WEBSITE"`) are excluded from automatic reservation hold expiry and receive a random `passAccessToken` so `?token=...` pass links work without exposing unauthenticated PII.
-- `GET /api/system/telemetry` also returns `collectedRevenueInr` (sum of `CAPTURED` payments) and `pendingBalanceDueInr` (sum of `balanceDueInr` on `CONFIRMED`/`COMPLETED` bookings).
+- `GET /api/system/telemetry` also returns `collectedRevenueInr` (sum of `CAPTURED` payments), `pendingBalanceDueInr` (sum of `balanceDueInr` on `CONFIRMED`/`COMPLETED` bookings), and `pdfRendererStatus` (`ok`, `fonts_missing`, `libraries_missing` or `render_failed`, from a one-line test render cached for 10 minutes per process; exception text is never returned). Public `/api/system/status` is unchanged.
 - `/api/public/settings` and `PUT /api/admin/settings` expose `whatsappTemplates` (`bookingConfirmed`, `balanceReminder`, `pickupDetails`, `certificateReady`).
 
 ### Hero carousel, motion preset and carousel layouts
@@ -1208,6 +1208,7 @@ subject to the category.
 | POST | `/api/admin/trips/{tripId}/brochure.pdf` | `content_manager`, `operations_manager`; rate limited per admin | 200 / 404 / 422 / 429 | `application/pdf` |
 | POST | `/api/admin/trips/{slug}/custom-brochure.pdf` | `content_manager`, `operations_manager`; rate limited per admin | 200 / 404 / 422 / 429 | `application/pdf` |
 | POST | `/api/admin/trips/{tripId}/brochure/preview` | `content_manager`, `operations_manager` | 200 / 404 / 422 | `text/html` |
+| POST | `/api/admin/trips/{tripId}/brochure/check` | `content_manager`, `operations_manager` | 200 / 404 / 422 | `BrochureCheckResponse` |
 
 `template` is optional. Without it the trip's saved `brochureTheme` is used. Accepted
 values:
@@ -1280,6 +1281,7 @@ of quote overrides. Every field is optional, and nothing is saved.
 | --- | --- |
 | `template` | As above; `null` uses the trip's saved theme |
 | `coverLayout` | `FULL_BLEED` or `EDITORIAL_COLLAGE`; `null` uses the trip's saved layout |
+| `exportProfile` | `whatsapp` (110 dpi, q72, optimized), `standard` (default: 170 dpi, q85, optimized), or `print` (300 dpi, q95, unoptimized). Public downloads always use `standard`. The PDF cache key includes the profile |
 | `quoteValidUntil` | `YYYY-MM-DD`; printed as "Valid until" on the quotation |
 | `coverTagline`, `routeLabel` | At most 200 characters; replace the trip's tagline and route on this render only |
 | `showWatermark` | Default `true`; `false` drops the logo watermark |
@@ -1302,6 +1304,18 @@ The preview returns the same document as the PDF, with these differences:
 - Responses carry a restrictive `Content-Security-Policy` that includes `sandbox`.
 
 Render the preview in a sandboxed `<iframe srcdoc>`.
+
+**Booking links follow the trip's visibility**, using the same rules as the public catalog:
+
+| Trip | Brochure shows |
+| --- | --- |
+| Open for booking | "Book now" buttons, trip link and QR |
+| Public, not open for booking | The same link and QR, worded "View trip" and "Scan to view the trip" |
+| Draft, scheduled or hidden | No trip link or QR. "Enquire on WhatsApp" replaces the last button when `whatsappUrl` is set |
+
+Staff can always export drafts.
+
+**Preflight check.** `POST /api/admin/trips/{tripId}/brochure/check` accepts the same JSON body as preview, returns `Cache-Control: no-store`, fetches no images, and renders no PDF. It returns `{ issues: [{ code, severity, message, section }], canExport }`, where `severity` is `blocking`, `warning`, or `suggestion`, and `canExport` is `false` only when a blocking issue exists. The only blocking issue is `quote_expired`. The studio then disables Download; the PDF endpoint itself does not refuse, so staff can still preview. Cover resolution checks use widths recorded in `media_assets` (unknown images are skipped).
 
 **Image safety.** The PDF renderer never loads URLs itself. Cover, logo, and gallery
 images are fetched first, and only when all of these hold:
