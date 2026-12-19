@@ -9,11 +9,19 @@ import {
 import type { MediaAsset, MediaUsageResponse } from '../../types/cmsDepth';
 import { formatDateTimeIst } from '../../utils/batchLifecycle';
 import { formatBytes } from '../../utils/cmsDepthHelpers';
+import type { FocalPoint } from '../../types/brochure';
+import { FocalPointEditor } from './FocalPointEditor';
 import { ADMIN_FIELD_INPUT, ADMIN_FIELD_LABEL } from './AdminFormPrimitives';
 
 interface AdminMediaLibrarySectionProps {
   getToken: () => Promise<string | null>;
   refreshKey?: number;
+}
+
+function savedFocal(asset: MediaAsset): FocalPoint | null {
+  return typeof asset.focalX === 'number' && typeof asset.focalY === 'number'
+    ? { x: asset.focalX, y: asset.focalY }
+    : null;
 }
 
 /**
@@ -35,6 +43,7 @@ export function AdminMediaLibrarySection({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editAlt, setEditAlt] = useState('');
   const [editTags, setEditTags] = useState('');
+  const [editFocal, setEditFocal] = useState<FocalPoint | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [usage, setUsage] = useState<MediaUsageResponse | null>(null);
@@ -89,6 +98,7 @@ export function AdminMediaLibrarySection({
     }
     setEditAlt(selectedAsset.altText);
     setEditTags(selectedAsset.tags.join(', '));
+    setEditFocal(savedFocal(selectedAsset));
     setSaveError(null);
     const seq = ++usageSeqRef.current;
     setIsUsageLoading(true);
@@ -129,6 +139,8 @@ export function AdminMediaLibrarySection({
       const updated = await updateAdminMedia(token, selectedAsset.id, {
         altText: editAlt.trim(),
         tags,
+        focalX: editFocal?.x ?? null,
+        focalY: editFocal?.y ?? null,
       });
       setAssets((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
       setStatusMessage('Media details updated.');
@@ -315,6 +327,20 @@ export function AdminMediaLibrarySection({
                     className={`${ADMIN_FIELD_INPUT} min-h-[44px] text-base`}
                   />
                 </label>
+
+                {selectedAsset.contentType.startsWith('image/') && !brokenIds[selectedAsset.id] && (
+                  <div className="flex flex-col gap-1">
+                    <span className={ADMIN_FIELD_LABEL}>Focal point</span>
+                    <p className="text-xs text-admin-gray-500">
+                      Brochures keep this part of the photo in view when they crop it.
+                    </p>
+                    <FocalPointEditor
+                      src={selectedAsset.url}
+                      value={editFocal}
+                      onChange={setEditFocal}
+                    />
+                  </div>
+                )}
 
                 {saveError && (
                   <p role="alert" className="text-xs text-red-700">

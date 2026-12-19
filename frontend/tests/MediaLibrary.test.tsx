@@ -74,6 +74,8 @@ describe('AdminMediaLibrarySection', () => {
 
     await waitFor(() => expect(savedPatch).toBeDefined());
     expect((savedPatch as { altText: string }).altText).toBe('Golden hour at summit');
+    // Untouched photos keep the centre; both halves always travel together.
+    expect(savedPatch).toMatchObject({ focalX: null, focalY: null });
   });
 
   it('keeps delete off when the usage check fails', async () => {
