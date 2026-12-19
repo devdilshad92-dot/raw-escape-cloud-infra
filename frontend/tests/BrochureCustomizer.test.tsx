@@ -9,6 +9,7 @@ import { initialBrochureForm } from '../src/utils/brochureForm';
 import { brochureBrandingPayload } from '../src/utils/brochureBranding';
 import {
   EMPTY_BROCHURE_DRAFT,
+  EMPTY_HOTEL,
   buildClientQuoteRequest,
   parseBrochureDraft,
   toBrochureDraft,
@@ -65,8 +66,8 @@ describe('brochure customizer helpers', () => {
         { icon: 'sun', label: '', value: '' },
       ],
       hotels: [
-        { city: 'Jaipur', nightsText: '2', propertyName: 'Haveli', roomBasis: '' },
-        { city: '', nightsText: '1', propertyName: '', roomBasis: '' },
+        { ...EMPTY_HOTEL, city: 'Jaipur', nightsText: '2', propertyName: 'Haveli' },
+        EMPTY_HOTEL,
       ],
       sections: { ...EMPTY_BROCHURE_DRAFT.sections, packingList: true },
     });
@@ -78,7 +79,15 @@ describe('brochure customizer helpers', () => {
         routeLabel: 'Jaipur → Udaipur',
         brochureTagline: null,
         tripHighlights: [{ icon: 'mountain', label: 'Max Altitude', value: '1,200 ft' }],
-        hotelDetails: [{ city: 'Jaipur', nights: 2, propertyName: 'Haveli', roomBasis: '' }],
+        hotelDetails: [
+          expect.objectContaining({
+            city: 'Jaipur',
+            nights: 2,
+            propertyName: 'Haveli',
+            disclosure: 'CATEGORY_ONLY',
+            displayName: '',
+          }),
+        ],
         brochureSections: { ...EMPTY_BROCHURE_DRAFT.sections, packingList: true },
       },
     });
@@ -94,9 +103,39 @@ describe('brochure customizer helpers', () => {
     expect(
       parseBrochureDraft({
         ...EMPTY_BROCHURE_DRAFT,
-        hotels: [{ city: 'Leh', nightsText: '45', propertyName: 'Camp', roomBasis: '' }],
+        hotels: [{ ...EMPTY_HOTEL, city: 'Leh', nightsText: '45' }],
       }),
     ).toEqual({ ok: false, error: 'Hotel 1: nights must be a whole number from 0 to 30.' });
+  });
+
+  it('needs a public name before a stay can be named to customers', () => {
+    const named = (patch: object) =>
+      parseBrochureDraft({
+        ...EMPTY_BROCHURE_DRAFT,
+        hotels: [{ ...EMPTY_HOTEL, city: 'Leh', propertyName: 'Supplier Camp', ...patch }],
+      });
+    expect(named({ disclosure: 'CONFIRMED' })).toEqual({
+      ok: false,
+      error: 'Hotel 1: add the name customers may see, or choose category only.',
+    });
+    expect(named({ imageUrl: 'http://plain.example/a.jpg' }).ok).toBe(false);
+    const saved = named({
+      disclosure: 'INDICATIVE',
+      displayName: 'Riverside camp',
+      amenitiesText: 'Hot water, , Local meals',
+    });
+    expect(saved.ok && saved.value.hotelDetails[0]).toMatchObject({
+      displayName: 'Riverside camp',
+      amenities: ['Hot water', 'Local meals'],
+      imageUrl: null,
+    });
+    const reloaded = toBrochureDraft({
+      hotelDetails: saved.ok ? saved.value.hotelDetails : [],
+    } as unknown as AdminTrip);
+    expect(reloaded.hotels[0]).toMatchObject({
+      disclosure: 'INDICATIVE',
+      amenitiesText: 'Hot water, Local meals',
+    });
   });
 
   it('loads saved trip settings and fills missing section keys with defaults', () => {
