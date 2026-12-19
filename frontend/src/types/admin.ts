@@ -5,6 +5,7 @@ import type {
   BrochureTheme,
   HotelDetail,
   TripHighlight,
+  BrochureCopy,
 } from './brochure';
 import type {
   BatchDiscovery,
@@ -168,6 +169,7 @@ export interface AdminSettingsPayload {
   /** Brochure branding printed on every trip PDF. PUT replaces them, so send them back. */
   brochureTermsAndConditions?: string[];
   brochureCancellationPolicy?: BrochureCancellationPolicy | null;
+  brochureCopy?: BrochureCopy | null;
   brochurePhones?: string[];
   brochureEmail?: string | null;
   brochureWebsite?: string | null;

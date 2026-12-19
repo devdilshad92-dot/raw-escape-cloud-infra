@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import type { AdminSettingsPayload } from '../../types/admin';
 import {
+  BROCHURE_COPY_FIELDS,
   MAX_BROCHURE_PHONES,
   MAX_FEATURED_BADGE_LABEL,
   MAX_WATERMARK_OPACITY,
@@ -102,6 +103,34 @@ export function AdminBrochureBrandingFieldset({ draft, onChange }: AdminBrochure
           className={`${INPUT_CLASS} py-2`}
         />
       </label>
+
+      {draft.brochureCopy && (
+        <details className="rounded-md border border-admin-gray-200 bg-white p-gutter-sm">
+          <summary className="min-h-[36px] cursor-pointer font-label text-label-lg text-admin-gray-900">
+            Raw Escape Signature headings
+          </summary>
+          <p className="mb-2 font-body text-body-sm text-admin-gray-500">
+            Clear a heading and save to go back to the standard wording.
+          </p>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {BROCHURE_COPY_FIELDS.map(({ key, label, max }) => (
+              <label key={key} className={LABEL_CLASS}>
+                {label}
+                <input
+                  type="text"
+                  maxLength={max}
+                  value={draft.brochureCopy?.[key] ?? ''}
+                  onChange={(e) =>
+                    draft.brochureCopy &&
+                    onChange({ brochureCopy: { ...draft.brochureCopy, [key]: e.target.value } })
+                  }
+                  className={INPUT_CLASS}
+                />
+              </label>
+            ))}
+          </div>
+        </details>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <label className={LABEL_CLASS}>
