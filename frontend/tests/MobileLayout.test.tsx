@@ -17,18 +17,18 @@ const STATUS: PublicServiceStatus = { state: 'operational', summary: 'ok', lastC
 describe('mobile layout', () => {
   it('pads the footer on phones so the floating WhatsApp button cannot cover its links', () => {
     const { rerender } = render(
-      <Footer siteSettings={SETTINGS} serviceStatus={STATUS} onOpenStatusDrawer={vi.fn()} />,
+      <MemoryRouter><Footer siteSettings={SETTINGS} serviceStatus={STATUS} onOpenStatusDrawer={vi.fn()} /></MemoryRouter>,
     );
     expect(screen.getByTestId('footer-content')).toHaveClass('pb-gutter-xl');
     expect(screen.getByTestId('footer-content')).not.toHaveClass('pb-24');
 
     rerender(
-      <Footer
+      <MemoryRouter><Footer
         siteSettings={SETTINGS}
         serviceStatus={STATUS}
         onOpenStatusDrawer={vi.fn()}
         clearFloatingButton
-      />,
+      /></MemoryRouter>,
     );
     expect(screen.getByTestId('footer-content')).toHaveClass('pb-24', 'md:pb-gutter-xl');
   });

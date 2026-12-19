@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import type { PublicServiceStatus, SiteSettings } from '../../types/landing';
 import { SocialPlatformIcon } from '../common/Icons';
 
@@ -61,6 +62,13 @@ export function Footer({
             ))}
           </div>
         ) : null}
+
+        <Link
+          to="/my-trips"
+          className="inline-flex min-h-[44px] items-center px-gutter-sm font-label text-label-sm font-semibold text-primary underline-offset-4 hover:underline"
+        >
+          My trips
+        </Link>
 
         <button
           type="button"
