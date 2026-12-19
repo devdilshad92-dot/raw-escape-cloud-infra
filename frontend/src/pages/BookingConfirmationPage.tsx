@@ -130,7 +130,11 @@ export function BookingConfirmationPage() {
   }, [bookingId]);
 
   // Gear can be added to a confirmed booking until the trek starts, when the CMS allows it.
-  const addonConfig = siteSettings?.postBookingAddons?.enabled ? siteSettings.postBookingAddons : null;
+  const paymentsPaused = siteSettings?.onlinePaymentsEnabled === false;
+  const addonConfig =
+    siteSettings?.postBookingAddons?.enabled && !paymentsPaused
+      ? siteSettings.postBookingAddons
+      : null;
   const [waiverInUse, setWaiverInUse] = useState(false);
   const todayIso = new Date().toLocaleDateString('en-CA');
   const hubConfig = siteSettings?.departureHub?.enabled ? siteSettings.departureHub : null;
@@ -377,7 +381,10 @@ export function BookingConfirmationPage() {
                     Balance Due Before Departure
                   </p>
                   <p className="font-body text-sm text-[#0B1F17]">
-                    Clear your remaining trek balance online anytime before boarding.
+                    {paymentsPaused
+                      ? siteSettings?.onlineBookingPausedMessage ||
+                        `Online payment is paused for now. Please contact us to pay your ₹${(booking.balanceDueInr ?? 0).toLocaleString('en-IN')} balance another way.`
+                      : 'Clear your remaining trek balance online anytime before boarding.'}
                   </p>
                 </div>
                 {balanceError && (
@@ -390,80 +397,92 @@ export function BookingConfirmationPage() {
                     {balanceMessage}
                   </p>
                 )}
-                <button
-                  type="button"
-                  disabled={isPayingBalance}
-                  onClick={async () => {
-                    setBalanceError(null);
-                    setBalanceMessage(null);
-                    setIsPayingBalance(true);
-                    const auth = {
-                      token: queryToken ?? booking.lookupToken,
-                      email: authEmail || booking.leadEmail,
-                    };
-                    try {
-                      const order = await createBalanceOrder(booking.publicReference, auth);
-                      const opened = await openRazorpayCheckout({
-                        key: order.keyId,
-                        amount: order.amountPaise,
-                        currency: order.currency,
-                        name: siteSettings?.siteTitle || 'Raw Escape',
-                        description: `Remaining balance for ${booking.publicReference}`,
-                        order_id: order.orderId,
-                        prefill: {
-                          name: booking.leadName,
-                          email: booking.leadEmail,
-                          contact: booking.leadPhone,
-                        },
-                        theme: { color: '#1E4635' },
-                        modal: {
-                          ondismiss: () => {
-                            setIsPayingBalance(false);
+                {paymentsPaused && siteSettings?.whatsappUrl && (
+                  <a
+                    href={siteSettings.whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#1E4635] px-5 font-label text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#0B1F17]"
+                  >
+                    Contact on WhatsApp
+                  </a>
+                )}
+                {!paymentsPaused && (
+                  <button
+                    type="button"
+                    disabled={isPayingBalance}
+                    onClick={async () => {
+                      setBalanceError(null);
+                      setBalanceMessage(null);
+                      setIsPayingBalance(true);
+                      const auth = {
+                        token: queryToken ?? booking.lookupToken,
+                        email: authEmail || booking.leadEmail,
+                      };
+                      try {
+                        const order = await createBalanceOrder(booking.publicReference, auth);
+                        const opened = await openRazorpayCheckout({
+                          key: order.keyId,
+                          amount: order.amountPaise,
+                          currency: order.currency,
+                          name: siteSettings?.siteTitle || 'Raw Escape',
+                          description: `Remaining balance for ${booking.publicReference}`,
+                          order_id: order.orderId,
+                          prefill: {
+                            name: booking.leadName,
+                            email: booking.leadEmail,
+                            contact: booking.leadPhone,
                           },
-                        },
-                        handler: async (response) => {
-                          try {
-                            const updated = await verifyBalancePayment(
-                              booking.publicReference,
-                              {
-                                razorpayOrderId: response.razorpay_order_id,
-                                razorpayPaymentId: response.razorpay_payment_id,
-                                razorpaySignature: response.razorpay_signature,
-                              },
-                              auth,
-                            );
-                            setBooking(updated);
-                            setBalanceMessage('Remaining balance paid! Your pass is now settled in full.');
-                          } catch (verifyErr) {
-                            setBalanceError(
-                              verifyErr instanceof Error
-                                ? verifyErr.message
-                                : 'Unable to verify balance payment.',
-                            );
-                          } finally {
-                            setIsPayingBalance(false);
-                          }
-                        },
-                      });
-                      if (!opened) {
+                          theme: { color: '#1E4635' },
+                          modal: {
+                            ondismiss: () => {
+                              setIsPayingBalance(false);
+                            },
+                          },
+                          handler: async (response) => {
+                            try {
+                              const updated = await verifyBalancePayment(
+                                booking.publicReference,
+                                {
+                                  razorpayOrderId: response.razorpay_order_id,
+                                  razorpayPaymentId: response.razorpay_payment_id,
+                                  razorpaySignature: response.razorpay_signature,
+                                },
+                                auth,
+                              );
+                              setBooking(updated);
+                              setBalanceMessage('Remaining balance paid! Your pass is now settled in full.');
+                            } catch (verifyErr) {
+                              setBalanceError(
+                                verifyErr instanceof Error
+                                  ? verifyErr.message
+                                  : 'Unable to verify balance payment.',
+                              );
+                            } finally {
+                              setIsPayingBalance(false);
+                            }
+                          },
+                        });
+                        if (!opened) {
+                          setBalanceError(
+                            'Unable to load Razorpay Checkout. Please allow checkout.razorpay.com and retry.',
+                          );
+                          setIsPayingBalance(false);
+                        }
+                      } catch (err) {
                         setBalanceError(
-                          'Unable to load Razorpay Checkout. Please allow checkout.razorpay.com and retry.',
+                          err instanceof Error ? err.message : 'Unable to start balance payment.',
                         );
                         setIsPayingBalance(false);
                       }
-                    } catch (err) {
-                      setBalanceError(
-                        err instanceof Error ? err.message : 'Unable to start balance payment.',
-                      );
-                      setIsPayingBalance(false);
-                    }
-                  }}
-                  className="min-h-[48px] w-full rounded-xl bg-[#1E4635] px-5 font-label text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#0B1F17] disabled:opacity-60"
-                >
-                  {isPayingBalance
-                    ? 'Preparing Razorpay Checkout...'
-                    : `Pay Remaining Balance (₹${(booking.balanceDueInr ?? 0).toLocaleString('en-IN')}) via UPI / Card`}
-                </button>
+                    }}
+                    className="min-h-[48px] w-full rounded-xl bg-[#1E4635] px-5 font-label text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#0B1F17] disabled:opacity-60"
+                  >
+                    {isPayingBalance
+                      ? 'Preparing Razorpay Checkout...'
+                      : `Pay Remaining Balance (₹${(booking.balanceDueInr ?? 0).toLocaleString('en-IN')}) via UPI / Card`}
+                  </button>
+                )}
               </section>
             )}
 

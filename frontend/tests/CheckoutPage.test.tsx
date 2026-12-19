@@ -691,10 +691,41 @@ describe('CheckoutPage advance deposit', () => {
     await waitFor(() => expect(screen.queryByText('Pay Advance Deposit')).not.toBeInTheDocument());
   });
 
-  it('shows the paused notice and hides the reservation form when online booking is paused', async () => {
+  it('hides the code box only when promo and squad codes are both off', async () => {
+    let settings: SiteSettings = {
+      ...MOCK_SETTINGS,
+      promoCodesEnabled: false,
+      enableSquadReferrals: true,
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      const body = url.endsWith('/api/public/settings')
+        ? settings
+        : url.includes('/api/public/batches')
+          ? MOCK_BATCH_CARDS
+          : url.includes('/api/public/trips/netravathi-peak')
+            ? MOCK_TRIP_DETAIL
+            : { status: 'ok' };
+      return new Response(JSON.stringify(body), { status: 200 });
+    });
+
+    const first = renderCheckout();
+    expect(await screen.findByLabelText(/promo/i)).toBeInTheDocument();
+    first.unmount();
+
+    settings = { ...settings, enableSquadReferrals: false };
+    renderCheckout();
+    await screen.findByPlaceholderText('As on government ID');
+    await waitFor(() => expect(screen.queryByLabelText(/promo/i)).not.toBeInTheDocument());
+  });
+
+  it.each([
+    { onlineBookingEnabled: false },
+    { onlineBookingEnabled: true, onlinePaymentsEnabled: false },
+  ])('shows the paused notice and hides the reservation form for %o', async (paused) => {
     const pausedSettings: SiteSettings = {
       ...MOCK_SETTINGS,
-      onlineBookingEnabled: false,
+      ...paused,
       onlineBookingPausedMessage: 'Bookings are paused while we finalize permits.',
     };
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {

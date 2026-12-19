@@ -721,7 +721,10 @@ export function CheckoutPage() {
               />
             </header>
 
-            {siteSettings?.onlineBookingEnabled === false && !reservation ? (
+            {siteSettings &&
+            (siteSettings.onlineBookingEnabled === false ||
+              siteSettings.onlinePaymentsEnabled === false) &&
+            !reservation ? (
               <div
                 role="alert"
                 className="rounded-xl border border-warning/40 bg-surface-container-low p-gutter-lg sm:p-gutter-xl text-center flex flex-col items-center gap-gutter-md"
@@ -935,21 +938,26 @@ export function CheckoutPage() {
                           </div>
                         </div>
 
-                        <PromoCodeField
-                          appliedCode={appliedPromo}
-                          discountFormatted={
-                            quote && quote.promoDiscountInr + (quote.referralDiscountInr ?? 0) > 0
-                              ? `₹${(
-                                  quote.promoDiscountInr + (quote.referralDiscountInr ?? 0)
-                                ).toLocaleString('en-IN')}`
-                              : null
-                          }
-                          error={promoError}
-                          isChecking={isQuoteLoading}
-                          disabled={isReserving}
-                          onApply={handleApplyPromo}
-                          onRemove={handleRemovePromo}
-                        />
+                        {/* The box takes promo and squad codes, so it goes only when both are off. */}
+                        {(siteSettings?.promoCodesEnabled !== false ||
+                          siteSettings.enableSquadReferrals ||
+                          appliedPromo) && (
+                          <PromoCodeField
+                            appliedCode={appliedPromo}
+                            discountFormatted={
+                              quote && quote.promoDiscountInr + (quote.referralDiscountInr ?? 0) > 0
+                                ? `₹${(
+                                    quote.promoDiscountInr + (quote.referralDiscountInr ?? 0)
+                                  ).toLocaleString('en-IN')}`
+                                : null
+                            }
+                            error={promoError}
+                            isChecking={isQuoteLoading}
+                            disabled={isReserving}
+                            onApply={handleApplyPromo}
+                            onRemove={handleRemovePromo}
+                          />
+                        )}
 
                         {advanceTotalInr !== null && (
                           <PaymentOptionSelector

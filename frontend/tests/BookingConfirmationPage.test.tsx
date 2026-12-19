@@ -318,6 +318,42 @@ describe('BookingConfirmationPage', () => {
     expect(screen.getByText('₹2,000')).toBeInTheDocument();
   });
 
+  it('offers WhatsApp instead of online balance payment while payments are paused', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify({
+            ...MOCK_SETTINGS,
+            whatsappUrl: 'https://wa.me/910000000000',
+            onlinePaymentsEnabled: false,
+          }), { status: 200 });
+      }
+      if (url.includes('/api/public/bookings/RE-CONFIRM99')) {
+        return new Response(
+          JSON.stringify({
+            ...CONFIRMED_BOOKING,
+            paymentOption: 'ADVANCE',
+            upfrontAmountInr: 2000,
+            upfrontFormatted: '₹2,000',
+            balanceDueInr: 3198,
+            balancePaidAt: null,
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    renderConfirmation('/booking/RE-CONFIRM99?token=signed-tok');
+
+    const section = await screen.findByRole('region', { name: 'Remaining balance payment' });
+    await waitFor(() => expect(section).toHaveTextContent('Online payment is paused for now.'));
+    expect(
+      screen.queryByRole('button', { name: /pay remaining balance/i }),
+    ).not.toBeInTheDocument();
+    expect(section.querySelector('a')).toHaveAttribute('href', 'https://wa.me/910000000000');
+  });
+
   it('shows the packing checklist when the trip has one', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);

@@ -64,6 +64,9 @@ export interface SiteSettings {
   /** Temporary kill-switch for new online bookings (missing = enabled; only false pauses). */
   onlineBookingEnabled?: boolean;
   onlineBookingPausedMessage?: string | null;
+  /** Missing = enabled; false means no new online payment can be started. */
+  onlinePaymentsEnabled?: boolean;
+  promoCodesEnabled?: boolean;
 }
 
 export interface EnquiryPageCopy {
