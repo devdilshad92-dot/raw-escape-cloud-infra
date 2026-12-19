@@ -12,7 +12,9 @@ export type TrekFactKey =
   | 'stay'
   | 'group'
   | 'pickup'
-  | 'region';
+  | 'region'
+  | 'diet'
+  | 'seasons';
 
 export interface TrekFact {
   key: TrekFactKey;
@@ -61,6 +63,12 @@ export function buildTrekFacts(trip: TripDetail, startingPrice: string): TrekFac
         }
       : null,
     { key: 'region', label: 'Region', value: trip.locationSummary },
+    trip.dietOptions?.length
+      ? { key: 'diet', label: 'Food options', value: trip.dietOptions.join(', ') }
+      : null,
+    trip.bestSeasons?.length
+      ? { key: 'seasons', label: 'Best seasons', value: trip.bestSeasons.join(', ') }
+      : null,
   ];
   return facts.filter((fact): fact is TrekFact => fact !== null);
 }

@@ -1,10 +1,12 @@
 import {
   BedDouble,
   Bus,
+  Calendar,
   ChevronDown,
   Clock,
   Footprints,
   Gauge,
+  Leaf,
   MapPin,
   Mountain,
   Tag,
@@ -29,6 +31,8 @@ const ICONS: Record<TrekFactKey, LucideIcon> = {
   group: Users,
   pickup: Bus,
   region: MapPin,
+  diet: Leaf,
+  seasons: Calendar,
 };
 
 interface TrekQuickFactsProps {

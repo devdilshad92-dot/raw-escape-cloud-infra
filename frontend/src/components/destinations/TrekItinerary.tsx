@@ -1,9 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { BedDouble, Footprints, Mountain, UtensilsCrossed, type LucideIcon } from 'lucide-react';
+import { BedDouble, Clock, Footprints, MapPin, Mountain, UtensilsCrossed, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { SURFACE_ENTER_TRANSITION } from '../../styles/motion';
-import type { ItineraryDay } from '../../types/landing';
-import { formatFeet, formatKm } from '../../utils/elevationProfile';
+import type { ItineraryDay, PublicDayPlace } from '../../types/landing';
+import { formatDurationHours, formatFeet, formatKm } from '../../utils/elevationProfile';
+import { formatElevationM } from '../../types/locations';
 import { ExpandMoreIcon } from '../common/Icons';
 import { MotionReveal } from '../motion/MotionReveal';
 
@@ -11,15 +12,39 @@ interface TrekItineraryProps {
   itinerary: ItineraryDay[];
 }
 
+function formatPlaceLabel(place: PublicDayPlace): string {
+  const name = place.name.trim();
+  const elev = formatElevationM(place.elevationM);
+  return elev ? `${name} (${elev})` : name;
+}
+
 /** Recorded details of one day; anything not recorded is left out. */
 function dayDetails(day: ItineraryDay): { icon: LucideIcon; label: string; value: string }[] {
   const stay = day.stay?.trim();
+  const startName = day.start?.name?.trim();
+  const endName = day.end?.name?.trim();
+  const route =
+    startName && endName
+      ? `${formatPlaceLabel(day.start!)} → ${formatPlaceLabel(day.end!)}`
+      : startName
+        ? formatPlaceLabel(day.start!)
+        : endName
+          ? formatPlaceLabel(day.end!)
+          : null;
+  const highestName = day.highestPoint?.name?.trim();
   return [
+    ...(route ? [{ icon: MapPin, label: 'Route', value: route }] : []),
+    ...(highestName
+      ? [{ icon: Mountain, label: 'Highest landmark', value: formatPlaceLabel(day.highestPoint!) }]
+      : []),
     // 0 ft is a real figure for a beach day, so check for a number rather than truthiness.
     ...(typeof day.altitudeFt === 'number'
       ? [{ icon: Mountain, label: 'Highest point', value: formatFeet(day.altitudeFt) }]
       : []),
     ...(day.distanceKm ? [{ icon: Footprints, label: 'On foot', value: formatKm(day.distanceKm) }] : []),
+    ...(typeof day.durationHours === 'number'
+      ? [{ icon: Clock, label: 'Duration', value: formatDurationHours(day.durationHours) }]
+      : []),
     ...(stay ? [{ icon: BedDouble, label: 'Stay', value: stay }] : []),
     ...(day.meals?.length
       ? [{ icon: UtensilsCrossed, label: 'Meals', value: day.meals.join(', ') }]
@@ -158,6 +183,31 @@ export function TrekItinerary({ itinerary }: TrekItineraryProps) {
                               </div>
                             ))}
                           </dl>
+                        )}
+                        {(item.terrain?.length || item.transport?.length) ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {item.terrain?.map((tag) => (
+                              <span
+                                key={`terrain-${tag}`}
+                                className="inline-flex items-center rounded-full bg-surface-container px-2.5 py-0.5 font-label text-label-sm text-on-surface-variant"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                            {item.transport?.map((tag) => (
+                              <span
+                                key={`transport-${tag}`}
+                                className="inline-flex items-center rounded-full border border-outline-variant bg-surface px-2.5 py-0.5 font-label text-label-sm text-on-surface-variant"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
+                        {item.notes?.trim() && (
+                          <p className="font-body text-body-sm text-on-surface-variant whitespace-pre-line">
+                            {item.notes.trim()}
+                          </p>
                         )}
                       </motion.div>
                     )}
