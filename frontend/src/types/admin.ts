@@ -311,6 +311,12 @@ export interface AdminTrip {
   categoryIds: string[];
   isFeatured: boolean;
   isPublished: boolean;
+  publishAt?: string | null;
+  unpublishAt?: string | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  seoImageUrl?: string | null;
+  seoNoindex?: boolean;
   availabilityStatus?: TripAvailabilityStatus;
   reopensLabel?: string | null;
   seasonalNotice?: string | null;
@@ -381,6 +387,12 @@ export interface AdminTripCreateInput {
   categoryIds?: string[];
   isFeatured?: boolean;
   isPublished?: boolean;
+  publishAt?: string | null;
+  unpublishAt?: string | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
+  seoImageUrl?: string | null;
+  seoNoindex?: boolean;
   availabilityStatus?: TripAvailabilityStatus;
   reopensLabel?: string | null;
   seasonalNotice?: string | null;
@@ -397,7 +409,7 @@ export interface AdminTripCreateInput {
   brochureSections?: BrochureSections | null;
 }
 
-export type AdminTripUpdateInput = Partial<Omit<AdminTripCreateInput, 'slug'>>;
+export type AdminTripUpdateInput = Partial<AdminTripCreateInput>;
 
 export type BatchStatus = 'OPEN' | 'FULL' | 'CLOSED' | 'CANCELLED';
 

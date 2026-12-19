@@ -49,6 +49,10 @@ export const ADMIN_TABLE_TD = 'py-4 px-5';
 export const ADMIN_TABLE_TR = 'hover:bg-admin-gray-50 transition-colors';
 export const ADMIN_TABLE_ACTION_BTN =
   'inline-flex items-center justify-center min-h-[44px] md:min-h-0 border border-admin-gray-300 bg-white hover:border-admin-green-700 hover:text-admin-green-800 text-admin-gray-800 text-xs font-semibold rounded-lg px-3.5 md:px-2.5 py-2 md:py-1.5 transition-colors disabled:opacity-50';
+export const ADMIN_FIELD_LABEL =
+  'font-label text-label-sm font-medium text-admin-gray-700';
+export const ADMIN_FIELD_INPUT =
+  'w-full rounded-lg border border-admin-gray-200 bg-white px-3 py-2 text-admin-gray-900 placeholder:text-admin-gray-400 focus:border-admin-green-700 focus:outline-none focus:ring-2 focus:ring-admin-green-700/20';
 
 /** Consistent luxury pill badge styling for booking, batch, promo, and catalog statuses. */
 export function statusBadgeClass(status: string): string {
