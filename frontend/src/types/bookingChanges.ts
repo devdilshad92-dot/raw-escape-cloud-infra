@@ -43,7 +43,20 @@ export interface CancellationInput extends SeatChoice {
   chargeInr: number | null;
 }
 
+export interface CancellationGearLine {
+  itemId: string;
+  name: string;
+  mode: string;
+  quantity: number;
+  unitPriceInr: number;
+  status: string | null;
+}
+
 export interface CancellationQuote {
+  /** Gear being given back, its price, and the part kept (null for one charge entered by hand). */
+  cancelledGear?: CancellationGearLine[];
+  gearValueInr?: number;
+  gearChargeInr?: number | null;
   seats: number;
   remainingSeats: number;
   wholeBooking: boolean;

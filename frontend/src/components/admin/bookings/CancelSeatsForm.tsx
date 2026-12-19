@@ -56,6 +56,9 @@ export function CancelSeatsForm({ booking, getToken, onClose, onDone }: CancelSe
     setQuote(null);
   };
   const gearOptions = quote?.gearToReview ?? [];
+  const gearBack = quote?.cancelledGear ?? [];
+  // When everyone cancels, the server already gives back all gear not handed over.
+  const automatic = Boolean(quote?.wholeBooking) && kind !== 'NO_SHOW';
   const [knownGear, setKnownGear] = useState<CancellationQuote['gearToReview']>([]);
 
   const input = (): CancellationInput => ({
@@ -135,7 +138,7 @@ export function CancelSeatsForm({ booking, getToken, onClose, onDone }: CancelSe
           className={INSIGHT_INPUT}
         />
       </label>
-      {knownGear.length > 0 && (
+      {knownGear.length > 0 && !automatic && (
         <fieldset className="flex flex-col gap-1">
           <legend className="mb-1 text-sm font-semibold text-admin-gray-900">
             Gear to take off the booking
@@ -166,7 +169,7 @@ export function CancelSeatsForm({ booking, getToken, onClose, onDone }: CancelSe
       {quote && (
         <div className="flex flex-col gap-3 rounded-2xl border border-admin-gray-200 bg-admin-gray-50 p-3">
           <dl className="grid grid-cols-2 gap-3 text-sm">
-            <Figure label="Value of these seats" value={formatInr(quote.cancelledValueInr)} />
+            <Figure label={gearBack.length > 0 ? 'Value of seats and gear' : 'Value of these seats'} value={formatInr(quote.cancelledValueInr)} />
             <Figure label="Charge kept" value={formatInr(quote.chargeInr)} />
             <Figure label="Money to return" value={formatPaise(quote.refundablePaise)} />
             <Figure
@@ -176,7 +179,7 @@ export function CancelSeatsForm({ booking, getToken, onClose, onDone }: CancelSe
           </dl>
           <p className="text-sm text-admin-gray-600">
             {quote.policyName && quote.refundPercent !== null
-              ? `${quote.policyName}: ${quote.refundPercent}% refund, ${quote.daysBefore} days before.`
+              ? `${quote.policyName}: ${quote.refundPercent}% refund on the trek price, ${quote.daysBefore} days before.`
               : `No refund policy applies to this booking. ${quote.daysBefore} days before departure.`}
           </p>
           {quote.needsManualCharge && (
@@ -184,9 +187,32 @@ export function CancelSeatsForm({ booking, getToken, onClose, onDone }: CancelSe
               Enter the charge above, or 0 for a full refund, then work it out again.
             </p>
           )}
+          {gearBack.length > 0 && (
+            <div className="text-sm text-admin-gray-700">
+              <p className="font-semibold">
+                Gear given back: {formatInr(quote.gearValueInr ?? 0)}
+                {quote.gearChargeInr === 0 ? ', refunded in full' : ''}
+              </p>
+              <ul className="list-disc pl-5">
+                {gearBack.map((g) => (
+                  <li key={`${g.itemId}:${g.mode}`}>
+                    {g.name} × {g.quantity} ({g.status ? GEAR_STATUS[g.status] : 'handover not recorded'}
+                    )
+                  </li>
+                ))}
+              </ul>
+              {gearBack.some((g) => !g.status) && (
+                <p className="mt-1 text-warning">
+                  If any of it was handed over, record that under Gear first.
+                </p>
+              )}
+            </div>
+          )}
           {gearOptions.length > 0 && (
             <p className="text-sm text-admin-gray-600">
-              Gear that is not ticked stays on the booking and is still charged.
+              {automatic
+                ? `Still charged: ${gearOptions.map((g) => `${g.name} × ${g.quantity}`).join(', ')}.`
+                : 'Gear that is not ticked stays on the booking and is still charged.'}
             </p>
           )}
           {quote.wholeBooking && (

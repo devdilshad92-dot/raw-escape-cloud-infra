@@ -143,6 +143,37 @@ describe('booking changes', () => {
     expect(onChanged).toHaveBeenCalled();
   });
 
+  it('gives gear back by itself when everyone cancels, and says what stays charged', async () => {
+    const calls = mockApi({
+      ...READS,
+      'POST /bookings/bk-1/cancellations/preview': () => [
+        200,
+        {
+          ...QUOTE,
+          wholeBooking: true,
+          needsManualCharge: false,
+          gearValueInr: 600,
+          gearChargeInr: 0,
+          cancelledGear: [
+            { itemId: 'g1', name: 'Poles', mode: 'RENT', quantity: 2, unitPriceInr: 300, status: null },
+          ],
+          gearToReview: [
+            { itemId: 'g2', name: 'Jacket', mode: 'RENT', quantity: 1, unitPriceInr: 400, status: 'ISSUED' },
+          ],
+        },
+      ],
+    });
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel seats' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Ravi Das/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Work out the refund' }));
+    expect(await screen.findByText(/Gear given back: ₹600, refunded in full/)).toBeInTheDocument();
+    expect(screen.getByText(/Poles × 2 \(handover not recorded\)/)).toBeInTheDocument();
+    expect(screen.getByText('Still charged: Jacket × 1.')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /Jacket/ })).not.toBeInTheDocument();
+    expect(calls.find((c) => c.path.endsWith('/preview'))?.body).toMatchObject({ gear: [] });
+  });
+
   it('works the figures out again after any change', async () => {
     mockApi({
       ...READS,
