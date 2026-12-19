@@ -12,6 +12,7 @@ from app.core.config import get_settings
 from app.models import AdminRoleSlug, Batch, Booking, BookingStatus, SiteSettings, Traveler, Trip
 from app.schemas.public import DEFAULT_DEPARTURE_HUB, resolve_departure_hub
 from tests.test_promo_codes import _auth_headers
+from tests.trail_details import TRAIL_DETAILS
 
 EMAIL = "asha@example.com"
 REF = "RE-HUB00001"
@@ -232,6 +233,7 @@ async def test_admin_trip_pickups_validate_coordinates(
         "basePriceInr": 2599,
         "coverImageUrl": "https://example.com/c.jpg",
         "coverImageAlt": "Cover",
+        **TRAIL_DETAILS,
     }
     half = {**trip, "pickupPoints": [{"name": "A", "time": "9 PM", "latitude": 12.9}]}
     assert (await client.post("/api/admin/trips", json=half, headers=headers)).status_code == 422

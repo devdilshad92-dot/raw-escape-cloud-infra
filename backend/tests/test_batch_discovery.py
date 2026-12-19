@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import AdminRoleSlug, Batch, SiteSettings, Trip
 from app.schemas.public import DEFAULT_BATCH_DISCOVERY, resolve_batch_discovery
 from tests.test_promo_codes import _auth_headers
+from tests.trail_details import TRAIL_DETAILS
 
 SETTINGS_URL = "/api/admin/settings"
 
@@ -154,6 +155,7 @@ async def test_admin_sets_and_clears_trip_region(
         "basePriceInr": 2999,
         "coverImageUrl": "https://example.com/cover.jpg",
         "coverImageAlt": "Kodachadri",
+        **TRAIL_DETAILS,
         "region": "  Western   Ghats ",
     }
     created = await client.post("/api/admin/trips", json=payload, headers=headers)

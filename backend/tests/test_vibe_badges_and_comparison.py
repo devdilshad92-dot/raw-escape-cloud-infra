@@ -14,6 +14,7 @@ from app.schemas.public import (
     resolve_trek_comparison,
 )
 from tests.test_promo_codes import _auth_headers
+from tests.trail_details import TRAIL_DETAILS
 
 SETTINGS_URL = "/api/admin/settings"
 TRIP = {
@@ -25,6 +26,7 @@ TRIP = {
     "maxAltitudeM": 1520,
     "coverImageUrl": "https://example.com/cover.jpg",
     "coverImageAlt": "Vibe",
+    **TRAIL_DETAILS,
 }
 
 

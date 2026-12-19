@@ -18,6 +18,7 @@ from app.schemas.brochure import AdminBrochureRequest
 from app.services.admin_auth import ensure_default_roles
 from app.services.brochure import image_fetch, renderer, service
 from app.services.brochure.context import absolute_image_url, build_brochure_context
+from tests.trail_details import WEATHER_LOCATION
 
 TODAY = date(2026, 12, 8)
 
@@ -68,7 +69,10 @@ def _trip_payload(**overrides: object) -> dict[str, object]:
         "basePriceInr": 2599,
         "coverImageUrl": "https://images.example.com/netravathi.jpg",
         "coverImageAlt": "Netravathi Peak",
-        "itinerary": [{"day": 1, "title": "Base camp", "description": "Walk to camp."}],
+        "itinerary": [
+            {"day": 1, "title": "Base camp", "description": "Walk to camp.", "altitudeFt": 3100}
+        ],
+        **WEATHER_LOCATION,
         "inclusions": ["Trek leader"],
         "exclusions": ["Insurance"],
         "pickupPoints": [{"name": "Kochi", "time": "21:00"}],

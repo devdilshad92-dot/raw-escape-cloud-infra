@@ -9,9 +9,10 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.integrations.weather import open_meteo
-from app.models import AdminRoleSlug, SiteSettings
+from app.models import AdminRoleSlug, SiteSettings, Trip
 from app.schemas.public import DEFAULT_LIVE_WEATHER, resolve_live_weather
 from tests.test_promo_codes import _auth_headers
+from tests.trail_details import TRAIL_DETAILS
 
 TRIP = {
     "slug": "weather-trek",
@@ -21,6 +22,7 @@ TRIP = {
     "basePriceInr": 4999,
     "coverImageUrl": "https://example.com/cover.jpg",
     "coverImageAlt": "Cover",
+    **TRAIL_DETAILS,
 }
 
 FORECAST: dict[str, Any] = {
@@ -154,7 +156,7 @@ async def test_no_upstream_call_when_disabled_or_without_coordinates(
     client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls = _fake_forecast(monkeypatch, FORECAST)
-    headers = await _setup(
+    await _setup(
         client,
         db_session,
         live_weather={**DEFAULT_LIVE_WEATHER, "enabled": False},
@@ -163,8 +165,19 @@ async def test_no_upstream_call_when_disabled_or_without_coordinates(
     )
     assert (await client.get("/api/public/trips/weather-trek/weather")).json()["available"] is False
 
-    other = {**TRIP, "slug": "no-location", "title": "No Location"}
-    assert (await client.post("/api/admin/trips", json=other, headers=headers)).status_code == 201
+    # Trips published before the location became required may still lack one.
+    db_session.add(
+        Trip(
+            slug="no-location",
+            title="No Location",
+            location_summary="Coorg",
+            duration_label="2D/1N",
+            base_price_inr=2999,
+            cover_image_url="https://example.com/cover.jpg",
+            cover_image_alt="Cover",
+        )
+    )
+    await db_session.commit()
     assert (await client.get("/api/public/trips/no-location/weather")).json()["available"] is False
     assert calls == []
 
@@ -177,7 +190,7 @@ async def test_admin_validates_location_and_trail_condition(
 ) -> None:
     headers = await _setup(client, db_session, latitude=31.08, longitude=78.18)
     bad_creates = (
-        {"latitude": 31.08},
+        {"latitude": 31.08, "longitude": None},
         {"latitude": 91, "longitude": 78.18},
         {"latitude": 31.08, "longitude": 181},
         {"trailCondition": "MUDDY"},
@@ -198,7 +211,12 @@ async def test_admin_validates_location_and_trail_condition(
 
     res = await client.patch(
         url,
-        json={"latitude": None, "longitude": None, "trailCondition": "CLEAR"},
+        json={
+            "isPublished": False,
+            "latitude": None,
+            "longitude": None,
+            "trailCondition": "CLEAR",
+        },
         headers=headers,
     )
     assert res.status_code == 200, res.text
