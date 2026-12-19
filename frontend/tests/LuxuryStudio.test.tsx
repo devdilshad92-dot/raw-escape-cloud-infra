@@ -83,8 +83,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('ten-template brochure picker', () => {
-  it('lists all ten templates and marks the CMS Top Pick with its label', () => {
+describe('brochure template picker', () => {
+  it('lists every template and marks the CMS Top Pick with its label', () => {
     const onChange = vi.fn();
     render(
       <BrochureTemplatePicker
@@ -94,8 +94,8 @@ describe('ten-template brochure picker', () => {
         badgeLabel="Editor's Choice"
       />,
     );
-    expect(BROCHURE_TEMPLATES).toHaveLength(10);
-    expect(screen.getAllByRole('radio')).toHaveLength(10);
+    expect(BROCHURE_TEMPLATES).toHaveLength(11);
+    expect(screen.getAllByRole('radio')).toHaveLength(11);
     const badges = screen.getAllByTestId('top-pick-badge');
     expect(badges).toHaveLength(1);
     expect(badges[0]).toHaveTextContent("Editor's Choice");
@@ -136,7 +136,9 @@ describe('public Trip Brochure selector', () => {
       />,
     );
     const radios = screen.getAllByRole('radio');
-    expect(radios).toHaveLength(11); // signature edition + ten templates
+    // The trip's own edition + ten templates; Raw Escape Signature stays out until featured.
+    expect(radios).toHaveLength(11);
+    expect(screen.queryByLabelText(/Raw Escape Signature/)).not.toBeInTheDocument();
     expect(radios[1]).toHaveAttribute('value', 'nomad_journal');
     expect(within(radios[1].closest('label')!).getByTestId('top-pick-badge')).toHaveTextContent('Top Pick');
 
@@ -196,7 +198,7 @@ describe('Brochure Studio customizer controls', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'Brochure Studio' });
     const picker = within(dialog).getByTestId('brochure-template-picker');
-    expect(within(picker).getAllByRole('radio')).toHaveLength(10);
+    expect(within(picker).getAllByRole('radio')).toHaveLength(11);
     expect(within(dialog).getByTestId('top-pick-badge').closest('label')).toHaveTextContent(
       'Himalayan Sunrise',
     );

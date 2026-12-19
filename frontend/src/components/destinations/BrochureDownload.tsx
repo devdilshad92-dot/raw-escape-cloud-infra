@@ -30,9 +30,11 @@ export function BrochureDownload({
   const featured = featuredTemplate ? themeTemplateKey(featuredTemplate) : null;
   const badgeLabel = featuredBadgeLabel?.trim() || DEFAULT_FEATURED_BADGE_LABEL;
   // Recommended edition first, then the rest in catalogue order.
-  const options = featured
-    ? [...BROCHURE_TEMPLATES].sort((a, b) => Number(b.key === featured) - Number(a.key === featured))
-    : BROCHURE_TEMPLATES;
+  // Raw Escape Signature stays a team choice until it is featured; a trip saved with it already
+  // downloads that way through the first option.
+  const options = BROCHURE_TEMPLATES.filter((t) => !t.signature || t.key === featured).sort(
+    (a, b) => Number(b.key === featured) - Number(a.key === featured),
+  );
   const headingId = useId();
   // null = the edition the team designed for this trip (its saved brochure theme).
   const [template, setTemplate] = useState<BrochureTemplateKey | null>(null);
@@ -88,7 +90,7 @@ export function BrochureDownload({
             onChange={() => setTemplate(null)}
             className="sr-only"
           />
-          Signature edition
+          {featured === 'signature_editorial' ? 'Made for this trip' : 'Signature edition'}
         </label>
         {options.map((option) => (
           <label
