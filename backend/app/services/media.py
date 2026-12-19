@@ -16,6 +16,7 @@ from app.schemas.media import (
     UploadCategory,
 )
 from app.services.image_processing import process_carousel_image
+from app.services.media_library import record_public_image_asset
 from app.services.media_storage import MediaStorage
 
 _PUBLIC_CATEGORIES = {
@@ -135,6 +136,15 @@ async def issue_presigned_upload_url(
             public_url = f"{base}/{object_key}"
         else:
             public_url = f"https://{bucket}.s3.{settings.aws_region}.amazonaws.com/{object_key}"
+        if normalized_mime.startswith("image/"):
+            await record_public_image_asset(
+                db,
+                object_key=object_key,
+                url=public_url,
+                content_type=normalized_mime,
+                size=payload.file_size,
+                uploaded_by=admin.id,
+            )
 
     db.add(
         AuditLog(
@@ -188,6 +198,17 @@ async def store_carousel_image(
     processed = await asyncio.to_thread(process_carousel_image, data, upload.content_type)
     key = f"public/carousel/{uuid.uuid4().hex}.webp"
     url = await storage.save(key, processed.data, "image/webp")
+
+    await record_public_image_asset(
+        db,
+        object_key=key,
+        url=url,
+        content_type="image/webp",
+        size=len(processed.data),
+        width=processed.width,
+        height=processed.height,
+        uploaded_by=admin.id,
+    )
 
     db.add(
         AuditLog(
