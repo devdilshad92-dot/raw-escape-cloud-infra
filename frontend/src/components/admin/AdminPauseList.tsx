@@ -14,28 +14,28 @@ const ITEMS: { key: keyof PauseFlags; label: string; help: string; superAdminOnl
   {
     key: 'onlinePaymentsPaused',
     label: 'Online payments',
-    help: 'Stops new website bookings, balance payments and gear payments. Offline payments keep working, and a payment already under way is still recorded.',
+    help: 'While paused, stops new website bookings, balance payments and gear payments. Offline payments keep working, and a payment already under way is still recorded.',
   },
   {
     key: 'promoCodesPaused',
     label: 'Promo codes',
-    help: 'No code gives a discount. Bookings already made keep their price.',
+    help: 'While paused, no code gives a discount. Bookings already made keep their price.',
   },
   {
     key: 'squadReferralsPaused',
     label: 'Squad referral codes',
-    help: "Friends' codes give no discount and the sharing card is hidden.",
+    help: "While paused, friends' codes give no discount and the sharing card is hidden.",
   },
   {
     key: 'loyaltyPaused',
     label: 'Loyalty points',
-    help: 'Points cannot be used. Customers keep them, still earn them, and expiry dates do not change.',
+    help: 'While paused, points cannot be used. Customers keep them, still earn them, and expiry dates do not change.',
     superAdminOnly: true,
   },
   {
     key: 'travelCreditPaused',
     label: 'Travel credit',
-    help: 'Credit cannot be given or used. Customers keep it, and expiry dates do not change.',
+    help: 'While paused, credit cannot be given or used. Customers keep it, and expiry dates do not change.',
     superAdminOnly: true,
   },
 ];
