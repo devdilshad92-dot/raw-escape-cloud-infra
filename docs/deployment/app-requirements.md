@@ -29,6 +29,18 @@ The application role needs `PutObject`, `GetObject` and `DeleteObject` on the pu
 | --- | --- | --- |
 | `MAX_OPEN_HOLDS_PER_CUSTOMER` | 3 | Unpaid reservations one customer may keep open |
 | `LOGIN_IP_RATE_LIMIT_MAX_ATTEMPTS` / `LOGIN_IP_RATE_LIMIT_WINDOW_SECONDS` | 30 / 300 | Staff sign-in attempts from one address |
+| `TWO_FACTOR_KEY` | empty (derived from `JWT_SECRET_KEY`) | Protects staff two-factor sign-in. 32+ characters. Set it before anyone turns two-factor on |
+
+### Two-factor key
+
+Authenticator codes and recovery codes both depend on the key in use. Changing `TWO_FACTOR_KEY`, or changing `JWT_SECRET_KEY` while `TWO_FACTOR_KEY` is empty, stops them for everyone who turned two-factor on. Setting a separate `TWO_FACTOR_KEY` lets the sign-in secret change without that effect.
+
+A super admin can reset another person in Team. If no super admin can sign in, remove that one person's rows in the database, then have them set two-factor up again:
+
+```sql
+DELETE FROM admin_recovery_codes WHERE admin_user_id = (SELECT id FROM admin_users WHERE email = '<email>');
+DELETE FROM admin_two_factor WHERE admin_user_id = (SELECT id FROM admin_users WHERE email = '<email>');
+```
 
 ## First release after the session change
 

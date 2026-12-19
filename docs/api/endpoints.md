@@ -193,6 +193,7 @@ before messages can be sent.
 | POST | `/api/public/payments/order` | `token` or `email` query | 201 | `PaymentOrderResponse` | Body `{ "bookingReference" }`. Creates a Razorpay order for the amount computed on the server |
 | POST | `/api/public/payments/verify` | `token` or `email` query | 200 | `PaymentVerifyResponse` | Body `{ "bookingReference", "razorpayOrderId", "razorpayPaymentId", "razorpaySignature" }`. Verifies the checkout signature |
 | POST | `/api/webhooks/razorpay` | `X-Razorpay-Signature` header | 200 | `WebhookProcessResponse` | Raw-body HMAC verification; idempotent by event ID |
+| GET | `/api/admin/payments/webhooks` | Bearer: `finance_manager` | 200 / 422 | `WebhookHistoryResponse` | Query `status`, `type`, `days` (1–365), `page`, `pageSize` (max 100). Returns `lastReceivedAt` and `items` (`provider`, `eventType`, `status`, `receivedAt`, `eventIdSuffix` = last 8 chars). No payloads or customer data. Note: only accepted unique deliveries (`PROCESSED` or `IGNORED`) are stored; bad signatures, malformed bodies and duplicates are not recorded |
 | POST | `/api/admin/bookings/{bookingId}/refund` | Bearer: `finance_manager` | 202 | `RefundResponse` | Body `{ "amountPaise"?, "reason", "paymentId"? }`; omitting `amountPaise` requests a full refund. Omit `paymentId` for the booking payment, or pass a captured `BALANCE` or `ADDONS` payment ID |
 
 The browser checkout callback is never proof of payment. A booking becomes `CONFIRMED`
@@ -233,6 +234,12 @@ booking not payable/refundable, `502 payment_gateway_error`,
 | GET | `/api/admin/auth/sessions` | Bearer: any active admin | 200 | `AdminSessionListResponse` | Lists own live, unexpired sign-in sessions, newest `lastUsedAt` first. Returns short `deviceLabel` (never raw user-agent or IP) and `current` flag from the access token's `sid` |
 | DELETE | `/api/admin/auth/sessions/{sessionId}` | Bearer: any active admin | 204 / 404 / 409 | — | Ends one other live session owned by the caller (404 if missing, expired, revoked, or another admin's). Returns 409 for the current session ("Sign out instead."). Audited as `admin.session_revoked` |
 | POST | `/api/admin/auth/sessions/revoke-others` | Bearer: any active admin | 200 / 409 | `AdminRevokeOthersResponse` | Ends all other live sessions owned by the caller and returns `{ "revokedCount" }`. Audited as `admin.sessions_revoked_others` |
+| POST | `/api/admin/auth/login/two-factor` | None (challenge JWT) | 200 / 401 / 429 | `AdminTokenResponse` | Second step when `/login` returns `{ "twoFactorRequired": true, "challengeToken" }`. Accepts a 6-digit TOTP code or single-use recovery code. Challenge JWT (`type: "two_factor"`, 5 min) also binds a short fingerprint of `password_hash`. Rate limited per admin (5 per 5 min) and per IP. Audited without the code |
+| GET | `/api/admin/auth/two-factor` | Bearer: any active admin | 200 | `AdminTwoFactorStatusResponse` | `{ enabled, pendingSetup, confirmedAt, recoveryCodesRemaining }` |
+| POST | `/api/admin/auth/two-factor/setup` | Bearer: any active admin | 200 / 401 / 409 / 429 | `AdminTwoFactorSetupResponse` | Body `{ password }`. Starts or restarts an unfinished TOTP setup (returns `otpauthUri` and Base32 `secret`). Only a random 32-byte nonce is stored; the secret is derived with `TWO_FACTOR_KEY` (or a key derived from `JWT_SECRET_KEY`). Audited |
+| POST | `/api/admin/auth/two-factor/confirm` | Bearer: any active admin | 200 / 401 / 409 / 429 | `AdminTwoFactorRecoveryCodesResponse` | Body `{ code }`. Confirms setup, returns 10 single-use recovery codes once, and ends all other sessions. Audited |
+| POST | `/api/admin/auth/two-factor/disable` | Bearer: any active admin | 204 / 401 / 409 / 429 | — | Body `{ password, code }` (TOTP or recovery code). Turns off two-factor and ends all other sessions. Audited |
+| POST | `/api/admin/auth/two-factor/recovery-codes` | Bearer: any active admin | 200 / 401 / 409 / 429 | `AdminTwoFactorRecoveryCodesResponse` | Body `{ password, code }` (live TOTP code). Replaces all 10 recovery codes. Audited |
 
 ## Admin CMS
 
@@ -372,6 +379,7 @@ Campaigns are sent by hand, one customer at a time. Automatic sending needs an a
 | GET | `/api/admin/team` | 200 | `AdminStaffResponse[]` | `id`, `fullName`, `email`, `role`, `roleName`, `isActive`, `createdAt`, `lastLoginAt`; never the password hash |
 | POST | `/api/admin/team` | 201 / 409 / 422 | `AdminStaffResponse` | Body `{ fullName, email, role, password }`; email normalised to lower case, 409 if taken; password at least 12 characters, stored hashed |
 | PATCH | `/api/admin/team/{staffId}` | 200 / 404 / 409 / 422 | `AdminStaffResponse` | Any of `fullName`, `role`, `isActive`, `password` (reset). 409 when the change would demote or suspend the last active super admin |
+| POST | `/api/admin/team/{staffId}/reset-two-factor` | 200 / 404 / 409 | `AdminStaffResponse` | Clears another staff member's two-factor enrolment and recovery codes, ends their open sessions, notifies them, and writes `team.two_factor_reset` to the audit log. Super admins cannot reset themselves here (`409`) |
 
 Every change writes an audit log (`resource_type = "admin_user"`): `team.staff_created`,
 `team.role_changed`, `team.staff_suspended`, `team.staff_reactivated`, `team.password_reset`,
