@@ -15,6 +15,7 @@ Modular monolith trek booking & CMS platform (`React + Vite` storefront/admin + 
 - Analytics and automations: `components/admin/analytics/`, `components/admin/automations/`, backend `services/analytics.py`, `services/automations.py`, worker `app/workers/automations.py` (rules are off by default).
 - Customer portal: `pages/MyTripsPage.tsx` (token in memory only), `components/admin/AdminChangeRequestsPanel.tsx`, backend `services/customer_portal.py`.
 - Shared rules: `services/admin_sessions.py` (staff sign-ins that can be ended), `api/deps/booking_access.py` (booking ownership from headers), `core/search.py` (safe search patterns), frontend `utils/bookingStatus.ts`.
+- Admin look and preferences: `frontend/src/styles/adminPalette.ts` (light/dark pairs behind Tailwind's background, text and line colours; dark only under `html[data-admin-theme='dark']`), `styles/admin-dark.css`, `hooks/useAdminTheme.ts`, `hooks/useAdminPreferences.ts` (pins, recent tabs, density, booking columns: keys only, per admin, in localStorage), `components/admin/AdminSessionsDrawer.tsx`. Wrap customer-facing previews in `admin-light-preserve`.
 - `frontend/tests/`: Vitest + React Testing Library specs (`tests/*.test.{ts,tsx}`).
 - `backend/app/main.py`: FastAPI entrypoint wiring API routers and middleware.
 - `backend/app/api/routes/`: `public.py`, `bookings.py`, `payments.py`, `admin_auth.py`, `admin_cms.py`, `admin_departures.py`, `admin_booking_actions.py`, `admin_tasks.py`, `admin_notifications.py`, `admin_search.py`, `media.py`, `system.py`, `seo.py`.

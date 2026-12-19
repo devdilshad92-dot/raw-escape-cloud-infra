@@ -230,6 +230,9 @@ booking not payable/refundable, `502 payment_gateway_error`,
 | POST | `/api/admin/auth/refresh` | Refresh cookie (or body `refreshToken`) | 200 | `AdminTokenResponse` | |
 | POST | `/api/admin/auth/logout` | None | 204 | — | Ends this sign-in on the server (its refresh and access tokens stop working) and clears the cookie |
 | GET | `/api/admin/auth/me` | Bearer: any active admin | 200 | `AdminProfileSchema` | |
+| GET | `/api/admin/auth/sessions` | Bearer: any active admin | 200 | `AdminSessionListResponse` | Lists own live, unexpired sign-in sessions, newest `lastUsedAt` first. Returns short `deviceLabel` (never raw user-agent or IP) and `current` flag from the access token's `sid` |
+| DELETE | `/api/admin/auth/sessions/{sessionId}` | Bearer: any active admin | 204 / 404 / 409 | — | Ends one other live session owned by the caller (404 if missing, expired, revoked, or another admin's). Returns 409 for the current session ("Sign out instead."). Audited as `admin.session_revoked` |
+| POST | `/api/admin/auth/sessions/revoke-others` | Bearer: any active admin | 200 / 409 | `AdminRevokeOthersResponse` | Ends all other live sessions owned by the caller and returns `{ "revokedCount" }`. Audited as `admin.sessions_revoked_others` |
 
 ## Admin CMS
 
