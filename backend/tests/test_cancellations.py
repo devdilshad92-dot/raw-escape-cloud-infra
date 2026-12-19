@@ -68,9 +68,17 @@ def _booking(**overrides: Any) -> Booking:
     return booking
 
 
-def _quote(booking: Booking, days: int = 10, **request: Any) -> Any:
+def _quote(
+    booking: Booking,
+    days: int = 10,
+    gear_status: dict[tuple[str, str], str] | None = None,
+    **request: Any,
+) -> Any:
     return quote_cancellation(
-        booking, CancellationPreviewRequest(**{"unnamed_seats": 2, **request}), days_before=days
+        booking,
+        CancellationPreviewRequest(**{"unnamed_seats": 2, **request}),
+        days_before=days,
+        gear_status=gear_status,
     )
 
 
@@ -515,3 +523,47 @@ async def test_invoice_correction_shows_the_charge_and_keeps_the_old_one(
     assert new is not None and new.snapshot is not None
     assert new.amount_paise == 1470000
     assert [line["amount_paise"] for line in new.snapshot["lines"]] == [1400000, 70000]
+
+
+def _gear(item_id: str, quantity: int = 1, price: int = 200) -> dict[str, Any]:
+    return {
+        "item_id": item_id,
+        "name": item_id.title(),
+        "mode": "RENT",
+        "quantity": quantity,
+        "unit_price_inr": price,
+        "line_total_inr": price * quantity,
+    }
+
+
+def test_uncollected_gear_is_refunded_in_full_when_everyone_cancels() -> None:
+    booking = _booking(
+        gear_addons=[_gear("boots", 2), _gear("poles"), _gear("jacket", price=400)],
+        addons_total_inr=1000,
+        total_amount_inr=18500,
+        paid=18500,
+        cancellation_policy_snapshot=SNAPSHOT,
+    )
+    status = {("boots", "RENT"): "NOT_ISSUED", ("jacket", "RENT"): "ISSUED"}
+    # 10 days before: half the fare is kept, but none of the uncollected gear. The jacket has
+    # gone out, so it stays charged.
+    quote = _quote(booking, unnamed_seats=5, gear_status=status)
+    assert (quote.gear_value_inr, quote.gear_charge_inr, quote.charge_inr) == (600, 0, 8750)
+    assert [g["item_id"] for g in quote.remaining_gear] == ["jacket"]
+    assert quote.refundable_paise == (8750 + 600) * 100
+    # Naming a line staff also ticked never counts it twice.
+    ticked = _quote(
+        booking,
+        unnamed_seats=5,
+        gear_status=status,
+        gear=[{"item_id": "boots", "mode": "RENT", "quantity": 2}],
+    )
+    assert ticked.refundable_paise == quote.refundable_paise
+    # From the start date, gear nobody recorded may already be in use.
+    late = _quote(booking, days=0, unnamed_seats=5, gear_status=status)
+    assert [g["item_id"] for g in late.cancelled_gear] == ["boots"]
+    # Some seats leaving does not say whose gear it is, so staff choose.
+    assert _quote(booking, gear_status=status).cancelled_gear == []
+    # A no-show keeps to the policy.
+    no_show = _quote(booking, days=0, kind="NO_SHOW", unnamed_seats=5, gear_status=status)
+    assert (no_show.gear_value_inr, no_show.refundable_paise) == (0, 0)

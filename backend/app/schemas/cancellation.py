@@ -90,7 +90,8 @@ class CancellationPreviewRequest(CamelModel):
     traveler_ids: list[uuid.UUID] = Field(default_factory=list, max_length=100)
     # Seats that were booked but have no traveller name yet.
     unnamed_seats: int = Field(default=0, ge=0, le=100)
-    # Gear staff have checked can be given back; the rest stays charged.
+    # Gear staff have checked can be given back; the rest stays charged. Cancelling the whole
+    # booking adds all uncollected gear by itself, except for a no-show.
     gear: list[CancelledGearSchema] = Field(default_factory=list, max_length=50)
     # Required when no policy applies. Replacing a policy's charge needs refund permission.
     charge_inr: int | None = Field(default=None, ge=0, le=10_000_000)
@@ -150,6 +151,11 @@ class CancellationQuoteResponse(CamelModel):
     balance_due_inr: int
     # Gear on the booking that is not part of this cancellation and stays charged.
     gear_to_review: list[CancellationGearOption] = Field(default_factory=list)
+    # Gear being given back, its price, and how much of that price is kept (null when staff
+    # entered one charge for everything).
+    cancelled_gear: list[CancellationGearOption] = Field(default_factory=list)
+    gear_value_inr: int = 0
+    gear_charge_inr: int | None = None
     invoice_needs_correction: bool = False
 
 
