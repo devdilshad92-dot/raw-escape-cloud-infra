@@ -535,19 +535,38 @@ text for each trail condition keyed by its value. It falls back to defaults when
 or invalid. Admins edit it as `liveWeather` in `PUT /api/admin/settings`; `null` keeps
 the defaults.
 
-`GET /api/public/trips/{slug}/weather` returns
-`{ available, current, daily, fetchedAt }`:
+`GET /api/public/trips/{slug}/weather` returns:
 
-- `current`: `{ temperatureC, weatherCode, windKph }`.
-- `daily`: up to 5 days of `{ date, weatherCode, maxC, minC, precipitationChance }`.
-- Weather codes are WMO codes, as Open-Meteo returns them.
+- `available`: boolean (`false` when unavailable; all optional fields below are `null`, `daily` is `[]`).
+- `current`: `{ temperatureC, weatherCode, windKph }` (entry closest to now, not in the far past).
+- `daily`: up to 5 days from today (place timezone, else `Asia/Kolkata`) of
+  `{ date, weatherCode, maxC, minC, precipitationChance, precipitationMm }`.
+  `precipitationChance` is always `null`; `precipitationMm` avoids double counting `next_1_hours`
+  and `next_6_hours`.
+- `fetchedAt`, `updatedAt` (from MET Norway `properties.meta.updated_at`).
+- `locationName` (`weatherLocationLabel` if set, else the linked place's name only when public,
+  verified, and active) and `locationElevationM` (only when the linked place is public, verified,
+  active, and within 0.01° of the trek coordinates).
+- Attribution when available: `sourceName` (`"MET Norway"`), `sourceUrl` (`"https://api.met.no/"`),
+  `licenseName` (`"CC BY 4.0"`), `licenseUrl` (`"https://creativecommons.org/licenses/by/4.0/"`).
+- Weather codes are WMO codes mapped from all 41 MET Norway Locationforecast 2.0 symbol codes.
 
-The backend calls Open-Meteo (free, no API key; only the trip coordinates are sent) and
-caches each location, rounded to 2 decimal places, for `WEATHER_CACHE_SECONDS` (1800 by
-default). It returns `available: false` when the card is off, the trip has no
-coordinates, or Open-Meteo fails or returns nothing usable. A failure is cached for
-`WEATHER_FAILURE_CACHE_SECONDS` (300) so a flaky upstream is not called on every page
-view. Unknown or unpublished trips return `404`. The cache is per process.
+The backend calls MET Norway (`MET_NORWAY_FORECAST_URL`, default
+`https://api.met.no/weatherapi/locationforecast/2.0/complete`) with
+`User-Agent: raw-escape-api/1.0 <contact>`, where `<contact>` is `WEATHER_CONTACT` or
+`PUBLIC_SITE_URL` when it is non-local `https://`. Without a contact, no upstream request is made
+(logged once at INFO) and `available: false` is returned. Coordinates are rounded to 3 decimal
+places, and integer `altitude` is sent when a linked place's coordinates match within 0.01°.
+Responses are cached across workers in `weather_forecast_cache` keyed by rounded coords, elevation,
+and timezone for at least `max(WEATHER_CACHE_SECONDS, 10800)` seconds (3 hours), respecting later
+`Expires` headers and conditional `If-Modified-Since` / `304` refreshes. On upstream failure, a
+stored forecast under 24 hours old is served; otherwise `available: false`. Failures back off in
+memory for `WEATHER_FAILURE_CACHE_SECONDS` (300). Unknown or unpublished trips return `404`.
+
+`GET /api/admin/weather/preview?latitude&longitude&elevationM?&timezone?` (`operations_manager`,
+`content_manager`) returns `TripWeatherSchema` using the same cached service even when the public
+weather card is switched off (rate-limited at 30/min per admin; `422` for out-of-range, non-finite,
+or unknown timezone).
 
 ### Cost splitter
 
@@ -1461,3 +1480,48 @@ subtracted from `netProfitPaise`.
   public trip schemas, public endpoints, or content version snapshots.
 - Every create, update (changed field names only), verify, archive, and restore writes an
   `AuditLog` row in the same transaction.
+
+## Smart trek form (Upgrade 4.0 Stage 2)
+
+### Weather place on a trek
+
+Admin trips accept and return `weatherLocationId` (nullable FK to `locations`, same omit/`null`,
+visibility, and archived rules as `locationId`) and `weatherLocationLabel` (optional public label,
+max 120 chars). Linking a place never alters `latitude` or `longitude` on the server.
+
+### Extended itinerary days and trek choices
+
+Itinerary days accept optional fields while remaining backward-compatible with older days:
+`start`, `end`, `highestPoint` (`{ locationId?, name, elevationM? }`), `waypoints` (max 10),
+`durationHours` (0–48 finite), `terrain` (max 8, items 1–60), `transport` (max 6, items 1–60),
+and `notes` (max 500). `meals` accepts free choices (max 8, items 1–40), keeping `Breakfast`,
+`Lunch`, `Snacks`, and `Dinner` first in canonical order. `altitudeFt` stays the highest point
+reached that day and is never derived server-side. Newly linked day-place `locationId` values are
+validated in one bulk query (`404` `"A linked place was not found."` if missing or not visible).
+Public trip detail and content-version previews strip every `locationId`.
+
+Trips also accept and return `dietOptions` and `bestSeasons` (max 8, items 1–60, deduped), exposed
+on admin, public detail, and content-version snapshots.
+
+### Editable form options
+
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| GET | `/api/admin/form-options` | ops, content | Returns `{ groups: { STAY, MEAL, DIET, TERRAIN, TRANSPORT, SEASON, DIFFICULTY } }` ordered, inactive included |
+| POST | `/api/admin/form-options/{group}` | ops, content | Body `{ label }`. Adds (201), reactivates inactive match (200), or returns active match unchanged (200); concurrent adds return existing row |
+| PUT | `/api/admin/form-options/{group}` | ops, content | Body `{ items: [{ id?, label, isActive }] }` (max 60). Full replace & reorder; omitted rows deleted (treks store text copies). Duplicate labels or foreign IDs return `422` |
+
+### Trek templates
+
+| Method | Path | Who | Notes |
+| --- | --- | --- | --- |
+| GET | `/api/admin/trek-templates?archived=active\|archived\|all` | ops, content | Summaries with `sections`, `dayCount`, `isArchived`, `updatedAt` |
+| GET | `/api/admin/trek-templates/{id}` | ops, content | Full template detail |
+| POST | `/api/admin/trek-templates` | ops, content | Creates a template (201). `extra="forbid"` rejects prices, dates, staff, coords, and day altitude/distance/duration/places |
+| POST | `/api/admin/trek-templates/from-trip/{tripId}` | ops, content | Body `{ name, description?, sections[] }`. Copies only chosen sections, stripping altitudes, distances, durations, and places; `422` if none has content |
+| PUT | `/api/admin/trek-templates/{id}` | ops, content | Full replace; archived templates return `409` |
+| POST | `/api/admin/trek-templates/{id}/archive` | ops, content | Idempotent |
+| POST | `/api/admin/trek-templates/{id}/restore` | ops, content | Idempotent |
+
+Every write to form options (`form_options.updated`) and trek templates writes an `AuditLog` row.
+There is no template apply endpoint.
