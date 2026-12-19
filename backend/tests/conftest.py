@@ -13,6 +13,7 @@ from app.core.rate_limit import (
     lead_submit_rate_limiter,
     login_rate_limiter,
     payment_rate_limiter,
+    portal_session_rate_limiter,
     pricing_quote_rate_limiter,
     question_submit_rate_limiter,
     review_submit_rate_limiter,
@@ -43,6 +44,7 @@ def reset_rate_limiter() -> None:
     question_submit_rate_limiter.reset()
     review_submit_rate_limiter.reset()
     payment_rate_limiter.reset()
+    portal_session_rate_limiter.reset()
     lead_submit_rate_limiter.reset()
 
 

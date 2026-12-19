@@ -71,7 +71,9 @@ def create_refresh_token(subject: str) -> str:
 
 def decode_token(
     token: str,
-    expected_type: Literal["access", "refresh", "booking_lookup", "marketing_opt_out"],
+    expected_type: Literal[
+        "access", "refresh", "booking_lookup", "marketing_opt_out", "portal_session"
+    ],
 ) -> dict[str, Any]:
     """Decode and validate JWT signature, expiration, and expected token type."""
     settings = get_settings()
@@ -135,4 +137,40 @@ def verify_marketing_opt_out_token(token: str) -> uuid.UUID:
         return uuid.UUID(str(payload["sub"]))
     except (ValueError, TypeError) as exc:
         raise UnauthorizedError("Invalid token subject.") from exc
+
+
+PORTAL_SESSION_TTL_MINUTES = 30
+
+
+def create_portal_session_token(
+    public_reference: str,
+    email: str,
+    phone_normalized: str,
+) -> tuple[str, int]:
+    """Create a 30-minute purpose-bound signed token for the customer portal."""
+    settings = get_settings()
+    expires_delta = timedelta(minutes=PORTAL_SESSION_TTL_MINUTES)
+    now = datetime.now(UTC)
+    payload: dict[str, Any] = {
+        "sub": public_reference,
+        "type": "portal_session",
+        "purpose": "portal_session",
+        "email": email.strip().lower(),
+        "phone": phone_normalized,
+        "jti": str(uuid.uuid4()),
+        "iat": now,
+        "exp": now + expires_delta,
+    }
+    token = jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+    return token, int(expires_delta.total_seconds())
+
+
+def decode_portal_session_token(token: str) -> dict[str, Any]:
+    """Validate a portal session token (signature, exp, type, and purpose)."""
+    payload = decode_token(token, expected_type="portal_session")
+    if payload.get("purpose") != "portal_session":
+        raise UnauthorizedError("Invalid token purpose.")
+    if not payload.get("email") or not payload.get("phone"):
+        raise UnauthorizedError("Invalid portal session token.")
+    return payload
 
