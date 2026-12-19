@@ -712,6 +712,7 @@ export interface AdminBatchPnlRow {
   marginPaise: number;
   expensePaise: number;
   pendingExpensesPaise?: number;
+  taxCollectedPaise?: number;
   expenseByCategoryPaise: Record<string, number>;
   netProfitPaise: number;
 }
@@ -728,6 +729,7 @@ export interface AdminMonthlyPnlSummary {
   marginPaise: number;
   expensePaise: number;
   overheadPaise: number;
+  taxCollectedPaise?: number;
   overheadByCategoryPaise: Record<string, number>;
   netProfitPaise: number;
   hasActivity: boolean;

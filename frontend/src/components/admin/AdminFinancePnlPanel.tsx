@@ -145,7 +145,9 @@ function MonthCards({ summary, previous }: { summary: AdminMonthlyPnlSummary; pr
     Object.entries(summary.overheadByCategoryPaise)
       .map(([cat, v]) => `${categoryLabel('OVERHEAD', cat)} ${formatPaise(v)}`)
       .join(' · ') || undefined;
+  const taxCollected = summary.taxCollectedPaise ?? 0;
   return (
+    <div className="space-y-2.5">
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4" data-testid="pnl-summary-cards">
       <SummaryCard
         tone="in"
@@ -179,6 +181,15 @@ function MonthCards({ summary, previous }: { summary: AdminMonthlyPnlSummary; pr
         value={formatPaise(summary.netProfitPaise)}
         hint={marginPct === null ? comparison : `${marginPct}% margin · ${comparison}`}
       />
+    </div>
+    {taxCollected !== 0 && (
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-admin-gray-200 bg-white px-4 py-2.5 text-sm">
+        <span className="text-admin-gray-700">GST collected</span>
+        <span className="font-mono font-semibold tabular-nums text-admin-gray-900">
+          {formatPaise(taxCollected)}
+        </span>
+      </div>
+    )}
     </div>
   );
 }
@@ -649,6 +660,14 @@ export function AdminBatchLedgerDrawer({
                 <dt className="text-xs opacity-80">Net batch profit</dt>
                 <dd className="font-display text-lg font-semibold tabular-nums">{formatPaise(pnl.netProfitPaise)}</dd>
               </div>
+              {(pnl.taxCollectedPaise ?? 0) !== 0 && (
+                <div className="col-span-2 flex items-center justify-between rounded-xl border border-admin-gray-200 bg-white p-3">
+                  <dt className="text-xs text-admin-gray-600">GST collected</dt>
+                  <dd className="font-mono font-semibold tabular-nums text-admin-gray-900">
+                    {formatPaise(pnl.taxCollectedPaise ?? 0)}
+                  </dd>
+                </div>
+              )}
             </dl>
           )}
           {canEditLedger && (
@@ -829,6 +848,11 @@ export function AdminFinancePnlPanel({
                             {(row.pendingExpensesPaise ?? 0) > 0 && (
                               <span className="tabular-nums font-medium text-warning">
                                 Pending, not counted: {formatPaise(row.pendingExpensesPaise ?? 0)}
+                              </span>
+                            )}
+                            {(row.taxCollectedPaise ?? 0) !== 0 && (
+                              <span className="tabular-nums font-medium text-admin-gray-700">
+                                GST collected {formatPaise(row.taxCollectedPaise ?? 0)}
                               </span>
                             )}
                           </span>
