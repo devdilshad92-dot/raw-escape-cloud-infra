@@ -182,16 +182,19 @@ fields stay optional behind a CMS toggle that is off by default.
 #### Legal Compliance, Waivers, Insurance & Payment Receipts
 
 - [x] Basic safety waiver and medical self-declaration on the booking pass (acceptance timestamp, emergency contact, blood group, medical notes)
-- [ ] Full indemnity waiver: CMS-editable legal text with a version number, per-traveller acceptance with signature, and PDF archival in private S3
+- [x] Traveller waivers: versioned text, one signature per traveller (drawn or typed), guardian consent under 18, signed PDF made from the stored record, departure check. Nobody is asked to sign until a super admin publishes a version
+- [ ] Waiver legal wording from the owner's lawyer, then publish it
+- [x] Emergency contact with relationship for every traveller (the lead at checkout, others on the booking pass)
+- [x] Gear not yet collected is refunded in full in a whole-booking cancellation quote; staff still approve the payment
 - [x] Downloadable booking payment receipt PDF (WeasyPrint) built from payment records, with CMS company details and no GST wording
 - [x] Standard invoicing, approved for implementation: numbered invoices, advance, balance and refund receipts with branded PDFs, register, export, void and correct, and expiring share links
 - [x] GST registration settings: optional, disabled by default (super admin, System > Business & tax)
 - [ ] Live GST tax treatment: pending registration and accounting review (tax on advances, credit notes for refunds, and charging tax on top of the price at checkout)
-- [ ] Signature or stamp image on invoices
+- [x] Signature and stamp image on invoices and receipts issued after it is saved
 - [ ] Optional adventure travel insurance checkout add-on, with policy number tracking on the field manifest
 - [ ] CMS-managed batch emergency and SOS contacts (nearest hospital, forest range office, rescue team) on the pass and field manifest
 - [x] Traveller ID photo upload for forest-permit treks (client-compressed, private S3, presigned PUT/GET, token-gated customer roster with masked ID numbers)
-- [ ] Define and automate retention/deletion of traveller ID photos after the trek
+- [x] Delete traveller ID photos 30 days after the trek (`python -m app.workers.id_photo_retention`; needs a daily schedule in production)
 
 #### Admin Command Center & Lead Funnel
 

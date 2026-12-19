@@ -207,8 +207,11 @@ Counts and explanations follow the same rules, so a number never reveals somethi
 
 ## Later roadmap, unchanged
 
-- **Phase 2.5 Batch 3:** emergency contacts, safety information, versioned waivers, signatures, private
-  signed PDFs, ID photo retention, automatic cleanup.
+- **Upgrade 4.1 (built 2026-12-20):** required emergency contacts with relationship, versioned waivers
+  with signatures, guardian consent and signed PDFs, ID photos deleted 30 days after the trek,
+  automatic gear refunds before collection, signature and stamp on invoices. Waiting on the owner:
+  the waiver's legal wording. Not built: an offline emergency manifest, which needs a decision on how
+  long that data may stay on a leader's phone.
 - **Phase 2.5 Batch 4:** corporate, college and private group enquiries, B2B leads, quotations,
   post-trek reviews, certificates, loyalty rewards.
 - **Phase 2.5 Batch 5:** full browser, accessibility, mobile and workflow check.
@@ -237,9 +240,9 @@ unless the rule changes or they run on our own server.
 | 2 | Weather source | MET Norway after confirming commercial use, or switch the card off | Launch |
 | 3 | Start the place library empty or import GeoNames | Start empty, then test the import | Part of Stage 2 |
 | 4 | Who verifies places | Super admin only | Stage 1 |
-| 5 | Refund percentages, operator and weather rules | Draft holds 100/75/50/25/0; owner to confirm | Stage 5 going live |
+| 5 | Refund percentages, operator and weather rules | Decided: 100/75/50/25/0, operator and weather 100. Saved as a draft; owner publishes it | Stage 5 going live |
 | 6 | Remaining travellers keep the group discount | Yes (already built this way) | Stage 5 |
-| 7 | Credit validity | 12 months, same customer | Travel credit |
+| 7 | Credit validity | Decided: 12 months, same customer. Still switched off | Travel credit |
 | 8 | Thresholds and lead scoring weights | Proposed values in the intelligence plan | Stage 6 and 7 |
 | 9 | Offline check-in storage | Decide how long traveller data may stay on a phone | Full offline check-in |
 | 10 | Order | Stage 1, 2, 3, then finish cancellations; leave history-based forecasts until after launch | Stage 1 |
