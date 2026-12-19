@@ -22,6 +22,7 @@ from app.models import (
     IncidentReport,
     IncidentStatus,
     LeadStatus,
+    Refund,
     Review,
     SiteSettings,
     StaffCapability,
@@ -33,6 +34,7 @@ from app.models import (
 )
 from app.schemas.departures import AttentionItem
 from app.services.batch_access import is_batch_scoped
+from app.services.cancellations import count_unpaid_cancellations
 from app.services.departures import (
     booking_details_missing,
     effective_min_seats,
@@ -311,7 +313,11 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
         refunds_count = int(
             await db.scalar(
                 select(func.count(Booking.id)).where(
-                    Booking.status == BookingStatus.REFUND_PENDING.value
+                    or_(
+                        Booking.status == BookingStatus.REFUND_PENDING.value,
+                        # A part refund leaves the booking confirmed while it is pending.
+                        Booking.refunds.any(Refund.status == "PENDING"),
+                    )
                 )
             )
             or 0
@@ -325,6 +331,19 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
                     severity="high",
                     title=f"{refunds_count} {noun} waiting for refund",
                     count=refunds_count,
+                    tab="bookings",
+                ),
+            )
+        unpaid = await count_unpaid_cancellations(db)
+        if unpaid > 0:
+            noun = "cancellation" if unpaid == 1 else "cancellations"
+            _add(
+                date.max,
+                AttentionItem(
+                    key="cancellation_refunds_due",
+                    severity="high",
+                    title=f"{unpaid} {noun} with money to return",
+                    count=unpaid,
                     tab="bookings",
                 ),
             )

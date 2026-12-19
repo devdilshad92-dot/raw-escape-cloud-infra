@@ -102,6 +102,7 @@ from app.schemas.public import (
 from app.services.admin_team import normalize_staff_name, resolve_referring_staff
 from app.services.batch_access import ensure_batch_access, is_batch_scoped
 from app.services.booking import _as_utc, transition_booking_status
+from app.services.cancellation_policies import policy_snapshot_for
 from app.services.certificates import issue_certificates
 from app.services.content_versions import (
     record_content_version,
@@ -1537,6 +1538,7 @@ async def create_admin_offline_booking(
         gear_addons=gear_pricing.lines,
         addons_total_inr=gear_pricing.total_inr,
         total_amount_inr=total_amount_inr,
+        cancellation_policy_snapshot=await policy_snapshot_for(db, batch.trip_id),
         payment_option="FULL" if balance_due_inr == 0 else "ADVANCE",
         upfront_amount_inr=payload.amount_paid_inr,
         balance_due_inr=balance_due_inr,

@@ -6,7 +6,7 @@ import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from sqlalchemy import case, select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from starlette.concurrency import run_in_threadpool
@@ -54,11 +54,15 @@ from app.services.admin_cms import (
     toggle_admin_forest_permit,
 )
 from app.services.batch_access import ensure_batch_access, is_batch_scoped
-from app.services.booking import transition_booking_status
+from app.services.cancellations import refundable_for_cancellation
 from app.services.notifications import load_muted_kinds, notify
 from app.services.public_catalog import format_inr
-
-_NON_GEAR_PURPOSES = {PaymentPurpose.BOOKING.value, PaymentPurpose.BALANCE.value}
+from app.services.refund_settlement import (
+    TRIP_PURPOSES,
+    allocated_refund_paise,
+    captured_trip_payments,
+    settle_processed_refund,
+)
 
 _PURPOSE_LABELS = {
     PaymentPurpose.BOOKING.value: "Booking payment",
@@ -75,7 +79,11 @@ def _provider_label(provider: str) -> str:
 
 
 # Cancelled bookings stay refundable so the money can go back after the seats were freed.
-_OFFLINE_REFUND_STATUSES = TRAVELLING_STATUSES | {BookingStatus.CANCELLED.value}
+# A payment that arrived too late for a seat waits in REFUND_PENDING.
+_OFFLINE_REFUND_STATUSES = TRAVELLING_STATUSES | {
+    BookingStatus.CANCELLED.value,
+    BookingStatus.REFUND_PENDING.value,
+}
 
 # Audit rows worth showing on a booking timeline. Anything else (notes, payments, refunds and
 # status changes) already has its own entry there.
@@ -83,6 +91,7 @@ _TIMELINE_AUDIT_TITLES = {
     "booking.offline_created": "Booking created at the desk",
     "booking.transferred": "Moved to another departure",
     "booking.no_show_updated": "No-show updated",
+    "booking.seats_cancelled": "Seats cancelled",
     "booking.checkin_updated": "Check-in updated",
     "booking.forest_permit_updated": "Forest permit updated",
     "booking.roster_updated": "Traveller details updated",
@@ -97,32 +106,31 @@ def _to_paise(amount_inr: Decimal) -> int:
     return int(paise)
 
 
-def _allocated_refund_paise(booking: Booking, payment: Payment) -> int:
-    return sum(
-        r.amount_paise
-        for r in booking.refunds
-        if r.payment_id == payment.id and r.status in {"PENDING", "PROCESSED"}
-    )
+def _offline_refundable_payments(
+    booking: Booking, payment_id: uuid.UUID | None = None
+) -> list[Payment]:
+    """Captured payments staff may return by cash, UPI or bank transfer.
 
-
-def _refundable_offline_payments(booking: Booking) -> list[Payment]:
-    """Captured cash, UPI or bank payments for the trip itself, oldest first."""
+    One payment when `payment_id` is given (gear included); otherwise the trip payments, those
+    taken offline first, then Razorpay ones, oldest first. What is returned here can no longer
+    be refunded through Razorpay, and the other way round.
+    """
+    if payment_id is not None:
+        return [p for p in booking.payments if p.id == payment_id and p.status == "CAPTURED"]
     return sorted(
-        (
-            p
-            for p in booking.payments
-            if p.status == "CAPTURED"
-            and p.provider.startswith("offline_")
-            and p.purpose in _NON_GEAR_PURPOSES
+        captured_trip_payments(booking),
+        key=lambda p: (
+            not p.provider.startswith("offline_"),
+            _as_utc(p.captured_at or p.created_at),
+            str(p.id),
         ),
-        key=lambda p: (_as_utc(p.captured_at or p.created_at), str(p.id)),
     )
 
 
-def _offline_refundable_paise(booking: Booking) -> int:
+def _offline_refundable_paise(booking: Booking, payment_id: uuid.UUID | None = None) -> int:
     return sum(
-        max(0, p.amount_paise - _allocated_refund_paise(booking, p))
-        for p in _refundable_offline_payments(booking)
+        max(0, p.amount_paise - allocated_refund_paise(booking, p))
+        for p in _offline_refundable_payments(booking, payment_id)
     )
 
 
@@ -299,7 +307,7 @@ async def record_offline_refund(
     idempotency_key: str,
     admin: AdminUser,
 ) -> tuple[OfflineRefundResponse, uuid.UUID]:
-    """Record a processed refund against captured offline_* payments with idempotency.
+    """Record money already returned by cash, UPI or bank transfer, with idempotency.
 
     Returns (result, batch_id) so the route can tell the waitlist about released seats.
     """
@@ -339,29 +347,37 @@ async def record_offline_refund(
             )
             return result, booking.batch_id
 
-    if booking.status not in _OFFLINE_REFUND_STATUSES:
+    if payload.payment_id is not None and all(
+        p.id != payload.payment_id for p in booking.payments
+    ):
+        raise NotFoundError("Payment was not found on this booking.")
+    payments = _offline_refundable_payments(booking, payload.payment_id)
+    is_gear = bool(payments) and all(p.purpose not in TRIP_PURPOSES for p in payments)
+    if not is_gear and booking.status not in _OFFLINE_REFUND_STATUSES:
         raise ConflictError(
             f"Booking in status {booking.status} is not eligible for an offline refund."
         )
+    if not payments:
+        raise ConflictError("No captured payment found for this booking.")
 
-    offline_payments = _refundable_offline_payments(booking)
-    if not offline_payments:
-        raise ConflictError("No captured offline payment found for this booking.")
-
-    remaining_total = _offline_refundable_paise(booking)
+    remaining_total = _offline_refundable_paise(booking, payload.payment_id)
+    if remaining_total > 0 and payload.cancellation_id is not None:
+        owed = await refundable_for_cancellation(db, booking, payload.cancellation_id)
+        remaining_total = min(remaining_total, owed)
+    keep_seats = payload.keep_seats or payload.cancellation_id is not None
     amount_paise = _to_paise(payload.amount_inr)
     if amount_paise > remaining_total:
         raise ConflictError(
-            f"Refund cannot exceed the ₹{remaining_total / 100:,.2f} left from offline payments."
+            f"Refund cannot exceed the ₹{remaining_total / 100:,.2f} left to refund."
         )
 
     now = datetime.now(UTC)
     left_to_allocate = amount_paise
     created_refunds: list[Refund] = []
-    for payment in offline_payments:
+    for payment in payments:
         if left_to_allocate <= 0:
             break
-        available = max(0, payment.amount_paise - _allocated_refund_paise(booking, payment))
+        available = max(0, payment.amount_paise - allocated_refund_paise(booking, payment))
         if available <= 0:
             continue
         alloc = min(available, left_to_allocate)
@@ -374,73 +390,26 @@ async def record_offline_refund(
             reason=payload.reason,
             requested_by_admin_id=admin.id,
             processed_at=now,
+            method=payload.method,
+            keep_seats=keep_seats,
+            cancellation_id=payload.cancellation_id,
         )
         booking.refunds.append(refund)
         created_refunds.append(refund)
         left_to_allocate -= alloc
 
-    await db.flush()
-
-    from app.services.loyalty import reverse_earned_points_for_refund
-
-    await reverse_earned_points_for_refund(db, booking, admin_id=admin.id)
-
-    captured_non_gear = [
-        p
-        for p in booking.payments
-        if p.purpose in _NON_GEAR_PURPOSES and p.status == "CAPTURED"
-    ]
-    captured_ids = {p.id for p in captured_non_gear}
-    total_captured = sum(p.amount_paise for p in captured_non_gear)
-    total_refunded = sum(
-        r.amount_paise
-        for r in booking.refunds
-        if r.payment_id in captured_ids and r.status == "PROCESSED"
-    )
-    target_status = (
-        BookingStatus.REFUNDED
-        if total_captured > 0 and total_refunded >= total_captured
-        else BookingStatus.PARTIALLY_REFUNDED
-    )
-
-    if booking.status not in {target_status.value, BookingStatus.CANCELLED.value}:
-        if target_status == BookingStatus.REFUNDED and booking.confirmed_at is not None:
-            decremented_booked = case(
-                (
-                    Batch.booked_seats >= booking.seat_count,
-                    Batch.booked_seats - booking.seat_count,
-                ),
-                else_=0,
-            )
-            await db.execute(
-                update(Batch)
-                .where(Batch.id == booking.batch_id)
-                .values(
-                    booked_seats=decremented_booked,
-                    status=case(
-                        (
-                            (Batch.status == "FULL")
-                            & (
-                                decremented_booked + Batch.reserved_seats + Batch.blocked_seats
-                                < Batch.total_seats
-                            ),
-                            "OPEN",
-                        ),
-                        else_=Batch.status,
-                    ),
-                )
-            )
-        transition_booking_status(
+    if is_gear:
+        # Money back for extras only; the booking and its seats are unchanged.
+        await db.flush()
+    else:
+        await settle_processed_refund(
+            db,
             booking,
-            target_status,
+            keep_seats=keep_seats,
             reason=f"Offline refund ({payload.method}) recorded.",
             actor_type="admin",
-            actor_id=str(admin.id),
+            admin_id=admin.id,
         )
-        if target_status == BookingStatus.REFUNDED:
-            from app.services.loyalty import return_redeemed_points_for_cancelled_booking
-
-            await return_redeemed_points_for_cancelled_booking(db, booking, admin_id=admin.id)
 
     refund_ids = [r.id for r in created_refunds]
     db.add(

@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps.auth import require_roles
 from app.api.deps.booking_access import BookingEmail, BookingToken
+from app.api.deps.idempotency import require_idempotency_key
 from app.api.deps.rate_limit import limit_payment_calls
 from app.core.database import get_db
 from app.integrations.razorpay.client import RazorpayGateway, get_razorpay_gateway
@@ -23,6 +24,7 @@ from app.services.payment import (
     create_payment_order,
     initiate_admin_refund,
     process_razorpay_webhook,
+    retry_unconfirmed_refund,
     verify_payment_callback,
 )
 
@@ -108,6 +110,7 @@ async def request_booking_refund(
     db: Annotated[AsyncSession, Depends(get_db)],
     gateway: Annotated[RazorpayGateway, Depends(get_razorpay_gateway)],
     admin: Annotated[AdminUser, Depends(_REFUND_GUARD)],
+    idempotency_key: Annotated[str, Depends(require_idempotency_key)],
 ) -> RefundResponse:
     """Initiate a Razorpay refund (restricted to Finance Manager / Super Admin)."""
     return await initiate_admin_refund(
@@ -116,5 +119,23 @@ async def request_booking_refund(
         payload=payload,
         admin=admin,
         gateway=gateway,
+        idempotency_key=idempotency_key,
     )
 
+
+@admin_payments_router.post(
+    "/{booking_id}/refunds/{refund_id}/retry",
+    response_model=RefundResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def retry_booking_refund(
+    booking_id: uuid.UUID,
+    refund_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    gateway: Annotated[RazorpayGateway, Depends(get_razorpay_gateway)],
+    admin: Annotated[AdminUser, Depends(_REFUND_GUARD)],
+) -> RefundResponse:
+    """Ask Razorpay again for a saved refund it never confirmed; it can only be paid once."""
+    return await retry_unconfirmed_refund(
+        db, booking_id=booking_id, refund_id=refund_id, admin=admin, gateway=gateway
+    )

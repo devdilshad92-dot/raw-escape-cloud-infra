@@ -273,6 +273,12 @@
         <td class="kv-key">Original payment method</td>
         <td>{{ refund.original_method_label }}</td>
       </tr>
+      {% if refund.paid_by_label %}
+      <tr>
+        <td class="kv-key">Refund paid by</td>
+        <td>{{ refund.paid_by_label }}</td>
+      </tr>
+      {% endif %}
       {% if refund.reference %}
       <tr>
         <td class="kv-key">Refund reference</td>

@@ -194,7 +194,7 @@ before messages can be sent.
 | POST | `/api/public/payments/verify` | `token` or `email` query | 200 | `PaymentVerifyResponse` | Body `{ "bookingReference", "razorpayOrderId", "razorpayPaymentId", "razorpaySignature" }`. Verifies the checkout signature |
 | POST | `/api/webhooks/razorpay` | `X-Razorpay-Signature` header | 200 | `WebhookProcessResponse` | Raw-body HMAC verification; idempotent by event ID |
 | GET | `/api/admin/payments/webhooks` | Bearer: `finance_manager` | 200 / 422 | `WebhookHistoryResponse` | Query `status`, `type`, `days` (1–365), `page`, `pageSize` (max 100). Returns `lastReceivedAt` and `items` (`provider`, `eventType`, `status`, `receivedAt`, `eventIdSuffix` = last 8 chars). No payloads or customer data. Note: only accepted unique deliveries (`PROCESSED` or `IGNORED`) are stored; bad signatures, malformed bodies and duplicates are not recorded |
-| POST | `/api/admin/bookings/{bookingId}/refund` | Bearer: `finance_manager` | 202 | `RefundResponse` | Body `{ "amountPaise"?, "reason", "paymentId"? }`; omitting `amountPaise` requests a full refund. Omit `paymentId` for the booking payment, or pass a captured `BALANCE` or `ADDONS` payment ID |
+| POST | `/api/admin/bookings/{bookingId}/refund` | Bearer: `finance_manager` | 202 | `RefundResponse` | Required `Idempotency-Key` header (8–64 letters, numbers, `-`, `_`). Body `{ "amountPaise"?, "reason", "paymentId"?, "keepSeats"?, "cancellationId"? }`; omitting `amountPaise` requests a full refund. Omit `paymentId` for the booking payment, or pass a captured `BALANCE` or `ADDONS` payment ID |
 
 The browser checkout callback is never proof of payment. A booking becomes `CONFIRMED`
 only after a verified signature or a verified webhook.
@@ -217,7 +217,13 @@ only after a verified signature or a verified webhook.
   `PARTIALLY_REFUNDED` (if any non-gear refund is `PROCESSED`) or `CONFIRMED` when no
   other non-gear refund is `PENDING`.
 - A booking with both advance and balance payments becomes `REFUNDED` (and releases seats)
-  only once `PROCESSED` refunds cover all `CAPTURED` `BOOKING` and `BALANCE` payments.
+  only once `PROCESSED` refunds cover all `CAPTURED` `BOOKING` and `BALANCE` payments, and
+  never when the refund was sent with `keepSeats` or a `cancellationId`.
+- A refund is saved as `PENDING` before Razorpay is called. The booking becomes
+  `REFUND_PENDING` only when the refund would end it; after a part refund the group stays on
+  the roster. A refusal marks the row `FAILED` (`502 refund_rejected`). With no clear answer it
+  stays `PENDING` (`502 refund_unconfirmed`) and is retried with
+  `POST /api/admin/bookings/{bookingId}/refunds/{refundId}/retry`, which can never pay twice.
 
 Common errors: `401` invalid payment or webhook signature, `409` reservation expired or
 booking not payable/refundable, `502 payment_gateway_error`,
@@ -924,8 +930,8 @@ Admin booking summaries include `subtotalInr`, `groupDiscountInr`, `promoCode`,
   `offline_<method>`. Finance totals therefore still come from payment records.
 - The API sets `balanceDueInr` to 0, stamps `balancePaidAt`, and writes the
   `booking.balance_recorded` audit entry (including `reference` and `note`).
-- Razorpay refunds cover only the online payment. Refund an offline balance outside the
-  platform.
+- Razorpay refunds cover only online payments. Any payment can be returned by cash, UPI or
+  bank transfer with `offline-refund`.
 
 Batches accept `advanceAmountInr` (send `null` to stop offering a deposit). On create, a
 deposit that is not below `priceInr` returns `422`. On `PATCH`, the merged values are
@@ -1282,7 +1288,7 @@ Limits are set by `BROCHURE_RATE_LIMIT_MAX_ATTEMPTS` (default 10) per
 | --- | --- | --- | --- | --- | --- |
 | POST | `/api/admin/bookings/{bookingId}/transfer` | `operations_manager` | 200 / 404 / 409 | `AdminBookingSummaryResponse` | Body `{ "targetBatchId", "reason" (3–200) }`. Same trip, `CONFIRMED` booking, `OPEN` non-departed target with enough seats. Locks booking then both batches ordered by id. Clears check-in, no-show, and forest permits. Money untouched. Notifies old/new coordinators and triggers waitlist notifications for the old batch |
 | PATCH | `/api/admin/bookings/{bookingId}/no-show` | `operations_manager`, `trek_leader` (scoped) | 200 / 404 / 409 | `AdminBookingSummaryResponse` | Body `{ "travelerId", "noShow" }`. Allowed from batch `startDate` onward. Checked-in travellers cannot be marked no-show (`409`); checking in clears `noShowAt` |
-| POST | `/api/admin/bookings/{bookingId}/offline-refund` | `finance_manager` (or `can_issue_refunds`) | 200 / 404 / 409 / 422 | `OfflineRefundResponse` | Required `Idempotency-Key` header (8–64 chars). Body `{ "amountInr", "method": "CASH"\|"UPI"\|"BANK_TRANSFER", "reference"?, "reason" }`. Allocates across captured `offline_*` payments oldest first, writes `PROCESSED` `Refund` rows, updates booking status (`PARTIALLY_REFUNDED` / `REFUNDED`), and releases seats once on full refund |
+| POST | `/api/admin/bookings/{bookingId}/offline-refund` | `finance_manager` (or `can_issue_refunds`) | 200 / 404 / 409 / 422 | `OfflineRefundResponse` | Required `Idempotency-Key` header (8–64 chars). Body `{ "amountInr", "method": "CASH"\|"UPI"\|"BANK_TRANSFER", "reference"?, "reason", "paymentId"?, "keepSeats"?, "cancellationId"? }`. Works for money first paid online or offline: allocates across captured trip payments, offline ones first, then oldest first; `paymentId` limits it to one payment (gear included, which leaves the booking unchanged). It writes `PROCESSED` `Refund` rows, updates booking status (`PARTIALLY_REFUNDED` / `REFUNDED`), and releases seats once on full refund |
 | POST | `/api/admin/bookings/bulk` | `operations_manager`, `trek_leader` (scoped) | 200 / 422 | `BookingBulkActionResponse` | Body `{ "action": "check_in"\|"permit_taken"\|"permit_pending", "bookingIds" (1–100 unique) }`. Returns per-id `{ id, ok, error }` |
 | GET | `/api/admin/bookings/{bookingId}/notes` | `operations_manager`, `finance_manager`, `trek_leader` (scoped) | 200 / 404 | `BookingNoteResponse[]` | Append-only internal notes newest first |
 | POST | `/api/admin/bookings/{bookingId}/notes` | `operations_manager`, `finance_manager`, `trek_leader` (scoped) | 201 / 404 / 422 | `BookingNoteResponse` | Body `{ "body" (1–1000) }`. Audited without note text |
@@ -1655,3 +1661,32 @@ A month that only refunds an earlier month's payment shows a negative tax share.
 | POST | `/api/admin/billing/documents/{docId}/unshare` | `operations_manager`, `finance_manager` | 204 / 404 | — | Revokes any active share link |
 | POST | `/api/admin/billing/gst-report` | `finance_manager` | 200 / 409 / 422 | `GstReportResponse` | Body `{ dateFrom, dateTo }`. Aggregates `ISSUED` GST invoices by month and rate. Returns `409` `"GST is not enabled."` when off |
 | POST | `/api/documents/open` | Public (rate limited per IP) | 200 / 404 / 429 | `application/pdf` | Body `{ token }`. Returns PDF (`private, no-store`); `404` for unknown, expired, or voided documents |
+
+## Cancellations (Phase 2.5 Batch 2)
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/api/admin/cancellation-policies` | ops, finance | All versions; `inForce` marks the one new bookings use today |
+| POST, PUT, DELETE | `/api/admin/cancellation-policies[/{id}]` | super admin | Drafts only; published versions are never edited |
+| POST | `/api/admin/cancellation-policies/{id}/publish` | super admin | Body `{ "effectiveFrom" }`, today or later |
+| POST | `/api/admin/cancellation-policies/{id}/retire` | super admin | Stops it for new bookings |
+| POST | `/api/admin/bookings/{id}/cancellations/preview` | ops, finance | Figures only, changes nothing |
+| POST | `/api/admin/bookings/{id}/cancellations` | ops | Required `Idempotency-Key`. Cancels the chosen seats |
+| GET | `/api/admin/bookings/{id}/cancellations` | ops, finance | With refunded, pending and outstanding amounts |
+
+- No policy is published by default, so the policy is off and staff enter `chargeInr` by hand.
+  The migration adds the owner's proposed percentages as a draft.
+- Each booking keeps a snapshot of the policy in force when it was made. Older bookings have none.
+- `days_before` counts calendar days in India time to the start date.
+- The body names `travelerIds` and/or `unnamedSeats`, a `kind` (`CUSTOMER`, `OPERATOR`,
+  `WEATHER`, `NO_SHOW`) and any `gear` to credit. Confirming also sends `reason`,
+  `expectedTotalInr` and `expectedRefundablePaise` from the preview; a mismatch returns `409`.
+- Remaining travellers keep their share of every discount. Figures: cancelled value =
+  fare share + chosen gear; new total = old total - cancelled value + charge;
+  refundable = paid - refunds (processed and pending) - new total, never below zero.
+- Cancelling changes no money. Refunds are sent separately with `cancellationId`, capped at
+  what that cancellation still owes.
+- Replacing a published policy's charge needs refund permission (`can_issue_refunds`).
+- Issued invoices are never changed; `invoiceNeedsCorrection` asks staff to use the existing
+  correction.
+- Travel credits and moving part of a group are not built yet.

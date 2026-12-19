@@ -1051,6 +1051,7 @@ class AdminBookingSummaryResponse(CamelModel):
     package_pickup_location: str | None = None
     gear_addons: list[GearAddonSchema] = Field(default_factory=list)
     addons_total_inr: int = 0
+    cancellation_charges_inr: int = 0
     gear_payments: list[AdminGearPaymentSummary] = Field(default_factory=list)
     latest_offline_payment_id: uuid.UUID | None = None
     latest_offline_payment_has_proof: bool = False

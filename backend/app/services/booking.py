@@ -43,6 +43,7 @@ from app.schemas.booking import (
     TravelerResponseSchema,
 )
 from app.schemas.public import PickupPointSchema
+from app.services.cancellation_policies import policy_snapshot_for
 from app.services.customers import link_customer
 from app.services.leads import convert_leads_for_booking
 from app.services.pricing import (
@@ -307,6 +308,7 @@ def _map_booking_response(
         package_pickup_location=booking.package_pickup_location,
         gear_addons=booking.gear_addons or [],
         addons_total_inr=booking.addons_total_inr,
+        cancellation_charges_inr=booking.cancellation_charges_inr,
         whatsapp_opt_in=booking.whatsapp_opt_in,
         blood_group=booking.blood_group,
         medical_notes=booking.medical_notes,
@@ -641,6 +643,7 @@ async def create_seat_reservation(
         gear_addons=gear.lines,
         addons_total_inr=gear.total_inr,
         total_amount_inr=price.total_inr + gear.total_inr,
+        cancellation_policy_snapshot=await policy_snapshot_for(db, batch.trip_id),
         payment_option=payload.payment_option,
         upfront_amount_inr=upfront_inr,
         balance_due_inr=balance_inr,

@@ -105,6 +105,8 @@ class _FakeGateway:
         payment_id: str,
         amount_paise: int,
         notes: dict[str, Any] | None = None,
+        idempotency_key: str,
+        receipt: str,
     ) -> dict[str, Any]:
         self.counter += 1
         refund_id = f"rfnd_test_{self.counter}"
@@ -900,6 +902,7 @@ async def test_refund_failed_restores_booking_status(db_session: AsyncSession) -
         payload=RefundCreateRequest(reason="Customer cancelled"),
         admin=admin,
         gateway=gw,
+        idempotency_key="refund-test-1",
     )
     await _send_webhook(
         db_session,
@@ -982,6 +985,7 @@ async def test_point_3_refund_stays_pending_on_failure_and_does_not_decrement_se
         payload=RefundCreateRequest(reason="Late capture refund"),
         admin=admin,
         gateway=gw,
+        idempotency_key="refund-test-2",
     )
     # refund.failed keeps REFUND_PENDING because confirmed_at is None.
     await _send_webhook(
@@ -1005,6 +1009,7 @@ async def test_point_3_refund_stays_pending_on_failure_and_does_not_decrement_se
         payload=RefundCreateRequest(reason="Late capture refund retry"),
         admin=admin,
         gateway=gw,
+        idempotency_key="refund-test-3",
     )
     await _send_webhook(
         db_session,
@@ -1072,6 +1077,7 @@ async def test_advance_plus_balance_refund_only_marks_refunded_when_both_refunde
         payload=RefundCreateRequest(reason="Advance refund"),
         admin=admin,
         gateway=gw,
+        idempotency_key="refund-test-4",
     )
     await _send_webhook(
         db_session,
@@ -1100,6 +1106,7 @@ async def test_advance_plus_balance_refund_only_marks_refunded_when_both_refunde
         payload=RefundCreateRequest(reason="Balance refund", payment_id=bal_pay.id),
         admin=admin,
         gateway=gw,
+        idempotency_key="refund-test-5",
     )
     await _send_webhook(
         db_session,
@@ -1140,6 +1147,7 @@ async def test_late_refund_failed_ignored_and_repeat_processed_noop(
         payload=RefundCreateRequest(reason="Cancel"),
         admin=admin,
         gateway=gw,
+        idempotency_key="refund-test-6",
     )
     await _send_webhook(
         db_session,

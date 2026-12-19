@@ -67,6 +67,8 @@ class FakeRazorpayGateway:
         payment_id: str,
         amount_paise: int,
         notes: dict[str, str],
+        idempotency_key: str,
+        receipt: str,
     ) -> dict[str, Any]:
         self.refund_counter += 1
         return {
@@ -506,7 +508,10 @@ async def test_admin_refund_rbac_and_webhook_completion(
     )
     refund_res = await client.post(
         f"/api/admin/bookings/{booking.id}/refund",
-        headers={"Authorization": f"Bearer {finance_token}"},
+        headers={
+            "Authorization": f"Bearer {finance_token}",
+            "Idempotency-Key": "refund-request-1",
+        },
         json={"reason": "Customer requested cancellation"},
     )
     assert refund_res.status_code == 202

@@ -28,7 +28,32 @@ class RazorpayGateway(Protocol):
         payment_id: str,
         amount_paise: int,
         notes: dict[str, str],
+        idempotency_key: str,
+        receipt: str,
     ) -> dict[str, Any]: ...
+
+
+class RefundRejectedError(AppError):
+    """Razorpay refused the refund, so no money moved and a new attempt is safe."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Razorpay refused this refund. No money was sent.",
+            status_code=502,
+            code="refund_rejected",
+        )
+
+
+class RefundUnconfirmedError(AppError):
+    """No clear answer: the refund may or may not exist, so only a same-key retry is safe."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Razorpay did not confirm this refund. It is saved as pending; retry it from the "
+            "booking instead of starting another.",
+            status_code=502,
+            code="refund_unconfirmed",
+        )
 
 
 class HttpRazorpayGateway:
@@ -94,20 +119,32 @@ class HttpRazorpayGateway:
         payment_id: str,
         amount_paise: int,
         notes: dict[str, str],
+        idempotency_key: str,
+        receipt: str,
     ) -> dict[str, Any]:
+        """Request a refund that is safe to repeat with the same key, receipt and body.
+
+        Razorpay does not state how long it remembers the key, so the receipt is the second
+        guard: it refuses a receipt already used on the payment.
+        """
         auth = self._require_credentials()
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            resp = await client.post(
-                f"{self._base_url}/payments/{payment_id}/refund",
-                auth=auth,
-                json={"amount": amount_paise, "notes": notes},
-            )
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                resp = await client.post(
+                    f"{self._base_url}/payments/{payment_id}/refund",
+                    auth=auth,
+                    headers={"X-Refund-Idempotency": idempotency_key},
+                    json={"amount": amount_paise, "notes": notes, "receipt": receipt},
+                )
+        except httpx.HTTPError as exc:
+            raise RefundUnconfirmedError() from exc
+        if resp.status_code in {408, 409, 429} or resp.status_code >= 500:
+            raise RefundUnconfirmedError()
         if resp.status_code >= 400:
-            raise AppError(
-                "Unable to initiate refund with payment gateway.",
-                status_code=502,
-                code="payment_gateway_error",
-            )
+            if "duplicate receipt" in resp.text.lower():
+                # An earlier attempt already created this refund; its webhook completes it.
+                raise RefundUnconfirmedError()
+            raise RefundRejectedError()
         return resp.json()  # type: ignore[no-any-return]
 
 

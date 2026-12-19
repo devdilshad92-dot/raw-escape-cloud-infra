@@ -413,6 +413,17 @@ def _invoice_lines_and_discounts(
             }
         )
 
+    if booking.cancellation_charges_inr > 0:
+        lines.append(
+            {
+                "description": "Cancellation charges",
+                "detail": None,
+                "quantity": 1,
+                "unit_paise": booking.cancellation_charges_inr * 100,
+                "amount_paise": booking.cancellation_charges_inr * 100,
+            }
+        )
+
     discounts: list[dict[str, Any]] = []
     if booking.group_discount_inr > 0:
         label = (
@@ -748,6 +759,10 @@ def _build_refund_receipt_snapshot(
             "date_processed": _to_ist_date(refund.processed_at or refund.created_at).isoformat(),
             "original_method_label": (
                 _payment_method_label(orig_payment.provider) if orig_payment else "Original method"
+            ),
+            # Set when staff returned the money themselves instead of through Razorpay.
+            "paid_by_label": (
+                _payment_method_label(f"offline_{refund.method.lower()}") if refund.method else None
             ),
             "reference": _customer_reference(refund.provider_refund_id),
             "reason": refund.reason,
