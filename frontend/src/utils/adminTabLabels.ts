@@ -31,4 +31,5 @@ export const ADMIN_TAB_LABELS: Record<AdminTabKey, string> = {
   audit: 'Audit Logs',
   team: 'Team & Roles',
   tasks: 'Tasks',
+  availability: 'Availability',
 };

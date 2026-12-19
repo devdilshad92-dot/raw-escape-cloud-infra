@@ -130,26 +130,28 @@ export function getAllowedWorkspaces(
         : ws,
     );
 
-  if (!allowedTabs.includes('tasks')) return workspaces;
+  if (!allowedTabs.includes('tasks') && !allowedTabs.includes('availability')) return workspaces;
 
-  const taskPill = pill('tasks');
+  const extraPills: AdminSubPill[] = [];
+  if (allowedTabs.includes('tasks')) extraPills.push(pill('tasks'));
+  if (allowedTabs.includes('availability')) extraPills.push(pill('availability'));
   if (tasksInTrips) {
     const tripsWs = workspaces.find((ws) => ws.key === 'trips');
     if (tripsWs) {
       return workspaces.map((ws) =>
-        ws.key === 'trips' ? { ...ws, pills: [...ws.pills, taskPill] } : ws,
+        ws.key === 'trips' ? { ...ws, pills: [...ws.pills, ...extraPills] } : ws,
       );
     }
   }
   // For finance_manager, content_manager, or roles without the trips workspace: first workspace.
   if (workspaces.length === 0) return workspaces;
   return workspaces.map((ws, idx) =>
-    idx === 0 ? { ...ws, pills: [...ws.pills, taskPill] } : ws,
+    idx === 0 ? { ...ws, pills: [...ws.pills, ...extraPills] } : ws,
   );
 }
 
 export function workspaceForTab(tab: AdminTabKey, role?: string): AdminWorkspace {
-  if (tab === 'tasks') {
+  if (tab === 'tasks' || tab === 'availability') {
     if (shouldPutTasksInTrips(role)) {
       return ADMIN_WORKSPACES.find((ws) => ws.key === 'trips') ?? ADMIN_WORKSPACES[0];
     }

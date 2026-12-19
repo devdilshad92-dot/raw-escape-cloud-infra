@@ -656,6 +656,7 @@ export interface AdminFinanceEntryCreateInput {
   entryDate?: string | null;
   note?: string | null;
   receiptObjectKey?: string | null;
+  paidByAdminId?: string | null;
 }
 
 export interface AdminFinanceEntryUpdateInput {
@@ -664,6 +665,7 @@ export interface AdminFinanceEntryUpdateInput {
   entryDate?: string;
   note?: string | null;
   receiptObjectKey?: string | null;
+  paidByAdminId?: string | null;
 }
 
 export interface AdminFinanceEntry {
@@ -679,6 +681,12 @@ export interface AdminFinanceEntry {
   decidedByAdminId?: string | null;
   decidedAt?: string | null;
   decisionNote?: string | null;
+  paidByAdminId?: string | null;
+  paidByName?: string | null;
+  reimbursedAt?: string | null;
+  reimbursedByAdminId?: string | null;
+  reimbursementMethod?: string | null;
+  reimbursementReference?: string | null;
   batchCode?: string | null;
   tripTitle?: string | null;
   createdByName?: string | null;

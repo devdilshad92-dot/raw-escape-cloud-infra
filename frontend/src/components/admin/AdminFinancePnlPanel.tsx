@@ -513,6 +513,7 @@ function useLedgerActions(getToken: GetToken, onChanged: () => Promise<void>) {
           entryDate: draft.entryDate,
           note: draft.note,
           ...(draft.receiptObjectKey ? { receiptObjectKey: draft.receiptObjectKey } : {}),
+          ...('paidByAdminId' in draft ? { paidByAdminId: draft.paidByAdminId } : {}),
         });
         setEditing(null);
       } else {
@@ -885,6 +886,8 @@ export function AdminFinancePnlPanel({
                   isSaving={overheadLedger.isSaving}
                   onSubmit={(draft) => overheadLedger.save(draft, null)}
                   onCancelEdit={() => overheadLedger.setEditing(null)}
+                  getToken={getToken}
+                  allowReceipt={false}
                 />
                 {overheadLedger.error && (
                   <p role="alert" className="mt-2 rounded-lg bg-rose-50 p-2 text-sm text-rose-800">

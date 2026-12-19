@@ -1,11 +1,16 @@
-import { Bell, CheckCheck } from 'lucide-react';
+import { Bell, CheckCheck, Lock, Settings2 } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AdminAuthError } from '../../services/adminAuthApi';
 import {
   fetchAdminNotifications,
   markAdminNotificationsRead,
 } from '../../services/productivityApi';
+import {
+  fetchNotificationPreferences,
+  updateNotificationPreferences,
+} from '../../services/staffOpsApi';
 import type { AdminNotification } from '../../types/productivity';
+import type { NotificationPreferenceItem } from '../../types/staffOps';
 import { formatDateTimeIst } from '../../utils/batchLifecycle';
 import type { AdminTabKey } from '../../utils/adminRoles';
 
@@ -23,6 +28,11 @@ export function NotificationBell({ getToken, onOpenNotification }: NotificationB
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stopped, setStopped] = useState(false);
+  const [showPrefs, setShowPrefs] = useState(false);
+  const [prefs, setPrefs] = useState<NotificationPreferenceItem[]>([]);
+  const [prefsLoading, setPrefsLoading] = useState(false);
+  const [prefsSaving, setPrefsSaving] = useState(false);
+  const [prefsError, setPrefsError] = useState<string | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -150,6 +160,42 @@ export function NotificationBell({ getToken, onOpenNotification }: NotificationB
     onOpenNotification(item.tab as AdminTabKey, item.batchId);
   };
 
+  const loadPrefs = useCallback(async () => {
+    setPrefsLoading(true);
+    setPrefsError(null);
+    try {
+      const token = await getToken();
+      if (!token) return;
+      const res = await fetchNotificationPreferences(token);
+      setPrefs(res.items);
+    } catch (err) {
+      setPrefsError(err instanceof Error ? err.message : 'Unable to load preferences.');
+    } finally {
+      setPrefsLoading(false);
+    }
+  }, [getToken]);
+
+  const handleTogglePref = async (kind: string) => {
+    if (prefsSaving) return;
+    const current = prefs.find((p) => p.kind === kind);
+    if (!current || current.locked) return;
+    const nextMuted = prefs
+      .filter((p) => !p.locked && (p.kind === kind ? current.enabled : !p.enabled))
+      .map((p) => p.kind);
+    setPrefsSaving(true);
+    setPrefsError(null);
+    try {
+      const token = await getToken();
+      if (!token) return;
+      const res = await updateNotificationPreferences(token, nextMuted);
+      setPrefs(res.items);
+    } catch (err) {
+      setPrefsError(err instanceof Error ? err.message : 'Unable to save preferences.');
+    } finally {
+      setPrefsSaving(false);
+    }
+  };
+
   return (
     <div ref={containerRef} className="relative">
       <button
@@ -161,6 +207,7 @@ export function NotificationBell({ getToken, onOpenNotification }: NotificationB
         onClick={() => {
           const next = !open;
           setOpen(next);
+          setShowPrefs(false);
           if (next) void load();
         }}
         className="relative inline-flex h-[44px] w-[44px] md:h-[40px] md:w-[40px] items-center justify-center rounded-full border border-admin-gray-200 bg-white text-admin-gray-700 hover:bg-admin-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600"
@@ -185,21 +232,96 @@ export function NotificationBell({ getToken, onOpenNotification }: NotificationB
         >
           <div className="flex items-center justify-between gap-2 border-b border-admin-gray-200 px-4 py-2.5">
             <h2 className="text-sm font-semibold text-admin-gray-900">
-              Notifications{unread > 0 ? ` (${unread} unread)` : ''}
+              {showPrefs
+                ? 'Choose what you get'
+                : `Notifications${unread > 0 ? ` (${unread} unread)` : ''}`}
             </h2>
-            {unread > 0 && (
+            <div className="flex items-center gap-1">
+              {!showPrefs && unread > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void handleMarkAllRead()}
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-admin-green-800 hover:bg-admin-green-50"
+                >
+                  <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Mark all read</span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => void handleMarkAllRead()}
-                className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-admin-green-800 hover:bg-admin-green-50"
+                onClick={() => {
+                  const next = !showPrefs;
+                  setShowPrefs(next);
+                  if (next) void loadPrefs();
+                }}
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-admin-gray-700 hover:bg-admin-gray-100"
               >
-                <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Mark all read</span>
+                <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{showPrefs ? 'Back' : 'Choose what you get'}</span>
               </button>
-            )}
+            </div>
           </div>
 
           <div className="flex-1 overflow-y-auto">
+            {showPrefs ? (
+              <div className="p-3 space-y-2">
+                {prefsLoading && (
+                  <p aria-busy="true" className="px-2 py-6 text-center text-sm text-admin-gray-500">
+                    Loading preferences…
+                  </p>
+                )}
+                {prefsError && (
+                  <div
+                    role="alert"
+                    className="flex items-center justify-between gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-800"
+                  >
+                    <span>{prefsError}</span>
+                    <button
+                      type="button"
+                      onClick={() => void loadPrefs()}
+                      className="min-h-[44px] rounded-lg border border-rose-300 bg-white px-2 text-xs font-semibold"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )}
+                {!prefsLoading && prefs.length > 0 && (
+                  <ul className="divide-y divide-admin-gray-100">
+                    {prefs.map((item) => (
+                      <li key={item.kind} className="flex items-start justify-between gap-3 py-2.5 px-1">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-admin-gray-900">{item.label}</p>
+                          <p className="text-xs text-admin-gray-500">{item.description}</p>
+                        </div>
+                        {item.locked ? (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-admin-gray-100 px-2.5 py-1 text-[11px] font-semibold text-admin-gray-700">
+                            <Lock className="h-3 w-3" aria-hidden="true" />
+                            Always on
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={item.enabled}
+                            aria-label={item.label}
+                            disabled={prefsSaving}
+                            onClick={() => void handleTogglePref(item.kind)}
+                            className={`relative inline-flex h-[44px] min-w-[60px] shrink-0 items-center justify-center rounded-lg px-2 text-xs font-semibold disabled:opacity-50 ${
+                              item.enabled
+                                ? 'bg-admin-green-700 text-white'
+                                : 'border border-admin-gray-300 bg-white text-admin-gray-700'
+                            }`}
+                          >
+                            {item.enabled ? 'On' : 'Muted'}
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : (
+            <>
             {isLoading && (
               <p aria-busy="true" className="px-4 py-6 text-center text-sm text-admin-gray-500">
                 Loading notifications…
@@ -265,6 +387,8 @@ export function NotificationBell({ getToken, onOpenNotification }: NotificationB
                   );
                 })}
               </ul>
+            )}
+            </>
             )}
           </div>
         </div>

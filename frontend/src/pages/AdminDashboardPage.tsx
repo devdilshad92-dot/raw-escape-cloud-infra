@@ -18,7 +18,9 @@ import {
   AdminWorkspacePills,
 } from '../components/admin/AdminSidebar';
 import { AdminFinancePnlPanel } from '../components/admin/AdminFinancePnlPanel';
+import { AdminAvailabilitySection } from '../components/admin/AdminAvailabilitySection';
 import { ExpenseApprovalsPanel } from '../components/admin/finance/ExpenseApprovalsPanel';
+import { ReimbursementsPanel } from '../components/admin/finance/ReimbursementsPanel';
 import { ReceivablesSection } from '../components/admin/finance/ReceivablesSection';
 import { ReconciliationSection } from '../components/admin/finance/ReconciliationSection';
 import { VendorsSection } from '../components/admin/finance/VendorsSection';
@@ -938,6 +940,14 @@ export function AdminDashboardPage() {
                       onDecided={() => setPnlVersion((v) => v + 1)}
                     />
                   )}
+                  <ReimbursementsPanel
+                    getToken={getValidAccessToken}
+                    currentAdminId={admin.id}
+                    isSuperAdmin={admin.role === 'super_admin'}
+                    canManageAll={capabilities.canApproveExpenses}
+                    refreshKey={pnlVersion}
+                    onPaid={() => setPnlVersion((v) => v + 1)}
+                  />
                   <AdminFinancePnlPanel
                     refreshKey={pnlVersion}
                     getToken={getValidAccessToken}
@@ -1135,6 +1145,16 @@ export function AdminDashboardPage() {
                     </>
                   )}
                 </section>
+              )}
+
+              {activeTab === 'availability' && capabilities.canViewAvailability && (
+                <AdminAvailabilitySection
+                  getToken={getValidAccessToken}
+                  currentAdminId={admin.id}
+                  isSuperAdmin={admin.role === 'super_admin'}
+                  canManageTeam={capabilities.canManageTeamAvailability}
+                  showOwnReimbursements={!capabilities.canViewFinance}
+                />
               )}
 
               {activeTab === 'team' && capabilities.canManageTeam && (

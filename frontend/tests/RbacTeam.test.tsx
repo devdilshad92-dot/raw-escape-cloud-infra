@@ -19,9 +19,9 @@ describe('role-gated navigation', () => {
     expect(getDefaultTab('unknown_role')).toBeNull();
   });
 
-  it('limits trek leaders to the desk, bookings, departures, batches and tasks', () => {
+  it('limits trek leaders to the desk, bookings, departures, batches, tasks and availability', () => {
     expect(getAllowedTabs('trek_leader')).toEqual(['offline', 'bookings', 'departures', 'batches',
-      'tasks']);
+      'tasks', 'availability']);
     const workspaces = getAllowedWorkspaces(getAllowedTabs('trek_leader')).map((w) => w.key);
     expect(workspaces).toEqual(['desk', 'bookings', 'trips']);
     const caps = getRoleCapabilities('trek_leader');

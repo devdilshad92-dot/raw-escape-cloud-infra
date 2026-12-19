@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { fetchReimbursementStaff } from '../../services/staffOpsApi';
 import type { AdminFinanceEntry, FinanceEntryKind } from '../../types/admin';
+import type { ReimbursementStaffOption } from '../../types/staffOps';
 import { FINANCE_CATEGORY_LABELS, todayIso } from '../../utils/financeLedger';
 import { S3UploadField } from './S3UploadField';
 
@@ -16,6 +18,7 @@ export interface FinanceEntryDraft {
   entryDate: string;
   note: string | null;
   receiptObjectKey?: string | null;
+  paidByAdminId?: string | null;
 }
 
 interface AdminFinanceEntryFormProps {
@@ -27,6 +30,7 @@ interface AdminFinanceEntryFormProps {
   onCancelEdit?: () => void;
   /** When provided, enables optional private expense receipt upload. */
   getToken?: () => Promise<string | null>;
+  allowReceipt?: boolean;
 }
 
 const CHIP =
@@ -42,6 +46,7 @@ export function AdminFinanceEntryForm({
   onSubmit,
   onCancelEdit,
   getToken,
+  allowReceipt = true,
 }: AdminFinanceEntryFormProps) {
   const [kind, setKind] = useState<FinanceEntryKind>(kinds[0]);
   const [category, setCategory] = useState<string>(
@@ -51,7 +56,29 @@ export function AdminFinanceEntryForm({
   const [entryDate, setEntryDate] = useState(todayIso);
   const [note, setNote] = useState('');
   const [receiptObjectKey, setReceiptObjectKey] = useState<string | null>(null);
+  const [paidByAdminId, setPaidByAdminId] = useState<string>('');
+  const [staffOptions, setStaffOptions] = useState<ReimbursementStaffOption[]>([]);
+  const [staffFailed, setStaffFailed] = useState(false);
+  const [staffAttempt, setStaffAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!getToken) return;
+    const controller = new AbortController();
+    setStaffFailed(false);
+    void (async () => {
+      try {
+        const token = await getToken();
+        if (controller.signal.aborted) return;
+        if (!token) throw new Error('Session expired.');
+        const rows = await fetchReimbursementStaff(token, controller.signal);
+        if (!controller.signal.aborted) setStaffOptions(rows);
+      } catch {
+        if (!controller.signal.aborted) setStaffFailed(true);
+      }
+    })();
+    return () => controller.abort();
+  }, [getToken, staffAttempt]);
 
   useEffect(() => {
     if (!editing) return;
@@ -61,6 +88,7 @@ export function AdminFinanceEntryForm({
     setEntryDate(editing.entryDate);
     setNote(editing.note ?? '');
     setReceiptObjectKey(null);
+    setPaidByAdminId(editing.paidByAdminId ?? '');
     setError(null);
   }, [editing]);
 
@@ -73,6 +101,7 @@ export function AdminFinanceEntryForm({
     setAmount('');
     setNote('');
     setReceiptObjectKey(null);
+    setPaidByAdminId('');
     setEntryDate(todayIso());
     setError(null);
   };
@@ -85,6 +114,7 @@ export function AdminFinanceEntryForm({
       return;
     }
     setError(null);
+    const payerChanged = paidByAdminId !== (editing?.paidByAdminId ?? '');
     const ok = await onSubmit({
       kind,
       category,
@@ -92,9 +122,15 @@ export function AdminFinanceEntryForm({
       entryDate,
       note: note.trim() || null,
       ...(receiptObjectKey ? { receiptObjectKey } : {}),
+      ...(kind !== 'MARGIN' && payerChanged ? { paidByAdminId: paidByAdminId || null } : {}),
     });
     if (ok) reset();
   };
+
+  /** The saved payer is someone this person cannot pick (another user, or suspended staff). */
+  const paidByOther = Boolean(
+    editing?.paidByAdminId && !staffOptions.some((person) => person.id === editing.paidByAdminId),
+  );
 
   const kindLabel: Record<FinanceEntryKind, string> = {
     EXPENSE: 'Expense',
@@ -179,7 +215,7 @@ export function AdminFinanceEntryForm({
           placeholder="Bill no., vendor…"
         />
       </label>
-      {getToken && kind !== 'MARGIN' && (
+      {getToken && allowReceipt && kind !== 'MARGIN' && (
         <S3UploadField
           category="expense_receipt"
           label={receiptObjectKey || editing?.hasReceipt ? 'Receipt attached (replace)' : 'Attach receipt (optional)'}
@@ -187,6 +223,55 @@ export function AdminFinanceEntryForm({
           getToken={getToken}
           onUploaded={(res) => setReceiptObjectKey(res.objectKey)}
         />
+      )}
+      {getToken && kind !== 'MARGIN' && !editing?.reimbursedAt && (staffFailed || staffOptions.length > 0) && (
+        <div className="space-y-2 rounded-xl border border-admin-gray-200 bg-admin-gray-50 p-3">
+          {staffFailed ? (
+            <div role="alert" className="flex items-center justify-between gap-2 text-xs text-danger-ink">
+              <span>Staff list did not load, so you cannot mark who paid right now.</span>
+              <button
+                type="button"
+                onClick={() => setStaffAttempt((n) => n + 1)}
+                className="min-h-[44px] rounded-lg border border-danger-ink/30 bg-white px-3 font-semibold"
+              >
+                Retry
+              </button>
+            </div>
+          ) : paidByOther && staffOptions.length === 1 ? (
+            <p className="text-sm text-admin-gray-700">
+              Paid personally by {editing?.paidByName ?? 'another staff member'}. Only finance can change this.
+            </p>
+          ) : staffOptions.length > 1 ? (
+            <label className="flex flex-col gap-1 text-xs font-semibold text-admin-gray-700">
+              Paid personally by (for reimbursement)
+              <select
+                value={paidByAdminId}
+                onChange={(e) => setPaidByAdminId(e.target.value)}
+                className="min-h-[44px] w-full rounded-xl border border-admin-gray-200 bg-white px-3 text-base text-admin-gray-900"
+              >
+                <option value="">Company / vendor</option>
+                {paidByOther && editing?.paidByAdminId && (
+                  <option value={editing.paidByAdminId}>{editing.paidByName ?? 'Former staff member'}</option>
+                )}
+                {staffOptions.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.fullName}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <label className="studio-raw flex min-h-[44px] cursor-pointer items-center gap-2 text-sm font-medium text-admin-gray-800">
+              <input
+                type="checkbox"
+                checked={Boolean(paidByAdminId)}
+                onChange={(e) => setPaidByAdminId(e.target.checked ? staffOptions[0].id : '')}
+                className="h-5 w-5 rounded border-admin-gray-300 text-admin-green-700 focus:ring-admin-green-600"
+              />
+              <span>I paid this myself</span>
+            </label>
+          )}
+        </div>
       )}
       {error && (
         <p role="alert" className="text-sm font-medium text-red-700">

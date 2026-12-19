@@ -5,6 +5,7 @@ import {
   fetchAdminBatchCoordinators,
   updateAdminBatch,
 } from '../../services/adminCmsApi';
+import { checkCoordinatorWarnings } from '../../services/staffOpsApi';
 import type {
   AdminBatch,
   AdminBookingSummary,
@@ -12,6 +13,7 @@ import type {
   AdminTrip,
   BatchStatus,
 } from '../../types/admin';
+import type { CoordinatorWarning } from '../../types/staffOps';
 import {
   isBatchCompleted,
   isoToIstDateTimeInput,
@@ -94,10 +96,15 @@ export function AdminBatchesSection({
     return map;
   }, [bookings]);
 
-  // Batch coordinators (trek leaders / operations managers) and overlap warnings per batch.
+  // Batch coordinators (trek leaders / operations managers) and overlap/time-off warnings per batch.
   const [coordinators, setCoordinators] = useState<AdminCoordinatorOption[]>([]);
   const [coordinatorNotes, setCoordinatorNotes] = useState<Record<string, string[]>>({});
   const [coordinatorBusyId, setCoordinatorBusyId] = useState<string | null>(null);
+  const [pendingCoordinator, setPendingCoordinator] = useState<{
+    batchId: string;
+    coordinatorId: string;
+    warnings: CoordinatorWarning[];
+  } | null>(null);
   const coordinatorName = useMemo(
     () => new Map(coordinators.map((c) => [c.id, c.fullName])),
     [coordinators],
@@ -118,8 +125,9 @@ export function AdminBatchesSection({
     return () => controller.abort();
   }, [canManageBatches, getToken]);
 
-  const handleAssignCoordinator = async (batch: AdminBatch, coordinatorId: string) => {
+  const commitCoordinator = async (batch: AdminBatch, coordinatorId: string) => {
     setCoordinatorBusyId(batch.id);
+    setPendingCoordinator(null);
     try {
       const token = await getToken();
       if (!token) return;
@@ -133,6 +141,28 @@ export function AdminBatchesSection({
       }));
     } finally {
       setCoordinatorBusyId(null);
+    }
+  };
+
+  const handleAssignCoordinator = async (batch: AdminBatch, coordinatorId: string) => {
+    if (!coordinatorId) {
+      await commitCoordinator(batch, '');
+      return;
+    }
+    setCoordinatorBusyId(batch.id);
+    try {
+      const token = await getToken();
+      if (!token) return;
+      const warnings = await checkCoordinatorWarnings(token, batch.id, coordinatorId);
+      if (warnings.length > 0) {
+        setPendingCoordinator({ batchId: batch.id, coordinatorId, warnings });
+        setCoordinatorBusyId(null);
+        return;
+      }
+      await commitCoordinator(batch, coordinatorId);
+    } catch {
+      // If pre-check fails, proceed with assignment directly (API warns and never blocks).
+      await commitCoordinator(batch, coordinatorId);
     }
   };
   const [tripId, setTripId] = useState<string>(trips[0]?.id ?? '');
@@ -606,23 +636,58 @@ export function AdminBatchesSection({
                         </button>
                       )}
                       {canManageBatches && coordinators.length > 0 && (
-                        <label className="mt-2 flex w-full flex-col gap-1 text-left text-[11px] font-semibold uppercase tracking-wide text-admin-gray-500">
-                          Coordinator
-                          <select
-                            value={batch.coordinatorAdminId ?? ''}
-                            disabled={coordinatorBusyId === batch.id}
-                            onChange={(e) => void handleAssignCoordinator(batch, e.target.value)}
-                            aria-label={`Coordinator for ${batch.batchCode}`}
-                            className="min-h-[44px] w-full rounded-lg border border-admin-gray-300 bg-white pl-2 pr-9 text-base font-normal normal-case tracking-normal text-admin-gray-900 md:min-h-0 md:py-1.5 md:text-sm"
-                          >
-                            <option value="">Unassigned</option>
-                            {coordinators.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {c.fullName}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
+                        <div className="mt-2 flex w-full flex-col gap-1 text-left">
+                          <label className="flex w-full flex-col gap-1 text-left text-[11px] font-semibold uppercase tracking-wide text-admin-gray-500">
+                            Coordinator
+                            <select
+                              value={
+                                pendingCoordinator?.batchId === batch.id
+                                  ? pendingCoordinator.coordinatorId
+                                  : batch.coordinatorAdminId ?? ''
+                              }
+                              disabled={coordinatorBusyId === batch.id}
+                              onChange={(e) => void handleAssignCoordinator(batch, e.target.value)}
+                              aria-label={`Coordinator for ${batch.batchCode}`}
+                              className="min-h-[44px] w-full rounded-lg border border-admin-gray-300 bg-white pl-2 pr-9 text-base font-normal normal-case tracking-normal text-admin-gray-900 md:min-h-0 md:py-1.5 md:text-sm"
+                            >
+                              <option value="">Unassigned</option>
+                              {coordinators.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.fullName}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          {pendingCoordinator?.batchId === batch.id && (
+                            <div
+                              role="alert"
+                              className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs font-normal text-amber-900"
+                            >
+                              {pendingCoordinator.warnings.map((w, idx) => (
+                                <p key={`${w.kind}-${idx}`}>{w.message}</p>
+                              ))}
+                              <div className="flex gap-2">
+                                <button
+                                  type="button"
+                                  disabled={coordinatorBusyId === batch.id}
+                                  onClick={() =>
+                                    void commitCoordinator(batch, pendingCoordinator.coordinatorId)
+                                  }
+                                  className="min-h-[44px] flex-1 rounded-lg bg-admin-green-700 px-2.5 text-xs font-semibold text-white md:min-h-[34px]"
+                                >
+                                  Assign anyway
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setPendingCoordinator(null)}
+                                  className="min-h-[44px] rounded-lg border border-admin-gray-300 bg-white px-2.5 text-xs font-semibold text-admin-gray-700 md:min-h-[34px]"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
                       )}
                     </td>
                   )}

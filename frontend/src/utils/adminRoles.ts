@@ -29,7 +29,8 @@ export type AdminTabKey =
   | 'automations'
   | 'audit'
   | 'team'
-  | 'tasks';
+  | 'tasks'
+  | 'availability';
 
 export interface AdminRoleCapabilities {
   canViewTelemetry: boolean;
@@ -108,6 +109,9 @@ export interface AdminRoleCapabilities {
   /** Task 8 booking productivity, tasks & receipts. */
   canViewTasks: boolean;
   canManageAllTasks: boolean;
+  /** Task 22 staff availability (all roles see own; ops/super see everyone). */
+  canViewAvailability: boolean;
+  canManageTeamAvailability: boolean;
   canTransferBookings: boolean;
   canBulkBookingOps: boolean;
   canMarkNoShow: boolean;
@@ -179,6 +183,8 @@ function baseRoleCapabilities(role: string): AdminRoleCapabilities {
     canManageTeam: isSuper,
     canViewTasks: isSuper || isOps || isFinance || isContent || isLeader,
     canManageAllTasks: isSuper || isOps,
+    canViewAvailability: isSuper || isOps || isFinance || isContent || isLeader,
+    canManageTeamAvailability: isSuper || isOps,
     canTransferBookings: isSuper || isOps,
     canBulkBookingOps: isSuper || isOps || isLeader,
     canMarkNoShow: isSuper || isOps || isLeader,
@@ -233,6 +239,7 @@ export function getAllowedTabs(role: string, overrides: CapabilityOverrides = {}
   if (caps.canViewBookings) tabs.push('departures');
   if (caps.canViewBatches) tabs.push('batches');
   if (caps.canViewTasks) tabs.push('tasks');
+  if (caps.canViewAvailability) tabs.push('availability');
   if (caps.canViewCategories) tabs.push('catalog');
   if (caps.canGenerateBrochures && caps.canViewTrips) tabs.push('brochures');
   if (caps.canViewFinance) tabs.push('money');
