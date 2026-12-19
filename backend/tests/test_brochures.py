@@ -4,7 +4,7 @@ No test touches the network: remote image fetching is replaced with a recorder, 
 image fetcher's own tests use a fake DNS resolver that only returns non-public addresses.
 """
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -129,6 +129,7 @@ def _fake_batch(offset: int, **overrides: object) -> SimpleNamespace:
         "price_inr": 12000,
         "original_price_inr": None,
         "seats_left": 3,
+        "booking_closes_at": None,
     }
     values.update(overrides)
     return SimpleNamespace(**values)
@@ -165,6 +166,20 @@ def test_context_uses_live_batches_and_hides_past_or_unpublished() -> None:
     assert context["price"]["amount"] == "₹12,000"
     assert context["price"]["original"] == "₹15,000"
     assert context["booking_url"] == "https://rawescape.in/destinations/kedarkantha"
+
+
+def test_context_marks_a_departure_whose_online_booking_has_closed() -> None:
+    context, _ = build_brochure_context(
+        trip=_fake_trip(),
+        batches=[_fake_batch(10, booking_closes_at=datetime(2020, 1, 1, tzinfo=UTC))],
+        settings_row=None,
+        reviews=[],
+        options=AdminBrochureRequest(),
+        site_url="https://rawescape.in",
+        today=TODAY,
+        is_custom_quote=False,
+    )
+    assert context["batches"][0]["availability"] == "Bookings closed"
 
 
 def test_context_quote_overrides_prices_and_computes_group_total() -> None:
