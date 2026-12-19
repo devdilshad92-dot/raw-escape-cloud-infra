@@ -14,7 +14,7 @@ export interface MissingTrailDetailsResult {
 }
 
 /**
- * Check weather coordinates and itinerary altitudes required before publishing a trek.
+ * Check the weather coordinates and daily altitudes every new or published trek must have.
  * Pass `itinerary: null` or omit it to skip itinerary checks when structured content failed to load.
  * 0 ft is valid (e.g. sea-level camps).
  */
@@ -26,14 +26,14 @@ export function missingTrailDetails({
   if (latitude === null || longitude === null) {
     return {
       tab: 'basics',
-      message: 'Add the weather location (latitude and longitude) before publishing, or save as a draft.',
+      message: 'Add the weather location (latitude and longitude). It is required for every trek.',
     };
   }
   if (itinerary != null) {
     if (itinerary.length === 0) {
       return {
         tab: 'itinerary',
-        message: 'Add at least one itinerary day with its altitude before publishing, or save as a draft.',
+        message: 'Add at least one itinerary day with its altitude. It is required for every trek.',
       };
     }
     const missingDays = itinerary
@@ -42,7 +42,7 @@ export function missingTrailDetails({
     if (missingDays.length > 0) {
       return {
         tab: 'itinerary',
-        message: `Add the altitude for day ${missingDays.join(', ')} before publishing, or save as a draft.`,
+        message: `Add the altitude for day ${missingDays.join(', ')}. It is required for every trek.`,
       };
     }
   }

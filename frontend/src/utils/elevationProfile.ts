@@ -137,11 +137,13 @@ export const EMPTY_ITINERARY_DAY: ItineraryDayDraft = {
 type ParseResult = { ok: true; value: ItineraryDay[] } | { ok: false; error: string };
 
 /**
- * Turn the admin rows into the API payload. Rows with no title and no description are
- * dropped; days are renumbered in order. Blank figures are sent as null.
+ * Turn the admin rows into the API payload. Rows with no title, description or
+ * altitude are dropped; days are renumbered in order. Blank figures are sent as null.
  */
 export function parseItineraryDrafts(drafts: ItineraryDayDraft[]): ParseResult {
-  const kept = drafts.filter((d) => d.title.trim() || d.description.trim());
+  const kept = drafts.filter(
+    (d) => d.title.trim() || d.description.trim() || d.altitudeText.trim(),
+  );
   const value: ItineraryDay[] = [];
   for (const [index, d] of kept.entries()) {
     const day = index + 1;

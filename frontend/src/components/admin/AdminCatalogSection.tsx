@@ -590,7 +590,8 @@ export function AdminCatalogSection({
       setError(`The cancellation policy must be at most ${MAX_CANCELLATION_POLICY_LENGTH} characters.`);
       return;
     }
-    if (tripDraft.isPublished) {
+    // Required on every new trek. An older trek without them can still be taken offline.
+    if (!tripDraft.editingTripId || tripDraft.isPublished) {
       const missing = missingTrailDetails({
         itinerary: tripDraft.structuredLoaded ? itinerary.value : null,
         latitude: coordinates.latitude,
@@ -1309,11 +1310,12 @@ export function AdminCatalogSection({
                     </select>
                   </div>
                   <div className="flex flex-col gap-1">
-                    <FieldLabel htmlFor="trip-latitude" tip={'Required on published treks. Base camp position in decimal degrees; with longitude, it turns on the weather forecast on the trek page.'}>
-                      Base-camp latitude
+                    <FieldLabel htmlFor="trip-latitude" tip={'Required. Base camp position in decimal degrees; with longitude, it turns on the weather forecast on the trek page.'}>
+                      Base-camp latitude (required)
                     </FieldLabel>
                     <input
                       id="trip-latitude"
+                      aria-required="true"
                       type="text"
                       inputMode="decimal"
                       aria-describedby="trip-coordinates-help"
@@ -1324,11 +1326,12 @@ export function AdminCatalogSection({
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <FieldLabel htmlFor="trip-longitude" tip={'Required on published treks. Base camp position in decimal degrees; needs latitude too to turn on the trek page weather forecast.'}>
-                      Base-camp longitude
+                    <FieldLabel htmlFor="trip-longitude" tip={'Required. Base camp position in decimal degrees; needs latitude too to turn on the trek page weather forecast.'}>
+                      Base-camp longitude (required)
                     </FieldLabel>
                     <input
                       id="trip-longitude"
+                      aria-required="true"
                       type="text"
                       inputMode="decimal"
                       aria-describedby="trip-coordinates-help"
@@ -1342,7 +1345,7 @@ export function AdminCatalogSection({
                     id="trip-coordinates-help"
                     className="font-body text-body-sm text-admin-gray-500 sm:col-span-2"
                   >
-                    Required on published treks. Fill both latitude and longitude to show the weather forecast on the trek page.
+                    Required for every trek. Fill both latitude and longitude to show the weather forecast on the trek page.
                   </p>
                   <div className="flex flex-col gap-1 sm:col-span-2">
                     <FieldLabel htmlFor="trip-trail-note" tip={'Short trail update shown on the trek page trail & weather card, e.g. "Permits reopen 1 Oct". Optional.'}>
@@ -1763,7 +1766,7 @@ export function AdminCatalogSection({
                   </button>
                 </div>
                 <p className="font-body text-body-sm text-admin-gray-600">
-                  Altitude is required for every day on published treks. It draws the elevation profile on the trek page.
+                  Altitude is required for every day. It draws the elevation profile on the trek page.
                 </p>
                 {tripDraft.itinerary.map((dayItem, idx) => (
                   <div
@@ -1806,8 +1809,9 @@ export function AdminCatalogSection({
                       min={0}
                       max={MAX_DAY_ALTITUDE_FT}
                       step={1}
-                      aria-label={`Day ${idx + 1} highest altitude (ft, required)`}
-                      placeholder="Altitude ft (required)"
+                      aria-label={`Day ${idx + 1} highest altitude in feet (required)`}
+                      aria-required="true"
+                      placeholder="Altitude ft *"
                       value={dayItem.altitudeText}
                       onChange={(e) =>
                         setTripDraft((p) => ({

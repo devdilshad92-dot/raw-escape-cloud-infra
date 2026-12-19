@@ -214,7 +214,7 @@ describe('missingTrailDetails helper', () => {
       }),
     ).toEqual({
       tab: 'basics',
-      message: 'Add the weather location (latitude and longitude) before publishing, or save as a draft.',
+      message: 'Add the weather location (latitude and longitude). It is required for every trek.',
     });
   });
 
@@ -235,7 +235,7 @@ describe('missingTrailDetails helper', () => {
       }),
     ).toEqual({
       tab: 'itinerary',
-      message: 'Add the altitude for day 2, 3 before publishing, or save as a draft.',
+      message: 'Add the altitude for day 2, 3. It is required for every trek.',
     });
   });
 
@@ -331,13 +331,13 @@ describe('admin itinerary figures', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
-    expect(await screen.findByLabelText('Day 2 highest altitude (ft, required)')).toHaveValue(9100);
+    expect(await screen.findByLabelText('Day 2 highest altitude in feet (required)')).toHaveValue(9100);
     expect(screen.getByLabelText('Day 4 distance walked (km)')).toHaveValue(9.5);
     expect(screen.queryByLabelText('Show Elevation & Distance Profile')).not.toBeInTheDocument();
     expect(
-      screen.getByText('Altitude is required for every day on published treks. It draws the elevation profile on the trek page.'),
+      screen.getByText('Altitude is required for every day. It draws the elevation profile on the trek page.'),
     ).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Day 3 highest altitude (ft, required)'), {
+    fireEvent.change(screen.getByLabelText('Day 3 highest altitude in feet (required)'), {
       target: { value: '0' },
     });
     fireEvent.change(screen.getByLabelText('Day 3 distance walked (km)'), {
@@ -389,8 +389,8 @@ describe('admin itinerary figures', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
-    expect(await screen.findByLabelText('Day 1 highest altitude (ft, required)')).toHaveValue(6000);
-    expect(screen.getByLabelText('Day 2 highest altitude (ft, required)')).toHaveValue(null);
+    expect(await screen.findByLabelText('Day 1 highest altitude in feet (required)')).toHaveValue(6000);
+    expect(screen.getByLabelText('Day 2 highest altitude in feet (required)')).toHaveValue(null);
     expect(fetchSpy.mock.calls.some(([input]) => String(input).includes('/api/public/trips/'))).toBe(false);
 
     // Draft saves cleanly even without coordinates or Day 2 altitude.
@@ -428,10 +428,62 @@ describe('admin itinerary figures', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save Destination' }));
 
     expect(
-      await screen.findByText('Add the altitude for day 2, 3 before publishing, or save as a draft.'),
+      await screen.findByText('Add the altitude for day 2, 3. It is required for every trek.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Itinerary' })).toHaveAttribute('aria-selected', 'true');
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('will not create a trek, even as a draft, until weather and elevation are filled in', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      return new Response(JSON.stringify({ ...ADMIN_TRIP, ...body, id: 'new' }), { status: 201 });
+    });
+    const onTripsChange = vi.fn();
+    render(
+      <AdminCatalogSection
+        categories={[]}
+        trips={[]}
+        canManageCategories
+        canManageTrips
+        getToken={async () => 'token'}
+        onCategoriesChange={vi.fn()}
+        onTripsChange={onTripsChange}
+      />,
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: /New Destination|Add Destination|Create/ })[0]);
+    const fill = (id: string, value: string) =>
+      fireEvent.change(document.getElementById(id)!, { target: { value } });
+    fill('trip-slug', 'new-trek');
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'New Trek' } });
+    fireEvent.change(screen.getByLabelText('Location'), { target: { value: 'Coorg' } });
+    fireEvent.change(screen.getByLabelText('Cover Image URL'), { target: { value: 'https://example.com/c.jpg' } });
+    fireEvent.click(screen.getByLabelText('Published'));
+    const form = screen.getByRole('button', { name: 'Save Destination' }).closest('form')!;
+
+    fireEvent.submit(form);
+    expect(await screen.findByText(/Add the weather location/)).toBeInTheDocument();
+    const latitude = document.getElementById('trip-latitude')!;
+    expect(latitude).toHaveAttribute('aria-required', 'true');
+    fill('trip-latitude', '12.4');
+    fill('trip-longitude', '75.7');
+
+    // An empty day does not count, and a titled day still needs its altitude.
+    fireEvent.submit(form);
+    expect(await screen.findByText(/Add at least one itinerary day/)).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText('Day 1 title'), { target: { value: 'Climb' } });
+    fireEvent.submit(form);
+    expect(await screen.findByText(/Add the altitude for day 1/)).toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('Day 1 highest altitude in feet (required)'), {
+      target: { value: '5600' },
+    });
+    fireEvent.submit(form);
+    await waitFor(() => expect(onTripsChange).toHaveBeenCalled());
+    const body = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body));
+    expect(body).toMatchObject({ isPublished: false, latitude: 12.4, longitude: 75.7 });
+    expect(body.itinerary[0].altitudeFt).toBe(5600);
   });
 
   it('shows the missing trail details warning on the trip row', () => {
@@ -472,7 +524,7 @@ describe('admin itinerary figures', () => {
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    const altitude = await screen.findByLabelText('Day 1 highest altitude (ft, required)');
+    const altitude = await screen.findByLabelText('Day 1 highest altitude in feet (required)');
     fireEvent.change(altitude, { target: { value: '40000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Destination' }));
 
