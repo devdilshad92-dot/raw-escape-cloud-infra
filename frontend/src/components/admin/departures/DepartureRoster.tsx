@@ -1,14 +1,25 @@
-import { CheckCircle2, MessageCircle, Phone, Search, ShieldCheck, Wallet } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  MessageCircle,
+  Phone,
+  QrCode,
+  Search,
+  ShieldCheck,
+  Wallet,
+  WifiOff,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   recordAdminBalancePayment,
-  toggleAdminBookingCheckIn,
   toggleAdminForestPermit,
 } from '../../../services/adminCmsApi';
+import { checkInSync, sendCheckIn, withPendingCheckIns } from '../../../services/checkInSync';
 import type { BalancePaymentMethod } from '../../../types/admin';
 import type { DepartureBookingRow, DepartureDetailResponse } from '../../../types/departures';
+import { isClientError } from '../../../utils/checkInQueue';
 import { rosterWhatsAppUrl, whatsAppDigits } from '../../../utils/rosterLink';
 import { formatInr } from '../../../utils/tripPackages';
+import { ScanCheckIn } from './ScanCheckIn';
 
 interface DepartureRosterProps {
   departure: DepartureDetailResponse;
@@ -63,8 +74,46 @@ export function DepartureRoster({
   const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
   const [collectOpenFor, setCollectOpenFor] = useState<string | null>(null);
   const [collectMethod, setCollectMethod] = useState<BalancePaymentMethod>('UPI');
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [highlightedBookingId, setHighlightedBookingId] = useState<string | null>(null);
   // Synchronous ref guard so rapid double-clicks never fire two payment requests.
   const payingBookingsRef = useRef<Set<string>>(new Set());
+  const sync = useSyncExternalStore(checkInSync.subscribe, checkInSync.getState);
+  const pendingCount = sync.pending.length;
+  const onMutatedRef = useRef(onMutated);
+  const previousPendingRef = useRef(pendingCount);
+
+  useEffect(() => {
+    onMutatedRef.current = onMutated;
+    checkInSync.setTokenSource(getToken);
+  });
+
+  useEffect(() => {
+    void checkInSync.flush();
+  }, []);
+
+  // Reload once everything queued has reached the server.
+  useEffect(() => {
+    if (previousPendingRef.current > 0 && pendingCount === 0) void onMutatedRef.current();
+    previousPendingRef.current = pendingCount;
+  }, [pendingCount]);
+
+  const pickupGroups = useMemo(
+    () =>
+      departure.pickupGroups.map((group) => ({
+        ...group,
+        bookings: group.bookings.map((b) => withPendingCheckIns(b, sync.pending)),
+      })),
+    [departure.pickupGroups, sync.pending],
+  );
+  const checkedInCount = useMemo(() => {
+    const count = (groups: typeof pickupGroups) =>
+      groups
+        .flatMap((group) => group.bookings)
+        .filter(isExpected)
+        .reduce((sum, b) => sum + bookingCheckedInCount(b), 0);
+    return departure.checkedInCount + count(pickupGroups) - count(departure.pickupGroups);
+  }, [departure, pickupGroups]);
 
   const setBusy = (key: string, active: boolean) => {
     setBusyKeys((prev) => {
@@ -104,20 +153,49 @@ export function DepartureRoster({
     }
   };
 
+  const runCheckInWithQueue = async (
+    key: string,
+    bookingId: string,
+    checkedIn: boolean,
+    travelerId?: string,
+  ) => {
+    if (busyKeys.has(key)) return;
+    const item = { bookingId, travelerId, checkedIn, occurredAt: new Date().toISOString() };
+    setCardError(bookingId, null);
+    checkInSync.clearRejected(bookingId);
+    if (checkInSync.getState().pending.length > 0) {
+      // Keep the order: an older queued value must never land after this one.
+      checkInSync.enqueue(item);
+      void checkInSync.flush();
+      return;
+    }
+    setBusy(key, true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Session expired. Please sign in again.');
+      // The server stamps the time itself unless the check-in arrives late.
+      await sendCheckIn(token, { bookingId, travelerId, checkedIn });
+      await onMutated();
+    } catch (err) {
+      if (isClientError(err)) {
+        setCardError(bookingId, err instanceof Error ? err.message : 'Check-in failed.');
+      } else {
+        checkInSync.enqueue(item);
+      }
+    } finally {
+      setBusy(key, false);
+    }
+  };
+
   const handleToggleTravelerCheckIn = (
     booking: DepartureBookingRow,
     travelerId: string,
     currentlyCheckedIn: boolean,
-  ) =>
-    runAction(`checkin:${booking.id}:${travelerId}`, booking.id, (token) =>
-      toggleAdminBookingCheckIn(token, booking.id, !currentlyCheckedIn, travelerId),
-    );
+  ) => runCheckInWithQueue(`checkin:${booking.id}:${travelerId}`, booking.id, !currentlyCheckedIn, travelerId);
 
   const handleToggleBookingCheckIn = (booking: DepartureBookingRow) => {
     const allDone = isBookingAllCheckedIn(booking);
-    return runAction(`checkin-all:${booking.id}`, booking.id, (token) =>
-      toggleAdminBookingCheckIn(token, booking.id, !allDone),
-    );
+    return runCheckInWithQueue(`checkin-all:${booking.id}`, booking.id, !allDone);
   };
 
   const handleTogglePermit = (booking: DepartureBookingRow) =>
@@ -153,7 +231,7 @@ export function DepartureRoster({
   const filteredGroups = useMemo(() => {
     const q = filter.trim().toLowerCase();
     const digits = q.replace(/\D/g, '');
-    return departure.pickupGroups
+    return pickupGroups
       .map((group) => {
         const bookings = q
           ? group.bookings.filter(
@@ -168,7 +246,7 @@ export function DepartureRoster({
         return { ...group, bookings };
       })
       .filter((group) => group.bookings.length > 0);
-  }, [departure.pickupGroups, filter]);
+  }, [pickupGroups, filter]);
 
   const totalSeats = departure.activeSeats || departure.bookedSeats;
   const driverPhone = departure.operations.driverPhone;
@@ -202,10 +280,54 @@ export function DepartureRoster({
         </div>
       )}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="font-mono text-sm font-semibold text-admin-gray-900 tabular-nums">
-          {departure.checkedInCount} of {totalSeats} checked in
+      {pendingCount > 0 && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900"
+        >
+          <span className="inline-flex items-center gap-2">
+            <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              {pendingCount}{' '}
+              {pendingCount === 1 ? 'check-in waiting to sync' : 'check-ins waiting to sync'}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => void checkInSync.flush()}
+            className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-amber-400 bg-white px-3 text-xs font-semibold text-amber-900"
+          >
+            Retry now
+          </button>
+        </div>
+      )}
+
+      {Object.keys(sync.rejected).length > 0 && (
+        <p
+          role="alert"
+          className="rounded-xl border border-[#FFDAD6] bg-[#FFDAD6]/40 px-4 py-2.5 text-sm text-[#93000A]"
+        >
+          Some check-ins were not saved: {[...new Set(Object.values(sync.rejected))].join(' ')}
         </p>
+      )}
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="font-mono text-sm font-semibold text-admin-gray-900 tabular-nums">
+            {checkedInCount} of {totalSeats} checked in
+          </p>
+          {canToggleFieldOps && (
+            <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-admin-green-700 bg-admin-green-50 px-3.5 text-sm font-semibold text-admin-green-800 hover:bg-admin-green-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600"
+            >
+              <QrCode className="h-4 w-4" aria-hidden="true" />
+              <span>Scan check-in</span>
+            </button>
+          )}
+        </div>
         <label className="relative flex w-full items-center sm:max-w-xs">
           <Search
             className="pointer-events-none absolute left-3 h-4 w-4 text-admin-gray-400"
@@ -260,13 +382,20 @@ export function DepartureRoster({
                     busyKeys.has(`checkin-all:${booking.id}`) ||
                     busyKeys.has(`permit:${booking.id}`) ||
                     busyKeys.has(`collect:${booking.id}`);
-                  const cardError = cardErrors[booking.id];
+                  const cardError = cardErrors[booking.id] ?? sync.rejected[booking.id];
+                  const waiting = sync.pending.some((item) => item.bookingId === booking.id);
                   const isCollecting = collectOpenFor === booking.id;
 
                   return (
                     <article
                       key={booking.id}
-                      className="flex flex-col gap-3 rounded-2xl border border-admin-gray-200 bg-white p-4 shadow-sm"
+                      id={`roster-booking-${booking.id}`}
+                      data-highlighted={highlightedBookingId === booking.id ? 'true' : undefined}
+                      className={`flex flex-col gap-3 rounded-2xl border bg-white p-4 shadow-sm ${
+                        highlightedBookingId === booking.id
+                          ? 'border-admin-green-700 ring-2 ring-admin-green-600/40'
+                          : 'border-admin-gray-200'
+                      }`}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
@@ -486,6 +615,13 @@ export function DepartureRoster({
                         </div>
                       )}
 
+                      {waiting && (
+                        <p className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-900">
+                          <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Saved on this phone, waiting to sync</span>
+                        </p>
+                      )}
+
                       {cardError && (
                         <p
                           role="alert"
@@ -502,6 +638,27 @@ export function DepartureRoster({
           );
         })
       )}
+
+      <ScanCheckIn
+        isOpen={scannerOpen}
+        batchId={departure.batchId}
+        getToken={getToken}
+        onClose={() => setScannerOpen(false)}
+        onFoundBooking={(booking) => {
+          setScannerOpen(false);
+          setFilter('');
+          setHighlightedBookingId(booking.id);
+          const listed = departure.pickupGroups.some((g) =>
+            g.bookings.some((b) => b.id === booking.id),
+          );
+          // Booked after this screen loaded: fetch the roster so the card exists.
+          if (!listed) void onMutated();
+          window.requestAnimationFrame(() => {
+            const el = document.getElementById(`roster-booking-${booking.id}`);
+            el?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+          });
+        }}
+      />
     </div>
   );
 }
