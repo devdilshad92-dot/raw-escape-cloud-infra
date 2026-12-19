@@ -74,6 +74,7 @@ from app.schemas.admin_cms import (
     AuditLogResponse,
     OnlineBookingStatusResponse,
     OnlineBookingStatusUpdateRequest,
+    PausesUpdateRequest,
     check_advance_below_price,
 )
 from app.schemas.brochure import (
@@ -369,16 +370,21 @@ async def upsert_admin_settings(
     return _to_settings_response(row)
 
 
-async def get_online_booking_status(db: AsyncSession) -> OnlineBookingStatusResponse:
-    row = await db.scalar(select(SiteSettings).order_by(SiteSettings.id.asc()).limit(1))
-    if row is None:
-        raise NotFoundError("Site settings have not been initialized yet.")
+def _to_online_booking_status(row: SiteSettings) -> OnlineBookingStatusResponse:
     settings = get_settings()
     return OnlineBookingStatusResponse(
         enabled=row.online_booking_enabled,
         message=row.online_booking_paused_message,
         razorpay_configured=bool(settings.razorpay_key_id and settings.razorpay_key_secret),
+        **{name: getattr(row, name) for name in PausesUpdateRequest.model_fields},
     )
+
+
+async def get_online_booking_status(db: AsyncSession) -> OnlineBookingStatusResponse:
+    row = await db.scalar(select(SiteSettings).order_by(SiteSettings.id.asc()).limit(1))
+    if row is None:
+        raise NotFoundError("Site settings have not been initialized yet.")
+    return _to_online_booking_status(row)
 
 
 async def update_online_booking_status(
@@ -408,12 +414,39 @@ async def update_online_booking_status(
     )
     await db.commit()
     await db.refresh(row)
-    settings = get_settings()
-    return OnlineBookingStatusResponse(
-        enabled=row.online_booking_enabled,
-        message=row.online_booking_paused_message,
-        razorpay_configured=bool(settings.razorpay_key_id and settings.razorpay_key_secret),
+    return _to_online_booking_status(row)
+
+
+# Points and credit settings belong to the super admin, so their pauses do too.
+_SUPER_ADMIN_PAUSES = frozenset({"loyalty_paused", "travel_credit_paused"})
+
+
+async def update_pauses(
+    db: AsyncSession, payload: PausesUpdateRequest, *, admin: AdminUser
+) -> OnlineBookingStatusResponse:
+    wanted = payload.model_dump(exclude_none=True)
+    if _SUPER_ADMIN_PAUSES & wanted.keys() and admin.role.slug != AdminRoleSlug.SUPER_ADMIN.value:
+        raise ForbiddenError("Only a super admin can pause loyalty points or travel credit.")
+    row = await db.scalar(
+        select(SiteSettings).order_by(SiteSettings.id.asc()).limit(1).with_for_update()
     )
+    if row is None:
+        raise NotFoundError("Site settings have not been initialized yet.")
+    changed = {name: value for name, value in wanted.items() if getattr(row, name) != value}
+    if changed:
+        for name, value in changed.items():
+            setattr(row, name, value)
+        _record_audit(
+            db,
+            admin=admin,
+            action="settings.pauses_updated",
+            resource_type="site_settings",
+            resource_id=str(row.id),
+            details=changed,
+        )
+        await db.commit()
+        await db.refresh(row)
+    return _to_online_booking_status(row)
 
 
 async def list_admin_social_gallery_items(
