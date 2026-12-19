@@ -1,4 +1,5 @@
 import uuid
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
@@ -7,6 +8,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    DateTime,
     Float,
     ForeignKey,
     Integer,
@@ -235,6 +237,16 @@ class Trip(TimestampMixin, Base):
     # Public copy for closed trips, e.g. "Reopens October 2027".
     reopens_label: Mapped[str | None] = mapped_column(String(80), nullable=True)
     seasonal_notice: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # Scheduled publishing window (UTC); null means unbounded.
+    publish_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    unpublish_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # SEO metadata for the trip detail page and sitemap.
+    seo_title: Mapped[str | None] = mapped_column(String(70), nullable=True)
+    seo_description: Mapped[str | None] = mapped_column(String(170), nullable=True)
+    seo_image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    seo_noindex: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
 
     categories: Mapped[list["Category"]] = relationship(
         secondary=trip_categories,
@@ -246,15 +258,40 @@ class Trip(TimestampMixin, Base):
     )
 
 
-def publicly_listed():  # noqa: ANN201 - SQLAlchemy boolean clause
-    """Trips that may appear on public pages (published and not hidden)."""
-    return (Trip.is_published.is_(True)) & (
-        Trip.availability_status != TripAvailability.HIDDEN.value
+def _utc_now(now: datetime | None = None) -> datetime:
+    current = now or datetime.now(UTC)
+    if current.tzinfo is None:
+        return current.replace(tzinfo=UTC)
+    return current
+
+
+def is_trip_published_now(trip: Trip, *, now: datetime | None = None) -> bool:
+    """True when a loaded Trip is currently inside its published window."""
+    if not trip.is_published:
+        return False
+    current = _utc_now(now)
+    publish_at = _utc_now(trip.publish_at) if trip.publish_at is not None else None
+    unpublish_at = _utc_now(trip.unpublish_at) if trip.unpublish_at is not None else None
+    if publish_at is not None and publish_at > current:
+        return False
+    return not (unpublish_at is not None and unpublish_at <= current)
+
+
+def published_window(now: datetime | None = None):  # noqa: ANN201 - SQLAlchemy boolean clause
+    """Trips switched on and inside their optional [publish_at, unpublish_at) window."""
+    current = _utc_now(now)
+    return (
+        (Trip.is_published.is_(True))
+        & (Trip.publish_at.is_(None) | (Trip.publish_at <= current))
+        & (Trip.unpublish_at.is_(None) | (Trip.unpublish_at > current))
     )
 
 
-def open_for_booking():  # noqa: ANN201 - SQLAlchemy boolean clause
+def publicly_listed(now: datetime | None = None):  # noqa: ANN201 - SQLAlchemy boolean clause
+    """Trips that may appear on public pages (published, in window, and not hidden)."""
+    return published_window(now) & (Trip.availability_status != TripAvailability.HIDDEN.value)
+
+
+def open_for_booking(now: datetime | None = None):  # noqa: ANN201 - SQLAlchemy boolean clause
     """Trips whose batches may be listed as bookable and reserved."""
-    return (Trip.is_published.is_(True)) & (
-        Trip.availability_status == TripAvailability.ACTIVE.value
-    )
+    return published_window(now) & (Trip.availability_status == TripAvailability.ACTIVE.value)

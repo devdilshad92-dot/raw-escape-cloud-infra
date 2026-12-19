@@ -14,6 +14,8 @@ from app.models import (
     BatchWaitlistEntry,
     Booking,
     BookingStatus,
+    ChangeRequest,
+    ChangeRequestStatus,
     EnquiryLead,
     FinanceApprovalStatus,
     FinanceEntry,
@@ -433,6 +435,27 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
                     severity="info",
                     title="Online booking is currently paused",
                     count=1,
+                    tab="bookings",
+                ),
+            )
+
+        change_requests_count = int(
+            await db.scalar(
+                select(func.count(ChangeRequest.id)).where(
+                    ChangeRequest.status == ChangeRequestStatus.OPEN.value
+                )
+            )
+            or 0
+        )
+        if change_requests_count > 0:
+            noun = "request" if change_requests_count == 1 else "requests"
+            _add(
+                date.max,
+                AttentionItem(
+                    key="change_requests",
+                    severity="high",
+                    title=f"{change_requests_count} open customer change {noun}",
+                    count=change_requests_count,
                     tab="bookings",
                 ),
             )
