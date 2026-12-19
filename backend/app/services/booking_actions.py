@@ -196,6 +196,8 @@ async def transfer_booking(
         traveler.checked_in_at = None
         traveler.no_show_at = None
         traveler.forest_permit_taken = False
+        traveler.vehicle_id = None
+        traveler.room_id = None
 
     db.add(
         AuditLog(
