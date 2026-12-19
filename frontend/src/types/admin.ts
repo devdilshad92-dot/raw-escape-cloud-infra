@@ -734,6 +734,11 @@ export interface AdminBatchPnlRow {
   pendingExpensesPaise?: number;
   taxCollectedPaise?: number;
   expenseByCategoryPaise: Record<string, number>;
+  /** Payments that followed moved seats; part of the profit. */
+  movedPaise?: number;
+  /** Shown only, not part of the profit. */
+  creditUsedPaise?: number;
+  creditGivenPaise?: number;
   netProfitPaise: number;
 }
 
@@ -768,6 +773,8 @@ export interface RefundCreateInput {
   reason: string;
   /** Set to a gear payment id to refund that payment; omit for the booking payment. */
   paymentId?: string | null;
+  cancellationId?: string | null;
+  keepSeats?: boolean;
 }
 
 export interface AdminGearPayment {

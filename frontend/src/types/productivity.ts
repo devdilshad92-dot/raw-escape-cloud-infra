@@ -15,6 +15,10 @@ export interface OfflineRefundRequest {
   method: OfflineRefundMethod;
   reference?: string | null;
   reason: string;
+  /** Returns money for this cancellation; the rest of the group keeps its seats. */
+  cancellationId?: string | null;
+  /** The travellers are still coming, so their seats stay. */
+  keepSeats?: boolean;
 }
 
 export interface OfflineRefundResponse {

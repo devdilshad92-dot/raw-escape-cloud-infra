@@ -30,6 +30,7 @@ export interface ReadinessCheckResponse {
   detail: string | null;
   doneAt: string | null;
   doneByName: string | null;
+  fix?: 'leader' | 'logistics' | 'roster' | 'checklist' | null;
 }
 
 export interface BatchOperationsUpdateInput {
@@ -139,6 +140,11 @@ export interface AttentionItem {
   count: number;
   tab: string;
   batchId: string | null;
+  id?: string;
+  why?: string;
+  action?: string;
+  figures?: string[];
+  calculatedAt?: string | null;
 }
 
 export type AdminSearchResultKind = 'booking' | 'lead' | 'trip' | 'batch' | 'staff';
