@@ -6,6 +6,7 @@ import { TripOfferBadges } from '../components/common/TripOfferBadges';
 import { TrustBadges } from '../components/common/TrustBadges';
 import { VibeBadges } from '../components/common/VibeBadges';
 import { AltitudeLandmarkScale } from '../components/destinations/AltitudeLandmarkScale';
+import { RefundRulesList } from '../components/booking/RefundRulesList';
 import { BrochureDownload } from '../components/destinations/BrochureDownload';
 import { CostSplitterDrawer } from '../components/destinations/CostSplitterDrawer';
 import { ElevationProfileChart } from '../components/destinations/ElevationProfileChart';
@@ -49,6 +50,7 @@ import {
   fetchPublicSettings,
   fetchPublicTripDetail,
   fetchPublicTripQuestions,
+  fetchRefundRules,
 } from '../services/landingApi';
 import type {
   Faq,
@@ -58,6 +60,7 @@ import type {
   TripDetail,
   TripQuestionPublic,
 } from '../types/landing';
+import type { RefundRules } from '../types/bookingChanges';
 import { groupCheckoutPath } from '../utils/costSplit';
 import { gearSelections } from '../utils/gear';
 import { buildItineraryShareMessage, whatsappShareUrl } from '../utils/itineraryShare';
@@ -100,6 +103,7 @@ export function TrekDetailPage() {
 
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
   const [faqs, setFaqs] = useState<Faq[]>([]);
+  const [refundRules, setRefundRules] = useState<RefundRules | null>(null);
   const [trip, setTrip] = useState<TripDetail | null>(null);
   const [serviceStatus, setServiceStatus] = useState<PublicServiceStatus>(INITIAL_STATUS);
 
@@ -231,6 +235,19 @@ export function TrekDetailPage() {
     fetchPublicTripQuestions(slug, controller.signal)
       .then((data) => setQuestions(Array.isArray(data) ? data : []))
       .catch(() => setQuestions([]));
+    return () => controller.abort();
+  }, [slug]);
+
+  // Keep the rules only for the trek they belong to. Checkout loads them again and asks for consent.
+  useEffect(() => {
+    setRefundRules(null);
+    if (!slug) return;
+    const controller = new AbortController();
+    fetchRefundRules(slug, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setRefundRules(data?.rules ? data : null);
+      })
+      .catch(() => undefined);
     return () => controller.abort();
   }, [slug]);
 
@@ -421,6 +438,7 @@ export function TrekDetailPage() {
   );
   const hasElevation = Boolean(trip?.itinerary.some((day) => typeof day.altitudeFt === 'number'));
   // Links only for sections that are on the page, in page order.
+  const hasCancellation = Boolean(trip?.cancellationPolicy) || refundRules !== null;
   const sections: TrekSectionLink[] = trip
     ? [
         { id: 'overview', label: 'Overview', show: hasOverview },
@@ -444,7 +462,7 @@ export function TrekDetailPage() {
           show:
             trip.pickupPoints.length > 0 || Boolean(trip.reportingTimeLabel) || travelNotes.length > 0,
         },
-        { id: 'cancellation', label: 'Cancellation', show: Boolean(trip.cancellationPolicy) },
+        { id: 'cancellation', label: 'Cancellation', show: hasCancellation },
         { id: 'questions', label: 'Questions', show: true },
         { id: 'faq', label: 'FAQ', show: faqs.length > 0 },
       ]
@@ -465,7 +483,7 @@ export function TrekDetailPage() {
     whatsappHref,
     splitterLabel,
     onOpenSplitter: openSplitterDrawer,
-    hasCancellationPolicy: Boolean(trip.cancellationPolicy),
+    hasCancellationPolicy: hasCancellation,
   };
 
   return (
@@ -772,7 +790,7 @@ export function TrekDetailPage() {
                   travelNotes={travelNotes}
                 />
 
-                {trip.cancellationPolicy && (
+                {hasCancellation && (
                   <section
                     id="cancellation"
                     aria-labelledby="cancellation-policy-heading"
@@ -784,9 +802,12 @@ export function TrekDetailPage() {
                     >
                       Cancellation Policy
                     </h2>
-                    <p className="font-body text-body-md text-on-surface-variant whitespace-pre-line">
-                      {trip.cancellationPolicy}
-                    </p>
+                    {refundRules && <RefundRulesList rules={refundRules} />}
+                    {trip.cancellationPolicy && (
+                      <p className="font-body text-body-md text-on-surface-variant whitespace-pre-line">
+                        {trip.cancellationPolicy}
+                      </p>
+                    )}
                   </section>
                 )}
 

@@ -1,3 +1,4 @@
+import type { RefundRules } from '../types/bookingChanges';
 import type {
   LeadSubmitInput,
   CategoryDetail,
@@ -49,6 +50,15 @@ export function fetchLandingPageData(signal?: AbortSignal): Promise<LandingPageD
  */
 export function fetchPublicSettings(signal?: AbortSignal): Promise<SiteSettings> {
   return fetchJson<SiteSettings>('/api/public/settings', 'Unable to load site settings', signal);
+}
+
+/** Refund rules for a booking made today, or null when none are published. */
+export function fetchRefundRules(slug: string, signal?: AbortSignal): Promise<RefundRules | null> {
+  return fetchJson<RefundRules | null>(
+    `/api/public/trips/${encodeURIComponent(slug)}/refund-rules`,
+    'Unable to load the refund rules',
+    signal,
+  );
 }
 
 /**

@@ -54,6 +54,8 @@ export interface BookingCreateInput {
   gear?: GearSelection[];
   /** `ADVANCE` pays the batch's per-seat deposit now and the balance later. */
   paymentOption?: PaymentOption;
+  /** The refund policy shown to the customer; required while one is in force. */
+  acceptedPolicyId?: string | null;
 }
 
 export type PaymentOption = 'FULL' | 'ADVANCE';

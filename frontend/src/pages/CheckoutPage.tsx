@@ -10,7 +10,9 @@ import { Footer } from '../components/landing/Footer';
 import { Navbar } from '../components/landing/Navbar';
 import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
 import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
+import { RefundRulesList } from '../components/booking/RefundRulesList';
 import { PaymentHelpLink } from '../components/booking/PaymentHelpLink';
+import { ApiError } from '../services/apiError';
 import {
   cancelBookingReservation,
   createBookingReservation,
@@ -23,8 +25,10 @@ import {
   fetchPublicServiceStatus,
   fetchPublicSettings,
   fetchPublicTripDetail,
+  fetchRefundRules,
 } from '../services/landingApi';
 import { openRazorpayCheckout } from '../services/razorpayCheckout';
+import type { RefundRules } from '../types/bookingChanges';
 import type { BookingReservation, PaymentOption, TravelerInput } from '../types/booking';
 import type {
   BatchAvailability,
@@ -118,6 +122,8 @@ export function CheckoutPage() {
   const [packageId, setPackageId] = useState<string | null>(null);
   const [gearQuantities, setGearQuantities] = useState<GearQuantities>({});
   const [paymentOption, setPaymentOption] = useState<PaymentOption>('FULL');
+  const [refundRules, setRefundRules] = useState<RefundRules | null>(null);
+  const [rulesAccepted, setRulesAccepted] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   /** Input id of the field that failed validation, for aria-invalid and focus. */
   const [invalidFieldId, setInvalidFieldId] = useState<string | null>(null);
@@ -163,13 +169,19 @@ export function CheckoutPage() {
           throw new Error('Selected departure batch was not found or is no longer open.');
         }
 
-        const tripDetail = await fetchPublicTripDetail(matchedCard.tripSlug, controller.signal);
+        const [tripDetail, refundData] = await Promise.all([
+          fetchPublicTripDetail(matchedCard.tripSlug, controller.signal),
+          fetchRefundRules(matchedCard.tripSlug, controller.signal).catch(() => null),
+        ]);
         const matchedBatch = tripDetail.batches.find((item) => item.id === batchId);
         if (!matchedBatch) {
           throw new Error('Departure batch availability is no longer open for booking.');
         }
 
         setTrip(tripDetail);
+        setRulesAccepted(false);
+        // If this fails, the server still asks for consent before it holds a seat.
+        setRefundRules(refundData?.rules ? refundData : null);
         setBatch(matchedBatch);
         // Start with the group size chosen on the trek page, within the seats left. Only
         // on first load: reloads after a released hold keep the traveller details typed in.
@@ -354,6 +366,11 @@ export function CheckoutPage() {
       }
     }
 
+    if (refundRules && !rulesAccepted) {
+      failField('checkout-refund-rules', 'Please accept the refund rules to continue.');
+      return;
+    }
+
     const travelers: TravelerInput[] = [
       {
         fullName: trimmedName,
@@ -397,6 +414,7 @@ export function CheckoutPage() {
           paymentOption: effectivePaymentOption,
           packageId,
           gear,
+          acceptedPolicyId: refundRules && rulesAccepted ? refundRules.policyId : null,
         },
         idempotencyKey,
       );
@@ -408,6 +426,12 @@ export function CheckoutPage() {
         });
       }
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'refund_policy_not_accepted' && trip) {
+        // The rules changed or never loaded: show the current ones and ask again.
+        setRulesAccepted(false);
+        const latest = await fetchRefundRules(trip.slug).catch(() => null);
+        setRefundRules(latest);
+      }
       setFormError(err instanceof Error ? err.message : 'Unable to lock seats. Please retry.');
     } finally {
       reserveInFlightRef.current = false;
@@ -1108,6 +1132,39 @@ export function CheckoutPage() {
                           </label>
                         </div>
                       </section>
+
+                      {refundRules && (
+                        <section
+                          aria-labelledby="checkout-rules-heading"
+                          className="p-3.5 sm:p-gutter-lg rounded-2xl bg-surface-container-lowest border border-stone-200/70 shadow-card flex flex-col gap-gutter-sm"
+                        >
+                          <h2
+                            id="checkout-rules-heading"
+                            className="font-headline text-title-lg text-on-surface"
+                          >
+                            If you cancel
+                          </h2>
+                          <RefundRulesList rules={refundRules} />
+                          <label className="flex min-h-[44px] items-center gap-gutter-sm cursor-pointer">
+                            <input
+                              id="checkout-refund-rules"
+                              type="checkbox"
+                              checked={rulesAccepted}
+                              aria-invalid={invalidFieldId === 'checkout-refund-rules'}
+                              aria-describedby={
+                                invalidFieldId === 'checkout-refund-rules'
+                                  ? 'checkout-form-error'
+                                  : undefined
+                              }
+                              onChange={(e) => setRulesAccepted(e.target.checked)}
+                              className="h-5 w-5 shrink-0 rounded border-outline accent-primary"
+                            />
+                            <span className="font-body text-body-md text-on-surface">
+                              I accept these refund rules.
+                            </span>
+                          </label>
+                        </section>
+                      )}
 
                       {formError && (
                         <div
