@@ -288,6 +288,18 @@ class Traveler(TimestampMixin, Base):
     medical_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Private S3 key of the traveller's ID photo for forest permits; never exposed or logged.
     id_photo_object_key: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    vehicle_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("batch_vehicles.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    room_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("batch_rooms.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
 
     booking: Mapped["Booking"] = relationship(back_populates="travelers")
 
