@@ -11,20 +11,25 @@ from app.models import Batch, Review, SiteSettings, Trip
 from app.models.batch import is_batch_booking_closed
 from app.schemas.brochure import (
     MAGAZINE_TEMPLATES,
+    SIGNATURE_TEMPLATES,
     AdminBrochureRequest,
     BrochureBatchDate,
-    clean_hotel_details,
     clean_trip_highlights,
+    public_hotel_rows,
     resolve_brochure_cancellation_policy,
+    resolve_brochure_copy,
     resolve_brochure_sections,
     theme_template_key,
 )
+from app.services.brochure.photos import PhotoDetail, PhotoSrc, object_position
 from app.services.public_catalog import clean_packing_list, format_inr
 
 MAX_BROCHURE_REVIEWS = 3
 MAX_GALLERY_IMAGES = 2
 # Magazine layouts use up to four cover thumbnails and three itinerary frames.
 MAX_MAGAZINE_GALLERY_IMAGES = 7
+# Six captioned moments, an opening and a closing photo, and frames between the days.
+MAX_SIGNATURE_GALLERY_IMAGES = 14
 
 
 @dataclass(frozen=True)
@@ -109,6 +114,13 @@ TEMPLATE_STYLES: dict[str, TemplateStyle] = {
         body_font="Plus Jakarta Sans",
         accent="#B5832E",
     ),
+    "signature_editorial": TemplateStyle(
+        key="signature_editorial",
+        label="Raw Escape Signature",
+        display_font="Fraunces",
+        body_font="Instrument Sans",
+        accent="#C4A36B",
+    ),
 }
 
 
@@ -119,9 +131,11 @@ class BrochureImages:
     cover: str | None = None
     logo: str | None = None
     gallery: list[str] = field(default_factory=list)
+    # One entry per printed stay; None when that stay has no approved photo.
+    stays: list[str | None] = field(default_factory=list)
 
     def all_urls(self) -> list[str]:
-        return [u for u in [self.cover, self.logo, *self.gallery] if u]
+        return [u for u in [self.cover, self.logo, *self.gallery, *self.stays] if u]
 
 
 def absolute_image_url(value: str | None, site_url: str) -> str | None:
@@ -134,6 +148,41 @@ def absolute_image_url(value: str | None, site_url: str) -> str | None:
     if value.startswith("/") and not value.startswith("//") and site_url.startswith("https://"):
         return f"{site_url.rstrip('/')}{value}"
     return None
+
+
+def _photo(
+    value: str | None,
+    site_url: str,
+    details: dict[str, PhotoDetail],
+    *,
+    caption: object = "",
+) -> PhotoSrc | None:
+    """Absolute photo URL carrying the focal point saved for it in the media library."""
+    url = absolute_image_url(value, site_url)
+    if url is None:
+        return None
+    detail = details.get(url, PhotoDetail())
+    return PhotoSrc(
+        url,
+        position=object_position(detail.focal_x, detail.focal_y),
+        caption=" ".join(caption.split()) if isinstance(caption, str) else "",
+    )
+
+
+def _day_places(day: dict[str, Any]) -> list[str]:
+    """Saved place names in the order the day visits them."""
+
+    def name(place: Any) -> str:
+        value = place.get("name") if isinstance(place, dict) else None
+        return value.strip() if isinstance(value, str) else ""
+
+    waypoints = day.get("waypoints")
+    places = [
+        day.get("start"),
+        *(waypoints if isinstance(waypoints, list) else []),
+        day.get("end"),
+    ]
+    return [n for n in map(name, places) if n]
 
 
 def _date_range(start: date, end: date) -> str:
@@ -296,11 +345,14 @@ def build_brochure_context(
     is_custom_quote: bool,
     page_is_public: bool = True,
     booking_open: bool = True,
+    photo_details: dict[str, PhotoDetail] | None = None,
 ) -> tuple[dict[str, Any], BrochureImages]:
     """Return template variables plus the image URLs the renderer should resolve."""
     template_key = options.template or theme_template_key(trip.brochure_theme)
     style = TEMPLATE_STYLES[template_key]
     is_magazine = template_key in MAGAZINE_TEMPLATES
+    is_signature = template_key in SIGNATURE_TEMPLATES
+    details = photo_details or {}
     show = resolve_show(trip, options)
     if not page_is_public:
         show["booking_qr"] = False
@@ -331,18 +383,34 @@ def build_brochure_context(
     site_url = site_url.rstrip("/")
     booking_url = f"{site_url}/destinations/{trip.slug}" if page_is_public else None
 
+    hotels = public_hotel_rows(trip.hotel_details)
+    cover = _photo(options.cover_image_url or trip.cover_image_url, site_url, details)
+    if cover is not None and options.cover_focal_point is not None:
+        focal = options.cover_focal_point
+        cover = PhotoSrc(cover, position=object_position(focal.x, focal.y))
+    gallery_limit = (
+        MAX_SIGNATURE_GALLERY_IMAGES
+        if is_signature
+        else MAX_MAGAZINE_GALLERY_IMAGES
+        if is_magazine
+        else MAX_GALLERY_IMAGES
+    )
     images = BrochureImages(
-        cover=absolute_image_url(options.cover_image_url or trip.cover_image_url, site_url),
+        cover=cover,
         logo=absolute_image_url(settings_row.logo_url if settings_row else None, site_url),
         gallery=[
-            url
-            for url in (
-                absolute_image_url(img.get("url"), site_url)
+            photo
+            for photo in (
+                _photo(img.get("url"), site_url, details, caption=img.get("caption"))
                 for img in (trip.gallery_images or [])
                 if isinstance(img, dict)
             )
-            if url
-        ][: MAX_MAGAZINE_GALLERY_IMAGES if is_magazine else MAX_GALLERY_IMAGES],
+            if photo
+        ][:gallery_limit],
+        # Only Signature prints stay photos, and only those approved for customers.
+        stays=[_photo(hotel["image_url"], site_url, details) for hotel in hotels]
+        if is_signature and show["hotels"]
+        else [],
     )
 
     site = {
@@ -362,6 +430,12 @@ def build_brochure_context(
     context: dict[str, Any] = {
         "template": style.key,
         "is_magazine": is_magazine,
+        "is_signature": is_signature,
+        "itinerary_density": options.itinerary_density,
+        "copy": resolve_brochure_copy(
+            getattr(settings_row, "brochure_copy", None) if settings_row else None
+        ).model_dump(),
+        "photo_details": details,
         "cover_layout": options.cover_layout or trip.brochure_cover_layout,
         "terms": [
             t
@@ -408,6 +482,7 @@ def build_brochure_context(
                         "meals": _meal_line(d.get("meals")),
                         "altitude_ft": _number(d.get("altitude_ft")),
                         "distance_km": _number(d.get("distance_km")),
+                        "places": _day_places(d),
                     }
                     for d in (trip.itinerary or [])
                     if isinstance(d, dict)
@@ -437,7 +512,10 @@ def build_brochure_context(
             "route_label": options.route_label or trip.route_label,
             "tagline": options.cover_tagline or trip.brochure_tagline or trip.short_description,
             "highlights": clean_trip_highlights(trip.trip_highlights),
-            "hotels": clean_hotel_details(trip.hotel_details),
+            "hotels": hotels,
+            "best_season": ", ".join(
+                s for s in (getattr(trip, "best_seasons", None) or []) if isinstance(s, str) and s
+            ),
         },
         "price": {
             "amount": format_inr(active_price),

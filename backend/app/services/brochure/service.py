@@ -24,7 +24,8 @@ from app.schemas.brochure import (
     BrochureTemplate,
 )
 from app.services.brochure.context import BrochureImages, absolute_image_url, build_brochure_context
-from app.services.brochure.quality import check_brochure
+from app.services.brochure.photos import PhotoDetail
+from app.services.brochure.quality import assess_photos, check_brochure
 from app.services.brochure.renderer import html_to_pdf, render_brochure_html
 
 _render_slots: asyncio.Semaphore | None = None
@@ -103,48 +104,47 @@ async def _prepare_brochure_context(
     settings_row, reviews = await _load_sources(db)
     page_is_public, booking_open = await _trip_visibility(db, trip.id)
     today = today_ist()
+    site_url = get_settings().public_site_url
     context, images = build_brochure_context(
         trip=trip,
         batches=list(trip.batches),
         settings_row=settings_row,
         reviews=reviews,
         options=options,
-        site_url=get_settings().public_site_url,
+        site_url=site_url,
         today=today,
         is_custom_quote=is_custom_quote,
         page_is_public=page_is_public,
         booking_open=booking_open,
+        photo_details=await _lookup_photo_details(db, trip, options, site_url),
     )
     return context, images, today
 
 
-async def _lookup_image_widths(
-    db: AsyncSession,
-    *,
-    images: BrochureImages,
-    raw_urls: list[str | None],
-    site_url: str,
-) -> dict[str, int]:
-    candidates = {u for u in [images.cover, *images.gallery, *raw_urls] if u}
-    if not candidates:
+async def _lookup_photo_details(
+    db: AsyncSession, trip: Trip, options: AdminBrochureRequest, site_url: str
+) -> dict[str, PhotoDetail]:
+    """Size and focal point of this trip's photos, for those that are in the media library."""
+    rows_of = (trip.gallery_images, "url"), (trip.hotel_details, "image_url")
+    urls = {
+        options.cover_image_url or trip.cover_image_url,
+        *(
+            row.get(key)
+            for rows, key in rows_of
+            for row in (rows or [])
+            if isinstance(row, dict) and isinstance(row.get(key), str)
+        ),
+    } - {None, ""}
+    if not urls:
         return {}
-    rows = (
-        await db.execute(
-            select(MediaAsset.url, MediaAsset.width).where(
-                MediaAsset.url.in_(candidates),
-                MediaAsset.width.is_not(None),
-            )
-        )
-    ).all()
-    widths: dict[str, int] = {}
-    for url, width in rows:
-        if width is None:
-            continue
-        widths[url] = width
-        resolved = absolute_image_url(url, site_url)
-        if resolved:
-            widths[resolved] = width
-    return widths
+    # The library may hold the full address of a photo the trip saved as a site path.
+    wanted = urls | {absolute_image_url(url, site_url) for url in urls} - {None}
+    details: dict[str, PhotoDetail] = {}
+    for asset in (await db.scalars(select(MediaAsset).where(MediaAsset.url.in_(wanted)))).all():
+        absolute = absolute_image_url(asset.url, site_url)
+        if absolute:
+            details[absolute] = PhotoDetail(asset.width, asset.height, asset.focal_x, asset.focal_y)
+    return details
 
 
 async def _render_html(
@@ -264,31 +264,19 @@ async def check_admin_brochure(
         options,
         is_custom_quote=_has_customization(options),
     )
-    raw_urls = [
-        options.cover_image_url or trip.cover_image_url,
-        *(
-            img.get("url")
-            for img in (trip.gallery_images or [])
-            if isinstance(img, dict) and isinstance(img.get("url"), str)
-        ),
-    ]
-    image_widths = await _lookup_image_widths(
-        db,
-        images=images,
-        raw_urls=raw_urls,
-        site_url=get_settings().public_site_url,
-    )
+    photos = assess_photos(context, images)
     issues = check_brochure(
         trip=trip,
         context=context,
         images=images,
         options=options,
         today=today,
-        image_widths=image_widths,
+        photo_quality=photos,
     )
     return BrochureCheckResponse(
         issues=issues,
         can_export=not any(issue.severity == "blocking" for issue in issues),
+        images=photos,
     )
 
 
