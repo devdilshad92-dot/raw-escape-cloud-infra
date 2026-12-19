@@ -16,10 +16,12 @@ from app.models import (
     CancellationPolicyStatus,
     Trip,
 )
+from app.models.trip import publicly_listed
 from app.schemas.cancellation import (
     CancellationPolicyPublishRequest,
     CancellationPolicyResponse,
     CancellationPolicyWriteRequest,
+    RefundRulesSchema,
 )
 
 _DRAFT = CancellationPolicyStatus.DRAFT.value
@@ -60,6 +62,14 @@ async def policy_snapshot_for(db: AsyncSession, trip_id: uuid.UUID) -> dict[str,
         "effective_from": policy.effective_from.isoformat(),
         "rules": policy.rules,
     }
+
+
+async def public_refund_rules(db: AsyncSession, slug: str) -> RefundRulesSchema | None:
+    trip_id = await db.scalar(select(Trip.id).where(Trip.slug == slug, publicly_listed()))
+    if trip_id is None:
+        raise NotFoundError(f"Trip '{slug}' was not found.")
+    snapshot = await policy_snapshot_for(db, trip_id)
+    return RefundRulesSchema.model_validate(snapshot) if snapshot else None
 
 
 def _to_response(policy: CancellationPolicy, *, in_force: bool) -> CancellationPolicyResponse:

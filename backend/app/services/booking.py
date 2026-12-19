@@ -545,6 +545,14 @@ async def create_seat_reservation(
     if batch.status not in {"OPEN", "FULL"}:
         raise ConflictError(f"Batch is currently {batch.status} and not accepting bookings.")
 
+    policy = await policy_snapshot_for(db, batch.trip_id)
+    if policy is not None and str(payload.accepted_policy_id) != policy["policy_id"]:
+        raise AppError(
+            "Please read and accept the cancellation and refund policy before booking.",
+            status_code=409,
+            code="refund_policy_not_accepted",
+        )
+
     seat_pricing = resolve_seat_pricing(batch, batch.trip, payload.package_id)
     gear = price_gear(batch.trip, payload.gear)
 
@@ -643,7 +651,8 @@ async def create_seat_reservation(
         gear_addons=gear.lines,
         addons_total_inr=gear.total_inr,
         total_amount_inr=price.total_inr + gear.total_inr,
-        cancellation_policy_snapshot=await policy_snapshot_for(db, batch.trip_id),
+        cancellation_policy_snapshot=policy,
+        cancellation_policy_accepted_at=datetime.now(UTC) if policy else None,
         payment_option=payload.payment_option,
         upfront_amount_inr=upfront_inr,
         balance_due_inr=balance_inr,

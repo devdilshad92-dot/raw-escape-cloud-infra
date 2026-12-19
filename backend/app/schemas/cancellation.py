@@ -70,6 +70,15 @@ class CancellationPolicyResponse(CamelModel):
     in_force: bool = False
 
 
+class RefundRulesSchema(CamelModel):
+    """The refund rules a customer accepts when booking today."""
+
+    policy_id: uuid.UUID
+    name: str
+    effective_from: date
+    rules: CancellationRulesSchema
+
+
 class CancelledGearSchema(CamelModel):
     item_id: str = Field(min_length=1, max_length=40)
     mode: Literal["RENT", "BUY"]

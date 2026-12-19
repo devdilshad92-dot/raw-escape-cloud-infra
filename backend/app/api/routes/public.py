@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
+from app.schemas.cancellation import RefundRulesSchema
 from app.schemas.public import (
     CategoryDetailSchema,
     LandingPageResponse,
@@ -16,6 +17,7 @@ from app.schemas.public import (
     TripWeatherSchema,
 )
 from app.schemas.review_submission import ReviewSubmitRequest, ReviewSubmitResponse
+from app.services.cancellation_policies import public_refund_rules
 from app.services.public_catalog import (
     get_landing_page_data,
     get_public_settings,
@@ -92,6 +94,15 @@ async def read_trip_weather(
 ) -> TripWeatherSchema:
     """Cached base-camp forecast; `available: false` when off, unset or unreachable."""
     return await get_trip_weather(db, slug)
+
+
+@public_router.get("/trips/{slug}/refund-rules", response_model=RefundRulesSchema | None)
+async def read_refund_rules(
+    slug: str,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> RefundRulesSchema | None:
+    """Refund rules in force for this trek; null while no policy is published."""
+    return await public_refund_rules(db, slug)
 
 
 @public_router.get("/batches", response_model=list[TripBatchCardSchema])

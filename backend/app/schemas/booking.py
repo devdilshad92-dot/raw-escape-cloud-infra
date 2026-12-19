@@ -60,6 +60,8 @@ class BookingCreateRequest(CamelModel):
     _unique_gear = field_validator("gear")(check_unique_gear_lines)
     # ADVANCE pays the batch's per-seat deposit now and the rest later, when offered.
     payment_option: Literal["FULL", "ADVANCE"] = "FULL"
+    # The refund rules the customer ticked; needed only while a policy is in force.
+    accepted_policy_id: uuid.UUID | None = None
 
     @field_validator("promo_code", "referral_code", mode="before")
     @classmethod
