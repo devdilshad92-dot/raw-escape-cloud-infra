@@ -15,7 +15,7 @@ Update this list as work lands. One stage at a time, with a review stop after ea
 - [x] Stage 0: review, architecture, documents (**waiting for approval**)
 - [x] Stage 1: location library (L1 to L3), built 2026-12-19, waiting for owner review
 - [x] Stage 2: smart trek creation (L4 to L11). Built locally 2026-12-19, awaiting owner review. Internet place search (L5) is not built: it needs an approved outside service
-- [x] Stage 3: [research the eight existing treks](trek_place_research.md) (L12). Proposals only, nothing saved; owner to approve each value
+- [x] Stage 3: [research the eight existing treks](trek_place_research.md) (L12). Approved and saved 2026-12-20; Goa, Wayanad and Netravathi day 1 still need altitudes
 - [ ] Stage 4: booking and financial analysis (C1); mostly written already, needs owner decisions
 - [ ] Stage 5: cancellations and travel credit (C2 to C7)
   - [x] Repeat-safe refunds, offline refunds for any captured payment
@@ -189,8 +189,8 @@ Counts and explanations follow the same rules, so a number never reveals somethi
 
 | Need | Position |
 |---|---|
-| Weather | Switched to MET Norway (free, CC BY 4.0). Stays unavailable until `WEATHER_CONTACT` holds a real business contact. Not yet tested against the live service |
-| Place search and elevation | Not needed for Stage 1. GeoNames India file is free and allows commercial use, but is untested for our treks |
+| Weather | Switched to MET Norway (free, CC BY 4.0). Needs `WEATHER_CONTACT`. Tested against the live service on 2026-12-20 for all eight treks |
+| Place search and elevation | Not needed for Stage 1. GeoNames India file tested and imported with `scripts/import_places.py` (credit GeoNames, CC BY 4.0, wherever its places are shown). It lacks Kodikuthimala, Netravati peak, Sar Pass and Sankri |
 | Razorpay refunds | Built to its documented rules. Not tested against the real service |
 | WhatsApp, email | Manual links only. Automatic sending needs onboarding and approval |
 
@@ -231,7 +231,7 @@ unless the rule changes or they run on our own server.
 |---|---|---|---|
 | 1 | Fix the two trek form problems first | Yes | Nothing; affects staff today |
 | 2 | Weather source | MET Norway after confirming commercial use, or switch the card off | Launch |
-| 3 | Start the place library empty or import GeoNames | Start empty, then test the import | Part of Stage 2 |
+| 3 | Start the place library empty or import GeoNames | Decided: imported useful places only, all marked needs review | Done |
 | 4 | Who verifies places | Super admin only | Stage 1 |
 | 5 | Refund percentages, operator and weather rules | Draft holds 100/75/50/25/0; owner to confirm | Stage 5 going live |
 | 6 | Remaining travellers keep the group discount | Yes (already built this way) | Stage 5 |

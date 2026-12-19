@@ -247,12 +247,12 @@ Status per feature group: `docs/admin_dashboard_3_master_plan.md`.
 - [x] Require weather location and daily altitude on every new trek, drafts included
 - [x] Location library: places, verification, related places and the trek form picker (Upgrade 4.0 Stage 1)
 - [x] Batch 1: itinerary details, quick facts, section links, gallery, departures, booking card and sheet
-- [ ] Fill in the missing weather locations and altitudes (the Trips list shows what each trek lacks)
+- [ ] Fill in the last missing altitudes: Goa, Wayanad, Netravathi day 1 (the Trips list shows what each trek lacks)
 - [x] Trek form: say why Save is blocked, and move to the missing field
 - [ ] Smart upgrade 4.0 (checklist in `docs/raw_escape_smart_upgrade_plan.md`, Stage 0 awaiting approval)
 - [x] Replace the free Open-Meteo forecast: its terms do not allow commercial use (now MET Norway)
 - [x] Smart trek creation (4.0 Stage 2): suggestions, day details, choice lists, templates, copy, progress
-- [ ] Set a real `WEATHER_CONTACT` and check the forecast against the live MET Norway service
+- [x] Set a real `WEATHER_CONTACT` and check the forecast against the live MET Norway service
 - [ ] Batch 2: storytelling content
 - [ ] Batch 3: trust and conversion
 - [ ] Batch 4: CMS layout, analytics, SEO and speed

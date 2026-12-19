@@ -1,7 +1,7 @@
 # Trek place and altitude research (Stage 3)
 
-Researched 2026-12-19. **These are proposals. Nothing here has been saved to any trek.** The owner approves
-each value, then enters it in the trek form or asks for it to be saved.
+Researched 2026-12-19. **Approved by the owner and saved on 2026-12-20**, except values marked
+"Not found". Sar Pass days 1 and 2 rest on weak sources and should be checked on the next departure.
 
 Altitude means the highest point reached that day. Most altitudes come from trek operators and
 tourism pages, not surveys, so treat them as approximate.
