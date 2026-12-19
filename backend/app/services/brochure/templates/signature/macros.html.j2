@@ -1,0 +1,12 @@
+{% macro photo(src, cls="") -%}
+<img{% if cls %} class="{{ cls }}"{% endif %} src="{{ src }}" alt="" style="object-position: {{ photo_position(src) }}">
+{%- endmacro %}
+
+{#- The heading also names the chapter in the page footer. -#}
+{% macro chapter(title) -%}
+<header class="chapter"><span class="chapter-rule"></span><h2>{{ title }}</h2></header>
+{%- endmacro %}
+
+{% macro brand() -%}
+{% if images.logo %}<span class="brand-plate"><img src="{{ images.logo }}" alt="{{ site.title }}"></span>{% elif site.title %}<span class="brand-name">{{ site.title }}</span>{% endif %}
+{%- endmacro %}

@@ -1,0 +1,11 @@
+{% import "signature/macros.html.j2" as ui with context %}
+{% macro lines(items, cls) -%}
+<ul class="lines {{ cls }}{% if items|length > 5 %} lines--two{% endif %}">{% for item in items %}<li>{{ item }}</li>{% endfor %}</ul>
+{%- endmacro %}
+{% if show.inclusions and (trip.inclusions or trip.exclusions) %}
+<section class="inclusions">
+  {{ ui.chapter(copy.inclusions_heading) }}
+  {% if trip.inclusions %}<h3 class="sub">Included</h3>{{ lines(trip.inclusions, "lines--yes") }}{% endif %}
+  {% if trip.exclusions %}<h3 class="sub">Not included</h3>{{ lines(trip.exclusions, "lines--no") }}{% endif %}
+</section>
+{% endif %}

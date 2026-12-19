@@ -1,0 +1,19 @@
+{% import "signature/macros.html.j2" as ui with context %}
+{% if show.terms and (terms or cancellation) %}
+<section class="terms">
+  {{ ui.chapter(copy.terms_heading) }}
+  {% if terms %}
+  <h3 class="sub">Terms and conditions</h3>
+  <ol class="clauses">{% for term in terms %}<li>{{ term }}</li>{% endfor %}</ol>
+  {% endif %}
+  {% if cancellation %}
+  <h3 class="sub">Cancellation policy</h3>
+  <div class="policy">
+    {% if cancellation.intro %}<p>{{ cancellation.intro }}</p>{% endif %}
+    {% for paragraph in cancellation.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+    {% if cancellation["items"] %}<ul>{% for item in cancellation["items"] %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
+  </div>
+  {% endif %}
+  <p class="fine">Prepared on {{ generated_on }}. Prices and availability can change until a booking is confirmed.</p>
+</section>
+{% endif %}

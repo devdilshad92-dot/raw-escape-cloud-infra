@@ -1,0 +1,17 @@
+{% import "signature/macros.html.j2" as ui with context %}
+<section class="cover cover--{{ plan.cover }}">
+  {% if images.cover %}
+  <img class="cover-photo" src="{{ images.cover }}" alt="{{ trip.cover_alt }}" style="object-position: {{ photo_position(images.cover) }}{% if plan.cover == "editorial" %}; height: {{ plan.cover_photo_height }}mm{% endif %}">
+  {% endif %}
+  <div class="cover-brand">{{ ui.brand() }}</div>
+  {% if copy.collection_label %}<p class="cover-collection">{{ copy.collection_label }}</p>{% endif %}
+  {#- The text block draws its own shading, so it is always as tall as the words on it. -#}
+  <div class="cover-text">
+    {% if plan.cover == "cinematic" %}<span class="shade"></span>{% endif %}
+    {% if prepared_for %}<p class="cover-prepared">{% if is_custom_quote %}Personalised quotation, {% endif %}prepared for {{ prepared_for }}</p>{% endif %}
+    <p class="cover-place">{{ trip.location }}</p>
+    <h1 class="cover-title" style="font-size: {{ plan.title_size }}pt">{{ trip.title }}</h1>
+    {% if trip.tagline %}<p class="cover-tagline">{{ trip.tagline }}</p>{% endif %}
+    <p class="cover-facts"><span>{{ trip.duration }}</span>{% if trip.difficulty %}<span>{{ trip.difficulty }}</span>{% endif %}{% if trip.best_season %}<span>{{ trip.best_season }}</span>{% endif %}</p>
+  </div>
+</section>

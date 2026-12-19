@@ -1,0 +1,26 @@
+{% import "signature/macros.html.j2" as ui with context %}
+{% set has_pickups = show.pickup_points and (trip.pickup_points or trip.reporting_time_label) %}
+{% set has_packing = show.packing_list and trip.packing_list %}
+{% if has_pickups or has_packing %}
+<section class="essentials">
+  {{ ui.chapter(copy.essentials_heading) }}
+  {% if has_pickups %}
+  <h3 class="sub">Pickup points</h3>
+  {% if trip.reporting_time_label %}<p class="reporting"><b>Reporting time</b> {{ trip.reporting_time_label }}</p>{% endif %}
+  {% if trip.pickup_points %}
+  <table class="dates">
+    <thead><tr><th>Point</th><th>Time</th><th>Landmark</th></tr></thead>
+    <tbody>{% for point in trip.pickup_points %}<tr><td>{{ point.name }}</td><td>{{ point.time }}</td><td>{{ point.location or "" }}</td></tr>{% endfor %}</tbody>
+  </table>
+  {% endif %}
+  {% endif %}
+  {% if has_packing %}
+  <h3 class="sub">Packing list</h3>
+  <div class="packing">
+    {% for group in trip.packing_list %}
+    <div class="packing-group"><h4>{{ group.category }}</h4><ul>{% for item in group["items"] %}<li>{{ item }}</li>{% endfor %}</ul></div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endif %}

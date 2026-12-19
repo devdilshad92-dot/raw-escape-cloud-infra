@@ -1,0 +1,244 @@
+/* Raw Escape Signature. Colours and type sizes come from design.py as CSS variables.
+   Long text stays in normal block flow (no flex or grid), because that is what lets WeasyPrint
+   continue it on the next page. */
+
+:root {
+  --serif: "Fraunces", serif;
+  --sans: "Plus Jakarta Sans", sans-serif;
+  --text: "Instrument Sans", sans-serif;
+  --hair: 0.6pt;
+  --gap: 11mm;
+  --size-body: var(--size-body-editorial);
+  --size-day: var(--size-day-editorial);
+}
+.density-compact { --size-body: var(--size-body-compact); --size-day: var(--size-day-compact); }
+/* Second attempt when the last page would be almost empty (see renderer.py). */
+body[data-fit="tight"] { --gap: 7mm; }
+body[data-fit="tight"] .clauses, body[data-fit="tight"] .policy { line-height: 1.42; }
+body[data-fit="grouped"] .terms { break-before: page; }
+
+@page { size: A4; margin: 0; background: var(--ivory); }
+@page cover { background: var(--deep-forest); }
+@page flow {
+  margin: 20mm 20mm 24mm;
+  @bottom-left {
+    content: string(chapter);
+    vertical-align: top;
+    padding-top: 7mm;
+    font: 500 var(--size-folio) "Plus Jakarta Sans", sans-serif;
+    color: var(--stone);
+  }
+  @bottom-right {
+    content: counter(page);
+    vertical-align: top;
+    padding-top: 7mm;
+    font: 600 var(--size-folio) "Plus Jakarta Sans", sans-serif;
+    font-variant-numeric: tabular-nums;
+    color: var(--forest);
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: var(--text);
+  font-size: var(--size-body);
+  line-height: 1.55;
+  color: var(--charcoal);
+  background: var(--ivory);
+  orphans: 3;
+  widows: 3;
+  overflow-wrap: break-word;
+}
+h1, h2, h3, h4, p, ul, ol, dl, dd, figure, blockquote { margin: 0; padding: 0; }
+h1, h2, h3, h4 { font-weight: 400; break-after: avoid; break-inside: avoid; }
+ul, ol { list-style: none; }
+p { margin-bottom: 3mm; }
+a { color: inherit; text-decoration: none; }
+img { object-fit: cover; }
+table { border-collapse: collapse; }
+s { opacity: 0.75; }
+.keep { break-inside: avoid; }
+.fine { margin-top: 3mm; font-size: var(--size-meta); line-height: 1.45; color: var(--stone); }
+
+.brand-plate { display: inline-block; padding: 2mm 3mm; background: var(--paper); }
+.brand-plate img { display: block; height: 11mm; max-width: 46mm; object-fit: contain; }
+.brand-name { font-family: var(--sans); font-size: 12pt; font-weight: 600; }
+
+/* ---------- Cover ---------- */
+.cover, .closing {
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  overflow: hidden;
+  background: var(--deep-forest);
+  color: var(--ivory);
+}
+.cover { page: cover; break-after: page; }
+.cover-photo { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.cover-brand { position: absolute; top: 14mm; left: 18mm; }
+.cover-collection { position: absolute; top: 18mm; right: 18mm; margin: 0; font-family: var(--sans); font-size: 10pt; font-weight: 500; }
+.cover-text { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 18mm 17mm; }
+.cover-prepared { margin-bottom: 5mm; font-family: var(--sans); font-size: 11pt; font-weight: 600; }
+.cover-prepared::first-letter { text-transform: uppercase; }
+.cover-place { margin-bottom: 3mm; font-family: var(--sans); font-size: 11pt; font-weight: 500; }
+.cover-title { font-family: var(--serif); line-height: 1.02; letter-spacing: -0.015em; }
+.cover-tagline { max-width: 138mm; margin: 5mm 0 0; font-size: 13.5pt; line-height: 1.45; }
+.cover-facts { margin: 7mm 0 0; padding-top: 4mm; border-top: var(--hair) solid var(--champagne); font-family: var(--sans); font-size: 10pt; font-weight: 500; }
+.cover-facts span { display: inline-block; margin-right: 9mm; }
+
+/* The shade starts 62mm above the first word and is nearly solid behind the text, whatever
+   the photo shows there. It reaches a full page above that point, because the edge of a
+   transparent layer prints as a hairline unless it falls outside the page. A second short shade
+   covers the brand line. */
+/* z-index keeps the shade between the photo and the words. */
+.cover--cinematic .cover-text, .closing-text { z-index: 1; padding-top: 62mm; }
+.shade {
+  position: absolute;
+  z-index: -1;
+  top: -297mm;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: linear-gradient(180deg, rgba(16, 46, 41, 0) 0, rgba(16, 46, 41, 0) 297mm, rgba(16, 46, 41, 0.36) 325mm, rgba(16, 46, 41, 0.8) 355mm, rgba(16, 46, 41, 0.94) 100%);
+}
+.cover--cinematic .cover-brand, .cover--cinematic .cover-collection { z-index: 1; }
+.cover--cinematic::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(180deg, rgba(16, 46, 41, 0.76) 0, rgba(16, 46, 41, 0.67) 24mm, rgba(16, 46, 41, 0.34) 46mm, rgba(16, 46, 41, 0) 88mm, rgba(16, 46, 41, 0) 100%);
+}
+
+/* Photo off-centre to the right edge, words on plain paper. */
+.cover--editorial { background: var(--ivory); color: var(--forest); }
+.cover--editorial .cover-photo { left: 32mm; width: 178mm; }
+.cover--editorial .cover-brand { top: 0; left: 18mm; padding: 14mm 5mm 4mm; background: var(--ivory); }
+.cover--editorial .cover-brand .brand-plate { padding: 0; background: none; }
+.cover--editorial .cover-collection { top: auto; right: auto; left: 14mm; bottom: 120mm; transform: rotate(-90deg); transform-origin: left bottom; white-space: nowrap; }
+.cover--editorial .cover-tagline { color: var(--charcoal); }
+.cover--editorial .cover-place { color: var(--stone); }
+
+/* ---------- Inner pages ---------- */
+.flow { page: flow; }
+.flow > section { margin-bottom: var(--gap); padding-top: 2mm; }
+.chapter { margin-bottom: 7mm; break-after: avoid; break-inside: avoid; }
+.chapter-rule { display: block; width: 18mm; height: 0; margin-bottom: 4.5mm; border-top: 1.4pt solid var(--champagne); }
+.chapter h2 { font-family: var(--serif); font-size: var(--size-heading); line-height: 1.08; letter-spacing: -0.01em; color: var(--forest); string-set: chapter content(); }
+.sub { margin: 6mm 0 3mm; font-family: var(--sans); font-size: var(--size-section); font-weight: 600; line-height: 1.25; color: var(--forest); }
+.chapter + .sub { margin-top: 0; }
+
+.opening-photo { margin: -22mm -20mm 12mm; }
+.opening-photo img { display: block; width: 210mm; height: 96mm; }
+.glance { float: left; width: 48mm; }
+.glance div { padding: 2.6mm 0; border-top: var(--hair) solid var(--divider); }
+.glance dt { font-family: var(--sans); font-size: var(--size-meta); font-weight: 500; color: var(--stone); }
+.glance dd { font-weight: 600; line-height: 1.35; color: var(--forest); }
+.journey-text { margin-left: 60mm; }
+.lede { margin-bottom: 5mm; font-family: var(--serif); font-size: 15pt; line-height: 1.42; color: var(--forest); }
+
+.route { clear: both; padding-top: 9mm; break-inside: avoid; }
+.route-row svg { display: block; width: 170mm; height: 16mm; }
+.route-names { width: 170mm; table-layout: fixed; margin-bottom: 3mm; }
+.route-names td { padding: 0 1mm; text-align: center; vertical-align: top; font-family: var(--sans); font-size: var(--size-meta); font-weight: 600; line-height: 1.3; color: var(--forest); }
+.route figcaption { font-size: var(--size-meta); color: var(--stone); }
+
+.moment-row { margin-bottom: 6mm; font-size: 0; break-inside: avoid; }
+.moment { display: inline-block; vertical-align: top; font-size: var(--size-meta); }
+.moment + .moment { margin-left: 6mm; }
+.moment img { display: block; width: 100%; }
+.moment figcaption { margin-top: 2mm; line-height: 1.4; color: var(--charcoal); }
+
+/* The day number sits in the left margin of the block, so the words keep normal page flow. */
+.day { position: relative; padding: 5mm 0 4mm 34mm; border-top: var(--hair) solid var(--divider); break-inside: avoid; }
+.day--long { break-inside: auto; }
+.day-number { position: absolute; top: 4.4mm; left: 0; width: 30mm; margin: 0; font-family: var(--serif); font-size: 30pt; line-height: 1; color: var(--forest); font-variant-numeric: lining-nums; }
+.day-word { display: block; margin-bottom: 1mm; font-family: var(--sans); font-size: var(--size-meta); font-weight: 500; color: var(--stone); }
+.day h3 { margin-bottom: 2.5mm; font-family: var(--serif); font-size: var(--size-day); line-height: 1.18; color: var(--forest); }
+.day-facts { margin: 1mm 0 0; font-size: var(--size-meta); line-height: 1.6; color: var(--stone); break-before: avoid; }
+.fact { margin-right: 5mm; }
+.fact b { font-weight: 600; color: var(--forest); }
+.density-compact .day { padding: 3.6mm 0 2mm 24mm; }
+.density-compact .day-number { top: 3.4mm; width: 20mm; font-size: 22pt; }
+.density-compact .day p { margin-bottom: 2mm; }
+.plate { margin: 3mm 0 7mm; break-inside: avoid; }
+.plate img { display: block; width: 170mm; height: 78mm; }
+.density-compact .plate img { height: 58mm; }
+
+.stay { position: relative; padding: 5mm 0 3mm; border-top: var(--hair) solid var(--divider); break-inside: avoid; }
+.stay--photo { min-height: 52mm; padding-left: 66mm; }
+.stay-photo { position: absolute; top: 5mm; left: 0; width: 58mm; height: 42mm; }
+.stay-place { margin-bottom: 1mm; font-family: var(--sans); font-weight: 600; color: var(--forest); }
+.stay-place span { margin-left: 4mm; font-size: var(--size-meta); font-weight: 500; color: var(--stone); }
+.stay h3 { margin-bottom: 1.5mm; font-family: var(--serif); font-size: 19pt; line-height: 1.2; color: var(--forest); }
+.stay-status { margin-bottom: 1.5mm; font-size: var(--size-meta); font-weight: 600; color: var(--stone); }
+.stay-facts { margin-bottom: 1mm; font-size: var(--size-meta); line-height: 1.5; color: var(--stone); }
+
+.lines:not(.lines--two) { break-inside: avoid; }
+.lines--two { columns: 2; column-gap: 12mm; }
+.lines li { position: relative; padding: 0 0 2.6mm 6mm; line-height: 1.45; break-inside: avoid; }
+.lines li::before { content: ""; position: absolute; left: 0; top: 2.1mm; width: 3mm; border-top: 1.4pt solid var(--forest); }
+.lines--no li::before { border-top-color: var(--stone); opacity: 0.55; }
+.lines--no li { color: var(--stone); }
+
+.price-panel { position: relative; min-height: 48mm; padding: 9mm 10mm 7mm; background: var(--forest); color: var(--ivory); }
+.price-qr { float: right; width: 32mm; margin: 0 0 4mm 8mm; text-align: center; font-size: var(--size-meta); line-height: 1.3; }
+.price-qr img { display: block; width: 32mm; height: 32mm; margin-bottom: 1.5mm; background: #FFFFFF; }
+.price-label, .price-unit { margin: 0; font-family: var(--sans); font-size: 10pt; font-weight: 500; }
+.price-amount { margin: 1mm 0; font-family: var(--serif); font-size: var(--size-price); line-height: 1.1; font-variant-numeric: lining-nums tabular-nums; }
+.price-table { clear: both; width: 100%; margin-top: 5mm; }
+.price-panel .price-table th, .price-panel .price-table td { padding: 2.2mm 0; border-top: var(--hair) solid rgba(248, 245, 238, 0.28); }
+.price-table th { width: 42mm; text-align: left; font-weight: 400; }
+.price-table td { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.price-total td { font-family: var(--serif); font-size: 17pt; font-weight: 400; }
+.note { margin: 5mm 0 0; }
+
+.dates { width: 100%; font-size: 10pt; line-height: 1.4; }
+.dates th { padding: 0 4mm 2mm 0; text-align: left; font-family: var(--sans); font-size: var(--size-meta); font-weight: 500; color: var(--stone); }
+.dates td { padding: 2.6mm 4mm 2.6mm 0; border-top: var(--hair) solid var(--divider); vertical-align: top; font-variant-numeric: tabular-nums; }
+.dates tr { break-inside: avoid; }
+.dates thead { break-after: avoid; }
+.dates td:first-child { font-weight: 600; color: var(--forest); }
+.is-closed td { color: var(--stone); }
+.badges { margin: 6mm 0 0; font-size: 10pt; font-weight: 600; color: var(--forest); break-inside: avoid; }
+.badges span { display: inline-block; margin-right: 8mm; }
+.review { margin-top: 7mm; padding: 6mm 8mm; background: var(--sage); break-inside: avoid; }
+.review blockquote { font-family: var(--serif); font-size: 13pt; line-height: 1.45; color: var(--forest); }
+.review figcaption { margin-top: 3mm; font-size: var(--size-meta); }
+
+.packing { columns: 2; column-gap: 12mm; }
+.packing-group { padding-bottom: 4mm; break-inside: avoid; }
+.packing-group h4 { margin-bottom: 1mm; font-family: var(--sans); font-size: 10.5pt; font-weight: 600; color: var(--forest); }
+.packing-group li { font-size: 10pt; line-height: 1.5; }
+.reporting { break-after: avoid; }
+.reporting b { font-weight: 600; color: var(--forest); }
+
+.clauses, .policy { font-size: 9.5pt; line-height: 1.5; columns: 2; column-gap: 12mm; }
+.clauses { counter-reset: clause; }
+.clauses li { position: relative; padding: 0 0 2.4mm 8mm; orphans: 2; widows: 2; counter-increment: clause; }
+.clauses li::before { content: counter(clause); position: absolute; left: 0; top: 0; font-weight: 600; color: var(--forest); font-variant-numeric: tabular-nums; }
+.policy p, .policy li { margin: 0 0 2.4mm; orphans: 2; widows: 2; }
+.policy li { position: relative; padding-left: 5mm; }
+.policy li::before { content: ""; position: absolute; left: 0; top: 2.2mm; width: 2.4mm; border-top: 1.2pt solid var(--champagne); }
+
+/* ---------- Closing ---------- */
+.closing { page: cover; break-before: page; }
+.closing-photo { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.closing-text { position: absolute; left: 0; right: 0; bottom: 0; padding: 62mm 18mm 18mm; }
+.closing h2 { max-width: 150mm; font-family: var(--serif); font-size: 42pt; line-height: 1.06; letter-spacing: -0.01em; }
+.closing-line { max-width: 130mm; margin: 5mm 0 0; font-size: 13pt; line-height: 1.5; }
+.closing-action { margin: 9mm 0 0; }
+.closing-action a { display: inline-block; padding: 3.6mm 8mm; background: var(--ivory); color: var(--forest); font-family: var(--sans); font-size: 12pt; font-weight: 600; }
+.closing-contact { margin-top: 10mm; padding-top: 4mm; border-top: var(--hair) solid var(--champagne); font-size: 11pt; }
+.closing-contact li { display: inline-block; margin: 0 9mm 1.5mm 0; }
+.closing-brand { margin-top: 8mm; }
+
+/* ---------- Quick browser preview ---------- */
+@media screen {
+  html { background: #D9D7D2; }
+  body { width: 210mm; margin: 8mm auto; }
+  .flow { padding: 22mm 20mm; }
+}

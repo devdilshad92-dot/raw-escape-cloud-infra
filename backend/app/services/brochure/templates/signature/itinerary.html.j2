@@ -1,0 +1,23 @@
+{% import "signature/macros.html.j2" as ui with context %}
+{% if show.itinerary and trip.itinerary %}
+<section class="itinerary">
+  {{ ui.chapter(copy.itinerary_heading) }}
+  {% for day in trip.itinerary %}
+  {% set long_day = day.description|length > plan.keep_together_chars %}
+  <article class="day{% if long_day %} day--long{% endif %}">
+    <p class="day-number"><span class="day-word">Day</span>{{ "%02d"|format(day.day) }}</p>
+    <h3>{{ day.title }}</h3>
+    {% for part in day.description.split("\n") if part.strip() %}<p>{{ part }}</p>{% endfor %}
+    {% if day.stay or day.meals or day.altitude_ft or day.distance_km %}
+    <p class="day-facts">
+      {% if day.stay %}<span class="fact"><b>Stay</b> {{ day.stay }}</span>{% endif %}
+      {% if day.meals %}<span class="fact"><b>Meals</b> {{ day.meals|replace(" • ", ", ") }}</span>{% endif %}
+      {% if day.altitude_ft %}<span class="fact"><b>Altitude</b> {{ day.altitude_ft }} ft</span>{% endif %}
+      {% if day.distance_km %}<span class="fact"><b>Distance</b> {{ day.distance_km }} km</span>{% endif %}
+    </p>
+    {% endif %}
+  </article>
+  {% if loop.index0 in plan.day_photos %}<figure class="plate">{{ ui.photo(plan.day_photos[loop.index0]) }}</figure>{% endif %}
+  {% endfor %}
+</section>
+{% endif %}

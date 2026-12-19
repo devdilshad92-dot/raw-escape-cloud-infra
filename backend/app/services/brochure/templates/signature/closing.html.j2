@@ -1,0 +1,18 @@
+{% import "signature/macros.html.j2" as ui with context %}
+<section class="closing{% if not plan.closing_photo %} closing--plain{% endif %}">
+  {% if plan.closing_photo %}{{ ui.photo(plan.closing_photo, "closing-photo") }}{% endif %}
+  <div class="closing-text">
+    {% if plan.closing_photo %}<span class="shade"></span>{% endif %}
+    <h2>{{ copy.closing_heading }}</h2>
+    {% if copy.closing_text %}<p class="closing-line">{{ copy.closing_text }}</p>{% endif %}
+    {% if plan.closing.url %}<p class="closing-action"><a href="{{ plan.closing.url }}">{{ plan.closing.label }}</a></p>{% endif %}
+    {% if contact.phones or contact.email or contact.website %}
+    <ul class="closing-contact">
+      {% for phone in contact.phones %}<li><a href="tel:{{ phone|replace(' ', '') }}">{{ phone }}</a></li>{% endfor %}
+      {% if contact.email %}<li><a href="mailto:{{ contact.email }}">{{ contact.email }}</a></li>{% endif %}
+      {% if contact.website %}<li><a href="{{ contact.website.url }}">{{ contact.website.label }}</a></li>{% endif %}
+    </ul>
+    {% endif %}
+    <div class="closing-brand">{{ ui.brand() }}</div>
+  </div>
+</section>

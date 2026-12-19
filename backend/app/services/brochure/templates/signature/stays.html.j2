@@ -1,0 +1,22 @@
+{% import "signature/macros.html.j2" as ui with context %}
+{#- Rows come from `public_hotel_rows`, so an internal property name never reaches this file. -#}
+{% if plan.stays %}
+<section class="stays">
+  {% for stay in plan.stays %}
+  {% if loop.first %}<div class="keep">{{ ui.chapter(copy.stays_heading) }}{% endif %}
+  {% set title = stay.name or stay.category %}
+  <article class="stay{% if stay.photo %} stay--photo{% endif %}">
+    {% if stay.photo %}{{ ui.photo(stay.photo, "stay-photo") }}{% endif %}
+    <p class="stay-place">{{ stay.city }}{% if stay.nights %}<span>{{ stay.nights }} night{% if stay.nights != 1 %}s{% endif %}</span>{% endif %}</p>
+    {% if title %}<h3>{{ title }}</h3>{% endif %}
+    {% if stay.confirmed %}<p class="stay-status">Confirmed stay</p>{% elif stay.indicative %}<p class="stay-status">Indicative stay</p>{% endif %}
+    {% if stay.description %}<p>{{ stay.description }}</p>{% endif %}
+    {% set facts = [stay.category if stay.name else "", stay.room_basis, stay.meal_plan]|select|list + stay.amenities %}
+    {% if facts %}<p class="stay-facts">{{ facts|join(", ") }}</p>{% endif %}
+    {% if stay.check_in or stay.check_out %}<p class="stay-facts">{% if stay.check_in %}Check-in {{ stay.check_in }}{% endif %}{% if stay.check_in and stay.check_out %}, {% endif %}{% if stay.check_out %}check-out {{ stay.check_out }}{% endif %}</p>{% endif %}
+  </article>
+  {% if loop.first %}</div>{% endif %}
+  {% endfor %}
+  {% if plan.stays|selectattr("indicative")|list %}<p class="fine">{{ copy.similar_property_note }}</p>{% endif %}
+</section>
+{% endif %}

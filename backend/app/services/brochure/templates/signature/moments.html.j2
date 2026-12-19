@@ -1,0 +1,17 @@
+{% import "signature/macros.html.j2" as ui with context %}
+{% if plan.moment_rows %}
+<section class="moments">
+  {% for row in plan.moment_rows %}
+  {% if loop.first %}<div class="keep">{{ ui.chapter(copy.moments_heading) }}{% endif %}
+  <div class="moment-row">
+    {% for item in row %}
+    <figure class="moment" style="width: {{ item.width_mm }}mm">
+      <img src="{{ item.src }}" alt="" style="height: {{ item.height_mm }}mm; object-position: {{ photo_position(item.src) }}">
+      <figcaption>{{ item.src.caption }}</figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+  {% if loop.first %}</div>{% endif %}
+  {% endfor %}
+</section>
+{% endif %}
