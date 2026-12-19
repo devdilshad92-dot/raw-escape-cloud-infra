@@ -15,6 +15,7 @@ import {
   type BrochureCoverLayout,
   type BrochureExportProfile,
   type BrochureTemplateKey,
+  type ItineraryDensity,
 } from '../../types/brochure';
 import {
   BROCHURE_LIMITS,
@@ -29,6 +30,8 @@ import { BrochureTemplatePicker } from '../brochure/BrochureTemplatePicker';
 import { CloseIcon } from '../common/Icons';
 import { BrochurePresetsBar } from './BrochurePresetsBar';
 import { BrochureChecks } from './brochure/BrochureChecks';
+import { PhotoQualityList } from './brochure/PhotoQualityList';
+import { FocalPointEditor } from './FocalPointEditor';
 import { PrintPreview, type RenderedPrintPreview } from './brochure/PrintPreview';
 import { S3UploadField } from './S3UploadField';
 import { paneClass, type StudioPane } from '../../utils/studioPane';
@@ -50,6 +53,16 @@ interface BrochureStudioModalProps {
 const COVER_LAYOUTS: { value: BrochureCoverLayout; label: string }[] = [
   { value: 'FULL_BLEED', label: 'Full bleed' },
   { value: 'EDITORIAL_COLLAGE', label: 'Editorial collage' },
+];
+/** Signature draws the same two saved layouts in its own way. */
+const SIGNATURE_COVER_LAYOUTS: typeof COVER_LAYOUTS = [
+  { value: 'FULL_BLEED', label: 'Cinematic' },
+  { value: 'EDITORIAL_COLLAGE', label: 'Editorial' },
+];
+const DENSITIES: { value: ItineraryDensity; label: string }[] = [
+  { value: 'auto', label: 'Automatic (by number of days)' },
+  { value: 'editorial', label: 'Spacious, with photos' },
+  { value: 'compact', label: 'Compact, for long trips' },
 ];
 
 const EXPORT_PROFILES: { value: BrochureExportProfile; label: string }[] = [
@@ -228,6 +241,16 @@ function BrochureStudioDialog({
     setDownloadMessage(null);
   };
 
+  // A crop chosen for one photo means nothing on another.
+  const setCover = (url: string) => {
+    setForm((current) => ({ ...current, coverImageUrl: url, coverFocalPoint: null }));
+    setDownloadMessage(null);
+  };
+  const coverPreview =
+    form.coverImageUrl.trim() && !errors.coverImageUrl
+      ? form.coverImageUrl.trim()
+      : trip.coverImageUrl;
+
   const handleDownload = async () => {
     if (!result.ok || hasBlockingIssues) return;
     if (checkedKey !== requestKey) {
@@ -325,14 +348,14 @@ function BrochureStudioDialog({
             <legend className="font-label text-label-lg text-admin-gray-900 mb-gutter-xs">
               Layout &amp; typography
             </legend>
-            {!template.magazine && (
+            {!template.magazine && !template.signature && (
               <p className="font-body text-body-sm text-admin-gray-500">
                 Classic editions use their own cover, so the cover layout, cover copy and
                 watermark apply to the magazine templates only.
               </p>
             )}
             <div role="group" aria-label="Cover layout" className="grid grid-cols-2 gap-1 rounded-full border border-admin-gray-200 bg-admin-gray-50 p-1">
-              {COVER_LAYOUTS.map((layout) => (
+              {(template.signature ? SIGNATURE_COVER_LAYOUTS : COVER_LAYOUTS).map((layout) => (
                 <button
                   key={layout.value}
                   type="button"
@@ -375,6 +398,22 @@ function BrochureStudioDialog({
                 />
               </label>
             </div>
+            {template.signature && (
+              <label className={labelClass}>
+                Itinerary layout
+                <select
+                  value={form.itineraryDensity}
+                  onChange={(e) => update('itineraryDensity', e.target.value as ItineraryDensity)}
+                  className={inputClass}
+                >
+                  {DENSITIES.map((density) => (
+                    <option key={density.value} value={density.value}>
+                      {density.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {errors.coverTagline && <p className={errorClass}>{errors.coverTagline}</p>}
             {errors.routeLabel && <p className={errorClass}>{errors.routeLabel}</p>}
 
@@ -432,39 +471,41 @@ function BrochureStudioDialog({
             </div>
             {errors.accentColorHex && <p className={errorClass}>{errors.accentColorHex}</p>}
 
-            <div className="flex flex-col gap-gutter-xs p-gutter-sm rounded-md border border-admin-gray-200 bg-admin-gray-50">
-              <label className="flex items-center justify-between gap-gutter-sm font-label text-label-md text-admin-gray-900 min-h-[36px]">
-                Logo watermark
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={form.showWatermark}
-                  onChange={(e) => update('showWatermark', e.target.checked)}
-                  className="w-5 h-5 accent-primary"
-                />
-              </label>
-              {form.showWatermark && (
-                <label className={labelClass}>
-                  <span>
-                    Watermark opacity:{' '}
-                    <span className="tabular-nums">
-                      {form.watermarkOpacity === null
-                        ? 'site default'
-                        : `${Math.round(form.watermarkOpacity * 100)}%`}
-                    </span>
-                  </span>
+            {!template.signature && (
+              <div className="flex flex-col gap-gutter-xs p-gutter-sm rounded-md border border-admin-gray-200 bg-admin-gray-50">
+                <label className="flex items-center justify-between gap-gutter-sm font-label text-label-md text-admin-gray-900 min-h-[36px]">
+                  Logo watermark
                   <input
-                    type="range"
-                    min={0}
-                    max={BROCHURE_LIMITS.maxWatermarkOpacity}
-                    step={0.01}
-                    value={form.watermarkOpacity ?? DEFAULT_WATERMARK_OPACITY}
-                    onChange={(e) => update('watermarkOpacity', Number(e.target.value))}
-                    className="accent-primary"
+                    type="checkbox"
+                    role="switch"
+                    checked={form.showWatermark}
+                    onChange={(e) => update('showWatermark', e.target.checked)}
+                    className="w-5 h-5 accent-primary"
                   />
                 </label>
-              )}
-            </div>
+                {form.showWatermark && (
+                  <label className={labelClass}>
+                    <span>
+                      Watermark opacity:{' '}
+                      <span className="tabular-nums">
+                        {form.watermarkOpacity === null
+                          ? 'site default'
+                          : `${Math.round(form.watermarkOpacity * 100)}%`}
+                      </span>
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={BROCHURE_LIMITS.maxWatermarkOpacity}
+                      step={0.01}
+                      value={form.watermarkOpacity ?? DEFAULT_WATERMARK_OPACITY}
+                      onChange={(e) => update('watermarkOpacity', Number(e.target.value))}
+                      className="accent-primary"
+                    />
+                  </label>
+                )}
+              </div>
+            )}
 
             <label className={labelClass}>
               Cover image URL (optional)
@@ -473,7 +514,7 @@ function BrochureStudioDialog({
                 value={form.coverImageUrl}
                 placeholder="Uses the trip cover when empty"
                 maxLength={BROCHURE_LIMITS.maxCoverUrl}
-                onChange={(e) => update('coverImageUrl', e.target.value)}
+                onChange={(e) => setCover(e.target.value)}
                 aria-invalid={Boolean(errors.coverImageUrl)}
                 className={inputClass}
               />
@@ -484,9 +525,26 @@ function BrochureStudioDialog({
               label="Upload a cover image"
               getToken={getToken}
               onUploaded={(upload) => {
-                if (upload.publicUrl) update('coverImageUrl', upload.publicUrl);
+                if (upload.publicUrl) setCover(upload.publicUrl);
               }}
             />
+            {coverPreview && (
+              <details className="rounded-md border border-admin-gray-200 bg-admin-gray-50 p-gutter-sm">
+                <summary className="min-h-[36px] cursor-pointer font-label text-label-md text-admin-gray-900">
+                  Cover crop for this document
+                </summary>
+                <p className="mb-2 font-body text-body-sm text-admin-gray-500">
+                  Click or drag to the part of the photo that must stay visible. To change it
+                  everywhere, set it in the Media Library instead.
+                </p>
+                <FocalPointEditor
+                  src={coverPreview}
+                  value={form.coverFocalPoint}
+                  onChange={(point) => update('coverFocalPoint', point)}
+                  resetLabel="Use the saved crop"
+                />
+              </details>
+            )}
           </fieldset>
 
           <fieldset className="flex flex-col gap-gutter-sm">
@@ -699,6 +757,7 @@ function BrochureStudioDialog({
             error={checkError}
             isLoading={isCheckLoading}
           />
+          <PhotoQualityList photos={checkResult?.images ?? []} />
 
           <fieldset className="flex flex-col gap-1.5">
             <legend className="font-label text-label-sm text-admin-gray-900">

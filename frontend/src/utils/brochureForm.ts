@@ -4,6 +4,8 @@ import type {
   BrochureExportProfile,
   BrochureSectionToggle,
   BrochureTemplateKey,
+  FocalPoint,
+  ItineraryDensity,
 } from '../types/brochure';
 import type { AdminTrip } from '../types/admin';
 import { themeTemplateKey } from '../types/brochure';
@@ -42,6 +44,9 @@ export interface BrochureFormState {
   quoteValidUntil: string;
   accentColorHex: string;
   coverImageUrl: string;
+  /** null uses the focal point saved in the media library. */
+  coverFocalPoint: FocalPoint | null;
+  itineraryDensity: ItineraryDensity;
   preparedFor: string;
   customPriceInr: string;
   customOriginalPriceInr: string;
@@ -86,6 +91,8 @@ export function initialBrochureForm(
     quoteValidUntil: '',
     accentColorHex: '',
     coverImageUrl: '',
+    coverFocalPoint: null,
+    itineraryDensity: 'auto',
     preparedFor: '',
     customPriceInr: '',
     customOriginalPriceInr: '',
@@ -133,6 +140,10 @@ export function buildBrochureRequest(form: BrochureFormState): BrochureFormResul
     showWatermark: form.showWatermark,
     ...form.toggles,
   };
+  if (form.coverFocalPoint) request.coverFocalPoint = form.coverFocalPoint;
+  if (form.itineraryDensity && form.itineraryDensity !== 'auto') {
+    request.itineraryDensity = form.itineraryDensity;
+  }
 
   for (const field of ['coverTagline', 'routeLabel'] as const) {
     const text = form[field].replace(/\s+/g, ' ').trim();
