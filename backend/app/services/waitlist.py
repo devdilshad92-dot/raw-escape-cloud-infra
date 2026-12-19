@@ -25,14 +25,16 @@ from sqlalchemy.orm import selectinload
 from app.core.clock import today_ist
 from app.core.config import get_settings
 from app.core.exceptions import ConflictError, NotFoundError
+from app.core.phone import to_e164
 from app.core.rate_limit import waitlist_rate_limiter
 from app.integrations.whatsapp.client import NotificationGateway
-from app.models import AdminUser, AuditLog, Batch, BatchWaitlistEntry
+from app.models import AdminUser, AuditLog, Batch, BatchWaitlistEntry, Customer
 from app.schemas.waitlist import (
     AdminWaitlistEntryResponse,
     WaitlistJoinRequest,
     WaitlistJoinResponse,
 )
+from app.services.messaging import queue_api_message_log
 from app.services.trip_availability import ensure_trip_open_for_booking
 
 logger = logging.getLogger(__name__)
@@ -163,9 +165,15 @@ async def notify_waitlist_for_batch(
             entry.notification_status = (
                 f"sent:{result.channel}" if result.sent else f"skipped:{result.skipped_reason}"
             )
+            outcome = "SENT" if result.sent else "SKIPPED"
         except Exception:
             logger.exception("Waitlist notification failed for entry %s", entry.id)
             entry.notification_status = "failed"
+            outcome = "FAILED"
+        customer_id = await db.scalar(
+            select(Customer.id).where(Customer.phone == (to_e164(entry.phone) or ""))
+        )
+        queue_api_message_log(db, status=outcome, customer_id=customer_id)
     await db.commit()
     return len(claimed)
 

@@ -6,6 +6,8 @@ from app.api.routes.admin_cms import admin_cms_router
 from app.api.routes.admin_customers import admin_customers_router
 from app.api.routes.admin_departures import admin_departures_router
 from app.api.routes.admin_field_ops import admin_field_ops_router
+from app.api.routes.admin_loyalty import admin_loyalty_router
+from app.api.routes.admin_messaging import admin_messaging_router, public_marketing_router
 from app.api.routes.admin_notifications import admin_notifications_router
 from app.api.routes.admin_promo_codes import admin_promo_codes_router
 from app.api.routes.admin_quotations import admin_quotations_router
@@ -40,6 +42,8 @@ api_router.include_router(admin_cms_router)
 api_router.include_router(admin_customers_router)
 api_router.include_router(admin_departures_router)
 api_router.include_router(admin_field_ops_router)
+api_router.include_router(admin_loyalty_router)
+api_router.include_router(admin_messaging_router)
 api_router.include_router(admin_notifications_router)
 api_router.include_router(admin_search_router)
 api_router.include_router(admin_tasks_router)
@@ -59,6 +63,7 @@ api_router.include_router(media_router)
 api_router.include_router(public_payments_router)
 api_router.include_router(public_router)
 api_router.include_router(public_leads_router)
+api_router.include_router(public_marketing_router)
 api_router.include_router(public_brochure_router)
 api_router.include_router(public_certificates_router)
 api_router.include_router(public_questions_router)
