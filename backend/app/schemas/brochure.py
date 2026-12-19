@@ -46,6 +46,8 @@ BrochureThemeValue = Literal[
 ]
 BROCHURE_THEMES: tuple[str, ...] = tuple(key.upper() for key in BROCHURE_TEMPLATES)
 BrochureCoverLayoutValue = Literal["FULL_BLEED", "EDITORIAL_COLLAGE"]
+BrochureExportProfile = Literal["whatsapp", "standard", "print"]
+BrochureIssueSeverity = Literal["blocking", "warning", "suggestion"]
 DEFAULT_BROCHURE_THEME: BrochureThemeValue = "EMERALD_EXPEDITION"
 DEFAULT_BROCHURE_COVER_LAYOUT: BrochureCoverLayoutValue = "EDITORIAL_COLLAGE"
 
@@ -221,6 +223,7 @@ class AdminBrochureRequest(CamelModel):
     # null uses the trip's saved theme / cover layout.
     template: BrochureTemplate | None = None
     cover_layout: BrochureCoverLayoutValue | None = None
+    export_profile: BrochureExportProfile = "standard"
     accent_color_hex: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
     cover_image_url: str | None = Field(default=None, max_length=500)
     prepared_for: str | None = Field(default=None, max_length=120)
@@ -274,3 +277,19 @@ class AdminBrochureRequest(CamelModel):
             if self.custom_original_price_inr <= self.custom_price_inr:
                 raise ValueError("customOriginalPriceInr must be greater than customPriceInr.")
         return self
+
+
+class BrochureIssue(CamelModel):
+    """One preflight finding for trip staff before sending a brochure."""
+
+    code: str
+    severity: BrochureIssueSeverity
+    message: str
+    section: str
+
+
+class BrochureCheckResponse(CamelModel):
+    """Preflight check result; `canExport` is false only when a blocking issue exists."""
+
+    issues: list[BrochureIssue]
+    can_export: bool

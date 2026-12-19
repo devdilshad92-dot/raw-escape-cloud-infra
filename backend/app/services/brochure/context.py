@@ -205,6 +205,11 @@ def _website(settings_row: SiteSettings | None, site_url: str) -> dict[str, str]
     return {"url": url, "label": label}
 
 
+def _enquiry_url(settings_row: SiteSettings | None) -> str | None:
+    url = ((settings_row.whatsapp_url if settings_row else None) or "").strip()
+    return url if url.startswith("https://") else None
+
+
 def _cancellation(trip: Trip, settings_row: SiteSettings | None) -> dict[str, Any] | None:
     """A trip's own policy replaces the site-wide brochure policy."""
     own = _paragraphs(trip.cancellation_policy)
@@ -289,12 +294,16 @@ def build_brochure_context(
     site_url: str,
     today: date,
     is_custom_quote: bool,
+    page_is_public: bool = True,
+    booking_open: bool = True,
 ) -> tuple[dict[str, Any], BrochureImages]:
     """Return template variables plus the image URLs the renderer should resolve."""
     template_key = options.template or theme_template_key(trip.brochure_theme)
     style = TEMPLATE_STYLES[template_key]
     is_magazine = template_key in MAGAZINE_TEMPLATES
     show = resolve_show(trip, options)
+    if not page_is_public:
+        show["booking_qr"] = False
 
     active_price = (
         options.custom_price_inr if options.custom_price_inr is not None else trip.base_price_inr
@@ -320,7 +329,7 @@ def build_brochure_context(
         batch_rows = _live_batches(batches, today)
 
     site_url = site_url.rstrip("/")
-    booking_url = f"{site_url}/destinations/{trip.slug}"
+    booking_url = f"{site_url}/destinations/{trip.slug}" if page_is_public else None
 
     images = BrochureImages(
         cover=absolute_image_url(options.cover_image_url or trip.cover_image_url, site_url),
@@ -447,6 +456,9 @@ def build_brochure_context(
         "custom_note_paragraphs": _paragraphs(options.custom_note),
         "is_custom_quote": is_custom_quote,
         "booking_url": booking_url,
+        "booking_open": bool(booking_url and booking_open),
+        # Stands in for the booking button while the trip page is not public.
+        "enquiry_url": _enquiry_url(settings_row) if not page_is_public else None,
         "generated_on": f"{today.day} {today:%B %Y}",
         "show": show,
     }

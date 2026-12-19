@@ -10,10 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps.auth import require_roles
 from app.core.database import get_db
 from app.models import AdminRoleSlug, AdminUser
-from app.schemas.brochure import AdminBrochureRequest, BrochureTemplate
+from app.schemas.brochure import AdminBrochureRequest, BrochureCheckResponse, BrochureTemplate
 from app.services.brochure.service import (
     admin_brochure_pdf,
     admin_brochure_preview_html,
+    check_admin_brochure,
     check_brochure_rate_limit,
     public_brochure_pdf,
 )
@@ -116,3 +117,19 @@ async def preview_admin_brochure(
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+@admin_brochure_router.post(
+    "/trips/{trip_id}/brochure/check", response_model=BrochureCheckResponse
+)
+async def check_admin_brochure_route(
+    trip_id: uuid.UUID,
+    payload: AdminBrochureRequest,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_BROCHURE_GUARD)],
+) -> BrochureCheckResponse:
+    """Run preflight quality checks for the brochure without fetching images or rendering a PDF."""
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return await check_admin_brochure(db, trip_id, payload)

@@ -1,6 +1,7 @@
 {#- Magazine brochure (Emerald Expedition, Desert Royal, Alpine Snow, Coastal Monsoon,
     Himalayan Sunrise, Misty Highlands, Nomad Journal).
     Every business value comes from the CMS context; only layout and interface labels live here. -#}
+{% set cta = "Book now" if booking_open else "View trip" %}
 {% macro svg(name, cls="icon") -%}
 <svg class="{{ cls }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ icon(name) }}</svg>
 {%- endmacro %}
@@ -63,7 +64,7 @@
     {% if trip.tagline %}<p class="cover-tagline">{{ trip.tagline }}</p>{% endif %}
     {% if not collage %}
     <p class="cover-route">{{ route_line }}<span class="cover-route-dot">•</span>{{ trip.duration }}</p>
-    <a class="book-pill" href="{{ booking_url }}">Book now {{ svg("arrow", "book-pill-icon") }}</a>
+    {% if booking_url %}<a class="book-pill" href="{{ booking_url }}">{{ cta }} {{ svg("arrow", "book-pill-icon") }}</a>{% endif %}
     {% endif %}
   </div>
 
@@ -88,7 +89,8 @@
     </ul>
     {% endif %}
     {% set show_price = show.pricing or is_custom_quote %}
-    {% if show_price or collage or (show.booking_qr and qr_svg) %}
+    {% set show_cover_qr = show.booking_qr and qr_svg and booking_url %}
+    {% if show_price or (collage and booking_url) or show_cover_qr %}
     <div class="cover-offer">
       {% if show_price %}
       <p class="cover-price">
@@ -97,9 +99,9 @@
         <span class="cover-price-unit">per person</span>
       </p>
       {% endif %}
-      {% if collage %}<a class="book-pill book-pill--accent" href="{{ booking_url }}">Book now {{ svg("arrow", "book-pill-icon") }}</a>{% endif %}
-      {% if show.booking_qr and qr_svg %}
-      <a class="cover-qr" href="{{ booking_url }}"><img src="{{ qr_svg }}" alt="QR code linking to {{ booking_url }}"><span>Scan to book</span></a>
+      {% if collage and booking_url %}<span><a class="book-pill book-pill--accent" href="{{ booking_url }}">{{ cta }} {{ svg("arrow", "book-pill-icon") }}</a></span>{% endif %}
+      {% if show_cover_qr %}
+      <a class="cover-qr" href="{{ booking_url }}"><img src="{{ qr_svg }}" alt="QR code linking to {{ booking_url }}"><span>{% if booking_open %}Scan to book{% else %}Scan to view the trip{% endif %}</span></a>
       {% endif %}
     </div>
     {% endif %}
@@ -265,8 +267,11 @@
 <section class="sec-pricing">
   {% if is_custom_quote %}{{ masthead("Your", "Quotation", trip.title) }}{% else %}{{ masthead("Book", "Your Seat", trip.title) }}{% endif %}
 
+  {% set show_price_box = show.pricing or is_custom_quote %}
+  {% set show_qr_card = show.booking_qr and qr_svg and booking_url %}
+  {% if show_price_box or show_qr_card %}
   <div class="price-row">
-    {% if show.pricing or is_custom_quote %}
+    {% if show_price_box %}
     <div class="price-box">
       {% if prepared_for %}<p class="price-for">Prepared for <strong>{{ prepared_for }}</strong></p>{% endif %}
       <p class="price-label">{% if price.is_quote %}Quoted price{% else %}Starting from{% endif %}</p>
@@ -281,14 +286,15 @@
       {% for paragraph in custom_note_paragraphs %}<p class="price-note">{{ paragraph }}</p>{% endfor %}
     </div>
     {% endif %}
-    {% if show.booking_qr and qr_svg %}
+    {% if show_qr_card %}
     <a class="qr-card" href="{{ booking_url }}">
       <img src="{{ qr_svg }}" alt="QR code linking to {{ booking_url }}">
-      <span class="qr-title">Scan to book instantly</span>
+      <span class="qr-title">{% if booking_open %}Scan to book instantly{% else %}Scan to view the trip{% endif %}</span>
       <span class="qr-url">{{ booking_url }}</span>
     </a>
     {% endif %}
   </div>
+  {% endif %}
 
   {% if show.batches and batches %}
   <div class="block">
@@ -332,7 +338,8 @@
       {% if contact.email %}<li>{{ svg("mail") }}<a href="mailto:{{ contact.email }}">{{ contact.email }}</a></li>{% endif %}
       {% if contact.website %}<li>{{ svg("globe") }}<a href="{{ contact.website.url }}">{{ contact.website.label }}</a></li>{% endif %}
     </ul>
-    <a class="cta-pill" href="{{ booking_url }}">Book now</a>
+    {#- WeasyPrint drops the link of an <a> that is itself a flex item, so it sits in a span. -#}
+    {% if booking_url %}<span><a class="cta-pill" href="{{ booking_url }}">{{ cta }}</a></span>{% elif enquiry_url %}<span><a class="cta-pill" href="{{ enquiry_url }}">Enquire on WhatsApp</a></span>{% endif %}
   </div>
 </section>
 
