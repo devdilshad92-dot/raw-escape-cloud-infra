@@ -722,4 +722,57 @@ describe('CheckoutPage advance deposit', () => {
       '/destinations/netravathi-peak',
     );
   });
+
+  it('asks for consent to the refund rules, and again when they changed meanwhile', async () => {
+    const rules = (policyId: string, refundPercent: number) => ({
+      policyId,
+      name: 'Standard',
+      effectiveFrom: '2026-01-01',
+      rules: {
+        tiers: [{ minDaysBefore: 0, refundPercent }],
+        operatorRefundPercent: 100,
+        weatherRefundPercent: 100,
+        noShowRefundPercent: 0,
+      },
+    });
+    let current = rules('p-1', 50);
+    const bodies: Array<{ acceptedPolicyId: string | null }> = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+      if (url.endsWith('/api/public/settings')) return json(MOCK_SETTINGS);
+      if (url.includes('/api/public/batches')) return json(MOCK_BATCH_CARDS);
+      if (url.endsWith('/refund-rules')) return json(current);
+      if (url.includes('/api/public/trips/netravathi-peak')) return json(MOCK_TRIP_DETAIL);
+      if (url.endsWith('/api/public/bookings') && init?.method === 'POST') {
+        bodies.push(JSON.parse(String(init.body)));
+        if (bodies.length === 1) {
+          current = rules('p-2', 30);
+          return json(
+            { error: { code: 'refund_policy_not_accepted', message: 'The refund rules changed.' } },
+            409,
+          );
+        }
+        return json(makeReservation(), 201);
+      }
+      return json({}, 404);
+    });
+    renderCheckout();
+    fireEvent.change(await screen.findByLabelText(/Full Name/i), { target: { value: 'Aarav Menon' } });
+    fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: 'aarav@example.com' } });
+    fireEvent.change(screen.getByLabelText(/Phone \/ WhatsApp/i), { target: { value: '9845000001' } });
+    const submit = screen.getByRole('button', { name: /Reserve Seats/ });
+    fireEvent.click(submit);
+    expect(await screen.findByRole('alert')).toHaveTextContent('accept the refund rules');
+    expect(bodies).toHaveLength(0);
+
+    const box = () => screen.getByRole('checkbox', { name: /accept these refund rules/ });
+    fireEvent.click(box());
+    fireEvent.click(submit);
+    expect(await screen.findByText('Any time before the trek: 30% refund')).toBeInTheDocument();
+    expect(box()).not.toBeChecked();
+    fireEvent.click(box());
+    fireEvent.click(submit);
+    await waitFor(() => expect(bodies.map((b) => b.acceptedPolicyId)).toEqual(['p-1', 'p-2']));
+  });
 });
