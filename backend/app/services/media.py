@@ -44,9 +44,20 @@ _MIME_TO_EXTENSION: dict[str, str] = {
 }
 
 
+PAYMENT_PROOF_MAX_BYTES = 5 * 1024 * 1024
+
+
 def _authorize_upload_category(admin: AdminUser, category: UploadCategory) -> None:
     role_slug = admin.role.slug
     if role_slug == AdminRoleSlug.SUPER_ADMIN.value:
+        return
+    if category == UploadCategory.PAYMENT_PROOF:
+        if role_slug not in {
+            AdminRoleSlug.OPERATIONS_MANAGER.value,
+            AdminRoleSlug.FINANCE_MANAGER.value,
+            AdminRoleSlug.TREK_LEADER.value,
+        }:
+            raise ForbiddenError("Your role does not permit uploading payment proofs.")
         return
     if category == UploadCategory.EXPENSE_RECEIPT:
         if not has_capability(
@@ -88,9 +99,14 @@ async def issue_presigned_upload_url(
     settings = get_settings()
     _authorize_upload_category(admin, payload.category)
 
-    if payload.file_size > settings.s3_max_upload_bytes:
+    max_bytes = (
+        PAYMENT_PROOF_MAX_BYTES
+        if payload.category == UploadCategory.PAYMENT_PROOF
+        else settings.s3_max_upload_bytes
+    )
+    if payload.file_size > max_bytes:
         raise AppError(
-            f"File exceeds maximum allowed size of {settings.s3_max_upload_bytes} bytes.",
+            f"File exceeds maximum allowed size of {max_bytes} bytes.",
             status_code=413,
             code="file_too_large",
         )

@@ -86,6 +86,7 @@ _TIMELINE_AUDIT_TITLES = {
     "booking.checkin_updated": "Check-in updated",
     "booking.forest_permit_updated": "Forest permit updated",
     "booking.roster_updated": "Traveller details updated",
+    "booking.payment_link_shared": "Payment link shared",
 }
 
 
@@ -749,6 +750,8 @@ async def get_booking_payments(
             provider=_provider_label(p.provider),
             amount_paise=p.amount_paise,
             captured_at=_as_utc(p.captured_at or p.created_at),
+            is_offline=p.provider.startswith("offline_"),
+            has_proof=bool(p.proof_object_key),
         )
         for p in booking.payments
         if p.status == "CAPTURED"
