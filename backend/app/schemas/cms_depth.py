@@ -69,6 +69,8 @@ class ContentVersionSummaryResponse(CamelModel):
 
 class ContentVersionDetailResponse(ContentVersionSummaryResponse):
     snapshot: dict[str, Any]
+    # What a restore would change right now, so staff are not surprised by an old itinerary.
+    changed_fields: list[str] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------
