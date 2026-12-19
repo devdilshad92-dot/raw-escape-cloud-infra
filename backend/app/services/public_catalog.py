@@ -70,6 +70,13 @@ def format_inr(amount: int) -> str:
     return f"{prefix}{formatted}"
 
 
+def format_paise(amount_paise: int) -> str:
+    """Format paise as rupees with Indian grouping, showing decimals only when needed."""
+    rupees, rest = divmod(abs(amount_paise), 100)
+    text = format_inr(rupees) + (f".{rest:02d}" if rest else "")
+    return f"-{text}" if amount_paise < 0 else text
+
+
 async def _fetch_settings_row(db: AsyncSession) -> SiteSettings:
     result = await db.execute(select(SiteSettings).order_by(SiteSettings.id.asc()).limit(1))
     settings = result.scalar_one_or_none()
