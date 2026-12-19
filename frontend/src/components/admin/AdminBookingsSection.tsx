@@ -83,6 +83,9 @@ interface AdminBookingsSectionProps {
   canBulkBookingOps?: boolean;
   canMarkNoShow?: boolean;
   canDownloadReceipts?: boolean;
+  canViewBilling?: boolean;
+  canManageBilling?: boolean;
+  canDownloadLeaderReceipts?: boolean;
   /** Optional columns hidden by the admin's personal preference (reference & status stay visible). */
   hiddenColumns?: BookingOptionalColumnKey[];
   onToggleColumn?: (column: BookingOptionalColumnKey) => void;
@@ -203,6 +206,9 @@ export function AdminBookingsSection({
   canBulkBookingOps = canToggleFieldOps,
   canMarkNoShow = canToggleFieldOps,
   canDownloadReceipts = false,
+  canViewBilling = false,
+  canManageBilling = false,
+  canDownloadLeaderReceipts = false,
   hiddenColumns = [],
   onToggleColumn,
 }: AdminBookingsSectionProps) {
@@ -2187,6 +2193,9 @@ export function AdminBookingsSection({
           canTransferBookings={canTransferBookings}
           canMarkNoShow={canMarkNoShow}
           canDownloadReceipts={canDownloadReceipts}
+          canViewBilling={canViewBilling}
+          canManageBilling={canManageBilling}
+          canDownloadLeaderReceipts={canDownloadLeaderReceipts}
           onRequestStatus={(b, next) => {
             setStatusTarget(b);
             setNextStatus(next);

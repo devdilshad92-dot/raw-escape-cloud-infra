@@ -220,7 +220,7 @@ describe('BookingDetailDrawer', () => {
     // 20:00 UTC is the next day in India, and the limit comes from the server.
     expect(screen.getByText(/11 Dec 2025/)).toBeInTheDocument();
     expect(screen.getByText('₹2,500')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Download receipt' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Payment statement' })).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Amount (₹)'), { target: { value: '1000' } });
     fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Customer cancelled 1 seat' } });

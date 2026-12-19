@@ -49,6 +49,7 @@ import { TravelerIdPhotoLinks } from '../TravelerIdPhotoLinks';
 import { MessageTemplatePicker } from '../messaging/MessageTemplatePicker';
 import { PaymentLinkControl } from '../PaymentLinkControl';
 import { PaymentProofControl } from '../PaymentProofControl';
+import { BookingDocumentsPanel } from '../billing/BookingDocumentsPanel';
 import { holdsSeats, isTravelling } from '../../../utils/bookingStatus';
 
 export type BookingDrawerTab = 'details' | 'timeline' | 'notes' | 'payments';
@@ -72,6 +73,9 @@ interface BookingDetailDrawerProps {
   canTransferBookings: boolean;
   canMarkNoShow: boolean;
   canDownloadReceipts: boolean;
+  canViewBilling?: boolean;
+  canManageBilling?: boolean;
+  canDownloadLeaderReceipts?: boolean;
   /** Reuse existing parent inline actions when clicked from Details tab. */
   onRequestStatus?: (booking: AdminBookingSummary, next: 'CONFIRMED' | 'CANCELLED' | 'COMPLETED') => void;
   onRequestBalance?: (booking: AdminBookingSummary) => void;
@@ -158,6 +162,9 @@ export function BookingDetailDrawer({
   canTransferBookings,
   canMarkNoShow,
   canDownloadReceipts,
+  canViewBilling = false,
+  canManageBilling = false,
+  canDownloadLeaderReceipts = false,
   onRequestStatus,
   onRequestBalance,
   onRequestRefund,
@@ -1251,7 +1258,7 @@ export function BookingDetailDrawer({
                   <div className="flex items-center gap-2">
                     <FileText className="h-4 w-4 text-admin-gray-600" aria-hidden="true" />
                     <span className="text-sm font-semibold text-admin-gray-900">
-                      Payment receipt (PDF)
+                      Payment statement (PDF)
                     </span>
                   </div>
                   <button
@@ -1261,7 +1268,7 @@ export function BookingDetailDrawer({
                     className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-admin-green-700 bg-white px-4 text-sm font-semibold text-admin-green-800 disabled:opacity-50"
                   >
                     <Download className="h-4 w-4" aria-hidden="true" />
-                    <span>{receiptBusy ? 'Downloading…' : 'Download receipt'}</span>
+                    <span>{receiptBusy ? 'Downloading…' : 'Payment statement'}</span>
                   </button>
                   {receiptError && (
                     <p role="alert" className="w-full text-xs text-rose-700">
@@ -1270,6 +1277,15 @@ export function BookingDetailDrawer({
                   )}
                 </div>
               )}
+
+              <BookingDocumentsPanel
+                bookingId={booking.id}
+                bookingReference={booking.publicReference}
+                getToken={getToken}
+                canViewBilling={canViewBilling}
+                canManageBilling={canManageBilling}
+                canDownloadLeaderReceipts={canDownloadLeaderReceipts}
+              />
 
               {(booking.balanceDueInr ?? 0) > 0 && isTravelling(booking.status) && (
                 <section className="studio-card space-y-2" aria-label="Share payment link">
