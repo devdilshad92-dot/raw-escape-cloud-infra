@@ -247,7 +247,7 @@ Status per feature group: `docs/admin_dashboard_3_master_plan.md`.
 - [x] Require weather location and daily altitude on every new trek, drafts included
 - [x] Batch 1: itinerary details, quick facts, section links, gallery, departures, booking card and sheet
 - [ ] Fill in the missing weather locations and altitudes (the Trips list shows what each trek lacks)
-- [ ] Trek form: say why Save is blocked when the cover image is missing, and scroll to missing fields
+- [x] Trek form: say why Save is blocked, and move to the missing field
 - [ ] Smart upgrade 4.0 (checklist in `docs/raw_escape_smart_upgrade_plan.md`, Stage 0 awaiting approval)
 - [ ] Replace the free Open-Meteo forecast before launch: its terms do not allow commercial use
 - [ ] Batch 2: storytelling content

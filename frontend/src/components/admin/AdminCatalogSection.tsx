@@ -356,6 +356,34 @@ export function AdminCatalogSection({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  /** Open the tab holding a field that blocks Save, then put the cursor in it. */
+  const showTripField = (tab: TripTab, findField: () => HTMLElement | null | undefined) => {
+    setTripPane('editor');
+    setTripTab(tab);
+    // The tab panel is display:none until React commits, and a hidden field cannot take focus.
+    setTimeout(() => {
+      const field = findField();
+      field?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      field?.focus({ preventScroll: true });
+    }, 0);
+  };
+
+  /** Browsers block Save without a word when a required field sits in a hidden tab. */
+  const handleInvalidTripField = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const field = event.target as HTMLInputElement;
+    const controls = Array.from(event.currentTarget.elements) as HTMLInputElement[];
+    const firstInvalid = controls.find((el) => el.willValidate && !el.validity.valid);
+    if (firstInvalid !== field) return;
+    const panel = field.closest('[role="tabpanel"]');
+    const tab = TRIP_TABS.find(({ key }) => panel?.id === `${tripTabIds}-panel-${key}`);
+    const label = field.labels?.[0]?.querySelector('span')?.textContent?.trim();
+    const name = label || field.getAttribute('aria-label') || 'the highlighted field';
+    const problem = field.validity?.valueMissing === false ? field.validationMessage : 'It is required.';
+    setError(`Check ${name}. ${problem}`);
+    showTripField(tab?.key ?? tripTab, () => field);
+  };
+
   const handleSaveCategory = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!catLabel.trim() || (!editingCatId && !catSlug.trim())) {
@@ -598,8 +626,22 @@ export function AdminCatalogSection({
         longitude: coordinates.longitude,
       });
       if (missing) {
-        setTripTab(missing.tab);
         setError(missing.message);
+        showTripField(missing.tab, () => {
+          const form = tripFormRef.current;
+          if (missing.tab === 'basics') {
+            return form?.querySelector<HTMLElement>(
+              coordinates.latitude === null ? '#trip-latitude' : '#trip-longitude',
+            );
+          }
+          // Rows left completely blank are not saved, so they are not what is missing.
+          const row = tripDraft.itinerary.findIndex(
+            (d) => (d.title.trim() || d.description.trim()) && !d.altitudeText.trim(),
+          );
+          return form?.querySelector<HTMLElement>(
+            row >= 0 ? `[data-day-altitude="${row}"]` : '[data-add-day]',
+          );
+        });
         return;
       }
     }
@@ -798,7 +840,7 @@ export function AdminCatalogSection({
           {statusMessage}
         </p>
       )}
-      {error && (
+      {error && !isTripFormOpen && (
         <p role="alert" className="rounded-xl bg-error-container px-4 py-2.5 font-body text-body-md text-danger-ink">
           {error}
         </p>
@@ -1151,6 +1193,7 @@ export function AdminCatalogSection({
             <div className="flex flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start gap-8">
           <form
             onSubmit={handleSaveTrip}
+            onInvalidCapture={handleInvalidTripField}
             aria-label="Destination editor"
             className={`${paneClass('editor', tripPane)} ${tripPane === 'editor' ? 'flex' : ''} studio-card min-w-0 pb-40 lg:pb-24 xl:pb-8 flex-col space-y-6`}
           >
@@ -1749,6 +1792,7 @@ export function AdminCatalogSection({
                     Forest permit trek (ask travellers for ID photos)
                   </label>
                   <button
+                    data-add-day
                     type="button"
                     onClick={() =>
                       setTripDraft((p) => ({
@@ -1810,6 +1854,7 @@ export function AdminCatalogSection({
                       max={MAX_DAY_ALTITUDE_FT}
                       step={1}
                       aria-label={`Day ${idx + 1} highest altitude in feet (required)`}
+                      data-day-altitude={idx}
                       aria-required="true"
                       placeholder="Altitude ft *"
                       value={dayItem.altitudeText}
@@ -2093,6 +2138,14 @@ export function AdminCatalogSection({
             </StudioTabPanel>
 
             <StickySaveBar>
+              {error && (
+                <p
+                  role="alert"
+                  className="w-full rounded-xl bg-error-container px-4 py-2.5 font-body text-body-md text-danger-ink"
+                >
+                  {error}
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => setIsTripFormOpen(false)}
