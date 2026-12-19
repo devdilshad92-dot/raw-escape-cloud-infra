@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Clock, Gauge, MapPin, Mountain, Tag, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { resolvePublicRedirect } from '../services/cmsDepthApi';
 import {
   ArrowBackIcon,
   CancelCircleIcon,
@@ -97,7 +98,8 @@ function formatDateRange(startDate: string, endDate: string): string {
 export function TrekDetailPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
-  const { hash } = useLocation();
+  const { hash, pathname } = useLocation();
+  const navigate = useNavigate();
   // Date pills on the homepage link here with ?batch=<id> to open that departure.
   const requestedBatchId = searchParams.get('batch');
   // A shared group quote also carries package, travellers, gear and split=1.
@@ -154,8 +156,13 @@ export function TrekDetailPage() {
       try {
         const [settingsData, tripData, statusData] = await Promise.all([
           fetchPublicSettings(controller.signal),
-          fetchPublicTripDetail(slug, controller.signal).catch((err: unknown) => {
+          fetchPublicTripDetail(slug, controller.signal).catch(async (err: unknown) => {
             if (err instanceof ApiError && err.status === 404) {
+              const redirect = await resolvePublicRedirect(pathname, controller.signal);
+              if (redirect && redirect.toPath && redirect.toPath !== pathname) {
+                navigate(redirect.toPath, { replace: true });
+                throw new DOMException('Redirected', 'AbortError');
+              }
               setIsNotFound(true);
             }
             throw err;
@@ -197,6 +204,8 @@ export function TrekDetailPage() {
     return () => controller.abort();
   }, [
     slug,
+    pathname,
+    navigate,
     reloadNonce,
     requestedBatchId,
     requestedPackageId,
