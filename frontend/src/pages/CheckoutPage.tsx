@@ -1,3 +1,4 @@
+import { buildBookingLookupQuery } from '../utils/bookingLookup';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CheckoutSummaryCard } from '../components/checkout/CheckoutSummaryCard';
@@ -74,13 +75,6 @@ function generateIdempotencyKey(): string {
     return crypto.randomUUID();
   }
   return `re-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
-}
-
-function buildBookingLookupQuery(reservation: BookingReservation): string {
-  if (reservation.lookupToken) {
-    return `?token=${encodeURIComponent(reservation.lookupToken)}`;
-  }
-  return `?email=${encodeURIComponent(reservation.leadEmail)}`;
 }
 
 /**
