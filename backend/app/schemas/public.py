@@ -857,6 +857,8 @@ class SiteSettingsSchema(CamelModel):
     homepage_sections: list[str] = []
     online_booking_enabled: bool = True
     online_booking_paused_message: str | None = None
+    online_payments_enabled: bool = True
+    promo_codes_enabled: bool = True
 
 
 class AnnouncementBannerSchema(CamelModel):

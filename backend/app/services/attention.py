@@ -73,6 +73,7 @@ _GUIDE: dict[str, tuple[str, str]] = {
     "quotations_expiring": ("These quotations stop being valid soon.", "Ask for a decision"),
     "waitlist_ready": ("Seats are free and people are waiting.", "Offer them the seats"),
     "online_booking_paused": ("Customers cannot book on the website.", "Switch it on when ready"),
+    "offers_paused": ("Customers cannot use these right now.", "Resume them when ready"),
     "change_requests": ("A customer is waiting for an answer.", "Answer the requests"),
     "content_gaps": ("Customers see pages with missing details.", "Complete the trek pages"),
     "reviews_pending": ("Reviews are hidden until you approve them.", "Approve or reject"),
@@ -673,6 +674,33 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
                     severity="info",
                     title="Online booking is currently paused",
                     count=1,
+                    tab="bookings",
+                ),
+            )
+
+        pauses = (
+            await db.execute(
+                select(
+                    SiteSettings.online_payments_paused,
+                    SiteSettings.promo_codes_paused,
+                    SiteSettings.squad_referrals_paused,
+                    SiteSettings.loyalty_paused,
+                    SiteSettings.travel_credit_paused,
+                )
+                .order_by(SiteSettings.id.asc())
+                .limit(1)
+            )
+        ).first()
+        names = ("online payments", "promo codes", "squad codes", "loyalty points", "travel credit")
+        paused = [name for name, is_on in zip(names, pauses or (), strict=False) if is_on]
+        if paused:
+            _add(
+                date.max,
+                AttentionItem(
+                    key="offers_paused",
+                    severity="info",
+                    title=f"Paused: {', '.join(paused)}",
+                    count=len(paused),
                     tab="bookings",
                 ),
             )

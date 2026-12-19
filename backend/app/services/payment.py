@@ -51,6 +51,7 @@ from app.services.booking import (
     transition_booking_status,
 )
 from app.services.cancellations import refundable_for_cancellation
+from app.services.pauses import ensure_online_payments_open
 from app.services.refund_settlement import (
     allocated_refund_paise,
     cash_left_paise,
@@ -288,6 +289,7 @@ async def create_payment_order(
     lookup_token: str | None = None,
 ) -> PaymentOrderResponse:
     """Create (or reuse) a backend Razorpay payment order for an authorized booking."""
+    await ensure_online_payments_open(db)
     settings = get_settings()
     booking_res = await db.execute(
         select(Booking)
@@ -852,6 +854,7 @@ async def create_balance_order(
     lookup_token: str | None = None,
 ) -> PaymentOrderResponse:
     """Create (or reuse) a Razorpay order for the remaining balance on a confirmed booking."""
+    await ensure_online_payments_open(db)
     settings = get_settings()
     booking = await _load_booking_with_relations(
         db, public_reference=booking_reference.strip().upper(), for_update=True

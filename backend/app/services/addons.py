@@ -40,6 +40,7 @@ from app.schemas.payment import (
 )
 from app.schemas.public import GearAddonSchema, resolve_post_booking_addons
 from app.services.booking import _is_authorized_for_booking
+from app.services.pauses import ensure_online_payments_open
 from app.services.pricing import gear_request_key, price_gear
 
 # Bookings that may still receive gear; anything else (cancelled, refunded...) may not.
@@ -154,6 +155,7 @@ async def create_addon_order(
     lookup_token: str | None = None,
 ) -> AddonOrderResponse:
     """Price the requested gear and open (or reuse) a Razorpay order for it."""
+    await ensure_online_payments_open(db)
     if not await _addons_enabled(db):
         raise ConflictError("Adding gear after booking is not available.")
 

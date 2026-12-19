@@ -106,7 +106,7 @@ def _map_site_settings(row: SiteSettings) -> SiteSettingsSchema:
         cost_splitter=resolve_cost_splitter(row.cost_splitter),
         departure_hub=resolve_departure_hub(row.departure_hub),
         altitude_scale=resolve_altitude_scale(row.altitude_scale),
-        enable_squad_referrals=row.enable_squad_referrals,
+        enable_squad_referrals=row.enable_squad_referrals and not row.squad_referrals_paused,
         referral_discount_inr=row.referral_discount_inr,
         animation_preset=row.animation_preset,
         lead_popup_enabled=row.lead_popup_enabled,
@@ -130,6 +130,8 @@ def _map_site_settings(row: SiteSettings) -> SiteSettingsSchema:
         ],
         online_booking_enabled=row.online_booking_enabled,
         online_booking_paused_message=row.online_booking_paused_message,
+        online_payments_enabled=not row.online_payments_paused,
+        promo_codes_enabled=not row.promo_codes_paused,
     )
 
 

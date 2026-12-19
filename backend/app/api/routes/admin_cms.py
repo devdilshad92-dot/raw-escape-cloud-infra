@@ -51,6 +51,7 @@ from app.schemas.admin_cms import (
     AuditLogResponse,
     OnlineBookingStatusResponse,
     OnlineBookingStatusUpdateRequest,
+    PausesUpdateRequest,
 )
 from app.schemas.availability import CoordinatorWarning
 from app.schemas.media import IdPhotoViewUrlResponse
@@ -98,6 +99,7 @@ from app.services.admin_cms import (
     update_admin_social_gallery_item,
     update_admin_trip,
     update_online_booking_status,
+    update_pauses,
     upsert_admin_settings,
 )
 from app.services.availability import check_coordinator_warnings
@@ -207,6 +209,16 @@ async def admin_update_online_booking_status(
     admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
 ) -> OnlineBookingStatusResponse:
     return await update_online_booking_status(db, payload, admin=admin)
+
+
+@admin_cms_router.patch("/online-booking/pauses", response_model=OnlineBookingStatusResponse)
+async def admin_update_pauses(
+    payload: PausesUpdateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+) -> OnlineBookingStatusResponse:
+    """Pause or resume online payments, promo codes, squad codes, points and travel credit."""
+    return await update_pauses(db, payload, admin=admin)
 
 
 @admin_cms_router.get(

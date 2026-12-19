@@ -459,12 +459,14 @@ async def _ensure_online_booking_enabled(db: AsyncSession) -> None:
             select(
                 SiteSettings.online_booking_enabled,
                 SiteSettings.online_booking_paused_message,
+                SiteSettings.online_payments_paused,
             )
             .order_by(SiteSettings.id.asc())
             .limit(1)
         )
     ).first()
-    if row is None or row[0]:
+    # A website booking needs an online payment, so pausing payments pauses new holds too.
+    if row is None or (row[0] and not row[2]):
         return
     raise ConflictError(row[1] or DEFAULT_BOOKING_PAUSED_MESSAGE)
 

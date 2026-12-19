@@ -33,6 +33,7 @@ from app.schemas.desk import (
 from app.schemas.media import IdPhotoViewUrlResponse
 from app.services.batch_access import ensure_batch_access
 from app.services.media import PAYMENT_PROOF_MAX_BYTES
+from app.services.pauses import ensure_online_payments_open
 
 DRAFT_TTL_DAYS = 7
 MAX_DRAFTS_PER_ADMIN = 20
@@ -249,6 +250,7 @@ async def mark_payment_link_shared(
         raise ConflictError("This booking has no balance due.")
 
     settings = get_settings()
+    await ensure_online_payments_open(db)
     if not (settings.razorpay_key_id and settings.razorpay_key_secret):
         raise ConflictError("Online payment is not set up.")
 
