@@ -116,6 +116,7 @@ class AdminStaffResponse(CamelModel):
     referral_commission_per_seat_paise: int
     upi_id: str | None = None
     permission_overrides: dict[str, bool] = Field(default_factory=dict)
+    two_factor_enabled: bool = False
 
 
 class AdminRoleOption(CamelModel):

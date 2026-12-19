@@ -9,7 +9,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import ConflictError, NotFoundError
 from app.core.security import hash_password
-from app.models import AdminRole, AdminRoleSlug, AdminUser, AuditLog, StaffPayType
+from app.models import AdminRole, AdminRoleSlug, AdminTwoFactor, AdminUser, AuditLog, StaffPayType
 from app.schemas.admin_team import (
     AdminRoleOption,
     AdminStaffCreateRequest,
@@ -20,6 +20,8 @@ from app.schemas.admin_team import (
 from app.services.admin_auth import DEFAULT_ROLE_DEFINITIONS, ensure_default_roles
 from app.services.admin_sessions import revoke_sessions
 from app.services.finance import _to_paise
+from app.services.notifications import notify
+from app.services.two_factor import clear_two_factor, is_two_factor_confirmed
 
 
 def normalize_staff_name(name: str) -> str:
@@ -53,7 +55,7 @@ async def _ensure_unique_staff_name(
         raise ConflictError("Another staff member already uses this name.")
 
 
-def _to_response(user: AdminUser) -> AdminStaffResponse:
+def _to_response(user: AdminUser, *, two_factor_enabled: bool = False) -> AdminStaffResponse:
     return AdminStaffResponse(
         id=str(user.id),
         full_name=user.full_name,
@@ -74,6 +76,7 @@ def _to_response(user: AdminUser) -> AdminStaffResponse:
         referral_commission_per_seat_paise=user.referral_commission_per_seat_paise,
         upi_id=user.upi_id,
         permission_overrides=dict(user.permission_overrides or {}),
+        two_factor_enabled=two_factor_enabled,
     )
 
 
@@ -143,14 +146,25 @@ def list_role_options() -> list[AdminRoleOption]:
 
 
 async def list_staff(db: AsyncSession) -> list[AdminStaffResponse]:
-    rows = (
-        await db.execute(
-            select(AdminUser)
-            .options(selectinload(AdminUser.role))
-            .order_by(AdminUser.created_at.asc())
-        )
-    ).scalars()
-    return [_to_response(row) for row in rows]
+    rows = list(
+        (
+            await db.execute(
+                select(AdminUser)
+                .options(selectinload(AdminUser.role))
+                .order_by(AdminUser.created_at.asc())
+            )
+        ).scalars()
+    )
+    enabled_ids = set(
+        (
+            await db.execute(
+                select(AdminTwoFactor.admin_user_id).where(
+                    AdminTwoFactor.confirmed_at.is_not(None)
+                )
+            )
+        ).scalars()
+    )
+    return [_to_response(row, two_factor_enabled=row.id in enabled_ids) for row in rows]
 
 
 async def _role_for(db: AsyncSession, slug: AdminRoleSlug) -> AdminRole:
@@ -188,7 +202,7 @@ async def create_staff(
     )
     await db.commit()
     await db.refresh(user, attribute_names=["role", "created_at"])
-    return _to_response(user)
+    return _to_response(user, two_factor_enabled=await is_two_factor_confirmed(db, user.id))
 
 
 async def _other_active_super_admins(db: AsyncSession, exclude_id: uuid.UUID) -> int:
@@ -290,4 +304,51 @@ async def update_staff(
         await db.commit()
         await db.refresh(user, attribute_names=["role"])
 
-    return _to_response(user)
+    return _to_response(user, two_factor_enabled=await is_two_factor_confirmed(db, user.id))
+
+
+async def reset_staff_two_factor(
+    db: AsyncSession,
+    staff_id: uuid.UUID,
+    *,
+    actor: AdminUser,
+) -> AdminStaffResponse:
+    """Super admin reset of another staff member's two-factor enrolment."""
+    if staff_id == actor.id:
+        raise ConflictError(
+            "You cannot reset your own two-factor sign-in here. "
+            "Turn it off from Sign-in & security."
+        )
+    user = (
+        await db.execute(
+            select(AdminUser)
+            .options(selectinload(AdminUser.role))
+            .where(AdminUser.id == staff_id)
+            .with_for_update(of=AdminUser)
+        )
+    ).scalar_one_or_none()
+    if user is None:
+        raise NotFoundError("Staff member was not found.")
+
+    had_two_factor = await clear_two_factor(db, user.id)
+    if had_two_factor:
+        await revoke_sessions(db, user.id)
+    _audit(
+        db,
+        actor=actor,
+        action="team.two_factor_reset",
+        target=user,
+        details={"had_two_factor": had_two_factor},
+    )
+    if had_two_factor:
+        notify(
+            db,
+            user.id,
+            kind="security",
+            title="Your two-factor sign-in was reset by a super admin.",
+            tab="overview",
+            actor_admin_id=actor.id,
+        )
+    await db.commit()
+    await db.refresh(user, attribute_names=["role"])
+    return _to_response(user, two_factor_enabled=False)

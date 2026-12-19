@@ -40,6 +40,14 @@ class Settings(BaseSettings):
         default=_DEV_JWT_PLACEHOLDER,
         description="HS256 signing secret; must be overridden outside local/test.",
     )
+    two_factor_key: str = Field(
+        default="",
+        description=(
+            "Optional secret key for TOTP secret derivation and recovery-code hashing. "
+            "When empty, a key is derived from JWT_SECRET_KEY with its own label. "
+            "Changing this key invalidates enrolled authenticator codes until reset."
+        ),
+    )
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = Field(default=15, ge=1, le=60)
     refresh_token_expire_days: int = Field(default=7, ge=1, le=30)
@@ -155,6 +163,8 @@ class Settings(BaseSettings):
             raise ValueError(
                 "JWT_SECRET_KEY must be set to a strong >=32-char secret in staging/production."
             )
+        if self.two_factor_key and len(self.two_factor_key) < 32:
+            raise ValueError("TWO_FACTOR_KEY must be empty or a strong >=32-char secret.")
         if self.app_env in {"staging", "production"} and not self.public_site_url.startswith(
             "https://"
         ):

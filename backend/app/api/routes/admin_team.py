@@ -18,7 +18,13 @@ from app.schemas.admin_team import (
     StaffPayrollLine,
     StaffPayrollResponse,
 )
-from app.services.admin_team import create_staff, list_role_options, list_staff, update_staff
+from app.services.admin_team import (
+    create_staff,
+    list_role_options,
+    list_staff,
+    reset_staff_two_factor,
+    update_staff,
+)
 from app.services.staff_payroll import get_staff_payroll, record_staff_payout
 
 admin_team_router = APIRouter(prefix="/admin/team", tags=["admin-team"])
@@ -58,6 +64,19 @@ async def admin_update_staff(
     admin: Annotated[AdminUser, Depends(_SUPER_ADMIN_GUARD)],
 ) -> AdminStaffResponse:
     return await update_staff(db, staff_id, payload, actor=admin)
+
+
+@admin_team_router.post(
+    "/{staff_id}/reset-two-factor",
+    response_model=AdminStaffResponse,
+)
+async def admin_reset_staff_two_factor(
+    staff_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_SUPER_ADMIN_GUARD)],
+) -> AdminStaffResponse:
+    """Clear another staff member's two-factor enrolment and end their open sessions."""
+    return await reset_staff_two_factor(db, staff_id, actor=admin)
 
 
 @admin_team_router.get("/payroll", response_model=StaffPayrollResponse)

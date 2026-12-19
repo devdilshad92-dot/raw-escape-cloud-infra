@@ -18,7 +18,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import BUSINESS_TZ, today_ist
 from app.core.exceptions import AppError, ConflictError, NotFoundError
-from app.models import AdminUser, AuditLog, Batch, Booking, BookingStatus, Payment, Trip
+from app.models import (
+    AdminUser,
+    AuditLog,
+    Batch,
+    Booking,
+    BookingStatus,
+    Payment,
+    Trip,
+    WebhookEvent,
+)
 from app.schemas.reconciliation import (
     ReceivableBucketName,
     ReceivableBucketSummary,
@@ -28,6 +37,8 @@ from app.schemas.reconciliation import (
     ReconciliationMarkRequest,
     ReconciliationMarkResponse,
     ReconciliationRow,
+    WebhookEventSummary,
+    WebhookHistoryResponse,
 )
 from app.services.booking_exports import sanitize_excel_cell
 
@@ -307,3 +318,60 @@ async def mark_reconciliation_payments(
     )
     await db.commit()
     return ReconciliationMarkResponse(updated=len(payments), provider_checked=False)
+
+
+async def list_webhook_history(
+    db: AsyncSession,
+    *,
+    status_filter: str | None = None,
+    event_type: str | None = None,
+    days: int | None = None,
+    page: int = 1,
+    page_size: int = 25,
+) -> WebhookHistoryResponse:
+    """List recorded payment webhook deliveries newest first without payloads or PII."""
+    clamped_page = max(1, page)
+    clamped_size = max(1, min(page_size, 100))
+
+    last_received_at = await db.scalar(select(func.max(WebhookEvent.processed_at)))
+
+    filters = []
+    if status_filter:
+        filters.append(WebhookEvent.status == status_filter.strip().upper())
+    if event_type:
+        filters.append(WebhookEvent.event_type.icontains(event_type.strip(), autoescape=True))
+    if days is not None:
+        cutoff = datetime.now(UTC) - timedelta(days=days)
+        filters.append(WebhookEvent.processed_at >= cutoff)
+
+    count_stmt = select(func.count()).select_from(WebhookEvent)
+    rows_stmt = (
+        select(WebhookEvent)
+        .order_by(WebhookEvent.processed_at.desc(), WebhookEvent.id.desc())
+        .offset((clamped_page - 1) * clamped_size)
+        .limit(clamped_size)
+    )
+    if filters:
+        count_stmt = count_stmt.where(*filters)
+        rows_stmt = rows_stmt.where(*filters)
+
+    total = int((await db.scalar(count_stmt)) or 0)
+    events = list((await db.execute(rows_stmt)).scalars())
+
+    return WebhookHistoryResponse(
+        last_received_at=last_received_at,
+        total=total,
+        page=clamped_page,
+        page_size=clamped_size,
+        items=[
+            WebhookEventSummary(
+                id=ev.id,
+                provider=ev.provider,
+                event_type=ev.event_type,
+                status=ev.status,
+                received_at=ev.processed_at,
+                event_id_suffix=ev.event_id[-8:],
+            )
+            for ev in events
+        ],
+    )
