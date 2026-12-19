@@ -18,8 +18,16 @@ from app.core.rate_limit import (
     review_submit_rate_limiter,
     waitlist_rate_limiter,
 )
+from app.integrations.razorpay.client import get_razorpay_gateway
 from app.main import app
 from app.models.base import Base
+
+
+class BlockedRazorpayGateway:
+    """Default gateway in tests: local .env keys must never create real Razorpay orders."""
+
+    def __getattr__(self, name: str) -> None:
+        raise AssertionError(f"Override get_razorpay_gateway before calling {name} in a test.")
 
 
 @pytest.fixture(autouse=True)
@@ -60,6 +68,7 @@ async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
         yield db_session
 
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides.setdefault(get_razorpay_gateway, BlockedRazorpayGateway)
     try:
         async with AsyncClient(
             transport=ASGITransport(app=app),

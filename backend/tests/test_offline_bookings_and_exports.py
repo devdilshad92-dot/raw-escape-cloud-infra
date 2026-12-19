@@ -9,6 +9,8 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.integrations.razorpay.client import get_razorpay_gateway
+from app.main import app
 from app.models import (
     AdminRoleSlug,
     Batch,
@@ -19,6 +21,7 @@ from app.models import (
     Trip,
 )
 from app.services.booking import release_expired_reservations
+from tests.test_payments import FakeRazorpayGateway
 from tests.test_promo_codes import _auth_headers
 
 
@@ -367,6 +370,8 @@ async def test_safety_profile_manifest_export_and_self_serve_balance(
     assert pdf_res.content.startswith(b"%PDF-")
 
     # Self-serve balance order creation
+    gateway = FakeRazorpayGateway()
+    app.dependency_overrides[get_razorpay_gateway] = lambda: gateway
     bal_order_res = await client.post(
         f"/api/public/bookings/{ref}/balance/order?email=meera@example.com"
     )
