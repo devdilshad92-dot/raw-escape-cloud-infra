@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useScroll, useTransform } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Expand, X, ZoomIn, ZoomOut } from 'lucide-react';
 import {
   useCallback,
@@ -11,6 +11,7 @@ import {
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { LG_UP, useMediaQuery } from '../../hooks/useMediaQuery';
 import { useMotionPreset } from '../../hooks/useMotionPreset';
+import { useJourneyReducedMotion } from '../../styles/journeyMotion';
 import type { GalleryImage } from '../../types/landing';
 
 interface TrekGalleryProps {
@@ -79,6 +80,14 @@ function ArrowButton({
  */
 export function TrekGallery({ photos, tripTitle }: TrekGalleryProps) {
   const preset = useMotionPreset();
+  const prefersReducedMotion = useJourneyReducedMotion();
+  const gallerySectionRef = useRef<HTMLElement | null>(null);
+  const { scrollYProgress } = useScroll({
+    target: gallerySectionRef,
+    offset: ['start end', 'end start'],
+  });
+  const parallaxY = useTransform(scrollYProgress, [0, 1], [-14, 14]);
+  const enableParallax = preset !== 'NONE' && !prefersReducedMotion;
   const [index, setIndex] = useState(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const thumbsRef = useRef<HTMLDivElement | null>(null);
@@ -299,6 +308,7 @@ export function TrekGallery({ photos, tripTitle }: TrekGalleryProps) {
 
   return (
     <section
+      ref={gallerySectionRef}
       aria-label="Trek photo gallery"
       aria-roledescription="carousel"
       data-testid="trek-gallery"
@@ -316,6 +326,7 @@ export function TrekGallery({ photos, tripTitle }: TrekGalleryProps) {
         <motion.img
           key={photo.url}
           {...fade}
+          style={enableParallax ? { y: parallaxY, scale: 1.04 } : undefined}
           src={photo.url}
           alt={photo.alt}
           fetchPriority={index === 0 ? 'high' : 'auto'}
