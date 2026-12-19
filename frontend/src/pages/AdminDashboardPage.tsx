@@ -25,6 +25,7 @@ import { ReceivablesSection } from '../components/admin/finance/ReceivablesSecti
 import { ReconciliationSection } from '../components/admin/finance/ReconciliationSection';
 import { VendorsSection } from '../components/admin/finance/VendorsSection';
 import { AdminTeamSection } from '../components/admin/AdminTeamSection';
+import { leaveEditor } from '../utils/leaveGuard';
 import { ADMIN_TAB_LABELS } from '../utils/adminTabLabels';
 import {
   COMMUNITY_TABS,
@@ -239,7 +240,10 @@ export function AdminDashboardPage() {
           nonce: (prev?.nonce ?? 0) + 1,
         }));
       }
-      setSearchParams(next, { replace: Boolean(opts?.replace) });
+      const go = () => setSearchParams(next, { replace: Boolean(opts?.replace) });
+      // Automatic corrections go straight through; a person is asked about unsaved work first.
+      if (opts?.replace) go();
+      else leaveEditor(go);
     },
     [setSearchParams],
   );
