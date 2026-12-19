@@ -57,6 +57,7 @@ import {
   ADMIN_TABLE_WRAP,
 } from '../components/admin/AdminFormPrimitives';
 import { useAdminAuth } from '../context/adminAuthStore';
+import { checkInSync } from '../services/checkInSync';
 import { ApiError } from '../services/apiError';
 import {
   fetchAdminBatches,
@@ -376,6 +377,15 @@ export function AdminDashboardPage() {
   };
 
   const handleSignOut = async () => {
+    const waiting = checkInSync.getState().pending.length;
+    if (
+      waiting > 0 &&
+      !window.confirm(
+        `${waiting} ${waiting === 1 ? 'check-in has' : 'check-ins have'} not reached the server yet and will be lost. Sign out anyway?`,
+      )
+    ) {
+      return;
+    }
     await signOut();
     navigate('/admin/login', { replace: true });
   };

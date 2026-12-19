@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { checkInSync } from '../services/checkInSync';
 import { loginAdmin, logoutAdmin, refreshAdminSession } from '../services/adminAuthApi';
 import {
   ACCESS_TOKEN_REFRESH_MARGIN_MS,
@@ -44,10 +45,12 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
           applySession(null, null);
           return null;
         }
+        checkInSync.setOwner(refreshed.admin.id);
         applySession(refreshed.accessToken, refreshed.admin, refreshed.expiresIn);
         return refreshed.accessToken;
       } catch {
-        applySession(null, null);
+        // No signal or a server error is not a sign-out: keep the person in the app so work
+        // on the trail is not lost. The next request tries the refresh again.
         return null;
       } finally {
         refreshPromiseRef.current = null;
@@ -84,6 +87,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(
     async (email: string, password: string): Promise<AdminProfile> => {
       const result = await loginAdmin(email, password);
+      checkInSync.setOwner(result.admin.id);
       applySession(result.accessToken, result.admin, result.expiresIn);
       setIsInitialized(true);
       setIsInitializing(false);
@@ -96,6 +100,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     try {
       await logoutAdmin();
     } finally {
+      checkInSync.reset();
       applySession(null, null);
       setIsInitialized(true);
     }
