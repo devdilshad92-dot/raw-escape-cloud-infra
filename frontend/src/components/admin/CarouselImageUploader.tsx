@@ -1,8 +1,10 @@
-import { ImagePlus } from 'lucide-react';
+import { FolderOpen, ImagePlus } from 'lucide-react';
 import { useId, useState, type ChangeEvent, type DragEvent } from 'react';
 import { uploadCarouselImage } from '../../services/adminCmsApi';
 import type { CarouselImageUpload } from '../../types/admin';
+import type { MediaAsset } from '../../types/cmsDepth';
 import { CAROUSEL_IMAGE_TYPES, carouselFileError } from '../../utils/carouselImage';
+import { MediaPickerModal } from './MediaPickerModal';
 
 interface CarouselImageUploaderProps {
   label: string;
@@ -26,6 +28,24 @@ export function CarouselImageUploader({
   const [isDragging, setIsDragging] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
+
+  const handleLibrarySelect = (asset: MediaAsset) => {
+    setErrors([]);
+    setProgress('Selected from library.');
+    const syntheticFile = new File([], asset.objectKey.split('/').pop() || 'library-image', {
+      type: asset.contentType || 'image/webp',
+    });
+    onUploaded(
+      {
+        url: asset.url,
+        width: asset.width ?? 0,
+        height: asset.height ?? 0,
+        sizeBytes: asset.size,
+      },
+      syntheticFile,
+    );
+  };
 
   const uploadFiles = async (files: File[]) => {
     if (!files.length) return;
@@ -114,6 +134,21 @@ export function CarouselImageUploader({
           {message}
         </p>
       ))}
+      <button
+        type="button"
+        disabled={isUploading}
+        onClick={() => setIsPickerOpen(true)}
+        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-admin-gray-200 bg-white px-3 text-sm font-medium text-admin-gray-800 hover:bg-admin-gray-50 disabled:opacity-50 sm:w-fit"
+      >
+        <FolderOpen className="h-4 w-4" aria-hidden="true" />
+        Choose from library
+      </button>
+      <MediaPickerModal
+        isOpen={isPickerOpen}
+        getToken={getToken}
+        onSelect={handleLibrarySelect}
+        onClose={() => setIsPickerOpen(false)}
+      />
     </div>
   );
 }
