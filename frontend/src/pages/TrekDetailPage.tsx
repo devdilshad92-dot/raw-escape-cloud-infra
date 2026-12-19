@@ -1,3 +1,4 @@
+import { motion, useMotionValue } from 'framer-motion';
 import { Link as LinkIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -9,8 +10,10 @@ import { AltitudeLandmarkScale } from '../components/destinations/AltitudeLandma
 import { RefundRulesList } from '../components/booking/RefundRulesList';
 import { BrochureDownload } from '../components/destinations/BrochureDownload';
 import { CostSplitterDrawer } from '../components/destinations/CostSplitterDrawer';
+import { DesktopElevationStrip } from '../components/destinations/DesktopElevationStrip';
 import { ElevationProfileChart } from '../components/destinations/ElevationProfileChart';
 import { GearRateCard } from '../components/destinations/GearRateCard';
+import { MobileDayIndicator } from '../components/destinations/MobileDayIndicator';
 import { PackageSelector } from '../components/destinations/PackageSelector';
 import { ReadinessCheckWidget } from '../components/destinations/ReadinessCheckWidget';
 import { SeasonClosedNotice } from '../components/destinations/SeasonClosedNotice';
@@ -38,7 +41,9 @@ import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
 import { LeadCapturePopup } from '../components/leads/LeadCapturePopup';
 import { MotionReveal } from '../components/motion/MotionReveal';
 import { Seo } from '../components/seo/Seo';
+import { useJourneySync } from '../hooks/useJourneySync';
 import { LG_UP, useMediaQuery } from '../hooks/useMediaQuery';
+import { JOURNEY_EASE, useJourneyReducedMotion } from '../styles/journeyMotion';
 import { usePriceQuote } from '../hooks/usePriceQuote';
 import { useTrekBookingSelection } from '../hooks/useTrekBookingSelection';
 import { useTrekSectionNavigation, type TrekSectionLink } from '../hooks/useTrekSectionNavigation';
@@ -470,6 +475,52 @@ export function TrekDetailPage() {
         .map(({ id, label }) => ({ id, label }))
     : [];
   const activeSection = useTrekSectionNavigation(!isLoading && trip !== null, sections);
+  const journeyItinerary = useMemo(() => trip?.itinerary ?? [], [trip?.itinerary]);
+  const journeySync = useJourneySync(journeyItinerary, trip?.slug ?? '');
+  const trailProgress = useMotionValue(0);
+  const prefersReducedMotion = useJourneyReducedMotion();
+  const [isInsideItinerary, setIsInsideItinerary] = useState(false);
+  const [isElevationPastTop, setIsElevationPastTop] = useState(false);
+
+  // Track when the user is reading inside #itinerary and when #elevation has scrolled off-screen.
+  useEffect(() => {
+    if (isLoading || !trip || typeof IntersectionObserver === 'undefined') {
+      setIsInsideItinerary(false);
+      setIsElevationPastTop(false);
+      return undefined;
+    }
+    const itineraryEl = document.getElementById('itinerary');
+    const elevationEl = document.getElementById('elevation');
+    const observers: IntersectionObserver[] = [];
+
+    if (itineraryEl) {
+      const obs = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (entry) setIsInsideItinerary(entry.isIntersecting);
+        },
+        { rootMargin: '-120px 0px -30% 0px' },
+      );
+      obs.observe(itineraryEl);
+      observers.push(obs);
+    }
+
+    if (elevationEl) {
+      const obs = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (entry) {
+            setIsElevationPastTop(!entry.isIntersecting && entry.boundingClientRect.bottom < 140);
+          }
+        },
+        { rootMargin: '-140px 0px 0px 0px' },
+      );
+      obs.observe(elevationEl);
+      observers.push(obs);
+    }
+
+    return () => observers.forEach((obs) => obs.disconnect());
+  }, [isLoading, trip]);
 
   const panel: TrekBookingPanelProps | null = trip && {
     trip,
@@ -630,7 +681,12 @@ export function TrekDetailPage() {
 
             <div className="max-w-6xl w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-lg md:py-gutter-xl flex flex-col gap-gutter-lg md:gap-gutter-xl">
               <header className="flex flex-col gap-gutter-sm md:gap-gutter-md">
-                <div className="flex flex-wrap items-center gap-gutter-xs">
+                <motion.div
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.35, ease: JOURNEY_EASE }}
+                  className="flex flex-wrap items-center gap-gutter-xs"
+                >
                   <span className="px-gutter-sm py-gutter-xs rounded bg-primary text-on-primary font-mono text-mono-sm">
                     {trip.difficulty}
                   </span>
@@ -642,7 +698,7 @@ export function TrekDetailPage() {
                       {category.label}
                     </span>
                   ))}
-                </div>
+                </motion.div>
                 <h1 className="font-headline text-headline-lg md:text-display-md text-on-surface text-balance">
                   {trip.title}
                 </h1>
@@ -663,6 +719,14 @@ export function TrekDetailPage() {
             </div>
 
             <TrekSectionNav sections={sections} activeId={activeSection} />
+
+            <MobileDayIndicator
+              itinerary={trip.itinerary}
+              activeDay={journeySync.activeDay}
+              progress={trailProgress}
+              isVisible={isInsideItinerary}
+              onSelectDay={journeySync.navigateToDay}
+            />
 
             <div className="max-w-6xl w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-xl lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-gutter-xl">
               <div className="min-w-0 flex flex-col gap-gutter-xl md:gap-gutter-2xl">
@@ -755,7 +819,17 @@ export function TrekDetailPage() {
                   </div>
                 )}
 
-                <ElevationProfileChart id="elevation" itinerary={trip.itinerary} />
+                <ElevationProfileChart
+                  id="elevation"
+                  itinerary={trip.itinerary}
+                  highlightedDay={journeySync.highlightedDay}
+                  onHighlightDay={(day, source) =>
+                    source === 'focus'
+                      ? journeySync.setFocusedDay(day)
+                      : journeySync.setHoveredDay(day)
+                  }
+                  onSelectDay={journeySync.navigateToDay}
+                />
 
                 {trip.maxAltitudeM && siteSettings?.altitudeScale?.enabled ? (
                   <AltitudeLandmarkScale
@@ -765,7 +839,31 @@ export function TrekDetailPage() {
                   />
                 ) : null}
 
-                <TrekItinerary key={`itinerary-${trip.slug}`} itinerary={trip.itinerary} />
+                <div>
+                  <DesktopElevationStrip
+                    itinerary={trip.itinerary}
+                    highlightedDay={journeySync.highlightedDay}
+                    isVisible={hasElevation && isInsideItinerary && isElevationPastTop}
+                    onSelectDay={journeySync.navigateToDay}
+                  />
+                  <TrekItinerary
+                    key={`itinerary-${trip.slug}`}
+                    itinerary={trip.itinerary}
+                    expandedDays={journeySync.expandedDays}
+                    onToggleDay={journeySync.toggleDay}
+                    onExpandAll={journeySync.expandAll}
+                    onCollapseAll={journeySync.collapseAll}
+                    highlightedDay={journeySync.highlightedDay}
+                    onActiveDayChange={journeySync.setActiveDay}
+                    onHighlightDay={(day, source) =>
+                      source === 'focus'
+                        ? journeySync.setFocusedDay(day)
+                        : journeySync.setHoveredDay(day)
+                    }
+                    progressMotionValue={trailProgress}
+                    isNavigationLockedRef={journeySync.isNavigationLockedRef}
+                  />
+                </div>
 
                 <TrekInclusions inclusions={trip.inclusions} exclusions={trip.exclusions} />
 
@@ -777,7 +875,7 @@ export function TrekDetailPage() {
 
                 {Boolean(trip.packingList?.length || trip.gearItems?.length) && (
                   <div id="packing" className="scroll-mt-40 flex flex-col gap-gutter-xl md:gap-gutter-2xl">
-                    <TripPackingList groups={trip.packingList} />
+                    <TripPackingList groups={trip.packingList} storageKey={trip.slug} />
                     {trip.gearItems && trip.gearItems.length > 0 && (
                       <GearRateCard items={trip.gearItems} />
                     )}
