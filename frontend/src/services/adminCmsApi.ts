@@ -503,15 +503,21 @@ export function updateAdminBookingStatus(
   );
 }
 
+/** Reuse `idempotencyKey` when retrying the same refund, so it can never be sent twice. */
 export function initiateAdminRefund(
   token: string,
   bookingId: string,
   payload: RefundCreateInput,
+  idempotencyKey: string,
 ): Promise<AdminRefundResponse> {
   return adminFetch<AdminRefundResponse>(
     `/api/admin/bookings/${encodeURIComponent(bookingId)}/refund`,
     token,
-    { method: 'POST', body: JSON.stringify(payload) },
+    {
+      method: 'POST',
+      headers: { 'Idempotency-Key': idempotencyKey },
+      body: JSON.stringify(payload),
+    },
     'Unable to initiate refund',
   );
 }

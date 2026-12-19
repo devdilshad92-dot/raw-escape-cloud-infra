@@ -361,4 +361,68 @@ describe('AdminBookingsSection gear payment refunds', () => {
     await waitFor(() => expect(refundBodies).toHaveLength(1));
     expect(refundBodies[0]).toMatchObject({ paymentId: 'pay-gear-1', reason: 'Trip cancelled', amountPaise: null });
   });
+
+  it('reuses the same refund key while the outcome is unknown and a new one after a refusal', async () => {
+    const booking = {
+      id: 'bk-key-1',
+      publicReference: 'RE-KEY1',
+      batchId: 'batch-1',
+      status: 'CANCELLED',
+      seatCount: 1,
+      totalAmountInr: 5000,
+      amountPaidInr: 0,
+      balanceDueInr: 0,
+      bookingSource: 'WEBSITE',
+      leadName: 'Gear Buyer',
+      leadEmail: 'gear@example.com',
+      leadPhone: '+919800009999',
+      createdAt: '2026-12-09T10:00:00Z',
+      gearPayments: [
+        { id: 'pay-key-1', amountPaise: 60000, status: 'CAPTURED', refundedPaise: 0, createdAt: '2026-12-09T12:00:00Z' },
+      ],
+    } as unknown as AdminBookingSummary;
+    const keys: (string | null)[] = [];
+    const replies = [
+      new Response(JSON.stringify({ error: { code: 'refund_unconfirmed', message: 'Not confirmed yet' } }), { status: 502 }),
+      new Response(JSON.stringify({ error: { code: 'refund_rejected', message: 'Refused by provider' } }), { status: 502 }),
+      new Response(
+        JSON.stringify({ id: 'rf-2', bookingId: 'bk-key-1', paymentId: 'pay-key-1', amountPaise: 60000, status: 'PENDING' }),
+        { status: 202 },
+      ),
+    ];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (String(input).endsWith('/refund') && init?.method === 'POST') {
+        keys.push(new Headers(init.headers).get('Idempotency-Key'));
+        return replies[keys.length - 1];
+      }
+      return new Response(JSON.stringify([booking]), { status: 200 });
+    });
+
+    render(
+      <AdminBookingsSection
+        bookings={[booking]}
+        batches={SAMPLE_BATCHES}
+        trips={SAMPLE_TRIPS}
+        canUpdateStatus={false}
+        canInitiateRefund
+        canRecordBalance={false}
+        getToken={async () => 'admin-tok'}
+        onBookingsChange={() => {}}
+      />,
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'More actions for RE-KEY1' })[0]);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Refund' }));
+    fireEvent.change(screen.getByPlaceholderText('Reason for refund'), { target: { value: 'Trip cancelled' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Refund' }));
+    await screen.findByText('Not confirmed yet');
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Refund' }));
+    await screen.findByText('Refused by provider');
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Refund' }));
+    await screen.findByText(/Refund PENDING initiated/);
+
+    expect(keys[0]).toMatch(/^[\w-]{8,64}$/);
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Clock, IndianRupee, MoreHorizontal, Users } from 'lucide-react';
 import {
   downloadBookingsExport,
@@ -10,6 +10,8 @@ import {
   updateAdminBookingRoster,
   updateAdminBookingStatus,
 } from '../../services/adminCmsApi';
+import { ApiError } from '../../services/apiError';
+import { newIdempotencyKey } from '../../services/financeOpsApi';
 import { runBulkBookingAction } from '../../services/productivityApi';
 import type {
   AdminBatch,
@@ -335,6 +337,8 @@ export function AdminBookingsSection({
   // '' = the booking payment; otherwise a gear payment id.
   const [refundPaymentId, setRefundPaymentId] = useState('');
   const [refundReason, setRefundReason] = useState('');
+  // Kept while a refund's outcome is unknown, so trying again cannot refund twice.
+  const refundAttemptRef = useRef<{ details: string; key: string } | null>(null);
 
   const [balanceTarget, setBalanceTarget] = useState<AdminBookingSummary | null>(null);
   const [balanceMethod, setBalanceMethod] = useState<BalancePaymentMethod>('UPI');
@@ -797,11 +801,19 @@ export function AdminBookingsSection({
     try {
       const token = await getToken();
       if (!token) throw new Error('Administrator session expired.');
-      const refund = await initiateAdminRefund(token, refundTarget.id, {
-        amountPaise: parsedInr !== null ? Math.round(parsedInr * 100) : null,
-        reason: refundReason.trim(),
-        paymentId: refundPaymentId || null,
-      });
+      const amountPaise = parsedInr !== null ? Math.round(parsedInr * 100) : null;
+      const paymentId = refundPaymentId || null;
+      const details = JSON.stringify([refundTarget.id, paymentId, amountPaise]);
+      if (refundAttemptRef.current?.details !== details) {
+        refundAttemptRef.current = { details, key: newIdempotencyKey() };
+      }
+      const refund = await initiateAdminRefund(
+        token,
+        refundTarget.id,
+        { amountPaise, reason: refundReason.trim(), paymentId },
+        refundAttemptRef.current.key,
+      );
+      refundAttemptRef.current = null;
       setRefundTarget(null);
       setRefundAmountInr('');
       setRefundReason('');
@@ -812,6 +824,13 @@ export function AdminBookingsSection({
       );
       await handleRefreshFromServer();
     } catch (err) {
+      // A clear refusal ends this attempt; a lost or unconfirmed reply keeps its key.
+      if (
+        err instanceof ApiError &&
+        (err.code === 'refund_rejected' || (err.status >= 400 && err.status < 500))
+      ) {
+        refundAttemptRef.current = null;
+      }
       setError(err instanceof Error ? err.message : 'Unable to initiate refund.');
     } finally {
       setIsBusy(false);
