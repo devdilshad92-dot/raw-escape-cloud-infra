@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import AdminRoleSlug, Trip
 from app.schemas.public import compact_how_to_reach
 from tests.test_promo_codes import _auth_headers, _batch
+from tests.trail_details import TRAIL_DETAILS
 
 POLICY = "  Full refund up to 15 days before departure.\n50% up to 7 days. No refund after.  "
 
@@ -112,6 +113,7 @@ async def test_trip_create_accepts_travel_info(
             "basePriceInr": 999,
             "coverImageUrl": "https://example.com/c.jpg",
             "coverImageAlt": "Cover",
+            **TRAIL_DETAILS,
             "howToReach": {"road": "Park at the base village."},
             "cancellationPolicy": "Non-refundable.",
         },

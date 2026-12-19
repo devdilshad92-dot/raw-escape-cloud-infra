@@ -512,10 +512,19 @@ Each itinerary day accepts two optional figures:
 - `altitudeFt`: the highest point reached that day, in feet (0–30000);
 - `distanceKm`: the distance walked that day, in km (0–100, decimals allowed).
 
-A trip's `showElevationProfile` toggle (default `false`) asks the trek page to draw the
-profile from these figures. On `PATCH`, leaving it out or sending `null` keeps the current
-value. `GET /api/public/trips/{slug}` returns the toggle and each day's figures, or
-`null` when a day has none.
+**Required on published treks.** `POST` and `PATCH /api/admin/trips` return `409` when the
+result would be published without a weather location (`latitude` and `longitude`), without
+itinerary days, or with a day that has no `altitudeFt` (`0` is valid). `PATCH` checks this
+when it publishes a trip or sends `itinerary`, `latitude` or `longitude`; other edits to an
+older incomplete trip still work. Drafts can be saved without them.
+
+Admin trip responses list what is absent in `missingTrailDetails` (plain text, empty when
+complete) and include `itinerary`, `inclusions`, `exclusions`, `pickupPoints` and
+`packingList`, so drafts and hidden trips can be edited. Restoring an older version that
+lacks these details keeps today's values for them.
+
+The trek page always draws the profile. `showElevationProfile` is still accepted and
+returned for compatibility but no longer hides it.
 
 ### Vibe badges
 
@@ -548,10 +557,10 @@ the defaults.
 
 ### Trail conditions and live weather
 
-Trips have optional admin fields:
+Trips have these admin fields:
 
-- `latitude` (−90 to 90) and `longitude` (−180 to 180), the base-camp location. Set both
-  or neither; a PATCH that would leave only one returns `409`.
+- `latitude` (−90 to 90) and `longitude` (−180 to 180), the base-camp location. Required on
+  published treks. Set both or neither; a PATCH that would leave only one returns `409`.
 - `trailCondition`: `CLEAR`, `SNOW_COVERED`, `MONSOON_LUSH`, `PERMIT_LIMITED` or `null`.
 - `trailStatusNote` (up to 200 characters; blank clears it).
 

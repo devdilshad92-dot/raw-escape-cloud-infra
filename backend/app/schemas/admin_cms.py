@@ -832,6 +832,14 @@ class AdminTripResponse(CamelModel):
     cover_image_url: str
     cover_image_alt: str
     gallery_images: list[GalleryImageSchema] = Field(default_factory=list)
+    # Content the editor needs for drafts and hidden trips, which have no public page.
+    itinerary: list[ItineraryDaySchema] = Field(default_factory=list)
+    inclusions: list[str] = Field(default_factory=list)
+    exclusions: list[str] = Field(default_factory=list)
+    pickup_points: list[PickupPointSchema] = Field(default_factory=list)
+    packing_list: list[PackingCategorySchema] = Field(default_factory=list)
+    # Weather and elevation details a published trip must have but this one lacks.
+    missing_trail_details: list[str] = Field(default_factory=list)
     category_ids: list[uuid.UUID]
     brochure_theme: BrochureThemeValue = DEFAULT_BROCHURE_THEME
     brochure_cover_layout: BrochureCoverLayoutValue = DEFAULT_BROCHURE_COVER_LAYOUT

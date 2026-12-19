@@ -13,6 +13,7 @@ from app.services.brochure.context import build_brochure_context
 from app.services.public_catalog import clean_packing_list
 from tests.test_brochures import _fake_batch, _fake_trip
 from tests.test_promo_codes import BOOKINGS_URL, _auth_headers, _batch, _booking_payload
+from tests.trail_details import TRAIL_DETAILS
 
 PACKING = [
     {"category": " Clothing ", "items": ["Fleece jacket", " ", "Rain poncho "]},
@@ -29,6 +30,7 @@ def _trip_payload(**overrides: object) -> dict[str, object]:
         "basePriceInr": 2999,
         "coverImageUrl": "https://example.com/cover.jpg",
         "coverImageAlt": "Kodachadri",
+        **TRAIL_DETAILS,
         "packingList": PACKING,
     }
     payload.update(overrides)

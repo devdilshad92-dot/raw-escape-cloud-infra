@@ -20,6 +20,7 @@ from app.models import (
     Trip,
 )
 from app.schemas.cms_depth import ContentVersionDetailResponse, ContentVersionSummaryResponse
+from app.services.trail_details import trail_fields_to_keep
 
 MAX_VERSIONS_PER_RESOURCE = 30
 
@@ -286,6 +287,8 @@ async def _changed_fields(db: AsyncSession, version: ContentVersion) -> list[str
         )
         current = snapshot_trip(trip) if trip else {}
         kept = _TRIP_EXCLUDED_FIELDS
+        if trip is not None:
+            kept |= trail_fields_to_keep(trip, version.snapshot)
 
     def comparable(field: str, value: Any) -> Any:
         return sorted(value or []) if field == "category_ids" else value
@@ -332,7 +335,11 @@ async def restore_content_version(
             )
             restored_id = str(updated.id)
         else:
-            data = {k: v for k, v in version.snapshot.items() if k not in _TRIP_EXCLUDED_FIELDS}
+            kept = _TRIP_EXCLUDED_FIELDS
+            live = await db.get(Trip, uuid.UUID(version.resource_id))
+            if live is not None:
+                kept |= trail_fields_to_keep(live, version.snapshot)
+            data = {k: v for k, v in version.snapshot.items() if k not in kept}
             # A category deleted since then is left out rather than blocking the restore.
             wanted = [uuid.UUID(str(c)) for c in data.get("category_ids") or []]
             data["category_ids"] = list(

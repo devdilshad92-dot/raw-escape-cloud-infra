@@ -393,6 +393,7 @@ async def test_admin_saves_and_returns_brochure_customizer_fields(
                     "description": "Check in.",
                     "stay": " Gulmarg ",
                     "meals": ["Dinner", "Breakfast", "Dinner"],
+                    "altitudeFt": 8690,
                 }
             ],
         },

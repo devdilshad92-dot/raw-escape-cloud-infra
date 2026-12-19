@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import create_access_token, hash_password
 from app.models import AdminRoleSlug, AdminUser
 from app.services.admin_auth import ensure_default_roles
+from tests.trail_details import TRAIL_DETAILS
 
 
 async def _super_admin_headers(db: AsyncSession) -> dict[str, str]:
@@ -37,6 +38,7 @@ def _trip(**overrides: object) -> dict[str, object]:
         "basePriceInr": 2599,
         "coverImageUrl": "https://example.com/netravathi.jpg",
         "coverImageAlt": "Netravathi Peak",
+        **TRAIL_DETAILS,
     }
     payload.update(overrides)
     return payload

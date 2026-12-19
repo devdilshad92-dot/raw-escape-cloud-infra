@@ -14,6 +14,7 @@ from app.core.security import create_access_token, hash_password
 from app.models import AdminRoleSlug, AdminUser, AuditLog, Batch, Booking, PromoCode, Trip
 from app.services.admin_auth import ensure_default_roles
 from app.services.pricing import PromoCodeError, calculate_price, normalize_promo_code
+from tests.trail_details import TRAIL_DETAILS
 
 PROMOS_URL = "/api/admin/promo-codes"
 QUOTE_URL = "/api/public/pricing/quote"
@@ -556,6 +557,7 @@ async def test_trip_group_discount_admin_rules(
         "basePriceInr": 12000,
         "coverImageUrl": "https://example.com/k.jpg",
         "coverImageAlt": "Kedarkantha",
+        **TRAIL_DETAILS,
     }
 
     for bad in (
