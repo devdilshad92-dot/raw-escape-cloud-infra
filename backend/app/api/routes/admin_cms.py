@@ -1,5 +1,6 @@
 import uuid
-from typing import Annotated
+from datetime import date
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,6 +51,13 @@ from app.schemas.admin_cms import (
     OnlineBookingStatusUpdateRequest,
 )
 from app.schemas.media import IdPhotoViewUrlResponse
+from app.schemas.reconciliation import (
+    FinanceEntryDecisionRequest,
+    ReceivablesResponse,
+    ReconciliationListResponse,
+    ReconciliationMarkRequest,
+    ReconciliationMarkResponse,
+)
 from app.services.admin_cms import (
     assign_batch_coordinator,
     create_admin_batch,
@@ -96,13 +104,21 @@ from app.services.booking_exports import (
 )
 from app.services.finance import (
     create_finance_entry,
+    decide_finance_entry,
     delete_finance_entry,
     get_batch_finance,
     get_finance_pnl,
     issue_finance_receipt_view_url,
+    list_pending_approvals,
     update_finance_entry,
 )
 from app.services.id_photos import issue_id_photo_view_url
+from app.services.reconciliation import (
+    build_receivables_xlsx,
+    get_receivables,
+    list_reconciliation_payments,
+    mark_reconciliation_payments,
+)
 from app.services.waitlist import trigger_waitlist_notifications
 
 admin_cms_router = APIRouter(prefix="/admin", tags=["admin-cms"])
@@ -145,6 +161,7 @@ _PNL_READ_GUARD = require_roles(
     AdminRoleSlug.FINANCE_MANAGER,
     granted_by=StaffCapability.MANAGE_EXPENSES,
 )
+_FINANCE_GUARD = require_roles(AdminRoleSlug.FINANCE_MANAGER)
 _EXPENSE_GUARD = require_roles(
     AdminRoleSlug.OPERATIONS_MANAGER,
     AdminRoleSlug.FINANCE_MANAGER,
@@ -690,6 +707,72 @@ async def admin_delete_finance_entry(
 ) -> Response:
     await delete_finance_entry(db, entry_id, admin=admin)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@admin_cms_router.get("/finance/approvals", response_model=list[AdminFinanceEntryResponse])
+async def admin_list_finance_approvals(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_FINANCE_GUARD)],
+) -> list[AdminFinanceEntryResponse]:
+    return await list_pending_approvals(db)
+
+
+@admin_cms_router.post(
+    "/finance/entries/{entry_id}/decision",
+    response_model=AdminFinanceEntryResponse,
+)
+async def admin_decide_finance_entry(
+    entry_id: uuid.UUID,
+    payload: FinanceEntryDecisionRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_FINANCE_GUARD)],
+) -> AdminFinanceEntryResponse:
+    return await decide_finance_entry(db, entry_id, payload, admin=admin)
+
+
+@admin_cms_router.get("/finance/receivables", response_model=ReceivablesResponse)
+async def admin_get_finance_receivables(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+) -> ReceivablesResponse:
+    return await get_receivables(db)
+
+
+@admin_cms_router.get("/finance/receivables.xlsx")
+async def admin_export_finance_receivables_xlsx(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+) -> Response:
+    report = await get_receivables(db)
+    data = build_receivables_xlsx(report)
+    return Response(
+        content=data,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="receivables.xlsx"'},
+    )
+
+
+@admin_cms_router.get("/finance/reconciliation", response_model=ReconciliationListResponse)
+async def admin_list_reconciliation(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_FINANCE_GUARD)],
+    from_date: Annotated[date | None, Query(alias="from")] = None,
+    to_date: Annotated[date | None, Query(alias="to")] = None,
+    state: Literal["open", "done", "all"] = "open",
+) -> ReconciliationListResponse:
+    return await list_reconciliation_payments(db, from_date=from_date, to_date=to_date, state=state)
+
+
+@admin_cms_router.post(
+    "/finance/reconciliation/mark",
+    response_model=ReconciliationMarkResponse,
+)
+async def admin_mark_reconciliation(
+    payload: ReconciliationMarkRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_FINANCE_GUARD)],
+) -> ReconciliationMarkResponse:
+    return await mark_reconciliation_payments(db, payload, admin=admin)
 
 
 @admin_cms_router.get("/audit-logs", response_model=list[AuditLogResponse])

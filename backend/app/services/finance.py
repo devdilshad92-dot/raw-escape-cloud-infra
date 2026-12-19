@@ -13,10 +13,11 @@ from decimal import Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.clock import BUSINESS_TZ, today_ist
 from app.core.config import get_settings
-from app.core.exceptions import AppError, ForbiddenError, NotFoundError
+from app.core.exceptions import AppError, ConflictError, ForbiddenError, NotFoundError
 from app.core.permissions import capability_override
 from app.integrations.s3.client import S3Presigner
 from app.models import (
@@ -26,12 +27,15 @@ from app.models import (
     AuditLog,
     Batch,
     Booking,
+    FinanceApprovalStatus,
     FinanceEntry,
     FinanceEntryKind,
     Payment,
     Refund,
+    SiteSettings,
     StaffCapability,
     Trip,
+    VendorBill,
 )
 from app.schemas.admin_cms import (
     AdminBatchFinanceResponse,
@@ -42,7 +46,11 @@ from app.schemas.admin_cms import (
     AdminFinancePnlResponse,
     AdminMonthlyPnlSummary,
 )
+from app.schemas.departures import resolve_operations_config
 from app.schemas.media import IdPhotoViewUrlResponse
+from app.schemas.reconciliation import FinanceEntryDecisionRequest
+from app.services.notifications import notify
+from app.services.public_catalog import format_paise
 
 _MONTH_RE = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])$")
 _RECEIPT_KEY_RE = re.compile(r"^private/expense_receipt/[0-9a-f]{32}\.(jpg|png|webp|pdf)$")
@@ -98,6 +106,47 @@ def _validate_receipt_key(key: str | None) -> str | None:
     return key
 
 
+def approved_entries_filter() -> ColumnElement[bool]:
+    """Shared predicate selecting APPROVED ledger entries for profit, summary, and exports."""
+    return FinanceEntry.approval_status == FinanceApprovalStatus.APPROVED.value
+
+
+def _is_finance_or_super(admin: AdminUser) -> bool:
+    return admin.role.slug in {
+        AdminRoleSlug.SUPER_ADMIN.value,
+        AdminRoleSlug.FINANCE_MANAGER.value,
+    }
+
+
+async def _get_approval_threshold_inr(db: AsyncSession) -> int | None:
+    raw = await db.scalar(
+        select(SiteSettings.operations_config).order_by(SiteSettings.id.asc()).limit(1)
+    )
+    return resolve_operations_config(raw).expense_approval_threshold_inr
+
+
+def _requires_approval(
+    *, admin: AdminUser, kind: str, amount_paise: int, threshold_inr: int | None
+) -> bool:
+    if threshold_inr is None:
+        return False
+    if kind != FinanceEntryKind.EXPENSE.value:
+        return False
+    if _is_finance_or_super(admin):
+        return False
+    return amount_paise > threshold_inr * 100
+
+
+async def _assert_not_linked_to_vendor_bill(db: AsyncSession, entry_id: uuid.UUID) -> None:
+    linked = await db.scalar(
+        select(VendorBill.id).where(VendorBill.finance_entry_id == entry_id).limit(1)
+    )
+    if linked is not None:
+        raise ConflictError(
+            "This expense is linked to a vendor bill. Edit or cancel it from Vendors."
+        )
+
+
 def _entry_response(entry: FinanceEntry) -> AdminFinanceEntryResponse:
     return AdminFinanceEntryResponse(
         id=entry.id,
@@ -108,6 +157,10 @@ def _entry_response(entry: FinanceEntry) -> AdminFinanceEntryResponse:
         entry_date=entry.entry_date,
         note=entry.note,
         has_receipt=bool(entry.receipt_object_key),
+        approval_status=entry.approval_status,
+        decided_by_admin_id=entry.decided_by_admin_id,
+        decided_at=entry.decided_at,
+        decision_note=entry.decision_note,
         created_by_admin_id=entry.created_by_admin_id,
         updated_by_admin_id=entry.updated_by_admin_id,
         created_at=entry.created_at,
@@ -141,6 +194,7 @@ async def _batch_pnl_rows(
     refunded: dict[uuid.UUID, int] = {}
     margins: dict[uuid.UUID, int] = defaultdict(int)
     expenses: dict[uuid.UUID, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    pending_expenses: dict[uuid.UUID, int] = defaultdict(int)
     if batch_ids:
         paid = await db.execute(
             select(Booking.batch_id, func.coalesce(func.sum(Payment.amount_paise), 0))
@@ -163,7 +217,7 @@ async def _batch_pnl_rows(
                 FinanceEntry.category,
                 func.sum(FinanceEntry.amount_paise),
             )
-            .where(FinanceEntry.batch_id.in_(batch_ids))
+            .where(FinanceEntry.batch_id.in_(batch_ids), approved_entries_filter())
             .group_by(FinanceEntry.batch_id, FinanceEntry.kind, FinanceEntry.category)
         )
         for batch_id, kind, category, total in lines.all():
@@ -171,6 +225,16 @@ async def _batch_pnl_rows(
                 margins[batch_id] += int(total)
             elif kind == FinanceEntryKind.EXPENSE.value:
                 expenses[batch_id][category] += int(total)
+        pending_lines = await db.execute(
+            select(FinanceEntry.batch_id, func.coalesce(func.sum(FinanceEntry.amount_paise), 0))
+            .where(
+                FinanceEntry.batch_id.in_(batch_ids),
+                FinanceEntry.kind == FinanceEntryKind.EXPENSE.value,
+                FinanceEntry.approval_status == FinanceApprovalStatus.PENDING.value,
+            )
+            .group_by(FinanceEntry.batch_id)
+        )
+        pending_expenses = {batch_id: int(total) for batch_id, total in pending_lines.all()}
 
     rows: list[AdminBatchPnlRow] = []
     for batch, trip_title in batch_rows:
@@ -194,6 +258,7 @@ async def _batch_pnl_rows(
                 refunded_paise=gave_back,
                 margin_paise=margin,
                 expense_paise=expense_total,
+                pending_expenses_paise=pending_expenses.get(batch.id, 0),
                 expense_by_category_paise=by_category,
                 net_profit_paise=(got - gave_back) + margin - expense_total,
             )
@@ -229,7 +294,11 @@ async def _monthly_summary(db: AsyncSession, year: int, month: int) -> AdminMont
     overhead_by_category: dict[str, int] = defaultdict(int)
     lines = await db.execute(
         select(FinanceEntry.kind, FinanceEntry.category, func.sum(FinanceEntry.amount_paise))
-        .where(FinanceEntry.entry_date >= start_day, FinanceEntry.entry_date < end_day)
+        .where(
+            FinanceEntry.entry_date >= start_day,
+            FinanceEntry.entry_date < end_day,
+            approved_entries_filter(),
+        )
         .group_by(FinanceEntry.kind, FinanceEntry.category)
     )
     for kind, category, total in lines.all():
@@ -272,6 +341,7 @@ async def get_finance_pnl(db: AsyncSession, *, month: str | None = None) -> Admi
                 FinanceEntry.kind == FinanceEntryKind.OVERHEAD.value,
                 FinanceEntry.entry_date >= start_day,
                 FinanceEntry.entry_date < end_day,
+                approved_entries_filter(),
             )
             .order_by(FinanceEntry.entry_date.desc(), FinanceEntry.created_at.desc())
         )
@@ -331,14 +401,24 @@ async def create_finance_entry(
     if payload.batch_id is not None and await db.get(Batch, payload.batch_id) is None:
         raise NotFoundError("Batch was not found.")
 
+    amount_paise = _to_paise(payload.amount_inr)
+    threshold_inr = await _get_approval_threshold_inr(db)
+    approval_status = (
+        FinanceApprovalStatus.PENDING.value
+        if _requires_approval(
+            admin=admin, kind=payload.kind, amount_paise=amount_paise, threshold_inr=threshold_inr
+        )
+        else FinanceApprovalStatus.APPROVED.value
+    )
     entry = FinanceEntry(
         kind=payload.kind,
         category=category,
         batch_id=payload.batch_id,
-        amount_paise=_to_paise(payload.amount_inr),
+        amount_paise=amount_paise,
         entry_date=payload.entry_date or today_ist(),
         note=payload.note,
         receipt_object_key=_validate_receipt_key(payload.receipt_object_key),
+        approval_status=approval_status,
         created_by_admin_id=admin.id,
         updated_by_admin_id=admin.id,
     )
@@ -367,6 +447,7 @@ async def update_finance_entry(
     admin: AdminUser,
 ) -> AdminFinanceEntryResponse:
     entry = await _get_entry(db, entry_id)
+    await _assert_not_linked_to_vendor_bill(db, entry.id)
     _assert_kind_allowed(admin, entry.kind)
     fields = payload.model_fields_set
     if "category" in fields and payload.category is not None:
@@ -379,6 +460,17 @@ async def update_finance_entry(
         entry.note = payload.note
     if "receipt_object_key" in fields:
         entry.receipt_object_key = _validate_receipt_key(payload.receipt_object_key)
+    threshold_inr = await _get_approval_threshold_inr(db)
+    if entry.approval_status in {
+        FinanceApprovalStatus.PENDING.value,
+        FinanceApprovalStatus.REJECTED.value,
+    } or _requires_approval(
+        admin=admin, kind=entry.kind, amount_paise=entry.amount_paise, threshold_inr=threshold_inr
+    ):
+        entry.approval_status = FinanceApprovalStatus.PENDING.value
+        entry.decided_by_admin_id = None
+        entry.decided_at = None
+        entry.decision_note = None
     entry.updated_by_admin_id = admin.id
     _audit(db, admin=admin, action="finance.entry_updated", entry=entry)
     await db.commit()
@@ -388,10 +480,85 @@ async def update_finance_entry(
 
 async def delete_finance_entry(db: AsyncSession, entry_id: uuid.UUID, *, admin: AdminUser) -> None:
     entry = await _get_entry(db, entry_id)
+    await _assert_not_linked_to_vendor_bill(db, entry.id)
     _assert_kind_allowed(admin, entry.kind)
     _audit(db, admin=admin, action="finance.entry_deleted", entry=entry)
     await db.delete(entry)
     await db.commit()
+
+
+async def list_pending_approvals(db: AsyncSession) -> list[AdminFinanceEntryResponse]:
+    """Pending expenses, oldest first, with who logged each one and for which departure."""
+    rows = (
+        await db.execute(
+            select(FinanceEntry, Batch.batch_code, Trip.title, AdminUser.full_name)
+            .outerjoin(Batch, Batch.id == FinanceEntry.batch_id)
+            .outerjoin(Trip, Trip.id == Batch.trip_id)
+            .outerjoin(AdminUser, AdminUser.id == FinanceEntry.created_by_admin_id)
+            .where(FinanceEntry.approval_status == FinanceApprovalStatus.PENDING.value)
+            .order_by(FinanceEntry.created_at.asc(), FinanceEntry.id.asc())
+        )
+    ).all()
+    return [
+        _entry_response(entry).model_copy(
+            update={"batch_code": code, "trip_title": title, "created_by_name": name}
+        )
+        for entry, code, title, name in rows
+    ]
+
+
+async def decide_finance_entry(
+    db: AsyncSession,
+    entry_id: uuid.UUID,
+    payload: FinanceEntryDecisionRequest,
+    *,
+    admin: AdminUser,
+) -> AdminFinanceEntryResponse:
+    entry = await _get_entry(db, entry_id)
+    if entry.approval_status != FinanceApprovalStatus.PENDING.value:
+        raise ConflictError("Only pending finance entries can be approved or rejected.")
+    if (
+        entry.created_by_admin_id == admin.id
+        and admin.role.slug != AdminRoleSlug.SUPER_ADMIN.value
+    ):
+        raise ConflictError("You cannot approve or reject your own expense.")
+
+    entry.approval_status = payload.decision
+    entry.decided_by_admin_id = admin.id
+    entry.decided_at = datetime.now(UTC)
+    entry.decision_note = payload.note
+    entry.updated_by_admin_id = admin.id
+
+    action_word = (
+        "approved" if payload.decision == FinanceApprovalStatus.APPROVED.value else "rejected"
+    )
+    notify(
+        db,
+        entry.created_by_admin_id,
+        kind=f"expense_{action_word}",
+        title=f"Expense {format_paise(entry.amount_paise)} ({entry.category}) was {action_word}",
+        tab="money",
+        batch_id=entry.batch_id,
+        actor_admin_id=admin.id,
+    )
+    db.add(
+        AuditLog(
+            actor_admin_id=admin.id,
+            action=f"finance.entry_{action_word}",
+            resource_type="finance_entry",
+            resource_id=str(entry.id),
+            details={
+                "decision": payload.decision,
+                "amount_paise": entry.amount_paise,
+                "category": entry.category,
+                "batch_id": str(entry.batch_id) if entry.batch_id else None,
+                "note": payload.note,
+            },
+        )
+    )
+    await db.commit()
+    await db.refresh(entry)
+    return _entry_response(entry)
 
 
 async def issue_finance_receipt_view_url(

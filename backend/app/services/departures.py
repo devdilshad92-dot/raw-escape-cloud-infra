@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.clock import today_ist
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import ForbiddenError, NotFoundError
 from app.core.permissions import has_capability
 from app.models import (
     AdminRoleSlug,
@@ -294,8 +294,22 @@ async def update_operations_config(
     row = await db.scalar(select(SiteSettings).order_by(SiteSettings.id.asc()).limit(1))
     if row is None:
         raise NotFoundError("Site settings have not been initialized yet.")
-    old_dump = resolve_operations_config(row.operations_config).model_dump(mode="json")
+    old_config = resolve_operations_config(row.operations_config)
+    old_dump = old_config.model_dump(mode="json")
     new_dump = payload.model_dump(mode="json")
+    # A client that does not know this field must neither clear it nor be refused.
+    threshold_sent = "expense_approval_threshold_inr" in payload.model_fields_set
+    if not threshold_sent:
+        new_dump["expense_approval_threshold_inr"] = old_config.expense_approval_threshold_inr
+    if (
+        threshold_sent
+        and payload.expense_approval_threshold_inr != old_config.expense_approval_threshold_inr
+        and admin.role.slug
+        not in {AdminRoleSlug.SUPER_ADMIN.value, AdminRoleSlug.FINANCE_MANAGER.value}
+    ):
+        raise ForbiddenError(
+            "Only finance or super admin may change the expense approval threshold."
+        )
     changed_fields = sorted(key for key in new_dump if new_dump[key] != old_dump.get(key))
     row.operations_config = new_dump
     _record_audit(

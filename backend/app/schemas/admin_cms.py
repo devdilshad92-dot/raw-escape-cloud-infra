@@ -1154,6 +1154,14 @@ class AdminFinanceEntryResponse(CamelModel):
     entry_date: date
     note: str | None = None
     has_receipt: bool = False
+    approval_status: str = "APPROVED"
+    decided_by_admin_id: uuid.UUID | None = None
+    decided_at: datetime | None = None
+    decision_note: str | None = None
+    # Filled in the approvals queue only.
+    batch_code: str | None = None
+    trip_title: str | None = None
+    created_by_name: str | None = None
     created_by_admin_id: uuid.UUID | None = None
     updated_by_admin_id: uuid.UUID | None = None
     created_at: datetime
@@ -1197,6 +1205,7 @@ class AdminBatchPnlRow(CamelModel):
     refunded_paise: int
     margin_paise: int
     expense_paise: int
+    pending_expenses_paise: int = 0
     expense_by_category_paise: dict[str, int] = Field(default_factory=dict)
     net_profit_paise: int
 

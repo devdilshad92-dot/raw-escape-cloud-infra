@@ -56,6 +56,7 @@ async def test_operations_settings_defaults_update_and_cms_isolation(
         "detailsAlertDays": 10,
         "minSeatsAlertDays": 8,
         "leadStaleHours": 48,
+        "expenseApprovalThresholdInr": None,
     }
     put_res = await client.put("/api/admin/operations-settings", headers=ops, json=custom)
     assert put_res.status_code == 200
