@@ -25,6 +25,8 @@ class S3Presigner(Protocol):
 
     def head_object(self, *, bucket: str, object_key: str) -> dict[str, Any]: ...
 
+    def delete_prefix(self, *, bucket: str, prefix: str) -> int: ...
+
 
 class Boto3S3Presigner:
     """AWS S3 presigner backed by boto3 using standard IAM role / environment credentials."""
@@ -71,6 +73,28 @@ class Boto3S3Presigner:
 
     def head_object(self, *, bucket: str, object_key: str) -> dict[str, Any]:
         return dict(self._client.head_object(Bucket=bucket, Key=object_key))
+
+    def delete_prefix(self, *, bucket: str, prefix: str) -> int:
+        """Delete every object under a prefix and return how many there were.
+
+        Needs s3:ListBucket and s3:DeleteObject. In a versioned bucket the old versions stay
+        until a lifecycle rule removes them.
+        """
+        deleted = 0
+        pages = self._client.get_paginator("list_objects_v2").paginate(
+            Bucket=bucket, Prefix=prefix
+        )
+        for page in pages:
+            keys = [{"Key": item["Key"]} for item in page.get("Contents", [])]
+            if not keys:
+                continue
+            result = self._client.delete_objects(
+                Bucket=bucket, Delete={"Objects": keys, "Quiet": True}
+            )
+            if result.get("Errors"):
+                raise RuntimeError(f"S3 could not delete {len(result['Errors'])} object(s).")
+            deleted += len(keys)
+        return deleted
 
 
 def get_s3_presigner() -> S3Presigner:
