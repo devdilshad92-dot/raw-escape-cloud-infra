@@ -1782,3 +1782,39 @@ on admin, public detail, and content-version snapshots.
 
 Every write to form options (`form_options.updated`) and trek templates writes an `AuditLog` row.
 There is no template apply endpoint.
+
+## Safety and operations (Upgrade 4.1)
+
+### Waivers
+
+Off until a super admin publishes a text. Published versions are never edited. A new version replaces the old one, and earlier signatures still count. A changed name, a change between adult and minor, or a move to another departure needs a new signature. Signed copies are kept.
+
+| Endpoint | Who | Purpose |
+| --- | --- | --- |
+| `GET /admin/waivers` | Ops, super admin | Versions, with signature counts |
+| `POST /admin/waivers`, `PUT` or `DELETE /admin/waivers/{id}` | Super admin | Drafts only |
+| `POST /admin/waivers/{id}/publish`, `/retire` | Super admin | Switch a version on or off |
+| `GET /admin/bookings/{id}/waivers` | Ops, the departure's leader | The text and who has signed |
+| `POST /admin/bookings/{id}/travelers/{travelerId}/waiver` | Ops, the departure's leader | Sign on the staff member's device, until the trek ends |
+| `GET /admin/bookings/{id}/travelers/{travelerId}/waiver.pdf` | Ops, the departure's leader | Signed copy |
+| `GET /public/bookings/{ref}/waivers` | Booking holder | The text and who has signed |
+| `POST /public/bookings/{ref}/travelers/{travelerId}/waiver` | Booking holder | Sign, up to the start date |
+| `GET /public/bookings/{ref}/travelers/{travelerId}/waiver.pdf` | Booking holder | Signed copy |
+
+Sign body: `waiverId`, `agreed: true`, `signerName`, `signatureKind` (`DRAWN` or `TYPED`), `strokes` (flat `[x, y, ...]` lines on a 1000 x 400 canvas), and when needed `dateOfBirth`, `guardianRelationship` and `guardianPhone`. Adults sign with the name on the booking. Error codes: `date_of_birth_required`, `guardian_required`, `signer_mismatch`. While a waiver is published, readiness has a mandatory `waivers_signed` check.
+
+### Emergency contacts
+
+Every contact now has a `relationship`. `POST /public/bookings` with named travellers needs the lead's contact name, phone and relationship. The others add theirs on the booking pass. Readiness counts travellers, not bookings, so a departure is not ready until each one has a contact. The safety profile no longer copies the lead's contact to everyone.
+
+### ID photo deletion
+
+`python -m app.workers.id_photo_retention`, once a day. See `docs/deployment/app-requirements.md`.
+
+### Gear in cancellations
+
+Cancelling a whole booking gives back all uncollected gear at full price, whatever the fare's refund percentage. Gear counts as uncollected when it is marked `NOT_ISSUED`, or when nobody recorded it and the trek has not started. Handed-over gear stays charged. A no-show follows the policy. For part of a group, staff choose the gear. The preview adds `cancelledGear`, `gearValueInr` and `gearChargeInr`. Nothing is paid out until staff make the refund.
+
+### Invoice signature and stamp
+
+Super admin only: `POST /admin/billing/images/{SIGNATURE|STAMP}` (multipart `file`, up to 2 MB) and `GET /admin/billing/images/{id}`. Images are stored in the database, never in public media. Save the id in `PUT /admin/billing/settings` as `signatureImageId` or `stampImageId`, with optional `signatoryName` and `signatoryTitle`. Only documents issued after that carry them, and drafts never do.
