@@ -329,6 +329,7 @@ class Traveler(TimestampMixin, Base):
     no_show_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     emergency_contact_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
     emergency_contact_phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    emergency_contact_relationship: Mapped[str | None] = mapped_column(String(40), nullable=True)
     medical_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Private S3 key of the traveller's ID photo for forest permits; never exposed or logged.
     id_photo_object_key: Mapped[str | None] = mapped_column(String(300), nullable=True)
@@ -355,6 +356,13 @@ class Traveler(TimestampMixin, Base):
     )
 
     booking: Mapped["Booking"] = relationship(back_populates="travelers")
+
+    @property
+    def has_emergency_contact(self) -> bool:
+        return bool(
+            (self.emergency_contact_name or "").strip()
+            and (self.emergency_contact_phone or "").strip()
+        )
 
     @property
     def id_photo_uploaded(self) -> bool:

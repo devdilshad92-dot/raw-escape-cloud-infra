@@ -7,6 +7,7 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import AdminRoleSlug, Batch, Booking, BookingStatus, SiteSettings, Trip
+from tests.contacts import LEAD_CONTACT
 from tests.test_promo_codes import _auth_headers
 
 BOOKING_BODY = {
@@ -14,7 +15,7 @@ BOOKING_BODY = {
     "leadName": "Asha Nair",
     "leadEmail": "asha@example.com",
     "leadPhone": "+919845000011",
-    "travelers": [{"fullName": "Asha Nair"}],
+    "travelers": [{"fullName": "Asha Nair", **LEAD_CONTACT}],
 }
 
 

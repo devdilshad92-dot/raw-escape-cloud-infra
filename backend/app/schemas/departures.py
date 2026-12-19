@@ -162,6 +162,7 @@ class DepartureTravelerRow(CamelModel):
     forest_permit_taken: bool = False
     emergency_contact_name: str | None = None
     emergency_contact_phone: str | None = None
+    emergency_contact_relationship: str | None = None
     vehicle_id: uuid.UUID | None = None
     room_id: uuid.UUID | None = None
 

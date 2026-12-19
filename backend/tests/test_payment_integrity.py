@@ -52,6 +52,7 @@ from app.services.payment import (
     verify_balance_payment,
     verify_payment_callback,
 )
+from tests.contacts import LEAD_CONTACT_FIELDS
 
 
 @pytest.fixture(autouse=True)
@@ -215,7 +216,7 @@ async def _create_confirmed_booking(
             lead_phone="+919876543210",
             payment_option=payment_option,
             travelers=[
-                {"full_name": "Asha Menon", "age": 26},
+                {"full_name": "Asha Menon", "age": 26, **LEAD_CONTACT_FIELDS},
                 {"full_name": "Binu Raj", "age": 28},
             ][:seat_count],
         ),
@@ -1356,6 +1357,7 @@ async def test_traveler_order_persists_and_safety_profile_targets_first(
         SafetyProfileUpdateRequest(
             emergency_contact_name="Emergency Lead",
             emergency_contact_phone="+919800000001",
+            emergency_contact_relationship="Parent",
             blood_group="O+",
             medical_notes="Asthma inhaler",
             waiver_accepted=True,
@@ -1381,6 +1383,9 @@ async def test_traveler_order_persists_and_safety_profile_targets_first(
     assert [t.id for t in reloaded.travelers] == [first_id, second_id]
     assert reloaded.travelers[0].medical_notes == "Asthma inhaler"
     assert reloaded.travelers[1].medical_notes is None
+    # The second traveller may have someone else to call, so nothing is copied to them.
+    assert reloaded.travelers[0].emergency_contact_relationship == "Parent"
+    assert reloaded.travelers[1].has_emergency_contact is False
 
 
 # --- Booking verify-then-webhook & webhook-then-verify seat totals ---

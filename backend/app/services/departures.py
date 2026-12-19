@@ -130,12 +130,9 @@ def booking_details_missing(booking: Booking) -> int:
     return max(0, booking.seat_count - complete)
 
 
-def booking_has_emergency_contact(booking: Booking) -> bool:
-    """True when at least one traveller on the booking has an emergency contact name and phone."""
-    return any(
-        (t.emergency_contact_name or "").strip() and (t.emergency_contact_phone or "").strip()
-        for t in booking.travelers
-    )
+def emergency_contacts_missing(booking: Booking) -> int:
+    """Count seats whose traveller has no emergency contact name and phone."""
+    return max(0, booking.seat_count - sum(t.has_emergency_contact for t in booking.travelers))
 
 
 def effective_min_seats(
@@ -227,12 +224,12 @@ def evaluate_readiness(
         )
     )
 
-    missing_ec = sum(1 for b in active_bookings if not booking_has_emergency_contact(b))
+    missing_ec = sum(emergency_contacts_missing(b) for b in active_bookings)
     ec_done = has_active and missing_ec == 0
     if not has_active:
         ec_detail: str | None = "No active bookings"
     elif missing_ec > 0:
-        ec_detail = f"{missing_ec} of {len(active_bookings)} booking(s) missing"
+        ec_detail = f"{missing_ec} of {active_seats} traveller(s) missing"
     else:
         ec_detail = None
     checks.append(
@@ -614,6 +611,7 @@ async def get_departure_detail(
                         forest_permit_taken=t.forest_permit_taken,
                         emergency_contact_name=t.emergency_contact_name,
                         emergency_contact_phone=t.emergency_contact_phone,
+                        emergency_contact_relationship=t.emergency_contact_relationship,
                         vehicle_id=t.vehicle_id,
                         room_id=t.room_id,
                     )

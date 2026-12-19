@@ -774,6 +774,7 @@ async def scan_checkin_code(
                 forest_permit_taken=t.forest_permit_taken,
                 emergency_contact_name=t.emergency_contact_name,
                 emergency_contact_phone=t.emergency_contact_phone,
+                emergency_contact_relationship=t.emergency_contact_relationship,
                 vehicle_id=t.vehicle_id,
                 room_id=t.room_id,
             )

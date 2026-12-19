@@ -270,6 +270,7 @@ def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
         "Phone",
         "Emergency Contact",
         "Emergency Phone",
+        "Emergency Relationship",
         "Blood Group",
         "Medical Notes",
         "Waiver Status",
@@ -303,6 +304,7 @@ def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
                     sanitize_excel_cell(b.lead_phone),
                     "",
                     "",
+                    "",
                     blood_group,
                     booking_medical,
                     waiver_status,
@@ -326,6 +328,7 @@ def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
                     sanitize_excel_cell(t.phone or b.lead_phone),
                     sanitize_excel_cell(t.emergency_contact_name or ""),
                     sanitize_excel_cell(t.emergency_contact_phone or ""),
+                    sanitize_excel_cell(t.emergency_contact_relationship or ""),
                     blood_group,
                     sanitize_excel_cell(t.medical_notes or b.medical_notes or ""),
                     waiver_status,
@@ -377,6 +380,8 @@ def build_manifest_pdf(bookings: list[Booking]) -> bytes:
         for idx, t in enumerate(b.travelers or []):
             ec_name = html.escape(t.emergency_contact_name or "Missing")
             ec_phone = html.escape(t.emergency_contact_phone or "—")
+            if t.emergency_contact_relationship:
+                ec_name += f" ({html.escape(t.emergency_contact_relationship)})"
             t_name = html.escape(t.full_name)
             t_age = f", {t.age}y" if t.age else ""
             t_phone = html.escape(t.phone or b.lead_phone)
