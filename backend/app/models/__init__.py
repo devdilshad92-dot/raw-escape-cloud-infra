@@ -31,7 +31,12 @@ from app.models.enquiry_lead import (
     LeadStatus,
 )
 from app.models.faq import Faq
-from app.models.finance import FINANCE_CATEGORIES, FinanceEntry, FinanceEntryKind
+from app.models.finance import (
+    FINANCE_CATEGORIES,
+    FinanceApprovalStatus,
+    FinanceEntry,
+    FinanceEntryKind,
+)
 from app.models.payment import Payment, PaymentPurpose, Refund, WebhookEvent
 from app.models.productivity import (
     AdminNotification,
@@ -47,6 +52,14 @@ from app.models.settings import SiteSettings
 from app.models.social_gallery import SocialGalleryItem
 from app.models.trip import TrailCondition, Trip, TripAvailability, trip_categories
 from app.models.trip_question import TripQuestion
+from app.models.vendor import (
+    VENDOR_BILL_TO_EXPENSE_CATEGORY,
+    Vendor,
+    VendorBill,
+    VendorCategory,
+    VendorPayment,
+    VendorPaymentMethod,
+)
 from app.models.waitlist import BatchWaitlistEntry
 from app.models.weather import WeatherForecastCache
 
@@ -78,6 +91,7 @@ __all__ = [
     "EnquiryLead",
     "Faq",
     "FINANCE_CATEGORIES",
+    "FinanceApprovalStatus",
     "FinanceEntry",
     "FinanceEntryKind",
     "LeadGroupSize",
@@ -101,6 +115,12 @@ __all__ = [
     "TripAvailability",
     "Trip",
     "TripQuestion",
+    "VENDOR_BILL_TO_EXPENSE_CATEGORY",
+    "Vendor",
+    "VendorBill",
+    "VendorCategory",
+    "VendorPayment",
+    "VendorPaymentMethod",
     "WeatherForecastCache",
     "WebhookEvent",
     "promo_code_trips",
