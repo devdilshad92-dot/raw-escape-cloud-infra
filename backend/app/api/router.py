@@ -18,6 +18,7 @@ from app.api.routes.admin_vendors import admin_vendors_router
 from app.api.routes.bookings import bookings_router, pricing_router
 from app.api.routes.brochures import admin_brochure_router, public_brochure_router
 from app.api.routes.certificates import public_certificates_router
+from app.api.routes.cms_depth import admin_cms_depth_router, public_cms_depth_router
 from app.api.routes.faqs import admin_faqs_router, public_faqs_router
 from app.api.routes.leads import (
     admin_leads_router,
@@ -30,6 +31,7 @@ from app.api.routes.payments import (
     public_payments_router,
     webhooks_router,
 )
+from app.api.routes.portal import admin_change_requests_router, public_portal_router
 from app.api.routes.public import public_router
 from app.api.routes.questions import admin_questions_router, public_questions_router
 from app.api.routes.system import status_router
@@ -38,6 +40,8 @@ from app.api.routes.waitlist import admin_waitlist_router, public_waitlist_route
 api_router = APIRouter(prefix="/api")
 api_router.include_router(admin_auth_router)
 api_router.include_router(admin_booking_actions_router)
+api_router.include_router(admin_change_requests_router)
+api_router.include_router(admin_cms_depth_router)
 api_router.include_router(admin_cms_router)
 api_router.include_router(admin_customers_router)
 api_router.include_router(admin_departures_router)
@@ -66,6 +70,8 @@ api_router.include_router(public_leads_router)
 api_router.include_router(public_marketing_router)
 api_router.include_router(public_brochure_router)
 api_router.include_router(public_certificates_router)
+api_router.include_router(public_cms_depth_router)
+api_router.include_router(public_portal_router)
 api_router.include_router(public_questions_router)
 api_router.include_router(public_faqs_router)
 api_router.include_router(public_waitlist_router)

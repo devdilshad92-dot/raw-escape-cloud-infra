@@ -22,6 +22,7 @@ from app.models import (
     BookingStatus,
     BookingStatusHistory,
     Category,
+    ContentVersionResourceType,
     Payment,
     PaymentPurpose,
     Quotation,
@@ -97,9 +98,15 @@ from app.services.admin_team import normalize_staff_name, resolve_referring_staf
 from app.services.batch_access import ensure_batch_access, is_batch_scoped
 from app.services.booking import _as_utc, transition_booking_status
 from app.services.certificates import issue_certificates
+from app.services.content_versions import (
+    record_content_version,
+    snapshot_settings,
+    snapshot_trip,
+)
 from app.services.departures import ACTIVE_BOOKING_STATUSES
 from app.services.leads import convert_leads_for_booking
 from app.services.public_catalog import clean_gear_items, clean_packages
+from app.services.redirects import create_slug_redirect, rename_trip_references
 
 
 def _record_audit(
@@ -250,6 +257,12 @@ def _to_trip_response(trip: Trip) -> AdminTripResponse:
         availability_status=trip.availability_status,
         reopens_label=trip.reopens_label,
         seasonal_notice=trip.seasonal_notice,
+        publish_at=_as_utc(trip.publish_at),
+        unpublish_at=_as_utc(trip.unpublish_at),
+        seo_title=trip.seo_title,
+        seo_description=trip.seo_description,
+        seo_image_url=trip.seo_image_url,
+        seo_noindex=trip.seo_noindex,
         created_at=_as_utc(trip.created_at) or datetime.now(UTC),
         updated_at=_as_utc(trip.updated_at) or datetime.now(UTC),
     )
@@ -303,6 +316,13 @@ async def upsert_admin_settings(
         await db.flush()
         action = "settings.created"
     else:
+        await record_content_version(
+            db,
+            resource_type=ContentVersionResourceType.SETTINGS,
+            resource_id=str(row.id),
+            snapshot=snapshot_settings(row),
+            created_by=admin.id,
+        )
         for field, value in data.items():
             setattr(row, field, value)
         action = "settings.updated"
@@ -652,7 +672,9 @@ async def create_admin_trip(
         raise ConflictError(f"Trip slug '{payload.slug}' already exists.")
 
     categories = await _resolve_categories(db, payload.category_ids)
-    data = payload.model_dump(mode="json", exclude={"category_ids"})
+    data = payload.model_dump(mode="json", exclude={"category_ids", "publish_at", "unpublish_at"})
+    data["publish_at"] = payload.publish_at
+    data["unpublish_at"] = payload.unpublish_at
     data["how_to_reach"] = compact_how_to_reach(data.get("how_to_reach"))
     trip = Trip(**data, categories=categories)
     db.add(trip)
@@ -688,7 +710,13 @@ async def update_admin_trip(
     if trip is None:
         raise NotFoundError("Trip was not found.")
 
+    # Taken before anything below touches the trip (categories are replaced early on).
+    previous = snapshot_trip(trip)
     changes = payload.model_dump(mode="json", exclude_unset=True)
+    if "publish_at" in changes:
+        changes["publish_at"] = payload.publish_at
+    if "unpublish_at" in changes:
+        changes["unpublish_at"] = payload.unpublish_at
     if "how_to_reach" in changes:
         changes["how_to_reach"] = compact_how_to_reach(changes["how_to_reach"])
     for flag_field in ("show_elevation_profile", "requires_permit"):
@@ -724,8 +752,40 @@ async def update_admin_trip(
     if (merged_min_seats is None) != (merged_percent is None):
         raise ConflictError(GROUP_DISCOUNT_PAIR_MESSAGE)
 
+    if "publish_at" in changes or "unpublish_at" in changes:
+        merged_pub = _as_utc(changes.get("publish_at", trip.publish_at))
+        merged_unpub = _as_utc(changes.get("unpublish_at", trip.unpublish_at))
+        if merged_pub is not None and merged_unpub is not None and merged_unpub <= merged_pub:
+            raise ConflictError("unpublishAt must be after publishAt.")
+
+    old_slug = trip.slug
+    new_slug = changes.get("slug", old_slug)
+    if new_slug != old_slug:
+        conflict = await db.scalar(
+            select(Trip.id).where(Trip.slug == new_slug, Trip.id != trip.id)
+        )
+        if conflict is not None:
+            raise ConflictError(f"Trip slug '{new_slug}' already exists.")
+
+    await record_content_version(
+        db,
+        resource_type=ContentVersionResourceType.TRIP,
+        resource_id=str(trip.id),
+        snapshot=previous,
+        created_by=admin.id,
+    )
+
     for field, value in changes.items():
         setattr(trip, field, value)
+
+    if new_slug != old_slug:
+        await create_slug_redirect(
+            db,
+            old_path=f"/destinations/{old_slug}",
+            new_path=f"/destinations/{new_slug}",
+            admin_id=admin.id,
+        )
+        await rename_trip_references(db, old_slug=old_slug, new_slug=new_slug)
 
     _record_audit(
         db,

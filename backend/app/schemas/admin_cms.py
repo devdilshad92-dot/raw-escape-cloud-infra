@@ -4,7 +4,7 @@ from decimal import Decimal
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import AwareDatetime, Field, field_validator, model_validator
 
 from app.core.url_safety import validate_link
 from app.models.settings import (
@@ -636,9 +636,23 @@ class AdminTripCreateRequest(CamelModel):
     availability_status: TripAvailabilityStatus = "ACTIVE"
     reopens_label: str | None = Field(default=None, max_length=80)
     seasonal_notice: str | None = Field(default=None, max_length=500)
+    publish_at: AwareDatetime | None = None
+    unpublish_at: AwareDatetime | None = None
+    seo_title: str | None = Field(default=None, max_length=70)
+    seo_description: str | None = Field(default=None, max_length=170)
+    seo_image_url: str | None = Field(default=None, max_length=500)
+    seo_noindex: bool = False
     _clean_season = field_validator("reopens_label", "seasonal_notice", mode="before")(
         clean_optional_line
     )
+    _clean_seo = field_validator("seo_title", "seo_description", mode="before")(
+        clean_optional_line
+    )
+
+    @field_validator("seo_image_url")
+    @classmethod
+    def validate_seo_image(cls, value: str | None) -> str | None:
+        return validate_link(value, allow_relative=True, field_label="SEO image URL") or None
 
     _clean_policy = field_validator("cancellation_policy", mode="before")(
         clean_cancellation_policy
@@ -655,10 +669,17 @@ class AdminTripCreateRequest(CamelModel):
             raise ValueError("advanceAmountInr must be less than basePriceInr.")
         check_group_discount_pair(self.group_discount_min_seats, self.group_discount_percent)
         check_weather_location_pair(self.latitude, self.longitude)
+        if (
+            self.publish_at is not None
+            and self.unpublish_at is not None
+            and self.unpublish_at <= self.publish_at
+        ):
+            raise ValueError("unpublishAt must be after publishAt.")
         return self
 
 
 class AdminTripUpdateRequest(CamelModel):
+    slug: str | None = Field(default=None, min_length=2, max_length=120, pattern=r"^[a-z0-9-]+$")
     title: str | None = Field(default=None, min_length=2, max_length=200)
     location_summary: str | None = Field(default=None, min_length=2, max_length=200)
     duration_label: str | None = Field(default=None, min_length=1, max_length=60)
@@ -735,9 +756,23 @@ class AdminTripUpdateRequest(CamelModel):
     # Send null (or blank) to clear.
     reopens_label: str | None = Field(default=None, max_length=80)
     seasonal_notice: str | None = Field(default=None, max_length=500)
+    publish_at: AwareDatetime | None = None
+    unpublish_at: AwareDatetime | None = None
+    seo_title: str | None = Field(default=None, max_length=70)
+    seo_description: str | None = Field(default=None, max_length=170)
+    seo_image_url: str | None = Field(default=None, max_length=500)
+    seo_noindex: bool | None = None
     _clean_season = field_validator("reopens_label", "seasonal_notice", mode="before")(
         clean_optional_line
     )
+    _clean_seo = field_validator("seo_title", "seo_description", mode="before")(
+        clean_optional_line
+    )
+
+    @field_validator("seo_image_url")
+    @classmethod
+    def validate_seo_image(cls, value: str | None) -> str | None:
+        return validate_link(value, allow_relative=True, field_label="SEO image URL") or None
 
     _clean_policy = field_validator("cancellation_policy", mode="before")(
         clean_cancellation_policy
@@ -746,6 +781,20 @@ class AdminTripUpdateRequest(CamelModel):
     _flat_packing = field_validator("packing_list", mode="before")(group_flat_packing_items)
     _gear_ids = field_validator("gear_items")(with_gear_ids)
     _vibe = field_validator("vibe_badges", mode="before")(clean_vibe_badges)
+
+    @model_validator(mode="after")
+    def reject_null_required(self) -> "AdminTripUpdateRequest":
+        if "slug" in self.model_fields_set and self.slug is None:
+            raise ValueError("slug cannot be null.")
+        if "seo_noindex" in self.model_fields_set and self.seo_noindex is None:
+            raise ValueError("seoNoindex cannot be null.")
+        if (
+            self.publish_at is not None
+            and self.unpublish_at is not None
+            and self.unpublish_at <= self.publish_at
+        ):
+            raise ValueError("unpublishAt must be after publishAt.")
+        return self
 
 
 class AdminTripResponse(CamelModel):
@@ -794,6 +843,12 @@ class AdminTripResponse(CamelModel):
     availability_status: TripAvailabilityStatus = "ACTIVE"
     reopens_label: str | None = None
     seasonal_notice: str | None = None
+    publish_at: datetime | None = None
+    unpublish_at: datetime | None = None
+    seo_title: str | None = None
+    seo_description: str | None = None
+    seo_image_url: str | None = None
+    seo_noindex: bool = False
     created_at: datetime
     updated_at: datetime
 

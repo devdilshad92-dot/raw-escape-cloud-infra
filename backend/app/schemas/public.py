@@ -1506,6 +1506,10 @@ class TripDetailSchema(TripSummarySchema):
     packages: list[TripPackageSchema] = Field(default_factory=list)
     # Optional rate card of gear to rent or buy as checkout add-ons.
     gear_items: list[GearItemSchema] = Field(default_factory=list)
+    seo_title: str | None = None
+    seo_description: str | None = None
+    seo_image_url: str | None = None
+    seo_noindex: bool = False
     batches: list[BatchAvailabilitySchema]
 
 

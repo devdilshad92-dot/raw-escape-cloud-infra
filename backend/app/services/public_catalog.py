@@ -621,5 +621,9 @@ async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSche
         cancellation_policy=trip.cancellation_policy,
         packages=clean_packages(trip.packages),
         gear_items=clean_gear_items(trip.gear_items),
+        seo_title=trip.seo_title,
+        seo_description=trip.seo_description,
+        seo_image_url=trip.seo_image_url,
+        seo_noindex=trip.seo_noindex,
         batches=[_map_batch_availability(b) for b in active_batches],
     )
