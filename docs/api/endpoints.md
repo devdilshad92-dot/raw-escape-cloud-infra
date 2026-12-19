@@ -1279,7 +1279,7 @@ Limits are set by `BROCHURE_RATE_LIMIT_MAX_ATTEMPTS` (default 10) per
 | POST | `/api/admin/bookings/{bookingId}/notes` | `operations_manager`, `finance_manager`, `trek_leader` (scoped) | 201 / 404 / 422 | `BookingNoteResponse` | Body `{ "body" (1–1000) }`. Audited without note text |
 | GET | `/api/admin/bookings/{bookingId}/timeline` | `operations_manager`, `finance_manager`, `trek_leader` (scoped) | 200 / 404 | `BookingTimelineEntry[]` | Merged newest first from status history, captured payments, refunds (amounts hidden for trek leaders), notes, and audit actions (no payloads) |
 | GET | `/api/admin/bookings/{bookingId}/payments` | `operations_manager`, `finance_manager`, `trek_leader` (scoped) | 200 / 404 | `BookingPaymentsResponse` | Captured payments, refunds (amounts null for trek leaders) and `offlineRefundablePaise`, the most the offline refund endpoint will accept |
-| GET | `/api/admin/bookings/{bookingId}/receipt.pdf` | `operations_manager`, `finance_manager` | 200 / 404 | `application/pdf` | Payment receipt built only from `CAPTURED` payments and `PROCESSED` refunds. `Cache-Control: private, no-store` |
+| GET | `/api/admin/bookings/{bookingId}/receipt.pdf` | `operations_manager`, `finance_manager` | 200 / 404 | `application/pdf` | Unnumbered "Payment statement" built only from `CAPTURED` payments and `PROCESSED` refunds. `Cache-Control: private, no-store` |
 
 ### Repeat batches
 
@@ -1603,3 +1603,46 @@ Table `admin_notification_prefs` stores per-admin muted kinds (`muted_kinds` JSO
 | --- | --- | --- | --- | --- | --- |
 | GET | `/api/admin/notifications/preferences` | Any authenticated admin | 200 | `NotificationPreferencesResponse` | Returns only kinds the caller's role can receive, with `locked` and `enabled` flags |
 | PUT | `/api/admin/notifications/preferences` | Any authenticated admin | 200 | `NotificationPreferencesResponse` | Body `{ mutedKinds: string[] }`. Ignores unknown kinds and never mutes locked kinds. Audited |
+
+## Invoices and receipts
+
+Numbered invoices, payment receipts, and refund receipts with **optional GST** (off by default).
+Raw Escape is not GST registered: while GST is disabled, documents are titled **Invoice** (never
+"Tax Invoice"), include no GST/CGST/SGST/IGST/GSTIN/SAC rows or "exempt"/"0%" labels, and print
+only: `"Supplier not registered under GST. No GST has been charged."`. No booking, payment, or
+refund path depends on billing, and issuing documents never modifies bookings, payments, refunds,
+or finance ledger entries.
+
+Settings are stored in `site_settings.invoicing_config` (never returned by public or CMS settings
+endpoints). Issued documents store an immutable JSON snapshot enforced by SQLAlchemy listeners;
+issued PDFs are rendered solely from that snapshot. Numbers follow `{prefix}-{fy_start_year}-{n:04d}`
+using the Indian financial year (April–March, IST) with transactional `SELECT ... FOR UPDATE`
+counters (booking row locked first, then counter).
+
+`AdminBatchPnlRow` and `AdminMonthlyPnlSummary` include `taxCollectedPaise` (default `0`). For
+bookings with a live `ISSUED` `is_gst=true` invoice, the proportional tax share
+`round((captured - refunded) * invoice_tax / invoice_total)` is subtracted from `netProfitPaise`.
+A month that only refunds an earlier month's payment shows a negative tax share.
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/billing/settings` | `super_admin` | 200 | `InvoicingConfig` | Returns defaults when unset |
+| PUT | `/api/admin/billing/settings` | `super_admin` | 200 / 404 / 409 / 422 | `InvoicingConfig` | Validates prefixes, GSTIN check digit, state match, SAC (4–8 digits), rate (1–4000 bps). Confirming `EXCLUSIVE` pricing returns `409`. Audited as `billing.settings_updated` (field names only) |
+| GET | `/api/admin/billing/meta` | `operations_manager`, `finance_manager` | 200 | `BillingMetaResponse` | Prefixes, `gstEnabled`, `gstActive`, `registrationState`, and GST state/UT list |
+| POST | `/api/admin/billing/documents/search` | `operations_manager`, `finance_manager` | 200 | `BillingSearchResponse` | Filters in POST body (`q`, `kind`, `state`, `paymentStatus`, `dateFrom`, `dateTo`, `tripId`, `batchId`, `bookingId`, `page`, `pageSize <= 100`). Returns items (with live `paymentStatus` and `isOutdated`) plus whole-filter summary |
+| POST | `/api/admin/billing/documents/export.xlsx` | `finance_manager` | 200 | `.xlsx` workbook | Same filter, formula-sanitized. Tax columns included only when at least one row has `isGst=true` |
+| GET | `/api/admin/billing/documents/{docId}` | `operations_manager`, `finance_manager` | 200 / 404 | `BillingDocumentDetailResponse` | Document item, snapshot, captured payments, processed refunds, and billing audit history |
+| GET | `/api/admin/billing/documents/{docId}/pdf` | `operations_manager`, `finance_manager`, `trek_leader` (own batch `ISSUED` `PAYMENT_RECEIPT` only, else `404`) | 200 / 404 | `application/pdf` | `Cache-Control: private, no-store`, filename is document number only. Draft PDF is marked `DRAFT - not issued`; void PDF is marked `VOID` with reason |
+| POST | `/api/admin/billing/bookings/{bookingId}/invoice/preview` | `operations_manager`, `finance_manager` | 200 / 403 / 404 / 409 / 422 | `application/pdf` | Draft-marked preview PDF; stores nothing |
+| POST | `/api/admin/billing/bookings/{bookingId}/invoice` | `operations_manager`, `finance_manager` | 201 / 200 (existing) / 403 / 404 / 409 / 422 | `BillingDocumentItem` | Body `{ asDraft, placeOfSupply, customerGstin, customerLegalName, customerAddress, taxTreatment, taxNote }`. Only `finance_manager`/`super_admin` may send `taxTreatment` (`403`). Handles GST confirmation gate and straddle review |
+| POST | `/api/admin/billing/documents/{docId}/issue` | `operations_manager`, `finance_manager` | 200 / 404 / 409 / 422 | `BillingDocumentItem` | Issues a `DRAFT` invoice with a fresh snapshot and sequential number |
+| DELETE | `/api/admin/billing/documents/{docId}` | `operations_manager`, `finance_manager` | 204 / 404 / 409 | — | Hard-deletes a `DRAFT` invoice only (audited as `billing.document_draft_deleted`) |
+| POST | `/api/admin/billing/documents/{docId}/void` | `finance_manager` | 200 / 404 / 409 / 422 | `BillingDocumentItem` | `ISSUED` only; `reason` 5–300 chars. Clears share link; keeps number consumed |
+| POST | `/api/admin/billing/documents/{docId}/correct` | `finance_manager` | 200 / 404 / 409 / 422 | `BillingDocumentItem` | Invoices only: voids old and issues replacement in one transaction (`replacesDocumentId` set, PDF prints `Replaces {oldNumber}`) |
+| POST | `/api/admin/billing/payments/{paymentId}/receipt` | `operations_manager`, `finance_manager` | 201 / 200 (existing) / 404 / 409 | `BillingDocumentItem` | `CAPTURED` payments only; titled Advance / Balance / Payment receipt (Gear add-ons for `ADDONS`) |
+| POST | `/api/admin/billing/refunds/{refundId}/receipt` | `operations_manager`, `finance_manager` | 201 / 200 (existing) / 404 / 409 | `BillingDocumentItem` | `PROCESSED` refunds only; titled Refund receipt |
+| GET | `/api/admin/billing/bookings/{bookingId}/documents` | `operations_manager`, `finance_manager`, `trek_leader` (scoped) | 200 / 404 | `BookingDocumentsResponse` | Documents (newest first), eligible payments/refunds with `liveDocumentId`, `canInvoice` and reason |
+| POST | `/api/admin/billing/documents/{docId}/share` | `operations_manager`, `finance_manager` | 200 / 404 / 409 | `DocumentShareResponse` | `ISSUED` only; stores SHA-256 of 256-bit token valid 30 days, returns `{ path: "/document#<token>", expiresAt }` |
+| POST | `/api/admin/billing/documents/{docId}/unshare` | `operations_manager`, `finance_manager` | 204 / 404 | — | Revokes any active share link |
+| POST | `/api/admin/billing/gst-report` | `finance_manager` | 200 / 409 / 422 | `GstReportResponse` | Body `{ dateFrom, dateTo }`. Aggregates `ISSUED` GST invoices by month and rate. Returns `409` `"GST is not enabled."` when off |
+| POST | `/api/documents/open` | Public (rate limited per IP) | 200 / 404 / 429 | `application/pdf` | Body `{ token }`. Returns PDF (`private, no-store`); `404` for unknown, expired, or voided documents |

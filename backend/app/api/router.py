@@ -4,6 +4,7 @@ from app.api.routes.admin_analytics import admin_analytics_router
 from app.api.routes.admin_auth import admin_auth_router
 from app.api.routes.admin_automations import admin_automations_router
 from app.api.routes.admin_availability import admin_availability_router
+from app.api.routes.admin_billing import admin_billing_router, public_documents_router
 from app.api.routes.admin_booking_actions import admin_booking_actions_router
 from app.api.routes.admin_cms import admin_cms_router
 from app.api.routes.admin_customers import admin_customers_router
@@ -47,6 +48,7 @@ api_router.include_router(admin_analytics_router)
 api_router.include_router(admin_auth_router)
 api_router.include_router(admin_automations_router)
 api_router.include_router(admin_availability_router)
+api_router.include_router(admin_billing_router)
 api_router.include_router(admin_booking_actions_router)
 api_router.include_router(admin_change_requests_router)
 api_router.include_router(admin_cms_depth_router)
@@ -81,6 +83,7 @@ api_router.include_router(public_marketing_router)
 api_router.include_router(public_brochure_router)
 api_router.include_router(public_certificates_router)
 api_router.include_router(public_cms_depth_router)
+api_router.include_router(public_documents_router)
 api_router.include_router(public_portal_router)
 api_router.include_router(public_questions_router)
 api_router.include_router(public_faqs_router)

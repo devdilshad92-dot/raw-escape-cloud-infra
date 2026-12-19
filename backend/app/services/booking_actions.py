@@ -783,7 +783,7 @@ async def build_booking_receipt_pdf(
     db: AsyncSession,
     booking_id: uuid.UUID,
 ) -> tuple[bytes, str]:
-    """Render a WeasyPrint payment receipt PDF using only CAPTURED payments & PROCESSED refunds."""
+    """Render a WeasyPrint payment statement from CAPTURED payments & PROCESSED refunds."""
     import weasyprint
 
     booking = (
@@ -907,7 +907,7 @@ async def build_booking_receipt_pdf(
 </head>
 <body>
   <header>
-    <h1>Payment receipt</h1>
+    <h1>Payment statement</h1>
     <p>{company_name} · {company_email} · {company_phone}</p>
   </header>
   <table>

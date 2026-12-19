@@ -1316,6 +1316,7 @@ class AdminBatchPnlRow(CamelModel):
     total_seats: int
     collected_paise: int
     refunded_paise: int
+    tax_collected_paise: int = 0
     margin_paise: int
     expense_paise: int
     pending_expenses_paise: int = 0
@@ -1334,6 +1335,7 @@ class AdminMonthlyPnlSummary(CamelModel):
     month: str
     collected_paise: int
     refunded_paise: int
+    tax_collected_paise: int = 0
     margin_paise: int
     expense_paise: int
     overhead_paise: int

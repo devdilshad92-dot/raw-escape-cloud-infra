@@ -1,0 +1,341 @@
+/* Billing document (invoice, payment receipt, refund receipt): A4 portrait. */
+
+:root {
+  --pine: #0B1F17;
+  --pine-soft: #1E4635;
+  --paper: #F6F3EC;
+  --surface: #FFFFFF;
+  --ink: #191C1B;
+  --muted: #58615C;
+  --hairline: #B8894A;
+  --rule: #E2DDD2;
+  --danger: #8A2C2C;
+  --danger-bg: #FAF0F0;
+  --display: "Fraunces", "Cormorant Garamond", serif;
+  --body: "Plus Jakarta Sans", "Instrument Sans", sans-serif;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 14mm;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--body);
+  font-size: 9.5pt;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.doc-wrap {
+  position: relative;
+}
+
+.stamp-banner {
+  border: 1.2pt solid var(--hairline);
+  background: var(--paper);
+  color: var(--pine);
+  padding: 6pt 10pt;
+  margin-bottom: 12pt;
+  font-size: 9pt;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.stamp-banner.void-banner {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.stamp-banner .banner-detail {
+  display: block;
+  margin-top: 2pt;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 8.5pt;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16pt;
+  padding-bottom: 12pt;
+  border-bottom: 1.2pt solid var(--hairline);
+  margin-bottom: 14pt;
+}
+
+.brand-block {
+  display: flex;
+  align-items: flex-start;
+  gap: 10pt;
+  max-width: 62%;
+}
+
+.brand-logo {
+  max-width: 44mm;
+  max-height: 18mm;
+  object-fit: contain;
+  display: block;
+}
+
+.brand-name {
+  font-family: var(--display);
+  font-size: 16pt;
+  font-weight: 600;
+  color: var(--pine);
+  margin: 0 0 2pt;
+}
+
+.brand-meta {
+  font-size: 8.5pt;
+  color: var(--muted);
+  white-space: pre-line;
+  margin: 0;
+}
+
+.title-block {
+  text-align: right;
+  max-width: 38%;
+}
+
+.doc-title {
+  font-family: var(--display);
+  font-size: 19pt;
+  font-weight: 600;
+  color: var(--pine);
+  margin: 0 0 4pt;
+}
+
+.doc-subtitle {
+  font-size: 8.5pt;
+  color: var(--muted);
+  margin: 0 0 4pt;
+}
+
+.doc-meta-row {
+  font-size: 8.5pt;
+  color: var(--ink);
+  margin: 1.5pt 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.replaces-note {
+  font-size: 8pt;
+  color: var(--pine-soft);
+  margin-top: 3pt;
+  font-weight: 600;
+}
+
+.parties {
+  display: flex;
+  gap: 12pt;
+  margin-bottom: 14pt;
+}
+
+.party-card {
+  flex: 1;
+  background: var(--paper);
+  border: 0.75pt solid var(--hairline);
+  border-radius: 3pt;
+  padding: 9pt 11pt;
+}
+
+.section-label {
+  font-size: 7.5pt;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--pine-soft);
+  margin: 0 0 4pt;
+}
+
+.party-name {
+  font-size: 10pt;
+  font-weight: 700;
+  color: var(--pine);
+  margin: 0 0 2pt;
+}
+
+.party-line {
+  font-size: 8.5pt;
+  color: var(--ink);
+  margin: 1.5pt 0;
+  white-space: pre-line;
+}
+
+.lines-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6pt 0 12pt;
+}
+
+.lines-table th {
+  background: var(--pine);
+  color: var(--paper);
+  font-size: 8pt;
+  font-weight: 600;
+  text-align: left;
+  padding: 6.5pt 8pt;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.lines-table th.num {
+  text-align: right;
+}
+
+.lines-table td {
+  padding: 7pt 8pt;
+  border-bottom: 0.6pt solid var(--rule);
+  vertical-align: top;
+  font-size: 9pt;
+}
+
+.line-detail {
+  display: block;
+  font-size: 8pt;
+  color: var(--muted);
+  margin-top: 1.5pt;
+}
+
+.discount-row td {
+  color: var(--pine-soft);
+}
+
+.totals-wrap {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16pt;
+  margin-top: 6pt;
+  margin-bottom: 14pt;
+}
+
+.notes-col {
+  flex: 1;
+}
+
+.totals-table {
+  width: 78mm;
+  border-collapse: collapse;
+  background: var(--paper);
+  border: 0.75pt solid var(--hairline);
+  border-radius: 3pt;
+}
+
+.totals-table td {
+  padding: 5.5pt 9pt;
+  border-bottom: 0.5pt solid var(--rule);
+  font-size: 9pt;
+}
+
+.totals-table tr:last-child td {
+  border-bottom: none;
+}
+
+.totals-table tr.grand-total td {
+  background: var(--pine);
+  color: var(--paper);
+  font-weight: 700;
+  font-size: 9.5pt;
+}
+
+.totals-table tr.balance-row td {
+  font-weight: 700;
+  color: var(--pine);
+  border-top: 0.9pt solid var(--hairline);
+}
+
+.status-pill {
+  display: inline-block;
+  border: 0.75pt solid var(--hairline);
+  background: var(--paper);
+  color: var(--pine);
+  padding: 3pt 8pt;
+  border-radius: 2pt;
+  font-size: 8.5pt;
+  font-weight: 600;
+  margin-bottom: 6pt;
+}
+
+.compliance-note {
+  font-size: 8.5pt;
+  color: var(--muted);
+  border-left: 2pt solid var(--hairline);
+  padding: 4pt 8pt;
+  margin: 6pt 0;
+  background: var(--paper);
+}
+
+.info-box {
+  border: 0.6pt solid var(--rule);
+  border-top: 1.2pt solid var(--hairline);
+  padding: 6pt 10pt;
+  margin-top: 8pt;
+  page-break-inside: avoid;
+}
+
+.info-box p {
+  margin: 0;
+  font-size: 8.5pt;
+  color: var(--ink);
+  white-space: pre-line;
+}
+
+.kv-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 6pt 0 12pt;
+}
+
+.kv-table td {
+  padding: 5.5pt 8pt;
+  border-bottom: 0.6pt solid var(--rule);
+  font-size: 9pt;
+}
+
+.kv-table td.kv-key {
+  width: 34%;
+  color: var(--muted);
+  font-weight: 600;
+  background: var(--paper);
+}
+
+.footer {
+  margin-top: 10pt;
+  padding-top: 6pt;
+  page-break-inside: avoid;
+  border-top: 0.9pt solid var(--hairline);
+  text-align: center;
+  font-size: 8.5pt;
+  color: var(--muted);
+}
+
+.footer .thanks {
+  font-family: var(--display);
+  font-size: 10.5pt;
+  color: var(--pine);
+  margin: 0 0 3pt;
+}
+
+.footer .custom-footer {
+  white-space: pre-line;
+  margin: 2pt 0 0;
+}

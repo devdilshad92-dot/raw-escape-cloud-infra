@@ -552,7 +552,8 @@ async def test_bulk_partial_failure_notes_timeline_and_receipt_pdf(
     assert pdf.status_code == 200
     assert pdf.content.startswith(b"%PDF")
     rendered = captured_html["html"]
-    assert "Payment receipt" in rendered
+    assert "Payment statement" in rendered
+    assert "payment receipt" not in rendered.lower()
     assert "9,999.00" not in rendered
     assert "3,000.00" in rendered
     assert "<script>" not in rendered

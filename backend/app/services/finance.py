@@ -9,7 +9,7 @@ import re
 import uuid
 from collections import defaultdict
 from datetime import UTC, date, datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,6 +26,9 @@ from app.models import (
     AdminUser,
     AuditLog,
     Batch,
+    BillingDocument,
+    BillingDocumentKind,
+    BillingDocumentState,
     Booking,
     FinanceApprovalStatus,
     FinanceEntry,
@@ -228,12 +231,25 @@ def _audit(db: AsyncSession, *, admin: AdminUser, action: str, entry: FinanceEnt
     )
 
 
+def _tax_share_paise(
+    *, net_paise: int, invoice_tax_paise: int, invoice_total_paise: int
+) -> int:
+    """Proportional GST share of net cash in scope, rounded half-up and never negative."""
+    if net_paise <= 0 or invoice_tax_paise <= 0 or invoice_total_paise <= 0:
+        return 0
+    share = (
+        Decimal(net_paise) * Decimal(invoice_tax_paise) / Decimal(invoice_total_paise)
+    ).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    return max(0, int(share))
+
+
 async def _batch_pnl_rows(
     db: AsyncSession, batch_rows: list[tuple[Batch, str]]
 ) -> list[AdminBatchPnlRow]:
     batch_ids = [batch.id for batch, _ in batch_rows]
     collected: dict[uuid.UUID, int] = {}
     refunded: dict[uuid.UUID, int] = {}
+    tax_collected: dict[uuid.UUID, int] = defaultdict(int)
     margins: dict[uuid.UUID, int] = defaultdict(int)
     expenses: dict[uuid.UUID, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     pending_expenses: dict[uuid.UUID, int] = defaultdict(int)
@@ -252,6 +268,59 @@ async def _batch_pnl_rows(
             .group_by(Booking.batch_id)
         )
         refunded = {batch_id: int(total) for batch_id, total in back.all()}
+        gst_invoices = (
+            await db.execute(
+                select(
+                    BillingDocument.booking_id,
+                    Booking.batch_id,
+                    BillingDocument.amount_paise,
+                    BillingDocument.cgst_paise
+                    + BillingDocument.sgst_paise
+                    + BillingDocument.igst_paise,
+                )
+                .join(Booking, Booking.id == BillingDocument.booking_id)
+                .where(
+                    Booking.batch_id.in_(batch_ids),
+                    BillingDocument.kind == BillingDocumentKind.INVOICE.value,
+                    BillingDocument.state == BillingDocumentState.ISSUED.value,
+                    BillingDocument.is_gst.is_(True),
+                )
+            )
+        ).all()
+        if gst_invoices:
+            gst_booking_ids = [row[0] for row in gst_invoices]
+            bk_paid = {
+                bid: int(amt)
+                for bid, amt in (
+                    await db.execute(
+                        select(Payment.booking_id, func.coalesce(func.sum(Payment.amount_paise), 0))
+                        .where(
+                            Payment.booking_id.in_(gst_booking_ids),
+                            Payment.status == _CAPTURED,
+                        )
+                        .group_by(Payment.booking_id)
+                    )
+                ).all()
+            }
+            bk_ref = {
+                bid: int(amt)
+                for bid, amt in (
+                    await db.execute(
+                        select(Refund.booking_id, func.coalesce(func.sum(Refund.amount_paise), 0))
+                        .where(
+                            Refund.booking_id.in_(gst_booking_ids),
+                            Refund.status == _REFUND_DONE,
+                        )
+                        .group_by(Refund.booking_id)
+                    )
+                ).all()
+            }
+            for booking_id, batch_id, inv_total, inv_tax in gst_invoices:
+                tax_collected[batch_id] += _tax_share_paise(
+                    net_paise=bk_paid.get(booking_id, 0) - bk_ref.get(booking_id, 0),
+                    invoice_tax_paise=int(inv_tax or 0),
+                    invoice_total_paise=int(inv_total or 0),
+                )
         lines = await db.execute(
             select(
                 FinanceEntry.batch_id,
@@ -284,6 +353,7 @@ async def _batch_pnl_rows(
         expense_total = sum(by_category.values())
         got = collected.get(batch.id, 0)
         gave_back = refunded.get(batch.id, 0)
+        tax_share = tax_collected.get(batch.id, 0)
         margin = margins.get(batch.id, 0)
         rows.append(
             AdminBatchPnlRow(
@@ -298,11 +368,12 @@ async def _batch_pnl_rows(
                 total_seats=batch.total_seats,
                 collected_paise=got,
                 refunded_paise=gave_back,
+                tax_collected_paise=tax_share,
                 margin_paise=margin,
                 expense_paise=expense_total,
                 pending_expenses_paise=pending_expenses.get(batch.id, 0),
                 expense_by_category_paise=by_category,
-                net_profit_paise=(got - gave_back) + margin - expense_total,
+                net_profit_paise=(got - gave_back) - tax_share + margin - expense_total,
             )
         )
     return rows
@@ -332,6 +403,45 @@ async def _monthly_summary(db: AsyncSession, year: int, month: int) -> AdminMont
             )
         ).scalar_one()
     )
+    # Tax share of this month's cash. Payments and refunds are separate sums because a refund
+    # often lands in a later month than its payment, where it must give the tax share back.
+    live_gst_invoice = (
+        (BillingDocument.kind == BillingDocumentKind.INVOICE.value)
+        & (BillingDocument.state == BillingDocumentState.ISSUED.value)
+        & (BillingDocument.is_gst.is_(True))
+    )
+    invoice_tax = (
+        BillingDocument.cgst_paise + BillingDocument.sgst_paise + BillingDocument.igst_paise
+    )
+    paid_rows = await db.execute(
+        select(func.sum(Payment.amount_paise), invoice_tax, BillingDocument.amount_paise)
+        .join(BillingDocument, BillingDocument.booking_id == Payment.booking_id)
+        .where(
+            live_gst_invoice,
+            Payment.status == _CAPTURED,
+            Payment.captured_at >= start_at,
+            Payment.captured_at < end_at,
+        )
+        .group_by(BillingDocument.id)
+    )
+    refund_rows = await db.execute(
+        select(func.sum(Refund.amount_paise), invoice_tax, BillingDocument.amount_paise)
+        .join(BillingDocument, BillingDocument.booking_id == Refund.booking_id)
+        .where(
+            live_gst_invoice,
+            Refund.status == _REFUND_DONE,
+            Refund.processed_at >= start_at,
+            Refund.processed_at < end_at,
+        )
+        .group_by(BillingDocument.id)
+    )
+    tax_collected = sum(
+        _tax_share_paise(net_paise=int(cash), invoice_tax_paise=tax, invoice_total_paise=total)
+        for cash, tax, total in paid_rows.all()
+    ) - sum(
+        _tax_share_paise(net_paise=int(cash), invoice_tax_paise=tax, invoice_total_paise=total)
+        for cash, tax, total in refund_rows.all()
+    )
     totals: dict[str, int] = defaultdict(int)
     overhead_by_category: dict[str, int] = defaultdict(int)
     lines = await db.execute(
@@ -355,11 +465,12 @@ async def _monthly_summary(db: AsyncSession, year: int, month: int) -> AdminMont
         month=f"{year:04d}-{month:02d}",
         collected_paise=collected,
         refunded_paise=refunded,
+        tax_collected_paise=tax_collected,
         margin_paise=margin,
         expense_paise=expense,
         overhead_paise=overhead,
         overhead_by_category_paise=dict(overhead_by_category),
-        net_profit_paise=(collected - refunded) + margin - expense - overhead,
+        net_profit_paise=(collected - refunded) - tax_collected + margin - expense - overhead,
         has_activity=any((collected, refunded, margin, expense, overhead)),
     )
 
