@@ -219,6 +219,7 @@ export interface WeatherDay {
   maxC: number;
   minC: number;
   precipitationChance: number | null;
+  precipitationMm?: number | null;
 }
 
 export interface TripWeather {
@@ -226,6 +227,13 @@ export interface TripWeather {
   current: WeatherNow | null;
   daily: WeatherDay[];
   fetchedAt: string | null;
+  updatedAt?: string | null;
+  locationName?: string | null;
+  locationElevationM?: number | null;
+  sourceName?: string | null;
+  sourceUrl?: string | null;
+  licenseName?: string | null;
+  licenseUrl?: string | null;
 }
 
 export interface ReadinessOption {
@@ -591,6 +599,15 @@ export interface GalleryImage {
   caption?: string | null;
 }
 
+export interface PublicDayPlace {
+  name: string;
+  elevationM?: number | null;
+}
+
+export interface DayPlace extends PublicDayPlace {
+  locationId?: string | null;
+}
+
 export interface ItineraryDay {
   day: number;
   title: string;
@@ -603,9 +620,18 @@ export interface ItineraryDay {
   stay?: string | null;
   /** Meals included that day, printed as "Breakfast • Dinner". */
   meals?: ItineraryMeal[];
+  start?: DayPlace | null;
+  end?: DayPlace | null;
+  highestPoint?: DayPlace | null;
+  waypoints?: DayPlace[];
+  durationHours?: number | null;
+  terrain?: string[];
+  transport?: string[];
+  notes?: string | null;
 }
 
-export type ItineraryMeal = 'Breakfast' | 'Lunch' | 'Snacks' | 'Dinner';
+export type StandardItineraryMeal = 'Breakfast' | 'Lunch' | 'Snacks' | 'Dinner';
+export type ItineraryMeal = StandardItineraryMeal | (string & {});
 
 /** One group of a trip's packing checklist, e.g. "Clothing" with its items. */
 export type TravelMode = 'bus' | 'train' | 'air' | 'road';
@@ -669,6 +695,8 @@ export interface TripDetail extends TripSummary {
   hasWeatherLocation?: boolean;
   inclusions: string[];
   exclusions: string[];
+  dietOptions?: string[];
+  bestSeasons?: string[];
   pickupPoints: PickupPoint[];
   /** e.g. "6:30 AM at Prince Chowk, near Dehradun Railway Station". */
   reportingTimeLabel?: string | null;

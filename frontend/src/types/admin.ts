@@ -336,6 +336,10 @@ export interface AdminTrip {
   itinerary?: ItineraryDay[];
   inclusions?: string[];
   exclusions?: string[];
+  dietOptions?: string[];
+  bestSeasons?: string[];
+  weatherLocationId?: string | null;
+  weatherLocationLabel?: string | null;
   pickupPoints?: PickupPoint[];
   packingList?: PackingCategory[];
   /** Plain-text descriptions of missing weather/elevation details; empty when complete. */
@@ -412,6 +416,11 @@ export interface AdminTripCreateInput {
   trailStatusNote?: string | null;
   inclusions?: string[];
   exclusions?: string[];
+  dietOptions?: string[];
+  bestSeasons?: string[];
+  /** Both are omitted when untouched; null clears them. */
+  weatherLocationId?: string | null;
+  weatherLocationLabel?: string | null;
   pickupPoints?: PickupPoint[];
   packingList?: PackingCategory[];
   /** Replaces the whole list; omit `id` for new tiers and keep ids of existing ones. */
