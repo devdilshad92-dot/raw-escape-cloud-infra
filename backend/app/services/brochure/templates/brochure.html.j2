@@ -11,7 +11,7 @@
 <body class="tpl-{{ template }}">
 
 <section class="cover">
-  {% if images.cover %}<img class="cover-image" src="{{ images.cover }}" alt="{{ trip.cover_alt }}">{% endif %}
+  {% if images.cover %}<img class="cover-image" src="{{ images.cover }}" alt="{{ trip.cover_alt }}" style="object-position: {{ photo_position(images.cover) }}">{% endif %}
   <div class="cover-shade"></div>
   <div class="cover-content">
     <div class="brand">
@@ -47,7 +47,7 @@
     </dl>
     {% if images.gallery %}
     <div class="gallery gallery-{{ images.gallery|length }}">
-      {% for src in images.gallery %}<img src="{{ src }}" alt="">{% endfor %}
+      {% for src in images.gallery %}<img src="{{ src }}" alt="" style="object-position: {{ photo_position(src) }}">{% endfor %}
     </div>
     {% endif %}
   </section>
