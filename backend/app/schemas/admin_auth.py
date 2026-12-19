@@ -50,3 +50,25 @@ class AdminTokenResponse(CamelModel):
     expires_in: int
     admin: AdminProfileSchema
 
+
+class AdminSessionSchema(CamelModel):
+    """Public-safe summary of one live staff sign-in session."""
+
+    id: str
+    created_at: datetime
+    last_used_at: datetime
+    device_label: str
+    current: bool
+
+
+class AdminSessionListResponse(CamelModel):
+    """List of the signed-in staff member's active sessions."""
+
+    sessions: list[AdminSessionSchema]
+
+
+class AdminRevokeOthersResponse(CamelModel):
+    """Outcome of ending all other active sessions for the signed-in staff member."""
+
+    revoked_count: int
+

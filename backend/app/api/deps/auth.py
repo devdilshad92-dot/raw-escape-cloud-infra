@@ -45,6 +45,22 @@ async def get_current_admin(
     return admin
 
 
+def get_current_session_id(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)],
+) -> uuid.UUID | None:
+    """Return the `sid` claim from the caller's Bearer access token, if present and valid."""
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise UnauthorizedError("Missing Bearer authentication token.")
+    payload = decode_token(credentials.credentials, expected_type="access")
+    raw_sid = payload.get("sid")
+    if raw_sid is None:
+        return None
+    try:
+        return uuid.UUID(str(raw_sid))
+    except ValueError:
+        return None
+
+
 def require_roles(
     *allowed_roles: AdminRoleSlug,
     capability: StaffCapability | None = None,
