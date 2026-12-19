@@ -32,6 +32,8 @@ const OPEN_ROWS: ReconciliationListResponse = {
   ],
 };
 
+const NO_WEBHOOKS = { lastReceivedAt: null, total: 0, page: 1, pageSize: 25, items: [] };
+
 describe('ReconciliationSection', () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -39,6 +41,7 @@ describe('ReconciliationSection', () => {
     const markedBodies: Array<Record<string, unknown>> = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
+      if (url.includes('/api/admin/payments/webhooks')) return json(NO_WEBHOOKS);
       if (url.includes('/api/admin/finance/reconciliation/mark') && init?.method === 'POST') {
         markedBodies.push(JSON.parse(String(init.body)));
         return json({ updated: 1, providerChecked: false });
@@ -75,6 +78,7 @@ describe('ReconciliationSection', () => {
     const markedBodies: Array<Record<string, unknown>> = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
+      if (url.includes('/api/admin/payments/webhooks')) return json(NO_WEBHOOKS);
       if (url.includes('/api/admin/finance/reconciliation/mark') && init?.method === 'POST') {
         markedBodies.push(JSON.parse(String(init.body)));
         return json({ updated: 1, providerChecked: false });
@@ -108,6 +112,7 @@ describe('ReconciliationSection', () => {
   it('sends a large selection in batches of 200', async () => {
     const sizes: number[] = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (String(input).includes('/api/admin/payments/webhooks')) return json(NO_WEBHOOKS);
       if (String(input).includes('/reconciliation/mark')) {
         const ids = JSON.parse(String(init?.body)).paymentIds as string[];
         sizes.push(ids.length);

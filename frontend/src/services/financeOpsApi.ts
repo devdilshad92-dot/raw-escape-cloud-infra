@@ -18,6 +18,7 @@ import type {
   VendorStatement,
   VendorSummary,
   VendorUpdateInput,
+  WebhookHistoryResponse,
 } from '../types/financeOps';
 
 const XLSX_ACCEPT = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -303,5 +304,27 @@ export function markReconciliation(
     token,
     { method: 'POST', body: JSON.stringify(payload) },
     'Unable to update reconciliation status.',
+  );
+}
+
+/** --- Payment webhook history --- */
+
+export function fetchWebhookHistory(
+  token: string,
+  opts: { status?: string; type?: string; days?: number; page?: number; pageSize?: number } = {},
+  signal?: AbortSignal,
+): Promise<WebhookHistoryResponse> {
+  const params = new URLSearchParams();
+  if (opts.status) params.set('status', opts.status);
+  if (opts.type) params.set('type', opts.type);
+  if (opts.days) params.set('days', String(opts.days));
+  if (opts.page) params.set('page', String(opts.page));
+  if (opts.pageSize) params.set('pageSize', String(opts.pageSize));
+  const qs = params.toString();
+  return readJson<WebhookHistoryResponse>(
+    `/api/admin/payments/webhooks${qs ? `?${qs}` : ''}`,
+    token,
+    { signal },
+    'Unable to load webhook history.',
   );
 }

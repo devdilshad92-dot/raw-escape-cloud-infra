@@ -213,3 +213,20 @@ export interface ReconciliationMarkResponse {
   updated: number;
   providerChecked: boolean;
 }
+
+export interface WebhookEventSummary {
+  id: string;
+  provider: string;
+  eventType: string;
+  status: string;
+  receivedAt: string;
+  eventIdSuffix: string;
+}
+
+export interface WebhookHistoryResponse {
+  lastReceivedAt: string | null;
+  total: number;
+  page: number;
+  pageSize: number;
+  items: WebhookEventSummary[];
+}

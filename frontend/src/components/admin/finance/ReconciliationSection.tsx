@@ -31,6 +31,7 @@ import {
   RT_WRAP,
   statusBadgeClass,
 } from '../AdminFormPrimitives';
+import { WebhookHistoryPanel } from './WebhookHistoryPanel';
 
 const FLAG_DEFS: Array<{
   key: 'amountMismatch' | 'missingProviderId' | 'bookingNotConfirmed' | 'hasFailureReason';
@@ -488,6 +489,8 @@ export function ReconciliationSection({ getToken }: ReconciliationSectionProps) 
           </div>
         </div>
       )}
+
+      <WebhookHistoryPanel getToken={getToken} />
     </section>
   );
 }
