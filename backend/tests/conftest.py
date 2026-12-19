@@ -17,6 +17,7 @@ from app.core.rate_limit import (
     pricing_quote_rate_limiter,
     question_submit_rate_limiter,
     review_submit_rate_limiter,
+    two_factor_rate_limiter,
     waitlist_rate_limiter,
 )
 from app.integrations.razorpay.client import get_razorpay_gateway
@@ -35,6 +36,7 @@ class BlockedRazorpayGateway:
 def reset_rate_limiter() -> None:
     """Keep sliding-window rate limits isolated per test."""
     login_rate_limiter.reset()
+    two_factor_rate_limiter.reset()
     booking_rate_limiter.reset()
     booking_update_rate_limiter.reset()
     brochure_rate_limiter.reset()
