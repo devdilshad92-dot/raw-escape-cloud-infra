@@ -114,6 +114,14 @@ from app.models.review import Review
 from app.models.settings import SiteSettings
 from app.models.social_gallery import SocialGalleryItem
 from app.models.staff_ops import AdminNotificationPref, StaffTimeOff
+from app.models.travel_credit import (
+    BookingTransfer,
+    GearFulfilment,
+    GearFulfilmentStatus,
+    TravelCredit,
+    TravelCreditEntry,
+    TravelCreditEntryKind,
+)
 from app.models.trek_template import TrekTemplate
 from app.models.trip import TrailCondition, Trip, TripAvailability, trip_categories
 from app.models.trip_question import TripQuestion
@@ -129,6 +137,12 @@ from app.models.waitlist import BatchWaitlistEntry
 from app.models.weather import WeatherForecastCache
 
 __all__ = [
+    "BookingTransfer",
+    "GearFulfilment",
+    "GearFulfilmentStatus",
+    "TravelCredit",
+    "TravelCreditEntry",
+    "TravelCreditEntryKind",
     "TRAVELLING_STATUSES",
     "BookingCancellation",
     "CancellationKind",

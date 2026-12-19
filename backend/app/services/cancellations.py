@@ -29,6 +29,8 @@ from app.models import (
     BookingCancellation,
     BookingStatus,
     BookingStatusHistory,
+    GearFulfilment,
+    GearFulfilmentStatus,
     Refund,
     StaffCapability,
     Traveler,
@@ -47,7 +49,7 @@ from app.services.booking import transition_booking_status
 from app.services.refund_settlement import release_booked_seats
 
 _HELD_REFUNDS = {"PENDING", "PROCESSED"}
-_DISCOUNT_FIELDS = (
+DISCOUNT_FIELDS = (
     "group_discount_inr",
     "promo_discount_inr",
     "referral_discount_inr",
@@ -77,9 +79,22 @@ class CancellationQuote:
 
 
 def _paid_and_refunded_paise(booking: Booking) -> tuple[int, int]:
+    """What the customer has put into this booking, and what has gone back out of it.
+
+    Travel credit counts on both sides, as do payments that followed moved seats.
+    """
     paid = sum(p.amount_paise for p in booking.payments if p.status == "CAPTURED")
     refunded = sum(r.amount_paise for r in booking.refunds if r.status in _HELD_REFUNDS)
-    return paid, refunded
+    return (
+        paid + (booking.credit_applied_paise or 0) + (booking.moved_in_paise or 0),
+        refunded + (booking.credit_issued_paise or 0) + (booking.moved_out_paise or 0),
+    )
+
+
+def held_paise(booking: Booking) -> int:
+    """The customer's money still kept for this booking."""
+    paid, returned = _paid_and_refunded_paise(booking)
+    return paid - returned
 
 
 def _split_gear(
@@ -127,10 +142,10 @@ def quote_cancellation(
     prices = {
         field: getattr(booking, field)
         - (getattr(booking, field) * seats // booking.seat_count)
-        for field in ("subtotal_inr", *_DISCOUNT_FIELDS)
+        for field in ("subtotal_inr", *DISCOUNT_FIELDS)
     }
-    fare_now = booking.subtotal_inr - sum(getattr(booking, f) for f in _DISCOUNT_FIELDS)
-    fare_left = prices["subtotal_inr"] - sum(prices[f] for f in _DISCOUNT_FIELDS)
+    fare_now = booking.subtotal_inr - sum(getattr(booking, f) for f in DISCOUNT_FIELDS)
+    fare_left = prices["subtotal_inr"] - sum(prices[f] for f in DISCOUNT_FIELDS)
     if fare_left < 0:
         # Rounding each discount down can outweigh a nearly free fare by a rupee or two.
         prices["subtotal_inr"] -= fare_left
@@ -182,7 +197,7 @@ def quote_cancellation(
     )
 
 
-async def _load_booking(
+async def load_booking(
     db: AsyncSession, booking_id: uuid.UUID, *, for_update: bool = False
 ) -> Booking:
     stmt = (
@@ -205,7 +220,7 @@ async def _load_booking(
     return booking
 
 
-def _checked_quote(
+def checked_quote(
     booking: Booking, request: CancellationPreviewRequest
 ) -> tuple[CancellationQuote, list[Traveler]]:
     """Validate the chosen seats against the booking as it is now, then price them."""
@@ -226,7 +241,21 @@ def _checked_quote(
     return quote_cancellation(booking, request, days_before=days_before), chosen
 
 
-async def _has_issued_invoice(db: AsyncSession, booking_id: uuid.UUID) -> bool:
+async def gear_statuses(db: AsyncSession, booking_id: uuid.UUID) -> dict[tuple[str, str], str]:
+    rows = await db.execute(select(GearFulfilment).where(GearFulfilment.booking_id == booking_id))
+    return {(g.item_id, g.mode): g.status for g in rows.scalars()}
+
+
+def _ensure_gear_not_handed_over(
+    gear: list[CancelledGearSchema], statuses: dict[tuple[str, str], str]
+) -> None:
+    for item in gear:
+        known = statuses.get((item.item_id, item.mode))
+        if known is not None and known != GearFulfilmentStatus.NOT_ISSUED.value:
+            raise ConflictError("Gear already handed to the customer cannot be cancelled.")
+
+
+async def has_issued_invoice(db: AsyncSession, booking_id: uuid.UUID) -> bool:
     found = await db.scalar(
         select(BillingDocument.id).where(
             BillingDocument.booking_id == booking_id,
@@ -240,8 +269,10 @@ async def _has_issued_invoice(db: AsyncSession, booking_id: uuid.UUID) -> bool:
 async def preview_cancellation(
     db: AsyncSession, booking_id: uuid.UUID, request: CancellationPreviewRequest
 ) -> CancellationQuoteResponse:
-    booking = await _load_booking(db, booking_id)
-    quote, _ = _checked_quote(booking, request)
+    booking = await load_booking(db, booking_id)
+    quote, _ = checked_quote(booking, request)
+    gear_status = await gear_statuses(db, booking_id)
+    _ensure_gear_not_handed_over(request.gear, gear_status)
     return CancellationQuoteResponse(
         seats=quote.seats,
         remaining_seats=booking.seat_count - quote.seats,
@@ -258,8 +289,13 @@ async def preview_cancellation(
         refunded_paise=quote.refunded_paise,
         refundable_paise=quote.refundable_paise,
         balance_due_inr=quote.balance_due_inr,
-        gear_to_review=[CancellationGearOption.model_validate(g) for g in quote.remaining_gear],
-        invoice_needs_correction=await _has_issued_invoice(db, booking.id),
+        gear_to_review=[
+            CancellationGearOption.model_validate(
+                {**g, "status": gear_status.get((str(g["item_id"]), str(g["mode"])))}
+            )
+            for g in quote.remaining_gear
+        ],
+        invoice_needs_correction=await has_issued_invoice(db, booking.id),
     )
 
 
@@ -267,7 +303,7 @@ def _price_figures(booking: Booking) -> dict[str, Any]:
     return {
         "seat_count": booking.seat_count,
         "subtotal_inr": booking.subtotal_inr,
-        **{field: getattr(booking, field) for field in _DISCOUNT_FIELDS},
+        **{field: getattr(booking, field) for field in DISCOUNT_FIELDS},
         "addons_total_inr": booking.addons_total_inr,
         "cancellation_charges_inr": booking.cancellation_charges_inr,
         "total_amount_inr": booking.total_amount_inr,
@@ -293,7 +329,11 @@ def outstanding_paise(booking: Booking, cancellation: BookingCancellation) -> in
     )
     paid, refunded = _paid_and_refunded_paise(booking)
     return max(
-        0, min(cancellation.refundable_paise - linked, paid - refunded - int(keeps_inr) * 100)
+        0,
+        min(
+            cancellation.refundable_paise - linked - cancellation.credited_paise,
+            paid - refunded - int(keeps_inr) * 100,
+        ),
     )
 
 
@@ -314,6 +354,7 @@ def _to_response(
         refundable_paise=cancellation.refundable_paise,
         refunded_paise=sum(r.amount_paise for r in linked if r.status == "PROCESSED"),
         pending_paise=sum(r.amount_paise for r in linked if r.status == "PENDING"),
+        credited_paise=cancellation.credited_paise,
         outstanding_paise=outstanding_paise(booking, cancellation),
         created_at=cancellation.created_at,
     )
@@ -322,7 +363,7 @@ def _to_response(
 async def list_booking_cancellations(
     db: AsyncSession, booking_id: uuid.UUID
 ) -> list[BookingCancellationResponse]:
-    booking = await _load_booking(db, booking_id)
+    booking = await load_booking(db, booking_id)
     rows = await db.execute(
         select(BookingCancellation)
         .where(BookingCancellation.booking_id == booking_id)
@@ -334,7 +375,7 @@ async def list_booking_cancellations(
 async def _confirm_response(
     db: AsyncSession, booking_id: uuid.UUID, cancellation_id: uuid.UUID, *, replay: bool
 ) -> tuple[CancellationConfirmResponse, uuid.UUID]:
-    booking = await _load_booking(db, booking_id)
+    booking = await load_booking(db, booking_id)
     cancellation = await db.get(BookingCancellation, cancellation_id, populate_existing=True)
     assert cancellation is not None
     return (
@@ -348,7 +389,7 @@ async def _confirm_response(
                 else booking.total_amount_inr
             ),
             balance_due_inr=0 if cancellation.whole_booking else booking.balance_due_inr,
-            invoice_needs_correction=await _has_issued_invoice(db, booking.id),
+            invoice_needs_correction=await has_issued_invoice(db, booking.id),
             idempotent_replay=replay,
         ),
         booking.batch_id,
@@ -364,7 +405,7 @@ async def confirm_cancellation(
     admin: AdminUser,
 ) -> tuple[CancellationConfirmResponse, uuid.UUID]:
     """Cancel the chosen seats in one transaction. Returns (result, batch_id)."""
-    booking = await _load_booking(db, booking_id, for_update=True)
+    booking = await load_booking(db, booking_id, for_update=True)
     earlier = await db.scalar(
         select(BookingCancellation.id).where(
             BookingCancellation.booking_id == booking.id,
@@ -374,7 +415,8 @@ async def confirm_cancellation(
     if earlier is not None:
         return await _confirm_response(db, booking.id, earlier, replay=True)
 
-    quote, chosen = _checked_quote(booking, payload)
+    quote, chosen = checked_quote(booking, payload)
+    _ensure_gear_not_handed_over(payload.gear, await gear_statuses(db, booking.id))
     if quote.needs_manual_charge:
         raise ConflictError(
             "No cancellation policy applies to this booking. Enter the cancellation charge."
@@ -545,7 +587,9 @@ async def count_unpaid_cancellations(db: AsyncSession) -> int:
             select(BookingCancellation, Booking)
             .join(Booking, Booking.id == BookingCancellation.booking_id)
             .options(selectinload(Booking.payments), selectinload(Booking.refunds))
-            .where(BookingCancellation.refundable_paise > linked)
+            .where(
+                BookingCancellation.refundable_paise > linked + BookingCancellation.credited_paise
+            )
         )
     ).all()
     return sum(1 for cancellation, booking in rows if outstanding_paise(booking, cancellation) > 0)

@@ -1775,6 +1775,14 @@ async def update_admin_booking_status(
         if batch is None or batch.end_date > today_ist():
             raise ConflictError("A booking can be marked completed only after its batch has ended.")
 
+    if (
+        target == BookingStatus.CANCELLED
+        and previous in TRAVELLING_STATUSES
+        and (booking.credit_applied_paise or booking.moved_in_paise)
+    ):
+        # Only the seat cancellation works out what happens to that money.
+        raise ConflictError("This booking used travel credit. Use Cancel seats instead.")
+
     if target == BookingStatus.CANCELLED and previous in {
         BookingStatus.RESERVED.value,
         BookingStatus.PAYMENT_PENDING.value,

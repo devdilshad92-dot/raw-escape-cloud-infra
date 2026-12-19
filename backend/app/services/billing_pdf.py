@@ -31,9 +31,10 @@ def _payment_status_text(totals: dict[str, Any]) -> str:
         return "Refunded"
     if refunded_paise > 0:
         return "Partially refunded"
-    if paid_paise <= 0:
+    settled_paise = paid_paise + int(totals.get("credit_paise", 0))
+    if settled_paise <= 0:
         return "Unpaid"
-    if balance_paise > 0 or paid_paise < total_paise:
+    if balance_paise > 0 or settled_paise < total_paise:
         return "Partially paid"
     return "Paid in full"
 
@@ -81,7 +82,9 @@ def _build_template_context(
         "paid_paise": int(totals_raw.get("paid_paise", 0)),
         "refunded_paise": int(totals_raw.get("refunded_paise", 0)),
         "balance_paise": int(totals_raw.get("balance_paise", 0)),
+        "credit_paise": int(totals_raw.get("credit_paise", 0)),
         "total_formatted": format_paise(int(totals_raw.get("total_paise", 0))),
+        "credit_formatted": format_paise(int(totals_raw.get("credit_paise", 0))),
         "paid_formatted": format_paise(int(totals_raw.get("paid_paise", 0))),
         "refunded_formatted": format_paise(int(totals_raw.get("refunded_paise", 0))),
         "balance_formatted": format_paise(int(totals_raw.get("balance_paise", 0))),

@@ -118,6 +118,8 @@ class CancellationGearOption(CamelModel):
     mode: str
     quantity: int
     unit_price_inr: int
+    # NOT_ISSUED, ISSUED, RETURNED or DELIVERED; null when nobody has recorded it.
+    status: str | None = None
 
 
 class CancellationQuoteResponse(CamelModel):
@@ -155,6 +157,8 @@ class BookingCancellationResponse(CamelModel):
     refundable_paise: int
     refunded_paise: int
     pending_paise: int
+    # Given as travel credit, or sent back to the booking these seats were moved from.
+    credited_paise: int = 0
     # Still to be returned; a failed refund shows up here again.
     outstanding_paise: int
     created_at: datetime

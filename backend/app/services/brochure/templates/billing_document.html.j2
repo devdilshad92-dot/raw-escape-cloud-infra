@@ -176,6 +176,12 @@
           <td>Paid as on {{ totals.as_on_label }}</td>
           <td class="num">{{ totals.paid_formatted }}</td>
         </tr>
+        {% if totals.credit_paise != 0 %}
+        <tr>
+          <td>{{ "Travel credit and moved payments" }}</td>
+          <td class="num">{{ totals.credit_formatted }}</td>
+        </tr>
+        {% endif %}
         {% if totals.refunded_paise > 0 %}
         <tr>
           <td>Refunded as on {{ totals.as_on_label }}</td>
@@ -244,6 +250,12 @@
           <td>Total received as on {{ totals.as_on_label }}</td>
           <td class="num">{{ totals.paid_formatted }}</td>
         </tr>
+        {% if totals.credit_paise != 0 %}
+        <tr>
+          <td>{{ "Travel credit and moved payments" }}</td>
+          <td class="num">{{ totals.credit_formatted }}</td>
+        </tr>
+        {% endif %}
         {% if totals.refunded_paise > 0 %}
         <tr>
           <td>Total refunded as on {{ totals.as_on_label }}</td>

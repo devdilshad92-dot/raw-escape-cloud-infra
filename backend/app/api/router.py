@@ -23,6 +23,7 @@ from app.api.routes.admin_reimbursements import admin_reimbursements_router
 from app.api.routes.admin_search import admin_search_router
 from app.api.routes.admin_tasks import admin_tasks_router
 from app.api.routes.admin_team import admin_team_router
+from app.api.routes.admin_travel_credits import admin_travel_credits_router
 from app.api.routes.admin_trek_templates import admin_trek_templates_router
 from app.api.routes.admin_vendors import admin_vendors_router
 from app.api.routes.admin_weather import admin_weather_router
@@ -56,6 +57,7 @@ api_router.include_router(admin_availability_router)
 api_router.include_router(admin_billing_router)
 api_router.include_router(admin_booking_actions_router)
 api_router.include_router(admin_cancellations_router)
+api_router.include_router(admin_travel_credits_router)
 api_router.include_router(admin_change_requests_router)
 api_router.include_router(admin_cms_depth_router)
 api_router.include_router(admin_cms_router)

@@ -109,6 +109,11 @@ class Booking(TimestampMixin, Base):
         CheckConstraint(
             "cancellation_charges_inr >= 0", name="non_negative_cancellation_charges"
         ),
+        CheckConstraint(
+            "credit_applied_paise >= 0 AND credit_issued_paise >= 0"
+            " AND moved_in_paise >= 0 AND moved_out_paise >= 0",
+            name="non_negative_credit_figures",
+        ),
         CheckConstraint("payment_option IN ('FULL', 'ADVANCE')", name="valid_payment_option"),
         CheckConstraint(
             "booking_source IN ('WEBSITE', 'WHATSAPP', 'PHONE', 'WALK_IN', 'INSTAGRAM')",
@@ -179,6 +184,23 @@ class Booking(TimestampMixin, Base):
     # The refund rules this booking was made under; null when no policy was published then.
     cancellation_policy_snapshot: Mapped[dict[str, Any] | None] = mapped_column(
         JSON, nullable=True
+    )
+    cancellation_policy_accepted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Money that is not a payment or refund of this booking: travel credit used on it or given
+    # from it, and payments that followed seats moved in or out (see BookingTransfer).
+    credit_applied_paise: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    credit_issued_paise: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    moved_in_paise: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    moved_out_paise: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
     )
     # Payable = discounted trip fare + add-ons + cancellation charges.
     total_amount_inr: Mapped[int] = mapped_column(Integer, nullable=False)

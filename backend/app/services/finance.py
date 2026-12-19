@@ -249,6 +249,7 @@ async def _batch_pnl_rows(
     batch_ids = [batch.id for batch, _ in batch_rows]
     collected: dict[uuid.UUID, int] = {}
     refunded: dict[uuid.UUID, int] = {}
+    credits: dict[uuid.UUID, tuple[int, int, int]] = {}
     tax_collected: dict[uuid.UUID, int] = defaultdict(int)
     margins: dict[uuid.UUID, int] = defaultdict(int)
     expenses: dict[uuid.UUID, dict[str, int]] = defaultdict(lambda: defaultdict(int))
@@ -268,6 +269,20 @@ async def _batch_pnl_rows(
             .group_by(Booking.batch_id)
         )
         refunded = {batch_id: int(total) for batch_id, total in back.all()}
+        credit_rows = await db.execute(
+            select(
+                Booking.batch_id,
+                func.sum(Booking.moved_in_paise - Booking.moved_out_paise),
+                func.sum(Booking.credit_applied_paise),
+                func.sum(Booking.credit_issued_paise),
+            )
+            .where(Booking.batch_id.in_(batch_ids))
+            .group_by(Booking.batch_id)
+        )
+        credits = {
+            batch_id: (int(moved), int(used), int(given))
+            for batch_id, moved, used, given in credit_rows.all()
+        }
         gst_invoices = (
             await db.execute(
                 select(
@@ -355,6 +370,7 @@ async def _batch_pnl_rows(
         gave_back = refunded.get(batch.id, 0)
         tax_share = tax_collected.get(batch.id, 0)
         margin = margins.get(batch.id, 0)
+        moved, credit_used, credit_given = credits.get(batch.id, (0, 0, 0))
         rows.append(
             AdminBatchPnlRow(
                 batch_id=batch.id,
@@ -373,7 +389,10 @@ async def _batch_pnl_rows(
                 expense_paise=expense_total,
                 pending_expenses_paise=pending_expenses.get(batch.id, 0),
                 expense_by_category_paise=by_category,
-                net_profit_paise=(got - gave_back) - tax_share + margin - expense_total,
+                moved_paise=moved,
+                credit_used_paise=credit_used,
+                credit_given_paise=credit_given,
+                net_profit_paise=(got - gave_back + moved) - tax_share + margin - expense_total,
             )
         )
     return rows

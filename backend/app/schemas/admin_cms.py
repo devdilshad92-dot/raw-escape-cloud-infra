@@ -1371,6 +1371,11 @@ class AdminBatchPnlRow(CamelModel):
     expense_paise: int
     pending_expenses_paise: int = 0
     expense_by_category_paise: dict[str, int] = Field(default_factory=dict)
+    # Payments that followed moved seats: part of the profit, and zero across all departures.
+    moved_paise: int = 0
+    # Shown only: credit used here was paid for on another trek, credit given is still owed.
+    credit_used_paise: int = 0
+    credit_given_paise: int = 0
     net_profit_paise: int
 
 

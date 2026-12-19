@@ -61,6 +61,7 @@ from app.services.refund_settlement import (
     TRIP_PURPOSES,
     allocated_refund_paise,
     captured_trip_payments,
+    cash_left_paise,
     settle_processed_refund,
 )
 
@@ -90,6 +91,13 @@ _OFFLINE_REFUND_STATUSES = TRAVELLING_STATUSES | {
 _TIMELINE_AUDIT_TITLES = {
     "booking.offline_created": "Booking created at the desk",
     "booking.transferred": "Moved to another departure",
+    "booking.seats_moved": "Seats moved to another departure",
+    "booking.moved_money_returned": "Moved payment sent back to its first booking",
+    "booking.gear_status_updated": "Gear handover updated",
+    "travel_credit.issued": "Travel credit given",
+    "travel_credit.redeemed": "Travel credit used",
+    "travel_credit.restored": "Travel credit taken off this booking",
+    "travel_credit.cancelled": "Travel credit cancelled",
     "booking.no_show_updated": "No-show updated",
     "booking.seats_cancelled": "Seats cancelled",
     "booking.checkin_updated": "Check-in updated",
@@ -128,10 +136,11 @@ def _offline_refundable_payments(
 
 
 def _offline_refundable_paise(booking: Booking, payment_id: uuid.UUID | None = None) -> int:
-    return sum(
+    unreturned = sum(
         max(0, p.amount_paise - allocated_refund_paise(booking, p))
         for p in _offline_refundable_payments(booking, payment_id)
     )
+    return min(unreturned, cash_left_paise(booking))
 
 
 def _recompute_batch_status(batch: Batch) -> None:

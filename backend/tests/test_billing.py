@@ -199,7 +199,7 @@ def test_single_alembic_head() -> None:
     cfg = Config(str(alembic_dir / "alembic.ini"))
     cfg.set_main_option("script_location", str(alembic_dir / "alembic"))
     heads = ScriptDirectory.from_config(cfg).get_heads()
-    assert heads == ["a9c1e3f5b7d0"]
+    assert len(heads) == 1
 
 
 def test_fy_boundaries() -> None:
