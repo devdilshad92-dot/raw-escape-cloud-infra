@@ -17,6 +17,7 @@ from app.integrations.razorpay.client import (
     verify_razorpay_webhook_signature,
 )
 from app.models import (
+    TRAVELLING_STATUSES,
     AdminUser,
     AuditLog,
     Batch,
@@ -824,6 +825,10 @@ async def _handle_refund_event(
         else BookingStatus.PARTIALLY_REFUNDED
     )
 
+    if booking.status in {BookingStatus.CANCELLED.value, BookingStatus.COMPLETED.value}:
+        # Already closed: its seats were freed (or used) then, so only the money changes.
+        return "PROCESSED"
+
     if booking.status != target_status.value:
         if target_status == BookingStatus.REFUNDED and booking.confirmed_at is not None:
             await db.execute(
@@ -963,7 +968,7 @@ async def create_balance_order(
         booking, email=email, lookup_token=lookup_token
     ):
         raise NotFoundError("Booking was not found.")
-    if booking.status != BookingStatus.CONFIRMED.value:
+    if booking.status not in TRAVELLING_STATUSES:
         raise ConflictError("Balance can only be paid on a confirmed booking.")
     if booking.balance_due_inr <= 0:
         raise ConflictError("No remaining balance is due on this booking.")
@@ -1128,6 +1133,8 @@ async def initiate_admin_refund(
         BookingStatus.CONFIRMED.value,
         BookingStatus.PARTIALLY_REFUNDED.value,
         BookingStatus.REFUND_PENDING.value,
+        # Cancelled first, refunded later: the money can still go back.
+        BookingStatus.CANCELLED.value,
     }:
         raise ConflictError(f"Booking in status {booking.status} is not eligible for refund.")
 
@@ -1184,11 +1191,11 @@ async def initiate_admin_refund(
     )
     booking.refunds.append(refund)
 
-    if booking.status == BookingStatus.REFUND_PENDING.value:
+    if booking.status in {BookingStatus.REFUND_PENDING.value, BookingStatus.CANCELLED.value}:
         booking.status_history.append(
             BookingStatusHistory(
-                from_status=BookingStatus.REFUND_PENDING.value,
-                to_status=BookingStatus.REFUND_PENDING.value,
+                from_status=booking.status,
+                to_status=booking.status,
                 reason=f"Refund {refund.provider_refund_id} requested by admin.",
                 actor_type="admin",
                 actor_id=str(admin.id),

@@ -60,6 +60,12 @@ class BookingStatus(StrEnum):
     PARTIALLY_REFUNDED = "PARTIALLY_REFUNDED"
 
 
+# The customer is still coming: a partial refund returns some money but keeps the seats.
+TRAVELLING_STATUSES: frozenset[str] = frozenset(
+    {BookingStatus.CONFIRMED.value, BookingStatus.PARTIALLY_REFUNDED.value}
+)
+
+
 def _default_subtotal(context) -> int:  # type: ignore[no-untyped-def]
     """Undiscounted bookings without add-ons: the subtotal equals the total."""
     params = context.get_current_parameters()

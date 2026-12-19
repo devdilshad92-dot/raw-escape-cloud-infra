@@ -13,6 +13,7 @@ from sqlalchemy.orm import selectinload
 from app.core.clock import BUSINESS_TZ, today_ist
 from app.core.exceptions import AppError, ConflictError, NotFoundError
 from app.models import (
+    TRAVELLING_STATUSES,
     AdminUser,
     AuditLog,
     Batch,
@@ -72,10 +73,8 @@ def _provider_label(provider: str) -> str:
     return "UPI (offline)" if method == "upi" else f"{method.capitalize()} (offline)"
 
 
-_OFFLINE_REFUND_STATUSES = {
-    BookingStatus.CONFIRMED.value,
-    BookingStatus.PARTIALLY_REFUNDED.value,
-}
+# Cancelled bookings stay refundable so the money can go back after the seats were freed.
+_OFFLINE_REFUND_STATUSES = TRAVELLING_STATUSES | {BookingStatus.CANCELLED.value}
 
 # Audit rows worth showing on a booking timeline. Anything else (notes, payments, refunds and
 # status changes) already has its own entry there.
@@ -155,7 +154,7 @@ async def transfer_booking(
     ).scalar_one_or_none()
     if booking is None:
         raise NotFoundError("Booking was not found.")
-    if booking.status != BookingStatus.CONFIRMED.value:
+    if booking.status not in TRAVELLING_STATUSES:
         raise ConflictError("Only confirmed bookings can be transferred.")
     if payload.target_batch_id == booking.batch_id:
         raise ConflictError("Booking is already on that batch.")
@@ -397,7 +396,7 @@ async def record_offline_refund(
         else BookingStatus.PARTIALLY_REFUNDED
     )
 
-    if booking.status != target_status.value:
+    if booking.status not in {target_status.value, BookingStatus.CANCELLED.value}:
         if target_status == BookingStatus.REFUNDED and booking.confirmed_at is not None:
             await db.execute(
                 update(Batch)

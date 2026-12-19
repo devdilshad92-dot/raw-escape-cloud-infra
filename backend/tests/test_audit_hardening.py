@@ -24,7 +24,7 @@ from app.models import (
     Trip,
 )
 from app.services.admin_auth import ensure_default_roles
-from app.services.payment import _confirm_captured_payment
+from app.services.payment import _confirm_captured_payment, _handle_refund_event
 
 PASSWORD = "AdminPass123!"
 LOGIN = "/api/admin/auth/login"
@@ -326,3 +326,114 @@ async def test_manual_confirmation_books_the_seats_and_keeps_the_money_due(
     assert cancelled.status_code == 200
     await db_session.refresh(batch)
     assert (batch.reserved_seats, batch.booked_seats) == (0, 0)
+
+
+async def _paid_booking(
+    client: AsyncClient, db: AsyncSession, headers: dict[str, str], *, paid: int
+) -> tuple[Batch, uuid.UUID]:
+    batch = await _trip_with_batch(db, "kedarkantha")
+    res = await client.post(
+        "/api/admin/bookings/offline",
+        json={
+            "batchId": str(batch.id),
+            "seatCount": 2,
+            "leadName": "Arjun",
+            "leadPhone": "+919845000001",
+            "leadEmail": "arjun@example.com",
+            "amountPaidInr": paid,
+            "paymentMethod": "CASH",
+            "bookingSource": "PHONE",
+        },
+        headers=headers,
+    )
+    assert res.status_code == 201, res.text
+    return batch, uuid.UUID(res.json()["id"])
+
+
+async def _offline_refund(
+    client: AsyncClient, booking_id: uuid.UUID, amount: int, headers: dict[str, str]
+) -> dict[str, object]:
+    res = await client.post(
+        f"/api/admin/bookings/{booking_id}/offline-refund",
+        json={"amountInr": amount, "method": "CASH", "reason": "Agreed refund"},
+        headers={**headers, "Idempotency-Key": uuid.uuid4().hex},
+    )
+    assert res.status_code in {200, 201}, res.text
+    return res.json()
+
+
+@pytest.mark.asyncio
+async def test_partly_refunded_customer_can_still_pay_and_be_cancelled(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    _, boss = await _staff(db_session, AdminRoleSlug.SUPER_ADMIN, "boss@rawescape.in")
+    batch, booking_id = await _paid_booking(client, db_session, boss, paid=3000)
+    refund = await _offline_refund(client, booking_id, 500, boss)
+    assert refund["bookingStatus"] == "PARTIALLY_REFUNDED"
+
+    paid = await client.post(
+        f"/api/admin/bookings/{booking_id}/balance-payment",
+        json={"amountInr": 2000, "method": "UPI"},
+        headers=boss,
+    )
+    assert paid.status_code == 200, paid.text
+    await db_session.refresh(batch)
+    assert batch.booked_seats == 2
+
+    cancelled = await client.patch(
+        f"/api/admin/bookings/{booking_id}/status",
+        json={"status": "CANCELLED", "reason": "Plans changed"},
+        headers=boss,
+    )
+    assert cancelled.status_code == 200, cancelled.text
+    await db_session.refresh(batch)
+    assert batch.booked_seats == 0
+
+
+@pytest.mark.asyncio
+async def test_refund_after_cancelling_never_frees_seats_twice(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    _, boss = await _staff(db_session, AdminRoleSlug.SUPER_ADMIN, "boss@rawescape.in")
+    batch, booking_id = await _paid_booking(client, db_session, boss, paid=5000)
+    batch.booked_seats += 4  # other customers on the same departure
+    await db_session.commit()
+    await client.patch(
+        f"/api/admin/bookings/{booking_id}/status",
+        json={"status": "CANCELLED", "reason": "Plans changed"},
+        headers=boss,
+    )
+    refund = await _offline_refund(client, booking_id, 5000, boss)
+    assert refund["bookingStatus"] == "CANCELLED"
+    await db_session.refresh(batch)
+    assert batch.booked_seats == 4
+
+
+@pytest.mark.asyncio
+async def test_provider_refund_event_on_a_cancelled_booking_is_recorded_once(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    _, boss = await _staff(db_session, AdminRoleSlug.SUPER_ADMIN, "boss@rawescape.in")
+    batch, booking_id = await _paid_booking(client, db_session, boss, paid=5000)
+    batch.booked_seats += 4
+    payment = (await db_session.scalars(select(Payment))).one()
+    payment.provider = "razorpay"
+    payment.provider_payment_id = "pay_1"
+    await db_session.commit()
+    await client.patch(
+        f"/api/admin/bookings/{booking_id}/status",
+        json={"status": "CANCELLED", "reason": "Plans changed"},
+        headers=boss,
+    )
+    event = {
+        "payload": {
+            "refund": {"entity": {"id": "rfnd_1", "payment_id": "pay_1", "amount": 500000}}
+        }
+    }
+    assert await _handle_refund_event(db_session, event, "refund.processed") == "PROCESSED"
+    await db_session.commit()
+    await db_session.refresh(batch)
+    assert batch.booked_seats == 4
+    booking = await db_session.get(Booking, booking_id)
+    assert booking is not None
+    assert booking.status == "CANCELLED"
