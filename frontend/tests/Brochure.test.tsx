@@ -176,6 +176,12 @@ describe('BrochureDownload (trek detail)', () => {
   });
 });
 
+/** The studio also loads saved style presets when it opens. */
+function studioResponse(input: RequestInfo | URL): Response {
+  if (String(input).endsWith('/brochure-presets')) return new Response('[]', { status: 200 });
+  return new Response(PREVIEW_HTML, { status: 200 });
+}
+
 describe('BrochureStudioModal (admin)', () => {
   function requestsTo(fetchSpy: MockInstance<typeof fetch>, suffix: string) {
     return fetchSpy.mock.calls.filter(([url]) => String(url).endsWith(suffix));
@@ -184,7 +190,7 @@ describe('BrochureStudioModal (admin)', () => {
   it('renders a sandboxed live preview and refreshes it when options change', async () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
-      .mockImplementation(async () => new Response(PREVIEW_HTML, { status: 200 }));
+      .mockImplementation(async (input) => studioResponse(input));
     render(<BrochureStudioModal trip={TRIP} getToken={async () => 'token'} onClose={vi.fn()} />);
 
     const frame = await screen.findByTitle('Brochure preview', {}, { timeout: 2000 });
@@ -211,7 +217,7 @@ describe('BrochureStudioModal (admin)', () => {
   it('blocks preview and download while a field is invalid', async () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
-      .mockImplementation(async () => new Response(PREVIEW_HTML, { status: 200 }));
+      .mockImplementation(async (input) => studioResponse(input));
     render(<BrochureStudioModal trip={TRIP} getToken={async () => 'token'} onClose={vi.fn()} />);
     await screen.findByTitle('Brochure preview', {}, { timeout: 2000 });
 
@@ -236,7 +242,7 @@ describe('BrochureStudioModal (admin)', () => {
           ? pdfResponse('netravathi-peak-brochure-team-acme.pdf')
           : errorResponse(429, 'rate_limit_exceeded', 'Too many attempts. Try again later.');
       }
-      return new Response(PREVIEW_HTML, { status: 200 });
+      return studioResponse(input);
     });
     render(<BrochureStudioModal trip={TRIP} getToken={async () => 'token'} onClose={vi.fn()} />);
 
@@ -256,7 +262,7 @@ describe('BrochureStudioModal (admin)', () => {
 
   it('closes with Escape', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(
-      async () => new Response(PREVIEW_HTML, { status: 200 }),
+      async (input) => studioResponse(input),
     );
     const onClose = vi.fn();
     render(<BrochureStudioModal trip={TRIP} getToken={async () => 'token'} onClose={onClose} />);
@@ -284,7 +290,7 @@ describe('AdminCatalogSection brochure action', () => {
 
   it('opens the studio for the selected trip', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(
-      async () => new Response(PREVIEW_HTML, { status: 200 }),
+      async (input) => studioResponse(input),
     );
     renderCatalog(true);
 

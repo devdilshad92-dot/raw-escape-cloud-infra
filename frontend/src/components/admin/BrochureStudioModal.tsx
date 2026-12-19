@@ -21,6 +21,7 @@ import {
 import { saveBlob } from '../../utils/download';
 import { BrochureTemplatePicker } from '../brochure/BrochureTemplatePicker';
 import { CloseIcon } from '../common/Icons';
+import { BrochurePresetsBar } from './BrochurePresetsBar';
 import { S3UploadField } from './S3UploadField';
 import { paneClass, type StudioPane } from '../../utils/studioPane';
 import { StudioPaneSwitch } from './StudioControls';
@@ -228,6 +229,12 @@ function BrochureStudioDialog({
           }}
           className={`${paneClass('editor', pane, 'lg')} min-h-0 overflow-y-auto lg:border-r border-admin-gray-200 px-3.5 sm:px-gutter-lg pt-gutter-md flex-col gap-gutter-lg ${pane === 'editor' ? 'flex' : ''}`}
         >
+          <BrochurePresetsBar
+            form={form}
+            getToken={getToken}
+            onApply={(next) => setForm(next)}
+          />
+
           <BrochureTemplatePicker
             value={form.template}
             onChange={(key) => update('template', key)}

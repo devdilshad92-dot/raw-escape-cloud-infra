@@ -22,7 +22,9 @@ describe('Brochure Studio tab', () => {
   });
 
   it('lists destinations and opens the studio for one', async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{}', { status: 200 }));
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+      new Response(String(input).includes('/brochure-presets') ? '[]' : '{}', { status: 200 }),
+    );
     render(<AdminBrochureStudioSection trips={[TRIP]} getToken={async () => 'tok'} />);
     expect(screen.getByText('Sankri • 5D/4N')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Open brochure studio for Kedarkantha Trek' }));
