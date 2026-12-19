@@ -537,7 +537,8 @@ async def decide_finance_entry(
         entry.created_by_admin_id,
         kind=f"expense_{action_word}",
         title=f"Expense {format_paise(entry.amount_paise)} ({entry.category}) was {action_word}",
-        tab="money",
+        # Whoever logged it may not have the money tab; the departure shows its expenses.
+        tab="departures" if entry.batch_id else "money",
         batch_id=entry.batch_id,
         actor_admin_id=admin.id,
     )
