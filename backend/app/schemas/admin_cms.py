@@ -991,6 +991,7 @@ class AdminOfflineBookingCreateRequest(CamelModel):
     travelers: list[TravelerCreateSchema] = Field(default_factory=list, max_length=20)
     manual_discount_inr: int = Field(default=0, ge=0, le=500000)
     manual_discount_reason: str | None = Field(default=None, max_length=200)
+    redeem_points: int = Field(default=0, ge=0, le=1_000_000)
     amount_paid_inr: int = Field(default=0, ge=0)
     payment_method: Literal["UPI_DIRECT", "BANK_TRANSFER", "CASH"] = "UPI_DIRECT"
     offline_payment_note: str | None = Field(default=None, max_length=300)

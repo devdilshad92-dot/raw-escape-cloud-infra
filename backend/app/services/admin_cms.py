@@ -1292,10 +1292,52 @@ async def create_admin_offline_booking(
             code="validation_error",
         )
 
+    from app.services.customers import get_or_create_customer_by_phone, link_customer
+    from app.services.loyalty import (
+        record_redeem_entry,
+        validate_and_price_desk_redemption,
+    )
+
+    loyalty_customer_id: uuid.UUID | None = None
+    loyalty_discount_inr = 0
+    if payload.redeem_points > 0:
+        if is_batch_scoped(admin):
+            # Leaders have no customer lookup, so they must not learn a stranger's balance here.
+            raise ForbiddenError("Ask operations to use loyalty points on this booking.")
+        resolved = await get_or_create_customer_by_phone(
+            db,
+            raw_phone=payload.lead_phone,
+            full_name=payload.lead_name,
+            email=payload.lead_email,
+        )
+        locked_customer, loyalty_discount_inr = await validate_and_price_desk_redemption(
+            db,
+            customer_id=resolved.id if resolved is not None else None,
+            redeem_points=payload.redeem_points,
+            max_discount_inr=max(0, max_manual_discount - payload.manual_discount_inr),
+        )
+        loyalty_customer_id = locked_customer.id
+
+    total_manual_discount_inr = payload.manual_discount_inr + loyalty_discount_inr
+    if total_manual_discount_inr > max_manual_discount:
+        raise AppError(
+            f"Combined discount cannot exceed the discounted fare (₹{max_manual_discount:,}).",
+            status_code=422,
+            code="validation_error",
+        )
+    manual_discount_reason = payload.manual_discount_reason
+    if payload.redeem_points > 0 and loyalty_discount_inr > 0:
+        loyalty_note = f"Loyalty redemption ({payload.redeem_points} pts)"
+        manual_discount_reason = (
+            f"{loyalty_note}; {manual_discount_reason}"[:200]
+            if manual_discount_reason
+            else loyalty_note
+        )
+
     total_amount_inr = (
         price.subtotal_inr
         - price.group_discount_inr
-        - payload.manual_discount_inr
+        - total_manual_discount_inr
         + gear_pricing.total_inr
     )
     if payload.amount_paid_inr > total_amount_inr:
@@ -1319,8 +1361,8 @@ async def create_admin_offline_booking(
         subtotal_inr=price.subtotal_inr,
         group_discount_percent=price.group_discount_percent,
         group_discount_inr=price.group_discount_inr,
-        manual_discount_inr=payload.manual_discount_inr,
-        manual_discount_reason=payload.manual_discount_reason,
+        manual_discount_inr=total_manual_discount_inr,
+        manual_discount_reason=manual_discount_reason,
         gear_addons=gear_pricing.lines,
         addons_total_inr=gear_pricing.total_inr,
         total_amount_inr=total_amount_inr,
@@ -1348,9 +1390,17 @@ async def create_admin_offline_booking(
     )
     db.add(booking)
     await db.flush()
-    from app.services.customers import link_customer
-
-    await link_customer(db, booking)
+    if loyalty_customer_id is not None and payload.redeem_points > 0:
+        booking.customer_id = loyalty_customer_id
+        record_redeem_entry(
+            db,
+            customer_id=loyalty_customer_id,
+            booking=booking,
+            redeem_points=payload.redeem_points,
+            admin_id=admin.id,
+        )
+    else:
+        await link_customer(db, booking)
     await convert_leads_for_booking(db, booking.lead_phone, customer_id=booking.customer_id)
 
     await ensure_squad_referral_code(db, booking)
@@ -1527,7 +1577,14 @@ async def update_admin_booking_status(
         await ensure_squad_referral_code(db, booking)
 
     if target == BookingStatus.COMPLETED:
+        from app.services.loyalty import earn_points_for_completed_booking
+
         await issue_certificates(db, booking)
+        await earn_points_for_completed_booking(db, booking, admin_id=admin.id)
+    if target == BookingStatus.CANCELLED:
+        from app.services.loyalty import return_redeemed_points_for_cancelled_booking
+
+        await return_redeemed_points_for_cancelled_booking(db, booking, admin_id=admin.id)
     _record_audit(
         db,
         admin=admin,
