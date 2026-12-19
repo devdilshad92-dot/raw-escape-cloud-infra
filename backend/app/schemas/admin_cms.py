@@ -38,6 +38,7 @@ from app.schemas.public import (
     MAX_GEAR_ITEMS,
     MAX_HERO_SLIDES,
     MAX_TRIP_PACKAGES,
+    MAX_TRIP_TAG_LIST,
     MAX_VIBE_BADGES,
     AltitudeScaleSchema,
     AnimationPreset,
@@ -73,6 +74,7 @@ from app.schemas.public import (
     WhatsAppTemplatesSchema,
     check_unique_gear_lines,
     clean_cancellation_policy,
+    clean_tag_list,
     clean_vibe_badges,
     group_flat_packing_items,
     with_gear_ids,
@@ -601,6 +603,9 @@ class AdminTripCreateRequest(CamelModel):
     # Base-camp coordinates for the live weather card; both or neither.
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
+    weather_location_id: uuid.UUID | None = None
+    weather_location_label: str | None = Field(default=None, max_length=120)
+    _weather_label = field_validator("weather_location_label", mode="before")(clean_optional_line)
     trail_condition: TrailConditionValue | None = None
     trail_status_note: str | None = Field(default=None, max_length=200)
     _trail_note = field_validator("trail_status_note", mode="before")(blank_to_none)
@@ -608,6 +613,8 @@ class AdminTripCreateRequest(CamelModel):
     vibe_badges: list[VibeBadge] = Field(default_factory=list, max_length=MAX_VIBE_BADGES)
     inclusions: list[str] = Field(default_factory=list)
     exclusions: list[str] = Field(default_factory=list)
+    diet_options: list[str] = Field(default_factory=list, max_length=MAX_TRIP_TAG_LIST)
+    best_seasons: list[str] = Field(default_factory=list, max_length=MAX_TRIP_TAG_LIST)
     pickup_points: list[PickupPointSchema] = Field(default_factory=list)
     packing_list: list[PackingCategorySchema] = Field(default_factory=list, max_length=12)
     how_to_reach: HowToReachSchema | None = None
@@ -665,6 +672,16 @@ class AdminTripCreateRequest(CamelModel):
     _gear_ids = field_validator("gear_items")(with_gear_ids)
     _vibe = field_validator("vibe_badges", mode="before")(clean_vibe_badges)
 
+    @field_validator("diet_options", mode="before")
+    @classmethod
+    def clean_diet_options(cls, value: object) -> object:
+        return clean_tag_list(value, max_items=MAX_TRIP_TAG_LIST, label="dietOptions")
+
+    @field_validator("best_seasons", mode="before")
+    @classmethod
+    def clean_best_seasons(cls, value: object) -> object:
+        return clean_tag_list(value, max_items=MAX_TRIP_TAG_LIST, label="bestSeasons")
+
     @model_validator(mode="after")
     def validate_original_price(self) -> "AdminTripCreateRequest":
         _check_original_price(self.original_price_inr, self.base_price_inr, "basePriceInr")
@@ -719,6 +736,10 @@ class AdminTripUpdateRequest(CamelModel):
     # Send both as null to remove the weather location.
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
+    # Send null to clear the linked weather place or its display label.
+    weather_location_id: uuid.UUID | None = None
+    weather_location_label: str | None = Field(default=None, max_length=120)
+    _weather_label = field_validator("weather_location_label", mode="before")(clean_optional_line)
     # Send null to clear.
     trail_condition: TrailConditionValue | None = None
     trail_status_note: str | None = Field(default=None, max_length=200)
@@ -727,6 +748,8 @@ class AdminTripUpdateRequest(CamelModel):
     vibe_badges: list[VibeBadge] | None = Field(default=None, max_length=MAX_VIBE_BADGES)
     inclusions: list[str] | None = None
     exclusions: list[str] | None = None
+    diet_options: list[str] | None = Field(default=None, max_length=MAX_TRIP_TAG_LIST)
+    best_seasons: list[str] | None = Field(default=None, max_length=MAX_TRIP_TAG_LIST)
     pickup_points: list[PickupPointSchema] | None = None
     packing_list: list[PackingCategorySchema] | None = Field(default=None, max_length=12)
     # Send null (or all-blank notes) to clear.
@@ -787,6 +810,16 @@ class AdminTripUpdateRequest(CamelModel):
     _gear_ids = field_validator("gear_items")(with_gear_ids)
     _vibe = field_validator("vibe_badges", mode="before")(clean_vibe_badges)
 
+    @field_validator("diet_options", mode="before")
+    @classmethod
+    def clean_diet_options(cls, value: object) -> object:
+        return clean_tag_list(value, max_items=MAX_TRIP_TAG_LIST, label="dietOptions")
+
+    @field_validator("best_seasons", mode="before")
+    @classmethod
+    def clean_best_seasons(cls, value: object) -> object:
+        return clean_tag_list(value, max_items=MAX_TRIP_TAG_LIST, label="bestSeasons")
+
     @model_validator(mode="after")
     def reject_null_required(self) -> "AdminTripUpdateRequest":
         if "slug" in self.model_fields_set and self.slug is None:
@@ -816,6 +849,8 @@ class AdminTripResponse(CamelModel):
     requires_permit: bool = False
     latitude: float | None = None
     longitude: float | None = None
+    weather_location_id: uuid.UUID | None = None
+    weather_location_label: str | None = None
     trail_condition: TrailConditionValue | None = None
     trail_status_note: str | None = None
     vibe_badges: list[str] = Field(default_factory=list)
@@ -840,6 +875,8 @@ class AdminTripResponse(CamelModel):
     itinerary: list[ItineraryDaySchema] = Field(default_factory=list)
     inclusions: list[str] = Field(default_factory=list)
     exclusions: list[str] = Field(default_factory=list)
+    diet_options: list[str] = Field(default_factory=list)
+    best_seasons: list[str] = Field(default_factory=list)
     pickup_points: list[PickupPointSchema] = Field(default_factory=list)
     packing_list: list[PackingCategorySchema] = Field(default_factory=list)
     # Weather and elevation details a published trip must have but this one lacks.

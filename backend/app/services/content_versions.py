@@ -20,6 +20,7 @@ from app.models import (
     Trip,
 )
 from app.schemas.cms_depth import ContentVersionDetailResponse, ContentVersionSummaryResponse
+from app.schemas.public import strip_itinerary_location_ids
 from app.services.trail_details import trail_fields_to_keep
 
 MAX_VERSIONS_PER_RESOURCE = 30
@@ -139,6 +140,8 @@ _TRIP_SNAPSHOT_FIELDS: tuple[str, ...] = (
     "vibe_badges",
     "inclusions",
     "exclusions",
+    "diet_options",
+    "best_seasons",
     "pickup_points",
     "packing_list",
     "how_to_reach",
@@ -183,6 +186,8 @@ def snapshot_trip(trip: Trip) -> dict[str, Any]:
         for field in _TRIP_SNAPSHOT_FIELDS
         if field not in _TRIP_EXCLUDED_FIELDS
     }
+    if "itinerary" in data:
+        data["itinerary"] = strip_itinerary_location_ids(data["itinerary"])
     data["category_ids"] = [str(c.id) for c in (trip.categories or [])]
     return data
 
@@ -269,6 +274,14 @@ async def get_content_version(
     if row is None:
         raise NotFoundError("Content version was not found.")
     detail = ContentVersionDetailResponse.model_validate(row)
+    if (
+        row.resource_type == ContentVersionResourceType.TRIP.value
+        and "itinerary" in detail.snapshot
+    ):
+        detail.snapshot = {
+            **detail.snapshot,
+            "itinerary": strip_itinerary_location_ids(detail.snapshot.get("itinerary")),
+        }
     detail.changed_fields = await _changed_fields(db, row)
     return detail
 
@@ -291,7 +304,11 @@ async def _changed_fields(db: AsyncSession, version: ContentVersion) -> list[str
             kept |= trail_fields_to_keep(trip, version.snapshot)
 
     def comparable(field: str, value: Any) -> Any:
-        return sorted(value or []) if field == "category_ids" else value
+        if field == "category_ids":
+            return sorted(value or [])
+        if field == "itinerary":
+            return strip_itinerary_location_ids(value)
+        return value
 
     return sorted(
         to_camel(field)

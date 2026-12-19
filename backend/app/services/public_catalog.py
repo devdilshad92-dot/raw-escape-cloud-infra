@@ -49,6 +49,7 @@ from app.schemas.public import (
     resolve_section_copy,
     resolve_trek_comparison,
     stored_hero_slides,
+    strip_itinerary_location_ids,
 )
 from app.services.faqs import list_public_faqs
 
@@ -612,13 +613,15 @@ async def get_public_trip_by_slug(db: AsyncSession, slug: str) -> TripDetailSche
         upcoming_batches_count=len(active_batches),
         next_batch_date=active_batches[0].start_date if active_batches else None,
         gallery_images=trip.gallery_images or [],
-        itinerary=trip.itinerary or [],
+        itinerary=strip_itinerary_location_ids(trip.itinerary),
         show_elevation_profile=trip.show_elevation_profile,
         trail_condition=trip.trail_condition,
         trail_status_note=trip.trail_status_note,
         has_weather_location=trip.latitude is not None and trip.longitude is not None,
         inclusions=trip.inclusions or [],
         exclusions=trip.exclusions or [],
+        diet_options=list(trip.diet_options or []),
+        best_seasons=list(trip.best_seasons or []),
         pickup_points=trip.pickup_points or [],
         reporting_time_label=trip.reporting_time_label,
         malayalam_summary=trip.malayalam_summary,
