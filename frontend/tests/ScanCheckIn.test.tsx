@@ -122,7 +122,7 @@ describe('ScanCheckIn', () => {
       );
       fireEvent.click(screen.getByRole('button', { name: /Scan QR with camera/i }));
       const video = (await screen.findByLabelText(/QR camera preview/i)) as HTMLVideoElement;
-      expect(video.srcObject).toBe(stream);
+      await waitFor(() => expect(video.srcObject).toBe(stream));
       await waitFor(() => expect(onFoundBooking).toHaveBeenCalledWith(MOCK_BOOKING), {
         timeout: 2000,
       });
