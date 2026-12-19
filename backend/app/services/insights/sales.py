@@ -1,0 +1,393 @@
+"""Who to contact next, and why. Staff always send the message themselves."""
+
+import uuid
+from collections import defaultdict
+from datetime import UTC, date, datetime, timedelta
+
+from sqlalchemy import func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.clock import today_ist
+from app.core.phone import to_e164
+from app.models import (
+    Batch,
+    BatchWaitlistEntry,
+    Booking,
+    Customer,
+    EnquiryLead,
+    Quotation,
+    Review,
+    Trip,
+)
+from app.schemas.insights import (
+    FollowUpItem,
+    InsightsConfig,
+    LeadPrioritiesResponse,
+    LeadPriority,
+    ScorePart,
+    WaitlistMatch,
+)
+from app.services.departures import ACTIVE_BOOKING_STATUSES
+from app.services.insights.demand import OPEN_LEAD_STATUSES
+from app.services.insights.settings import get_insights_config
+from app.services.insights.travel_dates import ist_day
+from app.services.travel_credits import add_months
+
+_GROUP_SHARE = {"1": 0.2, "2-3": 0.5, "4-6": 0.8, "7+": 1.0}
+_STAGE_SHARE = {"NEW": 0.25, "CONTACTED": 0.5, "QUALIFIED": 0.8, "QUOTED": 1.0}
+
+
+def _first_name(name: str) -> str:
+    return (name.strip().split() or ["there"])[0]
+
+
+def rank_waitlist(
+    entries: list[BatchWaitlistEntry], seats_left: int, *, exact_first: bool
+) -> list[tuple[BatchWaitlistEntry, int, bool]]:
+    """Groups that fit the free seats, with their place in the queue. Groups are never split."""
+    queue = [
+        (entry, position, entry.seats_requested == seats_left)
+        for position, entry in enumerate(entries, start=1)
+        if entry.seats_requested <= seats_left
+    ]
+    if exact_first:
+        queue.sort(key=lambda row: (not row[2], row[1]))
+    return queue
+
+
+async def waitlist_matches(db: AsyncSession) -> list[WaitlistMatch]:
+    config = await get_insights_config(db)
+    today, now = today_ist(), datetime.now(UTC)
+    rows = (
+        await db.execute(
+            select(BatchWaitlistEntry, Batch, Trip.title)
+            .join(Batch, Batch.id == BatchWaitlistEntry.batch_id)
+            .join(Trip, Trip.id == Batch.trip_id)
+            .where(
+                Batch.start_date >= today,
+                Batch.status == "OPEN",
+                or_(Batch.booking_closes_at.is_(None), Batch.booking_closes_at > now),
+            )
+            .order_by(Batch.start_date, Batch.id, BatchWaitlistEntry.created_at)
+        )
+    ).all()
+    grouped: dict[uuid.UUID, list[BatchWaitlistEntry]] = defaultdict(list)
+    batches: dict[uuid.UUID, tuple[Batch, str]] = {}
+    for entry, batch, title in rows:
+        grouped[batch.id].append(entry)
+        batches[batch.id] = (batch, title)
+    booked: set[tuple[uuid.UUID, str]] = set()
+    if batches:
+        booked = {
+            (batch_id, to_e164(phone) or phone)
+            for batch_id, phone in (
+                await db.execute(
+                    select(Booking.batch_id, Booking.lead_phone).where(
+                        Booking.batch_id.in_(batches),
+                        Booking.status.in_(ACTIVE_BOOKING_STATUSES),
+                    )
+                )
+            ).all()
+        }
+    found: list[WaitlistMatch] = []
+    for batch_id, entries in grouped.items():
+        batch, title = batches[batch_id]
+        if batch.seats_left <= 0:
+            continue
+        still_waiting = [
+            e for e in entries if (batch_id, to_e164(e.phone) or e.phone) not in booked
+        ]
+        for entry, position, exact in rank_waitlist(
+            still_waiting, batch.seats_left, exact_first=config.waitlist_exact_fit_first
+        ):
+            noun = "seat" if entry.seats_requested == 1 else "seats"
+            day = f"{batch.start_date.day} {batch.start_date:%b}"
+            found.append(
+                WaitlistMatch(
+                    entry_id=entry.id,
+                    batch_id=batch_id,
+                    trip_title=title,
+                    batch_code=batch.batch_code,
+                    start_date=batch.start_date,
+                    name=entry.name,
+                    phone=entry.phone,
+                    whatsapp_opt_in=entry.whatsapp_opt_in,
+                    seats_requested=entry.seats_requested,
+                    seats_left=batch.seats_left,
+                    position=position,
+                    exact_fit=exact,
+                    already_notified=entry.notified_at is not None,
+                    reason=(
+                        f"Number {position} in the queue. Wants {entry.seats_requested} {noun}, "
+                        f"{batch.seats_left} free" + (", an exact fit." if exact else ".")
+                    ),
+                    message=(
+                        f"Hi {_first_name(entry.name)}, seats have opened on {title} ({day}). "
+                        f"You asked for {entry.seats_requested} {noun}. "
+                        "Shall we book them for you?"
+                    ),
+                )
+            )
+    return found
+
+
+def score_lead_priority(
+    lead: EnquiryLead,
+    *,
+    config: InsightsConfig,
+    today: date,
+    days_to_departure: int | None,
+    returning: bool,
+) -> LeadPriority:
+    """0 to 100 from facts on the lead itself, with the points each one earned."""
+    weights = config.lead_weights
+    if lead.follow_up_on is not None:
+        late = (today - lead.follow_up_on).days
+        follow = 1.0 if late >= 0 else 0.4 if late >= -2 else 0.0
+        follow_label = "Follow-up is due" if late >= 0 else "Follow-up is planned"
+    else:
+        follow = 1.0 if lead.status == "NEW" else 0.3
+        follow_label = "Not contacted yet" if lead.status == "NEW" else "No follow-up date set"
+    if days_to_departure is None:
+        near, near_label = 0.0, "No matching departure with seats"
+    else:
+        near = 1.0 if days_to_departure <= 14 else 0.7 if days_to_departure <= 45 else 0.4
+        near_label = f"Departure with seats in {days_to_departure} days"
+    interest = (0.6 if lead.interested_trip_slug else 0) + (0.4 if lead.preferred_month else 0)
+    raw = [
+        (follow_label, follow, weights.follow_up),
+        (near_label, near, weights.departure),
+        (f"Stage: {lead.status.title()}", _STAGE_SHARE.get(lead.status, 0.0), weights.stage),
+        (
+            f"Group of {lead.group_size}" if lead.group_size else "Group size not known",
+            _GROUP_SHARE.get(lead.group_size or "", 0.0),
+            weights.group_size,
+        ),
+        ("Trek and month chosen" if interest == 1 else "Trek or month", interest, weights.interest),
+        (
+            "Travelled with us before" if returning else "New customer",
+            1.0 if returning else 0.0,
+            weights.returning,
+        ),
+    ]
+    parts = [ScorePart(label=n, points=round(share * top), max_points=top) for n, share, top in raw]
+    score = min(100, sum(p.points for p in parts))
+    level = (
+        "HIGH"
+        if score >= config.lead_high_from
+        else "MEDIUM"
+        if score >= config.lead_medium_from
+        else "LOW"
+    )
+    return LeadPriority(lead_id=lead.id, score=score, level=level, parts=parts)  # type: ignore[arg-type]
+
+
+async def lead_priorities(db: AsyncSession, *, limit: int = 500) -> LeadPrioritiesResponse:
+    """Order for open leads. Nobody is hidden or rejected because of a score."""
+    config = await get_insights_config(db)
+    if not config.lead_priority_enabled:
+        return LeadPrioritiesResponse(enabled=False, items=[])
+    today = today_ist()
+    leads = list(
+        await db.scalars(
+            select(EnquiryLead)
+            .where(EnquiryLead.status.in_(OPEN_LEAD_STATUSES))
+            .order_by(EnquiryLead.created_at.desc())
+            .limit(limit)
+        )
+    )
+    departures: dict[str, list[date]] = defaultdict(list)
+    for slug, start in (
+        await db.execute(
+            select(Trip.slug, Batch.start_date)
+            .join(Batch, Batch.trip_id == Trip.id)
+            .where(
+                Batch.start_date >= today,
+                Batch.status == "OPEN",
+                Batch.total_seats > Batch.booked_seats + Batch.reserved_seats + Batch.blocked_seats,
+            )
+            .order_by(Batch.start_date)
+        )
+    ).all():
+        departures[slug].append(start)
+    travelled = set(
+        await db.scalars(
+            select(Customer.phone)
+            .join(Booking, Booking.customer_id == Customer.id)
+            .where(Booking.status.in_(ACTIVE_BOOKING_STATUSES))
+            .distinct()
+        )
+    )
+
+    def next_days(lead: EnquiryLead) -> int | None:
+        dates = departures.get(lead.interested_trip_slug or "", [])
+        match = [d for d in dates if lead.preferred_month in (None, d.month)]
+        return (match[0] - today).days if match else None
+
+    items = [
+        score_lead_priority(
+            lead,
+            config=config,
+            today=today,
+            days_to_departure=next_days(lead),
+            returning=(to_e164(lead.phone) or lead.phone) in travelled,
+        )
+        for lead in leads
+    ]
+    items.sort(key=lambda item: -item.score)
+    return LeadPrioritiesResponse(enabled=True, items=items)
+
+
+async def follow_ups(db: AsyncSession) -> list[FollowUpItem]:
+    """People worth a message: unpaid checkouts, quotes about to lapse, reviews, quiet customers."""
+    config = await get_insights_config(db)
+    today = today_ist()
+    items: list[FollowUpItem] = []
+
+    recent = datetime.now(UTC) - timedelta(days=7)
+    dropped = (
+        await db.execute(
+            select(Booking, Batch, Trip.title)
+            .join(Batch, Batch.id == Booking.batch_id)
+            .join(Trip, Trip.id == Batch.trip_id)
+            .where(
+                Booking.status.in_(("EXPIRED", "PAYMENT_FAILED")),
+                Booking.created_at >= recent,
+                Batch.start_date >= today,
+                Batch.status == "OPEN",
+            )
+            .order_by(Booking.created_at.desc())
+        )
+    ).all()
+    paid_since: set[str] = set()
+    if dropped:
+        paid_since = {
+            to_e164(p) or p
+            for p in await db.scalars(
+                select(Booking.lead_phone).where(
+                    Booking.confirmed_at >= recent, Booking.status.in_(ACTIVE_BOOKING_STATUSES)
+                )
+            )
+        }
+    seen: set[str] = set()
+    for booking, batch, title in dropped:
+        phone = to_e164(booking.lead_phone) or booking.lead_phone
+        if phone in paid_since or phone in seen:
+            continue
+        seen.add(phone)
+        items.append(
+            FollowUpItem(
+                key=f"ABANDONED_CHECKOUT:{booking.id}",
+                kind="ABANDONED_CHECKOUT",
+                name=booking.lead_name,
+                phone=phone,
+                detail=f"Started {booking.seat_count} seat(s) on {title} but did not pay",
+                on_date=ist_day(booking.created_at),
+                message=(
+                    f"Hi {_first_name(booking.lead_name)}, your booking for {title} on "
+                    f"{batch.start_date.day} {batch.start_date:%b} was not completed. "
+                    "Can we help you finish it?"
+                ),
+            )
+        )
+
+    for quote, title in (
+        await db.execute(
+            select(Quotation, Trip.title)
+            .join(Trip, Trip.id == Quotation.trip_id)
+            .where(
+                Quotation.status == "SENT",
+                Quotation.valid_until >= today,
+                Quotation.valid_until <= today + timedelta(days=config.quotation_expiry_days),
+            )
+            .order_by(Quotation.valid_until)
+        )
+    ).all():
+        until = f"{quote.valid_until.day} {quote.valid_until:%b}"
+        items.append(
+            FollowUpItem(
+                key=f"QUOTE_EXPIRING:{quote.id}",
+                kind="QUOTE_EXPIRING",
+                name=quote.customer_name,
+                phone=quote.customer_phone,
+                detail=f"Quotation {quote.reference} for {title} is valid until {until}",
+                on_date=quote.valid_until,
+                message=(
+                    f"Hi {_first_name(quote.customer_name)}, our quotation for {title} is valid "
+                    f"until {until}. Would you like to go ahead?"
+                ),
+            )
+        )
+
+    reviewed = {
+        email.lower()
+        for email in await db.scalars(
+            select(Review.contact_email).where(Review.contact_email.is_not(None))
+        )
+        if email
+    }
+    for booking, batch, title in (
+        await db.execute(
+            select(Booking, Batch, Trip.title)
+            .join(Batch, Batch.id == Booking.batch_id)
+            .join(Trip, Trip.id == Batch.trip_id)
+            .where(
+                Booking.status.in_(ACTIVE_BOOKING_STATUSES),
+                Booking.whatsapp_opt_in.is_(True),
+                Batch.end_date < today,
+                Batch.end_date >= today - timedelta(days=config.review_request_days),
+            )
+            .order_by(Batch.end_date.desc(), Booking.created_at)
+        )
+    ).all():
+        if booking.lead_email.lower() in reviewed:
+            continue
+        items.append(
+            FollowUpItem(
+                key=f"REVIEW_REQUEST:{booking.id}",
+                kind="REVIEW_REQUEST",
+                name=booking.lead_name,
+                phone=to_e164(booking.lead_phone) or booking.lead_phone,
+                detail=f"Finished {title}; no review yet",
+                on_date=batch.end_date,
+                message=(
+                    f"Hi {_first_name(booking.lead_name)}, thank you for joining us on {title}. "
+                    "Would you share a short review of your trek?"
+                ),
+            )
+        )
+
+    # Marketing, so only people who agreed to it.
+    last_trek = func.max(Batch.end_date)
+    quiet_before = add_months(today, -config.inactive_customer_months)
+    for customer, ended in (
+        await db.execute(
+            select(Customer, last_trek)
+            .join(Booking, Booking.customer_id == Customer.id)
+            .join(Batch, Batch.id == Booking.batch_id)
+            .where(
+                Customer.marketing_consent.is_(True),
+                Customer.merged_into_id.is_(None),
+                Booking.status.in_(ACTIVE_BOOKING_STATUSES),
+            )
+            .group_by(Customer.id)
+            .having(last_trek < quiet_before)
+            .order_by(last_trek.desc())
+            .limit(100)
+        )
+    ).all():
+        items.append(
+            FollowUpItem(
+                key=f"INACTIVE_CUSTOMER:{customer.id}",
+                kind="INACTIVE_CUSTOMER",
+                name=customer.full_name,
+                phone=customer.phone,
+                detail=f"Last trek ended {ended.day} {ended:%b %Y}",
+                on_date=ended,
+                message=(
+                    f"Hi {_first_name(customer.full_name)}, we have new trek dates coming up. "
+                    "Shall we send you the list?"
+                ),
+            )
+        )
+    return items
