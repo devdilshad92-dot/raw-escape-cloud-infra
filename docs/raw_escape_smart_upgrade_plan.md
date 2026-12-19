@@ -15,7 +15,7 @@ Update this list as work lands. One stage at a time, with a review stop after ea
 - [x] Stage 0: review, architecture, documents (**waiting for approval**)
 - [x] Stage 1: location library (L1 to L3), built 2026-12-19, waiting for owner review
 - [x] Stage 2: smart trek creation (L4 to L11). Built locally 2026-12-19, awaiting owner review. Internet place search (L5) is not built: it needs an approved outside service
-- [ ] Stage 3: research the eight existing treks (L12); save nothing without approval
+- [x] Stage 3: [research the eight existing treks](trek_place_research.md) (L12). Proposals only, nothing saved; owner to approve each value
 - [ ] Stage 4: booking and financial analysis (C1); mostly written already, needs owner decisions
 - [ ] Stage 5: cancellations and travel credit (C2 to C7)
   - [x] Repeat-safe refunds, offline refunds for any captured payment
