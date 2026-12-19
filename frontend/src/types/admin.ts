@@ -340,6 +340,8 @@ export interface AdminTrip {
   packingList?: PackingCategory[];
   /** Plain-text descriptions of missing weather/elevation details; empty when complete. */
   missingTrailDetails?: string[];
+  /** Optional link to a place in the reusable location library. */
+  locationId?: string | null;
   categoryIds: string[];
   isFeatured: boolean;
   isPublished: boolean;
@@ -416,6 +418,8 @@ export interface AdminTripCreateInput {
   packages?: TripPackageInput[];
   /** Replaces the whole rate card; omit `id` for new rows. */
   gearItems?: GearItemInput[];
+  /** Optional link to a place in the reusable location library (null clears on update). */
+  locationId?: string | null;
   categoryIds?: string[];
   isFeatured?: boolean;
   isPublished?: boolean;

@@ -60,6 +60,8 @@ import {
 import { parseMaxAltitude } from '../../utils/altitude';
 import { parseAdvanceDeposit, parseReferencePrice } from '../../utils/referencePrice';
 import { BrochureStudioModal } from './BrochureStudioModal';
+import { LocationDrawer } from './locations/LocationDrawer';
+import { LocationPicker } from './locations/LocationPicker';
 import { S3UploadField } from './S3UploadField';
 import { StickySaveBar, StudioPaneSwitch, StudioSubTabs, StudioTabPanel, type SubTab } from './StudioControls';
 import { AdminPreviewDevice, type PreviewViewport } from './AdminPreviewDevice';
@@ -134,6 +136,10 @@ interface AdminCatalogSectionProps {
   /** CMS "Top Pick" brochure edition and badge label for the template pickers. */
   featuredTemplate?: BrochureTemplateKey | null;
   featuredBadgeLabel?: string | null;
+  /** Optional location library props (existing callers may omit them). */
+  adminId?: string;
+  canManageLocations?: boolean;
+  canVerifyLocations?: boolean;
 }
 
 type TripTab = 'basics' | 'itinerary' | 'gallery' | 'brochure';
@@ -150,6 +156,8 @@ interface TripDraftState {
   slug: string;
   title: string;
   locationSummary: string;
+  locationId: string | null;
+  originalLocationId: string | null;
   durationLabel: string;
   difficulty: string;
   region: string;
@@ -208,6 +216,8 @@ const EMPTY_TRIP_DRAFT: TripDraftState = {
   slug: '',
   title: '',
   locationSummary: '',
+  locationId: null,
+  originalLocationId: null,
   durationLabel: '2D/1N',
   difficulty: 'Moderate',
   region: '',
@@ -317,8 +327,12 @@ export function AdminCatalogSection({
   onTripsChange,
   featuredTemplate = null,
   featuredBadgeLabel = null,
+  adminId,
+  canManageLocations = false,
+  canVerifyLocations = false,
 }: AdminCatalogSectionProps) {
   const [brochureTrip, setBrochureTrip] = useState<AdminTrip | null>(null);
+  const [newLocationModal, setNewLocationModal] = useState<{ initialName: string } | null>(null);
   const [isVersionDrawerOpen, setIsVersionDrawerOpen] = useState(false);
   const [tripTab, setTripTab] = useState<TripTab>('basics');
   const [tripPane, setTripPane] = useState<StudioPane>('editor');
@@ -445,6 +459,11 @@ export function AdminCatalogSection({
     }
   };
 
+  const pickLibraryPlace = (place: { id: string }) => {
+    setTripDraft((prev) => ({ ...prev, locationId: place.id }));
+    setNewLocationModal(null);
+  };
+
   const openCreateTripForm = () => {
     setTripDraft(EMPTY_TRIP_DRAFT);
     setIsTripFormOpen(true);
@@ -461,6 +480,8 @@ export function AdminCatalogSection({
       slug: trip.slug,
       title: trip.title,
       locationSummary: trip.locationSummary,
+      locationId: trip.locationId ?? null,
+      originalLocationId: trip.locationId ?? null,
       durationLabel: trip.durationLabel,
       difficulty: trip.difficulty,
       region: trip.region ?? '',
@@ -729,6 +750,9 @@ export function AdminCatalogSection({
           ...brochure.value,
         };
         if (tripDraft.galleryLoaded) patch.galleryImages = galleryPayload;
+        if (tripDraft.locationId !== tripDraft.originalLocationId) {
+          patch.locationId = tripDraft.locationId;
+        }
         if (tripDraft.structuredLoaded) {
           patch.inclusions = parseLines(tripDraft.inclusionsText);
           patch.exclusions = parseLines(tripDraft.exclusionsText);
@@ -786,6 +810,9 @@ export function AdminCatalogSection({
           ...brochure.value,
           galleryImages: galleryPayload,
         };
+        if (tripDraft.locationId) {
+          payload.locationId = tripDraft.locationId;
+        }
         const created = await createAdminTrip(token, payload);
         onTripsChange([...trips, created]);
         setStatusMessage(`Created destination "${created.title}".`);
@@ -1243,6 +1270,23 @@ export function AdminCatalogSection({
                     className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-gutter-md font-body text-body-md"
                   />
                 </label>
+
+                <div className="md:col-span-2">
+                  <LocationPicker
+                    id="trip-library-place"
+                    label="Library place (optional)"
+                    value={tripDraft.locationId}
+                    onChange={(place) =>
+                      setTripDraft((p) => ({ ...p, locationId: place?.id ?? null }))
+                    }
+                    getToken={getToken}
+                    adminId={adminId}
+                    canCreate={canManageLocations}
+                    onCreate={(typed) => setNewLocationModal({ initialName: typed })}
+                    helpText="Links this trek to a saved place. It does not change any trek field."
+                    cascade
+                  />
+                </div>
 
               </div>
 
@@ -2191,6 +2235,21 @@ export function AdminCatalogSection({
         featuredTemplate={featuredTemplate}
         featuredBadgeLabel={featuredBadgeLabel}
       />
+
+      {canManageLocations && (
+        <LocationDrawer
+          isOpen={newLocationModal !== null}
+          initialMode="create"
+          initialName={newLocationModal?.initialName}
+          getToken={getToken}
+          adminId={adminId}
+          canManage={canManageLocations}
+          canVerify={canVerifyLocations}
+          onClose={() => setNewLocationModal(null)}
+          onCreated={pickLibraryPlace}
+          onUse={pickLibraryPlace}
+        />
+      )}
 
       {tripDraft.editingTripId && (
         <ContentVersionDrawer
