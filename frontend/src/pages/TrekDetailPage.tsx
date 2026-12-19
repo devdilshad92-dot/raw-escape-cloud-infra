@@ -38,6 +38,7 @@ import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
 import { LeadCapturePopup } from '../components/leads/LeadCapturePopup';
 import { MotionReveal } from '../components/motion/MotionReveal';
 import { Seo } from '../components/seo/Seo';
+import { useJourneySync } from '../hooks/useJourneySync';
 import { LG_UP, useMediaQuery } from '../hooks/useMediaQuery';
 import { usePriceQuote } from '../hooks/usePriceQuote';
 import { useTrekBookingSelection } from '../hooks/useTrekBookingSelection';
@@ -470,6 +471,8 @@ export function TrekDetailPage() {
         .map(({ id, label }) => ({ id, label }))
     : [];
   const activeSection = useTrekSectionNavigation(!isLoading && trip !== null, sections);
+  const journeyItinerary = useMemo(() => trip?.itinerary ?? [], [trip?.itinerary]);
+  const journeySync = useJourneySync(journeyItinerary, trip?.slug ?? '');
 
   const panel: TrekBookingPanelProps | null = trip && {
     trip,
@@ -755,7 +758,17 @@ export function TrekDetailPage() {
                   </div>
                 )}
 
-                <ElevationProfileChart id="elevation" itinerary={trip.itinerary} />
+                <ElevationProfileChart
+                  id="elevation"
+                  itinerary={trip.itinerary}
+                  highlightedDay={journeySync.highlightedDay}
+                  onHighlightDay={(day, source) =>
+                    source === 'focus'
+                      ? journeySync.setFocusedDay(day)
+                      : journeySync.setHoveredDay(day)
+                  }
+                  onSelectDay={journeySync.navigateToDay}
+                />
 
                 {trip.maxAltitudeM && siteSettings?.altitudeScale?.enabled ? (
                   <AltitudeLandmarkScale
@@ -765,7 +778,22 @@ export function TrekDetailPage() {
                   />
                 ) : null}
 
-                <TrekItinerary key={`itinerary-${trip.slug}`} itinerary={trip.itinerary} />
+                <TrekItinerary
+                  key={`itinerary-${trip.slug}`}
+                  itinerary={trip.itinerary}
+                  expandedDays={journeySync.expandedDays}
+                  onToggleDay={journeySync.toggleDay}
+                  onExpandAll={journeySync.expandAll}
+                  onCollapseAll={journeySync.collapseAll}
+                  highlightedDay={journeySync.highlightedDay}
+                  onActiveDayChange={journeySync.setActiveDay}
+                  onHighlightDay={(day, source) =>
+                    source === 'focus'
+                      ? journeySync.setFocusedDay(day)
+                      : journeySync.setHoveredDay(day)
+                  }
+                  isNavigationLockedRef={journeySync.isNavigationLockedRef}
+                />
 
                 <TrekInclusions inclusions={trip.inclusions} exclusions={trip.exclusions} />
 
