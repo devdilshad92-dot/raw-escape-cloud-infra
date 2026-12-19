@@ -1,5 +1,6 @@
 import {
   CheckCircle2,
+  FileSignature,
   MessageCircle,
   Phone,
   QrCode,
@@ -21,6 +22,7 @@ import { rosterWhatsAppUrl, whatsAppDigits } from '../../../utils/rosterLink';
 import { formatInr } from '../../../utils/tripPackages';
 import { formatIsoDate } from '../../../utils/batchLifecycle';
 import { MessageTemplatePicker } from '../messaging/MessageTemplatePicker';
+import { StaffWaiverPanel } from '../bookings/StaffWaiverPanel';
 import { ScanCheckIn } from './ScanCheckIn';
 
 interface DepartureRosterProps {
@@ -57,6 +59,10 @@ function isExpected(booking: DepartureBookingRow): boolean {
   return booking.status !== 'REFUND_PENDING';
 }
 
+function signedCount(booking: DepartureBookingRow): number {
+  return booking.travelers.filter((t) => t.waiverSigned).length;
+}
+
 function bookingCheckedInCount(booking: DepartureBookingRow): number {
   if (booking.travelers.length > 0) {
     return booking.travelers.filter((t) => Boolean(t.checkedInAt)).length;
@@ -76,6 +82,7 @@ export function DepartureRoster({
   const [filter, setFilter] = useState('');
   const [busyKeys, setBusyKeys] = useState<Set<string>>(() => new Set());
   const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
+  const [waiversFor, setWaiversFor] = useState<string | null>(null);
   const [collectOpenFor, setCollectOpenFor] = useState<string | null>(null);
   const [collectMethod, setCollectMethod] = useState<BalancePaymentMethod>('UPI');
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -252,6 +259,7 @@ export function DepartureRoster({
       .filter((group) => group.bookings.length > 0);
   }, [pickupGroups, filter]);
 
+  const waiversInUse = departure.checks?.some((c) => c.key === 'waivers_signed') ?? false;
   const totalSeats = departure.activeSeats || departure.bookedSeats;
   const driverPhone = departure.operations.driverPhone;
   const stayPhone = departure.operations.stayContactPhone;
@@ -488,9 +496,17 @@ export function DepartureRoster({
                                       <Phone className="h-3 w-3" aria-hidden="true" />
                                       <span>
                                         ICE{t.emergencyContactName ? `: ${t.emergencyContactName}` : ''}{' '}
+                                        {t.emergencyContactRelationship
+                                          ? `, ${t.emergencyContactRelationship} `
+                                          : ''}
                                         ({t.emergencyContactPhone})
                                       </span>
                                     </a>
+                                  )}
+                                  {!t.emergencyContactPhone && isExpected(booking) && (
+                                    <p className="text-xs font-medium text-warning">
+                                      No emergency contact
+                                    </p>
                                   )}
                                 </div>
                                 {canCheckIn && (
@@ -546,6 +562,26 @@ export function DepartureRoster({
                           >
                             <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                             <span>{booking.forestPermitTaken ? 'Permit done' : 'Permit pending'}</span>
+                          </button>
+                        )}
+
+                        {waiversInUse && canToggleFieldOps && isExpected(booking) && (
+                          <button
+                            type="button"
+                            aria-expanded={waiversFor === booking.id}
+                            onClick={() =>
+                              setWaiversFor(waiversFor === booking.id ? null : booking.id)
+                            }
+                            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600 ${
+                              signedCount(booking) >= booking.seatCount
+                                ? 'border-admin-green-600 bg-admin-green-50 text-admin-green-800'
+                                : 'border-admin-gray-300 bg-white text-admin-gray-800 hover:border-admin-green-700'
+                            }`}
+                          >
+                            <FileSignature className="h-4 w-4" aria-hidden="true" />
+                            <span>
+                              Waivers {signedCount(booking)}/{booking.seatCount}
+                            </span>
                           </button>
                         )}
 
@@ -634,6 +670,15 @@ export function DepartureRoster({
                             </div>
                           )}
                         </div>
+                      )}
+
+                      {waiversFor === booking.id && (
+                        <StaffWaiverPanel
+                          bookingId={booking.id}
+                          trekStart={departure.startDate}
+                          getToken={getToken}
+                          onSigned={onMutated}
+                        />
                       )}
 
                       {waiting && (

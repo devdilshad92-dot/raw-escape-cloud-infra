@@ -69,6 +69,8 @@ export interface DepartureTravelerRow {
   forestPermitTaken: boolean;
   emergencyContactName: string | null;
   emergencyContactPhone: string | null;
+  emergencyContactRelationship?: string | null;
+  waiverSigned?: boolean;
   vehicleId?: string | null;
   roomId?: string | null;
 }

@@ -50,6 +50,7 @@ import { MessageTemplatePicker } from '../messaging/MessageTemplatePicker';
 import { PaymentLinkControl } from '../PaymentLinkControl';
 import { PaymentProofControl } from '../PaymentProofControl';
 import { BookingChangesPanel } from './BookingChangesPanel';
+import { StaffWaiverPanel } from './StaffWaiverPanel';
 import { BookingDocumentsPanel } from '../billing/BookingDocumentsPanel';
 import { holdsSeats, isTravelling } from '../../../utils/bookingStatus';
 
@@ -781,6 +782,14 @@ export function BookingDetailDrawer({
                   </p>
                 )}
               </section>
+
+              {canToggleFieldOps && holdsSeats(booking.status) && currentBatch && (
+                <StaffWaiverPanel
+                  bookingId={booking.id}
+                  trekStart={currentBatch.startDate}
+                  getToken={getToken}
+                />
+              )}
 
               {/* Quick actions */}
               <section className="studio-card space-y-3">

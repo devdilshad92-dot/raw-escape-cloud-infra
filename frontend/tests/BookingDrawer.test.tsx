@@ -84,6 +84,9 @@ describe('BookingDetailDrawer', () => {
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
+      if (url.endsWith('/waivers')) {
+        return json({ waiver: null, canSign: false, unnamedSeats: 0, travelers: [] });
+      }
       if (url.endsWith('/api/admin/bookings/bk-1/notes') && init?.method === 'POST') {
         const body = JSON.parse(String(init.body));
         noteCalls.push(body);
@@ -169,6 +172,9 @@ describe('BookingDetailDrawer', () => {
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
+      if (url.endsWith('/waivers')) {
+        return json({ waiver: null, canSign: false, unnamedSeats: 0, travelers: [] });
+      }
       if (url.endsWith('/api/admin/bookings/bk-1/payments')) {
         return json({
           payments: [
@@ -243,6 +249,9 @@ describe('BookingDetailDrawer', () => {
     const sent: unknown[] = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
+      if (url.endsWith('/waivers')) {
+        return json({ waiver: null, canSign: false, unnamedSeats: 0, travelers: [] });
+      }
       if (url.endsWith('/api/admin/bookings/bk-1/no-show') && init?.method === 'PATCH') {
         sent.push(JSON.parse(String(init.body)));
         return json(BOOKING);
