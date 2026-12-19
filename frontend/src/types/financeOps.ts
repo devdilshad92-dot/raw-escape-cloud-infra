@@ -68,6 +68,9 @@ export interface VendorPayment {
   idempotencyKey: string;
   createdByAdminId: string | null;
   createdAt: string;
+  voidedAt?: string | null;
+  voidedByAdminId?: string | null;
+  voidReason?: string | null;
 }
 
 export interface VendorPaymentCreateInput {

@@ -30,17 +30,19 @@ import {
   recordVendorPayment,
   updateVendor,
   updateVendorBill,
+  voidVendorPayment,
 } from '../../../services/financeOpsApi';
 import type { AdminBatch } from '../../../types/admin';
 import type {
   VendorBill,
   VendorCategory,
   VendorDetail,
+  VendorPayment,
   VendorPaymentMethod,
   VendorStatement,
   VendorSummary,
 } from '../../../types/financeOps';
-import { formatIsoDate, todayIst } from '../../../utils/batchLifecycle';
+import { formatDateTimeIst, formatIsoDate, todayIst } from '../../../utils/batchLifecycle';
 import { saveBlob } from '../../../utils/download';
 import { formatPaise } from '../../../utils/financeLedger';
 import {
@@ -629,6 +631,7 @@ function VendorDetailDrawer({
 
   // Payment dialog
   const [payBill, setPayBill] = useState<VendorBill | null>(null);
+  const [voidPaymentTarget, setVoidPaymentTarget] = useState<VendorPayment | null>(null);
 
   // Cancel confirm
   const [cancelBillTarget, setCancelBillTarget] = useState<VendorBill | null>(null);
@@ -1012,17 +1015,63 @@ function VendorDetailDrawer({
 
                           {bill.payments.length > 0 && (
                             <ul className="divide-y divide-admin-gray-100 rounded-xl bg-admin-gray-50 px-3 py-1 text-xs">
-                              {bill.payments.map((p) => (
-                                <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                                  <span className="text-admin-gray-700">
-                                    {formatIsoDate(p.paidOn)} · {methodText(p.method)}
-                                    {p.reference ? ` · Ref: ${p.reference}` : ''}
-                                  </span>
-                                  <span className="font-semibold tabular-nums text-admin-green-700">
-                                    {formatPaise(p.amountPaise)}
-                                  </span>
-                                </li>
-                              ))}
+                              {bill.payments.map((p) => {
+                                const isVoided = Boolean(p.voidedAt);
+                                return (
+                                  <li
+                                    key={p.id}
+                                    className="flex flex-wrap items-center justify-between gap-2 py-2"
+                                  >
+                                    <div className="min-w-0 flex-1 space-y-0.5">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <span
+                                          className={
+                                            isVoided
+                                              ? 'line-through text-admin-gray-500'
+                                              : 'text-admin-gray-700'
+                                          }
+                                        >
+                                          {formatIsoDate(p.paidOn)} · {methodText(p.method)}
+                                          {p.reference ? ` · Ref: ${p.reference}` : ''}
+                                        </span>
+                                        {isVoided && (
+                                          <span className={statusBadgeClass('CANCELLED')}>
+                                            Cancelled
+                                          </span>
+                                        )}
+                                      </div>
+                                      {isVoided && (
+                                        <p className="text-[11px] text-admin-gray-600">
+                                          {p.voidReason ? `Reason: ${p.voidReason}` : 'Cancelled'}
+                                          {p.voidedAt
+                                            ? ` · ${formatDateTimeIst(p.voidedAt)}`
+                                            : ''}
+                                        </p>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      <span
+                                        className={`font-semibold tabular-nums ${
+                                          isVoided
+                                            ? 'line-through text-admin-gray-400'
+                                            : 'text-admin-green-700'
+                                        }`}
+                                      >
+                                        {formatPaise(p.amountPaise)}
+                                      </span>
+                                      {!isVoided && (
+                                        <button
+                                          type="button"
+                                          onClick={() => setVoidPaymentTarget(p)}
+                                          className="min-h-[44px] sm:min-h-[32px] rounded-lg border border-rose-300 bg-white px-2.5 text-[11px] font-semibold text-danger-ink hover:bg-rose-50"
+                                        >
+                                          Cancel this payment
+                                        </button>
+                                      )}
+                                    </div>
+                                  </li>
+                                );
+                              })}
                             </ul>
                           )}
 
@@ -1222,6 +1271,20 @@ function VendorDetailDrawer({
               setError(null);
             }}
             onConfirm={() => void handleConfirmCancelBill()}
+          />
+        )}
+
+        {voidPaymentTarget && (
+          <VoidVendorPaymentDialog
+            payment={voidPaymentTarget}
+            getToken={getToken}
+            onClose={() => setVoidPaymentTarget(null)}
+            onVoided={() => {
+              setVoidPaymentTarget(null);
+              setNotice('Payment cancelled. The amount is due again.');
+              void loadDetail();
+              onChanged();
+            }}
           />
         )}
       </div>
@@ -1747,6 +1810,115 @@ function ConfirmCancelBillDialog({
             Keep
           </button>
         </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function VoidVendorPaymentDialog({
+  payment,
+  getToken,
+  onClose,
+  onVoided,
+}: {
+  payment: VendorPayment;
+  getToken: () => Promise<string | null>;
+  onClose: () => void;
+  onVoided: () => void;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useFocusTrap(true, containerRef, onClose);
+
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const cleaned = reason.trim();
+    if (cleaned.length < 3) {
+      setError('Enter a reason (at least 3 characters).');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Session expired.');
+      await voidVendorPayment(token, payment.id, cleaned);
+      onVoided();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to cancel payment.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return createPortal(
+    <div
+      className="admin-studio fixed inset-0 z-[60] flex items-end justify-center bg-black/60 sm:items-center sm:p-4"
+      role="presentation"
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!busy) onClose();
+      }}
+    >
+      <div
+        ref={containerRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-sm rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-4 sm:rounded-3xl"
+      >
+        <h3 id={titleId} className="font-headline text-lg font-semibold text-admin-gray-900">
+          Cancel this payment?
+        </h3>
+        <p className="text-sm text-admin-gray-700">
+          Cancelling this payment of{' '}
+          <span className="font-semibold tabular-nums">{formatPaise(payment.amountPaise)}</span>{' '}
+          keeps it in the history struck through, and the amount becomes due again.
+        </p>
+        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
+          <label className="flex flex-col gap-1 text-sm font-semibold text-admin-gray-800">
+            Reason for cancellation
+            <textarea
+              required
+              minLength={3}
+              maxLength={300}
+              rows={2}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="e.g. Entered wrong amount or bill"
+              className={`${INPUT_CLASS} py-2`}
+            />
+          </label>
+          {error && (
+            <p role="alert" className="text-sm font-medium text-danger-ink">
+              {error}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={busy}
+              className="min-h-[44px] flex-1 rounded-xl bg-danger-ink px-4 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              {busy ? 'Cancelling…' : 'Cancel this payment'}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onClose}
+              className="min-h-[44px] rounded-xl border border-admin-gray-300 px-4 text-sm font-semibold text-admin-gray-700"
+            >
+              Keep
+            </button>
+          </div>
+        </form>
       </div>
     </div>,
     document.body,

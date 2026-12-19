@@ -171,6 +171,22 @@ export function recordVendorPayment(
   );
 }
 
+export function voidVendorPayment(
+  token: string,
+  paymentId: string,
+  reason: string,
+): Promise<VendorPayment> {
+  return readJson<VendorPayment>(
+    `/api/admin/vendors/payments/${encodeURIComponent(paymentId)}/void`,
+    token,
+    {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    },
+    'Unable to cancel vendor payment.',
+  );
+}
+
 export function fetchVendorStatement(
   token: string,
   vendorId: string,
