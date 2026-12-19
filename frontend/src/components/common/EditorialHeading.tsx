@@ -48,7 +48,7 @@ export function EditorialHeading({
       )}
       <h2
         id={id}
-        className={`font-display tracking-tight ${
+        className={`scroll-mt-28 font-display tracking-tight ${
           size === 'lg' ? 'text-display-lg-mobile md:text-display-md' : 'text-headline-lg'
         } ${dark ? 'text-on-primary' : 'text-on-surface'}`}
       >

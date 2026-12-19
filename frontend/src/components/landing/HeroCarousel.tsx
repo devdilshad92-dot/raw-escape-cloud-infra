@@ -38,11 +38,39 @@ export function HeroCarousel({ slides, autoplayMs }: HeroCarouselProps) {
   const [isHovered, setIsHovered] = useState(false);
   const [hasFocus, setHasFocus] = useState(false);
   const [isPausedByUser, setIsPausedByUser] = useState(false);
+  const [isTabHidden, setIsTabHidden] = useState(
+    () => typeof document !== 'undefined' && document.visibilityState === 'hidden',
+  );
+  const [isOffscreen, setIsOffscreen] = useState(false);
+  const carouselRef = useRef<HTMLElement | null>(null);
   const pointerStartX = useRef<number | null>(null);
 
   const count = slides.length;
   const canAutoplay = count > 1 && autoplayMs > 0 && preset !== 'NONE';
-  const isRunning = canAutoplay && !isPausedByUser && !isHovered && !hasFocus;
+  const isRunning =
+    canAutoplay && !isPausedByUser && !isHovered && !hasFocus && !isTabHidden && !isOffscreen;
+
+  // Pause autoplay when the browser tab is hidden.
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const handleVisibility = () => setIsTabHidden(document.visibilityState === 'hidden');
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, []);
+
+  // Pause autoplay when the hero scrolls outside the viewport.
+  useEffect(() => {
+    const node = carouselRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setIsOffscreen(!entries.some((entry) => entry.isIntersecting));
+      },
+      { threshold: 0.1 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   const goTo = useCallback((index: number) => setActive(((index % count) + count) % count), [count]);
   const next = useCallback(() => goTo(active + 1), [active, goTo]);
@@ -84,6 +112,7 @@ export function HeroCarousel({ slides, autoplayMs }: HeroCarouselProps) {
 
   return (
     <section
+      ref={carouselRef}
       aria-roledescription="carousel"
       aria-label="Featured expeditions"
       data-testid="hero-carousel"
@@ -99,7 +128,7 @@ export function HeroCarousel({ slides, autoplayMs }: HeroCarouselProps) {
       onPointerCancel={() => {
         pointerStartX.current = null;
       }}
-      className="relative -mx-page-margin md:mx-0 overflow-hidden md:rounded-2xl bg-scrim min-h-[72svh] sm:min-h-[420px] sm:aspect-[16/10] md:aspect-[21/9] md:min-h-[460px] touch-pan-y select-none shadow-card"
+      className="relative -mx-page-margin md:mx-0 overflow-hidden md:rounded-2xl bg-scrim min-h-[72svh] sm:min-h-[420px] sm:aspect-[16/10] md:aspect-[21/9] md:min-h-[480px] touch-pan-y select-none shadow-card"
     >
       <div aria-live={isRunning ? 'off' : 'polite'} className="absolute inset-0">
         {slides.map((slide, index) => {
@@ -139,7 +168,7 @@ export function HeroCarousel({ slides, autoplayMs }: HeroCarouselProps) {
               <div className="absolute inset-0 bg-gradient-to-t from-scrim/85 via-scrim/35 to-transparent" />
               <div
                 key={isActive ? `${slide.id}-copy-on` : `${slide.id}-copy-off`}
-                className="absolute inset-x-0 bottom-0 px-page-margin pb-20 sm:px-20 sm:pb-24 md:px-20 lg:px-24 md:pb-28 flex flex-col gap-gutter-md max-w-4xl"
+                className="absolute inset-x-0 bottom-0 px-page-margin pb-28 sm:px-20 sm:pb-32 md:px-20 lg:px-24 md:pb-36 flex flex-col gap-3 sm:gap-gutter-md max-w-4xl"
               >
                 {slide.badgeText && (
                   <motion.span
@@ -231,7 +260,13 @@ export function HeroCarousel({ slides, autoplayMs }: HeroCarouselProps) {
             <ChevronRight className="h-6 w-6" aria-hidden="true" />
           </button>
 
-          <div className="absolute inset-x-0 bottom-gutter-lg z-20 flex items-center justify-center gap-gutter-sm px-page-margin md:justify-end md:px-section">
+          <div className="absolute inset-x-0 bottom-3 sm:bottom-gutter-lg z-20 flex items-center justify-center gap-gutter-xs sm:gap-gutter-sm px-page-margin md:justify-end md:px-section">
+            <span
+              aria-hidden="true"
+              className="font-mono text-mono-sm text-white/90 tabular-nums mr-1 drop-shadow-sm"
+            >
+              {String(active + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
+            </span>
             {canAutoplay && (
               <button
                 type="button"

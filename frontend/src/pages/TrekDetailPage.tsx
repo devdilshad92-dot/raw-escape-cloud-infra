@@ -45,6 +45,7 @@ import { useJourneySync } from '../hooks/useJourneySync';
 import { LG_UP, useMediaQuery } from '../hooks/useMediaQuery';
 import { JOURNEY_EASE, useJourneyReducedMotion } from '../styles/journeyMotion';
 import { usePriceQuote } from '../hooks/usePriceQuote';
+import { recordRecentlyViewedTrip } from '../hooks/useRecentlyViewed';
 import { useTrekBookingSelection } from '../hooks/useTrekBookingSelection';
 import { useTrekSectionNavigation, type TrekSectionLink } from '../hooks/useTrekSectionNavigation';
 import { ApiError } from '../services/apiError';
@@ -126,6 +127,10 @@ export function TrekDetailPage() {
   const [isStatusDrawerOpen, setIsStatusDrawerOpen] = useState<boolean>(false);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
   const [questions, setQuestions] = useState<TripQuestionPublic[]>([]);
+
+  useEffect(() => {
+    if (trip?.slug) recordRecentlyViewedTrip(trip.slug);
+  }, [trip?.slug]);
 
   const refreshStatus = useCallback(async () => {
     setServiceStatus({

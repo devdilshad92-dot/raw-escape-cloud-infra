@@ -1,6 +1,7 @@
 import { canBookOnline } from '../../utils/batchSeats';
 import { motion } from 'framer-motion';
-import { Clock, MapPin, Mountain } from 'lucide-react';
+import { ArrowRight, Clock, Heart, MapPin, Mountain } from 'lucide-react';
+import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import type { BatchDiscovery, TripBatchCardData } from '../../types/landing';
 import {
@@ -10,9 +11,11 @@ import {
 } from '../../styles/motion';
 import { formatDay } from '../../utils/batchFilters';
 import { formatAltitude } from '../../utils/altitude';
+import { useInView } from '../../hooks/useInView';
 import { useMotionPreset } from '../../hooks/useMotionPreset';
 import { buildTripEnquiryMessage, buildWhatsAppPrefillUrl } from '../../utils/whatsappPrefill';
 import { WhatsAppIcon } from '../common/Icons';
+import { EditorialImage } from '../common/EditorialImage';
 import { PriceTag } from '../common/PriceTag';
 import { VibeBadges } from '../common/VibeBadges';
 
@@ -25,6 +28,9 @@ interface TripBatchCardProps {
   siteTitle?: string | null;
   /** Position in the grid, for the staggered entrance. */
   index?: number;
+  /** Optional device-local saved state toggle. */
+  isSaved?: boolean;
+  onToggleSave?: (tripSlug: string) => void;
 }
 
 /**
@@ -37,8 +43,12 @@ export function TripBatchCard({
   whatsappUrl,
   siteTitle,
   index = 0,
+  isSaved = false,
+  onToggleSave,
 }: TripBatchCardProps) {
   const preset = useMotionPreset();
+  const progressRef = useRef<HTMLDivElement>(null);
+  const progressInView = useInView(progressRef, { threshold: 0.2, enabled: preset !== 'NONE' });
   const datePills = (batch.datePills ?? []).slice(0, discovery?.datePillLimit ?? 0);
   const whatsappHref =
     discovery?.whatsappCtaEnabled && whatsappUrl
@@ -106,42 +116,49 @@ export function TripBatchCard({
         duration: preset === 'CINEMATIC' ? 0.8 : 0.3,
         delay: preset === 'NONE' ? 0 : Math.min(index, 6) * (preset === 'CINEMATIC' ? 0.08 : 0.04),
       }}
-      className="h-full"
+      className="h-full min-w-0"
     >
       {/* The lift lives on an inner element: framer writes inline transforms on the article. */}
-      <div className="group motion-lift relative h-full flex flex-col rounded-2xl overflow-hidden bg-surface-container-lowest border border-champagne/25 shadow-card hover:shadow-card-hover">
-        <div className="relative aspect-[4/3] w-full bg-surface-container overflow-hidden">
-          <img
-            src={batch.imageUrl || undefined}
+      <div className="group motion-lift relative h-full min-w-0 flex flex-col rounded-2xl overflow-hidden bg-surface-container-lowest border border-champagne/25 hover:border-champagne/50 shadow-card hover:shadow-card-hover">
+        <div className="relative aspect-[4/3] w-full bg-[#EAE5DA] overflow-hidden">
+          <EditorialImage
+            src={batch.imageUrl || null}
             alt={batch.imageAlt}
-            loading="lazy"
-            className="w-full h-full object-cover transition-transform duration-1000 ease-luxe group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            className="w-full h-full"
+            imgClassName="transition-transform duration-500 ease-luxe group-hover:scale-[1.045] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-scrim/45 via-transparent to-scrim/10" />
 
-          <div className="absolute top-gutter-md left-gutter-md right-28 flex flex-wrap gap-gutter-xs">
+          {/* Clean photo overlay: difficulty left, 44px save toggle right. */}
+          <div className="absolute top-3 left-3 right-16 flex items-center gap-gutter-xs">
             {batch.difficulty && (
-              <span className="inline-flex items-center rounded-full border border-white/25 bg-scrim/40 backdrop-blur-md px-gutter-sm py-0.5 font-label text-label-sm text-white">
+              <span className="inline-flex items-center max-w-full truncate rounded-full border border-white/25 bg-scrim/50 backdrop-blur-md px-gutter-sm py-1 font-label text-label-sm text-white">
                 {batch.difficulty}
               </span>
             )}
-            <VibeBadges
-              badges={batch.vibeBadges}
-              label={`${batch.title} ${batch.batchCode} highlights`}
-              variant="glass"
-            />
           </div>
 
-          <div className="absolute top-gutter-md right-gutter-md rounded-2xl bg-surface-container-lowest/90 backdrop-blur-md px-gutter-md py-1 shadow-glass">
-            <PriceTag
-              price={batch.priceFormatted}
-              originalPrice={batch.originalPriceFormatted}
-              className="inline-flex flex-col items-end"
-              priceClassName="font-mono text-title-md text-primary tabular-nums"
-            />
-          </div>
+          {onToggleSave && (
+            <motion.button
+              type="button"
+              whileTap={preset === 'NONE' ? undefined : { scale: 0.88 }}
+              aria-pressed={isSaved}
+              aria-label={isSaved ? `Remove ${batch.title} from saved trips` : `Save ${batch.title}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onToggleSave(batch.tripSlug);
+              }}
+              className={`absolute top-2.5 right-2.5 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md border transition-colors ${
+                isSaved
+                  ? 'bg-accent text-on-accent border-accent'
+                  : 'bg-scrim/45 text-white border-white/25 hover:bg-scrim/65'
+              }`}
+            >
+              <Heart className="h-[18px] w-[18px]" fill={isSaved ? 'currentColor' : 'none'} aria-hidden="true" />
+            </motion.button>
+          )}
 
-          <div className="absolute bottom-gutter-md left-gutter-md right-gutter-md flex items-end justify-between gap-gutter-sm">
+          <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-gutter-sm">
             {showBatchCode && (
               <span className="px-gutter-sm py-gutter-xs rounded-full bg-scrim/60 backdrop-blur-md text-white font-mono text-mono-sm tabular-nums">
                 {batchCode}
@@ -158,13 +175,13 @@ export function TripBatchCard({
           </div>
         </div>
 
-        <div className="p-6 flex-1 flex flex-col justify-between gap-gutter-lg">
-          <div className="flex flex-col gap-gutter-md">
-            <header className="flex flex-col gap-gutter-xs">
-              <p className="font-label text-label-sm uppercase tracking-[0.14em] text-accent-ink">
+        <div className="p-4 sm:p-6 flex-1 min-w-0 flex flex-col gap-gutter-md sm:gap-gutter-lg">
+          <div className="flex flex-col gap-gutter-md min-w-0">
+            <header className="flex flex-col gap-gutter-xs min-w-0">
+              <p className="font-label text-label-sm uppercase tracking-[0.14em] text-accent-ink truncate">
                 {batch.locationSummary}
               </p>
-              <h3 className="font-display text-headline-sm text-on-surface tracking-tight">
+              <h3 className="font-display text-headline-sm text-on-surface tracking-tight line-clamp-2 break-words min-h-[2.6em]">
                 {/* Stretched link: the whole card opens the trek's itinerary; buttons sit above it. */}
                 <Link
                   to={`/destinations/${batch.tripSlug}#itinerary`}
@@ -178,13 +195,18 @@ export function TripBatchCard({
 
             <dl className="flex flex-wrap gap-x-gutter-lg gap-y-gutter-xs">
               {meta.map(({ key, icon: Icon, label, value }) => (
-                <div key={key} className="flex items-center gap-gutter-xs text-on-surface-variant">
+                <div key={key} className="flex items-center gap-gutter-xs text-on-surface-variant min-w-0">
                   <Icon className="h-4 w-4 shrink-0 text-secondary" aria-hidden="true" />
                   <dt className="sr-only">{label}</dt>
-                  <dd className="font-body text-body-sm tabular-nums">{value}</dd>
+                  <dd className="font-body text-body-sm tabular-nums truncate">{value}</dd>
                 </div>
               ))}
             </dl>
+
+            <VibeBadges
+              badges={batch.vibeBadges}
+              label={`${batch.title} ${batch.batchCode} highlights`}
+            />
 
             <div className="flex flex-col gap-gutter-xs">
               <div className="flex items-center justify-between gap-gutter-sm">
@@ -220,6 +242,7 @@ export function TripBatchCard({
                 </span>
               </div>
               <div
+                ref={progressRef}
                 role="progressbar"
                 aria-valuenow={fillPercent}
                 aria-valuemin={0}
@@ -227,13 +250,13 @@ export function TripBatchCard({
                 aria-label={`${batch.title} ${batch.batchCode} seat availability`}
                 className="w-full h-2 rounded-full bg-surface-container overflow-hidden"
               >
-                {/* Animate via scaleX so only transform runs on the compositor */}
+                {/* Animate via scaleX once on viewport entry so only transform runs on the compositor */}
                 <motion.div
                   initial={preset === 'NONE' ? false : { scaleX: 0 }}
-                  animate={{ scaleX: fillPercent / 100 }}
+                  animate={{ scaleX: progressInView ? fillPercent / 100 : 0 }}
                   transition={{
-                    duration: preset === 'NONE' ? 0 : 0.6,
-                    ease: [0.2, 0, 0, 1],
+                    duration: preset === 'NONE' ? 0 : 0.65,
+                    ease: [0.22, 1, 0.36, 1],
                   }}
                   className={`h-full w-full origin-left rounded-full ${isFillingFast ? 'bg-accent' : 'bg-secondary'}`}
                 />
@@ -267,7 +290,17 @@ export function TripBatchCard({
             )}
           </div>
 
-          <footer className="relative z-10 flex flex-col sm:flex-row gap-gutter-sm">
+          <footer className="relative z-10 mt-auto flex flex-col gap-gutter-sm pt-gutter-sm border-t border-champagne/20">
+            <div className="flex items-baseline justify-between gap-gutter-sm">
+              <PriceTag
+                price={batch.priceFormatted}
+                originalPrice={batch.originalPriceFormatted}
+                className="inline-flex flex-wrap items-baseline gap-x-2"
+                priceClassName="font-mono text-title-lg text-primary tabular-nums"
+              />
+              <span className="font-body text-label-sm text-on-surface-variant">per person</span>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-gutter-sm">
             {isClosed ? (
               <span className="w-full inline-flex items-center justify-center min-h-[48px] px-gutter-xl bg-surface-container text-on-surface-variant rounded-full font-label text-label-lg">
                 Bookings closed
@@ -279,11 +312,17 @@ export function TripBatchCard({
                 onClick={() => onReserve(batch)}
                 className={
                   isSoldOut
-                    ? 'w-full inline-flex items-center justify-center min-h-[48px] px-gutter-xl bg-surface-container text-on-surface-variant rounded-full font-label text-label-lg opacity-60 cursor-not-allowed'
-                    : 'w-full inline-flex items-center justify-center min-h-[48px] px-gutter-xl bg-pine-gradient text-on-primary rounded-full font-label text-label-lg shadow-card hover:brightness-110 active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-[filter,transform] duration-state-change ease-state-change'
+                    ? 'flex-1 w-full inline-flex items-center justify-center min-h-[48px] px-gutter-md bg-surface-container text-on-surface-variant rounded-full font-label text-label-md sm:text-label-lg whitespace-nowrap opacity-60 cursor-not-allowed'
+                    : 'group/btn flex-1 w-full inline-flex items-center justify-center gap-1.5 min-h-[48px] px-gutter-md bg-pine-gradient text-on-primary rounded-full font-label text-label-md sm:text-label-lg whitespace-nowrap shadow-card hover:brightness-110 active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-[filter,transform] duration-state-change ease-state-change'
                 }
               >
-                {isSoldOut ? 'Batch Full' : (discovery?.primaryCtaLabel ?? 'Reserve Seat')}
+                <span>{isSoldOut ? 'Batch Full' : (discovery?.primaryCtaLabel ?? 'Reserve Seat')}</span>
+                {!isSoldOut && (
+                  <ArrowRight
+                    className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover/btn:translate-x-0.5 motion-reduce:transform-none"
+                    aria-hidden="true"
+                  />
+                )}
               </button>
             )}
             {whatsappHref && discovery && (
@@ -291,12 +330,13 @@ export function TripBatchCard({
                 href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="sm:w-auto w-full inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-lg rounded-full border border-success text-success font-label text-label-lg hover:bg-success hover:text-on-success transition-colors duration-state-change ease-state-change shrink-0"
+                className="sm:w-auto w-full inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-md rounded-full border border-success text-success font-label text-label-md sm:text-label-lg whitespace-nowrap hover:bg-success hover:text-on-success transition-colors duration-state-change ease-state-change shrink-0"
               >
                 <WhatsAppIcon className="w-5 h-5 shrink-0" />
                 {discovery.whatsappCtaLabel}
               </a>
             )}
+            </div>
           </footer>
         </div>
       </div>

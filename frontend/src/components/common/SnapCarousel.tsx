@@ -40,6 +40,7 @@ export function SnapCarousel({
   const [active, setActive] = useState(0);
   const [atStart, setAtStart] = useState(true);
   const [atEnd, setAtEnd] = useState(false);
+  const [isOverflowing, setIsOverflowing] = useState(true);
   const slides = Children.toArray(children);
   const count = slides.length;
 
@@ -55,6 +56,9 @@ export function SnapCarousel({
     const track = trackRef.current;
     if (!track) return;
     const step = itemStep();
+    const hasLayout = track.scrollWidth > 0 && track.clientWidth > 0;
+    const overflows = hasLayout ? track.scrollWidth > track.clientWidth + 2 : count > 1;
+    setIsOverflowing(overflows);
     setActive(step > 0 ? Math.min(count - 1, Math.round(track.scrollLeft / step)) : 0);
     setAtStart(track.scrollLeft <= 2);
     // Before layout (or without it, as in tests) widths are 0: treat as not at the end.
@@ -64,7 +68,16 @@ export function SnapCarousel({
   useEffect(() => {
     syncPosition();
     window.addEventListener('resize', syncPosition);
-    return () => window.removeEventListener('resize', syncPosition);
+    const track = trackRef.current;
+    let observer: ResizeObserver | null = null;
+    if (track && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(syncPosition);
+      observer.observe(track);
+    }
+    return () => {
+      window.removeEventListener('resize', syncPosition);
+      observer?.disconnect();
+    };
   }, [syncPosition]);
 
   const scrollToIndex = (index: number) => {
@@ -128,7 +141,9 @@ export function SnapCarousel({
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerLeave={endDrag}
-        className="scrollbar-none -mx-page-margin md:mx-0 px-page-margin md:px-0 flex gap-gutter-lg overflow-x-auto snap-x snap-mandatory scroll-px-page-margin md:scroll-px-0 overscroll-x-contain"
+        className={`scrollbar-none -mx-page-margin md:mx-0 px-page-margin md:px-0 flex gap-gutter-lg overflow-x-auto snap-x snap-mandatory scroll-px-page-margin md:scroll-px-0 overscroll-x-contain ${
+          !isOverflowing && count <= 2 ? 'md:justify-center' : ''
+        }`}
       >
         {slides.map((slide, index) => (
           <li
@@ -141,7 +156,7 @@ export function SnapCarousel({
         ))}
       </ul>
 
-      {count > 1 && (
+      {count > 1 && isOverflowing && (
         <div className="flex items-center justify-between gap-gutter-md">
           {count <= MAX_DOTS ? (
             <div className="flex items-center gap-gutter-xs">

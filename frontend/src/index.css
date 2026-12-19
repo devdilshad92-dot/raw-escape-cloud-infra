@@ -95,14 +95,20 @@
   transition: none;
 }
 
-/* Soft elevation lift on hover (cards). */
+/* Soft elevation lift on hover (cards) on hover-capable devices only; keyboard focus always lifts. */
 .motion-lift {
   transition:
-    transform 500ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 500ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.motion-lift:hover,
+@media (hover: hover) and (pointer: fine) {
+  .motion-lift:hover {
+    transform: translate3d(0, var(--lift-y), 0);
+  }
+}
+
 .motion-lift:focus-within {
   transform: translate3d(0, var(--lift-y), 0);
 }

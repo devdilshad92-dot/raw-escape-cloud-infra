@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { TrustBadges } from '../components/common/TrustBadges';
+import { RidgeDivider } from '../components/common/RidgeDivider';
 import { AnnouncementBar } from '../components/landing/AnnouncementBar';
+import { ClosingBanner } from '../components/landing/ClosingBanner';
+import { EditorialSpotlight } from '../components/landing/EditorialSpotlight';
 import { Footer } from '../components/landing/Footer';
 import { HeroSection } from '../components/landing/HeroSection';
 import { Navbar } from '../components/landing/Navbar';
@@ -9,11 +12,14 @@ import { QuickReserveModal } from '../components/landing/QuickReserveModal';
 import { BeginnerGuideSection } from '../components/landing/BeginnerGuideSection';
 import { FaqAccordion } from '../components/landing/FaqAccordion';
 import { ReviewsSection } from '../components/landing/ReviewsSection';
+import { SavedTripsDrawer } from '../components/landing/SavedTripsDrawer';
 import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
 import { SocialGallerySection } from '../components/landing/SocialGallerySection';
 import { UpcomingBatchesSection } from '../components/landing/UpcomingBatchesSection';
 import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
 import { ExpeditionPreloader } from '../components/ExpeditionPreloader';
+import { useRecentlyViewedTrips } from '../hooks/useRecentlyViewed';
+import { useSavedTrips } from '../hooks/useSavedTrips';
 import type {
   LandingPageData,
   LandingSectionConfig,
@@ -53,8 +59,26 @@ export function LandingPage({
   onRetry,
   onRefreshStatus,
 }: LandingPageProps) {
-  const [activeCategory, setActiveCategory] = useState<string>('all');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialCategory = searchParams.get('category') || 'all';
+  const [activeCategory, setActiveCategoryState] = useState<string>(initialCategory);
   const { hash } = useLocation();
+  const { isSaved, toggleSaved, savedSlugs, clearSaved } = useSavedTrips();
+  const { recentSlugs, clearRecent } = useRecentlyViewedTrips();
+  const [isSavedDrawerOpen, setIsSavedDrawerOpen] = useState(false);
+
+  const setActiveCategory = (slug: string) => {
+    setActiveCategoryState(slug);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (slug === 'all') next.delete('category');
+        else next.set('category', slug);
+        return next;
+      },
+      { replace: true },
+    );
+  };
 
   // Menu links from other pages arrive as /#section; jump there once sections render.
   useEffect(() => {
@@ -66,6 +90,17 @@ export function LandingPage({
 
   const categories = data?.categories ?? [];
 
+  const categoryCounts = useMemo(() => {
+    const batches = data?.upcomingBatches ?? [];
+    const counts: Record<string, number> = { all: batches.length };
+    for (const batch of batches) {
+      for (const slug of batch.categorySlugs) {
+        counts[slug] = (counts[slug] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [data?.upcomingBatches]);
+
   const filteredBatches = useMemo(() => {
     const batches = data?.upcomingBatches ?? [];
     if (activeCategory === 'all') {
@@ -73,6 +108,46 @@ export function LandingPage({
     }
     return batches.filter((batch) => batch.categorySlugs.includes(activeCategory));
   }, [data?.upcomingBatches, activeCategory]);
+
+  // Map lowercased trip titles -> published slugs for review links & deduplicated batch lookups.
+  const { tripBySlug, tripSlugByTitle } = useMemo(() => {
+    const bySlug = new Map<string, TripBatchCardData>();
+    const slugByTitle: Record<string, string> = {};
+    for (const batch of data?.upcomingBatches ?? []) {
+      if (!bySlug.has(batch.tripSlug)) bySlug.set(batch.tripSlug, batch);
+      if (batch.title) slugByTitle[batch.title.trim().toLowerCase()] = batch.tripSlug;
+    }
+    return { tripBySlug: bySlug, tripSlugByTitle: slugByTitle };
+  }, [data?.upcomingBatches]);
+
+  const savedTripsList = useMemo(
+    () =>
+      savedSlugs
+        .map((slug) => tripBySlug.get(slug))
+        .filter((item): item is TripBatchCardData => Boolean(item)),
+    [savedSlugs, tripBySlug],
+  );
+
+  // Pick a real upcoming batch for the Editorial Spotlight when unfiltered and catalog has enough trips.
+  const spotlightBatch = useMemo(() => {
+    if (activeCategory !== 'all') return null;
+    const batches = data?.upcomingBatches ?? [];
+    if (batches.length < 3) return null;
+    const heroHeadline = (data?.hero?.headline ?? '').toLowerCase();
+    return (
+      batches.find((b) => !heroHeadline.includes(b.title.toLowerCase()) && b.seatsLeft > 0) ??
+      batches.find((b) => b.seatsLeft > 0) ??
+      batches[0]
+    );
+  }, [activeCategory, data?.upcomingBatches, data?.hero?.headline]);
+
+  // Only show recently viewed trips that are currently published/available in live batches.
+  const recentlyViewedBatches = useMemo(() => {
+    if (recentSlugs.length === 0) return [];
+    return recentSlugs
+      .map((slug) => tripBySlug.get(slug))
+      .filter((item): item is TripBatchCardData => Boolean(item));
+  }, [recentSlugs, tripBySlug]);
 
   const orderedSections = useMemo(() => {
     const source = data?.sections?.length ? data.sections : DEFAULT_SECTIONS;
@@ -96,31 +171,40 @@ export function LandingPage({
             onSelectCategory={setActiveCategory}
             showCategoryPills={data?.batchDiscovery?.showCategoryPills ?? true}
             allTripsLabel={data?.siteSettings.sectionCopy?.allTripsLabel}
+            categoryCounts={categoryCounts}
           />
         );
       case 'upcoming_batches':
         return (
-          <UpcomingBatchesSection
-            key={key}
-            batches={filteredBatches}
-            isLoading={isLoading}
-            error={error}
-            onRetry={onRetry}
-            onReserve={setSelectedBatch}
-            discovery={data?.batchDiscovery}
-            batchesUpdatedAt={data?.batchesUpdatedAt}
-            whatsappUrl={data?.siteSettings.whatsappUrl}
-            siteTitle={data?.siteSettings.siteTitle}
-          />
+          <div key={key} className="flex flex-col gap-12 sm:gap-16 md:gap-20">
+            <UpcomingBatchesSection
+              batches={filteredBatches}
+              isLoading={isLoading}
+              error={error}
+              onRetry={onRetry}
+              onReserve={setSelectedBatch}
+              discovery={data?.batchDiscovery}
+              batchesUpdatedAt={data?.batchesUpdatedAt}
+              whatsappUrl={data?.siteSettings.whatsappUrl}
+              siteTitle={data?.siteSettings.siteTitle}
+              isSaved={isSaved}
+              onToggleSave={toggleSaved}
+            />
+            {spotlightBatch && !isLoading && !error && (
+              <EditorialSpotlight batch={spotlightBatch} />
+            )}
+          </div>
         );
       case 'social_gallery':
         return (
-          <SocialGallerySection
-            key={key}
-            gallery={data?.socialGallery ?? null}
-            isLoading={isLoading}
-            layout={data?.siteSettings.galleryLayout}
-          />
+          <div key={key} className="flex flex-col gap-10 sm:gap-14">
+            <RidgeDivider variant="hairline" tone="champagne" />
+            <SocialGallerySection
+              gallery={data?.socialGallery ?? null}
+              isLoading={isLoading}
+              layout={data?.siteSettings.galleryLayout}
+            />
+          </div>
         );
       case 'reviews':
         return (
@@ -130,6 +214,7 @@ export function LandingPage({
             allowSubmissions
             layout={data?.siteSettings.storiesLayout}
             copy={data?.siteSettings.sectionCopy}
+            tripSlugByTitle={tripSlugByTitle}
           />
         );
       case 'beginner_guide':
@@ -160,9 +245,11 @@ export function LandingPage({
         onSelectCategory={setActiveCategory}
         onOpenStatusDrawer={() => setIsStatusDrawerOpen(true)}
         isHomepage
+        savedCount={savedTripsList.length}
+        onOpenSavedDrawer={() => setIsSavedDrawerOpen(true)}
       />
 
-      <main className="flex-1 w-full max-w-6xl mx-auto flex flex-col gap-16 md:gap-24 px-5 md:px-gutter-xl py-gutter-lg md:py-gutter-xl pb-16 md:pb-24 [&>section+section]:border-t [&>section+section]:border-stone-300/60 [&>section+section]:pt-16 md:[&>section+section]:pt-24">
+      <main className="flex-1 w-full max-w-6xl mx-auto flex flex-col gap-12 sm:gap-16 md:gap-24 px-4 sm:px-5 md:px-gutter-xl py-gutter-md sm:py-gutter-lg md:py-gutter-xl pb-16 md:pb-24 [&>section+section]:border-t [&>section+section]:border-stone-300/60 [&>section+section]:pt-12 sm:[&>section+section]:pt-16 md:[&>section+section]:pt-24">
         {/* Trust badges sit directly under the hero, or lead the page when the hero is hidden. */}
         {!orderedSections.some((section) => section.key === 'hero') && trustStrip}
         {orderedSections.map((section) =>
@@ -177,7 +264,59 @@ export function LandingPage({
             renderSection(section.key)
           ),
         )}
+        {recentlyViewedBatches.length > 0 && (
+          <section aria-label="Recently viewed trips" className="flex flex-col gap-gutter-md">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <div>
+                <p className="font-label text-label-sm uppercase tracking-[0.14em] text-champagne-ink">
+                  Continue exploring
+                </p>
+                <h2 className="font-display text-headline-sm text-on-surface">
+                  Recently viewed
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={clearRecent}
+                className="min-h-[44px] px-gutter-sm font-label text-label-sm text-on-surface-variant underline underline-offset-4 hover:text-primary"
+              >
+                Clear history
+              </button>
+            </div>
+            <div className="scrollbar-none -mx-4 px-4 flex overflow-x-auto snap-x snap-mandatory scroll-px-4 gap-gutter-sm sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-gutter-md sm:overflow-visible">
+              {recentlyViewedBatches.map((item) => (
+                <Link
+                  key={item.tripSlug}
+                  to={`/destinations/${item.tripSlug}`}
+                  className="snap-start shrink-0 w-[78vw] sm:w-auto flex items-center gap-gutter-md p-3 rounded-2xl border border-champagne/25 bg-surface-container-lowest hover:border-champagne/50 shadow-card transition-colors"
+                >
+                  <img
+                    src={item.imageUrl || undefined}
+                    alt={item.imageAlt}
+                    loading="lazy"
+                    className="h-16 w-16 rounded-xl object-cover shrink-0 bg-surface-container"
+                  />
+                  <div className="min-w-0 flex flex-col gap-0.5">
+                    <span className="font-headline text-title-sm text-on-surface truncate">
+                      {item.title}
+                    </span>
+                    <span className="font-mono text-mono-sm text-secondary tabular-nums">
+                      {item.priceFormatted}
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+            {savedSlugs.length > 0 && (
+              <p className="font-body text-label-sm text-on-surface-variant">
+                {savedSlugs.length} saved {savedSlugs.length === 1 ? 'trip' : 'trips'} stored on this device.
+              </p>
+            )}
+          </section>
+        )}
       </main>
+
+      <ClosingBanner siteSettings={data?.siteSettings ?? null} />
 
       <Footer
         siteSettings={data?.siteSettings ?? null}
@@ -188,6 +327,14 @@ export function LandingPage({
 
       <WhatsAppFloat whatsappUrl={data?.siteSettings.whatsappUrl ?? null} />
       <LeadCapturePopup settings={data?.siteSettings} />
+
+      <SavedTripsDrawer
+        isOpen={isSavedDrawerOpen}
+        onClose={() => setIsSavedDrawerOpen(false)}
+        savedTrips={savedTripsList}
+        onRemove={toggleSaved}
+        onClearAll={clearSaved}
+      />
 
       <ServiceStatusDrawer
         isOpen={isStatusDrawerOpen}

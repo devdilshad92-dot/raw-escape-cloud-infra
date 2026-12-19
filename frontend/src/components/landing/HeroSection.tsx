@@ -17,6 +17,8 @@ interface HeroSectionProps {
   onSelectCategory: (slug: string) => void;
   /** CMS label for the first ("all trips") pill. */
   allTripsLabel?: string;
+  /** Optional live batch counts keyed by category slug (plus `'all'`). */
+  categoryCounts?: Record<string, number>;
 }
 
 /**
@@ -32,6 +34,7 @@ export function HeroSection({
   onSelectCategory,
   showCategoryPills = true,
   allTripsLabel,
+  categoryCounts,
 }: HeroSectionProps) {
   const slides: HeroSlide[] =
     heroSlides && heroSlides.length > 0
@@ -84,9 +87,14 @@ export function HeroSection({
       )}
 
       {showCategoryPills && categories.length > 0 ? (
-        <div role="group" aria-label="Filter expeditions" className="flex flex-wrap items-center gap-gutter-sm">
+        <div
+          role="group"
+          aria-label="Filter expeditions"
+          className="scrollbar-none -mx-page-margin px-page-margin flex flex-nowrap overflow-x-auto snap-x snap-mandatory scroll-px-page-margin sm:mx-0 sm:px-0 sm:flex-wrap sm:overflow-visible items-center gap-gutter-sm pb-1 sm:pb-0"
+        >
           {filterOptions.map((option) => {
             const isSelected = activeCategory === option.slug;
+            const count = categoryCounts?.[option.slug];
             return (
               <motion.button
                 key={option.id}
@@ -96,8 +104,8 @@ export function HeroSection({
                 onClick={() => handleCategoryClick(option.slug)}
                 className={
                   isSelected
-                    ? 'relative inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded-full text-on-secondary font-label text-label-lg shrink-0 transition-colors duration-state-change ease-state-change'
-                    : 'relative inline-flex items-center justify-center px-gutter-lg py-gutter-sm rounded-full bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-lg shrink-0 hover:bg-surface-container transition-colors duration-state-change ease-state-change'
+                    ? 'relative inline-flex items-center justify-center gap-1.5 min-h-[44px] px-gutter-lg py-gutter-sm rounded-full text-on-secondary font-label text-label-lg shrink-0 transition-colors duration-state-change ease-state-change'
+                    : 'relative inline-flex items-center justify-center gap-1.5 min-h-[44px] px-gutter-lg py-gutter-sm rounded-full bg-surface-container-low text-on-surface border border-outline-variant font-label text-label-lg shrink-0 hover:bg-surface-container transition-colors duration-state-change ease-state-change'
                 }
               >
                 {isSelected && (
@@ -108,7 +116,17 @@ export function HeroSection({
                     className="absolute inset-0 rounded-full bg-secondary shadow-sm"
                   />
                 )}
-                <span className="relative z-10">{option.label}</span>
+                <span className="relative z-10 whitespace-nowrap">{option.label}</span>
+                {typeof count === 'number' && count > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className={`relative z-10 font-mono text-mono-sm tabular-nums ${
+                      isSelected ? 'text-on-secondary/80' : 'text-on-surface-variant'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                )}
               </motion.button>
             );
           })}

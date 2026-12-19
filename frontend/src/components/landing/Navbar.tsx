@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { Heart } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import type { CategoryFilter, PublicServiceStatus, SiteSettings } from '../../types/landing';
 import { resolveNavLinks, type ResolvedNavLink } from '../../utils/navigation';
@@ -13,6 +14,9 @@ interface NavbarProps {
   onOpenStatusDrawer?: () => void;
   /** The homepage links its sections as same-page anchors; other pages use `/#…`. */
   isHomepage?: boolean;
+  /** Optional saved-trips drawer trigger and count. */
+  savedCount?: number;
+  onOpenSavedDrawer?: () => void;
 }
 
 const DESKTOP_LINK_CLASS =
@@ -53,6 +57,8 @@ export function Navbar({
   categories = [],
   onSelectCategory,
   isHomepage = false,
+  savedCount = 0,
+  onOpenSavedDrawer,
 }: NavbarProps) {
   const navCategories = categories.slice(0, 2);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -157,6 +163,25 @@ export function Navbar({
         </nav>
 
         <div className="flex items-center gap-gutter-sm">
+          {onOpenSavedDrawer && (
+            <button
+              type="button"
+              onClick={onOpenSavedDrawer}
+              aria-label={`Saved adventures (${savedCount})`}
+              className="relative inline-flex h-11 min-w-[44px] items-center justify-center gap-1 px-2.5 rounded-full bg-surface-container-low text-on-surface border border-outline-variant/60 hover:bg-surface-container transition-colors"
+            >
+              <Heart
+                className={`h-4 w-4 ${savedCount > 0 ? 'text-accent' : 'text-on-surface-variant'}`}
+                fill={savedCount > 0 ? 'currentColor' : 'none'}
+                aria-hidden="true"
+              />
+              {savedCount > 0 && (
+                <span className="font-mono text-mono-sm font-semibold tabular-nums">
+                  {savedCount}
+                </span>
+              )}
+            </button>
+          )}
           {navigation?.desktopCta.enabled && (
             <Link
               to="/destinations"

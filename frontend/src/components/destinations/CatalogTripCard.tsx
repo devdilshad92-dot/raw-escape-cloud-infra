@@ -9,6 +9,7 @@ import {
 import { useMotionPreset } from '../../hooks/useMotionPreset';
 import { formatAltitude } from '../../utils/altitude';
 import { CheckIcon } from '../common/Icons';
+import { EditorialImage } from '../common/EditorialImage';
 import { PriceTag } from '../common/PriceTag';
 import { TripOfferBadges } from '../common/TripOfferBadges';
 import { VibeBadges } from '../common/VibeBadges';
@@ -78,18 +79,18 @@ export function CatalogTripCard({ trip, compare }: CatalogTripCardProps) {
       animate={{ opacity: 1, y: 0 }}
       exit={preset === 'NONE' ? undefined : { opacity: 0, y: -8 }}
       transition={preset === 'CINEMATIC' ? CINEMATIC_REVEAL_TRANSITION : SURFACE_ENTER_TRANSITION}
-      className="h-full"
+      className="h-full min-w-0"
     >
-      <div className="group motion-lift h-full flex flex-col rounded-2xl overflow-hidden bg-surface-container-lowest border border-champagne/25 shadow-card hover:shadow-card-hover">
-        <div className="relative aspect-[4/3] w-full bg-surface-container overflow-hidden">
-          <img
+      <div className="group motion-lift h-full min-w-0 flex flex-col rounded-2xl overflow-hidden bg-surface-container-lowest border border-champagne/25 hover:border-champagne/50 shadow-card hover:shadow-card-hover">
+        <div className="relative aspect-[4/3] w-full bg-[#EAE5DA] overflow-hidden">
+          <EditorialImage
             src={trip.coverImageUrl}
             alt={trip.coverImageAlt}
-            loading="lazy"
-            className="w-full h-full object-cover transition-transform duration-1000 ease-luxe group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            className="w-full h-full"
+            imgClassName="transition-transform duration-500 ease-luxe group-hover:scale-[1.045] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-scrim/45 via-transparent to-scrim/10" />
-          <span className="absolute top-gutter-md left-gutter-md inline-flex items-center rounded-full border border-white/25 bg-scrim/40 backdrop-blur-md px-gutter-sm py-0.5 font-label text-label-sm text-white">
+          <span className="absolute top-gutter-md left-gutter-md inline-flex items-center max-w-[calc(100%-8rem)] truncate rounded-full border border-white/25 bg-scrim/45 backdrop-blur-md px-gutter-sm py-0.5 font-label text-label-sm text-white">
             {trip.difficulty}
           </span>
           <div className="absolute top-gutter-md right-gutter-md rounded-2xl bg-surface-container-lowest/90 backdrop-blur-md px-gutter-md py-1 shadow-glass">
@@ -116,13 +117,13 @@ export function CatalogTripCard({ trip, compare }: CatalogTripCardProps) {
           )}
         </div>
 
-        <div className="p-6 flex-1 flex flex-col justify-between gap-gutter-lg">
-          <div className="flex flex-col gap-gutter-sm">
-            <header className="flex flex-col gap-gutter-xs">
-              <p className="font-label text-label-sm uppercase tracking-[0.14em] text-accent-ink">
+        <div className="p-6 flex-1 min-w-0 flex flex-col gap-gutter-lg">
+          <div className="flex flex-col gap-gutter-sm min-w-0">
+            <header className="flex flex-col gap-gutter-xs min-w-0">
+              <p className="font-label text-label-sm uppercase tracking-[0.14em] text-accent-ink truncate">
                 {trip.locationSummary}
               </p>
-              <h2 className="font-display text-headline-sm text-on-surface tracking-tight">
+              <h2 className="font-display text-headline-sm text-on-surface tracking-tight line-clamp-2 break-words min-h-[2.6em]">
                 <Link
                   to={`/destinations/${trip.slug}`}
                   className="hover:text-secondary transition-colors duration-state-change ease-state-change"
@@ -174,7 +175,7 @@ export function CatalogTripCard({ trip, compare }: CatalogTripCardProps) {
             </div>
           </div>
 
-          <footer className="flex gap-gutter-sm">
+          <footer className="mt-auto flex gap-gutter-sm">
             <Link
               to={`/destinations/${trip.slug}`}
               className="flex-1 min-h-[48px] px-gutter-lg rounded-full bg-pine-gradient text-on-primary font-label text-label-lg shadow-card hover:brightness-110 transition-[filter] duration-state-change ease-state-change flex items-center justify-center"
