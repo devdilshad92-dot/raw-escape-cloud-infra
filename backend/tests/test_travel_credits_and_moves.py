@@ -309,6 +309,34 @@ async def test_part_of_a_group_moves_with_its_share_of_the_deposit(
 
 
 @pytest.mark.asyncio
+async def test_a_kept_charge_does_not_leave_with_the_moved_seats(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    batch, booking, people = await _group(db_session)
+    target = await _another_batch(db_session, batch)
+    _, boss = await _make_admin(db_session, AdminRoleSlug.SUPER_ADMIN)
+    closed = await _cancel(
+        client, booking.id, boss, {"travelerIds": [str(people[2])], "chargeInr": 1000}
+    )
+    paid = await client.post(
+        f"/api/admin/bookings/{booking.id}/offline-refund",
+        headers=_key(boss),
+        json={
+            "method": "CASH",
+            "reason": "Refund",
+            "amountInr": 2500,
+            "cancellationId": closed.json()["cancellation"]["id"],
+        },
+    )
+    assert paid.status_code == 200, paid.text
+    body = {"targetBatchId": str(target.id), "travelerIds": [str(people[3])]}
+    quote, _ = await _move(client, booking, boss, body)
+    # The group had paid in full, so neither side owes anything afterwards.
+    assert quote["movedPaise"] == quote["oldFareInr"] * 100
+    assert (quote["movedBalanceDueInr"], quote["remainingBalanceDueInr"]) == (0, 0)
+
+
+@pytest.mark.asyncio
 async def test_moved_money_is_refunded_where_it_was_paid(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:

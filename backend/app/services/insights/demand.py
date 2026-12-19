@@ -46,7 +46,8 @@ def classify_pace(
     if new_7d >= config.fast_seats_per_week:
         return "FAST", f"{new_7d} seats booked in the last 7 days."
     if days_to_start <= config.slow_alert_days and occupancy < config.slow_occupancy_percent:
-        return "SLOW", f"{occupancy}% full with {days_to_start} days to go."
+        unit = "day" if days_to_start == 1 else "days"
+        return "SLOW", f"{occupancy}% full with {days_to_start} {unit} to go."
     return "NORMAL", f"{new_7d} seats booked in the last 7 days."
 
 
