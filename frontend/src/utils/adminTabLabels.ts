@@ -35,4 +35,10 @@ export const ADMIN_TAB_LABELS: Record<AdminTabKey, string> = {
   team: 'Team & Roles',
   tasks: 'Tasks',
   availability: 'Availability',
+  demand: 'Demand & forecast',
+  followups: 'Follow-ups',
+  credits: 'Travel credit',
+  checks: 'Money checks',
+  quality: 'Trek page check',
+  rules: 'Policies & alerts',
 };

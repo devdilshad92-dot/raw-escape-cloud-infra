@@ -121,6 +121,36 @@ const AdminCampaignsSection = lazy(() =>
     default: m.AdminCampaignsSection,
   })),
 );
+const DemandSection = lazy(() =>
+  import('../components/admin/insights/DemandSection').then((m) => ({
+    default: m.DemandSection,
+  })),
+);
+const FollowUpsSection = lazy(() =>
+  import('../components/admin/insights/FollowUpsSection').then((m) => ({
+    default: m.FollowUpsSection,
+  })),
+);
+const FinanceChecksSection = lazy(() =>
+  import('../components/admin/insights/FinanceChecksSection').then((m) => ({
+    default: m.FinanceChecksSection,
+  })),
+);
+const ContentQualitySection = lazy(() =>
+  import('../components/admin/insights/ContentQualitySection').then((m) => ({
+    default: m.ContentQualitySection,
+  })),
+);
+const TravelCreditsSection = lazy(() =>
+  import('../components/admin/insights/TravelCreditsSection').then((m) => ({
+    default: m.TravelCreditsSection,
+  })),
+);
+const BusinessRulesSection = lazy(() =>
+  import('../components/admin/insights/BusinessRulesSection').then((m) => ({
+    default: m.BusinessRulesSection,
+  })),
+);
 const AdminPagesSection = lazy(() =>
   import('../components/admin/AdminPagesSection').then((m) => ({ default: m.AdminPagesSection })),
 );
@@ -584,6 +614,23 @@ export function AdminDashboardPage() {
                 recentTabs={prefs.recentTabs.filter((tab) => tab !== activeTab)}
                 capabilities={capabilities}
                 onOpenTab={openTab}
+                trips={trips}
+                batches={batches}
+                onStartBooking={
+                  canConvertToDesk
+                    ? (batchId) =>
+                        openDeskWith({
+                          nonce: Date.now(),
+                          leadName: '',
+                          phone: '',
+                          email: '',
+                          batchId,
+                          seatCount: 1,
+                          bookingSource: 'WHATSAPP',
+                          referral: '',
+                        })
+                    : undefined
+                }
               />
               <AdminCreateMenu
                 allowedTabs={allowedTabs}
@@ -698,6 +745,14 @@ export function AdminDashboardPage() {
                 />
               )}
 
+              {activeTab === 'cms' && admin.role === 'content_manager' && (
+                <AttentionList
+                  getToken={getValidAccessToken}
+                  allowedTabs={allowedTabs}
+                  onOpen={(tab, id) => openTab(tab, id ? { batch: id } : undefined)}
+                />
+              )}
+
               {activeTab === 'cms' && capabilities.canManageSettings && (
                 <AdminSiteSettingsSection
                   settings={settings}
@@ -779,6 +834,9 @@ export function AdminDashboardPage() {
                   trips={trips}
                   onBookingsStale={() => void loadWorkspaceData({ quiet: true })}
                   onOpenBooking={(id) => openTab('bookings', { bookingId: id })}
+                  onOpenBatches={
+                    capabilities.canManageBatches ? () => openTab('batches') : undefined
+                  }
                   role={admin.role}
                   allowedTabs={allowedTabs}
                   onOpenAttention={(tab, id) => openTab(tab, id ? { batch: id } : undefined)}
@@ -1202,6 +1260,49 @@ export function AdminDashboardPage() {
                     </>
                   )}
                 </section>
+              )}
+
+              {activeTab === 'demand' && capabilities.canViewDemand && (
+                <DemandSection
+                  getToken={getValidAccessToken}
+                  canSeeMoney={capabilities.canManageExpenses}
+                  onOpenDeparture={(id) => openTab('departures', { batch: id })}
+                />
+              )}
+
+              {activeTab === 'followups' && capabilities.canViewFollowUps && (
+                <FollowUpsSection getToken={getValidAccessToken} />
+              )}
+
+              {activeTab === 'credits' && capabilities.canViewTravelCredit && (
+                <TravelCreditsSection
+                  getToken={getValidAccessToken}
+                  canCancel={capabilities.canInitiateRefund}
+                  onOpenBooking={(id) => openTab('bookings', { bookingId: id })}
+                />
+              )}
+
+              {activeTab === 'checks' && capabilities.canReviewFinance && (
+                <FinanceChecksSection
+                  getToken={getValidAccessToken}
+                  onOpen={(tab, id) => {
+                    const target = tab as AdminTabKey;
+                    if (allowedTabs.includes(target)) {
+                      openTab(target, id ? { batch: id } : undefined);
+                    }
+                  }}
+                />
+              )}
+
+              {activeTab === 'quality' && capabilities.canViewDataQuality && (
+                <ContentQualitySection
+                  getToken={getValidAccessToken}
+                  onOpenTrips={allowedTabs.includes('catalog') ? () => openTab('catalog') : undefined}
+                />
+              )}
+
+              {activeTab === 'rules' && capabilities.canManageBusinessRules && (
+                <BusinessRulesSection getToken={getValidAccessToken} trips={trips} />
               )}
 
               {activeTab === 'availability' && capabilities.canViewAvailability && (

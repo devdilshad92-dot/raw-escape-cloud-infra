@@ -660,6 +660,24 @@ export function AdminBatchLedgerDrawer({
                 <dt className="text-xs opacity-80">Net batch profit</dt>
                 <dd className="font-display text-lg font-semibold tabular-nums">{formatPaise(pnl.netProfitPaise)}</dd>
               </div>
+              {(
+                [
+                  ['Payments moved with seats', pnl.movedPaise],
+                  ['Travel credit used here (not in profit)', pnl.creditUsedPaise],
+                  ['Travel credit given (not in profit)', pnl.creditGivenPaise],
+                ] as const
+              ).map(
+                ([label, paise]) =>
+                  Boolean(paise) && (
+                    <div
+                      key={label}
+                      className="col-span-2 flex items-center justify-between gap-3 rounded-xl border border-admin-gray-200 bg-white p-3"
+                    >
+                      <dt className="text-xs text-admin-gray-600">{label}</dt>
+                      <dd className="font-semibold tabular-nums">{formatPaise(paise ?? 0)}</dd>
+                    </div>
+                  ),
+              )}
               {(pnl.taxCollectedPaise ?? 0) !== 0 && (
                 <div className="col-span-2 flex items-center justify-between rounded-xl border border-admin-gray-200 bg-white p-3">
                   <dt className="text-xs text-admin-gray-600">GST collected</dt>

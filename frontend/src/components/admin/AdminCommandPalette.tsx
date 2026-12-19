@@ -6,6 +6,9 @@ import { searchAdmin } from '../../services/departuresApi';
 import type { AdminSearchResultItem } from '../../types/departures';
 import type { AdminRoleCapabilities, AdminTabKey } from '../../utils/adminRoles';
 import { ADMIN_TAB_LABELS } from '../../utils/adminTabLabels';
+import type { AdminBatch, AdminTrip } from '../../types/admin';
+import { todayIst } from '../../utils/batchLifecycle';
+import { readCommands, type PaletteCommand } from '../../utils/paletteCommands';
 
 interface AdminCommandPaletteProps {
   getToken: () => Promise<string | null>;
@@ -16,9 +19,23 @@ interface AdminCommandPaletteProps {
     tab: AdminTabKey,
     opts?: { batch?: string | null; bookingId?: string | null; bookingRef?: string | null },
   ) => void;
+  /** Data already on the page, for typed commands such as "book Goa next Friday". */
+  trips?: AdminTrip[];
+  batches?: AdminBatch[];
+  onStartBooking?: (batchId: string) => void;
 }
 
+const NO_TRIPS: AdminTrip[] = [];
+const NO_BATCHES: AdminBatch[] = [];
+
 type PaletteEntry =
+  | {
+      id: string;
+      group: 'Commands';
+      title: string;
+      subtitle: string;
+      command: PaletteCommand;
+    }
   | {
       id: string;
       group: 'Recent' | 'Bookings' | 'Departures' | 'Leads' | 'Trips' | 'Staff';
@@ -42,6 +59,7 @@ type PaletteEntry =
     };
 
 const GROUP_ORDER: PaletteEntry['group'][] = [
+  'Commands',
   'Recent',
   'Bookings',
   'Departures',
@@ -73,6 +91,9 @@ export function AdminCommandPalette({
   recentTabs = [],
   capabilities,
   onOpenTab,
+  trips = NO_TRIPS,
+  batches = NO_BATCHES,
+  onStartBooking,
 }: AdminCommandPaletteProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -227,6 +248,16 @@ export function AdminCommandPalette({
       });
       grouped.set(group, list);
     }
+    const commands = readCommands(query, { trips, batches, allowedTabs, today: todayIst() })
+      .filter((c) => !c.startBooking || onStartBooking)
+      .map((command) => ({
+        id: `command:${command.id}`,
+        group: 'Commands' as const,
+        title: command.title,
+        subtitle: command.subtitle,
+        command,
+      }));
+    if (commands.length > 0) grouped.set('Commands', commands);
     if (pages.length > 0) grouped.set('Pages', pages);
     if (matchingActions.length > 0) grouped.set('Actions', matchingActions);
     if (!q && recentTabs.length > 0) {
@@ -250,10 +281,14 @@ export function AdminCommandPalette({
       if (items) out.push(...items);
     }
     return out;
-  }, [allowedTabs, recentTabs, actions, query, remoteResults]);
+  }, [allowedTabs, recentTabs, actions, query, remoteResults, trips, batches, onStartBooking]);
 
   const choose = (entry: PaletteEntry) => {
-    if ('item' in entry) {
+    if ('command' in entry) {
+      const { command } = entry;
+      if (command.startBooking && command.batchId) onStartBooking?.(command.batchId);
+      else onOpenTab(command.tab, command.batchId ? { batch: command.batchId } : undefined);
+    } else if ('item' in entry) {
       const { item } = entry;
       if (item.kind === 'booking') {
         onOpenTab('bookings', { bookingId: item.id, bookingRef: item.reference });
@@ -308,7 +343,7 @@ export function AdminCommandPalette({
                 }
                 aria-label="Search bookings, departures, leads, trips, staff, or pages"
                 value={query}
-                placeholder="Search name, reference, batch, or page…"
+                placeholder="Search, or type “departures next week”"
                 onChange={(e) => {
                   setQuery(e.target.value);
                   setCursor(0);

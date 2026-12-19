@@ -109,7 +109,10 @@ export type AutomationTrigger =
   | 'DEPARTURE_IN_DAYS'
   | 'BALANCE_DUE_IN_DAYS'
   | 'BOOKING_CONFIRMED'
-  | 'WAITLIST_SEATS_FREE';
+  | 'WAITLIST_SEATS_FREE'
+  | 'QUOTATION_EXPIRING'
+  | 'DEPARTURE_NOT_READY'
+  | 'CANCELLATION_REFUND_DUE';
 
 export type AutomationAction = 'CREATE_TASK' | 'NOTIFY_STAFF' | 'ADD_CUSTOMER_TAG';
 export type AutomationRunStatus = 'DONE' | 'FAILED' | 'SKIPPED';

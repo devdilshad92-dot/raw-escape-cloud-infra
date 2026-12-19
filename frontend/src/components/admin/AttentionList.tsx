@@ -134,7 +134,7 @@ export function AttentionList({
             const meta = SEVERITY_META[item.severity] ?? SEVERITY_META.info;
             const Icon = meta.Icon;
             return (
-              <li key={`${item.key}:${item.batchId ?? ''}`}>
+              <li key={item.id ?? `${item.key}:${item.batchId ?? ''}`}>
                 <button
                   type="button"
                   onClick={() => onOpen(item.tab as AdminTabKey, item.batchId)}
@@ -147,7 +147,22 @@ export function AttentionList({
                       <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{meta.label}</span>
                     </span>
-                    <span className="text-sm font-medium text-admin-gray-900">{item.title}</span>
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="text-sm font-medium text-admin-gray-900">{item.title}</span>
+                      {item.why && (
+                        <span className="text-xs text-admin-gray-600">{item.why}</span>
+                      )}
+                      {item.figures && item.figures.length > 0 && (
+                        <span className="text-xs tabular-nums text-admin-gray-600">
+                          {item.figures.join(' · ')}
+                        </span>
+                      )}
+                      {item.action && (
+                        <span className="text-xs font-semibold text-admin-green-800">
+                          {item.action}
+                        </span>
+                      )}
+                    </span>
                   </span>
                   <ChevronRight className="h-5 w-5 shrink-0 text-admin-gray-400" aria-hidden="true" />
                 </button>

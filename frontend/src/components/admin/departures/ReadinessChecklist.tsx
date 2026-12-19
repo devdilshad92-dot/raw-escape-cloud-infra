@@ -8,6 +8,8 @@ interface ReadinessChecklistProps {
   canToggleManual: boolean;
   getToken: () => Promise<string | null>;
   onUpdated: (detail: DepartureDetailResponse) => void;
+  /** Opens the screen where an open check can be fixed. */
+  onFix?: (fix: NonNullable<ReadinessCheckResponse['fix']>) => void;
 }
 
 export function ReadinessChecklist({
@@ -15,6 +17,7 @@ export function ReadinessChecklist({
   canToggleManual,
   getToken,
   onUpdated,
+  onFix,
 }: ReadinessChecklistProps) {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -146,8 +149,20 @@ export function ReadinessChecklist({
                     )}
                   </>
                 ) : (
-                  <span className={item.mandatory ? 'font-medium text-danger-ink' : ''}>
-                    {isBusy ? 'Saving…' : 'Open'}
+                  <span className="flex items-center justify-between gap-3 sm:flex-col sm:items-end sm:gap-1">
+                    <span className={item.mandatory ? 'font-medium text-danger-ink' : ''}>
+                      {isBusy ? 'Saving…' : 'Open'}
+                    </span>
+                    {onFix && item.fix && item.fix !== 'checklist' && (
+                      <button
+                        type="button"
+                        aria-label={`Fix: ${item.label}`}
+                        onClick={() => item.fix && onFix(item.fix)}
+                        className="min-h-[44px] rounded-xl border border-admin-gray-300 bg-white px-4 text-sm font-semibold text-admin-green-800 hover:border-admin-green-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600"
+                      >
+                        Fix
+                      </button>
+                    )}
                   </span>
                 )}
               </div>

@@ -17,6 +17,7 @@ interface AdminDeparturesSectionProps {
   trips: AdminTrip[];
   onBookingsStale?: () => void;
   onOpenBooking?: (bookingId: string) => void;
+  onOpenBatches?: () => void;
   role?: string;
   allowedTabs?: AdminTabKey[];
   onOpenAttention?: (tab: AdminTabKey, batchId?: string | null) => void;
@@ -29,6 +30,7 @@ export function AdminDeparturesSection({
   capabilities,
   onBookingsStale,
   onOpenBooking,
+  onOpenBatches,
   role,
   allowedTabs,
   onOpenAttention,
@@ -77,6 +79,7 @@ export function AdminDeparturesSection({
         capabilities={capabilities}
         onBookingsStale={onBookingsStale}
         onOpenBooking={onOpenBooking}
+        onOpenBatches={onOpenBatches}
       />
     );
   }

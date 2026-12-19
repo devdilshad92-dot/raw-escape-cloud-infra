@@ -94,6 +94,7 @@ const SUBJECT_LABELS: Record<string, string> = {
 export const DEPARTURE_WIDE_TRIGGERS: readonly string[] = [
   'DEPARTURE_IN_DAYS',
   'WAITLIST_SEATS_FREE',
+  'DEPARTURE_NOT_READY',
 ];
 
 export function subjectLabel(subjectType: string): string {

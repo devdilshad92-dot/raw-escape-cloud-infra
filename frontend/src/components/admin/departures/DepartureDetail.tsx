@@ -7,6 +7,8 @@ import type { AdminRoleCapabilities } from '../../../utils/adminRoles';
 import { saveBlob } from '../../../utils/download';
 import { formatInr } from '../../../utils/tripPackages';
 import { AdminBatchLedgerDrawer } from '../AdminFinancePnlPanel';
+import { CostPlanPanel } from '../insights/CostPlanPanel';
+import { LeaderSuggestions } from '../insights/LeaderSuggestions';
 import { DepartureIncidents } from './DepartureIncidents';
 import { DepartureLogistics } from './DepartureLogistics';
 import { DepartureRoster } from './DepartureRoster';
@@ -20,6 +22,7 @@ interface DepartureDetailProps {
   capabilities: AdminRoleCapabilities;
   onBookingsStale?: () => void;
   onOpenBooking?: (bookingId: string) => void;
+  onOpenBatches?: () => void;
 }
 
 type DetailTab = 'roster' | 'checklist' | 'logistics' | 'transport' | 'incidents' | 'money';
@@ -39,6 +42,7 @@ export function DepartureDetail({
   capabilities,
   onBookingsStale,
   onOpenBooking,
+  onOpenBatches,
 }: DepartureDetailProps) {
   const [departure, setDeparture] = useState<DepartureDetailResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -49,6 +53,9 @@ export function DepartureDetail({
   const [isLedgerOpen, setIsLedgerOpen] = useState(false);
   const [incidentsOpened, setIncidentsOpened] = useState(false);
   const [logisticsDirty, setLogisticsDirty] = useState(false);
+  const [costPlanDirty, setCostPlanDirty] = useState(false);
+  const [moneyOpened, setMoneyOpened] = useState(false);
+  const [ledgerVersion, setLedgerVersion] = useState(0);
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -72,6 +79,8 @@ export function DepartureDetail({
   useEffect(() => {
     setActiveTab('roster');
     setIncidentsOpened(false);
+    setMoneyOpened(false);
+    setCostPlanDirty(false);
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
@@ -79,8 +88,8 @@ export function DepartureDetail({
 
   const handleBack = () => {
     if (
-      logisticsDirty &&
-      !window.confirm('You have unsaved logistics changes. Leave this departure?')
+      (logisticsDirty || costPlanDirty) &&
+      !window.confirm('You have unsaved changes on this departure. Leave it?')
     ) {
       return;
     }
@@ -296,6 +305,7 @@ export function DepartureDetail({
             onClick={() => {
               setActiveTab(tab.id);
               if (tab.id === 'incidents') setIncidentsOpened(true);
+              if (tab.id === 'money') setMoneyOpened(true);
             }}
             className={`min-h-[44px] shrink-0 rounded-full px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600 ${
               safeTab === tab.id
@@ -336,6 +346,11 @@ export function DepartureDetail({
           canToggleManual={capabilities.canToggleFieldOps}
           getToken={getToken}
           onUpdated={setDeparture}
+          onFix={(fix) =>
+            setActiveTab(
+              fix === 'leader' ? 'logistics' : fix,
+            )
+          }
         />
       </div>
 
@@ -343,8 +358,15 @@ export function DepartureDetail({
         id="dep-panel-logistics"
         role="tabpanel"
         aria-labelledby="dep-tab-logistics"
-        className={safeTab === 'logistics' ? '' : 'hidden'}
+        className={safeTab === 'logistics' ? 'flex flex-col gap-5' : 'hidden'}
       >
+        {safeTab === 'logistics' && capabilities.canViewFollowUps && (
+          <LeaderSuggestions
+            batchId={departure.batchId}
+            getToken={getToken}
+            onOpenBatches={onOpenBatches}
+          />
+        )}
         <DepartureLogistics
           departure={departure}
           canEdit={capabilities.canManageBatches}
@@ -395,7 +417,7 @@ export function DepartureDetail({
           id="dep-panel-money"
           role="tabpanel"
           aria-labelledby="dep-tab-money"
-          className={safeTab === 'money' ? '' : 'hidden'}
+          className={safeTab === 'money' ? 'flex flex-col gap-5' : 'hidden'}
         >
           <div className="studio-card flex flex-col gap-5">
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -446,6 +468,14 @@ export function DepartureDetail({
               </button>
             </div>
           </div>
+          {moneyOpened && (
+            <CostPlanPanel
+              batchId={departure.batchId}
+              getToken={getToken}
+              refreshKey={ledgerVersion}
+              onDirtyChange={setCostPlanDirty}
+            />
+          )}
         </div>
       )}
 
@@ -455,7 +485,10 @@ export function DepartureDetail({
           batchId={departure.batchId}
           title={`${departure.tripTitle} · ${departure.batchCode}`}
           onClose={() => setIsLedgerOpen(false)}
-          onChanged={() => void load()}
+          onChanged={() => {
+            setLedgerVersion((v) => v + 1);
+            void load();
+          }}
           canManageMargins={capabilities.canManageOverheads}
           canEditLedger={capabilities.canManageExpenses}
         />

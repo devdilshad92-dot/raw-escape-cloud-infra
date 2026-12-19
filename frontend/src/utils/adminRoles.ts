@@ -33,7 +33,13 @@ export type AdminTabKey =
   | 'audit'
   | 'team'
   | 'tasks'
-  | 'availability';
+  | 'availability'
+  | 'demand'
+  | 'followups'
+  | 'credits'
+  | 'checks'
+  | 'quality'
+  | 'rules';
 
 export interface AdminRoleCapabilities {
   canViewTelemetry: boolean;
@@ -132,6 +138,18 @@ export interface AdminRoleCapabilities {
   canManageBillingSettings: boolean;
   /** Issued payment receipts of their own departures only. */
   canDownloadLeaderReceipts: boolean;
+  /** Demand, sales outlook and departure profit forecasts (ops, finance, super). */
+  canViewDemand: boolean;
+  /** Waitlist matches, lead order and follow-up lists (ops, super). */
+  canViewFollowUps: boolean;
+  /** Travel credits and cancellations (ops, finance, super). */
+  canViewTravelCredit: boolean;
+  /** Finance checks and expected cash flow (finance, super). */
+  canReviewFinance: boolean;
+  /** Missing information on trek pages (ops, content, super). */
+  canViewDataQuality: boolean;
+  /** Refund policies, credit settings and alert limits (super admin only). */
+  canManageBusinessRules: boolean;
 }
 
 export type CapabilityOverrides = Partial<Record<StaffCapability, boolean>>;
@@ -212,6 +230,12 @@ function baseRoleCapabilities(role: string): AdminRoleCapabilities {
     canManageBilling: isSuper || isFinance,
     canManageBillingSettings: isSuper,
     canDownloadLeaderReceipts: isLeader,
+    canViewDemand: isSuper || isOps || isFinance,
+    canViewFollowUps: isSuper || isOps,
+    canViewTravelCredit: isSuper || isOps || isFinance,
+    canReviewFinance: isSuper || isFinance,
+    canViewDataQuality: isSuper || isOps || isContent,
+    canManageBusinessRules: isSuper,
   };
 }
 
@@ -258,9 +282,12 @@ export function getAllowedTabs(role: string, overrides: CapabilityOverrides = {}
   if (caps.canManageWaitlist) tabs.push('waitlist');
   if (caps.canManageLeads) tabs.push('leads');
   if (caps.canManageQuotations) tabs.push('quotations');
+  if (caps.canViewFollowUps) tabs.push('followups');
+  if (caps.canViewTravelCredit) tabs.push('credits');
   if (caps.canManagePromoCodes) tabs.push('promos');
   if (caps.canViewBookings) tabs.push('departures');
   if (caps.canViewBatches) tabs.push('batches');
+  if (caps.canViewDemand) tabs.push('demand');
   if (caps.canViewTasks) tabs.push('tasks');
   if (caps.canViewAvailability) tabs.push('availability');
   if (caps.canViewCategories) tabs.push('catalog');
@@ -272,8 +299,10 @@ export function getAllowedTabs(role: string, overrides: CapabilityOverrides = {}
   if (caps.canManageVendors) tabs.push('vendors');
   if (caps.canViewReceivables) tabs.push('receivables');
   if (caps.canReconcilePayments) tabs.push('reconciliation');
+  if (caps.canReviewFinance) tabs.push('checks');
   if (caps.canManageSettings) tabs.push('cms');
   if (caps.canManagePages) tabs.push('pages');
+  if (caps.canViewDataQuality) tabs.push('quality');
   if (caps.canManageReviews) tabs.push('reviews');
   if (caps.canManageQuestions) tabs.push('questions');
   if (caps.canManageFaqs) tabs.push('faqs');
@@ -281,6 +310,7 @@ export function getAllowedTabs(role: string, overrides: CapabilityOverrides = {}
   if (caps.canUploadMedia) tabs.push('media');
   if (caps.canViewAutomations) tabs.push('automations');
   if (caps.canManageBillingSettings) tabs.push('business');
+  if (caps.canManageBusinessRules) tabs.push('rules');
   if (caps.canViewAuditLogs) tabs.push('audit');
   if (caps.canManageTeam) tabs.push('team');
   return tabs;
