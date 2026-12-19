@@ -208,7 +208,22 @@ def test_saved_cover_layout_picks_the_signature_cover() -> None:
     photo = {"cover_image_url": f"{IMG}/cover.jpg"}
     assert _plan(_trip(brochure_cover_layout="FULL_BLEED", **photo))["cover"] == "cinematic"
     assert _plan(_trip(brochure_cover_layout="EDITORIAL_COLLAGE", **photo))["cover"] == "editorial"
-    assert _plan(_trip(cover_image_url=None))["cover"] == "plain"
+    assert _plan(_trip(cover_image_url=None, gallery_images=[]))["cover"] == "plain"
+
+
+def test_missing_cover_borrows_a_gallery_photo_once() -> None:
+    for captions in (0, 3):
+        plan = _plan(
+            _trip(
+                cover_image_url=None,
+                brochure_cover_layout="FULL_BLEED",
+                gallery_images=_gallery(3, captions),
+            )
+        )
+        assert plan["cover"] == "cinematic"
+        used = [p.src for p in plan["placements"]]
+        assert used[0] == plan["cover_photo"]
+        assert len(used) == len(set(used))
 
 
 def test_route_uses_saved_places_in_order_then_the_route_label() -> None:

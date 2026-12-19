@@ -1,7 +1,7 @@
 {% import "signature/macros.html.j2" as ui with context %}
 <section class="cover cover--{{ plan.cover }}">
-  {% if images.cover %}
-  <img class="cover-photo" src="{{ images.cover }}" alt="{{ trip.cover_alt }}" style="object-position: {{ photo_position(images.cover) }}{% if plan.cover == "editorial" %}; height: {{ plan.cover_photo_height }}mm{% endif %}">
+  {% if plan.cover_photo %}
+  <img class="cover-photo" src="{{ plan.cover_photo }}" alt="{{ trip.cover_alt }}" style="object-position: {{ photo_position(plan.cover_photo) }}{% if plan.cover == "editorial" %}; height: {{ plan.cover_photo_height }}mm{% endif %}">
   {% endif %}
   <div class="cover-brand">{{ ui.brand() }}</div>
   {% if copy.collection_label %}<p class="cover-collection">{{ copy.collection_label }}</p>{% endif %}

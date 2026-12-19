@@ -96,10 +96,11 @@ s { opacity: 0.75; }
 .shade {
   position: absolute;
   z-index: -1;
+  /* Runs past the page so its edge never prints as a light line. */
   top: -297mm;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  right: -2mm;
+  bottom: -2mm;
+  left: -2mm;
   background: linear-gradient(180deg, rgba(16, 46, 41, 0) 0, rgba(16, 46, 41, 0) 297mm, rgba(16, 46, 41, 0.36) 325mm, rgba(16, 46, 41, 0.8) 355mm, rgba(16, 46, 41, 0.94) 100%);
 }
 .cover--cinematic .cover-brand, .cover--cinematic .cover-collection { z-index: 1; }
@@ -203,7 +204,7 @@ s { opacity: 0.75; }
 .dates thead { break-after: avoid; }
 .dates td:first-child { font-weight: 600; color: var(--forest); }
 .is-closed td { color: var(--stone); }
-.badges { margin: 6mm 0 0; font-size: 10pt; font-weight: 600; color: var(--forest); break-inside: avoid; }
+.badges { break-before: avoid; margin: 6mm 0 0; font-size: 10pt; font-weight: 600; color: var(--forest); break-inside: avoid; }
 .badges span { display: inline-block; margin-right: 8mm; }
 .review { margin-top: 7mm; padding: 6mm 8mm; background: var(--sage); break-inside: avoid; }
 .review blockquote { font-family: var(--serif); font-size: 13pt; line-height: 1.45; color: var(--forest); }

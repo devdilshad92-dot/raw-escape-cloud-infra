@@ -148,11 +148,13 @@ def build_signature_plan(context: dict[str, Any], images: Any) -> dict[str, Any]
     pool = [p for p in images.gallery if p != images.cover]
     moments = [p for p in pool if getattr(p, "caption", "")][:MAX_MOMENTS]
     general = [p for p in pool if p not in moments]
+    # A trip without a cover photo still opens on one of its own photos.
+    cover = images.cover or (general or moments or [None]).pop(0)
     opening = general.pop(0) if general else None
     closing_photo = general.pop() if general else None
     day_photos = _assign_day_photos(len(days), general, density) if days else {}
 
-    if not images.cover:
+    if not cover:
         variant = "plain"
     elif context["cover_layout"] == "FULL_BLEED":
         variant = "cinematic"
@@ -175,9 +177,9 @@ def build_signature_plan(context: dict[str, Any], images: Any) -> dict[str, Any]
 
     placements: list[Placement] = []
     if variant == "editorial":
-        placements.append(Placement("Cover", images.cover, 178, cover_photo_height))
+        placements.append(Placement("Cover", cover, 178, cover_photo_height))
     elif variant == "cinematic":
-        placements.append(Placement("Cover", images.cover, 210, 297))
+        placements.append(Placement("Cover", cover, 210, 297))
     if opening:
         placements.append(Placement("Opening photo", opening, 210, 96))
     for row in rows:
@@ -190,6 +192,7 @@ def build_signature_plan(context: dict[str, Any], images: Any) -> dict[str, Any]
 
     return {
         "cover": variant,
+        "cover_photo": cover,
         "title_size": title_size,
         "cover_photo_height": cover_photo_height,
         "density": density,
