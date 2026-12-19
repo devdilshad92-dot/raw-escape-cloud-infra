@@ -12,7 +12,7 @@ from app.core.clock import today_ist
 from app.core.config import get_settings
 from app.integrations.s3.client import get_s3_presigner
 from app.main import app
-from app.models import AdminRoleSlug, AuditLog, Batch, Booking, Traveler, Trip
+from app.models import AdminRoleSlug, AdminUser, AuditLog, Batch, Booking, Traveler, Trip
 from app.services.id_photos import delete_expired_id_photos
 from tests.test_manifest_and_finance_pnl import _quick_offline_booking
 from tests.test_offline_bookings_and_exports import _seed_trip_and_batch
@@ -186,6 +186,8 @@ async def test_id_photos_are_deleted_30_days_after_the_trek(
         trip = await db_session.get(Trip, batch.trip_id)
         assert trip is not None
         trip.slug = f"permit-trek-{days_ago}"
+        for admin in await db_session.scalars(select(AdminUser)):
+            admin.email = f"{admin.id}@rawescape.in"
         batch.start_date = today_ist() - timedelta(days=days_ago + 2)
         batch.end_date = today_ist() - timedelta(days=days_ago)
         traveler.id_photo_object_key = (

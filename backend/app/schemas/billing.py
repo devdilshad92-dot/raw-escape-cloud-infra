@@ -97,6 +97,12 @@ class GstConfig(CamelModel):
         return self
 
 
+class BillingImageResponse(CamelModel):
+    id: uuid.UUID
+    kind: str
+    data_uri: str
+
+
 class InvoicingConfig(CamelModel):
     business_name: str | None = Field(default=None, max_length=200)
     business_address: str | None = Field(default=None, max_length=500)
@@ -108,6 +114,11 @@ class InvoicingConfig(CamelModel):
     invoice_footer: str | None = Field(default=None, max_length=500)
     terms: str | None = Field(default=None, max_length=2000)
     payment_instructions: str | None = Field(default=None, max_length=1000)
+    # Printed on documents issued from now on; see BillingImage.
+    signature_image_id: uuid.UUID | None = None
+    stamp_image_id: uuid.UUID | None = None
+    signatory_name: str | None = Field(default=None, max_length=120)
+    signatory_title: str | None = Field(default=None, max_length=120)
     gst: GstConfig = Field(default_factory=GstConfig)
 
     @field_validator(
@@ -119,6 +130,8 @@ class InvoicingConfig(CamelModel):
         "invoice_footer",
         "terms",
         "payment_instructions",
+        "signatory_name",
+        "signatory_title",
         mode="before",
     )
     @classmethod

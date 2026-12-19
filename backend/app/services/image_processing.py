@@ -45,6 +45,16 @@ def _invalid(message: str) -> AppError:
     return AppError(message, status_code=415, code="unsupported_media_type")
 
 
+def to_small_png(data: bytes, declared_type: str | None, *, max_px: int) -> bytes:
+    """The same checks as a photo, then a small PNG that keeps a transparent background."""
+    checked = process_carousel_image(data, declared_type)
+    with Image.open(io.BytesIO(checked.data)) as image:
+        image.thumbnail((max_px, max_px), Image.Resampling.LANCZOS)
+        out = io.BytesIO()
+        image.save(out, format="PNG", optimize=True)
+    return out.getvalue()
+
+
 def process_carousel_image(data: bytes, declared_type: str | None) -> ProcessedImage:
     """Check the bytes really are the declared image type, then strip metadata, apply the
     EXIF orientation, shrink to at most 1920px wide and re-encode as WebP."""

@@ -15,6 +15,7 @@ from sqlalchemy import and_, case, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased, selectinload
+from starlette.concurrency import run_in_threadpool
 
 from app.core.clock import BUSINESS_TZ, today_ist
 from app.core.config import get_settings
@@ -37,6 +38,8 @@ from app.models import (
     BillingDocument,
     BillingDocumentKind,
     BillingDocumentState,
+    BillingImage,
+    BillingImageKind,
     Booking,
     BookingStatus,
     Payment,
@@ -50,6 +53,7 @@ from app.schemas.billing import (
     BillingDocumentDetailResponse,
     BillingDocumentItem,
     BillingDocumentSearchRequest,
+    BillingImageResponse,
     BillingMetaResponse,
     BillingPaymentHistoryRow,
     BillingRefundHistoryRow,
@@ -70,9 +74,13 @@ from app.schemas.billing import (
 from app.services.batch_access import ensure_batch_access, is_batch_scoped
 from app.services.billing_pdf import (
     billing_pdf_filename,
+    png_data_uri,
     render_billing_document_pdf,
 )
+from app.services.image_processing import to_small_png
 
+BILLING_IMAGE_MAX_BYTES = 2 * 1024 * 1024
+BILLING_IMAGE_MAX_PX = 800
 UNREGISTERED_NOTE = "Supplier not registered under GST. No GST has been charged."
 POST_REG_NON_GST_NOTE = "No GST has been charged on this invoice."
 EXCLUSIVE_BLOCKED_MESSAGE = (
@@ -241,6 +249,15 @@ async def update_invoicing_config(
         if row.invoicing_config
         else default_invoicing_config()
     )
+    for image_id, kind in (
+        (payload.signature_image_id, BillingImageKind.SIGNATURE),
+        (payload.stamp_image_id, BillingImageKind.STAMP),
+    ):
+        if image_id is None:
+            continue
+        image = await db.get(BillingImage, image_id)
+        if image is None or image.kind != kind.value:
+            raise NotFoundError(f"The {kind.value.lower()} image was not found. Upload it again.")
     old_dump = old_cfg.model_dump(mode="json")
     new_dump = payload.model_dump(mode="json")
     row.invoicing_config = new_dump
@@ -256,6 +273,42 @@ async def update_invoicing_config(
     )
     await db.commit()
     return payload
+
+
+async def add_billing_image(
+    db: AsyncSession,
+    kind: BillingImageKind,
+    data: bytes,
+    content_type: str | None,
+    *,
+    admin: AdminUser,
+) -> BillingImageResponse:
+    """Store a signature or stamp. It is printed only once the invoicing settings name it."""
+    png = await run_in_threadpool(to_small_png, data, content_type, max_px=BILLING_IMAGE_MAX_PX)
+    image = BillingImage(
+        id=uuid.uuid4(), kind=kind.value, png_data=png, created_by_admin_id=admin.id
+    )
+    db.add(image)
+    db.add(
+        AuditLog(
+            actor_admin_id=admin.id,
+            action="billing.image_uploaded",
+            resource_type="billing_image",
+            resource_id=str(image.id),
+            details={"kind": kind.value},
+        )
+    )
+    await db.commit()
+    return BillingImageResponse(id=image.id, kind=kind.value, data_uri=png_data_uri(png))
+
+
+async def get_billing_image(db: AsyncSession, image_id: uuid.UUID) -> BillingImageResponse:
+    image = await db.get(BillingImage, image_id)
+    if image is None:
+        raise NotFoundError("Image was not found.")
+    return BillingImageResponse(
+        id=image.id, kind=image.kind, data_uri=png_data_uri(image.png_data)
+    )
 
 
 async def get_billing_meta(db: AsyncSession) -> BillingMetaResponse:
@@ -323,6 +376,30 @@ async def _next_document_number(db: AsyncSession, prefix: str, fy_start: int) ->
 # ---------------------------------------------------------------------------
 
 
+def _signatory_snapshot(cfg: InvoicingConfig) -> dict[str, Any] | None:
+    """The signature block as it is now; null when nothing is set."""
+    block = {
+        "name": cfg.signatory_name,
+        "title": cfg.signatory_title,
+        "signature_image_id": str(cfg.signature_image_id) if cfg.signature_image_id else None,
+        "stamp_image_id": str(cfg.stamp_image_id) if cfg.stamp_image_id else None,
+    }
+    return block if any(block.values()) else None
+
+
+async def _signatory_images(db: AsyncSession, snapshot: dict[str, Any]) -> dict[str, str]:
+    """Data URIs for the images an issued document was signed with."""
+    signatory = (snapshot.get("business") or {}).get("signatory") or {}
+    images: dict[str, str] = {}
+    for key in ("signature_image_id", "stamp_image_id"):
+        image = (
+            await db.get(BillingImage, uuid.UUID(signatory[key])) if signatory.get(key) else None
+        )
+        if image is not None:
+            images[key] = png_data_uri(image.png_data)
+    return images
+
+
 def _business_snapshot(cfg: InvoicingConfig, site: SiteSettings | None) -> dict[str, Any]:
     return {
         "name": cfg.business_name or (site.site_title if site else "Raw Escape"),
@@ -333,6 +410,7 @@ def _business_snapshot(cfg: InvoicingConfig, site: SiteSettings | None) -> dict[
         "footer": cfg.invoice_footer,
         "terms": cfg.terms,
         "payment_instructions": cfg.payment_instructions,
+        "signatory": _signatory_snapshot(cfg),
     }
 
 
@@ -2036,6 +2114,7 @@ async def get_document_pdf(
         issue_date=doc.issue_date,
         void_reason=doc.void_reason,
         snapshot=doc.snapshot or {},
+        images=await _signatory_images(db, doc.snapshot or {}),
     )
     return pdf, billing_pdf_filename(doc.number, doc.kind)
 
@@ -2132,5 +2211,6 @@ async def open_shared_document_pdf(
         issue_date=doc.issue_date,
         void_reason=None,
         snapshot=doc.snapshot or {},
+        images=await _signatory_images(db, doc.snapshot or {}),
     )
     return pdf, billing_pdf_filename(doc.number, doc.kind)

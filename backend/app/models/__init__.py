@@ -27,6 +27,8 @@ from app.models.billing import (
     BillingDocument,
     BillingDocumentKind,
     BillingDocumentState,
+    BillingImage,
+    BillingImageKind,
 )
 from app.models.booking import (
     TRAVELLING_STATUSES,
@@ -180,6 +182,8 @@ __all__ = [
     "BillingDocument",
     "BillingDocumentKind",
     "BillingDocumentState",
+    "BillingImage",
+    "BillingImageKind",
     "BatchChecklistTick",
     "BatchOperations",
     "BatchRoom",
