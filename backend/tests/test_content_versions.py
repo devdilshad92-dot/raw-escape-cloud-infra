@@ -225,6 +225,8 @@ async def test_trip_restore_keeps_prices_address_and_visibility(
     assert versions[0]["createdByName"] == "Content Tester"
 
     first = versions[-1]["id"]
+    detail = (await client.get(f"/api/admin/versions/{first}", headers=headers)).json()
+    assert detail["changedFields"] == ["categoryIds", "title"]
     restored = await client.post(f"/api/admin/versions/{first}/restore", headers=headers)
     assert restored.status_code == 200, restored.text
     body = (await client.get("/api/admin/trips", headers=headers)).json()[0]
@@ -246,6 +248,10 @@ async def test_settings_restore_keeps_the_current_referral_discount(
     saved = await client.put("/api/admin/settings", json=payload, headers=headers)
     assert saved.status_code == 200, saved.text
     version = (await client.get("/api/admin/versions", headers=headers)).json()[0]["id"]
+    detail = (await client.get(f"/api/admin/versions/{version}", headers=headers)).json()
+    assert "siteTitle" in detail["changedFields"]
+    # The discount stays as it is today, so it is not announced as a change.
+    assert "referralDiscountInr" not in detail["changedFields"]
     restored = await client.post(f"/api/admin/versions/{version}/restore", headers=headers)
     assert restored.status_code == 200, restored.text
     await db_session.refresh(settings)

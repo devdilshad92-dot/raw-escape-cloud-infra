@@ -5,8 +5,10 @@ from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import ValidationError
+from pydantic.alias_generators import to_camel
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import ConflictError, NotFoundError
 from app.models import (
@@ -265,7 +267,36 @@ async def get_content_version(
     row = await db.get(ContentVersion, version_id)
     if row is None:
         raise NotFoundError("Content version was not found.")
-    return ContentVersionDetailResponse.model_validate(row)
+    detail = ContentVersionDetailResponse.model_validate(row)
+    detail.changed_fields = await _changed_fields(db, row)
+    return detail
+
+
+async def _changed_fields(db: AsyncSession, version: ContentVersion) -> list[str]:
+    """Fields a restore would change, compared with the live row in the same snapshot format."""
+    if version.resource_type == ContentVersionResourceType.SETTINGS.value:
+        settings = await db.scalar(select(SiteSettings).order_by(SiteSettings.id.asc()).limit(1))
+        current = snapshot_settings(settings) if settings else {}
+        kept: frozenset[str] = _SETTINGS_SECRET_FIELDS | set(_SETTINGS_KEEP_CURRENT)
+    else:
+        trip = await db.scalar(
+            select(Trip)
+            .options(selectinload(Trip.categories))
+            .where(Trip.id == uuid.UUID(version.resource_id))
+        )
+        current = snapshot_trip(trip) if trip else {}
+        kept = _TRIP_EXCLUDED_FIELDS
+
+    def comparable(field: str, value: Any) -> Any:
+        return sorted(value or []) if field == "category_ids" else value
+
+    return sorted(
+        to_camel(field)
+        for field, saved in version.snapshot.items()
+        if field in current
+        and field not in kept
+        and comparable(field, saved) != comparable(field, current[field])
+    )
 
 
 async def restore_content_version(
