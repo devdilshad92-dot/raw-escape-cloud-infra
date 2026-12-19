@@ -38,7 +38,7 @@ export function BillingImageField({
             <img
               src={shown.dataUri}
               alt={label}
-              className="h-16 w-auto max-w-[180px] object-contain"
+              className="admin-light-preserve h-16 w-auto max-w-[180px] rounded-lg bg-white object-contain p-1"
             />
           )}
           <button

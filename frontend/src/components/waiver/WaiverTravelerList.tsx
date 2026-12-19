@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { BookingWaivers, WaiverSignInput, WaiverTraveler } from '../../types/waiver';
 import { saveBlob } from '../../utils/download';
 import { WaiverSignForm } from './WaiverSignForm';
@@ -22,6 +22,11 @@ export function WaiverTravelerList({ data, trekStart, sign, download }: WaiverTr
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const downloading = useRef(false);
+  const done = useRef<HTMLParagraphElement>(null);
+  // The form has just closed, so bring the result back into view.
+  useEffect(() => {
+    if (message) done.current?.focus();
+  }, [message]);
   const { waiver } = data;
 
   const save = async (traveler: WaiverTraveler) => {
@@ -40,7 +45,12 @@ export function WaiverTravelerList({ data, trekStart, sign, download }: WaiverTr
   return (
     <div className="flex flex-col gap-3">
       {message && (
-        <p role="status" className="font-body text-body-md text-success">
+        <p
+          ref={done}
+          role="status"
+          tabIndex={-1}
+          className="scroll-mt-28 font-body text-body-md text-success outline-none"
+        >
           {message}
         </p>
       )}
@@ -53,7 +63,8 @@ export function WaiverTravelerList({ data, trekStart, sign, download }: WaiverTr
         {data.travelers.map((traveler) => (
           <li
             key={traveler.travelerId}
-            className="flex flex-col gap-3 rounded-xl border border-outline-variant p-3"
+            // Travellers read and sign this, so it stays light in the dark admin theme.
+            className="admin-light-preserve flex flex-col gap-3 rounded-xl border border-outline-variant bg-white p-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0 flex-1 basis-40">

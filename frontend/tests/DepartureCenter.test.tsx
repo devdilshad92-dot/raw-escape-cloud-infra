@@ -174,6 +174,51 @@ describe('DepartureCenter', () => {
     });
   });
 
+  it('opens waiver signing per booking only while a waiver is in use', async () => {
+    const base = makeDeparture();
+    const inUse = makeDeparture({
+      checks: [
+        ...base.checks,
+        { ...base.checks[0], key: 'waivers_signed', label: 'Waivers signed', mandatory: true },
+      ],
+    });
+    const fetchMock = vi.fn((url: string) =>
+      Promise.resolve(
+        json(
+          String(url).endsWith('/bookings/bk-1/waivers')
+            ? {
+                waiver: { id: 'w', version: 1, title: 'T', body: 'B', guardianStatement: 'G' },
+                canSign: true,
+                unnamedSeats: 0,
+                travelers: [
+                  {
+                    travelerId: 'tr-1',
+                    fullName: 'Meera Nair',
+                    signed: false,
+                    signedAt: null,
+                    needsNewSignature: false,
+                    isMinor: false,
+                  },
+                ],
+              }
+            : inUse,
+        ),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    render(
+      <DepartureDetail
+        batchId="batch-1"
+        onBack={() => {}}
+        getToken={async () => 'tok'}
+        capabilities={getRoleCapabilities('trek_leader')}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Waivers 0/2' }));
+    expect(await screen.findByRole('button', { name: 'Sign for Meera Nair' })).toBeInTheDocument();
+    expect(screen.getByText('No emergency contact')).toBeInTheDocument();
+  });
+
   it('does not submit balance payment twice on rapid double click', async () => {
     let resolvePayment!: (r: Response) => void;
     const paymentPromise = new Promise<Response>((resolve) => {

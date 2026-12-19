@@ -497,7 +497,7 @@ export function DepartureRoster({
                                       <span>
                                         ICE{t.emergencyContactName ? `: ${t.emergencyContactName}` : ''}{' '}
                                         {t.emergencyContactRelationship
-                                          ? `, ${t.emergencyContactRelationship} `
+                                          ? ` · ${t.emergencyContactRelationship} `
                                           : ''}
                                         ({t.emergencyContactPhone})
                                       </span>

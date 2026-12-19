@@ -210,7 +210,7 @@ export function WaiverSignForm({
         )}
       </fieldset>
 
-      <label className="flex min-h-[44px] cursor-pointer items-start gap-3 font-body text-body-md text-on-surface">
+      <label className="studio-raw flex min-h-[44px] cursor-pointer items-start gap-3 font-body text-body-md text-on-surface">
         <input
           type="checkbox"
           checked={agreed}
