@@ -34,6 +34,7 @@ from app.models import (
 )
 from app.schemas.departures import AttentionItem
 from app.services.batch_access import is_batch_scoped
+from app.services.cancellations import count_unpaid_cancellations
 from app.services.departures import (
     booking_details_missing,
     effective_min_seats,
@@ -330,6 +331,19 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
                     severity="high",
                     title=f"{refunds_count} {noun} waiting for refund",
                     count=refunds_count,
+                    tab="bookings",
+                ),
+            )
+        unpaid = await count_unpaid_cancellations(db)
+        if unpaid > 0:
+            noun = "cancellation" if unpaid == 1 else "cancellations"
+            _add(
+                date.max,
+                AttentionItem(
+                    key="cancellation_refunds_due",
+                    severity="high",
+                    title=f"{unpaid} {noun} with money to return",
+                    count=unpaid,
                     tab="bookings",
                 ),
             )

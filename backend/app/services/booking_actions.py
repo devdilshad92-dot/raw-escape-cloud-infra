@@ -54,6 +54,7 @@ from app.services.admin_cms import (
     toggle_admin_forest_permit,
 )
 from app.services.batch_access import ensure_batch_access, is_batch_scoped
+from app.services.cancellations import refundable_for_cancellation
 from app.services.notifications import load_muted_kinds, notify
 from app.services.public_catalog import format_inr
 from app.services.refund_settlement import (
@@ -90,6 +91,7 @@ _TIMELINE_AUDIT_TITLES = {
     "booking.offline_created": "Booking created at the desk",
     "booking.transferred": "Moved to another departure",
     "booking.no_show_updated": "No-show updated",
+    "booking.seats_cancelled": "Seats cancelled",
     "booking.checkin_updated": "Check-in updated",
     "booking.forest_permit_updated": "Forest permit updated",
     "booking.roster_updated": "Traveller details updated",
@@ -359,6 +361,10 @@ async def record_offline_refund(
         raise ConflictError("No captured payment found for this booking.")
 
     remaining_total = _offline_refundable_paise(booking, payload.payment_id)
+    if remaining_total > 0 and payload.cancellation_id is not None:
+        owed = await refundable_for_cancellation(db, booking, payload.cancellation_id)
+        remaining_total = min(remaining_total, owed)
+    keep_seats = payload.keep_seats or payload.cancellation_id is not None
     amount_paise = _to_paise(payload.amount_inr)
     if amount_paise > remaining_total:
         raise ConflictError(
@@ -385,7 +391,8 @@ async def record_offline_refund(
             requested_by_admin_id=admin.id,
             processed_at=now,
             method=payload.method,
-            keep_seats=payload.keep_seats,
+            keep_seats=keep_seats,
+            cancellation_id=payload.cancellation_id,
         )
         booking.refunds.append(refund)
         created_refunds.append(refund)
@@ -398,7 +405,7 @@ async def record_offline_refund(
         await settle_processed_refund(
             db,
             booking,
-            keep_seats=payload.keep_seats,
+            keep_seats=keep_seats,
             reason=f"Offline refund ({payload.method}) recorded.",
             actor_type="admin",
             admin_id=admin.id,

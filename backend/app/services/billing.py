@@ -413,6 +413,17 @@ def _invoice_lines_and_discounts(
             }
         )
 
+    if booking.cancellation_charges_inr > 0:
+        lines.append(
+            {
+                "description": "Cancellation charges",
+                "detail": None,
+                "quantity": 1,
+                "unit_paise": booking.cancellation_charges_inr * 100,
+                "amount_paise": booking.cancellation_charges_inr * 100,
+            }
+        )
+
     discounts: list[dict[str, Any]] = []
     if booking.group_discount_inr > 0:
         label = (

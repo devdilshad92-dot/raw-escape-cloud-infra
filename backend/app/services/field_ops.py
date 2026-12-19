@@ -404,6 +404,7 @@ async def update_bulk_assignments(
                     Booking.batch_id == batch_id,
                     # Cancelled or refunding travellers never hold a seat or a bed.
                     Booking.status.in_(ACTIVE_BOOKING_STATUSES),
+                    Traveler.cancelled_at.is_(None),
                 )
             )
         ).scalars()

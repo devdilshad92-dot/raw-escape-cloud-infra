@@ -6,6 +6,7 @@ from app.api.routes.admin_automations import admin_automations_router
 from app.api.routes.admin_availability import admin_availability_router
 from app.api.routes.admin_billing import admin_billing_router, public_documents_router
 from app.api.routes.admin_booking_actions import admin_booking_actions_router
+from app.api.routes.admin_cancellations import admin_cancellations_router
 from app.api.routes.admin_cms import admin_cms_router
 from app.api.routes.admin_customers import admin_customers_router
 from app.api.routes.admin_departures import admin_departures_router
@@ -50,6 +51,7 @@ api_router.include_router(admin_automations_router)
 api_router.include_router(admin_availability_router)
 api_router.include_router(admin_billing_router)
 api_router.include_router(admin_booking_actions_router)
+api_router.include_router(admin_cancellations_router)
 api_router.include_router(admin_change_requests_router)
 api_router.include_router(admin_cms_depth_router)
 api_router.include_router(admin_cms_router)

@@ -170,6 +170,7 @@ class BookingReservationResponse(CamelModel):
     package_pickup_location: str | None = None
     gear_addons: list[GearAddonSchema] = Field(default_factory=list)
     addons_total_inr: int = 0
+    cancellation_charges_inr: int = 0
     whatsapp_opt_in: bool
     blood_group: str | None = None
     medical_notes: str | None = None
@@ -228,6 +229,7 @@ class PriceQuoteResponse(CamelModel):
     referral_error: str | None = None
     gear_addons: list[GearAddonSchema] = Field(default_factory=list)
     addons_total_inr: int = 0
+    cancellation_charges_inr: int = 0
     # Discounted trip fare, without add-ons.
     fare_total_inr: int = 0
     # Payable: fare total + add-ons.
