@@ -222,6 +222,7 @@ Status per feature group: `docs/admin_dashboard_3_master_plan.md`.
 - [x] Admin dark mode, pinned and recent tabs, sign-in sessions, accessibility pass
 - [x] Two-factor sign-in for staff (optional per person; set `TWO_FACTOR_KEY` first) and payment webhook history
 - [ ] Cancel part of a group booking (needs a refund policy)
+- [ ] Cancellations, travel credits and rescheduling (plan in `docs/cancellations_and_credits_plan.md`, awaiting approval)
 - [x] WhatsApp Desk: saved drafts, payment link, payment proof upload
 - [x] Booking cutoff time and held-back seats per batch
 - [x] Cancel a wrongly recorded vendor payment, with a reason
@@ -244,6 +245,8 @@ Status per feature group: `docs/admin_dashboard_3_master_plan.md`.
 - [x] Require weather location and daily altitude on every new trek, drafts included
 - [x] Batch 1: itinerary details, quick facts, section links, gallery, departures, booking card and sheet
 - [ ] Fill in the missing weather locations and altitudes (the Trips list shows what each trek lacks)
+- [ ] Location library and smart trek form (plan in `docs/location_library_plan.md`, awaiting approval)
+- [ ] Replace the free Open-Meteo forecast before launch: its terms do not allow commercial use
 - [ ] Batch 2: storytelling content
 - [ ] Batch 3: trust and conversion
 - [ ] Batch 4: CMS layout, analytics, SEO and speed
