@@ -163,6 +163,7 @@ class DepartureTravelerRow(CamelModel):
     emergency_contact_name: str | None = None
     emergency_contact_phone: str | None = None
     emergency_contact_relationship: str | None = None
+    waiver_signed: bool = False
     vehicle_id: uuid.UUID | None = None
     room_id: uuid.UUID | None = None
 

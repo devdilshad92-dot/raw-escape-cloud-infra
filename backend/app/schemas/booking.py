@@ -264,6 +264,14 @@ class PriceQuoteResponse(CamelModel):
 _PHONE_CHARS = set("0123456789+-() ")
 
 
+def check_phone_text(value: str) -> str:
+    cleaned = value.strip()
+    digits = sum(ch.isdigit() for ch in cleaned)
+    if not set(cleaned) <= _PHONE_CHARS or digits < 7:
+        raise ValueError("Enter a valid phone number.")
+    return cleaned
+
+
 class EmergencyContactUpdate(CamelModel):
     traveler_id: uuid.UUID
     name: str = Field(min_length=2, max_length=150)
@@ -278,11 +286,7 @@ class EmergencyContactUpdate(CamelModel):
     @field_validator("phone")
     @classmethod
     def check_phone(cls, value: str) -> str:
-        cleaned = value.strip()
-        digits = sum(ch.isdigit() for ch in cleaned)
-        if not set(cleaned) <= _PHONE_CHARS or digits < 7:
-            raise ValueError("Enter a valid phone number.")
-        return cleaned
+        return check_phone_text(value)
 
 
 class EmergencyContactsUpdateRequest(CamelModel):
@@ -344,11 +348,7 @@ class SafetyProfileUpdateRequest(CamelModel):
     @field_validator("emergency_contact_phone")
     @classmethod
     def check_ec_phone(cls, value: str) -> str:
-        cleaned = value.strip()
-        digits = sum(ch.isdigit() for ch in cleaned)
-        if not set(cleaned) <= _PHONE_CHARS or digits < 7:
-            raise ValueError("Enter a valid phone number.")
-        return cleaned
+        return check_phone_text(value)
 
 
 class BalanceVerifyRequest(CamelModel):

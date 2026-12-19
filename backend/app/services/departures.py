@@ -30,6 +30,8 @@ from app.models import (
     SiteSettings,
     StaffCapability,
     Trip,
+    WaiverStatus,
+    WaiverVersion,
 )
 from app.models.batch import is_batch_booking_closed
 from app.schemas.admin_cms import AdminBatchPnlRow
@@ -96,6 +98,7 @@ class DepartureBulkData:
     roster_bookings_by_batch: dict[uuid.UUID, list[Booking]] = field(default_factory=dict)
     vehicle_seats_by_batch: dict[uuid.UUID, list[int | None]] = field(default_factory=dict)
     room_beds_by_batch: dict[uuid.UUID, list[int]] = field(default_factory=dict)
+    waiver_in_force: bool = False
 
 
 def _record_audit(
@@ -153,6 +156,7 @@ def evaluate_readiness(
     ticks: dict[str, tuple[datetime | None, str | None]],
     vehicle_seats: Sequence[int | None] = (),
     room_beds: Sequence[int] = (),
+    waiver_in_force: bool = False,
 ) -> ReadinessEvaluation:
     """Evaluate all auto and manual readiness checks for a departure batch."""
     active_seats = sum(b.seat_count for b in active_bookings)
@@ -243,6 +247,28 @@ def evaluate_readiness(
             detail=ec_detail,
         )
     )
+
+    if waiver_in_force:
+        unsigned = active_seats - sum(
+            t.waiver_signed(batch.start_date) for b in active_bookings for t in b.travelers
+        )
+        if not has_active:
+            waiver_detail: str | None = "No active bookings"
+        elif unsigned > 0:
+            waiver_detail = f"{unsigned} of {active_seats} traveller(s) have not signed"
+        else:
+            waiver_detail = None
+        checks.append(
+            ReadinessCheckResponse(
+                key="waivers_signed",
+                fix="roster",
+                label="Waivers signed",
+                kind="auto",
+                mandatory=True,
+                done=has_active and unsigned <= 0,
+                detail=waiver_detail,
+            )
+        )
 
     if requires_permit:
         missing_permits = sum(1 for b in active_bookings if not b.forest_permit_taken)
@@ -439,6 +465,12 @@ async def load_departure_bulk_data(
     ).all():
         room_beds[batch_id].append(beds)
 
+    waiver_in_force = (
+        await db.scalar(
+            select(WaiverVersion.id).where(WaiverVersion.status == WaiverStatus.PUBLISHED.value)
+        )
+    ) is not None
+
     admins_by_id: dict[uuid.UUID, tuple[str, str | None]] = {}
     if admin_ids:
         admin_rows = (
@@ -458,6 +490,7 @@ async def load_departure_bulk_data(
         roster_bookings_by_batch=roster_bookings_by_batch,
         vehicle_seats_by_batch=vehicle_seats,
         room_beds_by_batch=room_beds,
+        waiver_in_force=waiver_in_force,
     )
 
 
@@ -488,6 +521,7 @@ def readiness_for(
         ticks=ticks_for_evaluation(bulk.ticks_by_batch.get(batch.id, {}), bulk.admins_by_id),
         vehicle_seats=bulk.vehicle_seats_by_batch.get(batch.id, []),
         room_beds=bulk.room_beds_by_batch.get(batch.id, []),
+        waiver_in_force=bulk.waiver_in_force,
     )
 
 
@@ -612,6 +646,7 @@ async def get_departure_detail(
                         emergency_contact_name=t.emergency_contact_name,
                         emergency_contact_phone=t.emergency_contact_phone,
                         emergency_contact_relationship=t.emergency_contact_relationship,
+                        waiver_signed=t.waiver_signed(batch.start_date),
                         vehicle_id=t.vehicle_id,
                         room_id=t.room_id,
                     )
