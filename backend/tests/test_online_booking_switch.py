@@ -83,6 +83,11 @@ def _booking_payload(batch_id: str, email: str = "arjun@example.com") -> dict[st
     }
 
 
+def _switch_state(body: dict[str, object]) -> dict[str, object]:
+    """The switch itself, without the payment-setup flag that depends on the environment."""
+    return {key: body[key] for key in ("enabled", "message")}
+
+
 @pytest.mark.asyncio
 async def test_online_booking_pause_resume_idempotency_and_audit(
     client: AsyncClient,
@@ -118,7 +123,7 @@ async def test_online_booking_pause_resume_idempotency_and_audit(
         headers={"Authorization": f"Bearer {ops_token}"},
     )
     assert status_res.status_code == 200
-    assert status_res.json() == {"enabled": True, "message": None}
+    assert _switch_state(status_res.json()) == {"enabled": True, "message": None}
 
     pub_before = await client.get("/api/public/settings")
     assert pub_before.status_code == 200
@@ -133,7 +138,7 @@ async def test_online_booking_pause_resume_idempotency_and_audit(
         json={"enabled": False, "message": f"  {custom_message}  "},
     )
     assert pause_res.status_code == 200
-    assert pause_res.json() == {"enabled": False, "message": custom_message}
+    assert _switch_state(pause_res.json()) == {"enabled": False, "message": custom_message}
 
     pub_paused = await client.get("/api/public/settings")
     assert pub_paused.status_code == 200
@@ -179,7 +184,7 @@ async def test_online_booking_pause_resume_idempotency_and_audit(
         headers={"Authorization": f"Bearer {ops_token}"},
     )
     assert still_paused.status_code == 200
-    assert still_paused.json() == {"enabled": False, "message": custom_message}
+    assert _switch_state(still_paused.json()) == {"enabled": False, "message": custom_message}
 
     # Blank message normalizes to None and returns the default message on 409.
     blank_pause = await client.put(
@@ -188,7 +193,7 @@ async def test_online_booking_pause_resume_idempotency_and_audit(
         json={"enabled": False, "message": "   "},
     )
     assert blank_pause.status_code == 200
-    assert blank_pause.json() == {"enabled": False, "message": None}
+    assert _switch_state(blank_pause.json()) == {"enabled": False, "message": None}
 
     blocked_default = await client.post(
         "/api/public/bookings",
@@ -205,7 +210,7 @@ async def test_online_booking_pause_resume_idempotency_and_audit(
         json={"enabled": True, "message": None},
     )
     assert resume_res.status_code == 200
-    assert resume_res.json() == {"enabled": True, "message": None}
+    assert _switch_state(resume_res.json()) == {"enabled": True, "message": None}
 
     resumed_booking = await client.post(
         "/api/public/bookings",
