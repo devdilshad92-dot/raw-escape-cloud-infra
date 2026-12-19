@@ -12,20 +12,25 @@ Security model
 
 import base64
 import hashlib
+import logging
 import threading
+import time
 from collections import OrderedDict
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import unquote, urlsplit
 
 import segno
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from markupsafe import Markup
 
+from app.schemas.brochure import BrochureExportProfile
 from app.services.brochure.context import BrochureImages
 from app.services.brochure.icons import PLANE_PATH, icon
 from app.services.brochure.image_fetch import fetch_images
+
+logger = logging.getLogger(__name__)
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = PACKAGE_DIR / "templates"
@@ -33,8 +38,12 @@ ASSETS_DIR = PACKAGE_DIR / "assets"
 FONTS_DIR = ASSETS_DIR / "fonts"
 
 PDF_CACHE_MAX_ENTRIES = 32
-PRINT_DPI = 300
-PRINT_JPEG_QUALITY = 95
+PDF_EXPORT_PROFILES: dict[BrochureExportProfile, dict[str, int | bool]] = {
+    "whatsapp": {"dpi": 110, "jpeg_quality": 72, "optimize_images": True},
+    "standard": {"dpi": 170, "jpeg_quality": 85, "optimize_images": True},
+    "print": {"dpi": 300, "jpeg_quality": 95, "optimize_images": False},
+}
+READINESS_CACHE_TTL_SECONDS = 600.0
 
 # (family, file, CSS weight range, CSS stretch range)
 _FONT_FACES: tuple[tuple[str, str, str, str], ...] = (
@@ -113,7 +122,7 @@ def render_brochure_html(
 
     template_key = context["template"]
     is_magazine = context.get("is_magazine", False)
-    show_qr = context["show"]["booking_qr"]
+    show_qr = bool(context["show"]["booking_qr"] and context["booking_url"])
     return (
         _jinja_env()
         .get_template("magazine.html.j2" if is_magazine else "brochure.html.j2")
@@ -184,9 +193,10 @@ class _PdfCache:
 pdf_cache = _PdfCache(PDF_CACHE_MAX_ENTRIES)
 
 
-def html_to_pdf(html: str) -> bytes:
+def html_to_pdf(html: str, profile: BrochureExportProfile = "standard") -> bytes:
     """Convert brochure HTML to PDF bytes (CPU-bound; call from a worker thread)."""
-    key = hashlib.sha256(html.encode("utf-8")).hexdigest()
+    opts = PDF_EXPORT_PROFILES[profile]
+    key = hashlib.sha256(f"{profile}\0{html}".encode()).hexdigest()
     cached = pdf_cache.get(key)
     if cached is not None:
         return cached
@@ -197,7 +207,52 @@ def html_to_pdf(html: str) -> bytes:
         string=html,
         base_url=ASSETS_DIR.as_uri() + "/",
         url_fetcher=_restricted_url_fetcher(),
-    ).write_pdf(dpi=PRINT_DPI, jpeg_quality=PRINT_JPEG_QUALITY, optimize_images=False)
+    ).write_pdf(**opts)
     assert pdf is not None
     pdf_cache.set(key, pdf)
     return pdf
+
+
+PdfRendererStatus = Literal["ok", "fonts_missing", "libraries_missing", "render_failed"]
+
+_readiness_lock = threading.Lock()
+_readiness_state: tuple[float, PdfRendererStatus] | None = None
+
+
+def clear_readiness_cache() -> None:
+    """Reset the cached PDF renderer status."""
+    global _readiness_state
+    with _readiness_lock:
+        _readiness_state = None
+
+
+def _probe_pdf_renderer() -> PdfRendererStatus:
+    if any(not (FONTS_DIR / face[1]).is_file() for face in _FONT_FACES):
+        return "fonts_missing"
+    # WeasyPrint loads Pango and friends on import and raises OSError when they are absent.
+    try:
+        from weasyprint import HTML
+    except (ImportError, OSError) as exc:
+        logger.warning("pdf_renderer_import_failed", extra={"error": type(exc).__name__})
+        return "libraries_missing"
+    try:
+        pdf = HTML(
+            string="<!DOCTYPE html><html><body><p>ok</p></body></html>",
+            base_url=ASSETS_DIR.as_uri() + "/",
+            url_fetcher=_restricted_url_fetcher(),
+        ).write_pdf()
+    except Exception as exc:  # noqa: BLE001 - a health probe must report, never raise
+        logger.warning("pdf_renderer_probe_failed", extra={"error": type(exc).__name__})
+        return "render_failed"
+    return "ok" if pdf and pdf.startswith(b"%PDF-") else "render_failed"
+
+
+def pdf_renderer_status() -> PdfRendererStatus:
+    """Check fonts, native libraries and a one-line render; cached 10 minutes per process."""
+    global _readiness_state
+    # Held while probing so simultaneous requests share one render.
+    with _readiness_lock:
+        now = time.monotonic()
+        if _readiness_state is None or now - _readiness_state[0] >= READINESS_CACHE_TTL_SECONDS:
+            _readiness_state = (now, _probe_pdf_renderer())
+        return _readiness_state[1]

@@ -3,6 +3,8 @@
 import asyncio
 import re
 import uuid
+from datetime import date
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,10 +15,16 @@ from app.core.clock import today_ist
 from app.core.config import get_settings
 from app.core.exceptions import NotFoundError
 from app.core.rate_limit import brochure_rate_limiter
-from app.models import Review, SiteSettings, Trip
-from app.models.trip import publicly_listed
-from app.schemas.brochure import AdminBrochureRequest, BrochureTemplate
-from app.services.brochure.context import build_brochure_context
+from app.models import MediaAsset, Review, SiteSettings, Trip
+from app.models.trip import open_for_booking, publicly_listed
+from app.schemas.brochure import (
+    AdminBrochureRequest,
+    BrochureCheckResponse,
+    BrochureExportProfile,
+    BrochureTemplate,
+)
+from app.services.brochure.context import BrochureImages, absolute_image_url, build_brochure_context
+from app.services.brochure.quality import check_brochure
 from app.services.brochure.renderer import html_to_pdf, render_brochure_html
 
 _render_slots: asyncio.Semaphore | None = None
@@ -40,9 +48,9 @@ def check_brochure_rate_limit(client_key: str) -> None:
     )
 
 
-async def _to_pdf(html: str) -> bytes:
+async def _to_pdf(html: str, profile: BrochureExportProfile = "standard") -> bytes:
     async with _slots():
-        return await run_in_threadpool(html_to_pdf, html)
+        return await run_in_threadpool(html_to_pdf, html, profile)
 
 
 async def _load_sources(db: AsyncSession) -> tuple[SiteSettings | None, list[Review]]:
@@ -77,6 +85,68 @@ def _has_customization(options: AdminBrochureRequest) -> bool:
     )
 
 
+async def _trip_visibility(db: AsyncSession, trip_id: uuid.UUID) -> tuple[bool, bool]:
+    """(page is public, open for booking), decided by the same rules as the public catalog."""
+    row = (
+        await db.execute(select(publicly_listed(), open_for_booking()).where(Trip.id == trip_id))
+    ).one()
+    return bool(row[0]), bool(row[1])
+
+
+async def _prepare_brochure_context(
+    db: AsyncSession,
+    trip: Trip,
+    options: AdminBrochureRequest,
+    *,
+    is_custom_quote: bool,
+) -> tuple[dict[str, Any], BrochureImages, date]:
+    settings_row, reviews = await _load_sources(db)
+    page_is_public, booking_open = await _trip_visibility(db, trip.id)
+    today = today_ist()
+    context, images = build_brochure_context(
+        trip=trip,
+        batches=list(trip.batches),
+        settings_row=settings_row,
+        reviews=reviews,
+        options=options,
+        site_url=get_settings().public_site_url,
+        today=today,
+        is_custom_quote=is_custom_quote,
+        page_is_public=page_is_public,
+        booking_open=booking_open,
+    )
+    return context, images, today
+
+
+async def _lookup_image_widths(
+    db: AsyncSession,
+    *,
+    images: BrochureImages,
+    raw_urls: list[str | None],
+    site_url: str,
+) -> dict[str, int]:
+    candidates = {u for u in [images.cover, *images.gallery, *raw_urls] if u}
+    if not candidates:
+        return {}
+    rows = (
+        await db.execute(
+            select(MediaAsset.url, MediaAsset.width).where(
+                MediaAsset.url.in_(candidates),
+                MediaAsset.width.is_not(None),
+            )
+        )
+    ).all()
+    widths: dict[str, int] = {}
+    for url, width in rows:
+        if width is None:
+            continue
+        widths[url] = width
+        resolved = absolute_image_url(url, site_url)
+        if resolved:
+            widths[resolved] = width
+    return widths
+
+
 async def _render_html(
     db: AsyncSession,
     trip: Trip,
@@ -85,15 +155,10 @@ async def _render_html(
     for_pdf: bool,
     is_custom_quote: bool,
 ) -> str:
-    settings_row, reviews = await _load_sources(db)
-    context, images = build_brochure_context(
-        trip=trip,
-        batches=list(trip.batches),
-        settings_row=settings_row,
-        reviews=reviews,
-        options=options,
-        site_url=get_settings().public_site_url,
-        today=today_ist(),
+    context, images, _today = await _prepare_brochure_context(
+        db,
+        trip,
+        options,
         is_custom_quote=is_custom_quote,
     )
     # Image prefetching performs blocking network I/O, so render in a worker thread.
@@ -140,9 +205,13 @@ async def public_brochure_pdf(
     """
     trip = await _published_trip(db, slug)
     html = await _render_html(
-        db, trip, AdminBrochureRequest(template=template), for_pdf=True, is_custom_quote=False
+        db,
+        trip,
+        AdminBrochureRequest(template=template),
+        for_pdf=True,
+        is_custom_quote=False,
     )
-    return await _to_pdf(html), brochure_filename(trip.slug, None)
+    return await _to_pdf(html, "standard"), brochure_filename(trip.slug, None)
 
 
 async def admin_brochure_pdf(
@@ -157,9 +226,17 @@ async def admin_brochure_pdf(
     else:
         trip = await _admin_trip_by_slug(db, trip_ref)
     html = await _render_html(
-        db, trip, options, for_pdf=True, is_custom_quote=_has_customization(options)
+        db,
+        trip,
+        options,
+        for_pdf=True,
+        is_custom_quote=_has_customization(options),
     )
-    return await _to_pdf(html), brochure_filename(trip.slug, options.prepared_for), trip
+    return (
+        await _to_pdf(html, options.export_profile),
+        brochure_filename(trip.slug, options.prepared_for),
+        trip,
+    )
 
 
 async def admin_brochure_preview_html(
@@ -168,7 +245,50 @@ async def admin_brochure_preview_html(
     """Return the preview document; no images are fetched server-side."""
     trip = await _admin_trip(db, trip_id)
     return await _render_html(
-        db, trip, options, for_pdf=False, is_custom_quote=_has_customization(options)
+        db,
+        trip,
+        options,
+        for_pdf=False,
+        is_custom_quote=_has_customization(options),
+    )
+
+
+async def check_admin_brochure(
+    db: AsyncSession, trip_id: uuid.UUID, options: AdminBrochureRequest
+) -> BrochureCheckResponse:
+    """Run preflight quality checks without fetching images or rendering a PDF."""
+    trip = await _admin_trip(db, trip_id)
+    context, images, today = await _prepare_brochure_context(
+        db,
+        trip,
+        options,
+        is_custom_quote=_has_customization(options),
+    )
+    raw_urls = [
+        options.cover_image_url or trip.cover_image_url,
+        *(
+            img.get("url")
+            for img in (trip.gallery_images or [])
+            if isinstance(img, dict) and isinstance(img.get("url"), str)
+        ),
+    ]
+    image_widths = await _lookup_image_widths(
+        db,
+        images=images,
+        raw_urls=raw_urls,
+        site_url=get_settings().public_site_url,
+    )
+    issues = check_brochure(
+        trip=trip,
+        context=context,
+        images=images,
+        options=options,
+        today=today,
+        image_widths=image_widths,
+    )
+    return BrochureCheckResponse(
+        issues=issues,
+        can_export=not any(issue.severity == "blocking" for issue in issues),
     )
 
 

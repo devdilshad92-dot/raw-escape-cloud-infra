@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 import uuid
+from collections.abc import Generator
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -31,6 +32,16 @@ from app.services.waitlist import notify_waitlist_for_batch
 from tests.test_offline_bookings_and_exports import _seed_trip_and_batch
 from tests.test_payments import FakeRazorpayGateway
 from tests.test_rbac_team import _make_admin
+
+
+@pytest.fixture(autouse=True)
+def razorpay_secrets(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
+    """Use fixed test secrets, so signatures never depend on a developer's .env file."""
+    monkeypatch.setenv("RAZORPAY_KEY_SECRET", "rzp_test_secret_123")
+    monkeypatch.setenv("RAZORPAY_WEBHOOK_SECRET", "rzp_webhook_secret_123")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 def _sign_webhook(raw_body: bytes) -> str:

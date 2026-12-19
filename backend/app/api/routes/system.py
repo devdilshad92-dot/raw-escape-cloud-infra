@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps.auth import require_roles
 from app.core.config import get_settings
@@ -22,6 +23,7 @@ from app.schemas.system import (
     HealthResponse,
     PublicServiceStatusResponse,
 )
+from app.services.brochure.renderer import pdf_renderer_status
 
 _PROCESS_START_MONOTONIC = monotonic()
 
@@ -139,6 +141,8 @@ async def admin_system_telemetry(
             or 0
         )
 
+    pdf_status = await run_in_threadpool(pdf_renderer_status)
+
     return AdminTelemetryResponse(
         app_env=settings.app_env,
         version="0.1.0",
@@ -147,6 +151,7 @@ async def admin_system_telemetry(
         db_latency_ms=db_latency_ms,
         s3_public_configured=bool(settings.s3_public_bucket),
         s3_private_configured=bool(settings.s3_private_bucket),
+        pdf_renderer_status=pdf_status,
         active_reservations_count=active_reservations,
         confirmed_bookings_count=confirmed_bookings,
         collected_revenue_inr=collected_revenue_inr,

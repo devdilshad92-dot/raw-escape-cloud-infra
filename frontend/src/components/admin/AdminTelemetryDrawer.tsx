@@ -4,6 +4,13 @@ import { SURFACE_ENTER_TRANSITION, SURFACE_EXIT_TRANSITION } from '../../styles/
 import type { AdminTelemetry } from '../../types/admin';
 import { CloseIcon, RefreshIcon } from '../common/Icons';
 
+const PDF_STATUS_LABELS = {
+  ok: 'Working',
+  fonts_missing: 'Fonts missing',
+  libraries_missing: 'System libraries missing',
+  render_failed: 'Rendering fails',
+} as const;
+
 interface AdminTelemetryDrawerProps {
   isOpen: boolean;
   telemetry: AdminTelemetry | null;
@@ -136,6 +143,14 @@ export function AdminTelemetryDrawer({
                     </span>
                     <p className="font-mono text-title-sm text-admin-gray-900 mt-1">
                       {telemetry.s3PrivateConfigured ? 'Configured' : 'Unconfigured'}
+                    </p>
+                  </div>
+                  <div className="p-gutter-md rounded-md bg-admin-gray-50 border border-admin-gray-200">
+                    <span className="font-label text-label-sm text-admin-gray-500">PDF engine</span>
+                    <p className="font-mono text-title-sm text-admin-gray-900 mt-1">
+                      {telemetry.pdfRendererStatus
+                        ? PDF_STATUS_LABELS[telemetry.pdfRendererStatus]
+                        : 'Unknown'}
                     </p>
                   </div>
                 </div>

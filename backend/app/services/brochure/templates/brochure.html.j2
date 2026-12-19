@@ -186,12 +186,12 @@
         {% if site.contact_email %}<p><span class="contact-label">Email</span> {{ site.contact_email }}</p>{% endif %}
         {% if site.whatsapp_url %}<p><span class="contact-label">WhatsApp</span> {{ site.whatsapp_url }}</p>{% endif %}
         {% for link in site.social_links %}<p><span class="contact-label">{{ link.label }}</span> {{ link.url }}</p>{% endfor %}
-        <p class="booking-url">{{ booking_url }}</p>
+        {% if booking_url %}<p class="booking-url">{{ booking_url }}</p>{% elif enquiry_url %}<p class="booking-url"><a href="{{ enquiry_url }}">Enquire on WhatsApp</a></p>{% endif %}
       </div>
-      {% if show.booking_qr and qr_svg %}
+      {% if show.booking_qr and qr_svg and booking_url %}
       <div class="qr">
         <img src="{{ qr_svg }}" alt="QR code linking to {{ booking_url }}">
-        <span>Scan to view live batches &amp; book</span>
+        <span>{% if booking_open %}Scan to view live batches &amp; book{% else %}Scan to view the trip{% endif %}</span>
       </div>
       {% endif %}
     </div>

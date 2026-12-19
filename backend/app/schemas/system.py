@@ -37,6 +37,7 @@ class AdminTelemetryResponse(CamelModel):
     db_latency_ms: float | None = None
     s3_public_configured: bool
     s3_private_configured: bool
+    pdf_renderer_status: Literal["ok", "fonts_missing", "libraries_missing", "render_failed"]
     active_reservations_count: int
     confirmed_bookings_count: int
     collected_revenue_inr: int = 0

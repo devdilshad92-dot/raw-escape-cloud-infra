@@ -67,6 +67,7 @@ describe('buildBrochureRequest', () => {
       request: {
         template: 'emerald_expedition',
         coverLayout: 'EDITORIAL_COLLAGE',
+        exportProfile: 'standard',
         showWatermark: true,
         showHighlights: true,
         showItinerary: true,
@@ -178,7 +179,14 @@ describe('BrochureDownload (trek detail)', () => {
 
 /** The studio also loads saved style presets when it opens. */
 function studioResponse(input: RequestInfo | URL): Response {
-  if (String(input).endsWith('/brochure-presets')) return new Response('[]', { status: 200 });
+  const url = String(input);
+  if (url.endsWith('/brochure-presets')) return new Response('[]', { status: 200 });
+  if (url.endsWith('/brochure/check')) {
+    return new Response(JSON.stringify({ issues: [], canExport: true }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
   return new Response(PREVIEW_HTML, { status: 200 });
 }
 

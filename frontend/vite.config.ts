@@ -32,6 +32,11 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
+        // PDF.js ships its worker as .mjs, which many nginx setups serve with the wrong MIME type.
+        assetFileNames: (asset) =>
+          asset.names.some((name) => name.endsWith('.mjs'))
+            ? 'assets/[name]-[hash].js'
+            : 'assets/[name]-[hash][extname]',
         // Long-lived vendor chunks: app releases do not invalidate React or Framer Motion.
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;

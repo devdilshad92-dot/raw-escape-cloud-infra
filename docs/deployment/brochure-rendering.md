@@ -36,7 +36,9 @@ source tree instead of installing a wheel, the same paths must be present.
 
 ## Operational notes
 
-- **CPU cost.** A render takes about 1–2 s of CPU. Keep `BROCHURE_MAX_CONCURRENT_RENDERS` at or below the container's vCPU count.
+- **CPU cost.** A render takes about 3–5 s of CPU on a development laptop. Keep `BROCHURE_MAX_CONCURRENT_RENDERS` at or below the container's vCPU count.
 - **Outbound network.** The backend needs outbound HTTPS to the image hosts (S3/CDN) to embed cover and gallery photos. Without it, brochures render without photos instead of failing.
-- **Print resolution.** Text, icons, gradients and the booking QR are vector, so they stay sharp at any zoom. Photos are embedded as stored, without recompression. Uploads are resized to at most 1920 px wide (`MAX_WIDTH_PX` in `app/services/image_processing.py`): about 230 dpi across a full A4 width and more for the smaller framed photos.
+- **Print resolution.** Text, icons, gradients and the booking QR are vector, so they stay sharp at any zoom. Photos are resized for where they are printed, by export size: WhatsApp 110 dpi, Standard 170 dpi (the default, and always used for public downloads), Print 300 dpi without extra compression. Uploads are resized to at most 1920 px wide (`MAX_WIDTH_PX` in `app/services/image_processing.py`): about 230 dpi across a full A4 width. A landscape photo cropped to fill a portrait cover prints at only about 110 dpi, so use a tall photo for printed covers.
+- **Health.** `GET /api/system/telemetry` (admin only) returns `pdfRendererStatus`: `ok`, `fonts_missing`, `libraries_missing` (install the packages above) or `render_failed`. It is checked at most every 10 minutes per process.
+- **Print preview.** The studio shows the PDF with PDF.js (`pdfjs-dist`, Apache-2.0), loaded only when the preview opens. The build emits its worker as `.js`, so nginx needs no extra MIME type. A Content-Security-Policy, if one is added, must allow `worker-src 'self'`.
 - **Caching.** The PDF cache is in memory and per process. It is lost on restart and is not shared between workers.
