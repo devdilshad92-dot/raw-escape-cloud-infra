@@ -30,6 +30,9 @@ const EnquirePage = lazy(() =>
 const VerifyCertificatePage = lazy(() =>
   import('./pages/VerifyCertificatePage').then((m) => ({ default: m.VerifyCertificatePage })),
 );
+const UnsubscribePage = lazy(() =>
+  import('./pages/UnsubscribePage').then((m) => ({ default: m.UnsubscribePage })),
+);
 
 function RouteFallback() {
   return (
@@ -83,6 +86,7 @@ export function AppRoutes() {
           <Route path="/enquire" element={<EnquirePage />} />
           <Route path="/verify-certificate" element={<VerifyCertificatePage />} />
           <Route path="/verify-certificate/:code" element={<VerifyCertificatePage />} />
+          <Route path="/unsubscribe" element={<UnsubscribePage />} />
           <Route path="/admin/login" element={<AdminLoginPage />} />
           <Route
             path="/admin/dashboard"
