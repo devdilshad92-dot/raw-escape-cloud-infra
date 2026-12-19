@@ -2,7 +2,7 @@
 
 Inventory and delivery order for the full admin roadmap. It extends the existing React, FastAPI and
 PostgreSQL application; nothing is rebuilt and no working feature is removed. Inventory date:
-2026-12-19.
+2026-12-19, updated the same day after phases 4 to 11 were built.
 
 **Status key**
 
@@ -18,58 +18,58 @@ PostgreSQL application; nothing is rebuilt and no working feature is removed. In
 
 | Phase | Content | State |
 |---|---|---|
-| 1 | Access control: trek leader scoping, controlled overbooking | Backend done |
-| 2 | Daily-operations wave (steps 2 to 10 below) | Next |
+| 1 | Access control: trek leader scoping, controlled overbooking | Built |
+| 2 | Daily-operations wave (steps 1 to 10 below) | Built |
 | 3 | Launch: `TODO.md` Phases 3 and 4 | Docker, AWS, CI/CD and monitoring are done by the project owner |
-| 4 | Booking productivity, notifications, tasks, receipts | Planned |
-| 5 | Customer CRM, sales pipeline, quotations | Planned |
-| 6 | Finance depth, vendors, approvals, invoices | Planned |
-| 7 | Advanced field operations, offline mode | Planned |
-| 8 | Loyalty, campaigns, messaging | Planned |
-| 9 | CMS, brochure and media depth, customer portal | Planned |
-| 10 | Analytics, reports, automation, optional AI | Planned |
-| 11 | Dark mode, customisation, accessibility and performance review | Planned |
+| 4 | Booking productivity, notifications, tasks, receipts | Built |
+| 5 | Customer CRM, sales pipeline, quotations | Built |
+| 6 | Finance depth, vendors, approvals | Built; GST invoices wait for registration |
+| 7 | Advanced field operations | Built; offline mode waits for a retention decision |
+| 8 | Loyalty, campaigns, messaging | Built for manual WhatsApp; automatic sending needs a provider |
+| 9 | CMS, brochure and media depth, customer portal | Built |
+| 10 | Analytics, reports, automation | Built; the AI assistant needs a provider and a decision |
+| 11 | Dark mode, customisation, accessibility and performance review | Built |
 
 The owner builds the DevOps work personally, so phases 4 to 11 continue alongside it.
 
 ## Feature inventory
 
-Component names are in `frontend/src/components/admin/`; services are in `backend/app/services/`.
+Component names are in `frontend/src/components/admin/`; services are in `backend/app/services/`. File locations: `docs/repo_map.md`.
 
-| # | Group | Status | Already in place | Gap | Phase |
-|---|---|---|---|---|---|
-| 1 | Usability and navigation | Partial | Five role-aware workspaces, sub-pills, mobile thumb-bar, pagination, exports | URL tabs, pinned and recent pages, saved views, column settings, bulk selection | 2, 4, 11 |
-| 2 | Overview and attention center | Partial | `AdminOverviewSection` KPIs and quick links, monthly P&L summary | Computed alerts, next departures, period comparison on all KPIs | 2, 10 |
-| 3 | Global search and palette | Partial | `BookingCommandPalette` (bookings only) | Leads, trips, batches, staff, pages and actions | 2 |
-| 4 | WhatsApp Desk | Partial | Channels, packages, gear, manual discount, partial payment, referral, roster link, lead and waitlist prefill | Returning-customer lookup, duplicate warning, drafts, receipt upload, payment link | 2, 4 |
-| 5 | Booking management | Partial | Filters, roster editor, status changes, refunds, balance payments, check-in, permits, Excel and PDF export | Detail drawer, batch transfer, partial cancellation, no-show, bulk actions | 4 |
-| 6 | Departure Center | Missing | Building blocks: coordinator, manifest PDF, batch ledger, permit progress | One-screen departure, readiness, checklist, logistics | 2 |
-| 7 | Traveller check-in | Partial | Whole-booking check-in | Per-traveller timestamp and API | 2 |
-| 8 | Trek leader mobile | Partial | Leader role, responsive desk, data scoped to assigned departures | Departure view for phones; QR check-in, incident reports later | 2, 7 |
-| 9 | Transport and accommodation | Missing | Cost categories in the finance ledger | Vehicle, driver and stay details; multiple vehicles and rooms later | 2, 7 |
-| 10 | Calendar and capacity | Partial | Batch list, Repeat Batch, waitlist, audited capacity raise | Month view; recurring batches, booking cutoff, blocked seats later | 2, 4 |
-| 11 | Customer CRM | Missing | Customer details live on bookings | Customer table, profile, tags, consent, reviewed merging | 5 |
-| 12 | Sales pipeline and quotations | Partial | `AdminLeadsSection`: score, status, notes, export, desk conversion | Assignment, follow-up dates, lost reason, board view, quotations | 5 |
-| 13 | WhatsApp templates | Partial | CMS quick templates with `wa.me` links | More templates and variables, communication history | 4, 8 |
-| 14 | Communication automation | Partial, External | Booking confirmation and waitlist messages through the Cloud API client | Meta template approval, delivery status, opt-out, reminders | 8 |
-| 15 | Finance and expenses | Partial | Ledger in paise, batch and monthly P&L, payroll, refunds | Receipts, approvals, receivables view, reconciliation, invoices | 4, 6 |
-| 16 | Vendors | Missing | None | Vendor directory, ledger, due dates, statements | 6 |
-| 17 | Loyalty and referrals | Partial | Squad referral codes, staff referral commission | Points ledger, tiers, reversals | 8 |
-| 18 | Marketing campaigns | Partial, External | Promo codes: percent or flat, caps, minimums, window, usage limits | Trip-specific promos, consent-based campaigns, attribution; no email provider exists | 8 |
-| 19 | Automation builder | Missing | Reservation expiry worker, waitlist trigger | Rule model, job runner, run history, retries | 10 |
-| 20 | Website CMS | Partial | Hero, sections, navigation, live preview, section copy | Drafts, scheduling, version history, landing pages, blog | 9 |
-| 21 | SEO | Partial | Page metadata component, sitemap route | Per-page overrides, redirects, social preview | 9 |
-| 22 | Media library | Partial | Presigned uploads, image processing | Browsable library, tags, usage tracking, safe deletion | 9 |
-| 23 | Brochure Studio 2.0 | Partial | Ten templates, per-trip customiser, live preview, branding | QR code, saved presets, versions, quotation brochure | 9 |
-| 24 | Customer portal | Partial | Token-protected booking pass: roster, ID photo, emergency contacts, balance payment, gear, certificate | Sign-in, all trips in one place, change and cancellation requests | 9 |
-| 25 | Analytics and BI | Partial | P&L and telemetry figures | Trends, sources, occupancy, customers, saved reports | 10 |
-| 26 | AI assistant | Missing, Approval | None | Provider, budget and privacy decision first | 10 |
-| 27 | Staff and tasks | Partial | Staff profiles, pay, overrides, coordinator overlap warnings | Tasks, availability calendar, reimbursements | 4 |
-| 28 | Roles and permissions | Partial | Five roles, five per-user overrides, audit trail | New capabilities, added only with the workspace that needs them | 4 to 10 |
-| 29 | Notification center | Missing | None | Stored notifications, read state, preferences | 4 |
-| 30 | Offline field operations | Missing, Approval | None | Data-retention review, sync queue, duplicate protection | 7 |
-| 31 | Dark mode | Missing | Tailwind `class` mode enabled, no admin dark tokens | Dark tokens and contrast checks | 11 |
-| 32 | Settings and reliability | Partial | Site settings, audit log, telemetry drawer, online booking switch | Two-factor sign-in, sessions, webhook history, backup status | 3, 4 |
+| # | Group | Status | Still open |
+|---|---|---|---|
+| 1 | Usability and navigation | Built | None |
+| 2 | Overview and attention center | Built | None |
+| 3 | Global search and palette | Built | None |
+| 4 | WhatsApp Desk | Partial | Saved drafts, receipt upload, payment link |
+| 5 | Booking management | Partial | Cancelling part of a group waits for a refund policy |
+| 6 | Departure Center | Built | None |
+| 7 | Traveller check-in | Built | None |
+| 8 | Trek leader mobile | Built | None |
+| 9 | Transport and accommodation | Built | None |
+| 10 | Calendar and capacity | Partial | Booking cutoff, blocked seats |
+| 11 | Customer CRM | Built | None |
+| 12 | Sales pipeline and quotations | Built | None |
+| 13 | WhatsApp templates | Built | None |
+| 14 | Communication automation | Partial, External | Meta template approval, delivery status, automatic reminders |
+| 15 | Finance and expenses | Partial, Approval | GST invoices wait for registration |
+| 16 | Vendors | Built | Correcting a wrongly recorded vendor payment |
+| 17 | Loyalty and referrals | Built | Off until the owner sets the rates |
+| 18 | Marketing campaigns | Partial, External | Automatic sending, email, attribution |
+| 19 | Automation builder | Built | Needs the scheduled worker on the server; rules are off by default |
+| 20 | Website CMS | Built | None |
+| 21 | SEO | Partial | Pages are drawn in the browser, so some social previews may show only the default card |
+| 22 | Media library | Built | None |
+| 23 | Brochure Studio 2.0 | Partial | Quotation brochure (quotations have their own PDF) |
+| 24 | Customer portal | Built | Change requests are answered by staff; nothing changes automatically |
+| 25 | Analytics and BI | Built | None |
+| 26 | AI assistant | Missing, Approval | Provider, budget and privacy decision first |
+| 27 | Staff and tasks | Partial | Availability calendar, reimbursements |
+| 28 | Roles and permissions | Built | None |
+| 29 | Notification center | Partial | Per-person notification preferences |
+| 30 | Offline field operations | Missing, Approval | Data-retention decision first |
+| 31 | Dark mode | Built | Admin only; the public site stays light |
+| 32 | Settings and reliability | Partial | Two-factor sign-in, webhook history screen, backup status |
 
 ## Daily-operations wave
 

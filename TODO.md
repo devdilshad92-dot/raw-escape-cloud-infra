@@ -176,14 +176,15 @@ fields stay optional behind a CMS toggle that is off by default.
 - [x] Multi-sheet Excel export (`GET /api/admin/bookings/export.xlsx`, `openpyxl`) with `Bookings & Revenue` and `Traveller Manifest` sheets, active filters (`batchId`, `status`, `source`, `search`), and formula-injection sanitization
 - [x] Print-ready A4 trip leader field manifest PDF (`GET /api/admin/bookings/export.pdf`, WeasyPrint) with emergency contacts, gear checklist and highlighted balance-due alerts
 - [x] Admin batch expense and net profit (P&L) tracker: itemized `finance_entries` ledger in integer paise (per-batch expenses, overheads), P&L computed from captured payments, processed refunds and ledger lines, with a quick expense logger in the Money workspace
-- [ ] Attach bills/receipts to finance ledger entries (private S3, presigned upload, authorized download)
+- [x] Attach bills/receipts to finance ledger entries (private S3, presigned upload, authorized download)
 - [ ] Travel credit / reschedule voucher system for weather-postponed batches (auditable issue, redemption and expiry; separate from refunds)
 
 #### Legal Compliance, Waivers, Insurance & Payment Receipts
 
 - [x] Basic safety waiver and medical self-declaration on the booking pass (acceptance timestamp, emergency contact, blood group, medical notes)
 - [ ] Full indemnity waiver: CMS-editable legal text with a version number, per-traveller acceptance with signature, and PDF archival in private S3
-- [ ] Downloadable booking payment receipt PDF (WeasyPrint) built from payment records, with CMS company details and signature/stamp image; optional `enableGst` toggle (`gstin`, `sacCode`, `gstPercent`), off by default until GST registration
+- [x] Downloadable booking payment receipt PDF (WeasyPrint) built from payment records, with CMS company details and no GST wording
+- [ ] GST invoices (`gstin`, `sacCode`, `gstPercent`) and a signature/stamp image, once the company is GST-registered
 - [ ] Optional adventure travel insurance checkout add-on, with policy number tracking on the field manifest
 - [ ] CMS-managed batch emergency and SOS contacts (nearest hospital, forest range office, rescue team) on the pass and field manifest
 - [x] Traveller ID photo upload for forest-permit treks (client-compressed, private S3, presigned PUT/GET, token-gated customer roster with masked ID numbers)
@@ -201,9 +202,34 @@ fields stay optional behind a CMS toggle that is off by default.
 - [ ] Decide policy for automatically refunding gear payments when a booking is cancelled
 - [ ] Visual browser QA of all admin workspaces at 390px and 1440px against the Stitch designs
 
+#### Admin Dashboard 3.0
+
+Status per feature group: `docs/admin_dashboard_3_master_plan.md`.
+
+- [x] Departure Center with readiness checklist, trek leader phone view, per-traveller check-in and QR scan
+- [x] Attention list, dashboard-wide search, notifications, staff tasks, saved booking views and bulk actions
+- [x] Booking transfer, no-show, offline refunds, internal notes, timeline and payment receipt PDF
+- [x] Customer profiles, consent and merging, lead follow-ups, quotations with PDF
+- [x] Vendors, bills and payments, receivables, reconciliation, expense receipts and approvals
+- [x] Vehicles, rooms and incident reports per departure
+- [x] Loyalty ledger, message templates, manual WhatsApp campaigns with opt-out links
+- [x] Version history, scheduled publishing, pages and journal, redirects, media library, brochure presets
+- [x] Customer "My trips" portal with change requests
+- [x] Analytics with saved reports and Excel export; internal automation rules with their own worker
+- [x] Admin dark mode, pinned and recent tabs, sign-in sessions, accessibility pass
+- [ ] Two-factor sign-in for staff
+- [ ] Cancel part of a group booking (needs a refund policy)
+- [ ] WhatsApp Desk: saved drafts, payment link, receipt upload
+- [ ] Booking cutoff time and blocked seats per batch
+- [ ] Correct a wrongly recorded vendor payment
+- [ ] Staff availability calendar, reimbursements and notification preferences
+- [ ] Automatic WhatsApp or email sending (needs a provider, approved templates and a budget)
+- [ ] Offline check-in for trek leaders (needs a data-retention decision)
+- [ ] AI assistant (needs a provider, budget and privacy decision)
+
 #### Organic Growth & B2B Group Funnel
 
-- [ ] CMS trek guides and SEO blog module: admin-authored articles with slug, cover image, SEO metadata and linked trips
+- [x] CMS trek guides and SEO blog module: admin-authored articles with slug, cover image, SEO metadata and linked trips
 - [ ] Corporate and college custom expedition enquiry form (rate-limited, honeypot) with an admin B2B lead tracker
 - [ ] Automated post-trek review and loyalty workflow: CMS Google Review link, certificate QR link, and a next-trip loyalty discount code (consent-aware WhatsApp delivery)
 
