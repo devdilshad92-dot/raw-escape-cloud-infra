@@ -1,4 +1,5 @@
 import type { AdminBatchPnlRow } from './admin';
+import type { BatchRoom, BatchVehicle, TravelerAssignment } from './fieldOps';
 
 export type DepartureView = 'upcoming' | 'past';
 
@@ -67,6 +68,8 @@ export interface DepartureTravelerRow {
   forestPermitTaken: boolean;
   emergencyContactName: string | null;
   emergencyContactPhone: string | null;
+  vehicleId?: string | null;
+  roomId?: string | null;
 }
 
 export interface DepartureBookingRow {
@@ -118,6 +121,10 @@ export interface DepartureDetailResponse extends DepartureSummaryResponse {
   coordinatorPhone: string | null;
   pickupGroups: DeparturePickupGroup[];
   finance: AdminBatchPnlRow | null;
+  vehicles?: BatchVehicle[];
+  rooms?: BatchRoom[];
+  assignments?: TravelerAssignment[];
+  openIncidentCount?: number;
 }
 
 export type AttentionSeverity = 'critical' | 'high' | 'medium' | 'info';

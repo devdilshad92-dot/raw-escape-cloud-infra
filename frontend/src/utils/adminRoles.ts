@@ -49,6 +49,8 @@ export interface AdminRoleCapabilities {
   canUpdateBookingStatus: boolean;
   /** Check-in and forest permit toggles (ops and trek leaders). */
   canToggleFieldOps: boolean;
+  /** Resolve incident reports (ops and super admin only). */
+  canResolveIncidents: boolean;
   /** Full customer ID photos and the roster editor (ops and super admin). */
   canViewIdPhotos: boolean;
   /** Returning-customer lookup by phone inside the WhatsApp Desk (ops and super admin). */
@@ -120,6 +122,7 @@ function baseRoleCapabilities(role: string): AdminRoleCapabilities {
     canCreateOfflineBookings: isSuper || isOps || isLeader,
     canUpdateBookingStatus: isSuper || isOps,
     canToggleFieldOps: isSuper || isOps || isLeader,
+    canResolveIncidents: isSuper || isOps,
     canViewIdPhotos: isSuper || isOps,
     canLookupCustomers: isSuper || isOps,
     canManageCustomers: isSuper || isOps,
