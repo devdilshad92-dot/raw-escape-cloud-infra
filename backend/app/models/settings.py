@@ -175,6 +175,8 @@ class SiteSettings(TimestampMixin, Base):
     operations_config: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     # Loyalty programme settings (super admin only; off by default).
     loyalty_config: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Invoicing and optional GST settings (super admin only; GST off by default).
+    invoicing_config: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     lead_popup_delay_seconds: Mapped[int] = mapped_column(
         Integer, nullable=False, default=6, server_default="6"
     )

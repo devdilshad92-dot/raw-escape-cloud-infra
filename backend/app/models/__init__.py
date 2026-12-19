@@ -22,6 +22,12 @@ from app.models.analytics_automation import (
 from app.models.audit import AuditLog
 from app.models.base import Base, TimestampMixin
 from app.models.batch import Batch
+from app.models.billing import (
+    BillingCounter,
+    BillingDocument,
+    BillingDocumentKind,
+    BillingDocumentState,
+)
 from app.models.booking import (
     TRAVELLING_STATUSES,
     Booking,
@@ -133,6 +139,10 @@ __all__ = [
     "AuditLog",
     "Base",
     "Batch",
+    "BillingCounter",
+    "BillingDocument",
+    "BillingDocumentKind",
+    "BillingDocumentState",
     "BatchChecklistTick",
     "BatchOperations",
     "BatchRoom",
