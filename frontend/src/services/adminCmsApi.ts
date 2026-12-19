@@ -450,12 +450,16 @@ export function toggleAdminBookingCheckIn(
   bookingId: string,
   checkedIn: boolean,
   travelerId?: string,
+  occurredAt?: string,
+  signal?: AbortSignal,
 ): Promise<AdminBookingSummary> {
-  const body = travelerId ? { checkedIn, travelerId } : { checkedIn };
+  const body: { checkedIn: boolean; travelerId?: string; occurredAt?: string } = { checkedIn };
+  if (travelerId) body.travelerId = travelerId;
+  if (occurredAt) body.occurredAt = occurredAt;
   return adminFetch<AdminBookingSummary>(
     `/api/admin/bookings/${encodeURIComponent(bookingId)}/check-in`,
     token,
-    { method: 'PATCH', body: JSON.stringify(body) },
+    { method: 'PATCH', body: JSON.stringify(body), signal },
     'Unable to update check-in status',
   );
 }
