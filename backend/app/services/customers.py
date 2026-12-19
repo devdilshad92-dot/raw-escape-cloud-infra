@@ -20,6 +20,8 @@ from app.models import (
     BookingStatus,
     Customer,
     EnquiryLead,
+    LoyaltyEntry,
+    MessageLog,
     Payment,
     Quotation,
     Refund,
@@ -338,6 +340,25 @@ async def get_customer_detail(
         )
     ).all()
 
+    from app.services.loyalty import (
+        available_points,
+        compute_loyalty_tier,
+        get_loyalty_config,
+        list_customer_loyalty_entries,
+    )
+
+    loyalty_config = await get_loyalty_config(db)
+    loyalty_balance = await available_points(db, customer_ids, loyalty_config)
+    completed_trips_count = sum(
+        1 for booking, _, _ in booking_rows if booking.status == _COMPLETED_STATUS
+    )
+    loyalty_tier = compute_loyalty_tier(loyalty_config, completed_trips_count)
+    loyalty_entries = await list_customer_loyalty_entries(db, customer_ids)
+
+    from app.services.messaging import list_customer_messages
+
+    messages = await list_customer_messages(db, customer_ids)
+
     net_paise = captured_paise - refunded_paise
     return CustomerDetailResponse(
         id=customer.id,
@@ -401,6 +422,11 @@ async def get_customer_detail(
             )
             for q, trip_title in quote_rows
         ],
+        loyalty_enabled=loyalty_config.enabled,
+        loyalty_balance=loyalty_balance,
+        loyalty_tier=loyalty_tier,
+        loyalty_entries=loyalty_entries,
+        messages=messages,
     )
 
 
@@ -570,6 +596,16 @@ async def merge_customers(
     quotes_res = await db.execute(
         update(Quotation)
         .where(Quotation.customer_id == duplicate.id)
+        .values(customer_id=survivor.id)
+    )
+    await db.execute(
+        update(LoyaltyEntry)
+        .where(LoyaltyEntry.customer_id == duplicate.id)
+        .values(customer_id=survivor.id)
+    )
+    await db.execute(
+        update(MessageLog)
+        .where(MessageLog.customer_id == duplicate.id)
         .values(customer_id=survivor.id)
     )
 
