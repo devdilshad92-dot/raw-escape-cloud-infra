@@ -7,6 +7,7 @@ import {
   fetchCustomerMergeCandidates,
   updateCustomer,
 } from '../../../services/customersApi';
+import { adjustCustomerLoyalty } from '../../../services/loyaltyMessagingApi';
 import type {
   CustomerDetailResponse,
   CustomerMergeCandidate,
@@ -19,6 +20,7 @@ import { CustomerMergeDialog } from './CustomerMergeDialog';
 interface CustomerProfileDrawerProps {
   customerId: string;
   getToken: () => Promise<string | null>;
+  canManageLoyalty?: boolean;
   onClose: () => void;
   onOpenBooking?: (bookingId: string) => void;
   onCustomerChanged?: () => void;
@@ -36,6 +38,22 @@ function formatPaiseInr(paise: number): string {
   })}`;
 }
 
+const LOYALTY_KIND_LABELS: Record<string, string> = {
+  EARN: 'Earned',
+  REDEEM: 'Used',
+  REVERSAL: 'Reversed',
+  ADJUST: 'Adjusted',
+  EXPIRE: 'Expired',
+};
+
+/** "Opened" means staff opened WhatsApp with the text; WhatsApp does not tell us if it was sent. */
+const MESSAGE_STATUS_LABELS: Record<string, string> = {
+  OPENED: 'WhatsApp opened',
+  SENT: 'Sent',
+  SKIPPED: 'Not sent',
+  FAILED: 'Failed',
+};
+
 function formatInr(amount: number): string {
   return `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 }
@@ -47,6 +65,7 @@ function formatInr(amount: number): string {
 export function CustomerProfileDrawer({
   customerId,
   getToken,
+  canManageLoyalty = false,
   onClose,
   onOpenBooking,
   onCustomerChanged,
@@ -73,6 +92,41 @@ export function CustomerProfileDrawer({
 
   const [mergeTarget, setMergeTarget] = useState<CustomerMergeCandidate | null>(null);
   const [mergeNotice, setMergeNotice] = useState<string | null>(null);
+
+  const [adjustMode, setAdjustMode] = useState<'add' | 'deduct'>('add');
+  const [adjustPoints, setAdjustPoints] = useState('');
+  const [adjustNote, setAdjustNote] = useState('');
+  const [isAdjusting, setIsAdjusting] = useState(false);
+  const [adjustError, setAdjustError] = useState<string | null>(null);
+
+  const handleAdjustLoyalty = async () => {
+    if (!detail || isAdjusting) return;
+    setAdjustError(null);
+    const amount = Number.parseInt(adjustPoints, 10);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setAdjustError('Enter the number of points.');
+      return;
+    }
+    if (!adjustNote.trim()) {
+      setAdjustError('A short note is required for manual point adjustments.');
+      return;
+    }
+    setIsAdjusting(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Administrator session expired.');
+      await adjustCustomerLoyalty(token, detail.id, { points: adjustMode === 'add' ? amount : -amount, note: adjustNote.trim() });
+      setAdjustPoints('');
+      setAdjustNote('');
+      // Refresh the ledger only: unsaved edits in the profile form stay as typed.
+      setDetail(await fetchCustomerDetail(token, detail.id));
+      onCustomerChanged?.();
+    } catch (err) {
+      setAdjustError(err instanceof Error ? err.message : 'Unable to adjust loyalty points.');
+    } finally {
+      setIsAdjusting(false);
+    }
+  };
 
   const hydrate = (next: CustomerDetailResponse) => {
     setDetail(next);
@@ -413,6 +467,150 @@ export function CustomerProfileDrawer({
                   </label>
                 </div>
               </section>
+
+              {(detail.loyaltyEnabled || (detail.loyaltyEntries ?? []).length > 0) && (
+              <section aria-labelledby="customer-loyalty-heading" className="space-y-3 rounded-xl border border-admin-gray-200 bg-admin-gray-50/50 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3
+                    id="customer-loyalty-heading"
+                    className="font-admin-sans text-sm font-semibold text-admin-gray-900"
+                  >
+                    Loyalty points
+                  </h3>
+                  <div className="flex items-center gap-2">
+                    {detail.loyaltyTier && (
+                      <span className="rounded-full bg-admin-gold-50 px-2.5 py-0.5 text-xs font-semibold text-admin-gold-900">
+                        {detail.loyaltyTier}
+                      </span>
+                    )}
+                    <span className="font-mono text-sm font-semibold text-admin-green-800 tabular-nums">
+                      {(detail.loyaltyBalance ?? 0).toLocaleString('en-IN')} pts
+                    </span>
+                  </div>
+                </div>
+                {!detail.loyaltyEnabled && (
+                  <p className="text-xs text-admin-gray-500">
+                    The loyalty programme is currently turned off.
+                  </p>
+                )}
+                {(detail.loyaltyEntries ?? []).length > 0 ? (
+                  <ul className="divide-y divide-admin-gray-200 rounded-lg border border-admin-gray-200 bg-white">
+                    {(detail.loyaltyEntries ?? []).slice(0, 10).map((entry) => (
+                      <li key={entry.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                        <div className="min-w-0">
+                          <span className="font-semibold text-admin-gray-800">{LOYALTY_KIND_LABELS[entry.kind] ?? entry.kind}</span>
+                          {entry.note && (
+                            <span className="ml-1.5 text-admin-gray-600">{entry.note}</span>
+                          )}
+                          <p className="text-[11px] text-admin-gray-500">
+                            {formatDateTimeIst(entry.createdAt)}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 font-mono font-semibold tabular-nums ${
+                            entry.points >= 0 ? 'text-admin-green-700' : 'text-error'
+                          }`}
+                        >
+                          {entry.points >= 0 ? '+' : ''}
+                          {entry.points.toLocaleString('en-IN')}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-xs text-admin-gray-500">No loyalty activity yet.</p>
+                )}
+                {canManageLoyalty && (
+                  <div className="flex flex-col gap-2 border-t border-admin-gray-200 pt-2.5">
+                    <span className="text-xs font-semibold text-admin-gray-700">
+                      Adjust points
+                    </span>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div className="flex gap-2">
+                        {(['add', 'deduct'] as const).map((mode) => (
+                          <button
+                            key={mode}
+                            type="button"
+                            aria-pressed={adjustMode === mode}
+                            onClick={() => setAdjustMode(mode)}
+                            className={`min-h-[44px] flex-1 rounded-lg border px-3 text-sm font-semibold ${
+                              adjustMode === mode
+                                ? 'border-admin-green-700 bg-admin-green-50 text-admin-green-800'
+                                : 'border-admin-gray-300 bg-white text-admin-gray-700'
+                            }`}
+                          >
+                            {mode === 'add' ? 'Add' : 'Deduct'}
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={7}
+                        aria-label="Points"
+                        placeholder="Points"
+                        value={adjustPoints}
+                        onChange={(e) => setAdjustPoints(e.target.value.replace(/[^\d]/g, ''))}
+                        className="min-h-[44px] rounded-lg border border-admin-gray-300 bg-white px-2.5 text-base text-admin-gray-900"
+                      />
+                      <input
+                        type="text"
+                        maxLength={200}
+                        aria-label="Adjustment note"
+                        placeholder="Reason (required)"
+                        value={adjustNote}
+                        onChange={(e) => setAdjustNote(e.target.value)}
+                        className="min-h-[44px] rounded-lg border border-admin-gray-300 bg-white px-2.5 text-base text-admin-gray-900"
+                      />
+                      <button
+                        type="button"
+                        disabled={isAdjusting}
+                        onClick={() => void handleAdjustLoyalty()}
+                        className="min-h-[44px] rounded-lg bg-admin-green-700 px-3 text-sm font-semibold text-white disabled:opacity-60"
+                      >
+                        {isAdjusting ? 'Saving…' : 'Save points'}
+                      </button>
+                    </div>
+                    {adjustError && (
+                      <p role="alert" className="text-xs font-medium text-error">
+                        {adjustError}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </section>
+              )}
+
+              {(detail.messages ?? []).length > 0 && (
+                <section aria-labelledby="customer-messages-heading" className="space-y-2.5">
+                  <h3
+                    id="customer-messages-heading"
+                    className="font-admin-sans text-sm font-semibold text-admin-gray-900"
+                  >
+                    Recent messages
+                  </h3>
+                  <ul className="divide-y divide-admin-gray-200 rounded-lg border border-admin-gray-200 bg-white">
+                    {(detail.messages ?? []).map((message) => (
+                      <li key={message.id} className="flex items-start justify-between gap-2 px-3 py-2 text-xs">
+                        <div className="min-w-0">
+                          <p className="break-words font-semibold text-admin-gray-800">
+                            {message.campaignName ??
+                              message.templateName ??
+                              (message.channel === 'WHATSAPP_API' ? 'Automatic message' : 'WhatsApp message')}
+                          </p>
+                          <p className="text-[11px] text-admin-gray-500">
+                            {formatDateTimeIst(message.createdAt)}
+                            {message.sentBy ? ` · ${message.sentBy}` : ''}
+                          </p>
+                        </div>
+                        <span className="shrink-0 text-admin-gray-600">
+                          {MESSAGE_STATUS_LABELS[message.status] ?? message.status}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
 
               {/* Bookings */}
               <section aria-labelledby="customer-bookings-heading" className="space-y-2.5">

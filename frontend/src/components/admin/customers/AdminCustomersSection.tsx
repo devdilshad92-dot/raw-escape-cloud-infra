@@ -15,6 +15,7 @@ import { CustomerProfileDrawer } from './CustomerProfileDrawer';
 interface AdminCustomersSectionProps {
   getToken: () => Promise<string | null>;
   activeCustomerId: string | null;
+  canManageLoyalty?: boolean;
   onOpenCustomer: (customerId: string) => void;
   onCloseCustomer: () => void;
   onOpenBooking?: (bookingId: string) => void;
@@ -34,6 +35,7 @@ function formatInr(amount: number): string {
 export function AdminCustomersSection({
   getToken,
   activeCustomerId,
+  canManageLoyalty = false,
   onOpenCustomer,
   onCloseCustomer,
   onOpenBooking,
@@ -382,6 +384,7 @@ export function AdminCustomersSection({
         <CustomerProfileDrawer
           customerId={activeCustomerId}
           getToken={getToken}
+          canManageLoyalty={canManageLoyalty}
           onClose={onCloseCustomer}
           onOpenBooking={onOpenBooking}
           onCustomerChanged={() => {
