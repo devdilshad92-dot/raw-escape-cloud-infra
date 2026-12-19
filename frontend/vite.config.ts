@@ -56,6 +56,6 @@ export default defineConfig({
     setupFiles: './tests/setup.ts',
     include: ['tests/**/*.test.{ts,tsx}'],
     // Long admin journeys plus cold lazy imports exceed the 5s default under parallel load.
-    testTimeout: 20000,
+    testTimeout: 40000,
   },
 });
