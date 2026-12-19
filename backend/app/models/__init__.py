@@ -21,6 +21,16 @@ from app.models.booking import (
 )
 from app.models.category import Category
 from app.models.certificate import TrekCertificate
+from app.models.cms_depth import (
+    BrochurePreset,
+    ContentPage,
+    ContentPageKind,
+    ContentPageStatus,
+    ContentVersion,
+    ContentVersionResourceType,
+    MediaAsset,
+    Redirect,
+)
 from app.models.customer import Customer
 from app.models.departure import BatchChecklistTick, BatchOperations
 from app.models.enquiry_lead import (
@@ -56,6 +66,7 @@ from app.models.messaging import (
     MessageTemplateKind,
 )
 from app.models.payment import Payment, PaymentPurpose, Refund, WebhookEvent
+from app.models.portal import ChangeRequest, ChangeRequestKind, ChangeRequestStatus
 from app.models.productivity import (
     AdminNotification,
     BookingNote,
@@ -105,8 +116,17 @@ __all__ = [
     "BookingSource",
     "BookingStatus",
     "BookingStatusHistory",
+    "BrochurePreset",
     "PaymentOption",
     "Category",
+    "ChangeRequest",
+    "ChangeRequestKind",
+    "ChangeRequestStatus",
+    "ContentPage",
+    "ContentPageKind",
+    "ContentPageStatus",
+    "ContentVersion",
+    "ContentVersionResourceType",
     "Customer",
     "EnquiryLead",
     "Faq",
@@ -126,6 +146,7 @@ __all__ = [
     "LeadStatus",
     "LoyaltyEntry",
     "LoyaltyEntryKind",
+    "MediaAsset",
     "MessageChannel",
     "MessageLog",
     "MessageStatus",
@@ -137,6 +158,7 @@ __all__ = [
     "PromoDiscountType",
     "Quotation",
     "QuotationStatus",
+    "Redirect",
     "Refund",
     "Review",
     "SiteSettings",
