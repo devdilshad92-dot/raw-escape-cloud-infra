@@ -70,7 +70,8 @@ def create_refresh_token(subject: str) -> str:
 
 
 def decode_token(
-    token: str, expected_type: Literal["access", "refresh", "booking_lookup"]
+    token: str,
+    expected_type: Literal["access", "refresh", "booking_lookup", "marketing_opt_out"],
 ) -> dict[str, Any]:
     """Decode and validate JWT signature, expiration, and expected token type."""
     settings = get_settings()
@@ -109,4 +110,29 @@ def verify_booking_lookup_token(token: str, public_reference: str) -> bool:
     except UnauthorizedError:
         return False
     return payload.get("sub") == public_reference
+
+
+def create_marketing_opt_out_token(customer_id: uuid.UUID) -> str:
+    """Create a purpose-bound HMAC-signed token for one-click marketing opt-out."""
+    settings = get_settings()
+    now = datetime.now(UTC)
+    payload: dict[str, Any] = {
+        "sub": str(customer_id),
+        "type": "marketing_opt_out",
+        "purpose": "marketing_opt_out",
+        "iat": now,
+        "exp": now + timedelta(days=365),
+    }
+    return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+
+
+def verify_marketing_opt_out_token(token: str) -> uuid.UUID:
+    """Validate a marketing opt-out token and return its customer UUID."""
+    payload = decode_token(token, expected_type="marketing_opt_out")
+    if payload.get("purpose") != "marketing_opt_out":
+        raise UnauthorizedError("Invalid token purpose.")
+    try:
+        return uuid.UUID(str(payload["sub"]))
+    except (ValueError, TypeError) as exc:
+        raise UnauthorizedError("Invalid token subject.") from exc
 

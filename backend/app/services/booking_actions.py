@@ -375,6 +375,10 @@ async def record_offline_refund(
 
     await db.flush()
 
+    from app.services.loyalty import reverse_earned_points_for_refund
+
+    await reverse_earned_points_for_refund(db, booking, admin_id=admin.id)
+
     captured_non_gear = [
         p
         for p in booking.payments
@@ -419,6 +423,10 @@ async def record_offline_refund(
             actor_type="admin",
             actor_id=str(admin.id),
         )
+        if target_status == BookingStatus.REFUNDED:
+            from app.services.loyalty import return_redeemed_points_for_cancelled_booking
+
+            await return_redeemed_points_for_cancelled_booking(db, booking, admin_id=admin.id)
 
     refund_ids = [r.id for r in created_refunds]
     db.add(

@@ -50,6 +50,15 @@ class CustomerActiveBatchBooking(CamelModel):
     status: str
 
 
+class CustomerLookupLoyalty(CamelModel):
+    """Present only while the programme is on and this customer has points to use."""
+
+    points: int
+    inr_per_point: float
+    min_redeem_points: int
+    max_redeem_percent: int
+
+
 class CustomerLookupResponse(CamelModel):
     found: bool
     name: str | None = None
@@ -59,3 +68,4 @@ class CustomerLookupResponse(CamelModel):
     bookings_count: int = 0
     last_trip_title: str | None = None
     active_on_batch: list[CustomerActiveBatchBooking] = Field(default_factory=list)
+    loyalty: CustomerLookupLoyalty | None = None

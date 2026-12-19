@@ -16,6 +16,7 @@ from app.models import (
     Batch,
     Booking,
     BookingStatus,
+    Customer,
     EnquiryLead,
     Trip,
 )
@@ -24,11 +25,14 @@ from app.schemas.admin_search import (
     AdminSearchResponse,
     AdminSearchResultItem,
     CustomerActiveBatchBooking,
+    CustomerLookupLoyalty,
     CustomerLookupRequest,
     CustomerLookupResponse,
 )
 from app.services.batch_access import is_batch_scoped
+from app.services.customers import resolve_active_customer
 from app.services.departures import ACTIVE_BOOKING_STATUSES
+from app.services.loyalty import available_points, get_loyalty_config
 
 _PER_KIND_LIMIT = 5
 _NON_DIGITS_RE = re.compile(r"\D+")
@@ -269,6 +273,21 @@ async def lookup_customer_by_phone(
             if booking.batch_id == payload.batch_id and booking.status in _ACTIVE_ON_BATCH_STATUSES
         ]
 
+    loyalty: CustomerLookupLoyalty | None = None
+    config = await get_loyalty_config(db)
+    if config.enabled and config.inr_per_point > 0:
+        customer = await db.scalar(select(Customer).where(Customer.phone == e164))
+        if customer is not None:
+            customer = await resolve_active_customer(db, customer)
+            points = await available_points(db, [customer.id], config)
+            if points > 0:
+                loyalty = CustomerLookupLoyalty(
+                    points=points,
+                    inr_per_point=config.inr_per_point,
+                    min_redeem_points=config.min_redeem_points,
+                    max_redeem_percent=config.max_redeem_percent,
+                )
+
     return CustomerLookupResponse(
         found=True,
         name=newest_booking.lead_name,
@@ -278,4 +297,5 @@ async def lookup_customer_by_phone(
         bookings_count=len(matches),
         last_trip_title=newest_trip.title,
         active_on_batch=active_on_batch,
+        loyalty=loyalty,
     )

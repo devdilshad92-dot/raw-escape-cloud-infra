@@ -3,6 +3,7 @@ from datetime import date, datetime
 
 from pydantic import Field, field_validator
 
+from app.schemas.loyalty import LoyaltyEntryResponse
 from app.schemas.public import CamelModel
 
 
@@ -101,6 +102,18 @@ class CustomerQuotationItem(CamelModel):
     created_at: datetime
 
 
+class CustomerMessageItem(CamelModel):
+    """One message opened by staff or sent by the system; the text itself is never stored."""
+
+    id: uuid.UUID
+    channel: str
+    status: str
+    template_name: str | None = None
+    campaign_name: str | None = None
+    sent_by: str | None = None
+    created_at: datetime
+
+
 class CustomerDetailResponse(CamelModel):
     id: uuid.UUID
     phone: str
@@ -121,6 +134,11 @@ class CustomerDetailResponse(CamelModel):
     bookings: list[CustomerBookingItem]
     leads: list[CustomerLeadItem]
     quotations: list[CustomerQuotationItem]
+    loyalty_enabled: bool = False
+    loyalty_balance: int = 0
+    loyalty_tier: str | None = None
+    loyalty_entries: list[LoyaltyEntryResponse] = Field(default_factory=list)
+    messages: list[CustomerMessageItem] = Field(default_factory=list)
 
 
 class CustomerUpdateRequest(CamelModel):

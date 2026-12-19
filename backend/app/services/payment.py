@@ -781,6 +781,11 @@ async def _handle_refund_event(
         # A gear refund is money back for extras; the booking and its seats are unchanged.
         return "PROCESSED"
 
+    await db.flush()
+    from app.services.loyalty import reverse_earned_points_for_refund
+
+    await reverse_earned_points_for_refund(db, booking)
+
     captured_non_gear = [
         p
         for p in booking.payments
@@ -829,6 +834,10 @@ async def _handle_refund_event(
             reason=f"Refund {provider_refund_id} processed.",
             actor_type="webhook",
         )
+        if target_status == BookingStatus.REFUNDED:
+            from app.services.loyalty import return_redeemed_points_for_cancelled_booking
+
+            await return_redeemed_points_for_cancelled_booking(db, booking)
     return "PROCESSED"
 
 
