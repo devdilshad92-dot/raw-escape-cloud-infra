@@ -36,6 +36,7 @@ def create_access_token(
     subject: str,
     role: str,
     permissions: list[str],
+    session_id: str | None = None,
 ) -> tuple[str, int]:
     """Create a short-lived signed JWT access token and return (token, expires_in_seconds)."""
     settings = get_settings()
@@ -50,18 +51,21 @@ def create_access_token(
         "iat": now,
         "exp": now + expires_delta,
     }
+    if session_id is not None:
+        payload["sid"] = session_id
     token = jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
     return token, int(expires_delta.total_seconds())
 
 
-def create_refresh_token(subject: str) -> str:
-    """Create a signed JWT refresh token for rotating short-lived access tokens."""
+def create_refresh_token(subject: str, session_id: str) -> str:
+    """Create a signed JWT refresh token bound to one stored, revocable sign-in session."""
     settings = get_settings()
     expires_delta = timedelta(days=settings.refresh_token_expire_days)
     now = datetime.now(UTC)
     payload: dict[str, Any] = {
         "sub": subject,
         "type": "refresh",
+        "sid": session_id,
         "jti": str(uuid.uuid4()),
         "iat": now,
         "exp": now + expires_delta,

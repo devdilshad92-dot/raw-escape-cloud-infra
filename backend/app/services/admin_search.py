@@ -10,6 +10,7 @@ from sqlalchemy.orm import selectinload
 from app.core.clock import today_ist
 from app.core.exceptions import AppError
 from app.core.phone import to_e164
+from app.core.search import like_pattern
 from app.models import (
     AdminRoleSlug,
     AdminUser,
@@ -44,11 +45,6 @@ _ACTIVE_ON_BATCH_STATUSES = {
 }
 
 
-def _like_pattern(value: str) -> str:
-    escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return f"%{escaped}%"
-
-
 def _strip_phone_sql(column: Any) -> Any:
     """SQL-portable digit extractor for phones formatted with spaces, dashes, parens, or '+'."""
     expr = column
@@ -70,9 +66,9 @@ async def search_admin(
     is_leader = role == AdminRoleSlug.TREK_LEADER.value
     is_content = is_super or role == AdminRoleSlug.CONTENT_MANAGER.value
 
-    pattern = _like_pattern(payload.query)
+    pattern = like_pattern(payload.query)
     digits = _NON_DIGITS_RE.sub("", payload.query)
-    phone_pattern = _like_pattern(digits) if len(digits) >= 4 else None
+    phone_pattern = like_pattern(digits) if len(digits) >= 4 else None
     today = today_ist()
     results: list[AdminSearchResultItem] = []
 

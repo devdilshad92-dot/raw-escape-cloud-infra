@@ -10,6 +10,7 @@ from app.core.database import get_db, get_session_factory
 from app.models import AdminRoleSlug, AdminUser
 from app.schemas.leads import (
     AdminLeadResponse,
+    AdminLeadSearchRequest,
     AdminLeadUpdateRequest,
     LeadReceivedResponse,
     PublicLeadCreateRequest,
@@ -116,6 +117,34 @@ async def admin_export_leads(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": 'attachment; filename="raw-escape-leads.xlsx"'},
     )
+
+
+@admin_leads_router.post("/search", response_model=list[AdminLeadResponse])
+async def admin_search_leads(
+    payload: AdminLeadSearchRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_LEADS_GUARD)],
+) -> list[AdminLeadResponse]:
+    """Same list as GET /admin/leads with the filters in the body."""
+    return await admin_list_leads(
+        db,
+        admin,
+        payload.score,
+        payload.status,
+        payload.search,
+        payload.assignee,
+        payload.follow_up,
+    )
+
+
+@admin_leads_router.post("/export.xlsx")
+async def admin_export_leads_search(
+    payload: AdminLeadSearchRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_LEADS_GUARD)],
+) -> Response:
+    """Same workbook as the GET export with the filters in the body."""
+    return await admin_export_leads(db, admin, payload.score, payload.status, payload.search)
 
 
 @admin_leads_router.patch("/{lead_id}", response_model=AdminLeadResponse)

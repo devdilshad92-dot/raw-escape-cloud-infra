@@ -11,6 +11,7 @@ from sqlalchemy.orm import selectinload
 from app.core.clock import today_ist
 from app.core.exceptions import AppError, ConflictError, ForbiddenError, NotFoundError
 from app.core.permissions import has_capability
+from app.core.search import like_pattern
 from app.models import (
     AdminRole,
     AdminRoleSlug,
@@ -25,6 +26,7 @@ from app.models import (
     ContentVersionResourceType,
     Payment,
     PaymentPurpose,
+    PromoCode,
     Quotation,
     Review,
     SiteSettings,
@@ -832,6 +834,25 @@ async def delete_admin_trip(
         )
 
     slug = trip.slug
+    # A code limited to this trip alone would otherwise become valid for every trip.
+    limited_codes = (
+        await db.scalars(
+            select(PromoCode)
+            .options(selectinload(PromoCode.trips))
+            .where(PromoCode.trips.any(Trip.id == trip.id))
+        )
+    ).all()
+    for promo in limited_codes:
+        if promo.is_active and len(promo.trips) == 1:
+            promo.is_active = False
+            _record_audit(
+                db,
+                admin=admin,
+                action="promo.deactivated",
+                resource_type="promo_code",
+                resource_id=str(promo.id),
+                details={"code": promo.code, "reason": "only_trip_deleted"},
+            )
     await db.delete(trip)
     _record_audit(
         db,
@@ -1131,13 +1152,13 @@ async def list_admin_bookings(
         elif normalized_source == "OFFLINE":
             stmt = stmt.where(Booking.booking_source != BookingSource.WEBSITE.value)
     if search:
-        pattern = f"%{search.strip()}%"
+        pattern = like_pattern(search.strip())
         stmt = stmt.where(
             or_(
-                Booking.public_reference.ilike(pattern),
-                Booking.lead_name.ilike(pattern),
-                Booking.lead_email.ilike(pattern),
-                Booking.lead_phone.ilike(pattern),
+                Booking.public_reference.ilike(pattern, escape="\\"),
+                Booking.lead_name.ilike(pattern, escape="\\"),
+                Booking.lead_email.ilike(pattern, escape="\\"),
+                Booking.lead_phone.ilike(pattern, escape="\\"),
             )
         )
     result = await db.execute(stmt)
@@ -1555,6 +1576,32 @@ async def create_admin_offline_booking(
     return _to_admin_booking_summary(refreshed)
 
 
+async def _confirm_unpaid_hold(db: AsyncSession, booking: Booking) -> None:
+    """Staff confirmed a website hold by hand: book its seats and show what is still unpaid."""
+    await db.execute(
+        update(Batch)
+        .where(Batch.id == booking.batch_id)
+        .values(
+            reserved_seats=case(
+                (
+                    Batch.reserved_seats >= booking.seat_count,
+                    Batch.reserved_seats - booking.seat_count,
+                ),
+                else_=0,
+            ),
+            booked_seats=Batch.booked_seats + booking.seat_count,
+        )
+    )
+    captured_paise = await db.scalar(
+        select(func.coalesce(func.sum(Payment.amount_paise), 0)).where(
+            Payment.booking_id == booking.id, Payment.status == "CAPTURED"
+        )
+    )
+    paid_inr = min(int(captured_paise or 0) // 100, booking.total_amount_inr)
+    booking.upfront_amount_inr = paid_inr
+    booking.balance_due_inr = booking.total_amount_inr - paid_inr
+
+
 async def update_admin_booking_status(
     db: AsyncSession,
     booking_id: uuid.UUID,
@@ -1581,6 +1628,8 @@ async def update_admin_booking_status(
 
         booking.confirmed_at = booking.confirmed_at or datetime.now(UTC)
         await ensure_squad_referral_code(db, booking)
+        if previous in {BookingStatus.RESERVED.value, BookingStatus.PAYMENT_PENDING.value}:
+            await _confirm_unpaid_hold(db, booking)
 
     if target == BookingStatus.COMPLETED:
         batch = await db.get(Batch, booking.batch_id)

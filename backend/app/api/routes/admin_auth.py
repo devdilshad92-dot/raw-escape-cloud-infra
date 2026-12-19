@@ -17,6 +17,7 @@ from app.schemas.admin_auth import (
 from app.services.admin_auth import (
     authenticate_admin,
     build_admin_profile,
+    end_admin_session,
     refresh_admin_session,
 )
 
@@ -40,6 +41,7 @@ async def admin_login(
         email=payload.email,
         password=payload.password,
         client_ip=client_ip,
+        user_agent=request.headers.get("user-agent"),
     )
 
     settings = get_settings()
@@ -69,8 +71,14 @@ async def admin_refresh(
 
 
 @admin_auth_router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-async def admin_logout(response: Response) -> None:
-    """Clear the administrator refresh token cookie."""
+async def admin_logout(
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    refresh_cookie: Annotated[str | None, Cookie(alias=REFRESH_COOKIE_NAME)] = None,
+) -> None:
+    """End this sign-in on the server and clear the refresh token cookie."""
+    if refresh_cookie:
+        await end_admin_session(db, refresh_cookie)
     response.delete_cookie(key=REFRESH_COOKIE_NAME, path=REFRESH_COOKIE_PATH)
 
 

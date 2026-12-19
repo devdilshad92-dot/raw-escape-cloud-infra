@@ -13,6 +13,7 @@ from app.core.exceptions import ForbiddenError, UnauthorizedError
 from app.core.permissions import capability_override
 from app.core.security import decode_token
 from app.models import AdminRoleSlug, AdminUser, StaffCapability
+from app.services.admin_sessions import get_live_session
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -37,6 +38,9 @@ async def get_current_admin(
     admin = result.scalar_one_or_none()
     if admin is None or not admin.is_active or admin.role is None:
         raise UnauthorizedError("Administrator account is inactive or unavailable.")
+    session_id = payload.get("sid")
+    if session_id is not None and await get_live_session(db, session_id, admin.id) is None:
+        raise UnauthorizedError("This sign-in has ended. Please sign in again.")
 
     return admin
 

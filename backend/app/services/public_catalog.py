@@ -1,12 +1,13 @@
 from datetime import date
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.clock import today_ist
 from app.core.exceptions import NotFoundError
+from app.core.search import like_pattern
 from app.models import Batch, Category, Review, SiteSettings, SocialGalleryItem, Trip
 from app.models.settings import with_default_sections
 from app.models.trip import TripAvailability, open_for_booking, publicly_listed
@@ -501,14 +502,14 @@ async def list_public_trips(
     if category_slug:
         stmt = stmt.where(Trip.categories.any(Category.slug == category_slug))
     if difficulty:
-        stmt = stmt.where(Trip.difficulty.ilike(difficulty.strip()))
+        stmt = stmt.where(func.lower(Trip.difficulty) == difficulty.strip().lower())
     if search:
-        pattern = f"%{search.strip()}%"
+        pattern = like_pattern(search.strip())
         stmt = stmt.where(
             or_(
-                Trip.title.ilike(pattern),
-                Trip.location_summary.ilike(pattern),
-                Trip.short_description.ilike(pattern),
+                Trip.title.ilike(pattern, escape="\\"),
+                Trip.location_summary.ilike(pattern, escape="\\"),
+                Trip.short_description.ilike(pattern, escape="\\"),
             )
         )
     if min_price is not None:

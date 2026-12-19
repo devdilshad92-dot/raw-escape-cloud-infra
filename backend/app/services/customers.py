@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictError, NotFoundError
 from app.core.phone import to_e164
+from app.core.search import like_pattern
 from app.models import (
     AdminUser,
     AuditLog,
@@ -48,11 +49,6 @@ _BALANCE_DUE_STATUSES = (
     BookingStatus.PARTIALLY_REFUNDED.value,
 )
 _COMPLETED_STATUS = BookingStatus.COMPLETED.value
-
-
-def _like_pattern(value: str) -> str:
-    escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return f"%{escaped}%"
 
 
 def _strip_phone_sql(column: Any) -> Any:
@@ -162,7 +158,7 @@ async def search_customers(
     filters = [Customer.merged_into_id.is_(None)]
 
     if payload.query:
-        pattern = _like_pattern(payload.query)
+        pattern = like_pattern(payload.query)
         digits = _NON_DIGITS_RE.sub("", payload.query)
         clauses = [
             Customer.full_name.ilike(pattern, escape="\\"),
@@ -171,13 +167,13 @@ async def search_customers(
         ]
         if len(digits) >= 4:
             clauses.append(
-                _strip_phone_sql(Customer.phone).like(_like_pattern(digits), escape="\\")
+                _strip_phone_sql(Customer.phone).like(like_pattern(digits), escape="\\")
             )
         filters.append(or_(*clauses))
 
     if payload.tag:
         # json.dumps matches how the column stores the tag, including non-English letters.
-        escaped_tag = _like_pattern(json.dumps(payload.tag.lower()))
+        escaped_tag = like_pattern(json.dumps(payload.tag.lower()))
         filters.append(func.lower(cast(Customer.tags, String)).like(escaped_tag, escape="\\"))
 
     total = int(

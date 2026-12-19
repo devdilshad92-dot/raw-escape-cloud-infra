@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.clock import today_ist
 from app.core.config import get_settings
 from app.core.exceptions import AppError, ConflictError, ForbiddenError, NotFoundError
+from app.core.search import like_pattern
 from app.core.security import create_marketing_opt_out_token, verify_marketing_opt_out_token
 from app.models import (
     AdminUser,
@@ -53,11 +54,6 @@ _TRIP_STATUSES = (
     BookingStatus.PARTIALLY_REFUNDED.value,
 )
 _OPT_OUT_SUCCESS_MESSAGE = "You have been unsubscribed from marketing messages."
-
-
-def _like_pattern(value: str) -> str:
-    escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return f"%{escaped}%"
 
 
 def _build_opt_out_url(customer_id: uuid.UUID) -> str:
@@ -338,7 +334,7 @@ def build_campaign_recipients_query(segment: CampaignSegmentSchema) -> tuple[Any
     if segment.tags:
         tag_clauses = [
             func.lower(cast(Customer.tags, String)).like(
-                _like_pattern(json.dumps(t.lower())), escape="\\"
+                like_pattern(json.dumps(t.lower())), escape="\\"
             )
             for t in segment.tags
         ]
