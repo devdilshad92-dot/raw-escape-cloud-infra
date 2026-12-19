@@ -15,6 +15,7 @@ export const ADMIN_TAB_LABELS: Record<AdminTabKey, string> = {
   batches: 'Batches & Capacity',
   bookings: 'All Bookings',
   customers: 'Customers',
+  campaigns: 'Campaigns',
   promos: 'Promo Codes',
   waitlist: 'Waitlist',
   leads: 'Leads & Enquiries',

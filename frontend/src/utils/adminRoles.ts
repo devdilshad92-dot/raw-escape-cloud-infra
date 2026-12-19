@@ -14,6 +14,7 @@ export type AdminTabKey =
   | 'batches'
   | 'bookings'
   | 'customers'
+  | 'campaigns'
   | 'promos'
   | 'waitlist'
   | 'leads'
@@ -57,6 +58,12 @@ export interface AdminRoleCapabilities {
   canLookupCustomers: boolean;
   /** Full customer directory, profile editor and merges (ops and super admin). */
   canManageCustomers: boolean;
+  /** Manual WhatsApp campaigns & template CRUD (ops and super admin). */
+  canManageCampaigns: boolean;
+  /** Read message templates & log manual wa.me opens (ops, trek leader, super admin). */
+  canUseMessageTemplates: boolean;
+  /** Loyalty settings & manual point adjustments (super admin only). */
+  canManageLoyalty: boolean;
   canInitiateRefund: boolean;
   canRecordBalancePayments: boolean;
   canManagePromoCodes: boolean;
@@ -126,6 +133,9 @@ function baseRoleCapabilities(role: string): AdminRoleCapabilities {
     canViewIdPhotos: isSuper || isOps,
     canLookupCustomers: isSuper || isOps,
     canManageCustomers: isSuper || isOps,
+    canManageCampaigns: isSuper || isOps,
+    canUseMessageTemplates: isSuper || isOps || isLeader,
+    canManageLoyalty: isSuper,
     canInitiateRefund: isSuper || isFinance,
     canRecordBalancePayments: isSuper || isOps || isFinance || isLeader,
     canManagePromoCodes: isSuper || isOps || isFinance,
@@ -192,6 +202,7 @@ export function getAllowedTabs(role: string, overrides: CapabilityOverrides = {}
   if (caps.canViewTelemetry) tabs.push('overview');
   if (caps.canViewBookings) tabs.push('bookings');
   if (caps.canManageCustomers) tabs.push('customers');
+  if (caps.canManageCampaigns) tabs.push('campaigns');
   if (caps.canManageWaitlist) tabs.push('waitlist');
   if (caps.canManageLeads) tabs.push('leads');
   if (caps.canManageQuotations) tabs.push('quotations');
