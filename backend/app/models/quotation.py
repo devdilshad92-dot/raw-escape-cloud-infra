@@ -94,11 +94,49 @@ class Quotation(TimestampMixin, Base):
     revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     accepted_option_key: Mapped[str | None] = mapped_column(String(4), nullable=True)
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Only the hash of the customer link's token is kept.
+    share_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    share_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by_admin_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("admin_users.id", ondelete="SET NULL"),
         nullable=True,
+    )
+
+
+class QuotationEventKind(StrEnum):
+    OPENED = "OPENED"
+    PDF_DOWNLOADED = "PDF_DOWNLOADED"
+    CHANGES_REQUESTED = "CHANGES_REQUESTED"
+    ACCEPTED = "ACCEPTED"
+
+
+_VALID_EVENTS = ", ".join(f"'{member.value}'" for member in QuotationEventKind)
+
+
+class QuotationEvent(Base):
+    """What a customer did on their quotation link. No IP address or device is recorded."""
+
+    __tablename__ = "quotation_events"
+    __table_args__ = (CheckConstraint(f"kind IN ({_VALID_EVENTS})", name="valid_kind"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    quotation_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("quotations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    option_key: Mapped[str | None] = mapped_column(String(4), nullable=True)
+    customer_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    message: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), index=True, nullable=False
     )
 
 
