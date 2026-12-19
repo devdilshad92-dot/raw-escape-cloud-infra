@@ -1,3 +1,4 @@
+import { canBookOnline } from './batchSeats';
 import type { TripDetail } from '../types/landing';
 import { toAbsoluteUrl } from './seo';
 
@@ -60,7 +61,7 @@ export function buildTouristTripJsonLd(
       price: batch.priceInr,
       priceCurrency: 'INR',
       availability:
-        batch.status === 'OPEN' && batch.seatsLeft > 0 ? SCHEMA_IN_STOCK : SCHEMA_SOLD_OUT,
+        batch.status === 'OPEN' && canBookOnline(batch) ? SCHEMA_IN_STOCK : SCHEMA_SOLD_OUT,
       validThrough: batch.startDate,
       url: pageUrl,
     }),

@@ -1,3 +1,4 @@
+import { canBookOnline } from '../utils/batchSeats';
 import { ArrowRight, CheckCircle2, Download, Map, MessageCircle, Zap } from 'lucide-react';
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
@@ -68,7 +69,7 @@ interface PriceSummary {
 
 function summarisePrice(trip: TripDetail): PriceSummary {
   const tiers = (trip.packages ?? []).map(({ id, name, priceInr }) => ({ id, name, priceInr }));
-  const openBatches = trip.batches.filter((batch) => batch.seatsLeft > 0);
+  const openBatches = trip.batches.filter(canBookOnline);
   const next = openBatches[0] ?? null;
   const fromInr = tiers.length
     ? Math.min(...tiers.map((tier) => tier.priceInr))

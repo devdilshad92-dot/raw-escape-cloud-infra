@@ -1,3 +1,4 @@
+import { canBookOnline } from '../../utils/batchSeats';
 import { motion } from 'framer-motion';
 import { Clock, MapPin, Mountain } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -58,10 +59,12 @@ export function TripBatchCard({
   const safeTotal = Math.max(batch.totalSeats, 1);
   const fillPercent = Math.min(100, Math.max(0, Math.round((batch.seatsFilled / safeTotal) * 100)));
   const isSoldOut = batch.seatsLeft <= 0;
-  const isLowSeats = !isSoldOut && batch.seatsLeft <= 4;
+  const isClosed = Boolean(batch.bookingClosed);
+  const isLowSeats = !isClosed && !isSoldOut && batch.seatsLeft <= 4;
 
   const fillingFastSeats = discovery?.fillingFastSeats ?? 0;
   const isFillingFast =
+    !isClosed &&
     !isSoldOut &&
     fillingFastSeats > 0 &&
     batch.seatsLeft <= fillingFastSeats &&
@@ -206,7 +209,11 @@ export function TripBatchCard({
                       className="inline-block h-2 w-2 rounded-full bg-accent"
                     />
                   )}
-                  {isSoldOut ? 'Batch full' : `${batch.seatsLeft} seats left`}
+                  {isClosed
+                    ? 'Bookings closed'
+                    : isSoldOut
+                      ? 'Batch full'
+                      : `${batch.seatsLeft} seats left`}
                 </span>
                 <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
                   {batch.seatsFilled} / {batch.totalSeats} filled
@@ -243,13 +250,13 @@ export function TripBatchCard({
                         to={`/destinations/${batch.tripSlug}?batch=${encodeURIComponent(pill.id)}`}
                         aria-current={isThis ? 'true' : undefined}
                         aria-label={`${batch.title}, departs ${formatDay(pill.startDate)}${
-                          pill.seatsLeft <= 0 ? ', full' : `, ${pill.seatsLeft} seats left`
+                          pill.bookingClosed ? ', bookings closed' : pill.seatsLeft <= 0 ? ', full' : `, ${pill.seatsLeft} seats left`
                         }`}
                         className={`inline-flex items-center min-h-[36px] px-gutter-md rounded-full border font-mono text-mono-sm tabular-nums transition-colors ${
                           isThis
                             ? 'border-primary bg-primary-container/40 text-on-surface'
                             : 'border-outline-variant text-on-surface-variant hover:border-secondary'
-                        } ${pill.seatsLeft <= 0 ? 'line-through opacity-60' : ''}`}
+                        } ${!canBookOnline(pill) ? 'line-through opacity-60' : ''}`}
                       >
                         {formatDay(pill.startDate)}
                       </Link>
@@ -261,18 +268,24 @@ export function TripBatchCard({
           </div>
 
           <footer className="relative z-10 flex flex-col sm:flex-row gap-gutter-sm">
-            <button
-              type="button"
-              disabled={isSoldOut}
-              onClick={() => onReserve(batch)}
-              className={
-                isSoldOut
-                  ? 'w-full inline-flex items-center justify-center min-h-[48px] px-gutter-xl bg-surface-container text-on-surface-variant rounded-full font-label text-label-lg opacity-60 cursor-not-allowed'
-                  : 'w-full inline-flex items-center justify-center min-h-[48px] px-gutter-xl bg-pine-gradient text-on-primary rounded-full font-label text-label-lg shadow-card hover:brightness-110 active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-[filter,transform] duration-state-change ease-state-change'
-              }
-            >
-              {isSoldOut ? 'Batch Full' : (discovery?.primaryCtaLabel ?? 'Reserve Seat')}
-            </button>
+            {isClosed ? (
+              <span className="w-full inline-flex items-center justify-center min-h-[48px] px-gutter-xl bg-surface-container text-on-surface-variant rounded-full font-label text-label-lg">
+                Bookings closed
+              </span>
+            ) : (
+              <button
+                type="button"
+                disabled={isSoldOut}
+                onClick={() => onReserve(batch)}
+                className={
+                  isSoldOut
+                    ? 'w-full inline-flex items-center justify-center min-h-[48px] px-gutter-xl bg-surface-container text-on-surface-variant rounded-full font-label text-label-lg opacity-60 cursor-not-allowed'
+                    : 'w-full inline-flex items-center justify-center min-h-[48px] px-gutter-xl bg-pine-gradient text-on-primary rounded-full font-label text-label-lg shadow-card hover:brightness-110 active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-[filter,transform] duration-state-change ease-state-change'
+                }
+              >
+                {isSoldOut ? 'Batch Full' : (discovery?.primaryCtaLabel ?? 'Reserve Seat')}
+              </button>
+            )}
             {whatsappHref && discovery && (
               <a
                 href={whatsappHref}

@@ -1,3 +1,4 @@
+import { canBookOnline } from '../../utils/batchSeats';
 import { MD_UP, useMediaQuery } from '../../hooks/useMediaQuery';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
@@ -172,7 +173,7 @@ export function CostSplitterDrawer({
                           ? shortDate(item.startDate)
                           : `${shortDate(item.startDate)} – ${shortDate(item.endDate)}`}{' '}
                         · {item.batchCode}
-                        {item.seatsLeft <= 0 ? ' (full)' : ''}
+                        {item.bookingClosed ? ' (bookings closed)' : item.seatsLeft <= 0 ? ' (full)' : ''}
                       </option>
                     ))}
                   </select>
@@ -228,7 +229,12 @@ export function CostSplitterDrawer({
                   </button>
                 </div>
               </div>
-              {seatsShort && batch && (
+              {batch?.bookingClosed && (
+                <p role="alert" className="font-body text-body-md text-warning">
+                  Online booking for this departure has closed. Ask us on WhatsApp.
+                </p>
+              )}
+              {seatsShort && batch && !batch.bookingClosed && (
                 <p role="alert" className="font-body text-body-md text-warning">
                   Only {batch.seatsLeft} {batch.seatsLeft === 1 ? 'seat is' : 'seats are'} left on
                   this departure.
@@ -368,7 +374,7 @@ export function CostSplitterDrawer({
                   {config.whatsappLabel}
                 </a>
               </div>
-              {batch && batch.seatsLeft > 0 && !seatsShort && (
+              {batch && canBookOnline(batch) && !seatsShort && (
                 <Link
                   to={groupCheckoutPath(batch.id, { packageId, travellers, gear })}
                   className="min-h-[48px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg inline-flex items-center justify-center hover:bg-secondary transition-colors"

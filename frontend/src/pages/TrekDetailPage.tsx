@@ -1,3 +1,4 @@
+import { canBookOnline } from '../utils/batchSeats';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Clock, Gauge, MapPin, Mountain, Tag, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -176,7 +177,7 @@ export function TrekDetailPage() {
         const requested = tripData.batches.find((batch) => batch.id === requestedBatchId);
         const firstAvailable =
           requested ??
-          tripData.batches.find((batch) => batch.seatsLeft > 0) ??
+          tripData.batches.find(canBookOnline) ??
           tripData.batches[0] ??
           null;
         setSelectedBatchId(firstAvailable ? firstAvailable.id : null);
@@ -677,6 +678,7 @@ export function TrekDetailPage() {
                         Math.max(0, Math.round((batch.seatsFilled / safeTotal) * 100)),
                       );
                       const isSoldOut = batch.seatsLeft <= 0;
+                      const isClosed = Boolean(batch.bookingClosed);
 
                       return (
                         <button
@@ -709,7 +711,11 @@ export function TrekDetailPage() {
                           <VibeBadges inline badges={batch.vibeBadges} label={`${batch.batchCode} highlights`} />
                           <div className="flex items-center justify-between gap-gutter-sm">
                             <span className="font-mono text-mono-sm text-secondary tabular-nums">
-                              {isSoldOut ? 'Batch full' : `${batch.seatsLeft} seats left`}
+                              {isClosed
+                                ? 'Bookings closed'
+                                : isSoldOut
+                                  ? 'Batch full'
+                                  : `${batch.seatsLeft} seats left`}
                             </span>
                             <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
                               {batch.seatsFilled} / {batch.totalSeats} filled
@@ -791,7 +797,7 @@ export function TrekDetailPage() {
                   </button>
                 )}
 
-                {selectedBatch && selectedBatch.seatsLeft <= 0 && (
+                {selectedBatch && !selectedBatch.bookingClosed && selectedBatch.seatsLeft <= 0 && (
                   <div id="batch-waitlist" className="scroll-mt-24">
                     <WaitlistForm
                       key={selectedBatch.id}
@@ -1090,9 +1096,11 @@ export function TrekDetailPage() {
                 selectedPackage?.name,
                 selectedBatch?.batchCode,
                 selectedBatch
-                  ? selectedBatch.seatsLeft > 0
-                    ? `${selectedBatch.seatsLeft} seats left`
-                    : 'Batch full'
+                  ? selectedBatch.bookingClosed
+                    ? 'Bookings closed'
+                    : selectedBatch.seatsLeft > 0
+                      ? `${selectedBatch.seatsLeft} seats left`
+                      : 'Batch full'
                   : 'No open dates',
               ]
                 .filter(Boolean)
@@ -1103,14 +1111,16 @@ export function TrekDetailPage() {
               action={
                 isSeasonClosed
                   ? { kind: 'notify' }
-                  : selectedBatch && selectedBatch.seatsLeft > 0
-                  ? {
-                      kind: 'book',
-                      href: checkoutPath(selectedBatch.id, selectedPackage?.id, travellers),
-                    }
-                  : selectedBatch
-                    ? { kind: 'waitlist' }
-                    : { kind: 'browse' }
+                  : selectedBatch && selectedBatch.bookingClosed
+                    ? { kind: 'browse' }
+                    : selectedBatch && selectedBatch.seatsLeft > 0
+                      ? {
+                          kind: 'book',
+                          href: checkoutPath(selectedBatch.id, selectedPackage?.id, travellers),
+                        }
+                      : selectedBatch
+                        ? { kind: 'waitlist' }
+                        : { kind: 'browse' }
               }
               whatsappHref={whatsappHref}
             />

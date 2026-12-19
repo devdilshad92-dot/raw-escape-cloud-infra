@@ -362,6 +362,7 @@ export interface TripBatchCardData {
   seatsLeft: number;
   seatsFilled: number;
   totalSeats: number;
+  bookingClosed?: boolean;
   imageUrl: string;
   imageAlt: string;
   categorySlugs: string[];
@@ -383,6 +384,7 @@ export interface BatchDatePill {
   startDate: string;
   endDate: string;
   seatsLeft: number;
+  bookingClosed?: boolean;
 }
 
 /** CMS controls for the homepage Upcoming Batches section. */
@@ -543,6 +545,7 @@ export interface BatchAvailability {
   reservedSeats: number;
   seatsFilled: number;
   seatsLeft: number;
+  bookingClosed?: boolean;
   status: string;
   /** Tags for this departure only, e.g. "Full Moon Batch". */
   vibeBadges?: string[];

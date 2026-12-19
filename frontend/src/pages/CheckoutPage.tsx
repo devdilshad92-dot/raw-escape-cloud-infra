@@ -706,6 +706,37 @@ export function CheckoutPage() {
                   </Link>
                 </div>
               </div>
+            ) : batch.bookingClosed && !reservation ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-warning/40 bg-surface-container-low p-gutter-lg sm:p-gutter-xl text-center flex flex-col items-center gap-gutter-md"
+              >
+                <h2 className="font-headline text-title-lg text-on-surface">
+                  Bookings closed
+                </h2>
+                <p className="font-body text-body-md text-on-surface-variant max-w-xl">
+                  Online booking for this departure has closed. Message us on WhatsApp to check for
+                  seats.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-gutter-sm">
+                  {siteSettings?.whatsappUrl && (
+                    <a
+                      href={siteSettings.whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[44px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg inline-flex items-center"
+                    >
+                      Message on WhatsApp
+                    </a>
+                  )}
+                  <Link
+                    to={`/destinations/${trip.slug}`}
+                    className="min-h-[44px] px-gutter-lg rounded-md border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-lg inline-flex items-center"
+                  >
+                    View Other Dates
+                  </Link>
+                </div>
+              </div>
             ) : batch.seatsLeft <= 0 && !reservation ? (
               <div
                 role="alert"
