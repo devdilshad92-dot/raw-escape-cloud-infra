@@ -10,6 +10,7 @@ export type AdminTabKey =
   | 'faqs'
   | 'questions'
   | 'catalog'
+  | 'locations'
   | 'brochures'
   | 'departures'
   | 'batches'
@@ -51,6 +52,11 @@ export interface AdminRoleCapabilities {
   canManageCategories: boolean;
   canViewTrips: boolean;
   canManageTrips: boolean;
+  /** Location library (super and ops). */
+  canViewLocations: boolean;
+  canManageLocations: boolean;
+  /** Verify places in the location library (super admin only). */
+  canVerifyLocations: boolean;
   /** Mirrors the super-admin-only guard on DELETE /api/admin/trips/{id}. */
   canDeleteTrips: boolean;
   canGenerateBrochures: boolean;
@@ -155,6 +161,9 @@ function baseRoleCapabilities(role: string): AdminRoleCapabilities {
     canManageCategories: isSuper || isContent,
     canViewTrips: isSuper || isContent || isOps || isLeader,
     canManageTrips: isSuper || isContent || isOps,
+    canViewLocations: isSuper || isOps,
+    canManageLocations: isSuper || isOps,
+    canVerifyLocations: isSuper,
     canDeleteTrips: isSuper,
     canGenerateBrochures: isSuper || isContent || isOps,
     canViewBatches: isSuper || isOps || isFinance || isLeader,
@@ -255,6 +264,7 @@ export function getAllowedTabs(role: string, overrides: CapabilityOverrides = {}
   if (caps.canViewTasks) tabs.push('tasks');
   if (caps.canViewAvailability) tabs.push('availability');
   if (caps.canViewCategories) tabs.push('catalog');
+  if (caps.canViewLocations) tabs.push('locations');
   if (caps.canGenerateBrochures && caps.canViewTrips) tabs.push('brochures');
   if (caps.canViewFinance) tabs.push('money');
   if (caps.canViewAnalytics) tabs.push('analytics');

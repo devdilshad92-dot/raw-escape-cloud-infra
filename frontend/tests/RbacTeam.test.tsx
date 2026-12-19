@@ -62,6 +62,31 @@ describe('role-gated navigation', () => {
     expect(getAllowedTabs('operations_manager')).not.toContain('money');
     expect(getAllowedTabs('operations_manager', { can_manage_expenses: true })).toContain('money');
   });
+
+  it('grants Locations tab and capabilities only to super admin and operations manager', () => {
+    expect(getAllowedTabs('super_admin')).toContain('locations');
+    expect(getAllowedTabs('operations_manager')).toContain('locations');
+    expect(getAllowedTabs('super_admin').indexOf('locations')).toBe(
+      getAllowedTabs('super_admin').indexOf('catalog') + 1,
+    );
+    expect(getRoleCapabilities('super_admin').canVerifyLocations).toBe(true);
+    expect(getRoleCapabilities('operations_manager').canManageLocations).toBe(true);
+    expect(getRoleCapabilities('operations_manager').canVerifyLocations).toBe(false);
+
+    for (const role of ['content_manager', 'finance_manager', 'trek_leader']) {
+      expect(getAllowedTabs(role)).not.toContain('locations');
+      const caps = getRoleCapabilities(role);
+      expect(caps.canViewLocations).toBe(false);
+      expect(caps.canManageLocations).toBe(false);
+      expect(caps.canVerifyLocations).toBe(false);
+    }
+
+    const tripsWs = getAllowedWorkspaces(getAllowedTabs('super_admin'), 'super_admin').find(
+      (w) => w.key === 'trips',
+    )!;
+    const tripsTabs = tripsWs.pills.flatMap((p) => p.tabs);
+    expect(tripsTabs.indexOf('locations')).toBe(tripsTabs.indexOf('catalog') + 1);
+  });
 });
 
 describe('<AdminCatalogSection> trip delete', () => {

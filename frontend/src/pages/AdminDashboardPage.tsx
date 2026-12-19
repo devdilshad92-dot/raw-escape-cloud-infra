@@ -105,6 +105,11 @@ import { themeTemplateKey, type BrochureTemplateKey } from '../types/brochure';
 const AdminCatalogSection = lazy(() =>
   import('../components/admin/AdminCatalogSection').then((m) => ({ default: m.AdminCatalogSection })),
 );
+const AdminLocationsSection = lazy(() =>
+  import('../components/admin/locations/AdminLocationsSection').then((m) => ({
+    default: m.AdminLocationsSection,
+  })),
+);
 const AdminBrochureStudioSection = lazy(() =>
   import('../components/admin/AdminBrochureStudioSection').then((m) => ({
     default: m.AdminBrochureStudioSection,
@@ -736,8 +741,21 @@ export function AdminDashboardPage() {
                     onTripsChange={setTrips}
                     featuredTemplate={featuredTemplate}
                     featuredBadgeLabel={featuredBadgeLabel}
+                    adminId={admin.id}
+                    canManageLocations={capabilities.canManageLocations}
+                    canVerifyLocations={capabilities.canVerifyLocations}
                   />
                 )}
+
+              {activeTab === 'locations' && capabilities.canViewLocations && (
+                <AdminLocationsSection
+                  adminId={admin.id}
+                  getToken={getValidAccessToken}
+                  canManage={capabilities.canManageLocations}
+                  canVerify={capabilities.canVerifyLocations}
+                  onOpenTrips={() => openTab('catalog')}
+                />
+              )}
 
               {activeTab === 'brochures' && capabilities.canGenerateBrochures && (
                 <AdminBrochureStudioSection
