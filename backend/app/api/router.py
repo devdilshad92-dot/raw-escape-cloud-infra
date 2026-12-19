@@ -12,6 +12,7 @@ from app.api.routes.admin_customers import admin_customers_router
 from app.api.routes.admin_departures import admin_departures_router
 from app.api.routes.admin_desk import admin_desk_router
 from app.api.routes.admin_field_ops import admin_field_ops_router
+from app.api.routes.admin_form_options import admin_form_options_router
 from app.api.routes.admin_locations import admin_locations_router
 from app.api.routes.admin_loyalty import admin_loyalty_router
 from app.api.routes.admin_messaging import admin_messaging_router, public_marketing_router
@@ -22,7 +23,9 @@ from app.api.routes.admin_reimbursements import admin_reimbursements_router
 from app.api.routes.admin_search import admin_search_router
 from app.api.routes.admin_tasks import admin_tasks_router
 from app.api.routes.admin_team import admin_team_router
+from app.api.routes.admin_trek_templates import admin_trek_templates_router
 from app.api.routes.admin_vendors import admin_vendors_router
+from app.api.routes.admin_weather import admin_weather_router
 from app.api.routes.bookings import bookings_router, pricing_router
 from app.api.routes.brochures import admin_brochure_router, public_brochure_router
 from app.api.routes.certificates import public_certificates_router
@@ -60,6 +63,7 @@ api_router.include_router(admin_customers_router)
 api_router.include_router(admin_departures_router)
 api_router.include_router(admin_desk_router)
 api_router.include_router(admin_field_ops_router)
+api_router.include_router(admin_form_options_router)
 api_router.include_router(admin_locations_router)
 api_router.include_router(admin_loyalty_router)
 api_router.include_router(admin_messaging_router)
@@ -68,7 +72,9 @@ api_router.include_router(admin_reimbursements_router)
 api_router.include_router(admin_search_router)
 api_router.include_router(admin_tasks_router)
 api_router.include_router(admin_team_router)
+api_router.include_router(admin_trek_templates_router)
 api_router.include_router(admin_vendors_router)
+api_router.include_router(admin_weather_router)
 api_router.include_router(admin_brochure_router)
 api_router.include_router(admin_faqs_router)
 api_router.include_router(admin_leads_router)

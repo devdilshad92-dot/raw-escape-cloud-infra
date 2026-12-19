@@ -81,6 +81,7 @@ from app.models.finance import (
     FinanceEntryKind,
     ReimbursementMethod,
 )
+from app.models.form_option import FormOption, FormOptionGroup
 from app.models.location import (
     Location,
     LocationLink,
@@ -113,6 +114,7 @@ from app.models.review import Review
 from app.models.settings import SiteSettings
 from app.models.social_gallery import SocialGalleryItem
 from app.models.staff_ops import AdminNotificationPref, StaffTimeOff
+from app.models.trek_template import TrekTemplate
 from app.models.trip import TrailCondition, Trip, TripAvailability, trip_categories
 from app.models.trip_question import TripQuestion
 from app.models.vendor import (
@@ -188,6 +190,8 @@ __all__ = [
     "FinanceApprovalStatus",
     "FinanceEntry",
     "FinanceEntryKind",
+    "FormOption",
+    "FormOptionGroup",
     "ReimbursementMethod",
     "IncidentCategory",
     "IncidentReport",
@@ -228,6 +232,7 @@ __all__ = [
     "Traveler",
     "TrekCertificate",
     "TrailCondition",
+    "TrekTemplate",
     "TripAvailability",
     "Trip",
     "TripQuestion",
