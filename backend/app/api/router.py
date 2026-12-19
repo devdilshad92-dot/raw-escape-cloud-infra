@@ -1,6 +1,8 @@
 from fastapi import APIRouter
 
+from app.api.routes.admin_analytics import admin_analytics_router
 from app.api.routes.admin_auth import admin_auth_router
+from app.api.routes.admin_automations import admin_automations_router
 from app.api.routes.admin_booking_actions import admin_booking_actions_router
 from app.api.routes.admin_cms import admin_cms_router
 from app.api.routes.admin_customers import admin_customers_router
@@ -38,7 +40,9 @@ from app.api.routes.system import status_router
 from app.api.routes.waitlist import admin_waitlist_router, public_waitlist_router
 
 api_router = APIRouter(prefix="/api")
+api_router.include_router(admin_analytics_router)
 api_router.include_router(admin_auth_router)
+api_router.include_router(admin_automations_router)
 api_router.include_router(admin_booking_actions_router)
 api_router.include_router(admin_change_requests_router)
 api_router.include_router(admin_cms_depth_router)
