@@ -37,6 +37,7 @@ from app.schemas.travel_credit import (
 )
 from app.services.cancellations import load_booking, refundable_for_cancellation
 from app.services.customers import link_customer
+from app.services.pauses import is_paused
 
 # No 0/O or 1/I/L: staff read these out over the phone.
 _CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -148,6 +149,7 @@ async def booking_credits(db: AsyncSession, booking_id: uuid.UUID) -> BookingCre
     if booking is None:
         raise NotFoundError("Booking was not found.")
     config = await get_travel_credit_config(db)
+    paused = await is_paused(db, "travel_credit_paused")
     today = today_ist()
     issued = (
         await db.execute(_credit_query().where(TravelCredit.source_booking_id == booking_id))
@@ -182,7 +184,7 @@ async def booking_credits(db: AsyncSession, booking_id: uuid.UUID) -> BookingCre
     ).all()
     owes = booking.status in TRAVELLING_STATUSES
     return BookingCreditsResponse(
-        enabled=config.enabled,
+        enabled=config.enabled and not paused,
         applied_paise=booking.credit_applied_paise,
         applied=[
             BookingCreditUse(credit_id=c_id, code=code, amount_paise=-int(total))
@@ -197,7 +199,7 @@ async def booking_credits(db: AsyncSession, booking_id: uuid.UUID) -> BookingCre
         usable=[
             _to_response(c, customer_name=name, reference=ref, today=today)
             for c, name, ref in usable
-            if available_paise(c, today) > 0
+            if not paused and available_paise(c, today) > 0
         ],
     )
 
@@ -240,6 +242,8 @@ async def issue_credit(
     booking = await load_booking(db, booking_id, for_update=True)
     if await _already_done(db, booking.id, idempotency_key):
         return await booking_credits(db, booking.id)
+    if await is_paused(db, "travel_credit_paused"):
+        raise ConflictError("Travel credit is paused for now.")
     config = await get_travel_credit_config(db)
     if not config.enabled or config.valid_months is None:
         raise ConflictError("Travel credit is switched off. A super admin can switch it on.")
@@ -302,6 +306,8 @@ async def redeem_credit(
     booking = await load_booking(db, booking_id, for_update=True)
     if await _already_done(db, booking.id, idempotency_key):
         return await booking_credits(db, booking.id)
+    if await is_paused(db, "travel_credit_paused"):
+        raise ConflictError("Travel credit is paused for now.")
     if booking.status not in TRAVELLING_STATUSES:
         raise ConflictError("Credit can only be used on a confirmed booking.")
     if amount_inr > booking.balance_due_inr:

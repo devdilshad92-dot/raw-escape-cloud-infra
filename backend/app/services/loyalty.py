@@ -28,6 +28,7 @@ from app.schemas.loyalty import (
     LoyaltyConfig,
     LoyaltyEntryResponse,
 )
+from app.services.pauses import is_paused
 
 _NON_GEAR_PURPOSES = (PaymentPurpose.BOOKING.value, PaymentPurpose.BALANCE.value)
 
@@ -341,6 +342,8 @@ async def validate_and_price_desk_redemption(
     config = await get_loyalty_config(db)
     if not config.enabled or config.inr_per_point <= 0:
         raise ConflictError("Loyalty programme is currently turned off.")
+    if await is_paused(db, "loyalty_paused"):
+        raise ConflictError("Loyalty points are paused for now.")
 
     if customer_id is None:
         raise ConflictError("A valid customer profile is required to redeem loyalty points.")

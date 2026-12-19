@@ -46,6 +46,7 @@ from app.models import (
 )
 from app.models.promo_code import PROMO_CODE_PATTERN
 from app.schemas.public import GearSelectionSchema
+from app.services.pauses import is_paused
 from app.services.public_catalog import clean_gear_items, clean_packages, format_inr
 
 PROMO_NOT_VALID_MESSAGE = "This promo code is not valid for this booking."
@@ -296,6 +297,7 @@ async def load_applicable_referral(
         settings_row is None
         or not settings_row.enable_squad_referrals
         or settings_row.referral_discount_inr <= 0
+        or settings_row.squad_referrals_paused
     ):
         raise PromoCodeError("Squad referral discounts are currently disabled.")
 
@@ -370,6 +372,8 @@ async def load_applicable_promo(
     With `for_update=True` the promo row is locked so concurrent reservations using the
     same code are serialized and cannot both take its last use.
     """
+    if await is_paused(db, "promo_codes_paused"):
+        raise PromoCodeError("Promo codes are paused for now.")
     code = normalize_promo_code(raw_code)
     current = now or datetime.now(UTC)
 

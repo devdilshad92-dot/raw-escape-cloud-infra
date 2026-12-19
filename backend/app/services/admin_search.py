@@ -34,6 +34,7 @@ from app.services.batch_access import is_batch_scoped
 from app.services.customers import resolve_active_customer
 from app.services.departures import ACTIVE_BOOKING_STATUSES
 from app.services.loyalty import available_points, get_loyalty_config
+from app.services.pauses import is_paused
 
 _PER_KIND_LIMIT = 5
 _NON_DIGITS_RE = re.compile(r"\D+")
@@ -271,7 +272,11 @@ async def lookup_customer_by_phone(
 
     loyalty: CustomerLookupLoyalty | None = None
     config = await get_loyalty_config(db)
-    if config.enabled and config.inr_per_point > 0:
+    if (
+        config.enabled
+        and config.inr_per_point > 0
+        and not await is_paused(db, "loyalty_paused")
+    ):
         customer = await db.scalar(select(Customer).where(Customer.phone == e164))
         if customer is not None:
             customer = await resolve_active_customer(db, customer)
