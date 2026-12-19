@@ -1695,23 +1695,42 @@ async def toggle_admin_booking_checkin(
         )
 
     now = datetime.now(UTC)
+    event_time = now
+    if payload.occurred_at is not None:
+        ts = payload.occurred_at
+        ts = ts.replace(tzinfo=UTC) if ts.tzinfo is None else ts.astimezone(UTC)
+        if ts > now + timedelta(minutes=5):
+            raise AppError(
+                "occurredAt cannot be in the future.",
+                status_code=422,
+                code="validation_error",
+            )
+        if ts < now - timedelta(hours=72):
+            raise AppError(
+                "occurredAt cannot be more than 72 hours old.",
+                status_code=422,
+                code="validation_error",
+            )
+        # Phone clocks often run slightly ahead; never store a future check-in.
+        event_time = min(ts, now)
+
     if payload.traveler_id is not None:
         target = next((t for t in booking.travelers if t.id == payload.traveler_id), None)
         if target is None:
             raise NotFoundError("Traveler was not found on this booking.")
-        target.checked_in_at = (target.checked_in_at or now) if payload.checked_in else None
+        target.checked_in_at = (target.checked_in_at or event_time) if payload.checked_in else None
         if payload.checked_in:
             target.no_show_at = None
         if len(booking.travelers) >= booking.seat_count and all(
             t.checked_in_at is not None for t in booking.travelers
         ):
-            booking.checked_in_at = booking.checked_in_at or now
+            booking.checked_in_at = booking.checked_in_at or event_time
         else:
             booking.checked_in_at = None
     elif payload.checked_in:
-        booking.checked_in_at = booking.checked_in_at or now
+        booking.checked_in_at = booking.checked_in_at or event_time
         for t in booking.travelers:
-            t.checked_in_at = t.checked_in_at or now
+            t.checked_in_at = t.checked_in_at or event_time
             t.no_show_at = None
     else:
         booking.checked_in_at = None
