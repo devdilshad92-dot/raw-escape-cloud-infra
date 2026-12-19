@@ -138,18 +138,15 @@ async def list_portal_trips(
     if not bookings:
         return []
     booking_ids = [b.id for b in bookings]
-    open_requests = (
+    requests = (
         await db.execute(
             select(ChangeRequest)
-            .where(
-                ChangeRequest.booking_id.in_(booking_ids),
-                ChangeRequest.status == ChangeRequestStatus.OPEN.value,
-            )
+            .where(ChangeRequest.booking_id.in_(booking_ids))
             .order_by(ChangeRequest.created_at.desc())
         )
     ).scalars().all()
     by_booking: dict[uuid.UUID, list[ChangeRequestResponse]] = {}
-    for req in open_requests:
+    for req in requests:
         by_booking.setdefault(req.booking_id, []).append(
             ChangeRequestResponse.model_validate(req)
         )
@@ -172,7 +169,7 @@ async def list_portal_trips(
                 total_amount_inr=booking.total_amount_inr,
                 balance_due_inr=booking.balance_due_inr,
                 share_token=create_booking_lookup_token(booking.public_reference),
-                open_change_requests=by_booking.get(booking.id, []),
+                change_requests=by_booking.get(booking.id, []),
             )
         )
     return out
