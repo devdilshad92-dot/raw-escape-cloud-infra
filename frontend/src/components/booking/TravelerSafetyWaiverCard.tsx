@@ -20,6 +20,8 @@ interface TravelerSafetyWaiverCardProps {
   booking: BookingReservation;
   auth: { email?: string; token?: string | null };
   onUpdated: (next: BookingReservation) => void;
+  /** Travellers sign a real waiver on this page, so the old tick box is not shown. */
+  signedWaivers?: boolean;
 }
 
 /**
@@ -30,14 +32,19 @@ export function TravelerSafetyWaiverCard({
   booking,
   auth,
   onUpdated,
+  signedWaivers = false,
 }: TravelerSafetyWaiverCardProps) {
   const leadTraveler = booking.travelers[0];
-  const [emergencyName, setEmergencyName] = useState(
-    leadTraveler?.emergencyContactName ?? '',
-  );
-  const [emergencyPhone, setEmergencyPhone] = useState(
-    leadTraveler?.emergencyContactPhone ?? '',
-  );
+  // Only what was typed here: the contacts form can change the same contact.
+  const [contactEdits, setContactEdits] = useState<{
+    name?: string;
+    phone?: string;
+    relationship?: string;
+  }>({});
+  const emergencyName = contactEdits.name ?? leadTraveler?.emergencyContactName ?? '';
+  const emergencyPhone = contactEdits.phone ?? leadTraveler?.emergencyContactPhone ?? '';
+  const emergencyRelationship =
+    contactEdits.relationship ?? leadTraveler?.emergencyContactRelationship ?? '';
   const [bloodGroup, setBloodGroup] = useState<BloodGroupOption | null>(
     (booking.bloodGroup as BloodGroupOption | null) ?? null,
   );
@@ -72,6 +79,10 @@ export function TravelerSafetyWaiverCard({
       setError('Enter a valid emergency contact phone number.');
       return;
     }
+    if (emergencyRelationship.trim().length < 2) {
+      setError('Enter how the emergency contact is related to the lead traveller.');
+      return;
+    }
 
     for (let i = 0; i < rosterTravelers.length; i += 1) {
       if (rosterTravelers[i].fullName.trim().length < 2) {
@@ -91,6 +102,7 @@ export function TravelerSafetyWaiverCard({
         {
           emergencyContactName: emergencyName.trim(),
           emergencyContactPhone: emergencyPhone.trim(),
+          emergencyContactRelationship: emergencyRelationship.trim(),
           bloodGroup,
           medicalNotes: medicalNotes.trim() || null,
           waiverAccepted,
@@ -109,8 +121,13 @@ export function TravelerSafetyWaiverCard({
         },
         auth,
       );
+      setContactEdits({});
       onUpdated(updated);
-      setFeedback('Safety details & waiver saved to your trek manifest.');
+      setFeedback(
+        signedWaivers
+          ? 'Safety details saved to your trek manifest.'
+          : 'Safety details & waiver saved to your trek manifest.',
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save safety details.');
     } finally {
@@ -133,7 +150,7 @@ export function TravelerSafetyWaiverCard({
             id="safety-waiver-heading"
             className="font-headline text-xl font-semibold text-[#0B1F17]"
           >
-            Traveler Safety &amp; Medical Waiver
+            {signedWaivers ? 'Traveler Safety Details' : <>Traveler Safety &amp; Medical Waiver</>}
           </h2>
         </div>
         <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EAF2EE] text-[#1E4635]">
@@ -151,7 +168,7 @@ export function TravelerSafetyWaiverCard({
               type="text"
               required
               value={emergencyName}
-              onChange={(e) => setEmergencyName(e.target.value)}
+              onChange={(e) => setContactEdits({ ...contactEdits, name: e.target.value })}
               placeholder="e.g. Suresh Nair"
               className="min-h-[44px] w-full rounded-xl border border-stone-300 bg-white px-3.5 font-body text-[16px] text-[#0B1F17] focus:border-[#1E4635] focus:outline-none"
             />
@@ -164,22 +181,30 @@ export function TravelerSafetyWaiverCard({
               type="tel"
               required
               value={emergencyPhone}
-              onChange={(e) => setEmergencyPhone(e.target.value)}
+              onChange={(e) => setContactEdits({ ...contactEdits, phone: e.target.value })}
               placeholder="+91 98765 43210"
               className="min-h-[44px] w-full rounded-xl border border-stone-300 bg-white px-3.5 font-mono text-[16px] text-[#0B1F17] focus:border-[#1E4635] focus:outline-none"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="font-label text-xs font-medium text-[#0B1F17]">
+              Relationship to the lead traveller
+            </span>
+            <input
+              type="text"
+              required
+              maxLength={40}
+              value={emergencyRelationship}
+              onChange={(e) => setContactEdits({ ...contactEdits, relationship: e.target.value })}
+              placeholder="e.g. Mother, friend"
+              className="min-h-[44px] w-full rounded-xl border border-stone-300 bg-white px-3.5 font-body text-[16px] text-[#0B1F17] focus:border-[#1E4635] focus:outline-none"
             />
           </label>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="font-label text-xs font-medium text-[#0B1F17]">
-            Blood Group
-          </span>
-          <div
-            role="group"
-            aria-label="Blood Group"
-            className="grid grid-cols-4 gap-2"
-          >
+          <span className="font-label text-xs font-medium text-[#0B1F17]">Blood Group</span>
+          <div role="group" aria-label="Blood Group" className="grid grid-cols-4 gap-2">
             {BLOOD_GROUPS.map((group) => {
               const selected = bloodGroup === group;
               return (
@@ -340,18 +365,20 @@ export function TravelerSafetyWaiverCard({
           </div>
         )}
 
-        <label className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-xl border border-stone-200 bg-[#F6F3EC]/70 p-3.5">
-          <input
-            type="checkbox"
-            checked={waiverAccepted}
-            onChange={(e) => setWaiverAccepted(e.target.checked)}
-            className="mt-0.5 h-5 w-5 shrink-0 rounded border-stone-400 accent-[#1E4635]"
-          />
-          <span className="font-body text-sm leading-snug text-[#0B1F17]">
-            I accept the <strong>Risk &amp; Indemnity Waiver</strong> and confirm all participants
-            are medically fit for high-altitude / forest trekking.
-          </span>
-        </label>
+        {!signedWaivers && (
+          <label className="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-xl border border-stone-200 bg-[#F6F3EC]/70 p-3.5">
+            <input
+              type="checkbox"
+              checked={waiverAccepted}
+              onChange={(e) => setWaiverAccepted(e.target.checked)}
+              className="mt-0.5 h-5 w-5 shrink-0 rounded border-stone-400 accent-[#1E4635]"
+            />
+            <span className="font-body text-sm leading-snug text-[#0B1F17]">
+              I accept the <strong>Risk &amp; Indemnity Waiver</strong> and confirm all participants
+              are medically fit for high-altitude / forest trekking.
+            </span>
+          </label>
+        )}
 
         {feedback && (
           <p role="status" className="font-body text-sm font-medium text-[#1E4635]">
@@ -369,10 +396,13 @@ export function TravelerSafetyWaiverCard({
           disabled={isSaving}
           className="min-h-[48px] w-full rounded-xl bg-[#1E4635] px-5 font-label text-sm font-semibold text-white transition-colors hover:bg-[#0B1F17] disabled:opacity-60"
         >
-          {isSaving ? 'Saving Safety Profile...' : 'Save Safety & Waiver Details'}
+          {isSaving
+            ? 'Saving Safety Profile...'
+            : signedWaivers
+              ? 'Save Safety Details'
+              : 'Save Safety & Waiver Details'}
         </button>
       </form>
     </section>
   );
 }
-

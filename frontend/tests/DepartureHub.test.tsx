@@ -90,6 +90,7 @@ function booking(overrides: Partial<BookingReservation> = {}): BookingReservatio
         phone: null,
         emergencyContactName: 'Ravi Menon',
         emergencyContactPhone: '+91 98450 00002',
+        emergencyContactRelationship: 'Brother',
       },
       {
         id: 't-2',
@@ -217,7 +218,12 @@ describe('EmergencyContactsForm', () => {
     const updated = booking({
       travelers: booking().travelers.map((t) =>
         t.id === 't-2'
-          ? { ...t, emergencyContactName: 'Sita Nair', emergencyContactPhone: '+91 90000 00000' }
+          ? {
+              ...t,
+              emergencyContactName: 'Sita Nair',
+              emergencyContactPhone: '+91 90000 00000',
+              emergencyContactRelationship: 'Mother',
+            }
           : t,
       ),
     });
@@ -236,6 +242,14 @@ describe('EmergencyContactsForm', () => {
       target: { value: ' +91 90000 00000 ' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save contacts' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Add how the contact is related to Meera Nair.',
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fireEvent.change(within(meera).getByLabelText('Relationship'), {
+      target: { value: ' Mother ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save contacts' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent('Contacts saved.');
     const [url, init] = fetchSpy.mock.calls[0];
@@ -244,8 +258,18 @@ describe('EmergencyContactsForm', () => {
     expect(init?.method).toBe('PUT');
     expect(JSON.parse(String(init?.body))).toEqual({
       contacts: [
-        { travelerId: 't-1', name: 'Ravi Menon', phone: '+91 98450 00002' },
-        { travelerId: 't-2', name: 'Sita Nair', phone: '+91 90000 00000' },
+        {
+          travelerId: 't-1',
+          name: 'Ravi Menon',
+          phone: '+91 98450 00002',
+          relationship: 'Brother',
+        },
+        {
+          travelerId: 't-2',
+          name: 'Sita Nair',
+          phone: '+91 90000 00000',
+          relationship: 'Mother',
+        },
       ],
     });
     expect(onUpdated).toHaveBeenCalledWith(updated);
@@ -303,6 +327,12 @@ describe('booking pass with the hub', () => {
     renderPass(booking(), SETTINGS);
     expect(await screen.findByTestId('departure-hub')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Emergency contacts' })).toBeInTheDocument();
+  });
+
+  it('still asks for emergency contacts when the hub is switched off', async () => {
+    renderPass(booking(), { ...SETTINGS, departureHub: null } as SiteSettings);
+    expect(await screen.findByRole('heading', { name: 'Emergency contacts' })).toBeInTheDocument();
+    expect(screen.queryByTestId('departure-hub')).not.toBeInTheDocument();
   });
 
   it('hides the hub when it is switched off or the booking is not confirmed', async () => {

@@ -11,6 +11,7 @@ import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
 import { PaymentHelpLink } from '../components/booking/PaymentHelpLink';
 import { PostBookingGearPanel } from '../components/booking/PostBookingGearPanel';
 import { DepartureHub } from '../components/booking/DepartureHub';
+import { BookingWaiverCard } from '../components/booking/BookingWaiverCard';
 import { EmergencyContactsForm } from '../components/booking/EmergencyContactsForm';
 import { SquadReferralCard } from '../components/booking/SquadReferralCard';
 import { TravelerSafetyWaiverCard } from '../components/booking/TravelerSafetyWaiverCard';
@@ -130,11 +131,14 @@ export function BookingConfirmationPage() {
 
   // Gear can be added to a confirmed booking until the trek starts, when the CMS allows it.
   const addonConfig = siteSettings?.postBookingAddons?.enabled ? siteSettings.postBookingAddons : null;
+  const [waiverInUse, setWaiverInUse] = useState(false);
   const todayIso = new Date().toLocaleDateString('en-CA');
   const hubConfig = siteSettings?.departureHub?.enabled ? siteSettings.departureHub : null;
   const showHub = Boolean(hubConfig && booking?.status === 'CONFIRMED');
   const canEditContacts = Boolean(
-    showHub && booking && booking.batch.startDate > todayIso && booking.travelers.length > 0,
+    booking?.status === 'CONFIRMED' &&
+      booking.batch.startDate > todayIso &&
+      booking.travelers.length > 0,
   );
   const canAddGear = Boolean(
     addonConfig && booking?.status === 'CONFIRMED' && booking.batch.startDate > todayIso,
@@ -484,8 +488,21 @@ export function BookingConfirmationPage() {
                     email: authEmail || booking.leadEmail,
                   }}
                   onUpdated={setBooking}
+                  signedWaivers={waiverInUse}
                 />
               )}
+
+            {booking.status === 'CONFIRMED' && booking.travelers.length > 0 && (
+              <BookingWaiverCard
+                key={`waiver-${booking.publicReference}`}
+                booking={booking}
+                auth={{
+                  token: queryToken ?? booking.lookupToken,
+                  email: authEmail || booking.leadEmail,
+                }}
+                onLoaded={setWaiverInUse}
+              />
+            )}
 
             {showHub && hubConfig && (
               <DepartureHub
@@ -496,7 +513,7 @@ export function BookingConfirmationPage() {
               />
             )}
 
-            {canEditContacts && hubConfig && (
+            {canEditContacts && (
               <EmergencyContactsForm
                 key={`emergency-${booking.publicReference}`}
                 booking={booking}
