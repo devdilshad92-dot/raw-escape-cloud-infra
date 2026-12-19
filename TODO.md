@@ -239,6 +239,18 @@ Status per feature group: `docs/admin_dashboard_3_master_plan.md`.
 
 ---
 
+### Trek Details 2.0 (plan: `docs/trek_details_2_master_plan.md`)
+
+- [x] Require weather location and daily altitude on published treks
+- [x] Batch 1: itinerary details, quick facts, section links, gallery, departures, booking card and sheet
+- [ ] Fill in the missing weather locations and altitudes (the Trips list shows what each trek lacks)
+- [ ] Batch 2: storytelling content
+- [ ] Batch 3: trust and conversion
+- [ ] Batch 4: CMS layout, analytics, SEO and speed
+- [ ] Batch 5: full QA
+
+---
+
 ## Phase 3: Docker, AWS Terraform & CI/CD
 
 **Branches:** `infra/terraform-aws`, `ci/github-actions`

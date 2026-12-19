@@ -74,14 +74,24 @@ this repository. Those items wait for it or for a decision to build them here.
 ### Batch 1: existing data and UX
 
 - [x] Weather and elevation required to publish (backend)
-- [ ] Admin: required fields, missing-details list, drafts load their itinerary
-- [ ] Itinerary: altitude, distance, stay, meals, expand all
-- [ ] Quick facts
-- [ ] Section navigation and section links
-- [ ] Gallery grid, zoom, lazy loading
-- [ ] Departure and package cards
-- [ ] Booking card, booking sheet, one shared selection
-- [ ] Native share
+- [x] Admin: required fields, missing-details list, drafts load their itinerary
+- [x] Itinerary: altitude, distance, stay, meals, expand all
+- [x] Quick facts
+- [x] Section navigation and section links
+- [x] Gallery grid, zoom, lazy loading
+- [x] Departure and package cards
+- [x] Booking card, booking sheet, one shared selection
+- [x] Native share
+
+Built 2026-12-19, waiting for owner review. Notes:
+
+- One hook, `useTrekBookingSelection`, holds the date, package, travellers and gear for every
+  control. Totals come only from the server quote; if it fails the page says the total is
+  confirmed at checkout.
+- From 1024px the booking card replaces the bottom bar. Below that, the bar opens a booking sheet.
+- Seats are checked again when a visitor returns to the tab after a minute, and a changed date or
+  package is explained.
+- Not measured yet: LCP, CLS, INP and a full accessibility audit (Batch 5). Not tested on a real phone.
 
 ### Batch 2: storytelling content
 
