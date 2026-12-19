@@ -112,6 +112,7 @@ _SETTINGS_SNAPSHOT_FIELDS: tuple[str, ...] = (
     "brochure_email",
     "brochure_website",
     "brochure_watermark_opacity",
+    "brochure_copy",
     "featured_brochure_template",
     "featured_brochure_badge_label",
 )

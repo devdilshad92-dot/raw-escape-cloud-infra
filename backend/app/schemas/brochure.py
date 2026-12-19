@@ -7,7 +7,8 @@ from app.core.url_safety import validate_link
 from app.schemas.public import CamelModel
 
 # Every template can be saved as a trip's theme (uppercase in the database, lowercase as the
-# template key). Magazine templates share magazine.html.j2; the classic three use brochure.html.j2.
+# template key). Magazine templates share magazine.html.j2, the classic three use brochure.html.j2
+# and Signature is assembled from the section files in templates/signature/.
 BrochureTemplate = Literal[
     "emerald_expedition",
     "desert_royal",
@@ -19,6 +20,7 @@ BrochureTemplate = Literal[
     "himalayan_sunrise",
     "misty_highlands",
     "nomad_journal",
+    "signature_editorial",
 ]
 MAGAZINE_TEMPLATES: tuple[str, ...] = (
     "emerald_expedition",
@@ -30,7 +32,8 @@ MAGAZINE_TEMPLATES: tuple[str, ...] = (
     "nomad_journal",
 )
 CLASSIC_TEMPLATES: tuple[str, ...] = ("editorial_heritage", "alpine_minimal", "midnight_expedition")
-BROCHURE_TEMPLATES: tuple[str, ...] = MAGAZINE_TEMPLATES + CLASSIC_TEMPLATES
+SIGNATURE_TEMPLATES: tuple[str, ...] = ("signature_editorial",)
+BROCHURE_TEMPLATES: tuple[str, ...] = MAGAZINE_TEMPLATES + CLASSIC_TEMPLATES + SIGNATURE_TEMPLATES
 
 BrochureThemeValue = Literal[
     "EMERALD_EXPEDITION",
@@ -43,10 +46,16 @@ BrochureThemeValue = Literal[
     "HIMALAYAN_SUNRISE",
     "MISTY_HIGHLANDS",
     "NOMAD_JOURNAL",
+    "SIGNATURE_EDITORIAL",
 ]
 BROCHURE_THEMES: tuple[str, ...] = tuple(key.upper() for key in BROCHURE_TEMPLATES)
 BrochureCoverLayoutValue = Literal["FULL_BLEED", "EDITORIAL_COLLAGE"]
 BrochureExportProfile = Literal["whatsapp", "standard", "print"]
+# "auto" picks by the number of days.
+ItineraryDensity = Literal["auto", "editorial", "compact"]
+ImageQualityRating = Literal["excellent", "good", "acceptable", "limited", "low"]
+# How much of a stay a customer may see. The internal property name is never printed.
+HotelDisclosure = Literal["CATEGORY_ONLY", "INDICATIVE", "CONFIRMED"]
 BrochureIssueSeverity = Literal["blocking", "warning", "suggestion"]
 DEFAULT_BROCHURE_THEME: BrochureThemeValue = "EMERALD_EXPEDITION"
 DEFAULT_BROCHURE_COVER_LAYOUT: BrochureCoverLayoutValue = "EDITORIAL_COLLAGE"
@@ -97,10 +106,47 @@ class TripHighlightSchema(CamelModel):
 class HotelDetailSchema(CamelModel):
     city: str = Field(min_length=1, max_length=80)
     nights: int = Field(default=1, ge=0, le=30)
-    property_name: str = Field(min_length=1, max_length=120)
+    # Staff reference only. Brochures print `display_name`, never this.
+    property_name: str = Field(default="", max_length=120)
     room_basis: str = Field(default="", max_length=80)
+    disclosure: HotelDisclosure = "CATEGORY_ONLY"
+    # Approved customer-facing details.
+    display_name: str = Field(default="", max_length=120)
+    property_category: str = Field(default="", max_length=60)
+    meal_plan: str = Field(default="", max_length=60)
+    amenities: list[str] = Field(default_factory=list, max_length=8)
+    # Printed only when the disclosure allows the property to be identified.
+    description: str = Field(default="", max_length=300)
+    image_url: str | None = Field(default=None, max_length=500)
+    # Printed only for confirmed stays.
+    check_in: str = Field(default="", max_length=20)
+    check_out: str = Field(default="", max_length=20)
 
-    _clean = field_validator("city", "property_name", "room_basis", mode="before")(_strip)
+    _clean = field_validator(
+        "city",
+        "property_name",
+        "room_basis",
+        "display_name",
+        "property_category",
+        "meal_plan",
+        "description",
+        "check_in",
+        "check_out",
+        mode="before",
+    )(_strip)
+
+    @field_validator("amenities")
+    @classmethod
+    def clean_amenities(cls, items: list[str]) -> list[str]:
+        cleaned = [" ".join(item.split()) for item in items]
+        if any(len(item) > 40 for item in cleaned):
+            raise ValueError("Each amenity must be 40 characters or fewer.")
+        return list(dict.fromkeys(item for item in cleaned if item))
+
+    @field_validator("image_url")
+    @classmethod
+    def validate_image_url(cls, value: str | None) -> str | None:
+        return validate_link(value, allow_relative=True, field_label="Hotel photo URL") or None
 
 
 class BrochureSectionsSchema(CamelModel):
@@ -142,12 +188,47 @@ def clean_trip_highlights(raw: Any) -> list[dict[str, Any]]:
 
 
 def clean_hotel_details(raw: Any) -> list[dict[str, Any]]:
+    """Every stored field, for admin screens only. Brochures use `public_hotel_rows`."""
     rows = []
     for item in raw or []:
         try:
             rows.append(HotelDetailSchema.model_validate(item).model_dump(by_alias=True))
         except ValueError:
             continue
+    return rows[:MAX_HOTEL_DETAILS]
+
+
+def public_hotel_rows(raw: Any) -> list[dict[str, Any]]:
+    """Stays as a customer may see them.
+
+    The internal property name is left out of every row. A named disclosure without an approved
+    display name is treated as category only, so nothing internal can stand in for it.
+    """
+    rows = []
+    for item in raw or []:
+        try:
+            hotel = HotelDetailSchema.model_validate(item)
+        except ValueError:
+            continue
+        named = hotel.disclosure != "CATEGORY_ONLY" and bool(hotel.display_name)
+        confirmed = named and hotel.disclosure == "CONFIRMED"
+        rows.append(
+            {
+                "city": hotel.city,
+                "nights": hotel.nights,
+                "category": hotel.property_category,
+                "room_basis": hotel.room_basis,
+                "meal_plan": hotel.meal_plan,
+                "amenities": hotel.amenities,
+                "name": hotel.display_name if named else "",
+                "description": hotel.description if named else "",
+                "image_url": hotel.image_url if named else None,
+                "check_in": hotel.check_in if confirmed else "",
+                "check_out": hotel.check_out if confirmed else "",
+                "indicative": named and not confirmed,
+                "confirmed": confirmed,
+            }
+        )
     return rows[:MAX_HOTEL_DETAILS]
 
 
@@ -195,7 +276,53 @@ def resolve_brochure_cancellation_policy(raw: Any) -> BrochureCancellationPolicy
     return policy if policy.intro or policy.items else None
 
 
+class BrochureCopySchema(CamelModel):
+    """Headings and closing lines of the Signature brochure. Blank values use the defaults."""
+
+    # Small line on the cover; blank prints the site title.
+    collection_label: str = Field(default="", max_length=60)
+    intro_heading: str = Field(default="The journey", max_length=80)
+    moments_heading: str = Field(default="Moments along the way", max_length=80)
+    itinerary_heading: str = Field(default="Day by day", max_length=80)
+    stays_heading: str = Field(default="Where you stay", max_length=80)
+    inclusions_heading: str = Field(default="What is included", max_length=80)
+    investment_heading: str = Field(default="Price and dates", max_length=80)
+    essentials_heading: str = Field(default="Before you travel", max_length=80)
+    terms_heading: str = Field(default="Terms and cancellation", max_length=80)
+    closing_heading: str = Field(default="Join us on the trail", max_length=80)
+    closing_text: str = Field(default="", max_length=240)
+    similar_property_note: str = Field(
+        default="Named properties are indicative. A similar property may be confirmed.",
+        max_length=200,
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def blanks_use_defaults(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        cleaned = {key: _strip(value) for key, value in data.items()}
+        return {key: value for key, value in cleaned.items() if value not in ("", None)}
+
+
+def resolve_brochure_copy(raw: Any) -> BrochureCopySchema:
+    """Stored brochure copy, or the defaults when missing or no longer valid."""
+    if isinstance(raw, dict):
+        try:
+            return BrochureCopySchema.model_validate(raw)
+        except ValueError:
+            pass
+    return BrochureCopySchema()
+
+
 MAX_BROCHURE_PRICE_INR = 10_000_000
+
+
+class FocalPoint(CamelModel):
+    """Point of a photo that crops keep in view, as fractions from the top left."""
+
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
 
 
 class BrochureBatchDate(CamelModel):
@@ -226,6 +353,9 @@ class AdminBrochureRequest(CamelModel):
     export_profile: BrochureExportProfile = "standard"
     accent_color_hex: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
     cover_image_url: str | None = Field(default=None, max_length=500)
+    # For this document only; null uses the focal point saved in the media library.
+    cover_focal_point: FocalPoint | None = None
+    itinerary_density: ItineraryDensity = "auto"
     prepared_for: str | None = Field(default=None, max_length=120)
     custom_price_inr: int | None = Field(default=None, ge=0, le=MAX_BROCHURE_PRICE_INR)
     custom_original_price_inr: int | None = Field(default=None, gt=0, le=MAX_BROCHURE_PRICE_INR)
@@ -288,8 +418,21 @@ class BrochureIssue(CamelModel):
     section: str
 
 
+class BrochureImageQuality(CamelModel):
+    """Print resolution of one photo at the size and crop it is printed."""
+
+    placement: str
+    url: str
+    width: int | None
+    height: int | None
+    # Null when the photo is not in the media library, so its size is unknown.
+    effective_dpi: int | None
+    rating: ImageQualityRating | None
+
+
 class BrochureCheckResponse(CamelModel):
     """Preflight check result; `canExport` is false only when a blocking issue exists."""
 
     issues: list[BrochureIssue]
     can_export: bool
+    images: list[BrochureImageQuality] = Field(default_factory=list)

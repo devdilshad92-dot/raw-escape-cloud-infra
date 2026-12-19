@@ -81,6 +81,7 @@ from app.schemas.brochure import (
     clean_hotel_details,
     clean_trip_highlights,
     resolve_brochure_cancellation_policy,
+    resolve_brochure_copy,
     resolve_brochure_sections,
 )
 from app.schemas.public import (
@@ -162,6 +163,7 @@ def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
         brochure_cancellation_policy=resolve_brochure_cancellation_policy(
             row.brochure_cancellation_policy
         ),
+        brochure_copy=resolve_brochure_copy(row.brochure_copy),
         brochure_phones=[p for p in (row.brochure_phones or []) if isinstance(p, str) and p],
         brochure_email=row.brochure_email,
         brochure_website=row.brochure_website,
