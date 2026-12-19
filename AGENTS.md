@@ -662,6 +662,24 @@ relevant.
 For infrastructure changes, include a reviewed Terraform plan and
 cost/security considerations.
 
+## Balanced Model Routing (Opus 5.5 + agy Helium-High)
+
+For Claude Code only; other agents, including `agy`, ignore this section. It is
+standing permission to start the `agy-executor` subagent
+(`~/.claude/agents/agy-executor.md`).
+
+- **Delegate to `agy-executor`:** reading files over 200 lines, codebase-wide
+    searches, multi-file implementations, boilerplate, and running or fixing
+    test suites.
+- **Keep on Opus 5.5:** upfront architectural plans, debugging stuck issues, and
+    inspecting `git diff` on critical business logic or security paths (payments,
+    seats, authorization, migrations) before finishing. Opus makes the commits.
+- **Check the result:** a subagent report is a lead, not proof. Confirm test
+    results with one final run that prints only result lines.
+- **One writer at a time:** do not edit files while `agy-executor` is writing.
+- **Context hygiene:** never echo full files in chat, and remind the user to run
+    `/compact` after completing a major feature.
+
 ------------------------------------------------------------------------
 
 **Core principle:** Build the smallest secure and reliable solution that
