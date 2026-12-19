@@ -16,3 +16,6 @@ export function useMediaQuery(query: string): boolean {
 
 /** Tailwind `md` breakpoint: side drawers at 768px and up, bottom sheets below. */
 export const MD_UP = '(min-width: 768px)';
+
+/** Tailwind `lg` breakpoint: the trek page shows its booking card beside the content. */
+export const LG_UP = '(min-width: 1024px)';
