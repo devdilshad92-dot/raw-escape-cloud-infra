@@ -46,6 +46,7 @@ from app.schemas.public import PickupPointSchema
 from app.services.cancellation_policies import policy_snapshot_for
 from app.services.customers import link_customer
 from app.services.leads import convert_leads_for_booking
+from app.services.pauses import is_paused
 from app.services.pricing import (
     PromoCodeError,
     advance_total_for,
@@ -592,6 +593,7 @@ async def create_seat_reservation(
         promo=promo,
         referral_code=referrer_booking.squad_referral_code if referrer_booking else None,
         referral_discount_target=referral_discount_target,
+        group_discount_paused=await is_paused(db, "group_discounts_paused"),
     )
     fare_upfront_inr, balance_inr = payment_split(
         payload.payment_option,
@@ -769,6 +771,7 @@ async def quote_booking_price(
             if referral_via_promo:
                 promo_error = exc.message
 
+    group_paused = await is_paused(db, "group_discounts_paused")
     price = calculate_price(
         unit_price_inr=seat_pricing.unit_price_inr,
         seat_count=payload.seat_count,
@@ -776,6 +779,7 @@ async def quote_booking_price(
         promo=promo,
         referral_code=referrer_booking.squad_referral_code if referrer_booking else None,
         referral_discount_target=referral_discount_target,
+        group_discount_paused=group_paused,
     )
     advance_total = advance_total_for(
         seat_pricing.advance_amount_inr, price.seat_count, price.total_inr
@@ -791,7 +795,9 @@ async def quote_booking_price(
         subtotal_inr=price.subtotal_inr,
         group_discount_percent=price.group_discount_percent,
         group_discount_inr=price.group_discount_inr,
-        group_discount_min_seats=batch.trip.group_discount_min_seats,
+        group_discount_min_seats=(
+            None if group_paused else batch.trip.group_discount_min_seats
+        ),
         promo_code=price.promo_code,
         promo_discount_inr=price.promo_discount_inr,
         promo_error=promo_error,

@@ -113,6 +113,7 @@ from app.services.content_versions import (
 from app.services.departures import ACTIVE_BOOKING_STATUSES
 from app.services.leads import convert_leads_for_booking
 from app.services.locations import ensure_itinerary_locations_for_trip, ensure_location_for_trip
+from app.services.pauses import is_paused
 from app.services.public_catalog import clean_gear_items, clean_packages, clean_packing_list
 from app.services.redirects import create_slug_redirect, rename_trip_references
 from app.services.trail_details import (
@@ -1533,6 +1534,7 @@ async def create_admin_offline_booking(
         trip=trip,
         unit_price_inr=seat_pricing.unit_price_inr,
         seat_count=payload.seat_count,
+        group_discount_paused=await is_paused(db, "group_discounts_paused"),
     )
     max_manual_discount = max(0, price.subtotal_inr - price.group_discount_inr)
     if payload.manual_discount_inr > max_manual_discount:
