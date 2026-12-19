@@ -168,6 +168,13 @@ class Settings(BaseSettings):
         ),
     )
 
+    local_private_dir: str = Field(
+        default="private-media",
+        description=(
+            "Local-dev folder for private documents when S3_PRIVATE_BUCKET is unset; never served."
+        ),
+    )
+
     public_site_url: str = Field(
         default="http://localhost:3000",
         description="Public customer website origin used for absolute URLs such as the sitemap.",
