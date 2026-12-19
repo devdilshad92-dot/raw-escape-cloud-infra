@@ -173,6 +173,8 @@ class SiteSettings(TimestampMixin, Base):
     online_booking_paused_message: Mapped[str | None] = mapped_column(String(300), nullable=True)
     # Departure readiness checklist and alert thresholds (managed separately from CMS settings).
     operations_config: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Loyalty programme settings (super admin only; off by default).
+    loyalty_config: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     lead_popup_delay_seconds: Mapped[int] = mapped_column(
         Integer, nullable=False, default=6, server_default="6"
     )

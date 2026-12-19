@@ -45,6 +45,16 @@ from app.models.finance import (
     FinanceEntry,
     FinanceEntryKind,
 )
+from app.models.loyalty import LoyaltyEntry, LoyaltyEntryKind
+from app.models.messaging import (
+    Campaign,
+    CampaignStatus,
+    MessageChannel,
+    MessageLog,
+    MessageStatus,
+    MessageTemplate,
+    MessageTemplateKind,
+)
 from app.models.payment import Payment, PaymentPurpose, Refund, WebhookEvent
 from app.models.productivity import (
     AdminNotification,
@@ -109,9 +119,18 @@ __all__ = [
     "IncidentSeverity",
     "IncidentStatus",
     "LeadGroupSize",
+    "Campaign",
+    "CampaignStatus",
     "LeadScore",
     "LeadSourceChannel",
     "LeadStatus",
+    "LoyaltyEntry",
+    "LoyaltyEntryKind",
+    "MessageChannel",
+    "MessageLog",
+    "MessageStatus",
+    "MessageTemplate",
+    "MessageTemplateKind",
     "Payment",
     "PaymentPurpose",
     "PromoCode",
