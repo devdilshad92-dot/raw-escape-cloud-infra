@@ -26,6 +26,7 @@ from app.models import (
     SiteSettings,
     Traveler,
 )
+from app.models.trip import is_trip_published_now
 from app.schemas.booking import (
     ID_MASK_CHAR,
     BookingBatchSummarySchema,
@@ -511,7 +512,7 @@ async def create_seat_reservation(
         .with_for_update()
     )
     batch = batch_res.scalar_one_or_none()
-    if batch is None or not batch.is_published or not batch.trip.is_published:
+    if batch is None or not batch.is_published or not is_trip_published_now(batch.trip):
         raise NotFoundError("Departure batch was not found.")
     ensure_trip_open_for_booking(batch.trip)
 
@@ -689,7 +690,7 @@ async def quote_booking_price(
             select(Batch).options(selectinload(Batch.trip)).where(Batch.id == payload.batch_id)
         )
     ).scalar_one_or_none()
-    if batch is None or not batch.is_published or not batch.trip.is_published:
+    if batch is None or not batch.is_published or not is_trip_published_now(batch.trip):
         raise NotFoundError("Departure batch was not found.")
     ensure_trip_open_for_booking(batch.trip)
     seat_pricing = resolve_seat_pricing(batch, batch.trip, payload.package_id)

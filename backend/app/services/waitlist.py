@@ -29,6 +29,7 @@ from app.core.phone import to_e164
 from app.core.rate_limit import waitlist_rate_limiter
 from app.integrations.whatsapp.client import NotificationGateway
 from app.models import AdminUser, AuditLog, Batch, BatchWaitlistEntry, Customer
+from app.models.trip import is_trip_published_now
 from app.schemas.waitlist import (
     AdminWaitlistEntryResponse,
     WaitlistJoinRequest,
@@ -61,7 +62,7 @@ async def join_waitlist(
             select(Batch).options(selectinload(Batch.trip)).where(Batch.id == batch_id)
         )
     ).scalar_one_or_none()
-    if batch is None or not batch.is_published or not batch.trip.is_published:
+    if batch is None or not batch.is_published or not is_trip_published_now(batch.trip):
         raise NotFoundError("Departure batch was not found.")
     ensure_trip_open_for_booking(batch.trip)
     if batch.start_date < today_ist() or batch.status not in {"OPEN", "FULL"}:

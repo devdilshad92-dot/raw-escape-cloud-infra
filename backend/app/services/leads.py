@@ -24,6 +24,7 @@ from app.models import (
     SiteSettings,
     Trip,
 )
+from app.models.trip import publicly_listed
 from app.schemas.leads import (
     AdminLeadResponse,
     AdminLeadUpdateRequest,
@@ -99,7 +100,7 @@ def sheet_row(lead: EnquiryLead) -> dict[str, Any]:
 async def _trip_exists(db: AsyncSession, slug: str | None) -> bool:
     if not slug:
         return False
-    found = await db.scalar(select(Trip.id).where(Trip.slug == slug, Trip.is_published.is_(True)))
+    found = await db.scalar(select(Trip.id).where(Trip.slug == slug, publicly_listed()))
     return found is not None
 
 
