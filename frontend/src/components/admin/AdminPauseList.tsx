@@ -27,6 +27,11 @@ const ITEMS: { key: keyof PauseFlags; label: string; help: string; superAdminOnl
     help: "While paused, friends' codes give no discount and the sharing card is hidden.",
   },
   {
+    key: 'groupDiscountsPaused',
+    label: 'Group discounts',
+    help: "While paused, no trek gives its group discount, on the website or at the desk. Each trek's own setting is kept, and bookings already made keep their price.",
+  },
+  {
     key: 'loyaltyPaused',
     label: 'Loyalty points',
     help: 'While paused, points cannot be used. Customers keep them, still earn them, and expiry dates do not change.',

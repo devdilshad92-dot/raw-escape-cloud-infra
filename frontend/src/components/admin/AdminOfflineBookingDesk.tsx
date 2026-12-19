@@ -186,6 +186,7 @@ export function AdminOfflineBookingDesk({
   /** null until the server has answered; only a real answer may say payments are off. */
   const [razorpayConfigured, setRazorpayConfigured] = useState<boolean | null>(null);
   const [paymentsPaused, setPaymentsPaused] = useState(false);
+  const [groupDiscountsPaused, setGroupDiscountsPaused] = useState(false);
 
   const loadDrafts = async (signal?: AbortSignal) => {
     setDraftsLoading(true);
@@ -216,6 +217,7 @@ export function AdminOfflineBookingDesk({
         if (!controller.signal.aborted) {
           setRazorpayConfigured(Boolean(status.razorpayConfigured));
           setPaymentsPaused(status.onlinePaymentsPaused === true);
+          setGroupDiscountsPaused(status.groupDiscountsPaused === true);
         }
       } catch {
         // Unknown stays unknown: no link and no wrong claim about the setup.
@@ -356,6 +358,7 @@ export function AdminOfflineBookingDesk({
   const unitPrice = activePackage?.priceInr ?? selectedBatch?.priceInr ?? 0;
   const subtotal = unitPrice * seatCount;
   const groupDiscount =
+    !groupDiscountsPaused &&
     selectedTrip?.groupDiscountMinSeats &&
     selectedTrip?.groupDiscountPercent &&
     seatCount >= selectedTrip.groupDiscountMinSeats

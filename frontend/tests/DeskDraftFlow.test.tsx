@@ -144,4 +144,30 @@ describe('WhatsApp Desk drafts', () => {
     expect(await screen.findByText(/saved\. Drafts hold no seats/)).toBeInTheDocument();
     expect(calls.filter((c) => c.method === 'POST').map((c) => c.body?.label)).toEqual(['Asha K']);
   });
+
+  it.each([
+    [false, '₹4,679'],
+    [true, '₹5,198'],
+  ])('prices a group at the desk with the discount paused: %s', async (paused, total) => {
+    mockApi('b-second');
+    const base = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) =>
+      String(input).endsWith('/online-booking')
+        ? json({ enabled: true, razorpayConfigured: true, groupDiscountsPaused: paused })
+        : base(input, init),
+    );
+    render(
+      <AdminOfflineBookingDesk
+        batches={BATCHES}
+        trips={TRIPS.map((t) => ({ ...t, groupDiscountMinSeats: 2, groupDiscountPercent: 10 }))}
+        bookings={[]}
+        getToken={async () => 'tok'}
+        onBookingsChange={() => {}}
+        canRecordBalance
+        leaderAdminId={null}
+      />,
+    );
+    await openDraft();
+    await waitFor(() => expect(document.body.textContent).toContain(total));
+  });
 });

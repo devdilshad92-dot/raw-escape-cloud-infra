@@ -190,6 +190,7 @@ export interface PauseFlags {
   onlinePaymentsPaused: boolean;
   promoCodesPaused: boolean;
   squadReferralsPaused: boolean;
+  groupDiscountsPaused: boolean;
   loyaltyPaused: boolean;
   travelCreditPaused: boolean;
 }

@@ -92,6 +92,7 @@ describe('AdminOnlineBookingSwitch', () => {
       onlinePaymentsPaused: false,
       promoCodesPaused: false,
       squadReferralsPaused: false,
+      groupDiscountsPaused: false,
       loyaltyPaused: false,
       travelCreditPaused: false,
     };
@@ -123,11 +124,18 @@ describe('AdminOnlineBookingSwitch', () => {
     render(<AdminOnlineBookingSwitch getToken={getToken} canManage isSuperAdmin />);
     fireEvent.click(await screen.findByRole('button', { name: 'Resume promo codes' }));
     expect(await screen.findByRole('button', { name: 'Pause promo codes' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Pause group discounts' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Resume group discounts' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Pause group discounts' }));
+    await screen.findByRole('button', { name: 'Resume group discounts' });
     fireEvent.click(screen.getByRole('button', { name: 'Pause travel credit' }));
     expect(await screen.findByRole('button', { name: 'Resume travel credit' })).toBeInTheDocument();
     expect(sent).toEqual([
       { promoCodesPaused: true },
       { promoCodesPaused: false },
+      { groupDiscountsPaused: true },
+      { groupDiscountsPaused: false },
+      { groupDiscountsPaused: true },
       { travelCreditPaused: true },
     ]);
 
