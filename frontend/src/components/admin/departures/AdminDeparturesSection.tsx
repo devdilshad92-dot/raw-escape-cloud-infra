@@ -106,7 +106,11 @@ export function AdminDeparturesSection({
       </div>
 
       {settingsOpen && canEditOperationsSettings && (
-        <OperationsSettingsEditor getToken={getToken} onSaved={() => void loadList()} />
+        <OperationsSettingsEditor
+          getToken={getToken}
+          canEditExpenseThreshold={role === 'super_admin'}
+          onSaved={() => void loadList()}
+        />
       )}
 
       {showLeaderAttention && (

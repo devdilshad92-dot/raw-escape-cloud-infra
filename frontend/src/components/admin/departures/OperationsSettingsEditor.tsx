@@ -6,6 +6,8 @@ import type { ChecklistItem, OperationsConfig } from '../../../types/departures'
 interface OperationsSettingsEditorProps {
   getToken: () => Promise<string | null>;
   onSaved?: () => void;
+  /** Only super admin may edit the expense approval threshold; ops sees it read-only and omits it on save. */
+  canEditExpenseThreshold?: boolean;
 }
 
 const INPUT_CLASS =
@@ -27,8 +29,13 @@ function slugifyKey(label: string, existingKeys: Set<string>): string {
   return candidate;
 }
 
-export function OperationsSettingsEditor({ getToken, onSaved }: OperationsSettingsEditorProps) {
+export function OperationsSettingsEditor({
+  getToken,
+  onSaved,
+  canEditExpenseThreshold = false,
+}: OperationsSettingsEditorProps) {
   const [config, setConfig] = useState<OperationsConfig | null>(null);
+  const [thresholdInput, setThresholdInput] = useState('');
   const [newLabel, setNewLabel] = useState('');
   const [newMandatory, setNewMandatory] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
@@ -42,7 +49,13 @@ export function OperationsSettingsEditor({ getToken, onSaved }: OperationsSettin
     try {
       const token = await getToken();
       if (!token) throw new Error('Session expired.');
-      setConfig(await fetchOperationsSettings(token));
+      const loaded = await fetchOperationsSettings(token);
+      setConfig(loaded);
+      setThresholdInput(
+        loaded.expenseApprovalThresholdInr != null
+          ? String(loaded.expenseApprovalThresholdInr)
+          : '',
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load settings.');
     } finally {
@@ -133,8 +146,32 @@ export function OperationsSettingsEditor({ getToken, onSaved }: OperationsSettin
     try {
       const token = await getToken();
       if (!token) throw new Error('Session expired.');
-      const saved = await updateOperationsSettings(token, config);
+      const { expenseApprovalThresholdInr: _ignored, ...rest } = config;
+      void _ignored;
+      let payload: OperationsConfig;
+      if (canEditExpenseThreshold) {
+        const trimmed = thresholdInput.trim();
+        let parsedThreshold: number | null = null;
+        if (trimmed !== '') {
+          if (!/^\d+$/.test(trimmed)) {
+            setError('Expense approval threshold must be a whole number in ₹, or empty for off.');
+            setIsSaving(false);
+            return;
+          }
+          parsedThreshold = Number.parseInt(trimmed, 10);
+        }
+        payload = { ...rest, expenseApprovalThresholdInr: parsedThreshold };
+      } else {
+        // Ops sees the threshold read-only and MUST omit it when saving.
+        payload = rest;
+      }
+      const saved = await updateOperationsSettings(token, payload);
       setConfig(saved);
+      setThresholdInput(
+        saved.expenseApprovalThresholdInr != null
+          ? String(saved.expenseApprovalThresholdInr)
+          : '',
+      );
       setNotice('Checklist and alert settings saved.');
       onSaved?.();
     } catch (err) {
@@ -374,6 +411,37 @@ export function OperationsSettingsEditor({ getToken, onSaved }: OperationsSettin
             className={`${INPUT_CLASS} tabular-nums`}
           />
         </label>
+        <div className="flex flex-col gap-1.5 text-sm font-semibold text-admin-gray-800">
+          <label htmlFor="ops-expense-threshold">
+            Expense approval threshold (₹)
+          </label>
+          {canEditExpenseThreshold ? (
+            <input
+              id="ops-expense-threshold"
+              type="text"
+              inputMode="numeric"
+              placeholder="Off (empty)"
+              value={thresholdInput}
+              onChange={(e) => setThresholdInput(e.target.value)}
+              className={`${INPUT_CLASS} tabular-nums`}
+            />
+          ) : (
+            <div
+              id="ops-expense-threshold"
+              aria-readonly="true"
+              className="flex min-h-[44px] items-center rounded-xl border border-admin-gray-200 bg-admin-gray-100 px-3 text-base font-normal text-admin-gray-700 tabular-nums"
+            >
+              {config.expenseApprovalThresholdInr != null
+                ? `₹${config.expenseApprovalThresholdInr.toLocaleString('en-IN')}`
+                : 'Off'}
+            </div>
+          )}
+          <span className="text-xs font-normal text-admin-gray-500">
+            {canEditExpenseThreshold
+              ? 'Leave empty to turn approvals off. Non-finance expenses above this amount need finance approval.'
+              : 'Only super admins can change this threshold.'}
+          </span>
+        </div>
       </div>
 
       <div>

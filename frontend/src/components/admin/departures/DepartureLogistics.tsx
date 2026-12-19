@@ -1,11 +1,15 @@
-import { Phone } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { Phone, Search, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { useFocusTrap } from '../../../hooks/useFocusTrap';
 import { saveDepartureOperations } from '../../../services/departuresApi';
+import { fetchVendorDirectory } from '../../../services/financeOpsApi';
 import type {
   BatchOperationsUpdateInput,
   DepartureDetailResponse,
   DepartureOperationsResponse,
 } from '../../../types/departures';
+import type { VendorDirectoryItem } from '../../../types/financeOps';
 
 interface DepartureLogisticsProps {
   departure: DepartureDetailResponse;
@@ -82,6 +86,7 @@ export function DepartureLogistics({
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [pickerCategory, setPickerCategory] = useState<'TRANSPORT' | 'STAY' | null>(null);
 
   const dirty = canEdit && !isSameDraft(draft, baseline);
 
@@ -262,6 +267,18 @@ export function DepartureLogistics({
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="flex items-center justify-between gap-2 sm:col-span-2">
+          <span className="font-mono text-xs font-semibold uppercase tracking-[0.06em] text-admin-gray-600">
+            Vehicle &amp; driver
+          </span>
+          <button
+            type="button"
+            onClick={() => setPickerCategory('TRANSPORT')}
+            className="inline-flex min-h-[44px] items-center rounded-xl border border-admin-gray-300 bg-white px-3 text-xs font-semibold text-admin-green-800 hover:border-admin-green-700"
+          >
+            Pick from vendors
+          </button>
+        </div>
         <label className={LABEL_CLASS}>
           Vehicle type
           <input
@@ -304,6 +321,18 @@ export function DepartureLogistics({
             className={INPUT_CLASS}
           />
         </label>
+        <div className="flex items-center justify-between gap-2 sm:col-span-2 pt-2 border-t border-admin-gray-200/70">
+          <span className="font-mono text-xs font-semibold uppercase tracking-[0.06em] text-admin-gray-600">
+            Stay contact
+          </span>
+          <button
+            type="button"
+            onClick={() => setPickerCategory('STAY')}
+            className="inline-flex min-h-[44px] items-center rounded-xl border border-admin-gray-300 bg-white px-3 text-xs font-semibold text-admin-green-800 hover:border-admin-green-700"
+          >
+            Pick from vendors
+          </button>
+        </div>
         <label className={LABEL_CLASS}>
           Stay name
           <input
@@ -384,6 +413,171 @@ export function DepartureLogistics({
           </button>
         )}
       </div>
+
+      {pickerCategory && (
+        <VendorContactPickerDialog
+          category={pickerCategory}
+          getToken={getToken}
+          onClose={() => setPickerCategory(null)}
+          onPick={(vendor) => {
+            if (pickerCategory === 'TRANSPORT') {
+              // Never keep the previous contact's number beside a new name.
+              setDraft((d) => ({
+                ...d,
+                driverName: vendor.contactName || vendor.name,
+                driverPhone: vendor.phone ?? '',
+              }));
+            } else {
+              // Fills only stay contact fields.
+              setDraft((d) => ({
+                ...d,
+                stayName: vendor.name,
+                stayContactName: vendor.contactName ?? '',
+                stayContactPhone: vendor.phone ?? '',
+              }));
+            }
+            setPickerCategory(null);
+          }}
+        />
+      )}
     </form>
+  );
+}
+
+function VendorContactPickerDialog({
+  category,
+  getToken,
+  onClose,
+  onPick,
+}: {
+  category: 'TRANSPORT' | 'STAY';
+  getToken: () => Promise<string | null>;
+  onClose: () => void;
+  onPick: (vendor: VendorDirectoryItem) => void;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useFocusTrap(true, containerRef, onClose);
+
+  const [items, setItems] = useState<VendorDirectoryItem[]>([]);
+  const [search, setSearch] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const run = async () => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const token = await getToken();
+        if (!token || controller.signal.aborted) return;
+        const rows = await fetchVendorDirectory(token, category, controller.signal);
+        if (!controller.signal.aborted) setItems(rows);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setError(err instanceof Error ? err.message : 'Unable to load vendors.');
+      } finally {
+        if (!controller.signal.aborted) setIsLoading(false);
+      }
+    };
+    void run();
+    return () => controller.abort();
+  }, [getToken, category]);
+
+  const filtered = items.filter((v) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      v.name.toLowerCase().includes(q) ||
+      (v.contactName ?? '').toLowerCase().includes(q) ||
+      (v.phone ?? '').toLowerCase().includes(q)
+    );
+  });
+
+  return createPortal(
+    <div
+      className="admin-studio fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      role="presentation"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClose();
+      }}
+    >
+      <div
+        ref={containerRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white sm:rounded-3xl"
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-admin-gray-200 px-5 py-4">
+          <h3 id={titleId} className="font-headline text-lg font-semibold text-admin-gray-900">
+            {category === 'TRANSPORT' ? 'Pick transport vendor' : 'Pick stay vendor'}
+          </h3>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-full text-admin-gray-700 hover:bg-admin-gray-100"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+        <div className="border-b border-admin-gray-100 p-3">
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-admin-gray-400"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              aria-label="Search vendor directory"
+              placeholder="Search vendors…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="studio-raw min-h-[44px] w-full rounded-xl border border-admin-gray-200 bg-white pl-9 pr-3 text-base text-admin-gray-900 focus:border-admin-green-700 focus:outline-none"
+            />
+          </div>
+        </div>
+        <div className="flex-1 overflow-y-auto p-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {isLoading ? (
+            <p aria-busy="true" className="py-6 text-center text-sm text-admin-gray-500">
+              Loading vendors…
+            </p>
+          ) : error ? (
+            <p role="alert" className="rounded-xl bg-[#FFDAD6]/30 p-3 text-sm text-[#93000A]">
+              {error}
+            </p>
+          ) : filtered.length === 0 ? (
+            <p className="py-6 text-center text-sm text-admin-gray-500">
+              No active {category === 'TRANSPORT' ? 'transport' : 'stay'} vendors found.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {filtered.map((v) => (
+                <li key={v.id}>
+                  <button
+                    type="button"
+                    onClick={() => onPick(v)}
+                    className="flex w-full flex-col items-start gap-0.5 rounded-xl border border-admin-gray-200 bg-white p-3 text-left hover:border-admin-green-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600"
+                  >
+                    <span className="font-semibold text-admin-gray-900">{v.name}</span>
+                    {(v.contactName || v.phone) && (
+                      <span className="text-xs text-admin-gray-600">
+                        {[v.contactName, v.phone].filter(Boolean).join(' · ')}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
