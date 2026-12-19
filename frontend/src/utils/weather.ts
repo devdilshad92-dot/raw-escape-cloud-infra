@@ -1,6 +1,6 @@
 import type { WeatherKind } from '../components/common/Icons';
 
-/** Plain-language description and icon for a WMO weather code (as Open-Meteo returns). */
+/** Plain-language description and icon for a WMO weather code. */
 export function describeWeather(code: number): { label: string; kind: WeatherKind } {
   if (code === 0) return { label: 'Clear sky', kind: 'clear' };
   if (code === 1 || code === 2) return { label: 'Partly cloudy', kind: 'partly' };
@@ -51,6 +51,38 @@ export function parseCoordinates(latitudeText: string, longitudeText: string): C
     return { ok: false, error: 'Longitude must be a number between -180 and 180.' };
   }
   return { ok: true, latitude, longitude };
+}
+
+/** Format precipitation in millimetres (e.g. 2.4 -> "2.4 mm", 0 -> "0 mm"). */
+export function formatPrecipitationMm(mm: number): string {
+  const rounded = Math.round(mm * 10) / 10;
+  return `${rounded === 0 ? 0 : rounded} mm`;
+}
+
+/** Format an ISO weather update timestamp in IST for public display. */
+export function formatWeatherUpdatedAt(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: 'Asia/Kolkata',
+  });
+}
+
+/** Allow only safe https:// links from API attribution payloads. */
+export function isSafeHttpsUrl(url: string | null | undefined): url is string {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 export const MAX_TRAIL_NOTE_LENGTH = 200;

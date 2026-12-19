@@ -37,8 +37,9 @@ export function LiveWeatherEditor({ value, onChange }: LiveWeatherEditorProps) {
         Show the live base-camp forecast (trips with coordinates only)
       </label>
       <p className="font-body text-body-md text-admin-gray-500">
-        Forecasts come from Open-Meteo and are cached for 30 minutes. Trail condition badges
-        show even when the forecast is off.
+        Forecasts come from MET Norway and are refreshed about every 3 hours. Requires the{' '}
+        <code className="font-mono text-mono-sm">WEATHER_CONTACT</code> setting. Trail condition
+        badges show even when the forecast is off.
       </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
         {LIVE_WEATHER_TEXT_FIELDS.map(([field, description, max]) => (

@@ -6,7 +6,14 @@ import type {
   TrailCondition,
   TripWeather,
 } from '../../types/landing';
-import { describeWeather, forecastWeekday, formatTemperature } from '../../utils/weather';
+import {
+  describeWeather,
+  forecastWeekday,
+  formatPrecipitationMm,
+  formatTemperature,
+  formatWeatherUpdatedAt,
+  isSafeHttpsUrl,
+} from '../../utils/weather';
 import { WeatherIcon, type WeatherKind } from '../common/Icons';
 import './TrailWeatherCard.css';
 
@@ -125,6 +132,26 @@ export function TrailWeatherCard({
       ? AMBIENT_BY_WEATHER[describeWeather(weather.current.weatherCode).kind]
       : undefined;
 
+  const locationName = showForecast ? weather?.locationName?.trim() || null : null;
+  const headingText = locationName ? `Mountain weather: ${locationName}` : config.heading;
+  const elevationM =
+    showForecast && typeof weather?.locationElevationM === 'number'
+      ? weather.locationElevationM
+      : null;
+  const updatedLabel = showForecast
+    ? formatWeatherUpdatedAt(weather?.updatedAt ?? weather?.fetchedAt)
+    : null;
+  const hasRainMm = Boolean(
+    showForecast && weather?.daily.some((day) => typeof day.precipitationMm === 'number'),
+  );
+  const hasRainChance = Boolean(
+    showForecast && weather?.daily.some((day) => day.precipitationChance != null),
+  );
+  const sourceName = weather?.sourceName?.trim() || 'MET Norway';
+  const sourceUrl = isSafeHttpsUrl(weather?.sourceUrl) ? weather.sourceUrl : null;
+  const licenseName = weather?.licenseName?.trim() || 'CC BY 4.0';
+  const licenseUrl = isSafeHttpsUrl(weather?.licenseUrl) ? weather.licenseUrl : null;
+
   return (
     <section
       aria-labelledby="trail-weather-heading"
@@ -132,9 +159,16 @@ export function TrailWeatherCard({
       className="relative isolate overflow-hidden flex flex-col gap-gutter-md p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low"
     >
       {ambient && <WeatherAmbient kind={ambient} />}
-      <h2 id="trail-weather-heading" className="font-headline text-headline-md text-on-surface">
-        {config.heading}
-      </h2>
+      <div className="flex flex-col gap-1">
+        <h2 id="trail-weather-heading" className="font-headline text-headline-md text-on-surface">
+          {headingText}
+        </h2>
+        {elevationM !== null && (
+          <p className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+            Elevation {elevationM.toLocaleString('en-IN')} m
+          </p>
+        )}
+      </div>
 
       {(trailCondition || trailStatusNote) && (
         <div className="flex flex-col gap-gutter-xs">
@@ -200,7 +234,11 @@ export function TrailWeatherCard({
               <div className="flex flex-wrap items-baseline justify-between gap-x-gutter-md">
                 <h3 className="font-label text-label-lg text-on-surface">{config.forecastLabel}</h3>
                 <p aria-hidden="true" className="font-label text-label-sm text-on-surface-variant">
-                  High · low · chance of rain or snow
+                  {hasRainMm && !hasRainChance
+                    ? 'High · low · rain or snow'
+                    : hasRainChance && !hasRainMm
+                      ? 'High · low · chance of rain or snow'
+                      : 'High · low · rain or snow'}
                 </p>
               </div>
               <ul className="grid grid-cols-5 gap-gutter-xs sm:gap-gutter-sm">
@@ -210,7 +248,7 @@ export function TrailWeatherCard({
                     <li
                       key={day.date}
                       data-testid="forecast-day"
-                      className="flex flex-col items-center gap-1 py-gutter-sm rounded-md bg-surface text-center"
+                      className="flex min-w-0 flex-col items-center gap-1 px-0.5 py-gutter-sm rounded-md bg-surface text-center"
                     >
                       <span className="font-label text-label-sm text-on-surface-variant">
                         {forecastWeekday(day.date)}
@@ -225,8 +263,14 @@ export function TrailWeatherCard({
                         <span className="sr-only">Low </span>
                         {formatTemperature(day.minC)}
                       </span>
+                      {typeof day.precipitationMm === 'number' && (
+                        <span className="font-mono text-[11px] sm:text-mono-sm text-on-surface-variant tabular-nums whitespace-nowrap">
+                          <span className="sr-only">Rain or snow </span>
+                          {formatPrecipitationMm(day.precipitationMm)}
+                        </span>
+                      )}
                       {day.precipitationChance != null && (
-                        <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                        <span className="font-mono text-[11px] sm:text-mono-sm text-on-surface-variant tabular-nums whitespace-nowrap">
                           <span className="sr-only">Chance of rain or snow </span>
                           {day.precipitationChance}%
                         </span>
@@ -235,20 +279,45 @@ export function TrailWeatherCard({
                   );
                 })}
               </ul>
+              <p className="font-body text-label-sm text-on-surface-variant">
+                This covers only the next few days, not a later departure date.
+              </p>
             </div>
           )}
 
-          <p className="font-body text-label-sm text-on-surface-variant">
-            Weather data by{' '}
-            <a
-              href="https://open-meteo.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline hover:text-on-surface"
-            >
-              Open-Meteo.com
-            </a>
-          </p>
+          <div className="flex flex-col gap-1 font-body text-label-sm text-on-surface-variant">
+            <p>Conditions at higher elevations may differ.</p>
+            {updatedLabel && <p className="tabular-nums">Updated {updatedLabel}</p>}
+            <p>
+              Based on data from{' '}
+              {sourceUrl ? (
+                <a
+                  href={sourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline hover:text-on-surface"
+                >
+                  {sourceName}
+                </a>
+              ) : (
+                sourceName
+              )}{' '}
+              (
+              {licenseUrl ? (
+                <a
+                  href={licenseUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline hover:text-on-surface"
+                >
+                  {licenseName}
+                </a>
+              ) : (
+                licenseName
+              )}
+              )
+            </p>
+          </div>
         </div>
       )}
     </section>

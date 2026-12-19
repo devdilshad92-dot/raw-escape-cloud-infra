@@ -38,6 +38,8 @@ const WEATHER: TripWeather = {
     { date: '2026-12-13', weatherCode: 0, maxC: 5, minC: -7.2, precipitationChance: null },
     { date: '2026-12-14', weatherCode: 95, maxC: 4, minC: -6, precipitationChance: 10 },
   ],
+  sourceName: 'MET Norway',
+  sourceUrl: 'https://api.met.no/',
   fetchedAt: '2026-12-10T08:00:00Z',
 };
 
@@ -119,9 +121,9 @@ describe('trail weather card', () => {
     expect(days[0]).toHaveTextContent('High 2°C');
     expect(days[0]).toHaveTextContent('Low −8°C');
     expect(days[0]).toHaveTextContent('80%');
-    expect(screen.getByRole('link', { name: 'Open-Meteo.com' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'MET Norway' })).toHaveAttribute(
       'href',
-      'https://open-meteo.com/',
+      'https://api.met.no/',
     );
     expect(String(fetchSpy.mock.calls[0][0])).toContain('/api/public/trips/kedarkantha/weather');
   });
