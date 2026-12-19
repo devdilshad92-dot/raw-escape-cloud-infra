@@ -37,6 +37,12 @@ from app.models.booking import (
     PaymentOption,
     Traveler,
 )
+from app.models.cancellation import (
+    BookingCancellation,
+    CancellationKind,
+    CancellationPolicy,
+    CancellationPolicyStatus,
+)
 from app.models.category import Category
 from app.models.certificate import TrekCertificate
 from app.models.cms_depth import (
@@ -115,6 +121,10 @@ from app.models.weather import WeatherForecastCache
 
 __all__ = [
     "TRAVELLING_STATUSES",
+    "BookingCancellation",
+    "CancellationKind",
+    "CancellationPolicy",
+    "CancellationPolicyStatus",
     "AdminNotification",
     "AdminNotificationPref",
     "AdminRecoveryCode",

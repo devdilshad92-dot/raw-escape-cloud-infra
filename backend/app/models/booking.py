@@ -76,6 +76,7 @@ def _default_subtotal(context) -> int:  # type: ignore[no-untyped-def]
         + (params.get("referral_discount_inr") or 0)
         + (params.get("manual_discount_inr") or 0)
         - (params.get("addons_total_inr") or 0)
+        - (params.get("cancellation_charges_inr") or 0)
     )
 
 
@@ -100,10 +101,14 @@ class Booking(TimestampMixin, Base):
         ),
         CheckConstraint(
             "total_amount_inr = subtotal_inr - group_discount_inr - promo_discount_inr"
-            " - referral_discount_inr - manual_discount_inr + addons_total_inr",
+            " - referral_discount_inr - manual_discount_inr + addons_total_inr"
+            " + cancellation_charges_inr",
             name="total_matches_breakdown",
         ),
         CheckConstraint("addons_total_inr >= 0", name="non_negative_addons_total"),
+        CheckConstraint(
+            "cancellation_charges_inr >= 0", name="non_negative_cancellation_charges"
+        ),
         CheckConstraint("payment_option IN ('FULL', 'ADVANCE')", name="valid_payment_option"),
         CheckConstraint(
             "booking_source IN ('WEBSITE', 'WHATSAPP', 'PHONE', 'WALK_IN', 'INSTAGRAM')",
@@ -167,7 +172,15 @@ class Booking(TimestampMixin, Base):
     # [{"item_id", "name", "mode": "RENT"|"BUY", "quantity", "unit_price_inr", "line_total_inr"}].
     gear_addons: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
     addons_total_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    # Payable = discounted trip fare + add-ons.
+    # Kept for seats cancelled while the rest of the group still travels.
+    cancellation_charges_inr: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    # The refund rules this booking was made under; null when no policy was published then.
+    cancellation_policy_snapshot: Mapped[dict[str, Any] | None] = mapped_column(
+        JSON, nullable=True
+    )
+    # Payable = discounted trip fare + add-ons + cancellation charges.
     total_amount_inr: Mapped[int] = mapped_column(Integer, nullable=False)
     currency: Mapped[str] = mapped_column(String(8), nullable=False, default="INR")
     # Payment split, fixed at reservation: `upfront_amount_inr` is charged online; the rest is
@@ -236,8 +249,11 @@ class Booking(TimestampMixin, Base):
     )
 
     batch: Mapped["Batch"] = relationship()
+    # People still coming. Cancelled travellers stay in the table but leave every roster,
+    # check-in, permit and pass at once because this relationship skips them.
     travelers: Mapped[list["Traveler"]] = relationship(
         back_populates="booking",
+        primaryjoin="and_(Booking.id == Traveler.booking_id, Traveler.cancelled_at.is_(None))",
         cascade="all, delete-orphan",
         order_by="Traveler.position, Traveler.created_at, Traveler.id",
         collection_class=ordering_list("position"),
@@ -303,6 +319,15 @@ class Traveler(TimestampMixin, Base):
     room_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("batch_rooms.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+
+    # Set when this person's seat was cancelled; the row is kept for records.
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancellation_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("booking_cancellations.id", ondelete="SET NULL"),
         index=True,
         nullable=True,
     )

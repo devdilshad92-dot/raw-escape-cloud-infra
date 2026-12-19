@@ -137,6 +137,14 @@ class Refund(TimestampMixin, Base):
         Boolean, nullable=False, default=False, server_default=false()
     )
 
+    # The cancellation this money is returned for, when there is one.
+    cancellation_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("booking_cancellations.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+
     booking: Mapped["Booking"] = relationship(back_populates="refunds")
     payment: Mapped["Payment"] = relationship(back_populates="refunds")
 
