@@ -317,7 +317,7 @@ response of `/api/admin/settings` includes these fields, so a stale CMS save can
 #### Pausing payments and offers
 
 `PATCH /api/admin/online-booking/pauses` takes any of `onlinePaymentsPaused`, `promoCodesPaused`,
-`squadReferralsPaused`, `loyaltyPaused` and `travelCreditPaused`. Only the fields sent change, each
+`squadReferralsPaused`, `groupDiscountsPaused`, `loyaltyPaused` and `travelCreditPaused`. Only the fields sent change, each
 change is audited (`settings.pauses_updated`), and the feature's own settings are left alone, so
 resuming restores them. The same flags are returned by `GET /api/admin/online-booking`.
 
@@ -326,6 +326,8 @@ resuming restores them. The same flags are returned by `GET /api/admin/online-bo
   payment already under way is still recorded.
 - **Promo and squad codes:** quotes return no discount with `promoError`; reservations refuse the
   code. Bookings already made keep their price.
+- **Group discounts:** website and desk bookings are priced without them, and public trips leave
+  out the group fields. Each trip's own setting is kept; bookings already made keep their price.
 - **Loyalty points:** cannot be spent; completed trips still earn them.
 - **Travel credit:** cannot be given or used. Expiry dates do not move.
 - `GET /api/public/settings` adds `onlinePaymentsEnabled` and `promoCodesEnabled`;
