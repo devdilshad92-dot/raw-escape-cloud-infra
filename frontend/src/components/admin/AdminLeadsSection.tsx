@@ -14,6 +14,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 import { createPortal } from 'react-dom';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { exportAdminLeads, fetchAdminLeads, updateAdminLead } from '../../services/adminCmsApi';
+import { fetchLeadPriorities } from '../../services/insightsApi';
+import type { LeadPriority } from '../../types/insights';
 import { fetchTaskAssignees } from '../../services/productivityApi';
 import type {
   AdminLead,
@@ -259,6 +261,8 @@ export function AdminLeadsSection({
 
   const [dateResetKey, setDateResetKey] = useState(0);
   const requestSeqRef = useRef(0);
+  const [priorities, setPriorities] = useState<Map<string, LeadPriority>>(new Map());
+  const [callFirst, setCallFirst] = useState(false);
 
   const today = todayIst();
 
@@ -305,6 +309,30 @@ export function AdminLeadsSection({
     })();
     return () => controller.abort();
   }, [getToken]);
+
+  // The calling order is an extra: without it the list still works.
+  useEffect(() => {
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const token = await getToken();
+        if (!token || controller.signal.aborted) return;
+        const data = await fetchLeadPriorities(token, controller.signal);
+        if (!controller.signal.aborted && data.enabled) {
+          setPriorities(new Map(data.items.map((item) => [item.leadId, item])));
+        }
+      } catch {
+        // Shown without badges.
+      }
+    })();
+    return () => controller.abort();
+  }, [getToken]);
+
+  const orderedLeads = useMemo(() => {
+    if (!callFirst) return leads;
+    const score = (lead: AdminLead) => priorities.get(lead.id)?.score ?? -1;
+    return [...leads].sort((a, b) => score(b) - score(a));
+  }, [leads, callFirst, priorities]);
 
   const saveLead = async (lead: AdminLead, patch: AdminLeadUpdateInput) => {
     setBusyId(lead.id);
@@ -362,12 +390,12 @@ export function AdminLeadsSection({
       CONVERTED: [],
       CLOSED: [],
     };
-    for (const lead of leads) {
+    for (const lead of orderedLeads) {
       const key = PIPELINE_STATUSES.includes(lead.status) ? lead.status : 'NEW';
       map[key].push(lead);
     }
     return map;
-  }, [leads]);
+  }, [orderedLeads]);
 
   const renderFollowUpBadge = (lead: AdminLead) => {
     const state = followUpState(lead, today);
@@ -399,6 +427,7 @@ export function AdminLeadsSection({
     ].filter(Boolean);
     const notesChanged = (notes[lead.id] ?? '') !== (lead.agentNotes ?? '');
     const disabled = busyId === lead.id;
+    const priority = priorities.get(lead.id);
 
     return (
       <li
@@ -418,7 +447,20 @@ export function AdminLeadsSection({
                 {lead.leadScore}
               </span>
               {renderFollowUpBadge(lead)}
+              {priority && (
+                <span className="rounded-full bg-admin-green-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-admin-green-800">
+                  Priority {priority.score}
+                </span>
+              )}
             </div>
+            {priority && (
+              <p className="text-xs text-admin-gray-600">
+                {priority.parts
+                  .filter((part) => part.points > 0)
+                  .map((part) => part.label)
+                  .join(' · ')}
+              </p>
+            )}
             <p className="font-mono text-xs tabular-nums text-admin-gray-500">
               {lead.phone} · {formatDateTimeIst(lead.createdAt)}
             </p>
@@ -668,6 +710,23 @@ export function AdminLeadsSection({
             </button>
           ))}
         </div>
+        {priorities.size > 0 && (
+          <button
+            type="button"
+            aria-pressed={callFirst}
+            onClick={() => {
+              setCallFirst((on) => !on);
+              setCurrentPage(1);
+            }}
+            className={`min-h-[44px] rounded-full border px-3.5 font-label text-xs font-semibold transition-colors md:min-h-[34px] ${
+              callFirst
+                ? 'border-admin-green-700 bg-admin-green-700 text-white'
+                : 'border-admin-gray-200 bg-white text-admin-gray-900 hover:bg-admin-gray-100'
+            }`}
+          >
+            Highest priority first
+          </button>
+        )}
         <form
           role="search"
           onSubmit={(event) => {
@@ -728,7 +787,7 @@ export function AdminLeadsSection({
       ) : viewMode === 'list' ? (
         <>
           <ul className="flex flex-col gap-3" aria-label="Leads">
-            {paginateItems(leads, currentPage, pageSize).map((lead) => renderLeadCard(lead, false))}
+            {paginateItems(orderedLeads, currentPage, pageSize).map((lead) => renderLeadCard(lead, false))}
           </ul>
           <TablePagination
             totalItems={leads.length}
