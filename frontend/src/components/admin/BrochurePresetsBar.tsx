@@ -26,6 +26,7 @@ function styleOnlyConfig(form: BrochureFormState): AdminBrochureRequest {
     showWatermark: form.showWatermark,
     watermarkOpacity: form.watermarkOpacity ?? undefined,
     accentColorHex: form.accentColorHex.trim() || undefined,
+    itineraryDensity: form.itineraryDensity === 'auto' ? undefined : form.itineraryDensity,
     showHighlights: form.toggles.showHighlights,
     showHotels: form.toggles.showHotels,
     showPricing: form.toggles.showPricing,
@@ -70,6 +71,7 @@ function applyPreset(current: BrochureFormState, config: AdminBrochureRequest): 
     // Left out of a preset means "use the default", not "keep whatever was set before".
     watermarkOpacity: config.watermarkOpacity ?? null,
     accentColorHex: config.accentColorHex ?? '',
+    itineraryDensity: config.itineraryDensity ?? 'auto',
     toggles: nextToggles,
   };
 }
