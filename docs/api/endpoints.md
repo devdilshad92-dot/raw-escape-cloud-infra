@@ -266,6 +266,12 @@ booking not payable/refundable, `502 payment_gateway_error`,
 | POST | `/api/admin/batches` | `operations_manager` | 201 | `AdminBatchResponse` |
 | PATCH | `/api/admin/batches/{batchId}` | `operations_manager` | 200 | `AdminBatchResponse` |
 | POST | `/api/admin/bookings/{bookingId}/balance-payment` | `operations_manager`, `finance_manager`, `trek_leader` (own batches, else 404) | 200 | `AdminBookingSummaryResponse` |
+
+Batches also support **blocked seats** (`blockedSeats`, `blockedSeatsNote`, staff-only, max 160 chars) and an optional **online booking cutoff** (`bookingClosesAt`, timezone-aware datetime, no later than the end of `startDate` in IST):
+
+- `booked_seats + reserved_seats + blocked_seats <= total_seats`. Blocking more than free seats returns `409`/`422` (`"Only N seats are free to block."`). Repeating a batch copies neither blocked seats nor cutoff.
+- Public batch schemas never expose `blockedSeats` or `blockedSeatsNote`. Public `seatsLeft` excludes blocked seats, and public `seatsFilled` equals `totalSeats - seatsLeft`.
+- Once `bookingClosesAt` passes, public hold creation, payment re-hold after `PAYMENT_FAILED`, and waitlist sign-ups return `409` (`"Online booking for this departure has closed. Message us on WhatsApp to check for seats."`). Existing holds can still be paid until expiry, balance payments and quotes keep working, and staff can still book at the desk or transfer. Public batch responses expose `bookingClosed: bool`. Closed batches are skipped by the waitlist notifier.
 | GET | `/api/admin/waitlist?batch_id=` | `operations_manager` | 200 | `AdminWaitlistEntryResponse[]` |
 | DELETE | `/api/admin/waitlist/{entryId}` | `operations_manager` | 204 | — |
 | GET | `/api/admin/promo-codes` | `operations_manager`, `finance_manager` | 200 | `AdminPromoCodeResponse[]` |
@@ -1343,7 +1349,8 @@ All monetary amounts in responses use integer paise; request amounts accept deci
 | POST | `/api/admin/vendors/{vendorId}/bills` | `finance_manager` | 201 / 404 / 409 / 422 | `VendorBillResponse` | Unique `(vendor_id, bill_number)` when set. When `batchId` is provided, creates one linked `APPROVED` `EXPENSE` in `finance_entries` (`TRANSPORT -> TAXI_JEEP`, `STAY/FOOD -> RESORT_FOOD`, `GUIDE -> LOCAL_GUIDE`, else `OTHER`) in the same transaction |
 | PATCH | `/api/admin/vendors/bills/{billId}` | `finance_manager` | 200 / 404 / 409 / 422 | `VendorBillResponse` | Editable only while uncancelled and unpaid (`409` otherwise). Keeps linked `finance_entries` line in sync |
 | POST | `/api/admin/vendors/bills/{billId}/cancel` | `finance_manager` | 200 / 404 / 409 | `VendorBillResponse` | Allowed only while unpaid. Removes the linked `finance_entries` line |
-| POST | `/api/admin/vendors/bills/{billId}/payments` | `finance_manager` | 201 / 404 / 409 / 422 | `VendorPaymentResponse` | Append-only (`CASH`, `UPI`, `BANK_TRANSFER`). Requires `Idempotency-Key` header (1–64 chars); replay returns the stored payment. Locks bill row; rejects overpayment (`409`). Never creates another expense entry |
+| POST | `/api/admin/vendors/bills/{billId}/payments` | `finance_manager` | 201 / 404 / 409 / 422 | `VendorPaymentResponse` | Append-only (`CASH`, `UPI`, `BANK_TRANSFER`). Requires `Idempotency-Key` header (1–64 chars); replay returns the stored payment (or `409` if that payment was voided). Locks bill row; rejects overpayment (`409`). Never creates another expense entry |
+| POST | `/api/admin/vendors/payments/{paymentId}/void` | `finance_manager` | 200 / 404 / 409 / 422 | `VendorPaymentResponse` | Body `{ "reason" (3–300 chars) }`. Soft-voids an append-only payment; locks bill row first; `409` if already voided. Excluded from every sum (bill paid/due, vendor totals, overdue, attention, statements, exports) |
 | GET | `/api/admin/vendors/{vendorId}/statement?from=&to=` | `finance_manager` | 200 / 404 / 422 | `VendorStatementResponse` | Opening balance, chronological bill/payment rows with running balance, closing balance |
 | GET | `/api/admin/vendors/{vendorId}/statement.xlsx?from=&to=` | `finance_manager` | 200 / 404 / 422 | `.xlsx` workbook | Formula-sanitized Excel statement |
 
