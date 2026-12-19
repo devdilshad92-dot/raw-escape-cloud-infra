@@ -112,7 +112,7 @@ export function TripBatchCard({
       <div className="group motion-lift relative h-full flex flex-col rounded-2xl overflow-hidden bg-surface-container-lowest border border-champagne/25 shadow-card hover:shadow-card-hover">
         <div className="relative aspect-[4/3] w-full bg-surface-container overflow-hidden">
           <img
-            src={batch.imageUrl}
+            src={batch.imageUrl || undefined}
             alt={batch.imageAlt}
             loading="lazy"
             className="w-full h-full object-cover transition-transform duration-1000 ease-luxe group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
