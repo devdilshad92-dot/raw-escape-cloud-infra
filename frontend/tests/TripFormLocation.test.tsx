@@ -188,6 +188,7 @@ describe('Trek form library place integration', () => {
     expect(tripCreates.length).toBe(0);
     expect(within(form).getByLabelText('Title')).toHaveValue('Fresh Trek');
     expect(within(form).getByLabelText('Location')).toHaveValue('Keep This Text');
-    expect(await screen.findByText('Fresh Peak')).toBeInTheDocument();
+    // Suggestions open for review; the checks above show nothing was filled in by itself.
+    expect(await screen.findByText('Suggestions from Fresh Peak')).toBeInTheDocument();
   });
 });

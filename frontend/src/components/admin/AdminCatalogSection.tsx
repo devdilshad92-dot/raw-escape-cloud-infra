@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, History, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
   createAdminCategory,
@@ -12,7 +12,6 @@ import {
 import { ContentVersionDrawer } from './ContentVersionDrawer';
 import { SeoFieldsPanel } from './SeoFieldsPanel';
 import {
-  isoToIstInputValue,
   istInputValueToIso,
   scheduleLabel,
 } from '../../utils/cmsDepthHelpers';
@@ -30,17 +29,50 @@ import type {
   TripAvailabilityStatus,
   TripSummary,
 } from '../../types/landing';
-import { MAX_VIBE_BADGES, parseVibeBadgesText, vibeBadgesToText } from '../../utils/vibeBadges';
+import { MAX_VIBE_BADGES, parseVibeBadgesText } from '../../utils/vibeBadges';
 import {
-  EMPTY_ITINERARY_DAY,
-  ITINERARY_MEALS,
-  MAX_DAY_ALTITUDE_FT,
-  MAX_DAY_STAY_LENGTH,
-  MAX_DAY_DISTANCE_KM,
   parseItineraryDrafts,
   toItineraryDrafts,
-  type ItineraryDayDraft,
 } from '../../utils/elevationProfile';
+import { addFormOption, fetchFormOptions } from '../../services/trekFormApi';
+import {
+  MAX_DAY_TAG_LENGTH,
+  MAX_TRIP_TAG_LIST,
+  type FormOptionGroup,
+  type FormOptionItem,
+} from '../../types/trekForm';
+import { ApplySectionsDialog } from './trek-form/ApplySectionsDialog';
+import { CopyTrekDialog } from './trek-form/CopyTrekDialog';
+import { LocationSuggestions } from './trek-form/LocationSuggestions';
+import { SaveTemplateDialog } from './trek-form/SaveTemplateDialog';
+import { TrekProgress } from './trek-form/TrekProgress';
+import { TrekTemplates } from './trek-form/TrekTemplates';
+import { UnsavedChangesDialog } from './trek-form/UnsavedChangesDialog';
+import { WeatherPlaceField } from './trek-form/WeatherPlaceField';
+import { SECONDARY_BTN } from './trek-form/styles';
+import { useLinkedPlaces } from '../../hooks/useLinkedPlaces';
+import { keepUnsaved, peekUnsaved, setLeaveGuard } from '../../utils/leaveGuard';
+import { draftAdvice, trekAdvice } from '../../utils/trekAdvice';
+import { trekCompleteness } from '../../utils/trekCompleteness';
+import {
+  applyOffers,
+  applyTrekCopy,
+  copyTrekOffers,
+  templateOffers,
+  type SectionOffer,
+} from '../../utils/trekSections';
+import {
+  EMPTY_PICKUP,
+  EMPTY_TRIP_DRAFT,
+  newTripDraft,
+  sameDraft,
+  toPickupDraft,
+  tripToDraft,
+  type TripDraftState,
+} from '../../utils/tripDraft';
+import { ItineraryDaysEditor } from './trek-form/ItineraryDaysEditor';
+import { OptionMultiSelect, OptionSingleCombobox } from './trek-form/OptionMultiSelect';
+import { FormOptionsManager } from './trek-form/FormOptionsManager';
 import { parseGroupDiscount } from '../../utils/groupDiscount';
 import { MAX_TRAIL_NOTE_LENGTH, parseCoordinates } from '../../utils/weather';
 import { missingTrailDetails } from '../../utils/trailDetails';
@@ -54,8 +86,6 @@ import {
   MAX_TRAVEL_NOTE_LENGTH,
   TRAVEL_MODES,
   toHowToReachPayload,
-  toTravelNotesDraft,
-  type TravelNotesDraft,
 } from '../../utils/travelInfo';
 import { parseMaxAltitude } from '../../utils/altitude';
 import { parseAdvanceDeposit, parseReferencePrice } from '../../utils/referencePrice';
@@ -76,15 +106,12 @@ import {
 import { TripPackagesEditor } from './TripPackagesEditor';
 import { TripBrochureCustomizer } from './TripBrochureCustomizer';
 import {
-  EMPTY_BROCHURE_DRAFT,
   parseBrochureDraft,
-  toBrochureDraft,
-  type BrochureCustomizerDraft,
 } from '../../utils/brochureCustomizer';
 import { GearItemsEditor } from './GearItemsEditor';
 import { FieldLabel } from './InfoTip';
-import { parseGearDrafts, toGearDrafts, type GearDraft } from '../../utils/gearDraft';
-import { parsePackageDrafts, toPackageDrafts, type PackageDraft } from '../../utils/packageDraft';
+import { parseGearDrafts } from '../../utils/gearDraft';
+import { parsePackageDrafts } from '../../utils/packageDraft';
 import {
   ADMIN_TABLE_ACTION_BTN,
   ADMIN_TABLE_TH,
@@ -100,25 +127,6 @@ import {
   statusBadgeClass,
 } from './AdminFormPrimitives';
 
-
-/** Pickup row being edited; coordinates stay as typed until saved. */
-type PickupPointDraft = PickupPoint & { latitudeText: string; longitudeText: string };
-
-const EMPTY_PICKUP: PickupPointDraft = {
-  name: '',
-  time: '',
-  location: '',
-  latitudeText: '',
-  longitudeText: '',
-};
-
-function toPickupDraft(point: PickupPoint): PickupPointDraft {
-  return {
-    ...point,
-    latitudeText: point.latitude != null ? String(point.latitude) : '',
-    longitudeText: point.longitude != null ? String(point.longitude) : '',
-  };
-}
 
 interface AdminCatalogSectionProps {
   categories: AdminCategory[];
@@ -151,121 +159,26 @@ const TRIP_TABS: SubTab<TripTab>[] = [
   { key: 'brochure', label: 'PDF Brochure' },
 ];
 
-interface TripDraftState {
-  editingTripId: string | null;
-  slug: string;
-  title: string;
-  locationSummary: string;
-  locationId: string | null;
-  originalLocationId: string | null;
-  durationLabel: string;
-  difficulty: string;
-  region: string;
-  vibeBadgesText: string;
-  maxAltitudeM: string;
-  latitude: string;
-  longitude: string;
-  trailCondition: TrailCondition | '';
-  trailStatusNote: string;
-  travelNotes: TravelNotesDraft;
-  cancellationPolicy: string;
-  basePriceInr: string;
-  originalPriceInr: string;
-  groupDiscountMinSeats: string;
-  groupDiscountPercent: string;
-  advanceAmountInr: string;
-  groupDiscountLabel: string;
-  reportingTimeLabel: string;
-  malayalamSummary: string;
-  coverImageUrl: string;
-  coverImageAlt: string;
-  shortDescription: string;
-  description: string;
-  inclusionsText: string;
-  exclusionsText: string;
-  packingText: string;
-  categoryIds: string[];
-  itinerary: ItineraryDayDraft[];
-  requiresPermit: boolean;
-  pickupPoints: PickupPointDraft[];
-  packages: PackageDraft[];
-  gearItems: GearDraft[];
-  isFeatured: boolean;
-  isPublished: boolean;
-  publishAt: string;
-  unpublishAt: string;
-  seoTitle: string;
-  seoDescription: string;
-  seoImageUrl: string;
-  seoNoindex: boolean;
-  structuredLoaded: boolean;
-  availabilityStatus: TripAvailabilityStatus;
-  reopensLabel: string;
-  seasonalNotice: string;
-  galleryImages: GalleryImage[];
-  /** False when an older API omitted the gallery, so saving must not overwrite it. */
-  galleryLoaded: boolean;
-  brochure: BrochureCustomizerDraft;
-}
-
 /** Mirrors `MAX_MALAYALAM_SUMMARY_LENGTH` in `backend/app/schemas/admin_cms.py`. */
 const MAX_MALAYALAM_SUMMARY_LENGTH = 6000;
 
-const EMPTY_TRIP_DRAFT: TripDraftState = {
-  editingTripId: null,
-  slug: '',
-  title: '',
-  locationSummary: '',
-  locationId: null,
-  originalLocationId: null,
-  durationLabel: '2D/1N',
-  difficulty: 'Moderate',
-  region: '',
-  vibeBadgesText: '',
-  maxAltitudeM: '',
-  latitude: '',
-  longitude: '',
-  trailCondition: '',
-  trailStatusNote: '',
-  travelNotes: toTravelNotesDraft(null),
-  cancellationPolicy: '',
-  basePriceInr: '2500',
-  originalPriceInr: '',
-  groupDiscountMinSeats: '',
-  groupDiscountPercent: '',
-  advanceAmountInr: '',
-  groupDiscountLabel: '',
-  reportingTimeLabel: '',
-  malayalamSummary: '',
-  coverImageUrl: '',
-  coverImageAlt: '',
-  shortDescription: '',
-  description: '',
-  inclusionsText: '',
-  exclusionsText: '',
-  packingText: '',
-  categoryIds: [],
-  itinerary: [{ ...EMPTY_ITINERARY_DAY }],
-  requiresPermit: false,
-  pickupPoints: [{ ...EMPTY_PICKUP }],
-  packages: [],
-  gearItems: [],
-  isFeatured: false,
-  isPublished: true,
-  publishAt: '',
-  unpublishAt: '',
-  seoTitle: '',
-  seoDescription: '',
-  seoImageUrl: '',
-  seoNoindex: false,
-  structuredLoaded: true,
-  availabilityStatus: 'ACTIVE',
-  reopensLabel: '',
-  seasonalNotice: '',
-  galleryImages: [],
-  galleryLoaded: true,
-  brochure: EMPTY_BROCHURE_DRAFT,
-};
+const SHORT_DESCRIPTION_MAX = 1000;
+
+interface KeptTrekWork {
+  draft: TripDraftState;
+  opened: TripDraftState;
+}
+
+function savedAdviceCount(trip: AdminTrip): number {
+  if (!trip.itinerary?.length) return 0;
+  return trekAdvice({
+    durationLabel: trip.durationLabel,
+    maxAltitudeM: trip.maxAltitudeM ?? null,
+    latitude: trip.latitude ?? null,
+    longitude: trip.longitude ?? null,
+    days: trip.itinerary,
+  }).length;
+}
 
 /** Storefront card data built from unsaved form values, for the live preview. */
 function draftCardPreview(draft: TripDraftState, categories: AdminCategory[]): TripSummary {
@@ -347,6 +260,68 @@ export function AdminCatalogSection({
   // Trip form state
   const [isTripFormOpen, setIsTripFormOpen] = useState(false);
   const [tripDraft, setTripDraft] = useState<TripDraftState>(EMPTY_TRIP_DRAFT);
+  const [openedDraft, setOpenedDraft] = useState<TripDraftState>(EMPTY_TRIP_DRAFT);
+  /** Raised when a place is picked in this form, which opens its suggestions. */
+  const [pickedCount, setPickedCount] = useState(0);
+  const [weatherUnlinked, setWeatherUnlinked] = useState(false);
+  const [copiedFrom, setCopiedFrom] = useState<string | null>(null);
+  const [startDialog, setStartDialog] = useState<'templates' | 'copy' | 'save-template' | null>(null);
+  const [applying, setApplying] = useState<
+    | { kind: 'template'; name: string; offers: SectionOffer[] }
+    | { kind: 'copy'; name: string; offers: SectionOffer[] }
+    | null
+  >(null);
+  const [pendingLeave, setPendingLeave] = useState<{ proceed: () => void } | null>(null);
+  const keptKey = `trek-draft:${adminId ?? ''}`;
+  /** Work kept in memory when the browser Back button closed the form. */
+  const [keptWork, setKeptWork] = useState<KeptTrekWork | null>(() =>
+    canManageTrips ? peekUnsaved<KeptTrekWork>(keptKey) : null,
+  );
+
+  const isDirty = isTripFormOpen && !sameDraft(tripDraft, openedDraft);
+  const unsavedRef = useRef<KeptTrekWork | null>(null);
+  useEffect(() => {
+    unsavedRef.current = isDirty ? { draft: tripDraft, opened: openedDraft } : keptWork;
+  });
+  useEffect(() => {
+    if (!isDirty) return undefined;
+    setLeaveGuard((proceed) => setPendingLeave({ proceed }));
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      setLeaveGuard(null);
+      window.removeEventListener('beforeunload', warn);
+    };
+  }, [isDirty]);
+  useEffect(
+    () => () => keepUnsaved(keptKey, unsavedRef.current),
+    [keptKey],
+  );
+
+  const closeTripForm = () => {
+    const close = () => {
+      setError(null);
+      setIsTripFormOpen(false);
+    };
+    if (isDirty) setPendingLeave({ proceed: close });
+    else close();
+  };
+
+  const completeness = useMemo(
+    () => trekCompleteness({ ...tripDraft, isNew: !tripDraft.editingTripId }),
+    [tripDraft],
+  );
+  const linkedPlaces = useLinkedPlaces(
+    isTripFormOpen ? [tripDraft.locationId, tripDraft.weatherLocationId] : [],
+    getToken,
+  );
+  const linkedPlace = linkedPlaces.get(tripDraft.locationId ?? '') ?? null;
+  const weatherPlace = linkedPlaces.get(tripDraft.weatherLocationId ?? '') ?? null;
+  const advice = useMemo(
+    () => draftAdvice(tripDraft, { place: linkedPlace, weatherPlace }),
+    [tripDraft, linkedPlace, weatherPlace],
+  );
+
   const catFormRef = useRef<HTMLFormElement>(null);
   const tripFormRef = useRef<HTMLDivElement>(null);
 
@@ -369,6 +344,60 @@ export function AdminCatalogSection({
   } | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [problemDayIndex, setProblemDayIndex] = useState<number | null>(null);
+
+  // Lazy-loaded editable form options so opening the form never triggers unexpected fetches.
+  const [formOptionsGroups, setFormOptionsGroups] = useState<
+    Partial<Record<FormOptionGroup, FormOptionItem[]>>
+  >({});
+  const [formOptionsError, setFormOptionsError] = useState(false);
+  const formOptionsLoadedRef = useRef(false);
+  const formOptionsLoadingRef = useRef(false);
+  const [optionsManagerGroup, setOptionsManagerGroup] = useState<FormOptionGroup | null>(null);
+
+  const ensureFormOptionsLoaded = async () => {
+    if (formOptionsLoadedRef.current || formOptionsLoadingRef.current) return;
+    formOptionsLoadingRef.current = true;
+    try {
+      const token = await getToken();
+      if (!token) return;
+      const res = await fetchFormOptions(token);
+      setFormOptionsGroups(res.groups ?? {});
+      setFormOptionsError(false);
+      formOptionsLoadedRef.current = true;
+    } catch {
+      setFormOptionsError(true);
+    } finally {
+      formOptionsLoadingRef.current = false;
+    }
+  };
+
+  const handleSaveGlobalOption = async (
+    group: FormOptionGroup,
+    label: string,
+  ): Promise<FormOptionItem | null> => {
+    const token = await getToken();
+    if (!token) throw new Error('Administrator session expired.');
+    const item = await addFormOption(token, group, label);
+    setFormOptionsGroups((prev) => {
+      const current = prev[group];
+      // Not loaded yet: leave it unset, so the editor cannot mistake one item for the whole list.
+      if (!current) return prev;
+      const exists = current.some((o) => o.id === item.id);
+      return {
+        ...prev,
+        [group]: exists
+          ? current.map((o) => (o.id === item.id ? item : o))
+          : [...current, item],
+      };
+    });
+    return item;
+  };
+
+  const openOptionsManager = (group: FormOptionGroup) => {
+    void ensureFormOptionsLoaded();
+    setOptionsManagerGroup(group);
+  };
 
   /** Open the tab holding a field that blocks Save, then put the cursor in it. */
   const showTripField = (tab: TripTab, findField: () => HTMLElement | null | undefined) => {
@@ -459,14 +488,32 @@ export function AdminCatalogSection({
     }
   };
 
+  /** Typed coordinates no longer belong to the linked place, so the link goes and we say so. */
+  const editCoordinate = (patch: { latitude?: string; longitude?: string }) => {
+    if (tripDraft.weatherLocationId) setWeatherUnlinked(true);
+    setTripDraft((p) => ({ ...p, ...patch, weatherLocationId: null }));
+  };
+
   const pickLibraryPlace = (place: { id: string }) => {
     setTripDraft((prev) => ({ ...prev, locationId: place.id }));
+    setPickedCount((n) => n + 1);
     setNewLocationModal(null);
   };
 
-  const openCreateTripForm = () => {
-    setTripDraft(EMPTY_TRIP_DRAFT);
+  /** Opens a draft in the form and remembers it, so later edits can be told apart. */
+  const startDraft = (draft: TripDraftState, opened: TripDraftState = draft) => {
+    setTripDraft(draft);
+    setOpenedDraft(opened);
+    setProblemDayIndex(null);
+    setCopiedFrom(null);
+    setWeatherUnlinked(false);
+    setKeptWork(null);
     setIsTripFormOpen(true);
+  };
+
+  const openCreateTripForm = () => {
+    const draft = newTripDraft();
+    startDraft(draft);
     setError(null);
     setStatusMessage(null);
   };
@@ -475,83 +522,23 @@ export function AdminCatalogSection({
     setError(null);
     setStatusMessage(null);
     const hasStructured = trip.itinerary !== undefined;
-    const baseDraft: TripDraftState = {
-      editingTripId: trip.id,
-      slug: trip.slug,
-      title: trip.title,
-      locationSummary: trip.locationSummary,
-      locationId: trip.locationId ?? null,
-      originalLocationId: trip.locationId ?? null,
-      durationLabel: trip.durationLabel,
-      difficulty: trip.difficulty,
-      region: trip.region ?? '',
-      vibeBadgesText: vibeBadgesToText(trip.vibeBadges),
-      maxAltitudeM: trip.maxAltitudeM != null ? String(trip.maxAltitudeM) : '',
-      latitude: trip.latitude != null ? String(trip.latitude) : '',
-      longitude: trip.longitude != null ? String(trip.longitude) : '',
-      trailCondition: trip.trailCondition ?? '',
-      trailStatusNote: trip.trailStatusNote ?? '',
-      travelNotes: toTravelNotesDraft(trip.howToReach),
-      cancellationPolicy: trip.cancellationPolicy ?? '',
-      basePriceInr: String(trip.basePriceInr),
-      originalPriceInr: trip.originalPriceInr != null ? String(trip.originalPriceInr) : '',
-      groupDiscountMinSeats:
-        trip.groupDiscountMinSeats != null ? String(trip.groupDiscountMinSeats) : '',
-      groupDiscountPercent:
-        trip.groupDiscountPercent != null ? String(trip.groupDiscountPercent) : '',
-      advanceAmountInr: trip.advanceAmountInr != null ? String(trip.advanceAmountInr) : '',
-      groupDiscountLabel: trip.groupDiscountLabel ?? '',
-      reportingTimeLabel: trip.reportingTimeLabel ?? '',
-      malayalamSummary: trip.malayalamSummary ?? '',
-      coverImageUrl: trip.coverImageUrl,
-      coverImageAlt: trip.coverImageAlt,
-      shortDescription: trip.shortDescription ?? '',
-      description: trip.description ?? '',
-      inclusionsText: hasStructured ? (trip.inclusions ?? []).join('\n') : '',
-      exclusionsText: hasStructured ? (trip.exclusions ?? []).join('\n') : '',
-      packingText: hasStructured ? packingListToText(trip.packingList ?? []) : '',
-      categoryIds: trip.categoryIds,
-      itinerary: hasStructured ? toItineraryDrafts(trip.itinerary ?? []) : [],
-      requiresPermit: trip.requiresPermit ?? false,
-      pickupPoints: hasStructured ? (trip.pickupPoints ?? []).map(toPickupDraft) : [],
-      packages: toPackageDrafts(trip.packages),
-      gearItems: toGearDrafts(trip.gearItems),
-      isFeatured: trip.isFeatured,
-      isPublished: trip.isPublished,
-      publishAt: isoToIstInputValue(trip.publishAt),
-      unpublishAt: isoToIstInputValue(trip.unpublishAt),
-      seoTitle: trip.seoTitle ?? '',
-      seoDescription: trip.seoDescription ?? '',
-      seoImageUrl: trip.seoImageUrl ?? '',
-      seoNoindex: Boolean(trip.seoNoindex),
-      structuredLoaded: hasStructured,
-      availabilityStatus: trip.availabilityStatus ?? 'ACTIVE',
-      reopensLabel: trip.reopensLabel ?? '',
-      seasonalNotice: trip.seasonalNotice ?? '',
-      galleryImages: trip.galleryImages ?? [],
-      galleryLoaded: trip.galleryImages !== undefined,
-      brochure: toBrochureDraft(trip),
-    };
-
-    setTripDraft(baseDraft);
-    setIsTripFormOpen(true);
+    startDraft(tripToDraft(trip));
 
     if (!hasStructured && trip.isPublished) {
       try {
         const detail = await fetchPublicTripDetail(trip.slug);
-        setTripDraft((curr) =>
-          curr.editingTripId === trip.id
-            ? {
-                ...curr,
-                inclusionsText: detail.inclusions.join('\n'),
-                exclusionsText: detail.exclusions.join('\n'),
-                packingText: packingListToText(detail.packingList),
-                itinerary: toItineraryDrafts(detail.itinerary),
-                pickupPoints: detail.pickupPoints.map(toPickupDraft),
-                structuredLoaded: true,
-              }
-            : curr,
-        );
+        const loaded = {
+          inclusionsText: detail.inclusions.join('\n'),
+          exclusionsText: detail.exclusions.join('\n'),
+          packingText: packingListToText(detail.packingList),
+          itinerary: toItineraryDrafts(detail.itinerary),
+          pickupPoints: detail.pickupPoints.map(toPickupDraft),
+          structuredLoaded: true,
+        };
+        const merge = (curr: TripDraftState) =>
+          curr.editingTripId === trip.id ? { ...curr, ...loaded } : curr;
+        setTripDraft(merge);
+        setOpenedDraft(merge);
       } catch {
         // Leave structuredLoaded false so untouched itinerary/pickup arrays aren't wiped.
       }
@@ -648,6 +635,13 @@ export function AdminCatalogSection({
       });
       if (missing) {
         setError(missing.message);
+        const missingRow =
+          missing.tab === 'itinerary'
+            ? tripDraft.itinerary.findIndex(
+                (d) => (d.title.trim() || d.description.trim()) && !d.altitudeText.trim(),
+              )
+            : -1;
+        setProblemDayIndex(missingRow >= 0 ? missingRow : null);
         showTripField(missing.tab, () => {
           const form = tripFormRef.current;
           if (missing.tab === 'basics') {
@@ -655,12 +649,8 @@ export function AdminCatalogSection({
               coordinates.latitude === null ? '#trip-latitude' : '#trip-longitude',
             );
           }
-          // Rows left completely blank are not saved, so they are not what is missing.
-          const row = tripDraft.itinerary.findIndex(
-            (d) => (d.title.trim() || d.description.trim()) && !d.altitudeText.trim(),
-          );
           return form?.querySelector<HTMLElement>(
-            row >= 0 ? `[data-day-altitude="${row}"]` : '[data-add-day]',
+            missingRow >= 0 ? `[data-day-altitude="${missingRow}"]` : '[data-add-day]',
           );
         });
         return;
@@ -750,8 +740,15 @@ export function AdminCatalogSection({
           ...brochure.value,
         };
         if (tripDraft.galleryLoaded) patch.galleryImages = galleryPayload;
-        if (tripDraft.locationId !== tripDraft.originalLocationId) {
+        // Links and choices are sent only when changed, so other people's edits are kept.
+        if (tripDraft.locationId !== openedDraft.locationId) {
           patch.locationId = tripDraft.locationId;
+        }
+        if (tripDraft.weatherLocationId !== openedDraft.weatherLocationId) {
+          patch.weatherLocationId = tripDraft.weatherLocationId;
+        }
+        if (tripDraft.weatherLocationLabel !== openedDraft.weatherLocationLabel) {
+          patch.weatherLocationLabel = tripDraft.weatherLocationLabel.trim() || null;
         }
         if (tripDraft.structuredLoaded) {
           patch.inclusions = parseLines(tripDraft.inclusionsText);
@@ -759,6 +756,12 @@ export function AdminCatalogSection({
           patch.packingList = packing.value;
           patch.itinerary = validItinerary;
           patch.pickupPoints = validPickups;
+        }
+        if (tripDraft.dietOptions.join('\n') !== openedDraft.dietOptions.join('\n')) {
+          patch.dietOptions = tripDraft.dietOptions;
+        }
+        if (tripDraft.bestSeasons.join('\n') !== openedDraft.bestSeasons.join('\n')) {
+          patch.bestSeasons = tripDraft.bestSeasons;
         }
         const updated = await updateAdminTrip(token, tripDraft.editingTripId, patch);
         onTripsChange(trips.map((t) => (t.id === updated.id ? updated : t)));
@@ -792,6 +795,8 @@ export function AdminCatalogSection({
           description: tripDraft.description.trim() || null,
           inclusions: parseLines(tripDraft.inclusionsText),
           exclusions: parseLines(tripDraft.exclusionsText),
+          ...(tripDraft.dietOptions.length > 0 ? { dietOptions: tripDraft.dietOptions } : {}),
+          ...(tripDraft.bestSeasons.length > 0 ? { bestSeasons: tripDraft.bestSeasons } : {}),
           packingList: packing.value,
           itinerary: validItinerary,
           pickupPoints: validPickups,
@@ -812,6 +817,12 @@ export function AdminCatalogSection({
         };
         if (tripDraft.locationId) {
           payload.locationId = tripDraft.locationId;
+        }
+        if (tripDraft.weatherLocationId) {
+          payload.weatherLocationId = tripDraft.weatherLocationId;
+        }
+        if (tripDraft.weatherLocationLabel.trim()) {
+          payload.weatherLocationLabel = tripDraft.weatherLocationLabel.trim();
         }
         const created = await createAdminTrip(token, payload);
         onTripsChange([...trips, created]);
@@ -859,6 +870,8 @@ export function AdminCatalogSection({
       setPendingDelete(null);
     }
   };
+
+  const editingTrip = trips.find((trip) => trip.id === tripDraft.editingTripId) ?? null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -1030,6 +1043,10 @@ export function AdminCatalogSection({
             </p>
           </div>
           {canManageTrips && (
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <button type="button" onClick={() => setStartDialog('templates')} className={`${SECONDARY_BTN} min-h-[48px]`}>
+              Templates
+            </button>
             <button
               type="button"
               onClick={openCreateTripForm}
@@ -1038,8 +1055,24 @@ export function AdminCatalogSection({
               <Plus className="h-4 w-4" aria-hidden />
               Add Destination
             </button>
+            </div>
           )}
         </div>
+        {keptWork && (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-warning-container p-3 text-sm text-on-warning-container">
+            <span className="min-w-0 break-words">
+              You left {keptWork.draft.title.trim() ? `“${keptWork.draft.title.trim()}”` : 'a new trek'} without saving.
+            </span>
+            <span className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => startDraft(keptWork.draft, keptWork.opened)} className={SECONDARY_BTN}>
+                Continue editing
+              </button>
+              <button type="button" onClick={() => setKeptWork(null)} className={SECONDARY_BTN}>
+                Discard it
+              </button>
+            </span>
+          </div>
+        )}
 
         <div className={RT_WRAP}>
           <table className={RT_TABLE}>
@@ -1084,6 +1117,11 @@ export function AdminCatalogSection({
                         Missing: {trip.missingTrailDetails.join('; ')}
                       </p>
                     ) : null}
+                    {savedAdviceCount(trip) > 0 && (
+                      <p className="mt-1.5 font-body text-xs font-normal text-admin-gray-600">
+                        {savedAdviceCount(trip)} worth checking
+                      </p>
+                    )}
                   </td>
                   <td data-label="Region" className={`${RT_TD} text-admin-gray-700`}>
                     {trip.locationSummary}
@@ -1189,7 +1227,7 @@ export function AdminCatalogSection({
             <div className="flex items-center gap-3 rounded-2xl border border-admin-gray-200 bg-white px-3 py-2.5 sm:px-4">
               <button
                 type="button"
-                onClick={() => setIsTripFormOpen(false)}
+                onClick={closeTripForm}
                 aria-label="Back to destinations"
                 className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-admin-gray-200 bg-white text-admin-gray-900 hover:bg-admin-gray-100"
               >
@@ -1216,6 +1254,56 @@ export function AdminCatalogSection({
                 </button>
               )}
             </div>
+            {canManageTrips && (
+              <div className="flex flex-wrap items-center gap-2">
+                {tripDraft.editingTripId ? (
+                  <button
+                    type="button"
+                    onClick={() => setStartDialog('save-template')}
+                    className={SECONDARY_BTN}
+                  >
+                    Save as template
+                  </button>
+                ) : (
+                  <span className="w-full text-sm text-admin-gray-600 sm:w-auto">Start blank, or from:</span>
+                )}
+                {!tripDraft.editingTripId && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      showTripField('basics', () =>
+                        tripFormRef.current?.querySelector<HTMLElement>('#trip-library-place'),
+                      )
+                    }
+                    className={SECONDARY_BTN}
+                  >
+                    A saved place
+                  </button>
+                )}
+                <button type="button" onClick={() => setStartDialog('templates')} className={SECONDARY_BTN}>
+                  {tripDraft.editingTripId ? 'Use a template' : 'A template'}
+                </button>
+                {!tripDraft.editingTripId && trips.length > 0 && (
+                  <button type="button" onClick={() => setStartDialog('copy')} className={SECONDARY_BTN}>
+                    Another trek
+                  </button>
+                )}
+              </div>
+            )}
+            {copiedFrom && (
+              <p role="status" className="rounded-xl bg-warning-container p-3 text-sm text-on-warning-container">
+                Copied from {copiedFrom}. Check everything before publishing.
+              </p>
+            )}
+            <TrekProgress
+              completeness={completeness}
+              advice={advice}
+              onOpen={(item) =>
+                showTripField(item.tab, () =>
+                  tripFormRef.current?.querySelector<HTMLElement>(item.focusSelector),
+                )
+              }
+            />
             <StudioPaneSwitch value={tripPane} onChange={setTripPane} />
             <div className="flex flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start gap-8">
           <form
@@ -1252,6 +1340,7 @@ export function AdminCatalogSection({
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-label-sm text-admin-gray-500">Title</span>
                   <input
+                    id="trip-title"
                     type="text"
                     required
                     value={tripDraft.title}
@@ -1263,6 +1352,7 @@ export function AdminCatalogSection({
                 <label className="flex flex-col gap-1 md:col-span-2">
                   <span className="font-label text-label-sm text-admin-gray-500">Location</span>
                   <input
+                    id="trip-location"
                     type="text"
                     required
                     value={tripDraft.locationSummary}
@@ -1276,18 +1366,49 @@ export function AdminCatalogSection({
                     id="trip-library-place"
                     label="Library place (optional)"
                     value={tripDraft.locationId}
-                    onChange={(place) =>
-                      setTripDraft((p) => ({ ...p, locationId: place?.id ?? null }))
-                    }
+                    onChange={(place) => {
+                      setTripDraft((p) => ({ ...p, locationId: place?.id ?? null }));
+                      if (place) setPickedCount((n) => n + 1);
+                    }}
                     getToken={getToken}
                     adminId={adminId}
                     canCreate={canManageLocations}
                     onCreate={(typed) => setNewLocationModal({ initialName: typed })}
-                    helpText="Links this trek to a saved place. It does not change any trek field."
+                    helpText="Links this trek to a saved place. It does not change any trek field by itself."
                     cascade
+                  />
+                  <LocationSuggestions
+                    locationId={tripDraft.locationId}
+                    pickedCount={pickedCount}
+                    draft={{ ...tripDraft, isNew: !tripDraft.editingTripId }}
+                    onApply={(patch) => setTripDraft((p) => ({ ...p, ...patch }))}
+                    getToken={getToken}
                   />
                 </div>
 
+                <label className="flex flex-col gap-1 md:col-span-2">
+                  <span className="font-label text-label-sm text-admin-gray-500">
+                    Short description (shown on trek cards)
+                  </span>
+                  <textarea
+                    id="trip-short-description"
+                    rows={2}
+                    maxLength={SHORT_DESCRIPTION_MAX}
+                    value={tripDraft.shortDescription}
+                    onChange={(e) => setTripDraft((p) => ({ ...p, shortDescription: e.target.value }))}
+                    className="rounded-md border border-admin-gray-200 bg-white p-2 font-body text-body-sm"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 md:col-span-2">
+                  <span className="font-label text-label-sm text-admin-gray-500">Full description</span>
+                  <textarea
+                    id="trip-description"
+                    rows={5}
+                    value={tripDraft.description}
+                    onChange={(e) => setTripDraft((p) => ({ ...p, description: e.target.value }))}
+                    className="rounded-md border border-admin-gray-200 bg-white p-2 font-body text-body-sm"
+                  />
+                </label>
               </div>
 
               <fieldset className="flex flex-col gap-gutter-sm">
@@ -1296,6 +1417,7 @@ export function AdminCatalogSection({
                   <label className="flex flex-col gap-1">
                     <span className="font-label text-label-sm text-admin-gray-500">Duration</span>
                     <input
+                      id="trip-duration"
                       type="text"
                       required
                       value={tripDraft.durationLabel}
@@ -1306,17 +1428,25 @@ export function AdminCatalogSection({
                       className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-gutter-sm font-mono text-mono-sm"
                     />
                   </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="font-label text-label-sm text-admin-gray-500">Difficulty</span>
-                    <input
-                      type="text"
-                      required
-                      value={tripDraft.difficulty}
-                      onChange={(e) => setTripDraft((p) => ({ ...p, difficulty: e.target.value }))}
-                      placeholder="e.g. Moderate"
-                      className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-gutter-sm font-body text-body-md"
-                    />
-                  </label>
+                  <OptionSingleCombobox
+                    id="trip-difficulty"
+                    label="Difficulty"
+                    group="DIFFICULTY"
+                    required
+                    value={tripDraft.difficulty}
+                    onChange={(difficulty) => setTripDraft((p) => ({ ...p, difficulty }))}
+                    options={formOptionsGroups.DIFFICULTY ?? []}
+                    optionsError={formOptionsError}
+                    onRequestOptions={() => void ensureFormOptionsLoaded()}
+                    onSaveGlobalOption={
+                      canManageTrips
+                        ? (label) => handleSaveGlobalOption('DIFFICULTY', label)
+                        : undefined
+                    }
+                    adminId={adminId}
+                    maxLength={40}
+                    placeholder="e.g. Moderate"
+                  />
                   <div className="flex flex-col gap-1">
                     <FieldLabel
                       htmlFor="trip-region"
@@ -1353,6 +1483,50 @@ export function AdminCatalogSection({
                     <span id="trip-vibe-hint" className="font-body text-body-sm text-admin-gray-500">
                       Comma-separated · up to {MAX_VIBE_BADGES}
                     </span>
+                  </div>
+                  <div className="sm:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-gutter-md pt-2">
+                    <OptionMultiSelect
+                      id="trip-diet-options"
+                      label="Food options"
+                      group="DIET"
+                      value={tripDraft.dietOptions}
+                      onChange={(dietOptions) => setTripDraft((p) => ({ ...p, dietOptions }))}
+                      options={formOptionsGroups.DIET ?? []}
+                      optionsError={formOptionsError}
+                      onRequestOptions={() => void ensureFormOptionsLoaded()}
+                      onSaveGlobalOption={
+                        canManageTrips
+                          ? (label) => handleSaveGlobalOption('DIET', label)
+                          : undefined
+                      }
+                      onOpenManager={canManageTrips ? () => openOptionsManager('DIET') : undefined}
+                      adminId={adminId}
+                      maxItems={MAX_TRIP_TAG_LIST}
+                      maxLength={MAX_DAY_TAG_LENGTH}
+                      placeholder="e.g. Veg, Jain, Non-veg"
+                    />
+                    <OptionMultiSelect
+                      id="trip-best-seasons"
+                      label="Best seasons"
+                      group="SEASON"
+                      value={tripDraft.bestSeasons}
+                      onChange={(bestSeasons) => setTripDraft((p) => ({ ...p, bestSeasons }))}
+                      options={formOptionsGroups.SEASON ?? []}
+                      optionsError={formOptionsError}
+                      onRequestOptions={() => void ensureFormOptionsLoaded()}
+                      onSaveGlobalOption={
+                        canManageTrips
+                          ? (label) => handleSaveGlobalOption('SEASON', label)
+                          : undefined
+                      }
+                      onOpenManager={
+                        canManageTrips ? () => openOptionsManager('SEASON') : undefined
+                      }
+                      adminId={adminId}
+                      maxItems={MAX_TRIP_TAG_LIST}
+                      maxLength={MAX_DAY_TAG_LENGTH}
+                      placeholder="e.g. Winter, Post-monsoon"
+                    />
                   </div>
                 </div>
               </fieldset>
@@ -1396,6 +1570,20 @@ export function AdminCatalogSection({
                       <option value="PERMIT_LIMITED">Permit limited</option>
                     </select>
                   </div>
+                  <WeatherPlaceField
+                    latitude={tripDraft.latitude}
+                    longitude={tripDraft.longitude}
+                    weatherLocationId={tripDraft.weatherLocationId}
+                    weatherLocationLabel={tripDraft.weatherLocationLabel}
+                    linked={weatherPlace}
+                    tripPlace={linkedPlace}
+                    onChange={(patch) => {
+                      setWeatherUnlinked(false);
+                      setTripDraft((p) => ({ ...p, ...patch }));
+                    }}
+                    getToken={getToken}
+                    adminId={adminId}
+                  />
                   <div className="flex flex-col gap-1">
                     <FieldLabel htmlFor="trip-latitude" tip={'Required. Base camp position in decimal degrees; with longitude, it turns on the weather forecast on the trek page.'}>
                       Base-camp latitude (required)
@@ -1407,7 +1595,7 @@ export function AdminCatalogSection({
                       inputMode="decimal"
                       aria-describedby="trip-coordinates-help"
                       value={tripDraft.latitude}
-                      onChange={(e) => setTripDraft((p) => ({ ...p, latitude: e.target.value }))}
+                      onChange={(e) => editCoordinate({ latitude: e.target.value })}
                       placeholder="e.g. 31.08"
                       className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-gutter-sm font-mono text-mono-sm"
                     />
@@ -1423,7 +1611,7 @@ export function AdminCatalogSection({
                       inputMode="decimal"
                       aria-describedby="trip-coordinates-help"
                       value={tripDraft.longitude}
-                      onChange={(e) => setTripDraft((p) => ({ ...p, longitude: e.target.value }))}
+                      onChange={(e) => editCoordinate({ longitude: e.target.value })}
                       placeholder="e.g. 78.18"
                       className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-gutter-sm font-mono text-mono-sm"
                     />
@@ -1434,6 +1622,11 @@ export function AdminCatalogSection({
                   >
                     Required for every trek. Fill both latitude and longitude to show the weather forecast on the trek page.
                   </p>
+                  {weatherUnlinked && (
+                    <p role="status" className="font-body text-body-sm text-admin-gray-800 sm:col-span-2">
+                      The coordinates were typed by hand, so the saved weather place is no longer linked.
+                    </p>
+                  )}
                   <div className="flex flex-col gap-1 sm:col-span-2">
                     <FieldLabel htmlFor="trip-trail-note" tip={'Short trail update shown on the trek page trail & weather card, e.g. "Permits reopen 1 Oct". Optional.'}>
                       Trail status note
@@ -1463,6 +1656,7 @@ export function AdminCatalogSection({
                     <label key={cat.id} className="inline-flex items-center gap-2 text-body-sm">
                       <input
                         type="checkbox"
+                        data-trip-category
                         checked={checked}
                         onChange={() =>
                           setTripDraft((p) => ({
@@ -1485,6 +1679,7 @@ export function AdminCatalogSection({
                     Inclusions (one per line)
                   </span>
                   <textarea
+                    id="trip-inclusions"
                     rows={5}
                     value={tripDraft.inclusionsText}
                     onChange={(e) =>
@@ -1503,6 +1698,7 @@ export function AdminCatalogSection({
                     Exclusions (one per line)
                   </span>
                   <textarea
+                    id="trip-exclusions"
                     rows={5}
                     value={tripDraft.exclusionsText}
                     onChange={(e) =>
@@ -1523,7 +1719,8 @@ export function AdminCatalogSection({
                       line)
                     </span>
                     <textarea
-                      rows={6}
+                      id="trip-packing"
+                    rows={6}
                       value={tripDraft.packingText}
                       placeholder={'# Clothing\nFleece jacket\n# Footwear\nTrekking shoes\n# Accessories\nHeadlamp\n# Documents\nGovernment ID'}
                       onChange={(e) =>
@@ -1581,6 +1778,7 @@ export function AdminCatalogSection({
                     Cancellation Policy (optional)
                   </span>
                   <textarea
+                    id="trip-cancellation"
                     rows={4}
                     maxLength={MAX_CANCELLATION_POLICY_LENGTH}
                     value={tripDraft.cancellationPolicy}
@@ -1623,6 +1821,7 @@ export function AdminCatalogSection({
                     Pickup Points
                   </span>
                   <button
+                    data-add-pickup
                     type="button"
                     onClick={() =>
                       setTripDraft((p) => ({
@@ -1820,182 +2019,33 @@ export function AdminCatalogSection({
             </StudioTabPanel>
 
             <StudioTabPanel idBase={tripTabIds} tabKey="itinerary" active={tripTab === 'itinerary'} className="gap-gutter-md">
-              <div className="flex flex-col gap-gutter-sm pt-4 border-t border-admin-gray-200/60">
-                <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-                  <span className="font-label text-label-md text-admin-gray-900">
-                    Itinerary Days
-                  </span>
-                  <label className="flex items-center gap-gutter-xs font-body text-body-sm text-admin-gray-900">
-                    <input
-                      type="checkbox"
-                      checked={tripDraft.requiresPermit}
-                      onChange={(e) =>
-                        setTripDraft((p) => ({ ...p, requiresPermit: e.target.checked }))
-                      }
-                    />
-                    Forest permit trek (ask travellers for ID photos)
-                  </label>
-                  <button
-                    data-add-day
-                    type="button"
-                    onClick={() =>
-                      setTripDraft((p) => ({
-                        ...p,
-                        structuredLoaded: true,
-                        itinerary: [
-                          ...p.itinerary,
-                          { ...EMPTY_ITINERARY_DAY },
-                        ],
-                      }))
-                    }
-                    className="font-mono text-mono-sm text-admin-gray-900 hover:underline"
-                  >
-                    + Add Day
-                  </button>
-                </div>
-                <p className="font-body text-body-sm text-admin-gray-600">
-                  Altitude is required for every day. It draws the elevation profile on the trek page.
-                </p>
-                {tripDraft.itinerary.map((dayItem, idx) => (
-                  <div
-                    key={idx}
-                    className="grid grid-cols-1 md:grid-cols-12 gap-gutter-xs items-start"
-                  >
-                    <input
-                      type="text"
-                      placeholder={`Day ${idx + 1} title`}
-                      value={dayItem.title}
-                      onChange={(e) =>
-                        setTripDraft((p) => ({
-                          ...p,
-                          structuredLoaded: true,
-                          itinerary: p.itinerary.map((d, i) =>
-                            i === idx ? { ...d, title: e.target.value } : d,
-                          ),
-                        }))
-                      }
-                      className="md:col-span-3 min-h-[38px] rounded-md border border-admin-gray-200 bg-white px-2 text-body-sm"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Day activities description"
-                      value={dayItem.description}
-                      onChange={(e) =>
-                        setTripDraft((p) => ({
-                          ...p,
-                          structuredLoaded: true,
-                          itinerary: p.itinerary.map((d, i) =>
-                            i === idx ? { ...d, description: e.target.value } : d,
-                          ),
-                        }))
-                      }
-                      className="md:col-span-4 min-h-[38px] rounded-md border border-admin-gray-200 bg-white px-2 text-body-sm"
-                    />
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      max={MAX_DAY_ALTITUDE_FT}
-                      step={1}
-                      aria-label={`Day ${idx + 1} highest altitude in feet (required)`}
-                      data-day-altitude={idx}
-                      aria-required="true"
-                      placeholder="Altitude ft *"
-                      value={dayItem.altitudeText}
-                      onChange={(e) =>
-                        setTripDraft((p) => ({
-                          ...p,
-                          structuredLoaded: true,
-                          itinerary: p.itinerary.map((d, i) =>
-                            i === idx ? { ...d, altitudeText: e.target.value } : d,
-                          ),
-                        }))
-                      }
-                      className="md:col-span-2 min-h-[38px] rounded-md border border-admin-gray-200 bg-white px-2 text-body-sm"
-                    />
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      max={MAX_DAY_DISTANCE_KM}
-                      step={0.1}
-                      aria-label={`Day ${idx + 1} distance walked (km)`}
-                      placeholder="Km walked"
-                      value={dayItem.distanceText}
-                      onChange={(e) =>
-                        setTripDraft((p) => ({
-                          ...p,
-                          structuredLoaded: true,
-                          itinerary: p.itinerary.map((d, i) =>
-                            i === idx ? { ...d, distanceText: e.target.value } : d,
-                          ),
-                        }))
-                      }
-                      className="md:col-span-2 min-h-[38px] rounded-md border border-admin-gray-200 bg-white px-2 text-body-sm"
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setTripDraft((p) => ({
-                          ...p,
-                          structuredLoaded: true,
-                          itinerary: p.itinerary.filter((_, i) => i !== idx),
-                        }))
-                      }
-                      className="md:col-span-1 min-h-[38px] font-mono text-mono-sm text-error"
-                    >
-                      Remove
-                    </button>
-                    <div className="md:col-span-12 flex flex-wrap items-center gap-x-gutter-md gap-y-1">
-                      <input
-                        type="text"
-                        maxLength={MAX_DAY_STAY_LENGTH}
-                        aria-label={`Day ${idx + 1} overnight stay`}
-                        placeholder="Overnight stay (e.g. Houseboat)"
-                        value={dayItem.stay}
-                        onChange={(e) =>
-                          setTripDraft((p) => ({
-                            ...p,
-                            structuredLoaded: true,
-                            itinerary: p.itinerary.map((d, i) =>
-                              i === idx ? { ...d, stay: e.target.value } : d,
-                            ),
-                          }))
-                        }
-                        className="min-h-[38px] min-w-[14rem] rounded-md border border-admin-gray-200 bg-white px-2 text-body-sm"
-                      />
-                      <fieldset className="flex flex-wrap items-center gap-x-gutter-sm">
-                        <legend className="sr-only">Day {idx + 1} meals included</legend>
-                        {ITINERARY_MEALS.map((meal) => (
-                          <label key={meal} className="inline-flex items-center gap-1 min-h-[38px] font-body text-body-sm">
-                            <input
-                              type="checkbox"
-                              checked={dayItem.meals.includes(meal)}
-                              onChange={(e) =>
-                                setTripDraft((p) => ({
-                                  ...p,
-                                  structuredLoaded: true,
-                                  itinerary: p.itinerary.map((d, i) =>
-                                    i === idx
-                                      ? {
-                                          ...d,
-                                          meals: e.target.checked
-                                            ? [...d.meals, meal]
-                                            : d.meals.filter((m) => m !== meal),
-                                        }
-                                      : d,
-                                  ),
-                                }))
-                              }
-                            />
-                            {meal}
-                          </label>
-                        ))}
-                      </fieldset>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <ItineraryDaysEditor
+                days={tripDraft.itinerary}
+                onChange={(itinerary) => {
+                  setProblemDayIndex(null);
+                  setTripDraft((p) => ({ ...p, structuredLoaded: true, itinerary }));
+                }}
+                trekMaxAltitudeM={tripDraft.maxAltitudeM}
+                onUseAsTrekMax={(metres) =>
+                  setTripDraft((p) => ({ ...p, maxAltitudeM: String(metres) }))
+                }
+                requiresPermit={tripDraft.requiresPermit}
+                onRequiresPermitChange={(requiresPermit) =>
+                  setTripDraft((p) => ({ ...p, requiresPermit }))
+                }
+                problemDayIndex={problemDayIndex}
+                getToken={getToken}
+                adminId={adminId}
+                optionGroups={formOptionsGroups}
+                optionsError={formOptionsError}
+                onRequestOptions={() => void ensureFormOptionsLoaded()}
+                onSaveGlobalOption={
+                  canManageTrips
+                    ? (group, label) => handleSaveGlobalOption(group, label)
+                    : undefined
+                }
+                onOpenOptionsManager={canManageTrips ? openOptionsManager : undefined}
+              />
             </StudioTabPanel>
 
             <StudioTabPanel idBase={tripTabIds} tabKey="gallery" active={tripTab === 'gallery'} className="gap-gutter-md">
@@ -2006,6 +2056,7 @@ export function AdminCatalogSection({
                       Cover Image URL
                     </span>
                     <input
+                      id="trip-cover-url"
                       type="text"
                       required
                       value={tripDraft.coverImageUrl}
@@ -2192,7 +2243,7 @@ export function AdminCatalogSection({
               )}
               <button
                 type="button"
-                onClick={() => setIsTripFormOpen(false)}
+                onClick={closeTripForm}
                 className="min-h-[44px] px-gutter-md rounded-full border border-admin-gray-200 bg-white font-label text-label-md text-admin-gray-900"
               >
                 Discard
@@ -2235,6 +2286,96 @@ export function AdminCatalogSection({
         featuredTemplate={featuredTemplate}
         featuredBadgeLabel={featuredBadgeLabel}
       />
+
+      {pendingLeave && (
+        <UnsavedChangesDialog
+          onStay={() => setPendingLeave(null)}
+          onLeave={() => {
+            const { proceed } = pendingLeave;
+            setPendingLeave(null);
+            setOpenedDraft(tripDraft);
+            unsavedRef.current = null;
+            setLeaveGuard(null);
+            proceed();
+          }}
+        />
+      )}
+      {startDialog === 'templates' && (
+        <TrekTemplates
+          getToken={getToken}
+          onClose={() => setStartDialog(null)}
+          onUse={(template) => {
+            const base = isTripFormOpen ? tripDraft : newTripDraft();
+            if (!isTripFormOpen) {
+              startDraft(base);
+              setError(null);
+              setStatusMessage(null);
+            }
+            setStartDialog(null);
+            setApplying({
+              kind: 'template',
+              name: template.name,
+              offers: templateOffers(template.content, base),
+            });
+          }}
+        />
+      )}
+      {startDialog === 'copy' && (
+        <CopyTrekDialog
+          trips={trips}
+          onClose={() => setStartDialog(null)}
+          onChoose={(trip) => {
+            setStartDialog(null);
+            setApplying({ kind: 'copy', name: trip.title, offers: copyTrekOffers(trip, tripDraft) });
+          }}
+        />
+      )}
+      {startDialog === 'save-template' && editingTrip && (
+        <SaveTemplateDialog
+          trip={editingTrip}
+          getToken={getToken}
+          onClose={() => setStartDialog(null)}
+          onSaved={(name) => {
+            setStartDialog(null);
+            setStatusMessage(`Saved the template "${name}".`);
+          }}
+        />
+      )}
+      {applying && (
+        <ApplySectionsDialog
+          title={applying.kind === 'copy' ? `Copy from ${applying.name}` : `Use ${applying.name}`}
+          description={
+            applying.kind === 'copy'
+              ? 'The copy starts as a draft with its own address. Nothing is saved until you save the trek.'
+              : 'Sections you already filled are kept unless you choose otherwise. Nothing is saved until you save the trek.'
+          }
+          offers={applying.offers}
+          onClose={() => setApplying(null)}
+          onApply={(choices) => {
+            const { kind, name, offers } = applying;
+            setTripDraft((p) =>
+              kind === 'copy' ? applyTrekCopy(p, offers, choices) : applyOffers(p, offers, choices),
+            );
+            setWeatherUnlinked(false);
+            if (kind === 'copy') setCopiedFrom(name);
+            setApplying(null);
+          }}
+        />
+      )}
+
+      {canManageTrips && (
+        <FormOptionsManager
+          isOpen={optionsManagerGroup !== null}
+          initialGroup={optionsManagerGroup ?? 'MEAL'}
+          groups={formOptionsGroups}
+          loadFailed={formOptionsError}
+          getToken={getToken}
+          onGroupSaved={(group, items) =>
+            setFormOptionsGroups((prev) => ({ ...prev, [group]: items }))
+          }
+          onClose={() => setOptionsManagerGroup(null)}
+        />
+      )}
 
       {canManageLocations && (
         <LocationDrawer
