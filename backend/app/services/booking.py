@@ -4,7 +4,7 @@ import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import case, select, update
+from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -462,6 +462,22 @@ async def _ensure_online_booking_enabled(db: AsyncSession) -> None:
     raise ConflictError(row[1] or DEFAULT_BOOKING_PAUSED_MESSAGE)
 
 
+async def _ensure_hold_allowance(db: AsyncSession, *, email: str, phone: str) -> None:
+    """Stop one customer from keeping many unpaid holds and blocking seats for everyone else."""
+    limit = get_settings().max_open_holds_per_customer
+    open_holds = await db.scalar(
+        select(func.count(Booking.id)).where(
+            or_(func.lower(Booking.lead_email) == email.lower(), Booking.lead_phone == phone),
+            Booking.status.in_([BookingStatus.RESERVED.value, BookingStatus.PAYMENT_PENDING.value]),
+            Booking.reserved_until > datetime.now(UTC),
+        )
+    )
+    if (open_holds or 0) >= limit:
+        raise ConflictError(
+            f"You already have {open_holds} unpaid reservations. Pay for or cancel one first."
+        )
+
+
 async def create_seat_reservation(
     db: AsyncSession,
     payload: BookingCreateRequest,
@@ -526,6 +542,7 @@ async def create_seat_reservation(
 
     # Release any expired holds on this batch inside the same locked transaction.
     await release_expired_reservations(db, batch_id=batch.id, auto_commit=False)
+    await _ensure_hold_allowance(db, email=payload.lead_email, phone=payload.lead_phone)
 
     # Price inside the locked transaction. The promo row is locked too (batch first, then
     # promo, on every path) so two reservations cannot both take a code's last use.

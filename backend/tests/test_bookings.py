@@ -300,7 +300,7 @@ async def test_booking_rate_limit_enforced(
                 "seatCount": 1,
                 "leadName": f"User {idx}",
                 "leadEmail": f"u{idx}@example.com",
-                "leadPhone": "+919845000001",
+                "leadPhone": f"+91984500{idx:04d}",
             },
         )
         assert res.status_code == 201

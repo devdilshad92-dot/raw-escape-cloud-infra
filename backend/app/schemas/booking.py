@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import ConfigDict, Field, field_validator, model_validator
 
+from app.core.clock import today_ist
 from app.schemas.public import (
     MAX_GEAR_ITEMS,
     CamelModel,
@@ -368,7 +369,7 @@ class CustomerRosterTravelerInput(CamelModel):
     @field_validator("dob")
     @classmethod
     def dob_in_past(cls, value: date | None) -> date | None:
-        if value is not None and (value >= date.today() or value.year < 1900):
+        if value is not None and (value >= today_ist() or value.year < 1900):
             raise ValueError("Enter a valid date of birth.")
         return value
 

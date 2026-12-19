@@ -117,6 +117,21 @@ async def _confirm_captured_payment(
     payment.tax_paise = max(0, tax_paise)
     payment.captured_at = payment.captured_at or now
 
+    amount_inr = payment.amount_paise // 100
+    if (
+        booking.status == BookingStatus.CONFIRMED.value
+        and booking.upfront_amount_inr == 0
+        and booking.balance_due_inr >= amount_inr
+        and booking.balance_due_inr == booking.total_amount_inr
+    ):
+        # Staff confirmed the hold by hand before this payment arrived: count it.
+        payment.failure_reason = None
+        booking.upfront_amount_inr = amount_inr
+        booking.balance_due_inr -= amount_inr
+        if booking.balance_due_inr == 0:
+            booking.balance_paid_at = now
+        return
+
     if booking.confirmed_at is not None or booking.status == BookingStatus.CONFIRMED.value:
         # The booking was already paid through another order: keep the money visible as a
         # refund to make, and leave its status and seats alone whatever happened since.
