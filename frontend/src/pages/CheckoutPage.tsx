@@ -47,6 +47,7 @@ import {
 import { effectiveAdvanceInr } from '../utils/tripOffer';
 import { GearAddonSelector } from '../components/checkout/GearAddonSelector';
 import { parseGearParam } from '../utils/costSplit';
+import { isValidPhone } from '../utils/departureHub';
 import {
   addonsTotal,
   estimateGearAddons,
@@ -112,6 +113,7 @@ export function CheckoutPage() {
   const [pickupPoint, setPickupPoint] = useState<string>('');
   const [emergencyName, setEmergencyName] = useState<string>('');
   const [emergencyPhone, setEmergencyPhone] = useState<string>('');
+  const [emergencyRelationship, setEmergencyRelationship] = useState<string>('');
   const [coTravelers, setCoTravelers] = useState<CoTravelerDraft[]>([]);
   const [whatsappOptIn, setWhatsappOptIn] = useState<boolean>(false);
   const [idempotencyKey, setIdempotencyKey] = useState<string>(() => generateIdempotencyKey());
@@ -366,6 +368,25 @@ export function CheckoutPage() {
       }
     }
 
+    if (emergencyName.trim().length < 2) {
+      failField('checkout-emergency-name', 'Please enter an emergency contact name.');
+      return;
+    }
+    if (!isValidPhone(emergencyPhone)) {
+      failField(
+        'checkout-emergency-phone',
+        'Please enter a valid phone number for the emergency contact.',
+      );
+      return;
+    }
+    if (emergencyRelationship.trim().length < 2) {
+      failField(
+        'checkout-emergency-relationship',
+        'Please enter how the emergency contact is related to the lead traveler.',
+      );
+      return;
+    }
+
     if (refundRules && !rulesAccepted) {
       failField('checkout-refund-rules', 'Please accept the refund rules to continue.');
       return;
@@ -375,8 +396,9 @@ export function CheckoutPage() {
       {
         fullName: trimmedName,
         phone: trimmedPhone,
-        emergencyContactName: emergencyName.trim() || null,
-        emergencyContactPhone: emergencyPhone.trim() || null,
+        emergencyContactName: emergencyName.trim(),
+        emergencyContactPhone: emergencyPhone.trim(),
+        emergencyContactRelationship: emergencyRelationship.trim(),
       },
       ...coTravelers.map((co) => {
         const parsedAge = co.age.trim() ? Number(co.age.trim()) : null;
@@ -1107,12 +1129,21 @@ export function CheckoutPage() {
                         >
                           Emergency Contact
                         </h2>
+                        <p className="-mt-2 font-body text-body-md text-on-surface-variant">
+                          Someone we can call for the lead traveler, who is not on this trek.
+                          {coTravelers.length > 0 &&
+                            ' Add contacts for the others on your booking page after payment.'}
+                        </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
                           <label className="flex flex-col gap-gutter-xs">
                             <span className="font-label text-label-sm text-on-surface-variant">
-                              Contact Name (Optional)
+                              Contact Name *
                             </span>
                             <input
+                              id="checkout-emergency-name"
+                              required
+                              maxLength={150}
+                              aria-invalid={invalidFieldId === 'checkout-emergency-name'}
                               type="text"
                               value={emergencyName}
                               onChange={(e) => setEmergencyName(e.target.value)}
@@ -1121,13 +1152,33 @@ export function CheckoutPage() {
                           </label>
                           <label className="flex flex-col gap-gutter-xs">
                             <span className="font-label text-label-sm text-on-surface-variant">
-                              Emergency Phone (Optional)
+                              Emergency Phone *
                             </span>
                             <input
+                              id="checkout-emergency-phone"
+                              required
+                              maxLength={32}
+                              aria-invalid={invalidFieldId === 'checkout-emergency-phone'}
                               type="tel"
                               value={emergencyPhone}
                               onChange={(e) => setEmergencyPhone(e.target.value)}
                               className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-mono text-[16px] text-on-surface tabular-nums"
+                            />
+                          </label>
+                          <label className="flex flex-col gap-gutter-xs">
+                            <span className="font-label text-label-sm text-on-surface-variant">
+                              Relationship *
+                            </span>
+                            <input
+                              type="text"
+                              id="checkout-emergency-relationship"
+                              required
+                              maxLength={40}
+                              aria-invalid={invalidFieldId === 'checkout-emergency-relationship'}
+                              placeholder="e.g. Mother, friend"
+                              value={emergencyRelationship}
+                              onChange={(e) => setEmergencyRelationship(e.target.value)}
+                              className="w-full min-h-[44px] rounded-md border border-outline-variant bg-surface px-gutter-md font-body text-[16px] text-on-surface"
                             />
                           </label>
                         </div>

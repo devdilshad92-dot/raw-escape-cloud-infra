@@ -17,6 +17,7 @@ import {
   packagePriceLabels,
   requestedSeats,
 } from '../src/utils/tripPackages';
+import { fillEmergencyContact } from './emergencyContact';
 
 const KOCHI: TripPackage = {
   id: 'kochi',
@@ -341,6 +342,7 @@ describe('package at checkout', () => {
     fireEvent.change(screen.getByPlaceholderText('+91 98450 00000'), {
       target: { value: '+919845000001' },
     });
+    fillEmergencyContact();
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: /reserve seats & continue to payment/i }));
 

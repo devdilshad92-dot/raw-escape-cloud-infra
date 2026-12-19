@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { CheckoutPage } from '../src/pages/CheckoutPage';
 import type { BookingReservation, PaymentOrder, PaymentVerifyResult } from '../src/types/booking';
 import type { SiteSettings, TripBatchCardData, TripDetail } from '../src/types/landing';
+import { fillEmergencyContact } from './emergencyContact';
 
 const MOCK_SETTINGS: SiteSettings = {
   siteTitle: 'Raw Escape',
@@ -233,6 +234,7 @@ describe('CheckoutPage', () => {
     fireEvent.change(screen.getByPlaceholderText('+91 98450 00000'), {
       target: { value: '+919845000001' },
     });
+    fillEmergencyContact();
 
     fireEvent.click(screen.getByRole('button', { name: 'Increase group size' }));
     expect(screen.getByTestId('group-size-display')).toHaveTextContent('2');
@@ -300,6 +302,7 @@ describe('CheckoutPage', () => {
     fireEvent.change(screen.getByPlaceholderText('+91 98450 00000'), {
       target: { value: '+919845000001' },
     });
+    fillEmergencyContact();
     fireEvent.click(screen.getByRole('button', { name: /reserve seats & continue to payment/i }));
 
     expect(await screen.findByText('Complete Payment for RE-TEST12345')).toBeInTheDocument();
@@ -349,6 +352,7 @@ describe('CheckoutPage', () => {
     fireEvent.change(screen.getByPlaceholderText('+91 98450 00000'), {
       target: { value: '+919845000001' },
     });
+    fillEmergencyContact();
     fireEvent.click(screen.getByRole('button', { name: /reserve seats & continue to payment/i }));
 
     expect(await screen.findByText('Hold Expired')).toBeInTheDocument();
@@ -393,6 +397,7 @@ describe('CheckoutPage', () => {
     fireEvent.change(screen.getByPlaceholderText('+91 98450 00000'), {
       target: { value: '+919845000001' },
     });
+    fillEmergencyContact();
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: /reserve seats & continue to payment/i }));
 
@@ -537,6 +542,7 @@ describe('CheckoutPage promo codes and group discounts', () => {
     fireEvent.change(screen.getByPlaceholderText('+91 98450 00000'), {
       target: { value: '+919845000001' },
     });
+    fillEmergencyContact();
     fireEvent.change(screen.getByPlaceholderText('Participant 2 name'), {
       target: { value: 'Meera Nair' },
     });
@@ -665,6 +671,7 @@ describe('CheckoutPage advance deposit', () => {
     fireEvent.change(screen.getByPlaceholderText('+91 98450 00000'), {
       target: { value: '+919845000001' },
     });
+    fillEmergencyContact();
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: /reserve seats & continue to payment/i }));
 
@@ -761,6 +768,7 @@ describe('CheckoutPage advance deposit', () => {
     fireEvent.change(await screen.findByLabelText(/Full Name/i), { target: { value: 'Aarav Menon' } });
     fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: 'aarav@example.com' } });
     fireEvent.change(screen.getByLabelText(/Phone \/ WhatsApp/i), { target: { value: '9845000001' } });
+    fillEmergencyContact();
     const submit = screen.getByRole('button', { name: /Reserve Seats/ });
     fireEvent.click(submit);
     expect(await screen.findByRole('alert')).toHaveTextContent('accept the refund rules');

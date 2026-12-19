@@ -8,6 +8,7 @@ import type { RazorpayCheckoutOptions } from '../../src/services/razorpayCheckou
 import type { BookingReservation } from '../../src/types/booking';
 import type { SiteSettings, TripBatchCardData, TripDetail } from '../../src/types/landing';
 import { apiError, createFakeApi, json, type FakeApi } from './fakeApi';
+import { fillEmergencyContact } from '../emergencyContact';
 
 /**
  * Customer journey across real routes (trek detail -> checkout -> Razorpay -> pass page)
@@ -249,6 +250,7 @@ async function fillLeadDetailsAndReserve() {
   fireEvent.change(screen.getByPlaceholderText('+91 98450 00000'), {
     target: { value: '+919845000001' },
   });
+  fillEmergencyContact();
   fireEvent.click(screen.getByRole('button', { name: /reserve seats & continue to payment/i }));
   await screen.findByText(`Complete Payment for ${REFERENCE}`);
 }
@@ -403,6 +405,7 @@ describe('customer booking journey (integration)', () => {
     fireEvent.change(screen.getByPlaceholderText('+91 98450 00000'), {
       target: { value: '+919845000001' },
     });
+    fillEmergencyContact();
 
     const reserve = screen.getByRole('button', { name: /reserve seats & continue to payment/i });
     act(() => {

@@ -30,6 +30,7 @@ export interface TravelerInput {
   idProofNumber?: string | null;
   emergencyContactName?: string | null;
   emergencyContactPhone?: string | null;
+  emergencyContactRelationship?: string | null;
   medicalNotes?: string | null;
 }
 
@@ -72,6 +73,7 @@ export interface TravelerRecord {
   forestPermitTaken?: boolean;
   emergencyContactName: string | null;
   emergencyContactPhone: string | null;
+  emergencyContactRelationship?: string | null;
   /** True once an ID photo is stored for forest permits; the file itself is never public. */
   idPhotoUploaded?: boolean;
 }
@@ -183,6 +185,7 @@ export type BloodGroupOption = 'A+' | 'A-' | 'B+' | 'B-' | 'O+' | 'O-' | 'AB+' |
 export interface SafetyProfileUpdateInput {
   emergencyContactName: string;
   emergencyContactPhone: string;
+  emergencyContactRelationship: string;
   bloodGroup?: BloodGroupOption | null;
   medicalNotes?: string | null;
   waiverAccepted: boolean;
@@ -283,6 +286,7 @@ export interface EmergencyContactInput {
   travelerId: string;
   name: string;
   phone: string;
+  relationship: string;
 }
 
 /** A co-traveller row a customer adds/edits from the booking share link. */

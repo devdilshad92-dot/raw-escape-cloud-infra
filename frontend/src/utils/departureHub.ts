@@ -33,9 +33,13 @@ export interface ReadinessStep {
   detail: string | null;
 }
 
-/** True when the traveller has both an emergency contact name and phone. */
+/** True when the traveller has a contact's name, phone and relationship. */
 export function hasEmergencyContact(traveler: BookingReservation['travelers'][number]): boolean {
-  return Boolean(traveler.emergencyContactName?.trim() && traveler.emergencyContactPhone?.trim());
+  return Boolean(
+    traveler.emergencyContactName?.trim() &&
+    traveler.emergencyContactPhone?.trim() &&
+    traveler.emergencyContactRelationship?.trim(),
+  );
 }
 
 /**

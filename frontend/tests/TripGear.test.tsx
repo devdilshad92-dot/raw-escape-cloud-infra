@@ -17,6 +17,7 @@ import {
   gearSelections,
 } from '../src/utils/gear';
 import { EMPTY_GEAR_DRAFT, parseGearDrafts, toGearDrafts } from '../src/utils/gearDraft';
+import { fillEmergencyContact } from './emergencyContact';
 
 const POLES: GearItem = { id: 'poles', name: 'Trekking poles', rentPriceInr: 150, buyPriceInr: 900 };
 const SHOES: GearItem = { id: 'shoes', name: 'Trek shoes', rentPriceInr: 300, notes: 'Sizes 6–11' };
@@ -321,6 +322,7 @@ describe('gear add-ons at checkout', () => {
     fireEvent.change(screen.getByPlaceholderText('+91 98450 00000'), {
       target: { value: '+919845000001' },
     });
+    fillEmergencyContact();
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: /reserve seats & continue to payment/i }));
 
