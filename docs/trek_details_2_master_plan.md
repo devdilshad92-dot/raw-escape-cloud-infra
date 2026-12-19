@@ -7,7 +7,7 @@ Work stops for review after each batch.
 ## Owner decision: weather and elevation are required (2026-12-19)
 
 - A trek cannot be published without a weather location, at least one itinerary day, and an
-  altitude for every day. `0 ft` is valid. Drafts can be saved without them.
+  altitude for every day. `0 ft` is valid. This applies to drafts too: a new trek cannot be saved without them.
 - The elevation section is always shown; the old per-trip toggle no longer hides it.
 - Treks published before this rule stay online and stay editable, but saving their itinerary or
   location needs the missing figures. The admin lists what each one lacks.
