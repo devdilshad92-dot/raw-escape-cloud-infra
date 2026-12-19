@@ -624,6 +624,13 @@ export interface AdminFinanceEntry {
   entryDate: string;
   note: string | null;
   hasReceipt?: boolean;
+  approvalStatus?: string;
+  decidedByAdminId?: string | null;
+  decidedAt?: string | null;
+  decisionNote?: string | null;
+  batchCode?: string | null;
+  tripTitle?: string | null;
+  createdByName?: string | null;
   createdByAdminId: string | null;
   updatedByAdminId: string | null;
   createdAt: string;
@@ -645,6 +652,7 @@ export interface AdminBatchPnlRow {
   refundedPaise: number;
   marginPaise: number;
   expensePaise: number;
+  pendingExpensesPaise?: number;
   expenseByCategoryPaise: Record<string, number>;
   netProfitPaise: number;
 }

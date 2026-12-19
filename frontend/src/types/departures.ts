@@ -17,6 +17,7 @@ export interface OperationsConfig {
   detailsAlertDays: number;
   minSeatsAlertDays: number;
   leadStaleHours: number;
+  expenseApprovalThresholdInr?: number | null;
 }
 
 export interface ReadinessCheckResponse {
