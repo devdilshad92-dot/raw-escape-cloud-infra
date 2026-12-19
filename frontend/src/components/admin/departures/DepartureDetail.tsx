@@ -131,13 +131,13 @@ export function DepartureDetail({
         </button>
         <div
           role="alert"
-          className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-[#FFDAD6] bg-[#FFDAD6]/30 p-4 text-sm text-[#93000A]"
+          className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border border-error-container bg-error-container/30 p-4 text-sm text-danger-ink"
         >
           <span>{error}</span>
           <button
             type="button"
             onClick={() => void load()}
-            className="min-h-[44px] rounded-lg border border-[#93000A]/30 bg-white px-4 font-semibold"
+            className="min-h-[44px] rounded-lg border border-danger-ink/30 bg-white px-4 font-semibold"
           >
             Retry
           </button>
@@ -185,7 +185,7 @@ export function DepartureDetail({
             </h2>
             <span className="font-mono text-xs text-admin-gray-500">{departure.batchCode}</span>
             {departure.blocked ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#FFDAD6] px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase text-[#93000A]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-error-container px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase text-danger-ink">
                 <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                 Not ready
               </span>
@@ -225,12 +225,12 @@ export function DepartureDetail({
       </div>
 
       {exportError && (
-        <p role="alert" className="rounded-xl border border-[#FFDAD6] bg-[#FFDAD6]/30 px-4 py-2.5 text-sm text-[#93000A]">
+        <p role="alert" className="rounded-xl border border-error-container bg-error-container/30 px-4 py-2.5 text-sm text-danger-ink">
           {exportError}
         </p>
       )}
       {error && (
-        <p role="alert" className="rounded-xl border border-[#FFDAD6] bg-[#FFDAD6]/30 px-4 py-2.5 text-sm text-[#93000A]">
+        <p role="alert" className="rounded-xl border border-error-container bg-error-container/30 px-4 py-2.5 text-sm text-danger-ink">
           {error}
         </p>
       )}
@@ -252,7 +252,7 @@ export function DepartureDetail({
           <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-admin-gray-500">Balance due</p>
           <p
             className={`mt-0.5 font-admin-sans text-xl sm:mt-1 sm:text-2xl font-bold tabular-nums ${
-              departure.balanceDueInr > 0 ? 'text-[#9A5800]' : 'text-admin-gray-900'
+              departure.balanceDueInr > 0 ? 'text-warning' : 'text-admin-gray-900'
             }`}
           >
             {formatInr(departure.balanceDueInr)}
@@ -262,7 +262,7 @@ export function DepartureDetail({
           <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-admin-gray-500">Readiness</p>
           <p
             className={`mt-0.5 font-admin-sans text-xl sm:mt-1 sm:text-2xl font-bold tabular-nums ${
-              departure.blocked ? 'text-[#93000A]' : 'text-admin-green-700'
+              departure.blocked ? 'text-danger-ink' : 'text-admin-green-700'
             }`}
           >
             {departure.readinessPercent}%
@@ -419,7 +419,7 @@ export function DepartureDetail({
                 </p>
                 <p
                   className={`mt-1 font-admin-sans text-xl font-bold tabular-nums ${
-                    departure.finance.netProfitPaise < 0 ? 'text-[#93000A]' : 'text-admin-green-700'
+                    departure.finance.netProfitPaise < 0 ? 'text-danger-ink' : 'text-admin-green-700'
                   }`}
                 >
                   {formatInr(Math.round(departure.finance.netProfitPaise / 100))}

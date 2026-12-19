@@ -14,7 +14,7 @@ const INPUT_CLASS =
   'min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-2 text-body-md';
 const LABEL_CLASS = 'font-label text-label-sm text-admin-gray-500';
 const SMALL_BUTTON_CLASS =
-  'min-h-[36px] px-gutter-sm rounded-md border border-admin-gray-200 font-label text-label-sm text-admin-gray-900 hover:bg-admin-gray-100 disabled:opacity-40';
+  'min-h-[44px] md:min-h-[36px] px-gutter-sm rounded-md border border-admin-gray-200 font-label text-label-sm text-admin-gray-900 hover:bg-admin-gray-100 disabled:opacity-40';
 
 const PRESET_OPTIONS: [AnimationPreset, string][] = [
   ['CINEMATIC', 'Cinematic: scroll reveals, Ken Burns hero, count-ups'],

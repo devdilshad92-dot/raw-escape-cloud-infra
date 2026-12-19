@@ -100,13 +100,13 @@ export function DepartureList({
       ) : error ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FFDAD6] bg-[#FFDAD6]/30 p-4 text-sm text-[#93000A]"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-error-container bg-error-container/30 p-4 text-sm text-danger-ink"
         >
           <span>{error}</span>
           <button
             type="button"
             onClick={onRetry}
-            className="min-h-[44px] rounded-lg border border-[#93000A]/30 bg-white px-4 text-sm font-semibold text-[#93000A] hover:bg-admin-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600"
+            className="min-h-[44px] rounded-lg border border-danger-ink/30 bg-white px-4 text-sm font-semibold text-danger-ink hover:bg-admin-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600"
           >
             Retry
           </button>
@@ -157,7 +157,7 @@ export function DepartureList({
                     <td data-label="Balance due" className={RT_TD}>
                       <span
                         className={`font-mono text-sm tabular-nums ${
-                          dep.balanceDueInr > 0 ? 'font-semibold text-[#9A5800]' : 'text-admin-gray-500'
+                          dep.balanceDueInr > 0 ? 'font-semibold text-warning' : 'text-admin-gray-500'
                         }`}
                       >
                         {formatInr(dep.balanceDueInr)}
@@ -167,7 +167,7 @@ export function DepartureList({
                       {dep.coordinatorName ? (
                         <span className="text-sm text-admin-gray-900">{dep.coordinatorName}</span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#FFEDD5] px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase text-[#9A5800]">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-warning-container px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase text-warning">
                           <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                           Unassigned
                         </span>
@@ -177,7 +177,7 @@ export function DepartureList({
                       <div className="flex flex-col gap-1.5 min-w-[150px] md:items-start items-end">
                         <div className="flex items-center gap-2">
                           {dep.blocked ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[#FFDAD6] px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-[#93000A]">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-error-container px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-danger-ink">
                               <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                               Not ready
                             </span>

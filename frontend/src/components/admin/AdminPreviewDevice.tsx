@@ -66,7 +66,7 @@ export function AdminPreviewDevice({
               type="button"
               aria-pressed={viewport === key}
               onClick={() => onViewportChange(key)}
-              className={`inline-flex flex-1 min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-3 font-mono text-[12px] transition-colors ${
+              className={`inline-flex flex-1 min-h-[44px] md:min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-3 font-mono text-[12px] transition-colors ${
                 viewport === key ? 'bg-admin-green-700 text-white' : 'text-admin-gray-700 hover:bg-admin-gray-100'
               }`}
             >
@@ -88,7 +88,7 @@ export function AdminPreviewDevice({
                 transform: `scale(${scale})`,
                 transformOrigin: '0 0',
               }}
-              className="rounded-2xl bg-white shadow-[0_14px_40px_-14px_rgba(11,31,23,0.18)] overflow-hidden"
+              className="admin-light-preserve rounded-2xl bg-white shadow-[0_14px_40px_-14px_rgba(11,31,23,0.18)] overflow-hidden"
             >
               <div className="h-full w-full overflow-y-auto bg-background">
                 {children(PHONE_VIEWPORT)}
@@ -96,7 +96,7 @@ export function AdminPreviewDevice({
             </div>
           </div>
         ) : (
-          <div className="w-full max-w-[320px] h-[520px] flex flex-col rounded-2xl bg-white shadow-[0_14px_40px_-14px_rgba(11,31,23,0.18)] overflow-hidden">
+          <div className="admin-light-preserve w-full max-w-[320px] h-[520px] flex flex-col rounded-2xl bg-white shadow-[0_14px_40px_-14px_rgba(11,31,23,0.18)] overflow-hidden">
             <div className="flex-1 min-h-0 overflow-auto">
               {children({ width: '100%', height: DESKTOP_PREVIEW_HEIGHT })}
             </div>

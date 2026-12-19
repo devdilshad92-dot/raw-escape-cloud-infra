@@ -40,7 +40,7 @@ export function ReadinessChecklist({
       <div className="studio-card flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           {departure.blocked ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFDAD6] px-3 py-1 font-mono text-xs font-semibold uppercase text-[#93000A]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-error-container px-3 py-1 font-mono text-xs font-semibold uppercase text-danger-ink">
               <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
               Not ready
             </span>
@@ -55,7 +55,7 @@ export function ReadinessChecklist({
           </span>
         </div>
         {departure.blocked && (
-          <p className="text-sm text-[#93000A]">
+          <p className="text-sm text-danger-ink">
             Mandatory checks are still open — this departure is marked Not ready.
           </p>
         )}
@@ -64,7 +64,7 @@ export function ReadinessChecklist({
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-[#FFDAD6] bg-[#FFDAD6]/30 px-4 py-3 text-sm text-[#93000A]"
+          className="rounded-xl border border-error-container bg-error-container/30 px-4 py-3 text-sm text-danger-ink"
         >
           {error}
         </div>
@@ -111,7 +111,7 @@ export function ReadinessChecklist({
                     ) : (
                       <AlertTriangle
                         className={`mt-0.5 h-5 w-5 shrink-0 ${
-                          item.mandatory ? 'text-[#93000A]' : 'text-[#9A5800]'
+                          item.mandatory ? 'text-danger-ink' : 'text-warning'
                         }`}
                         aria-hidden="true"
                       />
@@ -146,7 +146,7 @@ export function ReadinessChecklist({
                     )}
                   </>
                 ) : (
-                  <span className={item.mandatory ? 'font-medium text-[#93000A]' : ''}>
+                  <span className={item.mandatory ? 'font-medium text-danger-ink' : ''}>
                     {isBusy ? 'Saving…' : 'Open'}
                   </span>
                 )}

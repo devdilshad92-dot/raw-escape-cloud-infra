@@ -78,10 +78,10 @@ export function statusBadgeClass(status: string): string {
     s === 'PAUSED' ||
     s === 'SCHEDULED'
   ) {
-    return 'inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium uppercase tracking-[0.04em] bg-[#FFEDD5] text-[#9A5800]';
+    return 'inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium uppercase tracking-[0.04em] bg-warning-container text-warning';
   }
   if (s === 'CANCELLED' || s === 'PAYMENT_FAILED' || s === 'REFUNDED') {
-    return 'inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium uppercase tracking-[0.04em] bg-[#FFDAD6] text-[#93000A]';
+    return 'inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium uppercase tracking-[0.04em] bg-error-container text-danger-ink';
   }
   return 'inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium uppercase tracking-[0.04em] bg-admin-gray-200/70 text-admin-gray-700';
 }

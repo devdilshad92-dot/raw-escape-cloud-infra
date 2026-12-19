@@ -259,7 +259,7 @@ export function TransportAndRooms({
       {error && (
         <p
           role="alert"
-          className="rounded-xl border border-[#FFDAD6] bg-[#FFDAD6]/40 px-4 py-3 text-sm text-[#93000A]"
+          className="rounded-xl border border-error-container bg-error-container/40 px-4 py-3 text-sm text-danger-ink"
         >
           {error}
         </p>
@@ -410,7 +410,7 @@ export function TransportAndRooms({
                     <span
                       className={`shrink-0 rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${
                         full
-                          ? 'bg-[#FFEDD5] text-[#9A5800]'
+                          ? 'bg-warning-container text-warning'
                           : 'bg-admin-gray-100 text-admin-gray-700'
                       }`}
                     >
@@ -504,7 +504,7 @@ export function TransportAndRooms({
                           disabled={busyKey !== null}
                           onClick={() => handleDeleteVehicle(vehicle)}
                           aria-label={`Delete ${vehicle.label}`}
-                          className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-[#FFDAD6] bg-white px-3 text-xs font-semibold text-[#93000A] disabled:opacity-50"
+                          className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-error-container bg-white px-3 text-xs font-semibold text-danger-ink disabled:opacity-50"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Delete</span>
@@ -638,7 +638,7 @@ export function TransportAndRooms({
                     <span
                       className={`shrink-0 rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${
                         full
-                          ? 'bg-[#FFEDD5] text-[#9A5800]'
+                          ? 'bg-warning-container text-warning'
                           : 'bg-admin-gray-100 text-admin-gray-700'
                       }`}
                     >
@@ -717,7 +717,7 @@ export function TransportAndRooms({
                         disabled={busyKey !== null}
                         onClick={() => handleDeleteRoom(room)}
                         aria-label={`Delete ${room.label}`}
-                        className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-[#FFDAD6] bg-white px-3 text-xs font-semibold text-[#93000A] disabled:opacity-50"
+                        className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-error-container bg-white px-3 text-xs font-semibold text-danger-ink disabled:opacity-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Delete</span>

@@ -80,7 +80,7 @@ export function OperationsSettingsEditor({
   if (!config) {
     return (
       <div role="alert" className="studio-card flex items-center justify-between gap-3">
-        <span className="text-sm text-[#93000A]">{error ?? 'Settings unavailable.'}</span>
+        <span className="text-sm text-danger-ink">{error ?? 'Settings unavailable.'}</span>
         <button
           type="button"
           onClick={() => void load()}
@@ -195,7 +195,7 @@ export function OperationsSettingsEditor({
       {error && (
         <p
           role="alert"
-          className="rounded-xl border border-[#FFDAD6] bg-[#FFDAD6]/30 px-4 py-2.5 text-sm text-[#93000A]"
+          className="rounded-xl border border-error-container bg-error-container/30 px-4 py-2.5 text-sm text-danger-ink"
         >
           {error}
         </p>
@@ -261,7 +261,7 @@ export function OperationsSettingsEditor({
                   type="button"
                   aria-label={`Remove ${item.label}`}
                   onClick={() => removeItem(idx)}
-                  className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-lg border border-admin-gray-200 bg-white text-[#93000A] hover:bg-[#FFDAD6]/30"
+                  className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-lg border border-admin-gray-200 bg-white text-danger-ink hover:bg-error-container/30"
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>

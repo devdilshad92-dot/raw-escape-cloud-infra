@@ -125,7 +125,8 @@ function SimpleBarSvgChart({
               y1={padTop}
               x2={padLeft}
               y2={padTop + plotH}
-              stroke="#D1D5DB"
+              stroke="currentColor"
+              className="text-admin-gray-400"
               strokeWidth="1"
             />
             <line
@@ -133,13 +134,14 @@ function SimpleBarSvgChart({
               y1={zeroY}
               x2={chartWidth - 12}
               y2={zeroY}
-              stroke="#D1D5DB"
+              stroke="currentColor"
+              className="text-admin-gray-400"
               strokeWidth="1"
             />
-            <text x={padLeft - 6} y={padTop + 10} textAnchor="end" fontSize="11" fill="#6B7280">
+            <text x={padLeft - 6} y={padTop + 10} textAnchor="end" fontSize="11" fill="currentColor" className="text-admin-gray-500">
               {axisNumber(maxVal)}
             </text>
-            <text x={padLeft - 6} y={zeroY} textAnchor="end" fontSize="11" fill="#6B7280">
+            <text x={padLeft - 6} y={zeroY} textAnchor="end" fontSize="11" fill="currentColor" className="text-admin-gray-500">
               0
             </text>
             {minVal < 0 && (
@@ -148,7 +150,7 @@ function SimpleBarSvgChart({
                 y={padTop + plotH}
                 textAnchor="end"
                 fontSize="11"
-                fill="#6B7280"
+                fill="currentColor" className="text-admin-gray-500"
               >
                 {axisNumber(minVal)}
               </text>
@@ -165,7 +167,8 @@ function SimpleBarSvgChart({
                     width={barW}
                     height={barH}
                     rx="2"
-                    fill={d.value >= 0 ? '#1E4635' : '#B45309'}
+                    fill="currentColor"
+                    className={d.value >= 0 ? 'text-admin-green-600' : 'text-amber-700'}
                   >
                     <title>
                       {d.label}: {d.displayValue}
@@ -177,7 +180,7 @@ function SimpleBarSvgChart({
                       y={chartHeight - 8}
                       textAnchor="middle"
                       fontSize="10"
-                      fill="#6B7280"
+                      fill="currentColor" className="text-admin-gray-500"
                     >
                       {d.label}
                     </text>

@@ -306,7 +306,7 @@ export function AdminBatchesSection({
             </p>
           )}
           {error && (
-            <p role="alert" className="rounded-xl bg-[#FFDAD6] px-4 py-2.5 font-body text-body-md text-[#93000A]">
+            <p role="alert" className="rounded-xl bg-error-container px-4 py-2.5 font-body text-body-md text-danger-ink">
               {error}
             </p>
           )}

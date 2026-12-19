@@ -42,19 +42,19 @@ const FLAG_DEFS: Array<{
     key: 'amountMismatch',
     label: 'Amount mismatch',
     explanation: 'Captured payment amount differs from the expected booking amount.',
-    badgeClass: 'bg-[#FFDAD6] text-[#93000A]',
+    badgeClass: 'bg-error-container text-danger-ink',
   },
   {
     key: 'missingProviderId',
     label: 'Missing provider ID',
     explanation: 'No external gateway payment ID is recorded for this payment.',
-    badgeClass: 'bg-[#FFEDD5] text-[#9A5800]',
+    badgeClass: 'bg-warning-container text-warning',
   },
   {
     key: 'bookingNotConfirmed',
     label: 'Booking not confirmed',
     explanation: 'Payment is captured while the booking is not in CONFIRMED/COMPLETED state.',
-    badgeClass: 'bg-[#FFEDD5] text-[#9A5800]',
+    badgeClass: 'bg-warning-container text-warning',
   },
   {
     key: 'hasFailureReason',
@@ -289,13 +289,13 @@ export function ReconciliationSection({ getToken }: ReconciliationSectionProps) 
       {error && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#FFDAD6] bg-[#FFDAD6]/30 p-4 text-sm text-[#93000A]"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-error-container bg-error-container/30 p-4 text-sm text-danger-ink"
         >
           <span>{error}</span>
           <button
             type="button"
             onClick={() => void load()}
-            className="min-h-[44px] rounded-lg border border-[#93000A]/30 bg-white px-4 font-semibold"
+            className="min-h-[44px] rounded-lg border border-danger-ink/30 bg-white px-4 font-semibold"
           >
             Retry
           </button>

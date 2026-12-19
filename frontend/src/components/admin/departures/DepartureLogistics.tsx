@@ -252,7 +252,7 @@ export function DepartureLogistics({
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-[#FFDAD6] bg-[#FFDAD6]/30 px-4 py-2.5 text-sm text-[#93000A]"
+          className="rounded-xl border border-error-container bg-error-container/30 px-4 py-2.5 text-sm text-danger-ink"
         >
           {error}
         </div>
@@ -548,7 +548,7 @@ function VendorContactPickerDialog({
               Loading vendors…
             </p>
           ) : error ? (
-            <p role="alert" className="rounded-xl bg-[#FFDAD6]/30 p-3 text-sm text-[#93000A]">
+            <p role="alert" className="rounded-xl bg-error-container/30 p-3 text-sm text-danger-ink">
               {error}
             </p>
           ) : filtered.length === 0 ? (

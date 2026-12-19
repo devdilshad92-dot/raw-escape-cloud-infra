@@ -104,13 +104,13 @@ export function BatchCalendar({ batches, trips, onOpenDeparture }: BatchCalendar
             {batch.bookedSeats}/{batch.totalSeats}
           </span>
           {soldOut && (
-            <span className="rounded bg-[#FFDAD6] px-1 font-semibold uppercase text-[#93000A]">
+            <span className="rounded bg-error-container px-1 font-semibold uppercase text-danger-ink">
               SOLD OUT
             </span>
           )}
           {leaderMissing && (
             <span
-              className="inline-flex items-center gap-0.5 rounded bg-[#FFEDD5] px-1 font-semibold text-[#9A5800]"
+              className="inline-flex items-center gap-0.5 rounded bg-warning-container px-1 font-semibold text-warning"
               title="Leader missing"
             >
               <AlertTriangle className="h-3 w-3" aria-hidden="true" />
@@ -123,7 +123,7 @@ export function BatchCalendar({ batches, trips, onOpenDeparture }: BatchCalendar
 
     const cls = `flex w-full flex-col gap-0.5 rounded-lg border px-2 py-1.5 text-left text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600 ${
       soldOut
-        ? 'border-[#FFDAD6] bg-[#FFDAD6]/30 hover:bg-[#FFDAD6]/50'
+        ? 'border-error-container bg-error-container/30 hover:bg-error-container/50'
         : 'border-admin-green-200 bg-admin-green-50 hover:bg-admin-green-100'
     }`;
 

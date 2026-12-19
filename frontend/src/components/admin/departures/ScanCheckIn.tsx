@@ -296,7 +296,7 @@ export function ScanCheckIn({
                 </button>
               )}
               {cameraError && (
-                <p role="alert" className="text-xs text-[#93000A]">
+                <p role="alert" className="text-xs text-danger-ink">
                   {cameraError}
                 </p>
               )}
@@ -326,7 +326,7 @@ export function ScanCheckIn({
             {error && (
               <p
                 role="alert"
-                className="rounded-xl border border-[#FFDAD6] bg-[#FFDAD6]/40 px-3 py-2 text-sm text-[#93000A]"
+                className="rounded-xl border border-error-container bg-error-container/40 px-3 py-2 text-sm text-danger-ink"
               >
                 {error}
               </p>

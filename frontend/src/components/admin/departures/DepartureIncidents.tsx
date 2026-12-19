@@ -22,9 +22,9 @@ const CATEGORIES: Array<{ value: IncidentCategory; label: string }> = [
 
 const SEVERITY_BADGE: Record<IncidentSeverity, string> = {
   LOW: 'bg-admin-gray-100 text-admin-gray-700',
-  MEDIUM: 'bg-[#FFEDD5] text-[#9A5800]',
-  HIGH: 'bg-[#FFDAD6] text-[#93000A]',
-  CRITICAL: 'bg-[#93000A] text-white',
+  MEDIUM: 'bg-warning-container text-warning',
+  HIGH: 'bg-error-container text-danger-ink',
+  CRITICAL: 'bg-danger-ink text-white',
 };
 
 /** India time for a `datetime-local` input, whatever zone the phone is set to. */
@@ -183,13 +183,13 @@ export function DepartureIncidents({
       {error && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FFDAD6] bg-[#FFDAD6]/40 px-4 py-3 text-sm text-[#93000A]"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-error-container bg-error-container/40 px-4 py-3 text-sm text-danger-ink"
         >
           <span>{error}</span>
           <button
             type="button"
             onClick={() => void load()}
-            className="min-h-[44px] rounded-lg border border-[#93000A]/30 bg-white px-3 text-xs font-semibold"
+            className="min-h-[44px] rounded-lg border border-danger-ink/30 bg-white px-3 text-xs font-semibold"
           >
             Retry
           </button>
@@ -307,7 +307,7 @@ export function DepartureIncidents({
           {formError && (
             <p
               role="alert"
-              className="rounded-xl border border-[#FFDAD6] bg-[#FFDAD6]/40 px-3 py-2 text-sm text-[#93000A]"
+              className="rounded-xl border border-error-container bg-error-container/40 px-3 py-2 text-sm text-danger-ink"
             >
               {formError}
             </p>
@@ -364,7 +364,7 @@ export function DepartureIncidents({
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase ${
                         isOpen
-                          ? 'bg-[#FFEDD5] text-[#9A5800]'
+                          ? 'bg-warning-container text-warning'
                           : 'bg-admin-green-100 text-admin-green-700'
                       }`}
                     >
@@ -423,7 +423,7 @@ export function DepartureIncidents({
                       />
                     </label>
                     {resolveError && (
-                      <p role="alert" className="text-sm text-[#93000A]">
+                      <p role="alert" className="text-sm text-danger-ink">
                         {resolveError}
                       </p>
                     )}

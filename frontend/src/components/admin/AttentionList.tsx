@@ -17,14 +17,14 @@ const SEVERITY_META: Record<
 > = {
   critical: {
     label: 'Critical',
-    badgeClass: 'bg-[#FFDAD6] text-[#93000A]',
-    borderClass: 'border-[#FFDAD6]',
+    badgeClass: 'bg-error-container text-danger-ink',
+    borderClass: 'border-error-container',
     Icon: ShieldAlert,
   },
   high: {
     label: 'High',
-    badgeClass: 'bg-[#FFEDD5] text-[#9A5800]',
-    borderClass: 'border-[#FFEDD5]',
+    badgeClass: 'bg-warning-container text-warning',
+    borderClass: 'border-warning-container',
     Icon: AlertTriangle,
   },
   medium: {
@@ -113,13 +113,13 @@ export function AttentionList({
       ) : error ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#FFDAD6] bg-[#FFDAD6]/30 p-3 text-sm text-[#93000A]"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-error-container bg-error-container/30 p-3 text-sm text-danger-ink"
         >
           <span>{error}</span>
           <button
             type="button"
             onClick={() => void load()}
-            className="min-h-[44px] rounded-lg border border-[#93000A]/30 bg-white px-4 text-sm font-semibold text-[#93000A] hover:bg-admin-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600"
+            className="min-h-[44px] rounded-lg border border-danger-ink/30 bg-white px-4 text-sm font-semibold text-danger-ink hover:bg-admin-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600"
           >
             Retry
           </button>

@@ -290,13 +290,13 @@ export function VendorsSection({ getToken, batches = [] }: VendorsSectionProps) 
       {error && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#FFDAD6] bg-[#FFDAD6]/30 p-4 text-sm text-[#93000A]"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-error-container bg-error-container/30 p-4 text-sm text-danger-ink"
         >
           <span>{error}</span>
           <button
             type="button"
             onClick={() => void loadVendors()}
-            className="min-h-[44px] rounded-lg border border-[#93000A]/30 bg-white px-4 font-semibold"
+            className="min-h-[44px] rounded-lg border border-danger-ink/30 bg-white px-4 font-semibold"
           >
             Retry
           </button>
@@ -358,7 +358,7 @@ export function VendorsSection({ getToken, batches = [] }: VendorsSectionProps) 
                   </td>
                   <td className={RT_TD} data-label="Overdue">
                     {v.overduePaise > 0 ? (
-                      <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-[#93000A]">
+                      <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-danger-ink">
                         <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>{formatPaise(v.overduePaise)}</span>
                       </span>
@@ -562,7 +562,7 @@ function CreateVendorDialog({
           </div>
           <div className="sticky bottom-0 flex flex-col gap-2 border-t border-admin-gray-200 bg-white px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {error && (
-              <p role="alert" className="text-sm font-medium text-[#93000A]">
+              <p role="alert" className="text-sm font-medium text-danger-ink">
                 {error}
               </p>
             )}
@@ -805,12 +805,12 @@ function VendorDetailDrawer({
 
         <div className="flex-1 space-y-5 overflow-y-auto p-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:p-6">
           {error && !cancelBillTarget && (
-            <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FFDAD6] bg-[#FFDAD6]/30 p-3 text-sm text-[#93000A]">
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-error-container bg-error-container/30 p-3 text-sm text-danger-ink">
               <span>{error}</span>
               <button
                 type="button"
                 onClick={() => void loadDetail()}
-                className="min-h-[44px] rounded-lg border border-[#93000A]/30 bg-white px-3 text-xs font-semibold"
+                className="min-h-[44px] rounded-lg border border-danger-ink/30 bg-white px-3 text-xs font-semibold"
               >
                 Retry
               </button>
@@ -987,7 +987,7 @@ function VendorDetailDrawer({
                                   <span className={statusBadgeClass('CANCELLED')}>Cancelled</span>
                                 )}
                                 {overdue && (
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-[#FFDAD6] px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-[#93000A]">
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-error-container px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-danger-ink">
                                     <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                                     Overdue
                                   </span>
@@ -1056,7 +1056,7 @@ function VendorDetailDrawer({
                                       setError(null);
                                       setCancelBillTarget(bill);
                                     }}
-                                    className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-rose-300 bg-white px-3 text-xs font-semibold text-[#93000A] hover:bg-rose-50"
+                                    className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-rose-300 bg-white px-3 text-xs font-semibold text-danger-ink hover:bg-rose-50"
                                   >
                                     Cancel bill
                                   </button>
@@ -1116,7 +1116,7 @@ function VendorDetailDrawer({
                   </button>
                 </div>
                 {stmtError && (
-                  <p role="alert" className="text-sm font-medium text-[#93000A]">
+                  <p role="alert" className="text-sm font-medium text-danger-ink">
                     {stmtError}
                   </p>
                 )}
@@ -1394,7 +1394,7 @@ function VendorBillDialog({
           </div>
           <div className="sticky bottom-0 flex flex-col gap-2 border-t border-admin-gray-200 bg-white px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {error && (
-              <p role="alert" className="text-sm font-medium text-[#93000A]">
+              <p role="alert" className="text-sm font-medium text-danger-ink">
                 {error}
               </p>
             )}
@@ -1593,7 +1593,7 @@ function RecordVendorPaymentDialog({
             </div>
             <div className="sticky bottom-0 flex flex-col gap-2 border-t border-admin-gray-200 bg-white px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               {error && (
-                <p role="alert" className="text-sm font-medium text-[#93000A]">
+                <p role="alert" className="text-sm font-medium text-danger-ink">
                   {error}
                 </p>
               )}
@@ -1650,7 +1650,7 @@ function RecordVendorPaymentDialog({
             </div>
             <div className="sticky bottom-0 flex flex-col gap-2 border-t border-admin-gray-200 bg-white px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               {error && (
-                <p role="alert" className="text-sm font-medium text-[#93000A]">
+                <p role="alert" className="text-sm font-medium text-danger-ink">
                   {error}
                 </p>
               )}
@@ -1725,7 +1725,7 @@ function ConfirmCancelBillDialog({
           linked expense entry.
         </p>
         {error && (
-          <p role="alert" className="text-sm font-medium text-[#93000A]">
+          <p role="alert" className="text-sm font-medium text-danger-ink">
             {error}
           </p>
         )}
@@ -1734,7 +1734,7 @@ function ConfirmCancelBillDialog({
             type="button"
             disabled={busy}
             onClick={onConfirm}
-            className="min-h-[44px] flex-1 rounded-xl bg-[#93000A] px-4 text-sm font-semibold text-white disabled:opacity-50"
+            className="min-h-[44px] flex-1 rounded-xl bg-danger-ink px-4 text-sm font-semibold text-white disabled:opacity-50"
           >
             {busy ? 'Cancelling…' : 'Cancel bill'}
           </button>

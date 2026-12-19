@@ -45,13 +45,13 @@ const BUCKET_META: Record<
 > = {
   overdue: {
     label: 'Overdue',
-    badgeClass: 'bg-[#FFDAD6] text-[#93000A]',
+    badgeClass: 'bg-error-container text-danger-ink',
     tileClass: 'border-rose-200 bg-rose-50/70',
     Icon: AlertTriangle,
   },
   '0-3': {
     label: '0–3 days',
-    badgeClass: 'bg-[#FFEDD5] text-[#9A5800]',
+    badgeClass: 'bg-warning-container text-warning',
     tileClass: 'border-amber-200 bg-amber-50/70',
     Icon: Clock,
   },
@@ -203,7 +203,7 @@ export function ReceivablesSection({
       </div>
 
       {exportError && (
-        <p role="alert" className="rounded-xl border border-[#FFDAD6] bg-[#FFDAD6]/30 p-3 text-sm text-[#93000A]">
+        <p role="alert" className="rounded-xl border border-error-container bg-error-container/30 p-3 text-sm text-danger-ink">
           {exportError}
         </p>
       )}
@@ -211,13 +211,13 @@ export function ReceivablesSection({
       {error && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#FFDAD6] bg-[#FFDAD6]/30 p-4 text-sm text-[#93000A]"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-error-container bg-error-container/30 p-4 text-sm text-danger-ink"
         >
           <span>{error}</span>
           <button
             type="button"
             onClick={() => void load()}
-            className="min-h-[44px] rounded-lg border border-[#93000A]/30 bg-white px-4 font-semibold"
+            className="min-h-[44px] rounded-lg border border-danger-ink/30 bg-white px-4 font-semibold"
           >
             Retry
           </button>
@@ -337,7 +337,7 @@ export function ReceivablesSection({
                         <td className={`${RT_TD} tabular-nums text-admin-green-700`} data-label="Paid">
                           {formatPaise(row.paidPaise)}
                         </td>
-                        <td className={`${RT_TD} tabular-nums font-bold text-[#93000A]`} data-label="Balance">
+                        <td className={`${RT_TD} tabular-nums font-bold text-danger-ink`} data-label="Balance">
                           {formatPaise(row.balancePaise)}
                         </td>
                         <td className={RT_TD_ACTIONS}>

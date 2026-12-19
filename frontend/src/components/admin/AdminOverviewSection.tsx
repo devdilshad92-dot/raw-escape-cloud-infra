@@ -166,13 +166,13 @@ export function AdminOverviewSection({
           ) : departuresError ? (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#FFDAD6] bg-[#FFDAD6]/30 p-3 text-sm text-[#93000A]"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-error-container bg-error-container/30 p-3 text-sm text-danger-ink"
             >
               <span>{departuresError}</span>
               <button
                 type="button"
                 onClick={() => void loadDepartures()}
-                className="min-h-[44px] rounded-lg border border-[#93000A]/30 bg-white px-4 text-sm font-semibold"
+                className="min-h-[44px] rounded-lg border border-danger-ink/30 bg-white px-4 text-sm font-semibold"
               >
                 Retry
               </button>
@@ -204,7 +204,7 @@ export function AdminOverviewSection({
                       </span>
                     </span>
                     {dep.blocked ? (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#FFDAD6] px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-[#93000A]">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-error-container px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-danger-ink">
                         <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                         Not ready
                       </span>

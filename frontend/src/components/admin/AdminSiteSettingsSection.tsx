@@ -509,9 +509,9 @@ export function AdminSiteSettingsSection({
           {isDirty && (
             <span
               data-testid="unsaved-indicator"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#FFEDD5] px-3 py-1 font-mono text-[12px] font-medium text-[#9A5800]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-warning-container px-3 py-1 font-mono text-[12px] font-medium text-warning"
             >
-              <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#9A5800]" />
+              <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-warning" />
               Unsaved changes
             </span>
           )}
@@ -763,8 +763,8 @@ export function AdminSiteSettingsSection({
                   }
                   className={
                     draft.announcementVisible
-                      ? 'px-gutter-md py-1 rounded-full bg-admin-green-700 text-white font-mono text-mono-sm'
-                      : 'px-gutter-md py-1 rounded-full bg-admin-gray-100 text-admin-gray-500 font-mono text-mono-sm'
+                      ? 'min-h-[44px] md:min-h-0 px-gutter-md py-1 rounded-full bg-admin-green-700 text-white font-mono text-mono-sm'
+                      : 'min-h-[44px] md:min-h-0 px-gutter-md py-1 rounded-full bg-admin-gray-100 text-admin-gray-500 font-mono text-mono-sm'
                   }
                 >
                   {draft.announcementVisible ? 'Visible' : 'Hidden'}

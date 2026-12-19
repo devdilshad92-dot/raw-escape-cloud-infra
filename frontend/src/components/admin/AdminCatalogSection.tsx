@@ -786,7 +786,7 @@ export function AdminCatalogSection({
         </p>
       )}
       {error && (
-        <p role="alert" className="rounded-xl bg-[#FFDAD6] px-4 py-2.5 font-body text-body-md text-[#93000A]">
+        <p role="alert" className="rounded-xl bg-error-container px-4 py-2.5 font-body text-body-md text-danger-ink">
           {error}
         </p>
       )}
@@ -863,7 +863,7 @@ export function AdminCatalogSection({
                       onClick={() => setPendingDelete({ kind: 'category', id: cat.id })}
                       aria-label={`Delete category "${cat.label}"`}
                       title="Delete"
-                      className="inline-flex h-11 w-11 md:h-9 md:w-9 items-center justify-center rounded-full text-error hover:bg-[#FFDAD6]"
+                      className="inline-flex h-11 w-11 md:h-9 md:w-9 items-center justify-center rounded-full text-error hover:bg-error-container"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden />
                     </button>

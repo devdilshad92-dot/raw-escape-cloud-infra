@@ -399,7 +399,7 @@ export function AdminPagesSection({
           </div>
 
           {previewMode ? (
-            <div className="rounded-2xl border border-admin-gray-200 bg-background p-5 sm:p-8">
+            <div className="admin-light-preserve rounded-2xl border border-admin-gray-200 bg-background p-5 sm:p-8">
               <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-champagne-ink">
                 Preview · {pagePublicPath(kind, slug || 'your-slug')}
               </p>

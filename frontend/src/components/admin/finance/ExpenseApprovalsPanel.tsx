@@ -125,13 +125,13 @@ export function ExpenseApprovalsPanel({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Clock className="h-4 w-4 text-[#9A5800]" aria-hidden="true" />
+          <Clock className="h-4 w-4 text-warning" aria-hidden="true" />
           <h3 id={headingId} className="font-admin-sans text-base font-semibold text-admin-gray-900">
             Pending Expense Approvals
           </h3>
         </div>
         {!isLoading && !error && (
-          <span className="rounded-full bg-[#FFEDD5] px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase text-[#9A5800] tabular-nums">
+          <span className="rounded-full bg-warning-container px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase text-warning tabular-nums">
             {items.length} pending
           </span>
         )}
@@ -145,13 +145,13 @@ export function ExpenseApprovalsPanel({
       {error && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#FFDAD6] bg-[#FFDAD6]/30 p-3 text-sm text-[#93000A]"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-error-container bg-error-container/30 p-3 text-sm text-danger-ink"
         >
           <span>{error}</span>
           <button
             type="button"
             onClick={() => void load()}
-            className="min-h-[44px] rounded-lg border border-[#93000A]/30 bg-white px-3 text-xs font-semibold"
+            className="min-h-[44px] rounded-lg border border-danger-ink/30 bg-white px-3 text-xs font-semibold"
           >
             Retry
           </button>
@@ -187,7 +187,7 @@ export function ExpenseApprovalsPanel({
                     <span className="font-bold tabular-nums text-admin-gray-900">
                       {formatPaise(entry.amountPaise)}
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#FFEDD5] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#9A5800]">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-warning-container px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-warning">
                       <Clock className="h-3 w-3" aria-hidden="true" />
                       Pending
                     </span>
@@ -212,7 +212,7 @@ export function ExpenseApprovalsPanel({
                     <p className="text-xs text-admin-gray-600">Note: {entry.note}</p>
                   )}
                   {selfBlocked && (
-                    <p className="text-xs font-medium text-[#9A5800]">
+                    <p className="text-xs font-medium text-warning">
                       Another finance manager or super admin must approve your own submission.
                     </p>
                   )}
@@ -246,7 +246,7 @@ export function ExpenseApprovalsPanel({
                       type="button"
                       disabled={busy}
                       onClick={() => setRejectTarget(entry)}
-                      className="inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-white px-4 text-xs font-semibold text-[#93000A] hover:bg-rose-50 disabled:opacity-50"
+                      className="inline-flex min-h-[44px] flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-white px-4 text-xs font-semibold text-danger-ink hover:bg-rose-50 disabled:opacity-50"
                     >
                       <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Reject</span>
@@ -355,7 +355,7 @@ function RejectExpenseDialog({
             />
           </label>
           {error && (
-            <p role="alert" className="text-sm font-medium text-[#93000A]">
+            <p role="alert" className="text-sm font-medium text-danger-ink">
               {error}
             </p>
           )}
@@ -363,7 +363,7 @@ function RejectExpenseDialog({
             <button
               type="submit"
               disabled={isSaving}
-              className="min-h-[44px] flex-1 rounded-xl bg-[#93000A] px-4 text-sm font-semibold text-white disabled:opacity-50"
+              className="min-h-[44px] flex-1 rounded-xl bg-danger-ink px-4 text-sm font-semibold text-white disabled:opacity-50"
             >
               {isSaving ? 'Rejecting…' : 'Confirm rejection'}
             </button>

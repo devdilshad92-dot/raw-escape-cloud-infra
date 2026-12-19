@@ -413,12 +413,12 @@ function EntryList({
                 <span className="rounded-full bg-admin-green-50 px-2 py-0.5 text-xs text-admin-green-700">margin</span>
               )}
               {entry.approvalStatus === 'PENDING' && (
-                <span className="rounded-full bg-[#FFEDD5] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#9A5800]">
+                <span className="rounded-full bg-warning-container px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-warning">
                   Pending
                 </span>
               )}
               {entry.approvalStatus === 'REJECTED' && (
-                <span className="rounded-full bg-[#FFDAD6] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#93000A]">
+                <span className="rounded-full bg-error-container px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-danger-ink">
                   Rejected
                 </span>
               )}
@@ -429,7 +429,7 @@ function EntryList({
               {entry.updatedAt !== entry.createdAt ? ' · edited' : ''}
             </p>
             {entry.approvalStatus === 'REJECTED' && entry.decisionNote && (
-              <p className="mt-0.5 text-xs text-[#93000A]">Rejected: {entry.decisionNote}</p>
+              <p className="mt-0.5 text-xs text-danger-ink">Rejected: {entry.decisionNote}</p>
             )}
           </div>
           <p className={`text-sm font-semibold tabular-nums ${entry.kind === 'MARGIN' ? 'text-admin-green-700' : 'text-admin-gray-900'}`}>
@@ -639,7 +639,7 @@ export function AdminBatchLedgerDrawer({
                 <dt className="text-xs text-admin-gray-500">Expenses</dt>
                 <dd className="font-semibold tabular-nums">−{formatPaise(pnl.expensePaise)}</dd>
                 {(pnl.pendingExpensesPaise ?? 0) > 0 && (
-                  <dd className="mt-0.5 text-[11px] font-medium text-[#9A5800] tabular-nums">
+                  <dd className="mt-0.5 text-[11px] font-medium text-warning tabular-nums">
                     Pending, not counted: {formatPaise(pnl.pendingExpensesPaise ?? 0)}
                   </dd>
                 )}
@@ -826,7 +826,7 @@ export function AdminFinancePnlPanel({
                               <span className="tabular-nums text-amber-800">exp {formatPaise(row.expensePaise)}</span>
                             )}
                             {(row.pendingExpensesPaise ?? 0) > 0 && (
-                              <span className="tabular-nums font-medium text-[#9A5800]">
+                              <span className="tabular-nums font-medium text-warning">
                                 Pending, not counted: {formatPaise(row.pendingExpensesPaise ?? 0)}
                               </span>
                             )}

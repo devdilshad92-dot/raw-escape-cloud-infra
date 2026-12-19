@@ -310,7 +310,7 @@ export function DepartureRoster({
       {Object.keys(sync.rejected).length > 0 && (
         <p
           role="alert"
-          className="rounded-xl border border-[#FFDAD6] bg-[#FFDAD6]/40 px-4 py-2.5 text-sm text-[#93000A]"
+          className="rounded-xl border border-error-container bg-error-container/40 px-4 py-2.5 text-sm text-danger-ink"
         >
           Some check-ins were not saved: {[...new Set(Object.values(sync.rejected))].join(' ')}
         </p>
@@ -449,13 +449,13 @@ export function DepartureRoster({
                       )}
 
                       {!isExpected(booking) && (
-                        <p className="rounded-lg bg-[#FFEDD5] px-3 py-1.5 text-xs font-medium text-[#9A5800]">
+                        <p className="rounded-lg bg-warning-container px-3 py-1.5 text-xs font-medium text-warning">
                           Refund pending. Not counted as travelling.
                         </p>
                       )}
 
                       {missingNames > 0 && isExpected(booking) && (
-                        <p className="rounded-lg bg-[#FFEDD5] px-3 py-1.5 text-xs font-medium text-[#9A5800]">
+                        <p className="rounded-lg bg-warning-container px-3 py-1.5 text-xs font-medium text-warning">
                           {missingNames} {missingNames === 1 ? 'name' : 'names'} missing
                         </p>
                       )}
@@ -646,7 +646,7 @@ export function DepartureRoster({
                       {cardError && (
                         <p
                           role="alert"
-                          className="rounded-lg border border-[#FFDAD6] bg-[#FFDAD6]/40 px-3 py-2 text-xs text-[#93000A]"
+                          className="rounded-lg border border-error-container bg-error-container/40 px-3 py-2 text-xs text-danger-ink"
                         >
                           {cardError}
                         </p>
