@@ -22,5 +22,6 @@
 {% include "signature/terms.html.j2" %}
 </main>
 {% include "signature/closing.html.j2" %}
+{% if quotation and quotation.state_mark %}<div class="qo-mark">{{ quotation.state_mark }}</div>{% endif %}
 </body>
 </html>

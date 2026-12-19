@@ -150,6 +150,8 @@ def render_brochure_html(
         template = "magazine.html.j2" if is_magazine else "brochure.html.j2"
         base_css = "magazine.css" if is_magazine else "base.css"
         template_css = _read_css(f"{template_key}.css")
+    if context.get("quotation"):
+        template_css += _read_css("quotation.css")
     show_qr = bool(context["show"]["booking_qr"] and context["booking_url"])
     return (
         _jinja_env()
@@ -166,6 +168,19 @@ def render_brochure_html(
             font_faces_css=Markup(font_faces_css(inline=not for_pdf)),
             base_css=Markup(_read_css(base_css)),
             template_css=Markup(template_css),
+        )
+    )
+
+
+def render_quotation_html(quotation: dict[str, Any]) -> str:
+    """The plain quotation sheet, without photos."""
+    return (
+        _jinja_env()
+        .get_template("quotation.html.j2")
+        .render(
+            quotation=quotation,
+            font_faces_css=Markup(font_faces_css(inline=False)),
+            quotation_css=Markup(_read_css("quotation.css")),
         )
     )
 
@@ -230,8 +245,9 @@ def _page_bottom(box: Any) -> float:
     for child in getattr(box, "children", None) or ():
         element = getattr(child, "element", None)
         if type(child).__name__ == "MarginBox" or (
-            # The watermark repeats on every page, so it says nothing about how full one is.
-            element is not None and "watermark" in (element.get("class") or "").split()
+            # These repeat on every page, so they say nothing about how full one is.
+            element is not None
+            and not {"watermark", "qo-mark"}.isdisjoint((element.get("class") or "").split())
         ):
             continue
         if type(child).__name__ == "TextBox" or "Replaced" in type(child).__name__:

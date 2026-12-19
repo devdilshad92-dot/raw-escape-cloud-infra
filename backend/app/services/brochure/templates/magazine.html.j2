@@ -96,9 +96,9 @@
     <div class="cover-offer">
       {% if show_price %}
       <p class="cover-price">
-        <span class="cover-price-label">{% if price.is_quote %}Quoted price{% else %}Starting from{% endif %}</span>
+        <span class="cover-price-label">{{ price.label }}</span>
         <span class="cover-price-value">{% if price.original %}<s>{{ price.original }}</s> {% endif %}{{ price.amount }}</span>
-        <span class="cover-price-unit">per person</span>
+        <span class="cover-price-unit">{{ price.unit }}</span>
       </p>
       {% endif %}
       {% if collage and booking_url %}<span><a class="book-pill book-pill--accent" href="{{ booking_url }}">{{ cta }} {{ svg("arrow", "book-pill-icon") }}</a></span>{% endif %}
@@ -277,8 +277,8 @@
     {% if show_price_box %}
     <div class="price-box">
       {% if prepared_for %}<p class="price-for">Prepared for <strong>{{ prepared_for }}</strong></p>{% endif %}
-      <p class="price-label">{% if price.is_quote %}Quoted price{% else %}Starting from{% endif %}</p>
-      <p class="price-hero num">{% if price.original %}<s>{{ price.original }}</s> {% endif %}{{ price.amount }}<span class="price-unit">per person</span></p>
+      <p class="price-label">{{ price.label }}</p>
+      <p class="price-hero num">{% if price.original %}<s>{{ price.original }}</s> {% endif %}{{ price.amount }}<span class="price-unit">{{ price.unit }}</span></p>
       <table class="price-table">
         {% if price.group_size %}
         <tr><th>Travellers</th><td class="num">{{ price.group_size }}</td></tr>
@@ -298,6 +298,8 @@
     {% endif %}
   </div>
   {% endif %}
+
+  {% if quotation %}{% include "quotation_offer.html.j2" %}{% endif %}
 
   {% if show.batches and batches %}
   <div class="block">
@@ -370,5 +372,6 @@
 {% endif %}
 
 </main>
+{% if quotation and quotation.state_mark %}<div class="qo-mark">{{ quotation.state_mark }}</div>{% endif %}
 </body>
 </html>

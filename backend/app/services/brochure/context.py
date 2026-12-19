@@ -21,7 +21,9 @@ from app.schemas.brochure import (
     resolve_brochure_sections,
     theme_template_key,
 )
+from app.schemas.quotation_document import QuotationDocument
 from app.services.brochure.photos import PhotoDetail, PhotoSrc, object_position
+from app.services.brochure.quotation import quotation_view, travellers_label
 from app.services.public_catalog import clean_packing_list, format_inr
 
 MAX_BROCHURE_REVIEWS = 3
@@ -239,7 +241,7 @@ def _number(value: Any) -> str | None:
     return f"{value:,.0f}" if float(value).is_integer() else f"{value:,.1f}"
 
 
-def _phones(settings_row: SiteSettings | None) -> list[str]:
+def brochure_phones(settings_row: SiteSettings | None) -> list[str]:
     if settings_row is None:
         return []
     phones = [p for p in (settings_row.brochure_phones or []) if isinstance(p, str) and p]
@@ -259,7 +261,7 @@ def _enquiry_url(settings_row: SiteSettings | None) -> str | None:
     return url if url.startswith("https://") else None
 
 
-def _cancellation(trip: Trip, settings_row: SiteSettings | None) -> dict[str, Any] | None:
+def brochure_cancellation(trip: Trip, settings_row: SiteSettings | None) -> dict[str, Any] | None:
     """A trip's own policy replaces the site-wide brochure policy."""
     own = _paragraphs(trip.cancellation_policy)
     if own:
@@ -346,6 +348,8 @@ def build_brochure_context(
     page_is_public: bool = True,
     booking_open: bool = True,
     photo_details: dict[str, PhotoDetail] | None = None,
+    quotation: QuotationDocument | None = None,
+    quotation_state: dict[str, str | None] | None = None,
 ) -> tuple[dict[str, Any], BrochureImages]:
     """Return template variables plus the image URLs the renderer should resolve."""
     template_key = options.template or theme_template_key(trip.brochure_theme)
@@ -427,7 +431,34 @@ def build_brochure_context(
         ],
     }
 
+    price = {
+        "label": "Quoted price" if options.custom_price_inr is not None else "Starting from",
+        "amount": format_inr(active_price),
+        "unit": "per person",
+        "original": reference,
+        "is_quote": options.custom_price_inr is not None,
+        "group_size": options.group_size,
+        "group_total": group_total,
+    }
+    if quotation is not None:
+        # The saved quotation is the only price in the document: no catalogue price or live
+        # departures beside it, and no button that books at another price.
+        show.update(pricing=True, batches=False, terms=True)
+        booking_open = False
+        is_custom_quote = True
+        offer = quotation.main_option
+        price.update(
+            label="Recommended option" if len(quotation.options) > 1 else "Quoted total",
+            amount=format_inr(offer.total_inr),
+            unit=f"for {travellers_label(quotation.seat_count)}",
+            original=None,
+            is_quote=True,
+            group_size=None,
+            group_total=None,
+        )
+
     context: dict[str, Any] = {
+        "quotation": quotation_view(quotation, **(quotation_state or {})) if quotation else None,
         "template": style.key,
         "is_magazine": is_magazine,
         "is_signature": is_signature,
@@ -442,9 +473,9 @@ def build_brochure_context(
             for t in ((settings_row.brochure_terms_and_conditions if settings_row else None) or [])
             if isinstance(t, str) and t
         ],
-        "cancellation": _cancellation(trip, settings_row),
+        "cancellation": brochure_cancellation(trip, settings_row),
         "contact": {
-            "phones": _phones(settings_row),
+            "phones": brochure_phones(settings_row),
             "email": (settings_row.brochure_email or settings_row.contact_email)
             if settings_row
             else None,
@@ -517,13 +548,7 @@ def build_brochure_context(
                 s for s in (getattr(trip, "best_seasons", None) or []) if isinstance(s, str) and s
             ),
         },
-        "price": {
-            "amount": format_inr(active_price),
-            "original": reference,
-            "is_quote": options.custom_price_inr is not None,
-            "group_size": options.group_size,
-            "group_total": group_total,
-        },
+        "price": price,
         "batches": batch_rows,
         "batches_are_custom": bool(options.custom_batch_dates),
         "trust_badges": [

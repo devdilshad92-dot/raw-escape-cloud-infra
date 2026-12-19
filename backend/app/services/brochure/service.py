@@ -24,14 +24,17 @@ from app.schemas.brochure import (
     BrochureExportProfile,
     BrochureTemplate,
 )
+from app.schemas.quotation_document import SIMPLE_DESIGN, QuotationDocument
 from app.services.brochure.context import BrochureImages, absolute_image_url, build_brochure_context
 from app.services.brochure.photos import PhotoDetail
 from app.services.brochure.quality import assess_photos, check_brochure
+from app.services.brochure.quotation import quotation_view
 from app.services.brochure.renderer import (
     cached_pdf,
     html_to_pdf,
     pdf_cache_key,
     render_brochure_html,
+    render_quotation_html,
 )
 
 _render_slots: asyncio.Semaphore | None = None
@@ -115,6 +118,8 @@ async def _prepare_brochure_context(
     options: AdminBrochureRequest,
     *,
     is_custom_quote: bool,
+    quotation: QuotationDocument | None = None,
+    quotation_state: dict[str, str | None] | None = None,
 ) -> tuple[dict[str, Any], BrochureImages, date]:
     settings_row, reviews = await _load_sources(db)
     page_is_public, booking_open = await _trip_visibility(db, trip.id)
@@ -132,6 +137,8 @@ async def _prepare_brochure_context(
         page_is_public=page_is_public,
         booking_open=booking_open,
         photo_details=await _lookup_photo_details(db, trip, options, site_url),
+        quotation=quotation,
+        quotation_state=quotation_state,
     )
     return context, images, today
 
@@ -178,6 +185,33 @@ async def _render_html(
     )
     # Image prefetching performs blocking network I/O, so render in a worker thread.
     return await run_in_threadpool(render_brochure_html, context, images, for_pdf=for_pdf)
+
+
+async def quotation_pdf(
+    db: AsyncSession,
+    trip_id: uuid.UUID,
+    document: QuotationDocument,
+    *,
+    state_mark: str | None = None,
+    state_label: str | None = None,
+) -> bytes:
+    """Print a saved quotation as the plain sheet or in its brochure design."""
+    state = {"state_mark": state_mark, "state_label": state_label}
+    if document.design == SIMPLE_DESIGN:
+        html = await run_in_threadpool(render_quotation_html, quotation_view(document, **state))
+        return await _to_pdf(html)
+
+    trip = await _admin_trip(db, trip_id)
+    options = AdminBrochureRequest(
+        template=document.design,  # type: ignore[arg-type]
+        prepared_for=document.customer_name[:120],
+        quote_valid_until=document.valid_until,
+    )
+    context, images, _today = await _prepare_brochure_context(
+        db, trip, options, is_custom_quote=True, quotation=document, quotation_state=state
+    )
+    html = await run_in_threadpool(render_brochure_html, context, images, for_pdf=True)
+    return await _to_pdf(html)
 
 
 async def _published_trip(db: AsyncSession, slug: str) -> Trip:

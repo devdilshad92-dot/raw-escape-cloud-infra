@@ -14,10 +14,10 @@
     <a class="price-qr" href="{{ booking_url }}"><img src="{{ qr_svg }}" alt="QR code linking to {{ booking_url }}"><span>{% if booking_open %}Scan to book{% else %}Scan to view the trip{% endif %}</span></a>
     {% endif %}
     {% if show_price %}
-    <p class="price-label">{% if price.is_quote %}Quoted price{% else %}Starting from{% endif %}</p>
+    <p class="price-label">{{ price.label }}</p>
     <p class="price-amount">{{ price.amount }}</p>
-    <p class="price-unit">per person{% if price.original %}, was <s>{{ price.original }}</s>{% endif %}</p>
-    {% if prepared_for or price.group_size or quote_valid_until %}
+    <p class="price-unit">{{ price.unit }}{% if price.original %}, was <s>{{ price.original }}</s>{% endif %}</p>
+    {% if not quotation and (prepared_for or price.group_size or quote_valid_until) %}
     <table class="price-table">
       {% if prepared_for %}<tr><th>Prepared for</th><td>{{ prepared_for }}</td></tr>{% endif %}
       {% if price.group_size %}
@@ -32,6 +32,8 @@
   {% endif %}
   </div>
   {% for paragraph in custom_note_paragraphs %}<p class="note">{{ paragraph }}</p>{% endfor %}
+
+  {% if quotation %}{% include "quotation_offer.html.j2" %}{% endif %}
 
   {% if has_batches %}
   <h3 class="sub">{% if batches_are_custom %}Proposed departures{% else %}Upcoming departures{% endif %}</h3>
