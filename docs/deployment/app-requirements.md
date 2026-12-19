@@ -16,6 +16,7 @@ Notes for whoever builds the deployment. These are requirements of the applicati
 
 - **Rate limits are kept in memory, per process.** With 4 workers each limit is 4 times looser. Run one worker, or move the limits to a shared store first.
 - **Run `python -m app.workers.reservation_expiry` every minute.** It releases unpaid holds and tells the waitlist about free seats, including seats freed by refunds.
+- **Run `python -m app.workers.automations` every 5 to 10 minutes** if staff use automation rules. Without it active rules do nothing; the Automations screen shows when rules were last checked. Overlapping runs are safe.
 - Run `alembic upgrade head` once per release, before the new version starts.
 
 ## Storage permissions

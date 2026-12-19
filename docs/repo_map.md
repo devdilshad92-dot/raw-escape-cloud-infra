@@ -12,6 +12,7 @@ Modular monolith trek booking & CMS platform (`React + Vite` storefront/admin + 
 - `frontend/src/components/admin/finance/`: vendors and bills, receivables, payment reconciliation, expense approvals. API client: `services/financeOpsApi.ts`.
 - `frontend/src/components/admin/campaigns/`, `loyalty/` and `messaging/`: manual WhatsApp campaigns, loyalty settings, message templates and the template picker. API client: `services/loyaltyMessagingApi.ts`. Backend: `services/loyalty.py`, `services/messaging.py`.
 - CMS depth: `components/admin/AdminPagesSection.tsx` (pages and journal), `AdminMediaLibrarySection.tsx`, `ContentVersionDrawer.tsx`, `AdminRedirectsPanel.tsx`. API client: `services/cmsDepthApi.ts`. Backend: `services/content_pages.py`, `content_versions.py`, `media_library.py`, `redirects.py`.
+- Analytics and automations: `components/admin/analytics/`, `components/admin/automations/`, backend `services/analytics.py`, `services/automations.py`, worker `app/workers/automations.py` (rules are off by default).
 - Customer portal: `pages/MyTripsPage.tsx` (token in memory only), `components/admin/AdminChangeRequestsPanel.tsx`, backend `services/customer_portal.py`.
 - Shared rules: `services/admin_sessions.py` (staff sign-ins that can be ended), `api/deps/booking_access.py` (booking ownership from headers), `core/search.py` (safe search patterns), frontend `utils/bookingStatus.ts`.
 - `frontend/tests/`: Vitest + React Testing Library specs (`tests/*.test.{ts,tsx}`).

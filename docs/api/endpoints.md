@@ -1467,3 +1467,44 @@ QR codes in brochures are already rendered using `segno` (`booking_qr_data_uri` 
 - **Partly refunded bookings** still travel: they can be paid, edited, checked in, moved, completed or cancelled.
 - **Refund after cancelling:** allowed. The booking stays `CANCELLED` and its seats are not released a second time.
 - **Deleting a trip** switches off promo codes that were limited to that trip alone.
+
+## Analytics, saved reports & internal automations
+
+### Analytics & saved reports
+
+All date buckets and range boundaries use India Standard Time (`Asia/Kolkata`). Money totals come strictly from `CAPTURED` payments (`capturedAt`) and `PROCESSED` refunds (`processedAt`). Empty groups return zeros; percentages are `null` when the base is `0`. Average booking value is the booked total divided by the number of bookings made in the period, not the cash received. Top trips also list trips whose only movement was a payment or refund when money is visible.
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/analytics?from=&to=&compare=previous\|none` | `operations_manager`, `finance_manager` | 200 / 422 | `AnalyticsResponse` | Max 366 days; groups by `day` (≤62 days) or `month` (>62 days). Money fields are returned only when `moneyVisible` is `true` (`super_admin`, `finance_manager`, or `can_manage_expenses` override) |
+| GET | `/api/admin/analytics/export.xlsx?from=&to=&compare=previous\|none` | `operations_manager`, `finance_manager` | 200 / 422 | `.xlsx` workbook | Formula-sanitized multi-sheet export (`Summary`, `Series`, `Sources`, `Leads`, `Occupancy`, `Top Trips`). Omits money columns when `moneyVisible` is `false` |
+| GET | `/api/admin/analytics/saved-reports` | `operations_manager`, `finance_manager` | 200 | `SavedReportResponse[]` | Private to the calling admin |
+| POST | `/api/admin/analytics/saved-reports` | `operations_manager`, `finance_manager` | 201 / 409 / 422 | `SavedReportResponse` | Validated `config` JSON; max 20 per admin (`409` on overflow) |
+| DELETE | `/api/admin/analytics/saved-reports/{reportId}` | `operations_manager`, `finance_manager` | 204 / 404 | — | Owner only |
+
+### Internal automations
+
+Rules support only six triggers (`LEAD_STALE`, `FOLLOWUP_OVERDUE`, `DEPARTURE_IN_DAYS`, `BALANCE_DUE_IN_DAYS`, `BOOKING_CONFIRMED`, `WAITLIST_SEATS_FREE`) and three safe internal actions (`CREATE_TASK`, `NOTIFY_STAFF`, `ADD_CUSTOMER_TAG`), enforced by both Pydantic enums and database `CHECK` constraints. Refunds, role changes, pricing/finance edits, and customer messages are impossible by design.
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/automations/meta` | `operations_manager` | 200 | `AutomationMetaResponse` | Trigger/action metadata, `lastRunAt` (last time the worker checked any rule, even with nothing to do), and `recommendedInterval` |
+| GET | `/api/admin/automations/rules` | `operations_manager` | 200 | `AutomationRuleResponse[]` | Lists rules (read-only for ops) |
+| POST | `/api/admin/automations/rules` | `super_admin` | 201 / 404 / 422 | `AutomationRuleResponse` | `isActive` defaults to `false`. Forbidden actions return `422`. Audited |
+| PATCH | `/api/admin/automations/rules/{ruleId}` | `super_admin` | 200 / 404 / 422 | `AutomationRuleResponse` | Activating sets `activatedAt` so `BOOKING_CONFIRMED` never backfills older bookings; changing the trigger of an active rule resets it too. A suspended assignee does not block pausing. Audited |
+| DELETE | `/api/admin/automations/rules/{ruleId}` | `super_admin` | 204 / 404 | — | Cascades to `automation_runs`. Audited |
+| POST | `/api/admin/automations/rules/{ruleId}/dry-run` | `operations_manager` | 200 / 404 | `AutomationDryRunResponse` | Previews what the next pass would act on (handled subjects are left out), max 200, with zero DB writes |
+| GET | `/api/admin/automations/runs?rule_id=&status=&limit=` | `operations_manager` | 200 | `AutomationRunResponse[]` | Run history (`DONE`, `FAILED`, `SKIPPED`), newest first, max 200 |
+
+**Scheduling the worker:** Automations do **not** run inside HTTP requests. Schedule the standalone idempotent worker every **5 to 10 minutes**:
+
+```bash
+python -m app.workers.automations
+```
+
+Each pass claims subjects by inserting `automation_runs` with a unique `dedupe_key` (`rule_id` + subject + occurrence), isolates action failures in savepoints, retries `FAILED` runs up to 3 attempts with exponential backoff, caps execution at 200 actions per pass, and is safe when two worker processes run concurrently.
+
+- A retry is `SKIPPED` when the lead was closed, the booking cancelled or paid, or the departure closed meanwhile.
+- A stale lead counts again only after it was updated and went quiet once more. Waitlist rules act at most once per departure per day.
+- Notifications never contain customer names. They open the lead, booking or departure only for staff who may see it; trek leaders are told only about departures they lead.
+- Tasks for a suspended person are created unassigned. Tags follow the customer rules (24 characters, 10 per customer) and need a lead or booking trigger.
