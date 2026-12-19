@@ -6,7 +6,7 @@ Modular monolith trek booking & CMS platform (`React + Vite` storefront/admin + 
 
 - `frontend/src/main.tsx`, `frontend/src/App.tsx`: Vite/React 19 SPA routes (`/`, `/destinations`, `/destinations/:slug`, `/book/:batchId`, `/booking/:bookingId`, `/admin/login`, `/admin/dashboard`).
 - `frontend/src/pages/`, `frontend/src/components/`, `frontend/src/services/`, `frontend/src/context/`: Storefront & admin views, typed API clients, in-memory `AdminAuthProvider`.
-- `frontend/src/components/admin/departures/`: Departure Center (list, roster check-in, checklist, logistics). Admin tab and departure live in the URL (`?tab=&batch=`).
+- `frontend/src/components/admin/departures/`: Departure Center (list, roster and scan check-in, checklist, logistics, transport and rooms, incidents). Check-ins made without signal wait in `services/checkInSync.ts` (memory only). Admin tab and departure live in the URL (`?tab=&batch=`).
 - `frontend/src/components/admin/bookings/`: booking drawer (details, timeline, notes, payments; opens from `?tab=bookings&booking=`) and saved views. Tasks, notification bell and repeat-batch dialog sit in `components/admin/`.
 - `frontend/src/components/admin/customers/` and `quotations/`: customer directory, profile drawer (`?tab=customers&customer=`), duplicate merge, quotation list and editor. API client: `services/customersApi.ts`. The lead list and board are in `AdminLeadsSection.tsx`.
 - `frontend/src/components/admin/finance/`: vendors and bills, receivables, payment reconciliation, expense approvals. API client: `services/financeOpsApi.ts`.
