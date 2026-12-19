@@ -1,13 +1,19 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
-import { downloadAdminBrochure, fetchAdminBrochurePreview } from '../../services/brochureApi';
+import {
+  checkAdminBrochure,
+  downloadAdminBrochure,
+  fetchAdminBrochurePreview,
+} from '../../services/brochureApi';
 import { SURFACE_ENTER_TRANSITION, SURFACE_EXIT_TRANSITION } from '../../styles/motion';
 import type { AdminTrip } from '../../types/admin';
 import {
   BROCHURE_TEMPLATES,
   LUXURY_ACCENT_PRESETS,
+  type BrochureCheckResponse,
   type BrochureCoverLayout,
+  type BrochureExportProfile,
   type BrochureTemplateKey,
 } from '../../types/brochure';
 import {
@@ -22,6 +28,8 @@ import { saveBlob } from '../../utils/download';
 import { BrochureTemplatePicker } from '../brochure/BrochureTemplatePicker';
 import { CloseIcon } from '../common/Icons';
 import { BrochurePresetsBar } from './BrochurePresetsBar';
+import { BrochureChecks } from './brochure/BrochureChecks';
+import { PrintPreview, type RenderedPrintPreview } from './brochure/PrintPreview';
 import { S3UploadField } from './S3UploadField';
 import { paneClass, type StudioPane } from '../../utils/studioPane';
 import { StudioPaneSwitch } from './StudioControls';
@@ -43,6 +51,14 @@ const COVER_LAYOUTS: { value: BrochureCoverLayout; label: string }[] = [
   { value: 'FULL_BLEED', label: 'Full bleed' },
   { value: 'EDITORIAL_COLLAGE', label: 'Editorial collage' },
 ];
+
+const EXPORT_PROFILES: { value: BrochureExportProfile; label: string }[] = [
+  { value: 'whatsapp', label: 'WhatsApp (smallest)' },
+  { value: 'standard', label: 'Standard' },
+  { value: 'print', label: 'Print (largest)' },
+];
+
+type PreviewMode = 'live' | 'print';
 
 const DEFAULT_WATERMARK_OPACITY = 0.06;
 
@@ -114,6 +130,14 @@ function BrochureStudioDialog({
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [checkResult, setCheckResult] = useState<BrochureCheckResponse | null>(null);
+  const [checkedKey, setCheckedKey] = useState<string | null>(null);
+  const [isCheckLoading, setIsCheckLoading] = useState(false);
+  const [checkError, setCheckError] = useState<string | null>(null);
+  const [previewMode, setPreviewMode] = useState<PreviewMode>('live');
+  const [renderedPrintPreview, setRenderedPrintPreview] = useState<RenderedPrintPreview | null>(
+    null,
+  );
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadMessage, setDownloadMessage] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -139,23 +163,53 @@ function BrochureStudioDialog({
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setIsPreviewLoading(true);
-      try {
-        const token = await getTokenRef.current();
-        if (!token) throw new Error('Your session has ended. Sign in again.');
-        const html = await fetchAdminBrochurePreview(
-          token,
-          trip.id,
-          JSON.parse(requestKey),
-          controller.signal,
-        );
-        setPreviewHtml(html);
-        setPreviewError(null);
-      } catch (err) {
-        if (controller.signal.aborted) return;
-        setPreviewError(errorMessage(err, 'Unable to render the preview.'));
-      } finally {
-        if (!controller.signal.aborted) setIsPreviewLoading(false);
+      setIsCheckLoading(true);
+      const token = await getTokenRef.current().catch(() => null);
+      if (controller.signal.aborted) return;
+      if (!token) {
+        setPreviewError('Your session has ended. Sign in again.');
+        setIsPreviewLoading(false);
+        setIsCheckLoading(false);
+        return;
       }
+      const parsedRequest = JSON.parse(requestKey);
+
+      const previewTask = fetchAdminBrochurePreview(
+        token,
+        trip.id,
+        parsedRequest,
+        controller.signal,
+      )
+        .then((html) => {
+          if (controller.signal.aborted) return;
+          setPreviewHtml(html);
+          setPreviewError(null);
+        })
+        .catch((err) => {
+          if (controller.signal.aborted) return;
+          setPreviewError(errorMessage(err, 'Unable to render the preview.'));
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setIsPreviewLoading(false);
+        });
+
+      const checkTask = checkAdminBrochure(token, trip.id, parsedRequest, controller.signal)
+        .then((response) => {
+          if (controller.signal.aborted) return;
+          setCheckResult(response);
+          setCheckedKey(requestKey);
+          setCheckError(null);
+        })
+        .catch((err) => {
+          if (controller.signal.aborted) return;
+          setCheckResult(null);
+          setCheckError(errorMessage(err, 'Unable to check the brochure.'));
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setIsCheckLoading(false);
+        });
+
+      await Promise.all([previewTask, checkTask]);
     }, PREVIEW_DEBOUNCE_MS);
     return () => {
       window.clearTimeout(timer);
@@ -163,13 +217,37 @@ function BrochureStudioDialog({
     };
   }, [requestKey, trip.id]);
 
+  const blockingIssues = useMemo(
+    () => (checkResult ? checkResult.issues.filter((i) => i.severity === 'blocking') : []),
+    [checkResult],
+  );
+  const hasBlockingIssues = Boolean(checkResult && !checkResult.canExport);
+
   const update = <K extends keyof BrochureFormState>(key: K, value: BrochureFormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
     setDownloadMessage(null);
   };
 
   const handleDownload = async () => {
-    if (!result.ok) return;
+    if (!result.ok || hasBlockingIssues) return;
+    if (checkedKey !== requestKey) {
+      // Clicked before the delayed check caught up with the last edit.
+      const token = await getToken();
+      const fresh = token
+        ? await checkAdminBrochure(token, trip.id, result.request).catch(() => null)
+        : null;
+      if (fresh) {
+        setCheckResult(fresh);
+        setCheckedKey(requestKey);
+        if (!fresh.canExport) return;
+      }
+    }
+    if (renderedPrintPreview && requestKey && renderedPrintPreview.requestKey === requestKey) {
+      saveBlob(renderedPrintPreview.blob, renderedPrintPreview.filename);
+      setDownloadError(null);
+      setDownloadMessage(`Downloaded ${renderedPrintPreview.filename}.`);
+      return;
+    }
     setIsDownloading(true);
     setDownloadError(null);
     setDownloadMessage(null);
@@ -204,7 +282,7 @@ function BrochureStudioDialog({
           </h2>
           <p className="font-body text-body-sm text-admin-gray-500">
             {trip.title}
-            {!trip.isPublished && ' · Draft (the QR code links to a page customers cannot see yet)'}
+            {!trip.isPublished && ' · Draft (booking link and QR are left out)'}
           </p>
         </div>
         <button
@@ -616,14 +694,56 @@ function BrochureStudioDialog({
             </div>
           </fieldset>
 
-          <div className="sticky bottom-0 -mx-3.5 sm:-mx-gutter-lg mt-auto px-3.5 sm:px-gutter-lg py-gutter-md bg-white/90 backdrop-blur-md border-t border-admin-gray-200 flex flex-col gap-gutter-xs">
+          <BrochureChecks
+            issues={checkResult ? checkResult.issues : null}
+            error={checkError}
+            isLoading={isCheckLoading}
+          />
+
+          <fieldset className="flex flex-col gap-1.5">
+            <legend className="font-label text-label-sm text-admin-gray-900">
+              Export size
+            </legend>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+              {EXPORT_PROFILES.map((profile) => {
+                const selected = form.exportProfile === profile.value;
+                return (
+                  <label
+                    key={profile.value}
+                    className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-md border px-2.5 font-body text-body-sm transition-colors ${
+                      selected
+                        ? 'border-admin-green-700 bg-admin-green-50 text-admin-green-900'
+                        : 'border-admin-gray-200 bg-white text-admin-gray-900 hover:bg-admin-gray-50'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="exportProfile"
+                      value={profile.value}
+                      checked={selected}
+                      onChange={() => update('exportProfile', profile.value)}
+                      className="h-4 w-4 accent-primary shrink-0"
+                    />
+                    <span>{profile.label}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          <div className="sticky bottom-0 -mx-3.5 sm:-mx-gutter-lg mt-auto px-3.5 sm:px-gutter-lg py-gutter-md bg-white/95 backdrop-blur-md border-t border-admin-gray-200 flex flex-col gap-gutter-sm">
             <button
               type="submit"
-              disabled={!result.ok || isDownloading}
+              disabled={!result.ok || hasBlockingIssues || isDownloading}
               className="min-h-[48px] w-full rounded-md bg-admin-green-700 text-white font-label text-label-lg disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {isDownloading ? 'Generating PDF…' : 'Download PDF'}
             </button>
+            {hasBlockingIssues && (
+              <p role="alert" className={errorClass}>
+                Download disabled: {blockingIssues.map((i) => i.message).join(' ')}
+              </p>
+            )}
             {!result.ok && (
               <p className={errorClass}>Fix the highlighted fields to update the preview.</p>
             )}
@@ -642,19 +762,63 @@ function BrochureStudioDialog({
 
         <section
           aria-label="Brochure preview"
-          aria-busy={isPreviewLoading}
+          aria-busy={previewMode === 'live' ? isPreviewLoading : undefined}
           className={`${paneClass('preview', pane, 'lg')} min-h-0 bg-admin-gray-100 flex-col ${pane === 'preview' ? 'flex' : ''}`}
         >
-          <div className="flex items-center justify-between px-gutter-md py-gutter-xs border-b border-admin-gray-200 font-label text-label-sm text-admin-gray-500">
-            <span>Live preview</span>
-            <span aria-live="polite">{isPreviewLoading ? 'Updating…' : ''}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-admin-gray-200 bg-white font-label text-label-sm text-admin-gray-500">
+            <div
+              role="group"
+              aria-label="Preview mode"
+              className="inline-flex rounded-lg border border-admin-gray-200 bg-admin-gray-50 p-1 gap-1"
+            >
+              <button
+                type="button"
+                aria-pressed={previewMode === 'live'}
+                onClick={() => setPreviewMode('live')}
+                className={`min-h-[44px] rounded-md px-3 font-label text-label-sm transition-colors ${
+                  previewMode === 'live'
+                    ? 'bg-admin-green-700 text-white'
+                    : 'text-admin-gray-900 hover:bg-admin-gray-100'
+                }`}
+              >
+                Live preview
+              </button>
+              <button
+                type="button"
+                aria-pressed={previewMode === 'print'}
+                onClick={() => setPreviewMode('print')}
+                className={`min-h-[44px] rounded-md px-3 font-label text-label-sm transition-colors ${
+                  previewMode === 'print'
+                    ? 'bg-admin-green-700 text-white'
+                    : 'text-admin-gray-900 hover:bg-admin-gray-100'
+                }`}
+              >
+                Print preview
+              </button>
+            </div>
+            {previewMode === 'live' && (
+              <span aria-live="polite">{isPreviewLoading ? 'Updating…' : ''}</span>
+            )}
           </div>
-          {previewError && (
-            <p role="alert" className="m-gutter-md px-gutter-md py-gutter-sm rounded-md bg-error-container text-on-error-container font-body text-body-sm">
-              {previewError}
-            </p>
-          )}
-          <ScaledPreview html={previewHtml} hasError={Boolean(previewError)} />
+          <div className={previewMode === 'live' ? 'flex flex-1 min-h-0 flex-col' : 'hidden'}>
+            {previewError && (
+              <p role="alert" className="m-gutter-md px-gutter-md py-gutter-sm rounded-md bg-error-container text-on-error-container font-body text-body-sm">
+                {previewError}
+              </p>
+            )}
+            <ScaledPreview html={previewHtml} hasError={Boolean(previewError)} />
+          </div>
+          <div className={previewMode === 'print' ? 'flex flex-1 min-h-0 flex-col' : 'hidden'}>
+            <PrintPreview
+              tripId={trip.id}
+              requestKey={requestKey}
+              request={result.ok ? result.request : null}
+              getToken={getToken}
+              isActive={previewMode === 'print'}
+              rendered={renderedPrintPreview}
+              onRendered={setRenderedPrintPreview}
+            />
+          </div>
         </section>
       </div>
     </motion.div>

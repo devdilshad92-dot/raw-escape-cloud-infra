@@ -1,6 +1,7 @@
 import type {
   AdminBrochureRequest,
   BrochureCoverLayout,
+  BrochureExportProfile,
   BrochureSectionToggle,
   BrochureTemplateKey,
 } from '../types/brochure';
@@ -30,6 +31,7 @@ export interface BrochureBatchDraft {
 export interface BrochureFormState {
   template: BrochureTemplateKey;
   coverLayout: BrochureCoverLayout;
+  exportProfile: BrochureExportProfile;
   /** Cover copy overrides; blank uses the trip's saved tagline and route. */
   coverTagline: string;
   routeLabel: string;
@@ -76,6 +78,7 @@ export function initialBrochureForm(
   return {
     template: themeTemplateKey(trip?.brochureTheme),
     coverLayout: trip?.brochureCoverLayout ?? 'EDITORIAL_COLLAGE',
+    exportProfile: 'standard',
     coverTagline: '',
     routeLabel: '',
     showWatermark: true,
@@ -126,6 +129,7 @@ export function buildBrochureRequest(form: BrochureFormState): BrochureFormResul
   const request: AdminBrochureRequest = {
     template: form.template,
     coverLayout: form.coverLayout,
+    exportProfile: form.exportProfile || 'standard',
     showWatermark: form.showWatermark,
     ...form.toggles,
   };

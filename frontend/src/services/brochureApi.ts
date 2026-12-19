@@ -1,4 +1,8 @@
-import type { AdminBrochureRequest, BrochureTemplateKey } from '../types/brochure';
+import type {
+  AdminBrochureRequest,
+  BrochureCheckResponse,
+  BrochureTemplateKey,
+} from '../types/brochure';
 import { filenameFromContentDisposition } from '../utils/download';
 import { adminRequest } from './adminCmsApi';
 import { ApiError, apiFetch, readErrorEnvelope } from './apiError';
@@ -57,16 +61,38 @@ export async function fetchAdminBrochurePreview(
   return response.text();
 }
 
+/** Run preflight quality checks without fetching images or rendering a PDF. */
+export async function checkAdminBrochure(
+  token: string,
+  tripId: string,
+  options: AdminBrochureRequest,
+  signal?: AbortSignal,
+): Promise<BrochureCheckResponse> {
+  const response = await adminRequest(
+    `/api/admin/trips/${encodeURIComponent(tripId)}/brochure/check`,
+    token,
+    {
+      method: 'POST',
+      body: JSON.stringify(options),
+      signal,
+      headers: { Accept: 'application/json' },
+    },
+    'Unable to run brochure checks',
+  );
+  return (await response.json()) as BrochureCheckResponse;
+}
+
 /** Render the customized brochure PDF. */
 export async function downloadAdminBrochure(
   token: string,
   tripId: string,
   options: AdminBrochureRequest,
+  signal?: AbortSignal,
 ): Promise<BrochureFile> {
   const response = await adminRequest(
     `/api/admin/trips/${encodeURIComponent(tripId)}/brochure.pdf`,
     token,
-    { method: 'POST', body: JSON.stringify(options), headers: { Accept: 'application/pdf' } },
+    { method: 'POST', body: JSON.stringify(options), signal, headers: { Accept: 'application/pdf' } },
     'Unable to generate the brochure PDF',
   );
   return {

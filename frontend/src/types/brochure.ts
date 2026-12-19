@@ -150,6 +150,7 @@ export interface BrochureBatchDateInput {
 export interface AdminBrochureRequest {
   template?: BrochureTemplateKey;
   coverLayout?: BrochureCoverLayout;
+  exportProfile?: BrochureExportProfile;
   /** YYYY-MM-DD, printed as "Valid until" on quotes. */
   quoteValidUntil?: string;
   /** Cover copy for this render only (magazine templates). */
@@ -207,6 +208,20 @@ export type BrochureTheme =
   | 'MISTY_HIGHLANDS'
   | 'NOMAD_JOURNAL';
 export type BrochureCoverLayout = 'FULL_BLEED' | 'EDITORIAL_COLLAGE';
+export type BrochureExportProfile = 'whatsapp' | 'standard' | 'print';
+export type BrochureIssueSeverity = 'blocking' | 'warning' | 'suggestion';
+
+export interface BrochureIssue {
+  code: string;
+  severity: BrochureIssueSeverity;
+  message: string;
+  section: string;
+}
+
+export interface BrochureCheckResponse {
+  issues: BrochureIssue[];
+  canExport: boolean;
+}
 
 /** Vector icons the PDF template can draw beside a highlight (`HighlightIcon`). */
 export const HIGHLIGHT_ICONS = [
