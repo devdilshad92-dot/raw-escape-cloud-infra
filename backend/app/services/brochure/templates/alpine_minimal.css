@@ -16,7 +16,8 @@
 .cover-image { height: 64%; }
 .cover-content { justify-content: flex-end; padding: 0 16mm 16mm; }
 .brand { position: absolute; top: 14mm; left: 16mm; background: var(--paper); padding: 2mm 4mm; }
-.cover-title-block { margin: 0 0 6mm; }
+/* Paper behind the type, however tall the title makes it. */
+.cover-title-block { margin: 0 -16mm; padding: 8mm 16mm 6mm; background: var(--paper); }
 .cover-title { font-size: 50pt; font-weight: 800; letter-spacing: -0.02em; text-transform: uppercase; }
 .eyebrow { color: var(--accent); font-weight: 700; }
 .cover-price { border-top: 0.8mm solid var(--ink); padding-top: 4mm; }
