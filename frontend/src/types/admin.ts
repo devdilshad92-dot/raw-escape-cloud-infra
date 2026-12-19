@@ -550,6 +550,7 @@ export interface AdminOfflineBookingCreateInput {
   travelers?: TravelerInput[];
   manualDiscountInr?: number;
   manualDiscountReason?: string | null;
+  redeemPoints?: number;
   amountPaidInr: number;
   paymentMethod: OfflinePaymentMethod;
   offlinePaymentNote?: string | null;

@@ -170,4 +170,11 @@ export interface CustomerLookupResponse {
   bookingsCount: number;
   lastTripTitle: string | null;
   activeOnBatch: CustomerActiveBatchBooking[];
+  /** Only while the programme is on and this customer has points. */
+  loyalty?: {
+    points: number;
+    inrPerPoint: number;
+    minRedeemPoints: number;
+    maxRedeemPercent: number;
+  } | null;
 }

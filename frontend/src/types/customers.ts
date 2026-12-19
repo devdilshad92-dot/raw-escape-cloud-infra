@@ -1,3 +1,5 @@
+import type { LoyaltyEntry } from './loyaltyMessaging';
+
 export interface CustomerSearchRequest {
   query?: string | null;
   tag?: string | null;
@@ -62,6 +64,16 @@ export interface CustomerQuotationItem {
   createdAt: string;
 }
 
+export interface CustomerMessageItem {
+  id: string;
+  channel: string;
+  status: string;
+  templateName: string | null;
+  campaignName: string | null;
+  sentBy: string | null;
+  createdAt: string;
+}
+
 export interface CustomerDetailResponse {
   id: string;
   phone: string;
@@ -82,6 +94,11 @@ export interface CustomerDetailResponse {
   bookings: CustomerBookingItem[];
   leads: CustomerLeadItem[];
   quotations: CustomerQuotationItem[];
+  loyaltyEnabled?: boolean;
+  loyaltyBalance?: number;
+  loyaltyTier?: string | null;
+  loyaltyEntries?: LoyaltyEntry[];
+  messages?: CustomerMessageItem[];
 }
 
 export interface CustomerUpdateInput {
