@@ -5,6 +5,7 @@ import {
   fetchAdminStaffPayroll,
   fetchAdminTeam,
   recordAdminStaffPayout,
+  resetAdminStaffTwoFactor,
   updateAdminStaff,
 } from '../../services/adminCmsApi';
 import type {
@@ -219,6 +220,30 @@ export function AdminTeamSection({ getToken, currentAdminId, siteTitle }: AdminT
     }
   };
 
+  const handleResetTwoFactor = async (member: AdminStaffMember) => {
+    if (member.id === currentAdminId) return;
+    if (
+      !window.confirm(
+        `Reset two-factor sign-in for ${member.fullName}? Their open sessions will be ended.`,
+      )
+    ) {
+      return;
+    }
+    setBusyId(member.id);
+    setActionError(null);
+    setNotice(null);
+    try {
+      const token = await getToken();
+      if (!token) return;
+      replaceMember(await resetAdminStaffTwoFactor(token, member.id));
+      setNotice(`${member.fullName}: two-factor sign-in reset.`);
+    } catch (err) {
+      setActionError(errorText(err, 'Unable to reset two-factor sign-in.'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <section className="min-w-0 space-y-4" aria-labelledby="team-heading">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -338,6 +363,15 @@ export function AdminTeamSection({ getToken, currentAdminId, siteTitle }: AdminT
                       {Object.keys(member.permissionOverrides).length === 1 ? '' : 's'}
                     </span>
                   )}
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                      member.twoFactorEnabled
+                        ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                        : 'bg-admin-gray-100 border border-admin-gray-200 text-admin-gray-600'
+                    }`}
+                  >
+                    {member.twoFactorEnabled ? 'Two-factor on' : 'Two-factor off'}
+                  </span>
                 </div>
 
                 {line && (
@@ -411,6 +445,16 @@ export function AdminTeamSection({ getToken, currentAdminId, siteTitle }: AdminT
                   >
                     {member.isActive ? 'Suspend' : 'Activate'}
                   </button>
+                  {!isSelf && member.twoFactorEnabled && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void handleResetTwoFactor(member)}
+                      className={`${ACTION_BTN} col-span-2`}
+                    >
+                      Reset two-factor
+                    </button>
+                  )}
                   {invite ? (
                     <a
                       href={invite}

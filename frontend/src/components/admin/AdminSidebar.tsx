@@ -205,7 +205,7 @@ function AccountFooter({
           onClick={onOpenSessions}
           className="flex items-center gap-2 min-h-[44px] sm:min-h-[40px] px-3 rounded-xl border border-admin-gray-200 bg-white text-admin-gray-900 hover:bg-admin-gray-100 font-label text-label-sm transition-colors"
         >
-          <span className="flex-1 text-left">Sign-in Sessions</span>
+          <span className="flex-1 text-left">Sign-in &amp; security</span>
           <ShieldCheck className="h-4 w-4" aria-hidden />
         </button>
       )}

@@ -1,4 +1,11 @@
-import type { AdminProfile, AdminTokenPayload } from '../types/admin';
+import type {
+  AdminLoginResponse,
+  AdminProfile,
+  AdminTokenPayload,
+  AdminTwoFactorRecoveryCodesPayload,
+  AdminTwoFactorSetupPayload,
+  AdminTwoFactorStatus,
+} from '../types/admin';
 import { ApiError, apiFetch, toApiError } from './apiError';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
@@ -20,7 +27,7 @@ async function toAdminAuthError(response: Response, fallback: string): Promise<A
  * Authenticate administrator credentials and receive a short-lived in-memory access token
  * while the refresh token is set by the backend inside an HttpOnly cookie.
  */
-export async function loginAdmin(email: string, password: string): Promise<AdminTokenPayload> {
+export async function loginAdmin(email: string, password: string): Promise<AdminLoginResponse> {
   const response = await apiFetch(`${API_BASE_URL}/api/admin/auth/login`, {
     method: 'POST',
     credentials: 'include',
@@ -36,6 +43,34 @@ export async function loginAdmin(email: string, password: string): Promise<Admin
       response.status === 429
         ? 'Too many login attempts. Please wait and try again.'
         : 'Invalid email or password.';
+    throw await toAdminAuthError(response, fallback);
+  }
+
+  return (await response.json()) as AdminLoginResponse;
+}
+
+/**
+ * Complete the second login step with a short-lived challenge JWT and TOTP or recovery code.
+ */
+export async function verifyTwoFactorLogin(
+  challengeToken: string,
+  code: string,
+): Promise<AdminTokenPayload> {
+  const response = await apiFetch(`${API_BASE_URL}/api/admin/auth/login/two-factor`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ challengeToken, code }),
+  });
+
+  if (!response.ok) {
+    const fallback =
+      response.status === 429
+        ? 'Too many verification attempts. Please wait and try again.'
+        : 'Invalid verification code.';
     throw await toAdminAuthError(response, fallback);
   }
 
@@ -178,5 +213,119 @@ export async function revokeOtherAdminSessions(
   }
 
   return (await response.json()) as { revokedCount: number };
+}
+
+/**
+ * Fetch the signed-in administrator's two-factor enrolment status.
+ */
+export async function fetchTwoFactorStatus(
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<AdminTwoFactorStatus> {
+  const response = await apiFetch(`${API_BASE_URL}/api/admin/auth/two-factor`, {
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    signal,
+  });
+  if (!response.ok) {
+    throw await toAdminAuthError(response, 'Unable to load two-factor status.');
+  }
+  return (await response.json()) as AdminTwoFactorStatus;
+}
+
+/**
+ * Start or restart two-factor setup (requires current password).
+ */
+export async function setupTwoFactor(
+  accessToken: string,
+  password: string,
+): Promise<AdminTwoFactorSetupPayload> {
+  const response = await apiFetch(`${API_BASE_URL}/api/admin/auth/two-factor/setup`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ password }),
+  });
+  if (!response.ok) {
+    throw await toAdminAuthError(response, 'Unable to start two-factor setup.');
+  }
+  return (await response.json()) as AdminTwoFactorSetupPayload;
+}
+
+/**
+ * Confirm two-factor setup with a 6-digit code and receive 10 single-use recovery codes.
+ */
+export async function confirmTwoFactor(
+  accessToken: string,
+  code: string,
+): Promise<AdminTwoFactorRecoveryCodesPayload> {
+  const response = await apiFetch(`${API_BASE_URL}/api/admin/auth/two-factor/confirm`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ code }),
+  });
+  if (!response.ok) {
+    throw await toAdminAuthError(response, 'Invalid verification code.');
+  }
+  return (await response.json()) as AdminTwoFactorRecoveryCodesPayload;
+}
+
+/**
+ * Turn off two-factor sign-in with current password and a TOTP or recovery code.
+ */
+export async function disableTwoFactor(
+  accessToken: string,
+  password: string,
+  code: string,
+): Promise<void> {
+  const response = await apiFetch(`${API_BASE_URL}/api/admin/auth/two-factor/disable`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ password, code }),
+  });
+  if (!response.ok) {
+    throw await toAdminAuthError(response, 'Unable to turn off two-factor sign-in.');
+  }
+}
+
+/**
+ * Replace all recovery codes with 10 fresh ones (requires current password and live TOTP code).
+ */
+export async function regenerateRecoveryCodes(
+  accessToken: string,
+  password: string,
+  code: string,
+): Promise<AdminTwoFactorRecoveryCodesPayload> {
+  const response = await apiFetch(`${API_BASE_URL}/api/admin/auth/two-factor/recovery-codes`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ password, code }),
+  });
+  if (!response.ok) {
+    throw await toAdminAuthError(response, 'Unable to create new recovery codes.');
+  }
+  return (await response.json()) as AdminTwoFactorRecoveryCodesPayload;
 }
 

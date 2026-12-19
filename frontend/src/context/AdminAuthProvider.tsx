@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { checkInSync } from '../services/checkInSync';
-import { loginAdmin, logoutAdmin, refreshAdminSession } from '../services/adminAuthApi';
+import {
+  loginAdmin,
+  logoutAdmin,
+  refreshAdminSession,
+  verifyTwoFactorLogin,
+} from '../services/adminAuthApi';
 import {
   ACCESS_TOKEN_REFRESH_MARGIN_MS,
   ADMIN_SESSION_INVALID_EVENT,
 } from '../services/adminSession';
 import type { AdminProfile } from '../types/admin';
-import { AdminAuthContext } from './adminAuthStore';
+import { AdminAuthContext, type SignInResult } from './adminAuthStore';
 
 /**
  * Provides in-memory administrator session state backed by an HttpOnly refresh cookie.
@@ -85,8 +90,23 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   }, [isInitialized, refreshIntoMemory]);
 
   const signIn = useCallback(
-    async (email: string, password: string): Promise<AdminProfile> => {
+    async (email: string, password: string): Promise<SignInResult> => {
       const result = await loginAdmin(email, password);
+      if ('twoFactorRequired' in result) {
+        return { status: 'two_factor_required', challengeToken: result.challengeToken };
+      }
+      checkInSync.setOwner(result.admin.id);
+      applySession(result.accessToken, result.admin, result.expiresIn);
+      setIsInitialized(true);
+      setIsInitializing(false);
+      return { status: 'authenticated', admin: result.admin };
+    },
+    [applySession],
+  );
+
+  const completeTwoFactorSignIn = useCallback(
+    async (challengeToken: string, code: string): Promise<AdminProfile> => {
+      const result = await verifyTwoFactorLogin(challengeToken, code);
       checkInSync.setOwner(result.admin.id);
       applySession(result.accessToken, result.admin, result.expiresIn);
       setIsInitialized(true);
@@ -135,6 +155,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
       isInitializing,
       ensureInitialized,
       signIn,
+      completeTwoFactorSignIn,
       signOut,
       getValidAccessToken,
     }),
@@ -145,6 +166,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
       isInitializing,
       ensureInitialized,
       signIn,
+      completeTwoFactorSignIn,
       signOut,
       getValidAccessToken,
     ],

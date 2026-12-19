@@ -891,6 +891,18 @@ export function updateAdminStaff(
   );
 }
 
+export function resetAdminStaffTwoFactor(
+  token: string,
+  staffId: string,
+): Promise<AdminStaffMember> {
+  return adminFetch<AdminStaffMember>(
+    `/api/admin/team/${encodeURIComponent(staffId)}/reset-two-factor`,
+    token,
+    { method: 'POST' },
+    'Unable to reset two-factor sign-in',
+  );
+}
+
 export function fetchAdminStaffPayroll(
   token: string,
   month: string,

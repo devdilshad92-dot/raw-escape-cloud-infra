@@ -23,6 +23,24 @@ describe('AdminSessionsDrawer', () => {
   const fetchMock = vi.fn();
   const confirmMock = vi.fn();
 
+  const sessionFetch = (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith('/api/admin/auth/two-factor')) {
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            enabled: false,
+            pendingSetup: false,
+            confirmedAt: null,
+            recoveryCodesRemaining: 0,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+    }
+    return null;
+  };
+
   beforeEach(() => {
     fetchMock.mockReset();
     confirmMock.mockReset();
@@ -36,6 +54,8 @@ describe('AdminSessionsDrawer', () => {
 
   it('lists active sessions, marks This device, and ends another session after confirm', async () => {
     fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const twoFa = sessionFetch(input);
+      if (twoFa) return twoFa;
       const url = String(input);
       if (url.endsWith('/api/admin/auth/sessions') && (!init?.method || init.method === 'GET')) {
         return new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), {
@@ -80,6 +100,8 @@ describe('AdminSessionsDrawer', () => {
 
   it('confirms before revoking all other sessions', async () => {
     fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const twoFa = sessionFetch(input);
+      if (twoFa) return twoFa;
       const url = String(input);
       if (url.endsWith('/api/admin/auth/sessions')) {
         return new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), {
@@ -108,7 +130,10 @@ describe('AdminSessionsDrawer', () => {
 
     const revokeOthersBtn = await screen.findByRole('button', { name: 'Sign out other devices' });
     fireEvent.click(revokeOthersBtn);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const revokeCalls = fetchMock.mock.calls.filter(([u]) =>
+      String(u).endsWith('/api/admin/auth/sessions/revoke-others'),
+    );
+    expect(revokeCalls).toHaveLength(0);
 
     // Accept second: POST happens and current device remains.
     confirmMock.mockReturnValueOnce(true);
@@ -122,19 +147,26 @@ describe('AdminSessionsDrawer', () => {
   });
 
   it('shows an error with Retry when loading sessions fails', async () => {
-    fetchMock
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ error: { message: 'Network down' } }), {
-          status: 500,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      )
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ sessions: [SAMPLE_SESSIONS[0]] }), {
+    let sessionsAttempt = 0;
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const twoFa = sessionFetch(input);
+      if (twoFa) return twoFa;
+      const url = String(input);
+      if (url.endsWith('/api/admin/auth/sessions')) {
+        if (sessionsAttempt === 0) {
+          sessionsAttempt += 1;
+          return new Response(JSON.stringify({ error: { message: 'Network down' } }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify({ sessions: [SAMPLE_SESSIONS[0]] }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
-        }),
-      );
+        });
+      }
+      return new Response(null, { status: 404 });
+    });
 
     render(
       <AdminSessionsDrawer
@@ -150,8 +182,10 @@ describe('AdminSessionsDrawer', () => {
   });
 
   it('treats a sign-in that already ended elsewhere as done', async () => {
-    fetchMock.mockImplementation(async (_input: RequestInfo | URL, init?: RequestInit) =>
-      init?.method === 'DELETE'
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const twoFa = sessionFetch(input);
+      if (twoFa) return twoFa;
+      return init?.method === 'DELETE'
         ? new Response(JSON.stringify({ error: { code: 'not_found', message: 'Session not found.' } }), {
             status: 404,
             headers: { 'Content-Type': 'application/json' },
@@ -159,8 +193,8 @@ describe('AdminSessionsDrawer', () => {
         : new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), {
             status: 200,
             headers: { 'Content-Type': 'application/json' },
-          }),
-    );
+          });
+    });
     confirmMock.mockReturnValue(true);
     render(<AdminSessionsDrawer isOpen onClose={vi.fn()} getToken={async () => 'test-token'} />);
 

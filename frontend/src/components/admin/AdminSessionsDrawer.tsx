@@ -10,6 +10,7 @@ import {
   type AdminSessionSummary,
 } from '../../services/adminAuthApi';
 import { formatDateTimeIst } from '../../utils/batchLifecycle';
+import { AdminTwoFactorPanel } from './AdminTwoFactorPanel';
 
 interface AdminSessionsDrawerProps {
   isOpen: boolean;
@@ -164,16 +165,16 @@ export function AdminSessionsDrawer({
                 id="admin-sessions-title"
                 className="font-headline text-lg font-semibold text-admin-gray-900 leading-tight"
               >
-                Sign-in Sessions
+                Sign-in &amp; security
               </h2>
               <p className="text-xs text-admin-gray-500">
-                Active devices signed in to your account
+                Two-factor sign-in and active devices
               </p>
             </div>
           </div>
           <button
             type="button"
-            aria-label="Close sign-in sessions"
+            aria-label="Close sign-in and security"
             onClick={onClose}
             className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-admin-gray-200 bg-white text-admin-gray-700 hover:bg-admin-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600"
           >
@@ -182,6 +183,16 @@ export function AdminSessionsDrawer({
         </header>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-4">
+          <AdminTwoFactorPanel
+            isOpen={isOpen}
+            getToken={getToken}
+            onOtherSessionsEnded={loadSessions}
+          />
+
+          <h3 className="font-label text-sm font-semibold text-admin-gray-900">
+            Active devices
+          </h3>
+
           {notice && (
             <div
               role="status"

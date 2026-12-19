@@ -1,13 +1,18 @@
 import { createContext, useContext } from 'react';
 import type { AdminProfile } from '../types/admin';
 
+export type SignInResult =
+  | { status: 'authenticated'; admin: AdminProfile }
+  | { status: 'two_factor_required'; challengeToken: string };
+
 export interface AdminAuthContextValue {
   admin: AdminProfile | null;
   accessToken: string | null;
   isInitialized: boolean;
   isInitializing: boolean;
   ensureInitialized: () => Promise<void>;
-  signIn: (email: string, password: string) => Promise<AdminProfile>;
+  signIn: (email: string, password: string) => Promise<SignInResult>;
+  completeTwoFactorSignIn: (challengeToken: string, code: string) => Promise<AdminProfile>;
   signOut: () => Promise<void>;
   getValidAccessToken: () => Promise<string | null>;
 }

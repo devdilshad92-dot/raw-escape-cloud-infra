@@ -93,6 +93,54 @@ describe('AdminLoginPage & RequireAdmin', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/too many authentication attempts/i);
   });
 
+  it('asks for a second step, keeps it open on a wrong code, and restarts when it expired', async () => {
+    const codes: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.endsWith('/api/admin/auth/login')) {
+        return new Response(
+          JSON.stringify({ twoFactorRequired: true, challengeToken: 'challenge-in-memory' }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith('/api/admin/auth/login/two-factor')) {
+        codes.push((JSON.parse(String(init?.body)) as { code: string }).code);
+        const message =
+          codes.length === 1
+            ? 'Invalid verification code.'
+            : 'Your sign-in challenge expired. Please start again.';
+        return new Response(JSON.stringify({ error: { message } }), { status: 401 });
+      }
+      return new Response('Unauthorized', { status: 401 });
+    });
+
+    renderAt('/admin/login');
+    fireEvent.change(await screen.findByLabelText('Admin Email'), {
+      target: { value: 'ops@rawescape.in' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('Enter password'), {
+      target: { value: 'StrongPass123!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In to CMS' }));
+
+    fireEvent.change(await screen.findByLabelText('Verification code'), {
+      target: { value: '111111' },
+    });
+    expect(screen.queryByPlaceholderText('Enter password')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Verify & Sign In' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/invalid verification code/i);
+
+    fireEvent.change(screen.getByLabelText('Verification code'), { target: { value: '222222' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Verify & Sign In' }));
+    expect(await screen.findByPlaceholderText('Enter password')).toHaveValue('');
+    expect(screen.getByRole('alert')).toHaveTextContent(/expired/i);
+    expect(codes).toEqual(['111111', '222222']);
+    expect(window.localStorage.length + window.sessionStorage.length).toBe(0);
+  });
+
   it('signs in using HttpOnly cookie flow without browser storage and redirects to /admin/dashboard', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);

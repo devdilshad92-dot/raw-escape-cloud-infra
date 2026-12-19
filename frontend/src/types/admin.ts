@@ -75,6 +75,29 @@ export interface AdminTokenPayload {
   admin: AdminProfile;
 }
 
+export interface AdminTwoFactorChallengePayload {
+  twoFactorRequired: true;
+  challengeToken: string;
+}
+
+export type AdminLoginResponse = AdminTokenPayload | AdminTwoFactorChallengePayload;
+
+export interface AdminTwoFactorStatus {
+  enabled: boolean;
+  pendingSetup: boolean;
+  confirmedAt: string | null;
+  recoveryCodesRemaining: number;
+}
+
+export interface AdminTwoFactorSetupPayload {
+  otpauthUri: string;
+  secret: string;
+}
+
+export interface AdminTwoFactorRecoveryCodesPayload {
+  recoveryCodes: string[];
+}
+
 export interface AdminSettingsPayload {
   siteTitle: string;
   tagline: string;
@@ -956,6 +979,7 @@ export interface AdminStaffMember {
   referralCommissionPerSeatPaise: number;
   upiId: string | null;
   permissionOverrides: Partial<Record<StaffCapability, boolean>>;
+  twoFactorEnabled?: boolean;
 }
 
 /** Profile and pay fields shared by create and update; amounts are decimal INR strings. */
