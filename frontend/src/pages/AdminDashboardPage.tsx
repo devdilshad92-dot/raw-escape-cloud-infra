@@ -835,6 +835,7 @@ export function AdminDashboardPage() {
                   canLookupCustomers={capabilities.canLookupCustomers}
                   prefill={deskPrefill}
                   onPrefillBooked={(prefill) => void handlePrefillBooked(prefill)}
+                  leaderAdminId={admin.role === 'trek_leader' ? admin.id : null}
                 />
               )}
 

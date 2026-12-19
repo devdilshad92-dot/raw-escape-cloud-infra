@@ -1,10 +1,26 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Armchair, Wallet, Zap } from 'lucide-react';
+import { Armchair, FileText, Wallet, Zap } from 'lucide-react';
 import { rosterShareUrl, rosterWhatsAppUrl } from '../../utils/rosterLink';
 import { AdminBookingRosterCard } from './AdminBookingRosterCard';
-import { createAdminOfflineBooking, fetchAdminReferralSources } from '../../services/adminCmsApi';
+import { DeskDraftsDialog } from './DeskDraftsDialog';
+import { PaymentLinkControl } from './PaymentLinkControl';
+import { PaymentProofControl } from './PaymentProofControl';
+import {
+  createAdminOfflineBooking,
+  fetchAdminReferralSources,
+  fetchOnlineBookingStatus,
+} from '../../services/adminCmsApi';
+import {
+  createDeskDraft,
+  deleteDeskDraft,
+  fetchDeskDrafts,
+  updateDeskDraft,
+} from '../../services/deskApi';
+import { ApiError } from '../../services/apiError';
 import { lookupCustomerByPhone } from '../../services/departuresApi';
 import type { CustomerLookupResponse } from '../../types/departures';
+import type { DeskDraft, DeskDraftPayload } from '../../types/desk';
+import { formatIsoDate } from '../../utils/batchLifecycle';
 import type {
   AdminBatch,
   AdminBookingSummary,
@@ -39,6 +55,8 @@ interface AdminOfflineBookingDeskProps {
   prefill?: DeskPrefill | null;
   /** Called once the prefilled booking is created, so its source can be closed out. */
   onPrefillBooked?: (prefill: DeskPrefill, booking: AdminBookingSummary) => void;
+  /** Set only for a trek leader: their id, to limit payment actions to their own departures. */
+  leaderAdminId?: string | null;
 }
 
 const RECENT_LIMIT = 12;
@@ -60,6 +78,8 @@ const PAYMENT_METHODS: Array<{ value: OfflinePaymentMethod; label: string }> = [
 const CHANNEL_REFERRAL_CHIPS = ['Instagram', 'Direct'];
 const ID_PROOF_TYPES: IdProofType[] = ['Aadhaar', 'PAN', 'Driving License'];
 const MAX_SEATS = 20;
+/** Set when a draft's batch is gone, so another batch is never chosen silently. */
+const PICK_BATCH = 'pick-a-batch';
 /** Dial codes for domestic + common NRI/international trekkers; +91 is the default. */
 const COUNTRY_CODES = ['+91', '+971', '+966', '+968', '+974', '+965', '+44', '+1'];
 const PHONE_MAX_DIGITS = 10;
@@ -111,6 +131,7 @@ export function AdminOfflineBookingDesk({
   canLookupCustomers = false,
   prefill = null,
   onPrefillBooked,
+  leaderAdminId = null,
 }: AdminOfflineBookingDeskProps) {
   const openBatches = useMemo(
     () => batches.filter((b) => b.status !== 'CANCELLED' && b.status !== 'CLOSED'),
@@ -151,6 +172,56 @@ export function AdminOfflineBookingDesk({
   const [lookupResult, setLookupResult] = useState<CustomerLookupResponse | null>(null);
   const [redeemPoints, setRedeemPoints] = useState('');
   const lookupSeqRef = useRef(0);
+
+  // Task 21: Server-side drafts (never browser storage) & Razorpay config flag.
+  const [drafts, setDrafts] = useState<DeskDraft[]>([]);
+  const [draftsLoading, setDraftsLoading] = useState(false);
+  const [draftsError, setDraftsError] = useState<string | null>(null);
+  const [draftsOpen, setDraftsOpen] = useState(false);
+  const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [deletingDraftId, setDeletingDraftId] = useState<string | null>(null);
+  const [draftNotice, setDraftNotice] = useState<string | null>(null);
+  const [draftJustSaved, setDraftJustSaved] = useState(false);
+  /** null until the server has answered; only a real answer may say payments are off. */
+  const [razorpayConfigured, setRazorpayConfigured] = useState<boolean | null>(null);
+
+  const loadDrafts = async (signal?: AbortSignal) => {
+    setDraftsLoading(true);
+    setDraftsError(null);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Administrator session expired.');
+      const rows = await fetchDeskDrafts(token, signal);
+      if (!signal?.aborted) setDrafts(rows);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      if (!signal?.aborted) {
+        setDraftsError(err instanceof Error ? err.message : 'Unable to load drafts.');
+      }
+    } finally {
+      if (!signal?.aborted) setDraftsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadDrafts(controller.signal);
+    void (async () => {
+      try {
+        const token = await getToken();
+        if (!token || controller.signal.aborted) return;
+        const status = await fetchOnlineBookingStatus(token, controller.signal);
+        if (!controller.signal.aborted) {
+          setRazorpayConfigured(Boolean(status.razorpayConfigured));
+        }
+      } catch {
+        // Unknown stays unknown: no link and no wrong claim about the setup.
+      }
+    })();
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [getToken]);
 
   useEffect(() => {
     if (!prefill) return;
@@ -207,7 +278,10 @@ export function AdminOfflineBookingDesk({
   );
   const batchesById = useMemo(() => new Map(batches.map((b) => [b.id, b])), [batches]);
 
-  const selectedBatch = openBatches.find((b) => b.id === batchId) ?? openBatches[0] ?? null;
+  const selectedBatch =
+    batchId === PICK_BATCH
+      ? null
+      : (openBatches.find((b) => b.id === batchId) ?? openBatches[0] ?? null);
 
   useEffect(() => {
     if (!canLookupCustomers) {
@@ -349,6 +423,179 @@ export function AdminOfflineBookingDesk({
     setAllowOverbook(false);
     setLookupResult(null);
     setRedeemPoints('');
+    setActiveDraftId(null);
+    setDraftJustSaved(false);
+  };
+
+  const hasTypedText = Boolean(
+    leadName.trim() ||
+      leadPhone.trim() ||
+      leadEmail.trim() ||
+      amountPaidInr.trim() ||
+      referral.trim() ||
+      pickupPoint.trim() ||
+      manualDiscountInr.trim() ||
+      manualDiscountReason.trim() ||
+      offlinePaymentNote.trim() ||
+      leadIdProofNumber.trim() ||
+      leadDob ||
+      Object.values(gearQuantities).some((quantity) => quantity > 0) ||
+      coTravelers.some((t) => t.fullName.trim()),
+  );
+
+  const buildDraftPayload = (): DeskDraftPayload => ({
+    bookingSource,
+    leadReferralSource: referral.trim() || null,
+    seatCount,
+    leadName: leadName.trim() || null,
+    leadEmail: leadEmail.trim() || null,
+    leadPhone: leadPhone.trim() || null,
+    countryCode,
+    leadDob: leadDob || null,
+    leadIdProofType: leadIdProofType || null,
+    leadIdProofNumber: leadIdProofNumber.trim() || null,
+    pickupPoint: pickupPoint.trim() || null,
+    packageId: packageId || null,
+    gear: Object.keys(gearQuantities).length > 0 ? gearQuantities : null,
+    travelers: coTravelers.length > 0 ? coTravelers : null,
+    manualDiscountInr: manualDiscountInr || null,
+    manualDiscountReason: manualDiscountReason.trim() || null,
+    redeemPoints: redeemPoints || null,
+    amountPaidInr: amountPaidInr || null,
+    paymentMethod,
+    offlinePaymentNote: offlinePaymentNote.trim() || null,
+    allowOverbook,
+  });
+
+  const handleSaveDraft = async () => {
+    if (savingDraft) return;
+    setError(null);
+    setDraftNotice(null);
+    setDraftJustSaved(false);
+    const label = (leadName.trim() || leadPhone.trim() || 'Untitled draft').slice(0, 80);
+    setSavingDraft(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Administrator session expired.');
+      const input = {
+        batchId: selectedBatch?.id ?? null,
+        label,
+        payload: buildDraftPayload(),
+      };
+      let saved: DeskDraft;
+      try {
+        saved = activeDraftId
+          ? await updateDeskDraft(token, activeDraftId, input)
+          : await createDeskDraft(token, input);
+      } catch (err) {
+        // The draft expired or was deleted on another device: keep the typed details as a new one.
+        if (!activeDraftId || !(err instanceof ApiError) || err.status !== 404) throw err;
+        saved = await createDeskDraft(token, input);
+      }
+      setActiveDraftId(saved.id);
+      setDrafts((prev) => [saved, ...prev.filter((d) => d.id !== saved.id)]);
+      setDraftNotice(`Draft "${saved.label}" saved. Drafts hold no seats.`);
+      setDraftJustSaved(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save draft.');
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
+  const handleOpenDraft = (draft: DeskDraft) => {
+    if (hasTypedText) {
+      const confirmed = window.confirm('Replace the current form details with this draft?');
+      if (!confirmed) return;
+    }
+    const p = draft.payload ?? {};
+    setActiveDraftId(draft.id);
+    // The draft replaces the form, so it must not complete an earlier lead conversion.
+    setActivePrefill(null);
+    setBookingSource(p.bookingSource ?? 'WHATSAPP');
+    setReferral(p.leadReferralSource ?? '');
+    setSeatCount(Math.max(1, Math.min(MAX_SEATS, p.seatCount ?? 1)));
+    setLeadName(p.leadName ?? '');
+    setLeadEmail(p.leadEmail ?? '');
+    const code = p.countryCode && COUNTRY_CODES.includes(p.countryCode) ? p.countryCode : '+91';
+    setCountryCode(code);
+    setLeadPhone(p.leadPhone ? toLocalDigits(p.leadPhone, code) : '');
+    setLeadDob(p.leadDob ?? '');
+    setLeadIdProofType((p.leadIdProofType as IdProofType | '') ?? '');
+    setLeadIdProofNumber(p.leadIdProofNumber ?? '');
+    setPickupPoint(p.pickupPoint ?? '');
+    setPackageId(p.packageId ?? '');
+    setGearQuantities(p.gear ?? {});
+    setCoTravelers(
+      (p.travelers ?? []).map((t) => ({
+        fullName: t.fullName ?? '',
+        dob: t.dob ?? '',
+        idProofType: (t.idProofType as IdProofType | '') ?? '',
+        idProofNumber: t.idProofNumber ?? '',
+      })),
+    );
+    setManualDiscountInr(p.manualDiscountInr ?? '');
+    setManualDiscountReason(p.manualDiscountReason ?? '');
+    setAmountPaidInr(p.amountPaidInr ?? '');
+    setPaymentMethod(p.paymentMethod ?? 'UPI_DIRECT');
+    setOfflinePaymentNote(p.offlinePaymentNote ?? '');
+    setAllowOverbook(Boolean(p.allowOverbook));
+    setCreated(null);
+    setError(null);
+
+    const notes: string[] = [];
+    const target = draft.batchId ? batchesById.get(draft.batchId) : undefined;
+    if (target && openBatches.some((b) => b.id === target.id)) {
+      setBatchId(target.id);
+      const left =
+        target.totalSeats -
+        target.bookedSeats -
+        (target.reservedSeats ?? 0) -
+        (target.blockedSeats ?? 0);
+      if (left < (p.seatCount ?? 1)) {
+        notes.push(
+          left <= 0
+            ? `Batch ${target.batchCode} is now full.`
+            : `Batch ${target.batchCode} has only ${left} ${left === 1 ? 'seat' : 'seats'} left.`,
+        );
+      }
+      const offered = tripsById.get(target.tripId)?.packages ?? [];
+      if (p.packageId && !offered.some((item) => item.id === p.packageId)) {
+        notes.push('The saved package is no longer offered. Check the package and price.');
+      }
+    } else {
+      setBatchId(PICK_BATCH);
+      notes.push(
+        target
+          ? `Batch ${target.batchCode} is closed. Pick another batch; everything else is kept.`
+          : 'The saved batch is no longer available. Pick a batch; everything else is kept.',
+      );
+    }
+    // Points depend on today's balance, so they are never carried over from a draft.
+    if (p.redeemPoints) notes.push('Enter the loyalty points again.');
+    const notice = [`Opened draft "${draft.label}". Drafts hold no seats.`, ...notes].join(' ');
+    setDraftNotice(notice);
+    setDraftJustSaved(false);
+    setDraftsOpen(false);
+  };
+
+  const handleDeleteDraft = async (draft: DeskDraft) => {
+    if (!window.confirm(`Delete draft "${draft.label}"?`)) return;
+    setDeletingDraftId(draft.id);
+    setDraftsError(null);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Administrator session expired.');
+      await deleteDeskDraft(token, draft.id);
+      setDrafts((prev) => prev.filter((d) => d.id !== draft.id));
+      if (activeDraftId === draft.id) {
+        setActiveDraftId(null);
+      }
+    } catch (err) {
+      setDraftsError(err instanceof Error ? err.message : 'Unable to delete draft.');
+    } finally {
+      setDeletingDraftId(null);
+    }
   };
 
   const replaceBooking = (updated: AdminBookingSummary) => {
@@ -419,6 +666,16 @@ export function AdminOfflineBookingDesk({
         onPrefillBooked?.(activePrefill, booking);
         setActivePrefill(null);
       }
+      if (activeDraftId) {
+        const consumedId = activeDraftId;
+        try {
+          await deleteDeskDraft(token, consumedId);
+          setDrafts((prev) => prev.filter((d) => d.id !== consumedId));
+        } catch {
+          // Draft cleanup should never undo a confirmed booking.
+        }
+      }
+      setDraftNotice(null);
       setCopied(false);
       resetForm();
       if (referral.trim()) {
@@ -443,7 +700,14 @@ export function AdminOfflineBookingDesk({
     }
   };
 
-  const createdTrip = created ? tripsById.get(batchesById.get(created.batchId)?.tripId ?? '') ?? null : null;
+  const createdBatch = created ? batchesById.get(created.batchId) ?? null : null;
+  // A trek leader may book on any departure but handles payments only on their own.
+  const canActOnCreated =
+    leaderAdminId === null || createdBatch?.coordinatorAdminId === leaderAdminId;
+  const createdTrip = createdBatch ? tripsById.get(createdBatch.tripId) ?? null : null;
+  const createdDateRange = createdBatch
+    ? `${formatIsoDate(createdBatch.startDate)} – ${formatIsoDate(createdBatch.endDate)}`
+    : null;
   const todaysDeskCount = recentOffline.filter((b) => isToday(b.createdAt)).length;
   const deskSeatsHeld = recentOffline.reduce((acc, b) => acc + b.seatCount, 0);
   const deskPendingBalance = recentOffline.reduce((acc, b) => acc + (b.balanceDueInr ?? 0), 0);
@@ -512,6 +776,36 @@ export function AdminOfflineBookingDesk({
             </button>
           </div>
           <p className="break-all text-xs text-admin-gray-500">{rosterShareUrl(created)}</p>
+          {canActOnCreated && (created.balanceDueInr ?? 0) > 0 && (
+            <div className="border-t border-admin-gray-200 pt-3">
+              <PaymentLinkControl
+                booking={created}
+                tripTitle={createdTrip?.title ?? null}
+                dateRange={createdDateRange}
+                razorpayConfigured={razorpayConfigured}
+                getToken={getToken}
+              />
+            </div>
+          )}
+          {canActOnCreated && created.latestOfflinePaymentId && (
+            <div className="space-y-1.5 border-t border-admin-gray-200 pt-3">
+              <p className="text-xs font-semibold text-admin-gray-700">Payment proof (optional)</p>
+              <PaymentProofControl
+                key={created.latestOfflinePaymentId}
+                bookingId={created.id}
+                paymentId={created.latestOfflinePaymentId}
+                hasProof={Boolean(created.latestOfflinePaymentHasProof)}
+                getToken={getToken}
+                onProofChanged={(_pid, hasProof) => {
+                  setCreated((prev) =>
+                    prev && prev.id === created.id
+                      ? { ...prev, latestOfflinePaymentHasProof: hasProof }
+                      : prev,
+                  );
+                }}
+              />
+            </div>
+          )}
         </div>
       )}
 
@@ -540,7 +834,7 @@ export function AdminOfflineBookingDesk({
                   </button>
                 </div>
               )}
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex flex-col gap-1">
                   <h2 id="offline-desk-heading" className="font-admin-display text-lg sm:text-[22px] sm:leading-7 font-bold tracking-tight text-admin-gray-900">
                     10-Second Offline Booking
@@ -549,13 +843,42 @@ export function AdminOfflineBookingDesk({
                     Instant seat hold, advance split, and WhatsApp roster dispatch.
                   </p>
                 </div>
-                <span className="shrink-0 rounded-full bg-admin-gold-50 px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-admin-gold-800">
-                  Fast Desk
-                </span>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraftsOpen(true);
+                      void loadDrafts();
+                    }}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-admin-gray-300 bg-white px-3 text-sm font-semibold text-admin-gray-900 hover:border-admin-green-700"
+                  >
+                    <FileText className="h-4 w-4" aria-hidden="true" />
+                    <span>Drafts ({drafts.length})</span>
+                  </button>
+                  <span className="hidden sm:inline-flex shrink-0 rounded-full bg-admin-gold-50 px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-admin-gold-800">
+                    Fast Desk
+                  </span>
+                </div>
               </div>
+              {draftNotice && (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+                >
+                  <span>{draftNotice}</span>
+                  <button
+                    type="button"
+                    onClick={() => setDraftNotice(null)}
+                    className="min-h-[44px] rounded-full px-3 text-xs font-semibold underline-offset-4 hover:underline"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
               <label className={LABEL}>
                 Batch
                 <select value={selectedBatch?.id ?? ''} onChange={(e) => setBatchId(e.target.value)} className={INPUT} required>
+                  {batchId === PICK_BATCH && <option value="">Pick a batch…</option>}
                   {openBatches.length === 0 && <option value="">No open batches</option>}
                   {openBatches.map((b) => {
                     const blocked = b.blockedSeats ?? 0;
@@ -969,14 +1292,27 @@ export function AdminOfflineBookingDesk({
                 </p>
               )}
             </div>
-            <div className="border-t border-admin-gray-200 bg-white p-4 sm:px-6 lg:sticky lg:bottom-0 lg:z-10">
-              <button
-                type="submit"
-                disabled={isSaving || !selectedBatch}
-                className="min-h-[48px] w-full rounded-xl bg-admin-green-700 px-4 text-base font-semibold text-white disabled:opacity-50"
-              >
-                {isSaving ? 'Saving…' : 'Create Offline Booking'}
-              </button>
+            <div className="border-t border-admin-gray-200 bg-white p-4 sm:px-6 lg:sticky lg:bottom-0 lg:z-10 space-y-2">
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="submit"
+                  disabled={isSaving || !selectedBatch}
+                  className="min-h-[48px] flex-1 rounded-xl bg-admin-green-700 px-4 text-base font-semibold text-white disabled:opacity-50"
+                >
+                  {isSaving ? 'Saving…' : 'Create Offline Booking'}
+                </button>
+                <button
+                  type="button"
+                  disabled={isSaving || savingDraft}
+                  onClick={() => void handleSaveDraft()}
+                  className="min-h-[48px] rounded-xl border border-admin-gray-300 bg-white px-4 text-base font-semibold text-admin-gray-900 disabled:opacity-50"
+                >
+                  {savingDraft ? 'Saving…' : 'Save draft'}
+                </button>
+              </div>
+              <p className="text-xs text-admin-gray-500">
+                {draftJustSaved ? 'Draft saved. It holds no seats.' : 'Drafts hold no seats.'}
+              </p>
             </div>
           </form>
       </div>
@@ -1020,6 +1356,20 @@ export function AdminOfflineBookingDesk({
         )}
       </section>
       </div>
+      {draftsOpen && (
+        <DeskDraftsDialog
+          drafts={drafts}
+          batchesById={batchesById}
+          tripsById={tripsById}
+          loading={draftsLoading}
+          error={draftsError}
+          deletingId={deletingDraftId}
+          onClose={() => setDraftsOpen(false)}
+          onRetry={() => void loadDrafts()}
+          onOpenDraft={handleOpenDraft}
+          onDeleteDraft={(d) => void handleDeleteDraft(d)}
+        />
+      )}
     </section>
   );
 }
