@@ -464,7 +464,8 @@ async def update_vendor_bill(
     # Keep the linked batch expense entry in sync so batch P&L always counts the cost once.
     if bill.batch_id is not None:
         if bill.finance_entry_id is not None:
-            entry = await db.get(FinanceEntry, bill.finance_entry_id)
+            with db.no_autoflush:  # the flush below reports a duplicate bill number
+                entry = await db.get(FinanceEntry, bill.finance_entry_id)
             if entry is not None:
                 entry.batch_id = bill.batch_id
                 entry.amount_paise = bill.amount_paise
@@ -487,7 +488,8 @@ async def update_vendor_bill(
             await db.flush()
             bill.finance_entry_id = entry.id
     elif bill.finance_entry_id is not None:
-        old_entry = await db.get(FinanceEntry, bill.finance_entry_id)
+        with db.no_autoflush:  # the flush below reports a duplicate bill number
+            old_entry = await db.get(FinanceEntry, bill.finance_entry_id)
         bill.finance_entry_id = None
         if old_entry is not None:
             await db.delete(old_entry)

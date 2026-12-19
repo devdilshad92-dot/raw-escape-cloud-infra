@@ -92,6 +92,9 @@ class MessageLogCreateRequest(CamelModel):
         if self.campaign_id is not None:
             if self.customer_id is None:
                 raise ValueError("customerId is required for a campaign message.")
+            if self.booking_id is not None or self.lead_id is not None:
+                # Consent is checked on the customer, so nothing else may stand in for them.
+                raise ValueError("A campaign message is linked to the customer only.")
         elif not (self.customer_id or self.booking_id or self.lead_id):
             raise ValueError("Say who the message is for.")
         return self

@@ -70,3 +70,108 @@ async def revoke_sessions(
     await db.execute(
         stmt.values(revoked_at=datetime.now(UTC)).execution_options(synchronize_session=False)
     )
+
+
+def describe_device(user_agent: str | None) -> str:
+    """Return a short browser/OS label without exposing the raw user-agent string."""
+    if not user_agent:
+        return "Unknown device"
+    ua = user_agent.lower()
+
+    if "edg/" in ua or "edge/" in ua:
+        browser = "Edge"
+    elif "opr/" in ua or "opera" in ua:
+        browser = "Opera"
+    elif "firefox/" in ua or "fxios/" in ua:
+        browser = "Firefox"
+    elif "samsungbrowser/" in ua:
+        browser = "Samsung Internet"
+    elif "chrome/" in ua or "crios/" in ua:
+        browser = "Chrome"
+    elif "safari/" in ua:
+        browser = "Safari"
+    else:
+        browser = None
+
+    if "iphone" in ua:
+        platform = "iPhone"
+    elif "ipad" in ua:
+        platform = "iPad"
+    elif "android" in ua:
+        platform = "Android"
+    elif "mac os x" in ua or "macintosh" in ua:
+        platform = "macOS"
+    elif "windows" in ua:
+        platform = "Windows"
+    elif "cros" in ua:
+        platform = "ChromeOS"
+    elif "linux" in ua:
+        platform = "Linux"
+    else:
+        platform = None
+
+    if browser and platform:
+        return f"{browser} on {platform}"
+    if browser:
+        return browser
+    if platform:
+        return f"Browser on {platform}"
+    return "Unknown device"
+
+
+async def list_live_sessions(
+    db: AsyncSession, admin_id: uuid.UUID
+) -> list[AdminSession]:
+    """Return active, unexpired sessions for one staff member, newest last-used first."""
+    now = datetime.now(UTC)
+    result = await db.execute(
+        select(AdminSession)
+        .where(
+            AdminSession.admin_user_id == admin_id,
+            AdminSession.revoked_at.is_(None),
+            AdminSession.expires_at > now,
+        )
+        .order_by(AdminSession.last_used_at.desc(), AdminSession.created_at.desc())
+    )
+    return list(result.scalars().all())
+
+
+async def revoke_own_session(
+    db: AsyncSession, admin_id: uuid.UUID, session_id: uuid.UUID
+) -> bool:
+    """Revoke one live session belonging to the admin; returns False if missing/inactive/foreign."""
+    now = datetime.now(UTC)
+    session = await db.scalar(
+        select(AdminSession)
+        .where(
+            AdminSession.id == session_id,
+            AdminSession.admin_user_id == admin_id,
+            AdminSession.revoked_at.is_(None),
+            AdminSession.expires_at > now,
+        )
+        .with_for_update()
+    )
+    if session is None:
+        return False
+    session.revoked_at = now
+    await db.flush()
+    return True
+
+
+async def revoke_other_sessions(
+    db: AsyncSession, admin_id: uuid.UUID, *, keep_session_id: uuid.UUID
+) -> int:
+    """Revoke every other live session of this admin. Returns how many were ended."""
+    now = datetime.now(UTC)
+    result = await db.execute(
+        update(AdminSession)
+        .where(
+            AdminSession.admin_user_id == admin_id,
+            AdminSession.revoked_at.is_(None),
+            AdminSession.expires_at > now,
+            AdminSession.id != keep_session_id,
+        )
+        .values(revoked_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    return int(result.rowcount or 0)

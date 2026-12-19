@@ -303,3 +303,34 @@ async def test_vendor_bill_counts_once_linked_protection_idempotency_and_stateme
     assert await db_session.get(FinanceEntry, unpaid_entry_id) is None
     db_bill = await db_session.get(VendorBill, uuid.UUID(unpaid_bill["id"]))
     assert db_bill is not None and db_bill.finance_entry_id is None
+
+
+@pytest.mark.asyncio
+async def test_renaming_a_batch_bill_to_a_used_number_is_a_conflict(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    _, finance = await _make_admin(db_session, AdminRoleSlug.FINANCE_MANAGER)
+    _, batch = await _seed_trip_and_batch(db_session)
+    vendor = (
+        await client.post(
+            "/api/admin/vendors", headers=finance, json={"name": "Jeeps", "category": "TRANSPORT"}
+        )
+    ).json()
+    bills = []
+    for number in ("A-1", "A-2"):
+        res = await client.post(
+            f"/api/admin/vendors/{vendor['id']}/bills",
+            headers=finance,
+            json={
+                "batchId": str(batch.id),
+                "billNumber": number,
+                "description": "Transfer",
+                "amountInr": "500",
+            },
+        )
+        assert res.status_code == 201
+        bills.append(res.json()["id"])
+    res = await client.patch(
+        f"/api/admin/vendors/bills/{bills[1]}", headers=finance, json={"billNumber": "A-1"}
+    )
+    assert res.status_code == 409

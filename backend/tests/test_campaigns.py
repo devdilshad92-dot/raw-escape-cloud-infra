@@ -1,5 +1,6 @@
 """Tests for campaign consent/merge enforcement, opened progress, and public opt-out."""
 
+import uuid
 from datetime import timedelta
 
 import pytest
@@ -307,3 +308,21 @@ async def test_upcoming_and_cancelled_trips_are_not_the_last_trip(
         headers=headers,
     )
     assert res.json()["count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_campaign_message_cannot_hide_behind_a_booking_or_lead(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    _, headers = await _make_admin(db_session, AdminRoleSlug.OPERATIONS_MANAGER)
+    for other in ("bookingId", "leadId"):
+        res = await client.post(
+            "/api/admin/messages/log",
+            json={
+                "customerId": str(uuid.uuid4()),
+                "campaignId": str(uuid.uuid4()),
+                other: str(uuid.uuid4()),
+            },
+            headers=headers,
+        )
+        assert res.status_code == 422
