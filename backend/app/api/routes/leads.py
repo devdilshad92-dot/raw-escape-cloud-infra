@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.api.deps.auth import require_roles
 from app.api.deps.rate_limit import client_ip
 from app.core.database import get_db, get_session_factory
-from app.models import AdminRoleSlug, AdminUser
+from app.models import AdminRoleSlug, AdminUser, EnquiryLead
 from app.schemas.leads import (
     AdminLeadResponse,
     AdminLeadSearchRequest,
@@ -103,6 +103,14 @@ async def admin_list_leads(
     ]
 
 
+def _leads_workbook(leads: list[EnquiryLead]) -> Response:
+    return Response(
+        content=build_leads_xlsx(leads),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="raw-escape-leads.xlsx"'},
+    )
+
+
 @admin_leads_router.get("/export.xlsx")
 async def admin_export_leads(
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -112,11 +120,7 @@ async def admin_export_leads(
     search: Annotated[str | None, Query(max_length=120)] = None,
 ) -> Response:
     leads = await list_admin_leads(db, score=score, status=status_filter, search=search, limit=5000)
-    return Response(
-        content=build_leads_xlsx(leads),
-        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": 'attachment; filename="raw-escape-leads.xlsx"'},
-    )
+    return _leads_workbook(leads)
 
 
 @admin_leads_router.post("/search", response_model=list[AdminLeadResponse])
@@ -143,8 +147,18 @@ async def admin_export_leads_search(
     db: Annotated[AsyncSession, Depends(get_db)],
     admin: Annotated[AdminUser, Depends(_LEADS_GUARD)],
 ) -> Response:
-    """Same workbook as the GET export with the filters in the body."""
-    return await admin_export_leads(db, admin, payload.score, payload.status, payload.search)
+    """Workbook with exactly the leads the same filters show on screen."""
+    leads = await list_admin_leads(
+        db,
+        score=payload.score,
+        status=payload.status,
+        search=payload.search,
+        assignee=payload.assignee,
+        follow_up=payload.follow_up,
+        current_admin_id=admin.id,
+        limit=5000,
+    )
+    return _leads_workbook(leads)
 
 
 @admin_leads_router.patch("/{lead_id}", response_model=AdminLeadResponse)

@@ -1,10 +1,11 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query, Request, status
+from fastapi import APIRouter, Depends, Header, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps.auth import require_roles
+from app.api.deps.booking_access import BookingEmail, BookingToken
 from app.api.deps.rate_limit import limit_payment_calls
 from app.core.database import get_db
 from app.integrations.razorpay.client import RazorpayGateway, get_razorpay_gateway
@@ -44,8 +45,8 @@ async def create_order(
     payload: PaymentOrderCreateRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
     gateway: Annotated[RazorpayGateway, Depends(get_razorpay_gateway)],
-    email: Annotated[str | None, Query(max_length=255)] = None,
-    token: Annotated[str | None, Query(max_length=1024)] = None,
+    email: BookingEmail = None,
+    token: BookingToken = None,
 ) -> PaymentOrderResponse:
     """Create (or return existing) Razorpay payment order for an authorized reservation."""
     return await create_payment_order(
@@ -66,8 +67,8 @@ async def verify_payment(
     payload: PaymentVerifyRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
     gateway: Annotated[RazorpayGateway, Depends(get_razorpay_gateway)],
-    email: Annotated[str | None, Query(max_length=255)] = None,
-    token: Annotated[str | None, Query(max_length=1024)] = None,
+    email: BookingEmail = None,
+    token: BookingToken = None,
 ) -> PaymentVerifyResponse:
     """Verify Razorpay checkout signature and confirm only when gateway confirms capture."""
     return await verify_payment_callback(

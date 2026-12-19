@@ -1,8 +1,10 @@
 """Regression tests for the 2026-12 security and money audit."""
 
+import io
 import uuid
 from datetime import date, timedelta
 
+import openpyxl
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
@@ -254,6 +256,56 @@ async def test_lead_and_booking_search_take_text_in_the_body(
         assert (await client.post(url, json={"search": "asha"}, headers=ops)).status_code == 200
         assert (await client.post(url, json={}, headers=content)).status_code == 403
         assert (await client.post(url, json={})).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_booking_holder_can_prove_ownership_in_headers(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    batch = await _trip_with_batch(db_session, "wayanad")
+    made = await client.post(
+        "/api/public/bookings",
+        json={
+            "batchId": str(batch.id),
+            "seatCount": 1,
+            "leadName": "Arjun",
+            "leadEmail": "arjun@example.com",
+            "leadPhone": "+919845000001",
+        },
+    )
+    body = made.json()
+    url = f"/api/public/bookings/{body['publicReference']}"
+    good = ({"X-Booking-Token": body["lookupToken"]}, {"X-Booking-Email": "arjun@example.com"})
+    for headers in good:
+        assert (await client.get(url, headers=headers)).status_code == 200
+    assert (await client.get(url, headers={"X-Booking-Token": "wrong"})).status_code == 404
+    assert (await client.get(url)).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_lead_export_follows_the_assignee_filter(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    ops, headers = await _staff(db_session, AdminRoleSlug.OPERATIONS_MANAGER, "ops@rawescape.in")
+    for name, owner in (("Asha", ops.id), ("Ravi", None)):
+        db_session.add(
+            EnquiryLead(
+                full_name=name,
+                phone="+919845000001",
+                source_channel="WHATSAPP",
+                lead_score="HOT",
+                assignee_admin_id=owner,
+            )
+        )
+    await db_session.commit()
+    res = await client.post(
+        "/api/admin/leads/export.xlsx", json={"assignee": "me"}, headers=headers
+    )
+    sheet = openpyxl.load_workbook(io.BytesIO(res.content)).active
+    assert sheet is not None
+    text = str(list(sheet.values))
+    assert "Asha" in text
+    assert "Ravi" not in text
 
 
 @pytest.mark.asyncio
