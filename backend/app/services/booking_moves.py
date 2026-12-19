@@ -158,9 +158,12 @@ def _plan(
             stay_balance_inr=0,
             travelers=chosen,
         )
-    # Whole rupees only, and never more than the new seats cost: any extra stays where it can
-    # still be refunded.
-    share = max(0, money) * leaving.seats // booking.seat_count // 100 * 100
+    # The share follows the price of the seats, so gear and an earlier cancellation charge stay
+    # paid here. Whole rupees only, and never more than the new seats cost: any extra stays where
+    # it can still be refunded.
+    total = booking.total_amount_inr
+    paid = max(0, min(money, total * 100))
+    share = paid * old_fare // total // 100 * 100 if total > 0 else 0
     moved = min(share, new_fare * 100)
     stay_money = money - moved
     return _Move(
