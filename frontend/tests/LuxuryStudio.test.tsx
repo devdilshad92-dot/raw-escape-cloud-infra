@@ -195,7 +195,8 @@ describe('Brochure Studio customizer controls', () => {
     await screen.findByTitle('Brochure preview', {}, { timeout: 2000 });
 
     const dialog = screen.getByRole('dialog', { name: 'Brochure Studio' });
-    expect(within(dialog).getAllByRole('radio')).toHaveLength(10);
+    const picker = within(dialog).getByTestId('brochure-template-picker');
+    expect(within(picker).getAllByRole('radio')).toHaveLength(10);
     expect(within(dialog).getByTestId('top-pick-badge').closest('label')).toHaveTextContent(
       'Himalayan Sunrise',
     );
