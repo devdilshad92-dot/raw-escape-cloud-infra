@@ -9,6 +9,14 @@ from app.models.admin import (
     StaffPayout,
     StaffPayType,
 )
+from app.models.analytics_automation import (
+    AutomationAction,
+    AutomationRule,
+    AutomationRun,
+    AutomationRunStatus,
+    AutomationTrigger,
+    SavedReport,
+)
 from app.models.audit import AuditLog
 from app.models.base import Base, TimestampMixin
 from app.models.batch import Batch
@@ -101,6 +109,11 @@ __all__ = [
     "AdminRoleSlug",
     "AdminSession",
     "AdminUser",
+    "AutomationAction",
+    "AutomationRule",
+    "AutomationRun",
+    "AutomationRunStatus",
+    "AutomationTrigger",
     "BookingNote",
     "StaffCapability",
     "StaffPayType",
@@ -165,6 +178,7 @@ __all__ = [
     "Redirect",
     "Refund",
     "Review",
+    "SavedReport",
     "SiteSettings",
     "SocialGalleryItem",
     "TimestampMixin",
