@@ -12,6 +12,7 @@ PauseName = Literal[
     "online_payments_paused",
     "promo_codes_paused",
     "squad_referrals_paused",
+    "group_discounts_paused",
     "loyalty_paused",
     "travel_credit_paused",
 ]

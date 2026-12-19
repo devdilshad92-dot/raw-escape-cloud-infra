@@ -380,6 +380,7 @@ class OnlineBookingStatusResponse(CamelModel):
     online_payments_paused: bool = False
     promo_codes_paused: bool = False
     squad_referrals_paused: bool = False
+    group_discounts_paused: bool = False
     loyalty_paused: bool = False
     travel_credit_paused: bool = False
 
@@ -390,6 +391,7 @@ class PausesUpdateRequest(CamelModel):
     online_payments_paused: bool | None = None
     promo_codes_paused: bool | None = None
     squad_referrals_paused: bool | None = None
+    group_discounts_paused: bool | None = None
     loyalty_paused: bool | None = None
     travel_credit_paused: bool | None = None
 
