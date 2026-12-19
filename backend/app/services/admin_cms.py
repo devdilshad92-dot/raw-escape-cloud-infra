@@ -110,8 +110,13 @@ from app.services.content_versions import (
 )
 from app.services.departures import ACTIVE_BOOKING_STATUSES
 from app.services.leads import convert_leads_for_booking
-from app.services.public_catalog import clean_gear_items, clean_packages
+from app.services.public_catalog import clean_gear_items, clean_packages, clean_packing_list
 from app.services.redirects import create_slug_redirect, rename_trip_references
+from app.services.trail_details import (
+    TRAIL_DETAIL_FIELDS,
+    ensure_trail_details,
+    missing_trail_details,
+)
 
 
 def _record_audit(
@@ -249,6 +254,14 @@ def _to_trip_response(trip: Trip) -> AdminTripResponse:
         cover_image_url=trip.cover_image_url,
         cover_image_alt=trip.cover_image_alt,
         gallery_images=trip.gallery_images or [],
+        itinerary=trip.itinerary or [],
+        inclusions=trip.inclusions or [],
+        exclusions=trip.exclusions or [],
+        pickup_points=trip.pickup_points or [],
+        packing_list=clean_packing_list(trip.packing_list),
+        missing_trail_details=missing_trail_details(
+            itinerary=trip.itinerary, latitude=trip.latitude, longitude=trip.longitude
+        ),
         category_ids=[c.id for c in trip.categories],
         brochure_theme=trip.brochure_theme,
         brochure_cover_layout=trip.brochure_cover_layout,
@@ -689,6 +702,10 @@ async def create_admin_trip(
     data["publish_at"] = payload.publish_at
     data["unpublish_at"] = payload.unpublish_at
     data["how_to_reach"] = compact_how_to_reach(data.get("how_to_reach"))
+    if payload.is_published:
+        ensure_trail_details(
+            itinerary=data["itinerary"], latitude=payload.latitude, longitude=payload.longitude
+        )
     trip = Trip(**data, categories=categories)
     db.add(trip)
     await db.flush()
@@ -746,6 +763,13 @@ async def update_admin_trip(
         longitude = changes.get("longitude", trip.longitude)
         if (latitude is None) != (longitude is None):
             raise ConflictError("Set both latitude and longitude, or clear both.")
+    will_be_published = changes.get("is_published", trip.is_published)
+    if will_be_published and (not trip.is_published or TRAIL_DETAIL_FIELDS & changes.keys()):
+        ensure_trail_details(
+            itinerary=changes.get("itinerary", trip.itinerary),
+            latitude=changes.get("latitude", trip.latitude),
+            longitude=changes.get("longitude", trip.longitude),
+        )
     if "category_ids" in changes:
         trip.categories = await _resolve_categories(db, payload.category_ids or [])
         changes.pop("category_ids")
