@@ -702,10 +702,10 @@ async def create_admin_trip(
     data["publish_at"] = payload.publish_at
     data["unpublish_at"] = payload.unpublish_at
     data["how_to_reach"] = compact_how_to_reach(data.get("how_to_reach"))
-    if payload.is_published:
-        ensure_trail_details(
-            itinerary=data["itinerary"], latitude=payload.latitude, longitude=payload.longitude
-        )
+    # Required for every new trek, drafts included, so none can go live without them.
+    ensure_trail_details(
+        itinerary=data["itinerary"], latitude=payload.latitude, longitude=payload.longitude
+    )
     trip = Trip(**data, categories=categories)
     db.add(trip)
     await db.flush()
