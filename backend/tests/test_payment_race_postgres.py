@@ -10,6 +10,7 @@ import hmac
 import json
 import os
 import uuid
+from collections.abc import Generator
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -58,6 +59,16 @@ class _RaceGateway:
 
     async def fetch_payment(self, payment_id: str) -> dict[str, Any]:
         return self.payments[payment_id]
+
+
+@pytest.fixture(autouse=True)
+def razorpay_secrets(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
+    """Use fixed test secrets, so signatures never depend on a developer's .env file."""
+    monkeypatch.setenv("RAZORPAY_KEY_SECRET", "rzp_test_secret_123")
+    monkeypatch.setenv("RAZORPAY_WEBHOOK_SECRET", "rzp_webhook_secret_123")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 def _sign_checkout(order_id: str, payment_id: str) -> str:
