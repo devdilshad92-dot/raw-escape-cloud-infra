@@ -6,6 +6,11 @@ from typing import Any, Literal
 from pydantic import Field, ValidationError, field_validator, model_validator
 
 from app.schemas.admin_cms import AdminBatchPnlRow
+from app.schemas.field_ops import (
+    BatchRoomResponse,
+    BatchVehicleResponse,
+    TravelerAssignmentResponse,
+)
 from app.schemas.public import CamelModel
 
 _CHECKLIST_KEY_RE = re.compile(r"^[a-z0-9_]{2,40}$")
@@ -155,6 +160,8 @@ class DepartureTravelerRow(CamelModel):
     forest_permit_taken: bool = False
     emergency_contact_name: str | None = None
     emergency_contact_phone: str | None = None
+    vehicle_id: uuid.UUID | None = None
+    room_id: uuid.UUID | None = None
 
 
 class DepartureBookingRow(CamelModel):
@@ -208,6 +215,10 @@ class DepartureDetailResponse(DepartureSummaryResponse):
     coordinator_phone: str | None = None
     pickup_groups: list[DeparturePickupGroup] = Field(default_factory=list)
     finance: AdminBatchPnlRow | None = None
+    vehicles: list[BatchVehicleResponse] = Field(default_factory=list)
+    rooms: list[BatchRoomResponse] = Field(default_factory=list)
+    assignments: list[TravelerAssignmentResponse] = Field(default_factory=list)
+    open_incident_count: int = 0
 
 
 class AttentionItem(CamelModel):

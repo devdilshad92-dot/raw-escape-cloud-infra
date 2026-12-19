@@ -31,6 +31,14 @@ from app.models.enquiry_lead import (
     LeadStatus,
 )
 from app.models.faq import Faq
+from app.models.field_ops import (
+    BatchRoom,
+    BatchVehicle,
+    IncidentCategory,
+    IncidentReport,
+    IncidentSeverity,
+    IncidentStatus,
+)
 from app.models.finance import (
     FINANCE_CATEGORIES,
     FinanceApprovalStatus,
@@ -80,6 +88,8 @@ __all__ = [
     "Batch",
     "BatchChecklistTick",
     "BatchOperations",
+    "BatchRoom",
+    "BatchVehicle",
     "BatchWaitlistEntry",
     "Booking",
     "BookingSource",
@@ -94,6 +104,10 @@ __all__ = [
     "FinanceApprovalStatus",
     "FinanceEntry",
     "FinanceEntryKind",
+    "IncidentCategory",
+    "IncidentReport",
+    "IncidentSeverity",
+    "IncidentStatus",
     "LeadGroupSize",
     "LeadScore",
     "LeadSourceChannel",

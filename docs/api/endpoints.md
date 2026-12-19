@@ -305,6 +305,28 @@ response of `/api/admin/settings` includes these fields, so a stale CMS save can
 | POST | `/api/admin/search` | Any authenticated admin | 200 / 422 | `AdminSearchResponse` | Body `{ "query": string }` (2–80 chars). Max 5 results per kind (`booking`, `lead`, `trip`, `batch`, `staff`), role-filtered; LIKE wildcards escaped; digits-only phone match when 4+ digits |
 | POST | `/api/admin/customers/lookup` | `operations_manager` | 200 / 422 | `CustomerLookupResponse` | Body `{ "phone": string, "batchId"?: uuid }`. Normalised with `to_e164` (`422` if invalid); matches past/active bookings and flags active bookings on `batchId` |
 
+### Field operations (transport, rooms, incidents, check-in scan)
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/departures/{batchId}/vehicles` | `operations_manager`, `trek_leader` (scoped) | 200 / 403 / 404 | `BatchVehicleResponse[]` | Includes `assignedCount` |
+| POST | `/api/admin/departures/{batchId}/vehicles` | `operations_manager` (or `can_manage_batches`) | 201 / 403 / 404 | `BatchVehicleResponse` | Optional `vendorId`, `capacity` (> 0) |
+| PATCH | `/api/admin/departures/{batchId}/vehicles/{vehicleId}` | `operations_manager` (or `can_manage_batches`) | 200 / 409 / 404 | `BatchVehicleResponse` | 409 if reducing capacity below assigned count |
+| DELETE | `/api/admin/departures/{batchId}/vehicles/{vehicleId}` | `operations_manager` (or `can_manage_batches`) | 204 / 404 | — | Assigned travellers become unassigned (`SET NULL`) |
+| GET | `/api/admin/departures/{batchId}/rooms` | `operations_manager`, `trek_leader` (scoped) | 200 / 403 / 404 | `BatchRoomResponse[]` | Includes `assignedCount` |
+| POST | `/api/admin/departures/{batchId}/rooms` | `operations_manager` (or `can_manage_batches`) | 201 / 403 / 404 | `BatchRoomResponse` | `capacity` 1–20 |
+| PATCH | `/api/admin/departures/{batchId}/rooms/{roomId}` | `operations_manager` (or `can_manage_batches`) | 200 / 409 / 404 | `BatchRoomResponse` | 409 if reducing capacity below assigned count |
+| DELETE | `/api/admin/departures/{batchId}/rooms/{roomId}` | `operations_manager` (or `can_manage_batches`) | 204 / 404 | — | Assigned travellers become unassigned (`SET NULL`) |
+| PUT | `/api/admin/departures/{batchId}/assignments` | `operations_manager`, `trek_leader` (scoped) | 200 / 409 / 422 | `BulkAssignmentsResponse` | Body `{ "assignments": [{ "travelerId", "vehicleId"?, "roomId"? }] }`; batch row locked; 409 over capacity; 422 if the traveller, vehicle or room belongs to another batch or the booking is no longer active. Cancelled bookings free their seat and bed; a transfer clears both |
+| GET | `/api/admin/departures/{batchId}/incidents` | `operations_manager`, `trek_leader` (scoped) | 200 / 403 / 404 | `IncidentReportResponse[]` | Ordered newest first |
+| POST | `/api/admin/departures/{batchId}/incidents` | `operations_manager`, `trek_leader` (scoped) | 201 / 403 / 422 | `IncidentReportResponse` | `HIGH`/`CRITICAL` notify active `operations_manager` and `super_admin` with batch code and severity only. Summary/details/actionTaken are never written to audit logs or notifications |
+| POST | `/api/admin/departures/{batchId}/incidents/{incidentId}/resolve` | `operations_manager` | 200 / 403 / 404 / 409 | `IncidentReportResponse` | Body `{ "actionTaken"?: string }`; 409 if already resolved |
+| POST | `/api/admin/departures/{batchId}/checkin-scan` | `operations_manager`, `trek_leader` (scoped) | 200 / 404 | `DepartureBookingRow` | Body `{ "code": string }` (bare reference or booking-pass URL). Does not check anyone in. Unknown, inactive, or other-batch codes return the same 404. Code is never logged |
+
+`PATCH /api/admin/bookings/{bookingId}/check-in` accepts an optional `occurredAt` ISO timestamp (at most 72 hours old; up to 5 minutes ahead is accepted for fast phone clocks and stored as now). The first recorded check-in time wins on retries.
+
+**Offline check-in queue note:** On weak trail signals, failed check-in requests are queued **in memory only** (`frontend/src/services/checkInSync.ts`, one queue per admin session, cleared on sign-out) and retried when `online` fires and every 20 seconds, warning before leaving the page. No customer data is written to `localStorage`, `sessionStorage`, or `IndexedDB`; full offline persistence awaits the owner's data-retention decision.
+
 ### Team & Roles (`super_admin` only)
 
 | Method | Path | Success | Response | Notes |
