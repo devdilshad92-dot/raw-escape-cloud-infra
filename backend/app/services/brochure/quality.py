@@ -4,11 +4,68 @@ from datetime import date
 from typing import Any
 
 from app.models import Trip
-from app.schemas.brochure import AdminBrochureRequest, BrochureIssue
+from app.schemas.brochure import (
+    AdminBrochureRequest,
+    BrochureImageQuality,
+    BrochureIssue,
+    clean_hotel_details,
+)
 from app.services.brochure.context import BrochureImages
+from app.services.brochure.photos import PhotoDetail, effective_dpi, rate_dpi
+from app.services.brochure.signature import Placement, build_signature_plan
 
-MIN_COVER_WIDTH_PX = 1200
 MAGAZINE_GALLERY_SLOT_COUNT = 7
+PAGE_WIDTH_MM, PAGE_HEIGHT_MM = 210, 297
+
+
+def printed_photos(context: dict[str, Any], images: BrochureImages) -> list[Placement]:
+    """Every photo the document prints, with the largest size it appears at."""
+    if context.get("is_signature", False):
+        return build_signature_plan(context, images)["placements"]
+    placements = []
+    if images.cover:
+        placements.append(Placement("Cover", images.cover, PAGE_WIDTH_MM, PAGE_HEIGHT_MM))
+    last = len(images.gallery) - 1
+    for index, src in enumerate(images.gallery):
+        if context.get("is_magazine", False) and index == last:
+            placements.append(Placement("Itinerary band", src, PAGE_WIDTH_MM, 78))
+        else:
+            placements.append(Placement("Gallery", src, 84, 60))
+    return placements
+
+
+def assess_photos(context: dict[str, Any], images: BrochureImages) -> list[BrochureImageQuality]:
+    """Effective print resolution of each photo after its crop. Nothing is ever upscaled."""
+    details: dict[str, PhotoDetail] = context.get("photo_details", {})
+    rows = []
+    for item in printed_photos(context, images):
+        url = getattr(item.src, "url", item.src)
+        detail = details.get(url, PhotoDetail())
+        dpi = (
+            effective_dpi(detail.width, detail.height, item.width_mm, item.height_mm)
+            if detail.width and detail.height
+            else None
+        )
+        rows.append(
+            BrochureImageQuality(
+                placement=item.name,
+                url=url,
+                width=detail.width,
+                height=detail.height,
+                effective_dpi=dpi,
+                rating=rate_dpi(dpi) if dpi is not None else None,
+            )
+        )
+    return rows
+
+
+def _named_without_display_name(trip: Trip) -> list[str]:
+    """Cities whose stay should be named but has no approved name. Never the internal name."""
+    return [
+        hotel["city"]
+        for hotel in clean_hotel_details(trip.hotel_details)
+        if hotel["disclosure"] != "CATEGORY_ONLY" and not hotel["displayName"]
+    ]
 
 
 def check_brochure(
@@ -18,14 +75,13 @@ def check_brochure(
     images: BrochureImages,
     options: AdminBrochureRequest,
     today: date,
-    image_widths: dict[str, int] | None = None,
+    photo_quality: list[BrochureImageQuality] | None = None,
 ) -> list[BrochureIssue]:
     """Return blocking, warning, and suggestion issues for the resolved brochure."""
     issues: list[BrochureIssue] = []
     show = context["show"]
     trip_ctx = context["trip"]
     contact = context["contact"]
-    widths = image_widths or {}
 
     # Blocking
     if options.quote_valid_until is not None and options.quote_valid_until < today:
@@ -81,7 +137,20 @@ def check_brochure(
                 section="hotels",
             )
         )
-    elif show["hotels"] and itinerary:
+    if show["hotels"] and (unnamed := _named_without_display_name(trip)):
+        issues.append(
+            BrochureIssue(
+                code="hotel_display_name_missing",
+                severity="warning",
+                message=(
+                    "No customer-facing name is set for "
+                    + ", ".join(unnamed)
+                    + ", so only the category is printed."
+                ),
+                section="hotels",
+            )
+        )
+    if show["hotels"] and trip_ctx["hotels"] and itinerary:
         total_nights = sum(int(h.get("nights", 0)) for h in trip_ctx["hotels"])
         if total_nights > len(itinerary):
             issues.append(
@@ -112,20 +181,27 @@ def check_brochure(
                 section="cover",
             )
         )
-    else:
-        cover_width = widths.get(images.cover)
-        if cover_width is not None and cover_width < MIN_COVER_WIDTH_PX:
-            issues.append(
-                BrochureIssue(
-                    code="cover_low_resolution",
-                    severity="warning",
-                    message=(
-                        f"Cover image is {cover_width}px wide. Upload one at least "
-                        f"{MIN_COVER_WIDTH_PX}px wide."
-                    ),
-                    section="cover",
-                )
+    for photo in photo_quality or []:
+        if photo.rating not in ("limited", "low"):
+            continue
+        is_cover = photo.placement == "Cover"
+        blurry = photo.rating == "low"
+        issues.append(
+            BrochureIssue(
+                code="cover_low_resolution" if is_cover else "photo_low_resolution",
+                severity="warning" if blurry else "suggestion",
+                message=(
+                    f"{photo.placement}: {photo.width} x {photo.height} px prints at about "
+                    f"{photo.effective_dpi} DPI after the crop. "
+                    + (
+                        "It will look soft in print. Use a larger photo."
+                        if blurry
+                        else "Fine on a phone, but soft on paper."
+                    )
+                ),
+                section="cover" if is_cover else "photos",
             )
+        )
 
     if any(batch.start_date < today for batch in options.custom_batch_dates):
         issues.append(
