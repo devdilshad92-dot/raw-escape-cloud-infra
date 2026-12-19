@@ -185,6 +185,7 @@ export function AdminOfflineBookingDesk({
   const [draftJustSaved, setDraftJustSaved] = useState(false);
   /** null until the server has answered; only a real answer may say payments are off. */
   const [razorpayConfigured, setRazorpayConfigured] = useState<boolean | null>(null);
+  const [paymentsPaused, setPaymentsPaused] = useState(false);
 
   const loadDrafts = async (signal?: AbortSignal) => {
     setDraftsLoading(true);
@@ -214,6 +215,7 @@ export function AdminOfflineBookingDesk({
         const status = await fetchOnlineBookingStatus(token, controller.signal);
         if (!controller.signal.aborted) {
           setRazorpayConfigured(Boolean(status.razorpayConfigured));
+          setPaymentsPaused(status.onlinePaymentsPaused === true);
         }
       } catch {
         // Unknown stays unknown: no link and no wrong claim about the setup.
@@ -783,6 +785,7 @@ export function AdminOfflineBookingDesk({
                 tripTitle={createdTrip?.title ?? null}
                 dateRange={createdDateRange}
                 razorpayConfigured={razorpayConfigured}
+                paymentsPaused={paymentsPaused}
                 getToken={getToken}
               />
             </div>

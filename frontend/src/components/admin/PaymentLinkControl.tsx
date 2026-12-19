@@ -16,6 +16,7 @@ interface PaymentLinkControlProps {
   dateRange: string | null;
   /** null while unknown: nothing is offered or claimed. */
   razorpayConfigured: boolean | null;
+  paymentsPaused?: boolean;
   getToken: () => Promise<string | null>;
   onShared?: () => void;
 }
@@ -30,6 +31,7 @@ export function PaymentLinkControl({
   tripTitle,
   dateRange,
   razorpayConfigured,
+  paymentsPaused = false,
   getToken,
   onShared,
 }: PaymentLinkControlProps) {
@@ -49,6 +51,18 @@ export function PaymentLinkControl({
         className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900"
       >
         Online payment is not set up. Configure Razorpay keys on the server to share payment links.
+      </div>
+    );
+  }
+
+  if (paymentsPaused) {
+    return (
+      <div
+        role="status"
+        className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900"
+      >
+        Online payments are paused, so payment links would not work. Record an offline payment, or
+        resume online payments in Bookings.
       </div>
     );
   }

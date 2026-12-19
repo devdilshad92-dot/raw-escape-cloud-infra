@@ -52,6 +52,21 @@ describe('Task 21 frontend controls', () => {
     expect(screen.queryByRole('button', { name: /Send payment link/i })).not.toBeInTheDocument();
   });
 
+  it('PaymentLinkControl offers no link while online payments are paused', () => {
+    render(
+      <PaymentLinkControl
+        booking={BOOKING}
+        tripTitle="Netravathi Peak"
+        dateRange="12 Jan – 14 Jan"
+        razorpayConfigured
+        paymentsPaused
+        getToken={async () => 'jwt'}
+      />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Online payments are paused');
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
   it('PaymentLinkControl sends WhatsApp payment link and audits share', async () => {
     const fakeWin = { opener: {} as unknown, location: { href: '' }, close: vi.fn() };
     vi.spyOn(window, 'open').mockReturnValue(fakeWin as unknown as Window);

@@ -227,6 +227,7 @@ export function BookingDetailDrawer({
   const [receiptBusy, setReceiptBusy] = useState(false);
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const [razorpayConfigured, setRazorpayConfigured] = useState<boolean | null>(null);
+  const [paymentsPaused, setPaymentsPaused] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -237,6 +238,7 @@ export function BookingDetailDrawer({
         const status = await fetchOnlineBookingStatus(token, controller.signal);
         if (!controller.signal.aborted) {
           setRazorpayConfigured(Boolean(status.razorpayConfigured));
+          setPaymentsPaused(status.onlinePaymentsPaused === true);
         }
       } catch {
         // Unknown stays unknown: no link and no wrong claim about the setup.
@@ -1332,6 +1334,7 @@ export function BookingDetailDrawer({
                         : null
                     }
                     razorpayConfigured={razorpayConfigured}
+                    paymentsPaused={paymentsPaused}
                     getToken={getToken}
                     onShared={() => setTimeline(null)}
                   />
