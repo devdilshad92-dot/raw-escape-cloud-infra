@@ -15,6 +15,8 @@ interface UseTrailProgressOptions {
   isNavigationLockedRef?: RefObject<boolean>;
   /** Optional callback fired only when the active reading day actually changes. */
   onActiveDayChange?: (day: number | null) => void;
+  /** Optional shared MotionValue so external indicators (e.g. mobile bar) track progress without React state. */
+  externalProgress?: MotionValue<number>;
   /** Disable continuous progress animation (e.g. reduced motion). */
   disabled?: boolean;
 }
@@ -43,9 +45,11 @@ export function useTrailProgress({
   itemRefs,
   isNavigationLockedRef,
   onActiveDayChange,
+  externalProgress,
   disabled = false,
 }: UseTrailProgressOptions): TrailProgressResult {
-  const progress = useMotionValue(0);
+  const internalProgress = useMotionValue(0);
+  const progress = externalProgress ?? internalProgress;
   const [railMetrics, setRailMetrics] = useState<{ top: number; height: number }>({
     top: 20,
     height: 0,

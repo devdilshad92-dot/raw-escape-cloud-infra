@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, type MotionValue } from 'framer-motion';
 import { BedDouble, Clock, Footprints, MapPin, Mountain, UtensilsCrossed, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTrailProgress } from '../../hooks/useTrailProgress';
@@ -14,6 +14,7 @@ import { formatElevationM } from '../../types/locations';
 import { formatDurationHours, formatFeet, formatKm } from '../../utils/elevationProfile';
 import { ExpandMoreIcon } from '../common/Icons';
 import { MotionReveal } from '../motion/MotionReveal';
+import { JourneySummaryStats } from './JourneySummaryStats';
 
 interface TrekItineraryProps {
   itinerary: ItineraryDay[];
@@ -28,6 +29,8 @@ interface TrekItineraryProps {
   onActiveDayChange?: (day: number | null) => void;
   /** Called when the user hovers or focuses a day card. */
   onHighlightDay?: (day: number | null, source: 'hover' | 'focus') => void;
+  /** Optional shared MotionValue for external progress indicators (e.g. mobile sticky bar). */
+  progressMotionValue?: MotionValue<number>;
   /** Lock ref pausing scroll-spy during explicit chart-to-day navigation. */
   isNavigationLockedRef?: RefObject<boolean>;
 }
@@ -86,6 +89,7 @@ export function TrekItinerary({
   highlightedDay = null,
   onActiveDayChange,
   onHighlightDay,
+  progressMotionValue,
   isNavigationLockedRef,
 }: TrekItineraryProps) {
   const prefersReducedMotion = useJourneyReducedMotion();
@@ -109,6 +113,7 @@ export function TrekItinerary({
     itemRefs,
     isNavigationLockedRef,
     onActiveDayChange,
+    externalProgress: progressMotionValue,
     disabled: prefersReducedMotion,
   });
 
@@ -182,6 +187,8 @@ export function TrekItinerary({
           </button>
         )}
       </div>
+
+      {itinerary.length > 0 && <JourneySummaryStats itinerary={itinerary} />}
 
       {itinerary.length === 0 ? (
         <p className="font-body text-body-md text-on-surface-variant">

@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { STICKY_NAV_OFFSET_PX, useJourneyReducedMotion } from '../styles/journeyMotion';
+import {
+  STICKY_NAV_OFFSET_MOBILE_PX,
+  STICKY_NAV_OFFSET_PX,
+  useJourneyReducedMotion,
+} from '../styles/journeyMotion';
 import type { ItineraryDay } from '../types/landing';
 
 /**
@@ -123,7 +127,9 @@ export function useJourneySync(itinerary: ItineraryDay[], resetKey?: string) {
         const target = document.getElementById(`itinerary-day-${day}`);
         if (!target) return;
         const rect = target.getBoundingClientRect();
-        const top = Math.max(0, window.scrollY + rect.top - STICKY_NAV_OFFSET_PX);
+        const isDesktop = window.matchMedia?.('(min-width: 1024px)').matches ?? true;
+        const offset = isDesktop ? STICKY_NAV_OFFSET_PX : STICKY_NAV_OFFSET_MOBILE_PX;
+        const top = Math.max(0, window.scrollY + rect.top - offset);
         window.scrollTo({
           top,
           behavior: prefersReducedMotion ? 'auto' : 'smooth',

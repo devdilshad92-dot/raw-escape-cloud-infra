@@ -38,8 +38,11 @@ export const NODE_RING_DURATION_S = 0.48;
 /** Reading threshold as a fraction of viewport height (0.38 = just above middle). */
 export const READING_THRESHOLD_RATIO = 0.38;
 
-/** Sticky header offset (Navbar + TrekSectionNav) in pixels for programmatic scroll. */
-export const STICKY_NAV_OFFSET_PX = 172;
+/** Sticky header offset (Navbar + TrekSectionNav) in pixels for desktop programmatic scroll. */
+export const STICKY_NAV_OFFSET_PX = 184;
+
+/** Sticky header offset on mobile including MobileDayIndicator (px). */
+export const STICKY_NAV_OFFSET_MOBILE_PX = 196;
 
 /** Respect both OS prefers-reduced-motion and Framer Motion's <MotionConfig reducedMotion="always">. */
 export function useJourneyReducedMotion(): boolean {
