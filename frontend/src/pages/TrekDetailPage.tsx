@@ -1,63 +1,56 @@
-import { canBookOnline } from '../utils/batchSeats';
-import { AnimatePresence, motion } from 'framer-motion';
-import { Clock, Gauge, MapPin, Mountain, Tag, type LucideIcon } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Link as LinkIcon } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { resolvePublicRedirect } from '../services/cmsDepthApi';
-import {
-  ArrowBackIcon,
-  CancelCircleIcon,
-  CheckCircleIcon,
-  ExpandMoreIcon,
-  LocationPinIcon,
-  ShareIcon,
-  WhatsAppIcon,
-} from '../components/common/Icons';
+import { ArrowBackIcon, ShareIcon, WhatsAppIcon } from '../components/common/Icons';
 import { TripOfferBadges } from '../components/common/TripOfferBadges';
+import { TrustBadges } from '../components/common/TrustBadges';
+import { VibeBadges } from '../components/common/VibeBadges';
+import { AltitudeLandmarkScale } from '../components/destinations/AltitudeLandmarkScale';
+import { BrochureDownload } from '../components/destinations/BrochureDownload';
+import { CostSplitterDrawer } from '../components/destinations/CostSplitterDrawer';
+import { ElevationProfileChart } from '../components/destinations/ElevationProfileChart';
+import { GearRateCard } from '../components/destinations/GearRateCard';
+import { PackageSelector } from '../components/destinations/PackageSelector';
+import { ReadinessCheckWidget } from '../components/destinations/ReadinessCheckWidget';
+import { SeasonClosedNotice } from '../components/destinations/SeasonClosedNotice';
+import { TrailWeatherCard } from '../components/destinations/TrailWeatherCard';
+import { TrekActionBar, type TrekAction } from '../components/destinations/TrekActionBar';
+import {
+  TrekBookingPanel,
+  type TrekBookingPanelProps,
+} from '../components/destinations/TrekBookingPanel';
+import { TrekBookingSheet } from '../components/destinations/TrekBookingSheet';
+import { TrekDepartures } from '../components/destinations/TrekDepartures';
+import { TrekGallery } from '../components/destinations/TrekGallery';
+import { TrekInclusions } from '../components/destinations/TrekInclusions';
+import { TrekItinerary } from '../components/destinations/TrekItinerary';
+import { TrekPickupPoints } from '../components/destinations/TrekPickupPoints';
+import { TrekQuickFacts } from '../components/destinations/TrekQuickFacts';
+import { TrekSectionNav } from '../components/destinations/TrekSectionNav';
+import { TripPackingList } from '../components/destinations/TripPackingList';
+import { TripQuestionsSection } from '../components/destinations/TripQuestionsSection';
+import { FaqAccordion } from '../components/landing/FaqAccordion';
 import { Footer } from '../components/landing/Footer';
 import { Navbar } from '../components/landing/Navbar';
 import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
 import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
-import { PriceTag } from '../components/common/PriceTag';
-import { TrustBadges } from '../components/common/TrustBadges';
-import { VibeBadges } from '../components/common/VibeBadges';
-import { FaqAccordion } from '../components/landing/FaqAccordion';
-import { BrochureDownload } from '../components/destinations/BrochureDownload';
-import { SeasonClosedNotice } from '../components/destinations/SeasonClosedNotice';
-import { WaitlistForm } from '../components/destinations/WaitlistForm';
-import { PackageSelector } from '../components/destinations/PackageSelector';
-import { GearRateCard } from '../components/destinations/GearRateCard';
-import { TripPackingList } from '../components/destinations/TripPackingList';
-import { TrekActionBar } from '../components/destinations/TrekActionBar';
-import { ElevationProfileChart } from '../components/destinations/ElevationProfileChart';
-import { ReadinessCheckWidget } from '../components/destinations/ReadinessCheckWidget';
-import { TrailWeatherCard } from '../components/destinations/TrailWeatherCard';
-import { AltitudeLandmarkScale } from '../components/destinations/AltitudeLandmarkScale';
-import { TripQuestionsSection } from '../components/destinations/TripQuestionsSection';
-import { TrekGallery } from '../components/destinations/TrekGallery';
+import { LeadCapturePopup } from '../components/leads/LeadCapturePopup';
 import { MotionReveal } from '../components/motion/MotionReveal';
-import { CostSplitterDrawer } from '../components/destinations/CostSplitterDrawer';
-import { parseGearParam, parseTravellersParam } from '../utils/costSplit';
-import type { GearQuantities } from '../utils/gear';
+import { Seo } from '../components/seo/Seo';
+import { LG_UP, useMediaQuery } from '../hooks/useMediaQuery';
+import { usePriceQuote } from '../hooks/usePriceQuote';
+import { useTrekBookingSelection } from '../hooks/useTrekBookingSelection';
+import { useTrekSectionNavigation, type TrekSectionLink } from '../hooks/useTrekSectionNavigation';
+import { ApiError } from '../services/apiError';
+import { resolvePublicRedirect } from '../services/cmsDepthApi';
 import {
-  cheapestPackage,
-  checkoutPath,
-  findPackage,
-  packagePriceLabels,
-} from '../utils/tripPackages';
-import { effectiveAdvanceInr } from '../utils/tripOffer';
-import { buildItineraryShareMessage, whatsappShareUrl } from '../utils/itineraryShare';
-import { buildTripEnquiryMessage, buildWhatsAppPrefillUrl } from '../utils/whatsappPrefill';
-import {
-  fetchPublicServiceStatus,
   fetchPublicFaqs,
+  fetchPublicServiceStatus,
   fetchPublicSettings,
   fetchPublicTripDetail,
   fetchPublicTripQuestions,
 } from '../services/landingApi';
-import { SURFACE_ENTER_TRANSITION } from '../styles/motion';
 import type {
-  BatchAvailability,
   Faq,
   GalleryImage,
   PublicServiceStatus,
@@ -65,13 +58,23 @@ import type {
   TripDetail,
   TripQuestionPublic,
 } from '../types/landing';
-import { Seo } from '../components/seo/Seo';
+import { groupCheckoutPath } from '../utils/costSplit';
+import { gearSelections } from '../utils/gear';
+import { buildItineraryShareMessage, whatsappShareUrl } from '../utils/itineraryShare';
 import { getPublicSiteUrl } from '../utils/seo';
 import { buildTouristTripJsonLd } from '../utils/structuredData';
 import { travelNotesToShow } from '../utils/travelInfo';
-import { formatAltitude } from '../utils/altitude';
-import { ApiError } from '../services/apiError';
-import { LeadCapturePopup } from '../components/leads/LeadCapturePopup';
+import { buildTrekFacts } from '../utils/trekFacts';
+import { formatDateRange } from '../utils/tripDates';
+import { effectiveAdvanceInr } from '../utils/tripOffer';
+import { cheapestPackage, packagePriceLabels } from '../utils/tripPackages';
+import { buildTripEnquiryMessage, buildWhatsAppPrefillUrl } from '../utils/whatsappPrefill';
+
+/** Seats and prices older than this are checked again when the visitor returns to the tab. */
+const AVAILABILITY_MAX_AGE_MS = 60_000;
+
+const HEADER_ACTION =
+  'min-h-[44px] min-w-[44px] justify-center px-gutter-sm sm:px-gutter-md rounded-md border border-outline bg-surface text-on-surface font-label text-label-md hover:bg-surface-container transition-colors inline-flex items-center gap-gutter-xs';
 
 const INITIAL_STATUS: PublicServiceStatus = {
   state: 'checking',
@@ -79,27 +82,13 @@ const INITIAL_STATUS: PublicServiceStatus = {
   lastCheckedAt: null,
 };
 
-function formatDateRange(startDate: string, endDate: string): string {
-  const start = new Date(`${startDate}T00:00:00`);
-  const end = new Date(`${endDate}T00:00:00`);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-    return `${startDate} – ${endDate}`;
-  }
-  const formatter = new Intl.DateTimeFormat('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-  return `${formatter.format(start)} – ${formatter.format(end)}`;
-}
-
 /**
  * Trek Details & Itinerary (/destinations/:slug) page rendering dynamic trip catalog data.
  */
 export function TrekDetailPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
-  const { hash, pathname } = useLocation();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   // Date pills on the homepage link here with ?batch=<id> to open that departure.
   const requestedBatchId = searchParams.get('batch');
@@ -114,12 +103,12 @@ export function TrekDetailPage() {
   const [trip, setTrip] = useState<TripDetail | null>(null);
   const [serviceStatus, setServiceStatus] = useState<PublicServiceStatus>(INITIAL_STATUS);
 
-  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
-  const [selectedPackageId, setSelectedPackageId] = useState<string | null>(null);
-  const [travellers, setTravellers] = useState<number>(1);
-  const [gearQuantities, setGearQuantities] = useState<GearQuantities>({});
+  const selection = useTrekBookingSelection(trip);
+  const { selectedBatch, selectedPackage, travellers, gear, initialise, reconcile } = selection;
   const [isSplitterOpen, setIsSplitterOpen] = useState<boolean>(false);
-  const [expandedDays, setExpandedDays] = useState<number[]>([1]);
+  const [isSheetOpen, setIsSheetOpen] = useState<boolean>(false);
+  const isDesktop = useMediaQuery(LG_UP);
+  const loadedAt = useRef<number>(0);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -128,14 +117,6 @@ export function TrekDetailPage() {
   const [isStatusDrawerOpen, setIsStatusDrawerOpen] = useState<boolean>(false);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
   const [questions, setQuestions] = useState<TripQuestionPublic[]>([]);
-
-  // Homepage cards link to /destinations/<slug>#itinerary: jump there once the trek renders.
-  useEffect(() => {
-    if (isLoading || !trip || hash !== '#itinerary') return;
-    const target = document.getElementById('itinerary');
-    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    target?.scrollIntoView?.({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
-  }, [isLoading, trip, hash]);
 
   const refreshStatus = useCallback(async () => {
     setServiceStatus({
@@ -174,21 +155,14 @@ export function TrekDetailPage() {
         setTrip(tripData);
         setServiceStatus(statusData);
 
-        const requested = tripData.batches.find((batch) => batch.id === requestedBatchId);
-        const firstAvailable =
-          requested ??
-          tripData.batches.find(canBookOnline) ??
-          tripData.batches[0] ??
-          null;
-        setSelectedBatchId(firstAvailable ? firstAvailable.id : null);
-        if (findPackage(tripData.packages, requestedPackageId)) {
-          setSelectedPackageId(requestedPackageId);
-        }
-        const sharedTravellers = parseTravellersParam(requestedTravellers);
-        if (sharedTravellers) setTravellers(sharedTravellers);
-        setGearQuantities(parseGearParam(requestedGear, tripData.gearItems));
+        loadedAt.current = Date.now();
+        initialise(tripData, {
+          batchId: requestedBatchId,
+          packageId: requestedPackageId,
+          travellers: requestedTravellers,
+          gear: requestedGear,
+        });
         if (openSplitter && settingsData.costSplitter?.enabled) setIsSplitterOpen(true);
-        setExpandedDays(tripData.itinerary.length > 0 ? [tripData.itinerary[0].day] : []);
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') {
           return;
@@ -213,7 +187,42 @@ export function TrekDetailPage() {
     requestedTravellers,
     requestedGear,
     openSplitter,
+    initialise,
   ]);
+
+  // Seats move while a visitor compares tabs: check again quietly when they come back.
+  const loadedSlug = trip?.slug;
+  useEffect(() => {
+    if (!loadedSlug) return undefined;
+    const controller = new AbortController();
+    const refreshAvailability = async () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - loadedAt.current < AVAILABILITY_MAX_AGE_MS) return;
+      loadedAt.current = Date.now();
+      try {
+        const next = await fetchPublicTripDetail(loadedSlug, controller.signal);
+        if (controller.signal.aborted) return;
+        reconcile(next);
+        // Keep the content objects, so the gallery and itinerary stay where the visitor left them.
+        setTrip(
+          (current) =>
+            current && {
+              ...next,
+              galleryImages: current.galleryImages,
+              itinerary: current.itinerary,
+            },
+        );
+      } catch {
+        // The page stays usable with what it has; checkout checks seats and price again.
+      }
+    };
+    const onVisible = () => void refreshAvailability();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      controller.abort();
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [loadedSlug, reconcile]);
 
   // Community Q&A is supplementary: it fails quietly and never blocks the page.
   useEffect(() => {
@@ -242,29 +251,17 @@ export function TrekDetailPage() {
     return () => window.clearTimeout(timer);
   }, [shareFeedback]);
 
+  const galleryImages = trip?.galleryImages;
+  const coverUrl = trip?.coverImageUrl;
+  const coverAlt = trip?.coverImageAlt;
   const gallery = useMemo<GalleryImage[]>(() => {
-    if (!trip) {
-      return [];
-    }
-    if (trip.galleryImages.length > 0) {
-      return trip.galleryImages;
-    }
-    return [{ url: trip.coverImageUrl, alt: trip.coverImageAlt }];
-  }, [trip]);
+    if (galleryImages && galleryImages.length > 0) return galleryImages;
+    return coverUrl ? [{ url: coverUrl, alt: coverAlt ?? '' }] : [];
+  }, [galleryImages, coverUrl, coverAlt]);
 
   const travelNotes = travelNotesToShow(trip?.howToReach);
   // Closed treks stay browsable for itinerary and SEO, but the API refuses new bookings.
   const isSeasonClosed = trip?.availabilityStatus === 'SEASONALLY_CLOSED';
-  const selectedBatch = useMemo<BatchAvailability | null>(() => {
-    if (!trip || trip.batches.length === 0) {
-      return null;
-    }
-    return trip.batches.find((batch) => batch.id === selectedBatchId) ?? trip.batches[0];
-  }, [trip, selectedBatchId]);
-
-  // The chosen package, defaulting to the cheapest; null for trips without packages.
-  const selectedPackage =
-    findPackage(trip?.packages, selectedPackageId) ?? cheapestPackage(trip?.packages);
   const startingPackage = cheapestPackage(trip?.packages);
   const startingPrice = startingPackage
     ? packagePriceLabels(startingPackage)
@@ -272,42 +269,6 @@ export function TrekDetailPage() {
       ? { price: trip.priceFormatted, originalPrice: trip.originalPriceFormatted ?? null }
       : null;
   const packagePrice = selectedPackage ? packagePriceLabels(selectedPackage) : null;
-  const specs: {
-    key: string;
-    icon: LucideIcon;
-    label: string;
-    value: ReactNode;
-    testId?: string;
-  }[] = trip
-    ? [
-        { key: 'duration', icon: Clock, label: 'Duration', value: trip.durationLabel },
-        { key: 'difficulty', icon: Gauge, label: 'Difficulty', value: trip.difficulty },
-        ...(trip.maxAltitudeM
-          ? [
-              {
-                key: 'altitude',
-                icon: Mountain,
-                label: 'Max Altitude',
-                value: formatAltitude(trip.maxAltitudeM),
-                testId: 'trip-max-altitude',
-              },
-            ]
-          : []),
-        { key: 'region', icon: MapPin, label: 'Region', value: trip.locationSummary },
-        {
-          key: 'price',
-          icon: Tag,
-          label: 'Starting From',
-          value: (
-            <PriceTag
-              price={startingPrice?.price ?? trip.priceFormatted}
-              originalPrice={startingPrice?.originalPrice}
-              className="flex items-baseline gap-gutter-xs"
-            />
-          ),
-        },
-      ]
-    : [];
   // Per-seat price that applies to the current choice: the package price replaces batch prices.
   const activePrice = packagePrice
     ? packagePrice
@@ -386,19 +347,10 @@ export function TrekDetailPage() {
     );
   }, [siteSettings, trip, selectedBatch, selectedPackage, travellers]);
 
-  const toggleItineraryDay = (dayNumber: number) => {
-    setExpandedDays((current) =>
-      current.includes(dayNumber)
-        ? current.filter((item) => item !== dayNumber)
-        : [...current, dayNumber],
-    );
-  };
-
-  const handleShare = async () => {
-    const shareUrl = window.location.href;
+  const copyLink = async () => {
     try {
       if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareUrl);
+        await navigator.clipboard.writeText(window.location.href);
       }
       setShareFeedback('Trek link copied to clipboard.');
     } catch {
@@ -406,6 +358,115 @@ export function TrekDetailPage() {
     }
   };
 
+  const canShareNatively = typeof navigator.share === 'function';
+  const handleShare = async () => {
+    if (!canShareNatively) return copyLink();
+    try {
+      await navigator.share({ title: trip?.title, url: window.location.href });
+    } catch (err) {
+      // Closing the share menu is not a failure.
+      if (!(err instanceof DOMException && err.name === 'AbortError')) await copyLink();
+    }
+  };
+
+  // More travellers than free seats: checkout would refuse the group, so say it here.
+  const seatsShort =
+    selectedBatch !== null &&
+    !selectedBatch.bookingClosed &&
+    selectedBatch.seatsLeft > 0 &&
+    travellers > selectedBatch.seatsLeft;
+  const action: TrekAction = isSeasonClosed
+    ? { kind: 'notify' }
+    : !selectedBatch || selectedBatch.bookingClosed
+      ? { kind: 'browse' }
+      : selectedBatch.seatsLeft <= 0
+        ? { kind: 'waitlist' }
+        : seatsShort
+          ? {
+              kind: 'options',
+              message: `Only ${selectedBatch.seatsLeft} ${selectedBatch.seatsLeft === 1 ? 'seat is' : 'seats are'} left on this date. Choose another date or fewer travellers.`,
+            }
+          : {
+              kind: 'book',
+              href: groupCheckoutPath(selectedBatch.id, {
+                packageId: selectedPackage?.id,
+                travellers,
+                gear,
+              }),
+            };
+
+  // Totals come only from the server, and only while a panel is there to show them.
+  const wantsQuote = action.kind === 'book' && (isDesktop || isSheetOpen);
+  const { quote, isLoading: isQuoteLoading } = usePriceQuote({
+    batchId: selectedBatch?.id ?? null,
+    seatCount: travellers,
+    promoCode: null,
+    packageId: selectedPackage?.id ?? null,
+    gear: gearSelections(trip?.gearItems, gear),
+    enabled: wantsQuote,
+  });
+
+  const splitterLabel = siteSettings?.costSplitter?.enabled ? siteSettings.costSplitter.openLabel : null;
+  const openSplitterDrawer = () => {
+    setIsSheetOpen(false);
+    setIsSplitterOpen(true);
+  };
+
+  const hasOverview = Boolean(trip?.description || trip?.shortDescription);
+  const hasWeather = Boolean(
+    siteSettings?.liveWeather &&
+      ((siteSettings.liveWeather.enabled && trip?.hasWeatherLocation) ||
+        trip?.trailCondition ||
+        trip?.trailStatusNote),
+  );
+  const hasElevation = Boolean(trip?.itinerary.some((day) => typeof day.altitudeFt === 'number'));
+  // Links only for sections that are on the page, in page order.
+  const sections: TrekSectionLink[] = trip
+    ? [
+        { id: 'overview', label: 'Overview', show: hasOverview },
+        { id: 'dates', label: 'Dates', show: true },
+        { id: 'weather', label: 'Weather', show: hasWeather },
+        { id: 'elevation', label: 'Elevation', show: hasElevation },
+        { id: 'itinerary', label: 'Itinerary', show: true },
+        {
+          id: 'inclusions',
+          label: 'Inclusions',
+          show: trip.inclusions.length > 0 || trip.exclusions.length > 0,
+        },
+        {
+          id: 'packing',
+          label: 'Packing',
+          show: Boolean(trip.packingList?.length || trip.gearItems?.length),
+        },
+        {
+          id: 'pickup',
+          label: 'Pickup',
+          show:
+            trip.pickupPoints.length > 0 || Boolean(trip.reportingTimeLabel) || travelNotes.length > 0,
+        },
+        { id: 'cancellation', label: 'Cancellation', show: Boolean(trip.cancellationPolicy) },
+        { id: 'questions', label: 'Questions', show: true },
+        { id: 'faq', label: 'FAQ', show: faqs.length > 0 },
+      ]
+        .filter((section) => section.show)
+        .map(({ id, label }) => ({ id, label }))
+    : [];
+  const activeSection = useTrekSectionNavigation(!isLoading && trip !== null, sections);
+
+  const panel: TrekBookingPanelProps | null = trip && {
+    trip,
+    selection,
+    price: activePrice?.price ?? trip.priceFormatted,
+    originalPrice: activePrice?.originalPrice,
+    action,
+    quote,
+    isQuoteLoading,
+    wantsQuote,
+    whatsappHref,
+    splitterLabel,
+    onOpenSplitter: openSplitterDrawer,
+    hasCancellationPolicy: Boolean(trip.cancellationPolicy),
+  };
 
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface">
@@ -451,7 +512,7 @@ export function TrekDetailPage() {
               ))}
             </div>
           </div>
-        ) : error || !trip ? (
+        ) : error || !trip || !panel ? (
           <div className="max-w-3xl w-full mx-auto px-page-margin py-gutter-xl md:py-gutter-2xl">
             <div
               role="alert"
@@ -487,30 +548,36 @@ export function TrekDetailPage() {
         ) : (
           <>
             <div className="border-b border-outline-variant bg-surface-container-low/80 backdrop-blur-sm">
-              <div className="max-w-5xl mx-auto px-page-margin md:px-gutter-xl py-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm">
+              <div className="max-w-6xl mx-auto px-page-margin md:px-gutter-xl py-gutter-sm md:py-gutter-md flex items-center justify-between gap-gutter-sm">
                 <Link
                   to="/destinations"
-                  className="inline-flex items-center gap-gutter-xs font-label text-label-lg text-on-surface-variant hover:text-primary transition-colors"
+                  className="inline-flex min-h-[44px] items-center gap-gutter-xs font-label text-label-lg text-on-surface-variant hover:text-primary transition-colors"
                 >
-                  <ArrowBackIcon className="w-4 h-4" />
+                  <ArrowBackIcon className="w-4 h-4 shrink-0" />
                   <span>All Destinations</span>
                 </Link>
 
-                <div className="flex items-center gap-gutter-sm">
-                  {selectedBatch && (
-                    <span className="px-gutter-sm py-gutter-xs rounded bg-primary-container text-on-primary-container font-mono text-mono-sm">
-                      {selectedBatch.batchCode}
-                    </span>
-                  )}
+                <div className="flex shrink-0 items-center gap-gutter-sm">
                   <button
                     type="button"
-                    onClick={handleShare}
+                    onClick={() => void handleShare()}
                     aria-label="Share this trek"
-                    className="min-h-[40px] px-gutter-md rounded-md border border-outline bg-surface text-on-surface font-label text-label-md hover:bg-surface-container transition-colors inline-flex items-center gap-gutter-xs"
+                    className={HEADER_ACTION}
                   >
                     <ShareIcon className="w-4 h-4" />
-                    <span>Share</span>
+                    <span className="hidden sm:inline">Share</span>
                   </button>
+                  {canShareNatively && (
+                    <button
+                      type="button"
+                      onClick={() => void copyLink()}
+                      aria-label="Copy link"
+                      className={HEADER_ACTION}
+                    >
+                      <LinkIcon className="w-4 h-4" aria-hidden="true" />
+                      <span className="hidden sm:inline">Copy link</span>
+                    </button>
+                  )}
                   {itineraryShareMessage && (
                     <a
                       href={whatsappShareUrl(itineraryShareMessage)}
@@ -518,10 +585,10 @@ export function TrekDetailPage() {
                       rel="noopener noreferrer"
                       onClick={() => void handleItineraryShare()}
                       data-testid="itinerary-whatsapp-share"
-                      className="min-h-[40px] px-gutter-md rounded-md border border-outline bg-surface text-on-surface font-label text-label-lg hover:bg-surface-container transition-colors inline-flex items-center gap-gutter-xs"
+                      className={HEADER_ACTION}
                     >
                       <WhatsAppIcon className="w-4 h-4" />
-                      <span>
+                      <span className="sr-only sm:not-sr-only">
                         {trip.malayalamSummary?.trim()
                           ? 'Share Itinerary on WhatsApp (EN / മലയാളം)'
                           : 'Share Itinerary on WhatsApp'}
@@ -535,7 +602,7 @@ export function TrekDetailPage() {
             {shareFeedback && (
               <div
                 role="status"
-                className="max-w-5xl w-full mx-auto px-page-margin md:px-gutter-xl pt-gutter-md"
+                className="max-w-6xl w-full mx-auto px-page-margin md:px-gutter-xl pt-gutter-md"
               >
                 <p className="px-gutter-md py-gutter-sm rounded-md bg-primary-container text-on-primary-container font-body text-body-sm">
                   {shareFeedback}
@@ -543,8 +610,8 @@ export function TrekDetailPage() {
               </div>
             )}
 
-            <div className="max-w-5xl w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-xl flex flex-col gap-gutter-xl md:gap-gutter-2xl">
-              <header className="flex flex-col gap-gutter-md">
+            <div className="max-w-6xl w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-lg md:py-gutter-xl flex flex-col gap-gutter-lg md:gap-gutter-xl">
+              <header className="flex flex-col gap-gutter-sm md:gap-gutter-md">
                 <div className="flex flex-wrap items-center gap-gutter-xs">
                   <span className="px-gutter-sm py-gutter-xs rounded bg-primary text-on-primary font-mono text-mono-sm">
                     {trip.difficulty}
@@ -558,7 +625,7 @@ export function TrekDetailPage() {
                     </span>
                   ))}
                 </div>
-                <h1 className="font-headline text-headline-lg md:text-display-md text-on-surface">
+                <h1 className="font-headline text-headline-lg md:text-display-md text-on-surface text-balance">
                   {trip.title}
                 </h1>
                 <p className="font-body text-body-lg text-on-surface-variant">
@@ -570,505 +637,200 @@ export function TrekDetailPage() {
               <TrekGallery photos={gallery} tripTitle={trip.title} />
 
               <MotionReveal>
-                <dl
-                  aria-label="Quick trek specs"
-                  className="grid grid-cols-2 gap-gutter-sm md:flex md:gap-0 md:divide-x md:divide-stone-200 md:rounded-2xl md:border md:border-stone-200/70 md:bg-surface-container-lowest md:shadow-card"
-                >
-                  {specs.map(({ key, icon: Icon, label, value, testId }) => (
-                    <div
-                      key={key}
-                      className={`flex items-center gap-gutter-md rounded-2xl border border-stone-200/70 bg-surface-container-lowest p-gutter-md md:flex-1 md:rounded-none md:border-0 md:bg-transparent md:px-gutter-lg md:py-gutter-lg ${
-                        key === 'price' ? 'col-span-2 md:col-span-1' : ''
-                      }`}
-                    >
-                      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-container/60 text-primary">
-                        <Icon className="h-5 w-5" aria-hidden="true" />
-                      </span>
-                      <div className="flex min-w-0 flex-col">
-                        <dt className="font-label text-label-sm uppercase tracking-[0.12em] text-on-surface-variant">
-                          {label}
-                        </dt>
-                        <dd data-testid={testId} className="font-title text-title-md text-on-surface tabular-nums">
-                          {value}
-                        </dd>
-                      </div>
-                    </div>
-                  ))}
-                </dl>
-              </MotionReveal>
-
-              <TrustBadges badges={siteSettings?.trustBadges} />
-
-              <TripOfferBadges
-                groupDiscountLabel={trip.groupDiscountLabel}
-                advanceInr={choiceAdvanceInr}
-              />
-
-              {trip.groupDiscountMinSeats && trip.groupDiscountPercent ? (
-                <p
-                  data-testid="group-discount-note"
-                  className="px-gutter-md py-gutter-sm rounded-md bg-primary-container text-on-primary-container font-body text-body-md"
-                >
-                  Travelling as a group? Book {trip.groupDiscountMinSeats} or more seats together
-                  and save {trip.groupDiscountPercent}% automatically at checkout.
-                </p>
-              ) : null}
-
-              {(trip.description || trip.shortDescription) && (
-                <section aria-labelledby="overview-heading" className="flex flex-col gap-gutter-sm">
-                  <h2 id="overview-heading" className="font-headline text-headline-md text-on-surface">
-                    Expedition Overview
-                  </h2>
-                  <p className="font-body text-body-lg text-on-surface-variant whitespace-pre-line">
-                    {trip.description ?? trip.shortDescription}
-                  </p>
-                </section>
-              )}
-
-              {trip.packages && trip.packages.length > 0 && (
-                <section aria-labelledby="packages-heading" className="flex flex-col gap-gutter-md">
-                  <div className="flex flex-col gap-1">
-                    <h2 id="packages-heading" className="font-headline text-headline-md text-on-surface">
-                      Choose Your Package
-                    </h2>
-                    <p className="font-body text-body-md text-on-surface-variant">
-                      Prices are per seat and apply to every departure date.
-                    </p>
-                  </div>
-                  <PackageSelector
-                    packages={trip.packages}
-                    selectedId={selectedPackage?.id ?? null}
-                    onSelect={setSelectedPackageId}
-                    labelledBy="packages-heading"
-                  />
-                </section>
-              )}
-
-              {isSeasonClosed ? (
-                <SeasonClosedNotice
-                  tripSlug={trip.slug}
-                  tripTitle={trip.title}
-                  reopensLabel={trip.reopensLabel}
-                  seasonalNotice={trip.seasonalNotice}
+                <TrekQuickFacts
+                  facts={buildTrekFacts(trip, startingPrice?.price ?? trip.priceFormatted)}
+                  originalPrice={startingPrice?.originalPrice}
                 />
-              ) : (
-              <section aria-labelledby="batches-heading" className="flex flex-col gap-gutter-md">
-                <div className="flex items-baseline justify-between gap-gutter-sm">
-                  <h2 id="batches-heading" className="font-headline text-headline-md text-on-surface">
-                    Upcoming Batches &amp; Seat Availability
-                  </h2>
-                  <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                    {trip.batches.length} {trip.batches.length === 1 ? 'batch' : 'batches'}
-                  </span>
-                </div>
+              </MotionReveal>
+            </div>
 
-                {trip.batches.length === 0 ? (
-                  <div className="p-3.5 sm:p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low">
-                    <p className="font-body text-body-md text-on-surface-variant">
-                      No upcoming departure dates are currently open for online booking.
+            <TrekSectionNav sections={sections} activeId={activeSection} />
+
+            <div className="max-w-6xl w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-xl lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-gutter-xl">
+              <div className="min-w-0 flex flex-col gap-gutter-xl md:gap-gutter-2xl">
+                <TrustBadges badges={siteSettings?.trustBadges} />
+
+                <TripOfferBadges
+                  groupDiscountLabel={trip.groupDiscountLabel}
+                  advanceInr={choiceAdvanceInr}
+                />
+
+                {trip.groupDiscountMinSeats && trip.groupDiscountPercent ? (
+                  <p
+                    data-testid="group-discount-note"
+                    className="px-gutter-md py-gutter-sm rounded-md bg-primary-container text-on-primary-container font-body text-body-md"
+                  >
+                    Travelling as a group? Book {trip.groupDiscountMinSeats} or more seats together
+                    and save {trip.groupDiscountPercent}% automatically at checkout.
+                  </p>
+                ) : null}
+
+                {hasOverview && (
+                  <section
+                    id="overview"
+                    aria-labelledby="overview-heading"
+                    className="scroll-mt-40 flex flex-col gap-gutter-sm"
+                  >
+                    <h2 id="overview-heading" className="font-headline text-headline-md text-on-surface">
+                      Expedition Overview
+                    </h2>
+                    <p className="font-body text-body-lg text-on-surface-variant whitespace-pre-line">
+                      {trip.description ?? trip.shortDescription}
                     </p>
+                  </section>
+                )}
+
+                {trip.packages && trip.packages.length > 0 && (
+                  <section aria-labelledby="packages-heading" className="flex flex-col gap-gutter-md">
+                    <div className="flex flex-col gap-1">
+                      <h2 id="packages-heading" className="font-headline text-headline-md text-on-surface">
+                        Choose Your Package
+                      </h2>
+                      <p className="font-body text-body-md text-on-surface-variant">
+                        Prices are per seat and apply to every departure date.
+                      </p>
+                    </div>
+                    <PackageSelector
+                      packages={trip.packages}
+                      selectedId={selectedPackage?.id ?? null}
+                      onSelect={selection.selectPackage}
+                      labelledBy="packages-heading"
+                    />
+                  </section>
+                )}
+
+                {isSeasonClosed ? (
+                  <div id="dates" className="scroll-mt-40">
+                    <SeasonClosedNotice
+                      tripSlug={trip.slug}
+                      tripTitle={trip.title}
+                      reopensLabel={trip.reopensLabel}
+                      seasonalNotice={trip.seasonalNotice}
+                    />
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-                    {trip.batches.map((batch) => {
-                      const isSelected = selectedBatch?.id === batch.id;
-                      const safeTotal = Math.max(batch.totalSeats, 1);
-                      const fillPercent = Math.min(
-                        100,
-                        Math.max(0, Math.round((batch.seatsFilled / safeTotal) * 100)),
-                      );
-                      const isSoldOut = batch.seatsLeft <= 0;
-                      const isClosed = Boolean(batch.bookingClosed);
-
-                      return (
-                        <button
-                          key={batch.id}
-                          type="button"
-                          aria-pressed={isSelected}
-                          onClick={() => setSelectedBatchId(batch.id)}
-                          className={
-                            isSelected
-                              ? 'text-left p-3.5 sm:p-gutter-lg rounded-lg border-2 border-primary bg-primary-container/25 flex flex-col gap-gutter-sm transition-colors'
-                              : 'text-left p-3.5 sm:p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low hover:border-secondary transition-colors flex flex-col gap-gutter-sm'
-                          }
-                        >
-                          <div className="flex items-center justify-between gap-gutter-sm">
-                            <span className="px-gutter-sm py-0.5 rounded bg-primary text-on-primary font-mono text-mono-sm">
-                              {batch.batchCode}
-                            </span>
-                            <PriceTag
-                              price={packagePrice ? packagePrice.price : batch.priceFormatted}
-                              originalPrice={
-                                packagePrice
-                                  ? packagePrice.originalPrice
-                                  : batch.originalPriceFormatted
-                              }
-                            />
-                          </div>
-                          <span className="font-headline text-title-md text-on-surface">
-                            {formatDateRange(batch.startDate, batch.endDate)}
-                          </span>
-                          <VibeBadges inline badges={batch.vibeBadges} label={`${batch.batchCode} highlights`} />
-                          <div className="flex items-center justify-between gap-gutter-sm">
-                            <span className="font-mono text-mono-sm text-secondary tabular-nums">
-                              {isClosed
-                                ? 'Bookings closed'
-                                : isSoldOut
-                                  ? 'Batch full'
-                                  : `${batch.seatsLeft} seats left`}
-                            </span>
-                            <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                              {batch.seatsFilled} / {batch.totalSeats} filled
-                            </span>
-                          </div>
-                          <div
-                            role="progressbar"
-                            aria-valuenow={fillPercent}
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            aria-label={`${batch.batchCode} seat availability`}
-                            className="w-full h-2 rounded-full bg-surface-container overflow-hidden"
-                          >
-                            <div
-                              style={{ transform: `scaleX(${fillPercent / 100})` }}
-                              className="h-full w-full origin-left bg-secondary rounded-full"
-                            />
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <TrekDepartures
+                    batches={trip.batches}
+                    selectedBatch={selectedBatch}
+                    onSelect={selection.selectBatch}
+                    packagePrice={packagePrice}
+                    notice={selection.notice}
+                    travellers={travellers}
+                    onTravellersChange={selection.setTravellers}
+                    whatsappHref={whatsappHref}
+                    splitterLabel={splitterLabel}
+                    onOpenSplitter={openSplitterDrawer}
+                  />
                 )}
 
-                {whatsappHref && (
-                  <div
-                    aria-label="Ask about this trip on WhatsApp"
-                    role="group"
-                    className="p-gutter-md rounded-lg border border-outline-variant bg-surface flex flex-wrap items-center justify-between gap-gutter-md"
-                  >
-                    <div className="flex items-center gap-gutter-sm">
-                      <span className="font-label text-label-md text-on-surface-variant">
-                        Travellers
-                      </span>
-                      <button
-                        type="button"
-                        aria-label="Fewer travellers"
-                        disabled={travellers <= 1}
-                        onClick={() => setTravellers((n) => Math.max(1, n - 1))}
-                        className="w-9 h-9 rounded-md border border-outline-variant bg-surface-container-low disabled:opacity-40"
-                      >
-                        −
-                      </button>
-                      <span
-                        data-testid="enquiry-travellers"
-                        className="w-6 text-center font-mono text-title-sm tabular-nums"
-                      >
-                        {travellers}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label="More travellers"
-                        disabled={travellers >= 20}
-                        onClick={() => setTravellers((n) => Math.min(20, n + 1))}
-                        className="w-9 h-9 rounded-md border border-outline-variant bg-surface-container-low disabled:opacity-40"
-                      >
-                        +
-                      </button>
-                    </div>
-                    <a
-                      href={whatsappHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="min-h-[44px] px-gutter-lg rounded-md bg-success text-on-success font-label text-label-lg inline-flex items-center justify-center"
-                    >
-                      Ask on WhatsApp
-                    </a>
-                  </div>
-                )}
-
-                {siteSettings?.costSplitter?.enabled && trip.batches.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setIsSplitterOpen(true)}
-                    aria-haspopup="dialog"
-                    className="self-start min-h-[44px] px-gutter-lg rounded-md border border-primary text-primary font-label text-label-lg hover:bg-primary-container transition-colors"
-                  >
-                    {siteSettings.costSplitter.openLabel}
-                  </button>
-                )}
-
-                {selectedBatch && !selectedBatch.bookingClosed && selectedBatch.seatsLeft <= 0 && (
-                  <div id="batch-waitlist" className="scroll-mt-24">
-                    <WaitlistForm
-                      key={selectedBatch.id}
-                      batch={selectedBatch}
-                      batchLabel={selectedBatch.batchCode}
+                {hasWeather && (
+                  <div id="weather" className="scroll-mt-40">
+                    <TrailWeatherCard
+                      key={`weather-${trip.slug}`}
+                      slug={trip.slug}
+                      config={siteSettings?.liveWeather}
+                      trailCondition={trip.trailCondition}
+                      trailStatusNote={trip.trailStatusNote}
+                      hasWeatherLocation={trip.hasWeatherLocation}
+                      animationPreset={siteSettings?.animationPreset}
                     />
                   </div>
                 )}
-              </section>
-              )}
 
-              <TrailWeatherCard
-                key={`weather-${trip.slug}`}
-                slug={trip.slug}
-                config={siteSettings?.liveWeather}
-                trailCondition={trip.trailCondition}
-                trailStatusNote={trip.trailStatusNote}
-                hasWeatherLocation={trip.hasWeatherLocation}
-                animationPreset={siteSettings?.animationPreset}
-              />
+                <ElevationProfileChart id="elevation" itinerary={trip.itinerary} />
 
-              <ElevationProfileChart itinerary={trip.itinerary} />
+                {trip.maxAltitudeM && siteSettings?.altitudeScale?.enabled ? (
+                  <AltitudeLandmarkScale
+                    tripTitle={trip.title}
+                    maxAltitudeM={trip.maxAltitudeM}
+                    config={siteSettings.altitudeScale}
+                  />
+                ) : null}
 
-              {trip.maxAltitudeM && siteSettings?.altitudeScale?.enabled ? (
-                <AltitudeLandmarkScale
-                  tripTitle={trip.title}
-                  maxAltitudeM={trip.maxAltitudeM}
-                  config={siteSettings.altitudeScale}
+                <TrekItinerary key={`itinerary-${trip.slug}`} itinerary={trip.itinerary} />
+
+                <TrekInclusions inclusions={trip.inclusions} exclusions={trip.exclusions} />
+
+                <ReadinessCheckWidget
+                  key={trip.slug}
+                  check={siteSettings?.readinessCheck}
+                  difficulty={trip.difficulty}
                 />
-              ) : null}
 
-              <section
-                id="itinerary"
-                aria-labelledby="itinerary-heading"
-                className="scroll-mt-24 flex flex-col gap-gutter-md"
-              >
-                <h2 id="itinerary-heading" className="font-display text-headline-lg text-on-surface tracking-tight">
-                  Day-by-Day Itinerary
-                </h2>
-
-                {trip.itinerary.length === 0 ? (
-                  <p className="font-body text-body-md text-on-surface-variant">
-                    Detailed itinerary schedule will be shared upon batch confirmation.
-                  </p>
-                ) : (
-                  <ol className="relative flex flex-col gap-gutter-md">
-                    {trip.itinerary.map((item, index) => {
-                      const isExpanded = expandedDays.includes(item.day);
-                      const isLast = index === trip.itinerary.length - 1;
-                      return (
-                        <MotionReveal as="li" key={item.day} index={index} className="relative flex gap-gutter-md md:gap-gutter-lg">
-                          {/* Trail line joining this milestone to the next one. */}
-                          {!isLast && (
-                            <span
-                              aria-hidden="true"
-                              className="absolute left-5 top-10 -bottom-gutter-md w-px -translate-x-1/2 bg-gradient-to-b from-primary/50 to-stone-300"
-                            />
-                          )}
-                          <span
-                            aria-hidden="true"
-                            className={`relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-display text-title-md tabular-nums ring-4 ring-surface transition-colors ${
-                              isExpanded ? 'bg-pine-gradient text-on-primary' : 'bg-surface-container-lowest text-primary border border-primary/40'
-                            }`}
-                          >
-                            {item.day}
-                          </span>
-                          <article className="flex-1 min-w-0 rounded-2xl border border-stone-200/70 bg-surface-container-lowest shadow-card overflow-hidden">
-                            <button
-                              type="button"
-                              aria-expanded={isExpanded}
-                              onClick={() => toggleItineraryDay(item.day)}
-                              className="w-full px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md text-left hover:bg-surface-container-low transition-colors"
-                            >
-                              <div className="flex flex-col gap-0.5 min-w-0">
-                                <span className="font-label text-label-sm uppercase tracking-[0.14em] text-accent-ink">
-                                  Day {item.day}
-                                </span>
-                                <h3 className="font-display text-title-lg text-on-surface tracking-tight">
-                                  {item.title}
-                                </h3>
-                              </div>
-                              <ExpandMoreIcon
-                                className={`w-5 h-5 text-on-surface-variant shrink-0 transition-transform duration-200 ${
-                                  isExpanded ? 'rotate-180' : 'rotate-0'
-                                }`}
-                              />
-                            </button>
-                            <AnimatePresence initial={false}>
-                              {isExpanded && (
-                                <motion.div
-                                  initial={{ opacity: 0, y: -4 }}
-                                  animate={{ opacity: 1, y: 0 }}
-                                  exit={{ opacity: 0, y: -4 }}
-                                  transition={SURFACE_ENTER_TRANSITION}
-                                  className="px-gutter-lg pb-gutter-lg pt-gutter-xs border-t border-stone-200/70"
-                                >
-                                  <p className="font-body text-body-md text-on-surface-variant">
-                                    {item.description}
-                                  </p>
-                                </motion.div>
-                              )}
-                            </AnimatePresence>
-                          </article>
-                        </MotionReveal>
-                      );
-                    })}
-                  </ol>
+                {Boolean(trip.packingList?.length || trip.gearItems?.length) && (
+                  <div id="packing" className="scroll-mt-40 flex flex-col gap-gutter-xl md:gap-gutter-2xl">
+                    <TripPackingList groups={trip.packingList} />
+                    {trip.gearItems && trip.gearItems.length > 0 && (
+                      <GearRateCard items={trip.gearItems} />
+                    )}
+                  </div>
                 )}
-              </section>
 
-              {(trip.inclusions.length > 0 || trip.exclusions.length > 0) && (
-                <section
-                  aria-label="Inclusions and exclusions"
-                  className="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg"
-                >
-                  <div className="p-3.5 sm:p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low flex flex-col gap-gutter-md">
-                    <h2 className="font-headline text-title-lg text-on-surface">
-                      What&apos;s Included
-                    </h2>
-                    {trip.inclusions.length === 0 ? (
-                      <p className="font-body text-body-sm text-on-surface-variant">
-                        No inclusions listed.
-                      </p>
-                    ) : (
-                      <ul className="flex flex-col gap-gutter-sm">
-                        {trip.inclusions.map((item) => (
-                          <li key={item} className="flex items-start gap-gutter-sm">
-                            <CheckCircleIcon className="w-5 h-5 text-success shrink-0 mt-0.5" />
-                            <span className="font-body text-body-md text-on-surface">{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
+                <TrekPickupPoints
+                  pickupPoints={trip.pickupPoints}
+                  reportingTimeLabel={trip.reportingTimeLabel}
+                  travelNotes={travelNotes}
+                />
 
-                  <div className="p-3.5 sm:p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low flex flex-col gap-gutter-md">
-                    <h2 className="font-headline text-title-lg text-on-surface">
-                      What&apos;s Excluded
-                    </h2>
-                    {trip.exclusions.length === 0 ? (
-                      <p className="font-body text-body-sm text-on-surface-variant">
-                        No exclusions listed.
-                      </p>
-                    ) : (
-                      <ul className="flex flex-col gap-gutter-sm">
-                        {trip.exclusions.map((item) => (
-                          <li key={item} className="flex items-start gap-gutter-sm">
-                            <CancelCircleIcon className="w-5 h-5 text-error shrink-0 mt-0.5" />
-                            <span className="font-body text-body-md text-on-surface">{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </section>
-              )}
-
-              <ReadinessCheckWidget
-                key={trip.slug}
-                check={siteSettings?.readinessCheck}
-                difficulty={trip.difficulty}
-              />
-
-              <TripPackingList groups={trip.packingList} />
-
-              {trip.gearItems && trip.gearItems.length > 0 && (
-                <GearRateCard items={trip.gearItems} />
-              )}
-
-              {(trip.pickupPoints.length > 0 || trip.reportingTimeLabel) && (
-                <section aria-labelledby="pickups-heading" className="flex flex-col gap-gutter-md">
-                  <h2 id="pickups-heading" className="font-headline text-headline-md text-on-surface">
-                    Boarding &amp; Pickup Points
-                  </h2>
-                  {trip.reportingTimeLabel && (
-                    <p
-                      data-testid="reporting-time"
-                      className="px-gutter-md py-gutter-sm rounded-md border border-champagne bg-surface-container-lowest font-body text-body-md text-on-surface"
+                {trip.cancellationPolicy && (
+                  <section
+                    id="cancellation"
+                    aria-labelledby="cancellation-policy-heading"
+                    className="scroll-mt-40 flex flex-col gap-gutter-sm p-3.5 sm:p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low"
+                  >
+                    <h2
+                      id="cancellation-policy-heading"
+                      className="font-headline text-headline-sm text-on-surface"
                     >
-                      <span className="font-label text-label-lg">Reporting time: </span>
-                      {trip.reportingTimeLabel}
+                      Cancellation Policy
+                    </h2>
+                    <p className="font-body text-body-md text-on-surface-variant whitespace-pre-line">
+                      {trip.cancellationPolicy}
                     </p>
-                  )}
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
-                    {trip.pickupPoints.map((point) => (
-                      <div
-                        key={`${point.name}-${point.time}`}
-                        className="p-gutter-md rounded-lg border border-outline-variant bg-surface-container-low flex items-start gap-gutter-sm"
-                      >
-                        <LocationPinIcon className="w-5 h-5 text-primary shrink-0 mt-0.5" />
-                        <div className="flex flex-col gap-gutter-xs">
-                          <div className="flex flex-wrap items-center gap-gutter-xs">
-                            <h3 className="font-headline text-title-sm text-on-surface">
-                              {point.name}
-                            </h3>
-                            <span className="px-2 py-0.5 rounded bg-surface-container font-mono text-mono-sm text-primary">
-                              {point.time}
-                            </span>
-                          </div>
-                          {point.location && (
-                            <p className="font-body text-body-sm text-on-surface-variant">
-                              {point.location}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+                  </section>
+                )}
+
+                <BrochureDownload
+                  slug={trip.slug}
+                  tripTitle={trip.title}
+                  featuredTemplate={siteSettings?.featuredBrochureTemplate}
+                  featuredBadgeLabel={siteSettings?.featuredBrochureBadgeLabel}
+                />
+
+                <div id="questions" className="scroll-mt-40">
+                  <TripQuestionsSection
+                    tripSlug={trip.slug}
+                    tripTitle={trip.title}
+                    questions={questions}
+                    copy={siteSettings?.sectionCopy}
+                  />
+                </div>
+
+                {faqs.length > 0 && (
+                  <div id="faq" className="scroll-mt-40">
+                    <FaqAccordion faqs={faqs} idPrefix="trek-faq" />
                   </div>
-                </section>
-              )}
+                )}
+              </div>
 
-              {travelNotes.length > 0 && (
-                <section aria-labelledby="how-to-reach-heading" className="flex flex-col gap-gutter-md">
-                  <h2
-                    id="how-to-reach-heading"
-                    className="font-headline text-headline-md text-on-surface"
-                  >
-                    How to Reach
-                  </h2>
-                  <dl className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-                    {travelNotes.map((item) => (
-                      <div
-                        key={item.key}
-                        data-testid={`how-to-reach-${item.key}`}
-                        className="p-gutter-md rounded-lg border border-outline-variant bg-surface-container-low flex flex-col gap-gutter-xs"
-                      >
-                        <dt className="font-headline text-title-sm text-on-surface">
-                          {item.label}
-                        </dt>
-                        <dd className="font-body text-body-md text-on-surface-variant whitespace-pre-line">
-                          {item.note}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </section>
-              )}
-
-              {trip.cancellationPolicy && (
-                <section
-                  aria-labelledby="cancellation-policy-heading"
-                  className="flex flex-col gap-gutter-sm p-3.5 sm:p-gutter-lg rounded-lg border border-outline-variant bg-surface-container-low"
+              {isDesktop && (
+                <aside
+                  aria-label="Booking summary"
+                  data-testid="trek-booking-card"
+                  className="sticky top-[164px] max-h-[calc(100dvh-180px)] overflow-y-auto rounded-2xl border border-outline-variant bg-surface-container-lowest p-gutter-lg shadow-card"
                 >
-                  <h2
-                    id="cancellation-policy-heading"
-                    className="font-headline text-headline-sm text-on-surface"
-                  >
-                    Cancellation Policy
-                  </h2>
-                  <p className="font-body text-body-md text-on-surface-variant whitespace-pre-line">
-                    {trip.cancellationPolicy}
-                  </p>
-                </section>
+                  <TrekBookingPanel {...panel} />
+                </aside>
               )}
-
-              <BrochureDownload
-                slug={trip.slug}
-                tripTitle={trip.title}
-                featuredTemplate={siteSettings?.featuredBrochureTemplate}
-                featuredBadgeLabel={siteSettings?.featuredBrochureBadgeLabel}
-              />
-
-              <TripQuestionsSection
-                tripSlug={trip.slug}
-                tripTitle={trip.title}
-                questions={questions}
-                copy={siteSettings?.sectionCopy}
-              />
-
-              <FaqAccordion faqs={faqs} idPrefix="trek-faq" />
             </div>
+
+            {!isDesktop && (
+              <TrekBookingSheet
+                isOpen={isSheetOpen}
+                onClose={() => setIsSheetOpen(false)}
+                panel={panel}
+              />
+            )}
 
             {siteSettings?.costSplitter?.enabled && (
               <CostSplitterDrawer
@@ -1077,53 +839,45 @@ export function TrekDetailPage() {
                 config={siteSettings.costSplitter}
                 trip={trip}
                 batch={selectedBatch}
-                onBatchChange={setSelectedBatchId}
+                onBatchChange={selection.selectBatch}
                 packageId={selectedPackage?.id ?? null}
-                onPackageChange={setSelectedPackageId}
+                onPackageChange={selection.selectPackage}
                 travellers={travellers}
-                onTravellersChange={setTravellers}
-                gear={gearQuantities}
-                onGearChange={setGearQuantities}
+                onTravellersChange={selection.setTravellers}
+                gear={gear}
+                onGearChange={selection.setGear}
                 origin={getPublicSiteUrl() ?? window.location.origin}
               />
             )}
 
-            <TrekActionBar
-              contextLabel={
-                isSeasonClosed
-                  ? (trip.reopensLabel ?? 'Seasonally closed')
-                  : [
-                selectedPackage?.name,
-                selectedBatch?.batchCode,
-                selectedBatch
-                  ? selectedBatch.bookingClosed
-                    ? 'Bookings closed'
-                    : selectedBatch.seatsLeft > 0
-                      ? `${selectedBatch.seatsLeft} seats left`
-                      : 'Batch full'
-                  : 'No open dates',
-              ]
-                .filter(Boolean)
-                .join(' · ')
-              }
-              price={activePrice?.price ?? trip.priceFormatted}
-              originalPrice={activePrice?.originalPrice}
-              action={
-                isSeasonClosed
-                  ? { kind: 'notify' }
-                  : selectedBatch && selectedBatch.bookingClosed
-                    ? { kind: 'browse' }
-                    : selectedBatch && selectedBatch.seatsLeft > 0
-                      ? {
-                          kind: 'book',
-                          href: checkoutPath(selectedBatch.id, selectedPackage?.id, travellers),
-                        }
-                      : selectedBatch
-                        ? { kind: 'waitlist' }
-                        : { kind: 'browse' }
-              }
-              whatsappHref={whatsappHref}
-            />
+            {!isDesktop && (
+              <TrekActionBar
+                contextLabel={
+                  isSeasonClosed
+                    ? (trip.reopensLabel ?? 'Seasonally closed')
+                    : [
+                        selectedPackage?.name,
+                        selectedBatch?.batchCode,
+                        selectedBatch
+                          ? selectedBatch.bookingClosed
+                            ? 'Bookings closed'
+                            : selectedBatch.seatsLeft > 0
+                              ? `${selectedBatch.seatsLeft} seats left`
+                              : 'Batch full'
+                          : 'No open dates',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                }
+                price={panel.price}
+                originalPrice={panel.originalPrice}
+                action={action}
+                onOpenOptions={
+                  isSeasonClosed || trip.batches.length === 0 ? undefined : () => setIsSheetOpen(true)
+                }
+                whatsappHref={whatsappHref}
+              />
+            )}
           </>
         )}
       </main>
@@ -1141,9 +895,17 @@ export function TrekDetailPage() {
         onRefresh={refreshStatus}
       />
 
-      {/* The action bar carries WhatsApp on phones; the float sits above the bar on wider screens. */}
-      <WhatsAppFloat whatsappUrl={whatsappHref} placementClassName="hidden md:inline-flex md:bottom-28" />
-      <LeadCapturePopup settings={siteSettings} tripSlug={trip?.slug} />
+      {/* Phones use the action bar and desktops the booking card; tablets get the float. */}
+      <WhatsAppFloat
+        whatsappUrl={whatsappHref}
+        placementClassName="hidden md:inline-flex md:bottom-28 lg:hidden"
+      />
+      {/* On wide screens the right side belongs to the booking card. */}
+      <LeadCapturePopup
+        settings={siteSettings}
+        tripSlug={trip?.slug}
+        placementClassName="lg:right-auto lg:left-6"
+      />
     </div>
   );
 }

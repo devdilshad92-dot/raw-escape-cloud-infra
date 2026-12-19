@@ -42,6 +42,8 @@ interface LeadCapturePopupProps {
   settings: SiteSettings | null | undefined;
   /** Trek being viewed, sent with the lead so the team knows the interest. */
   tripSlug?: string | null;
+  /** Classes for pages whose own controls sit in the bottom-right corner. */
+  placementClassName?: string;
 }
 
 /**
@@ -49,7 +51,11 @@ interface LeadCapturePopupProps {
  * screens, shown once after `leadPopupDelaySeconds`. It is non-modal so it never blocks
  * booking details, closes on Escape or a downward drag, and stays away once dismissed.
  */
-export function LeadCapturePopup({ settings, tripSlug }: LeadCapturePopupProps) {
+export function LeadCapturePopup({
+  settings,
+  tripSlug,
+  placementClassName = '',
+}: LeadCapturePopupProps) {
   const location = useLocation();
   const titleId = useId();
   const [isOpen, setIsOpen] = useState(false);
@@ -141,7 +147,7 @@ export function LeadCapturePopup({ settings, tripSlug }: LeadCapturePopupProps) 
           animate={{ opacity: 1, y: dragY }}
           exit={{ opacity: 0, y: 48 }}
           transition={dragY !== 0 ? { duration: 0 } : { duration: 0.6, ease: LUXE_EASE }}
-          className="fixed z-40 inset-x-0 bottom-0 md:inset-x-auto md:right-6 md:bottom-6 md:w-[380px] rounded-t-3xl md:rounded-3xl border border-champagne/30 bg-surface/95 backdrop-blur-md shadow-glass pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+          className={`fixed z-40 inset-x-0 bottom-0 md:inset-x-auto md:right-6 md:bottom-6 md:w-[380px] rounded-t-3xl md:rounded-3xl border border-champagne/30 bg-surface/95 backdrop-blur-md shadow-glass pb-[max(1.25rem,env(safe-area-inset-bottom))] ${placementClassName}`}
         >
           <div
             aria-hidden="true"
