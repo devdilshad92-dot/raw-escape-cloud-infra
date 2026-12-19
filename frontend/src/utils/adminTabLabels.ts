@@ -5,6 +5,7 @@ export const ADMIN_TAB_LABELS: Record<AdminTabKey, string> = {
   overview: 'Overview & Health',
   offline: 'WhatsApp Desk',
   cms: 'Site CMS',
+  pages: 'Pages & Journal',
   gallery: 'Social Gallery',
   reviews: 'Reviews',
   faqs: 'FAQs',

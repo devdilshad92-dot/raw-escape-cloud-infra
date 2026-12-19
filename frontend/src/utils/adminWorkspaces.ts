@@ -89,6 +89,7 @@ export const ADMIN_WORKSPACES: AdminWorkspace[] = [
     badge: 'Website & System',
     pills: [
       pill('cms'),
+      pill('pages'),
       { label: 'Community Inbox', tabs: COMMUNITY_TABS },
       pill('gallery'),
       pill('media'),

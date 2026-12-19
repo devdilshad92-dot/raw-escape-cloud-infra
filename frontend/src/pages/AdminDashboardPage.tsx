@@ -107,6 +107,19 @@ const AdminCampaignsSection = lazy(() =>
     default: m.AdminCampaignsSection,
   })),
 );
+const AdminPagesSection = lazy(() =>
+  import('../components/admin/AdminPagesSection').then((m) => ({ default: m.AdminPagesSection })),
+);
+const AdminMediaLibrarySection = lazy(() =>
+  import('../components/admin/AdminMediaLibrarySection').then((m) => ({
+    default: m.AdminMediaLibrarySection,
+  })),
+);
+const AdminChangeRequestsPanel = lazy(() =>
+  import('../components/admin/AdminChangeRequestsPanel').then((m) => ({
+    default: m.AdminChangeRequestsPanel,
+  })),
+);
 
 const SECTION_FALLBACK = (
   <div
@@ -269,6 +282,7 @@ export function AdminDashboardPage() {
 
   const [mediaCategory, setMediaCategory] = useState<UploadCategory>('trip_cover');
   const [uploadedAssets, setUploadedAssets] = useState<PresignedUploadResponse[]>([]);
+  const [mediaRefreshKey, setMediaRefreshKey] = useState(0);
 
   const workspaces = useMemo(
     () => getAllowedWorkspaces(allowedTabs, admin?.role),
@@ -576,6 +590,14 @@ export function AdminDashboardPage() {
                 />
               )}
 
+              {activeTab === 'pages' && capabilities.canManagePages && (
+                <AdminPagesSection
+                  getToken={getValidAccessToken}
+                  trips={trips}
+                  canManageRedirects={capabilities.canManageRedirects}
+                />
+              )}
+
               {activeTab === 'gallery' && capabilities.canManageSocialGallery && (
                 <AdminSocialGallerySection getToken={getValidAccessToken} />
               )}
@@ -600,6 +622,7 @@ export function AdminDashboardPage() {
                     canManageCategories={capabilities.canManageCategories}
                     canManageTrips={capabilities.canManageTrips}
                     canDeleteTrips={capabilities.canDeleteTrips}
+                    canManageVersions={capabilities.canManageContentVersions}
                     canGenerateBrochures={capabilities.canGenerateBrochures}
                     getToken={getValidAccessToken}
                     onCategoriesChange={setCategories}
@@ -663,6 +686,9 @@ export function AdminDashboardPage() {
                     getToken={getValidAccessToken}
                     canManage={capabilities.canUpdateBookingStatus}
                   />
+                  {capabilities.canManageChangeRequests && (
+                    <AdminChangeRequestsPanel getToken={getValidAccessToken} />
+                  )}
                   <AdminBookingsSection
                     bookings={bookings}
                     batches={batches}
@@ -884,8 +910,12 @@ export function AdminDashboardPage() {
                     category={mediaCategory}
                     label="Select File for Direct S3 Upload"
                     accept="image/*,application/pdf"
+                    allowLibrary={false}
                     getToken={getValidAccessToken}
-                    onUploaded={(res) => setUploadedAssets((prev) => [res, ...prev])}
+                    onUploaded={(res) => {
+                      setUploadedAssets((prev) => [res, ...prev]);
+                      setMediaRefreshKey((k) => k + 1);
+                    }}
                   />
 
                   {uploadedAssets.length > 0 && (
@@ -915,6 +945,18 @@ export function AdminDashboardPage() {
                           </li>
                         ))}
                       </ul>
+                    </div>
+                  )}
+
+                  {capabilities.canManageMediaLibrary && (
+                    <div className="mt-6 border-t border-admin-gray-200/70 pt-6">
+                      <h3 className="mb-3 font-headline text-lg font-semibold text-admin-gray-900">
+                        Library Assets
+                      </h3>
+                      <AdminMediaLibrarySection
+                        getToken={getValidAccessToken}
+                        refreshKey={mediaRefreshKey}
+                      />
                     </div>
                   )}
                 </section>

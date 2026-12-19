@@ -242,6 +242,9 @@ describe('AdminDashboardPage', () => {
       if (url === 'https://s3.mock.local/presigned-put') {
         return new Response(null, { status: 200 });
       }
+      if (url.includes('/api/admin/media') || url.includes('/api/admin/change-requests')) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
       if (url.endsWith('/api/admin/attention') || url.includes('/api/admin/departures')) {
         return new Response(JSON.stringify([]), { status: 200 });
       }
@@ -300,7 +303,7 @@ describe('AdminDashboardPage', () => {
 
     // Switch to the Media Library pill and upload a file via presigned URL
     fireEvent.click(screen.getByRole('button', { name: 'Media Library' }));
-    const fileInput = screen.getByLabelText(/select file for direct s3 upload/i);
+    const fileInput = await screen.findByLabelText(/select file for direct s3 upload/i);
     const mockFile = new File(['image-bytes'], 'banner.webp', { type: 'image/webp' });
     fireEvent.change(fileInput, { target: { files: [mockFile] } });
     expect(await screen.findByText('[public] public/hero/banner.webp')).toBeInTheDocument();

@@ -1,7 +1,7 @@
 import { MotionConfig } from 'framer-motion';
 import { lazy, Suspense, useEffect } from 'react';
 import { HelmetProvider } from 'react-helmet-async';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { RequireAdmin } from './components/admin/RequireAdmin';
 import { AdminAuthProvider } from './context/AdminAuthProvider';
 import { useLandingData } from './hooks/useLandingData';
@@ -32,6 +32,18 @@ const VerifyCertificatePage = lazy(() =>
 );
 const UnsubscribePage = lazy(() =>
   import('./pages/UnsubscribePage').then((m) => ({ default: m.UnsubscribePage })),
+);
+const PublicContentPage = lazy(() =>
+  import('./pages/PublicContentPage').then((m) => ({ default: m.PublicContentPage })),
+);
+const JournalIndexPage = lazy(() =>
+  import('./pages/JournalIndexPage').then((m) => ({ default: m.JournalIndexPage })),
+);
+const MyTripsPage = lazy(() =>
+  import('./pages/MyTripsPage').then((m) => ({ default: m.MyTripsPage })),
+);
+const NotFoundPage = lazy(() =>
+  import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
 );
 
 function RouteFallback() {
@@ -87,6 +99,10 @@ export function AppRoutes() {
           <Route path="/verify-certificate" element={<VerifyCertificatePage />} />
           <Route path="/verify-certificate/:code" element={<VerifyCertificatePage />} />
           <Route path="/unsubscribe" element={<UnsubscribePage />} />
+          <Route path="/p/:slug" element={<PublicContentPage kind="LANDING" />} />
+          <Route path="/journal" element={<JournalIndexPage />} />
+          <Route path="/journal/:slug" element={<PublicContentPage kind="ARTICLE" />} />
+          <Route path="/my-trips" element={<MyTripsPage />} />
           <Route path="/admin/login" element={<AdminLoginPage />} />
           <Route
             path="/admin/dashboard"
@@ -96,7 +112,7 @@ export function AppRoutes() {
               </RequireAdmin>
             }
           />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
     </AdminAuthProvider>

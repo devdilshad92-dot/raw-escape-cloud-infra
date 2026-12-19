@@ -4,6 +4,7 @@ export type AdminTabKey =
   | 'overview'
   | 'offline'
   | 'cms'
+  | 'pages'
   | 'gallery'
   | 'reviews'
   | 'faqs'
@@ -31,6 +32,12 @@ export type AdminTabKey =
 export interface AdminRoleCapabilities {
   canViewTelemetry: boolean;
   canManageSettings: boolean;
+  canManageContentVersions: boolean;
+  canManagePages: boolean;
+  canManageRedirects: boolean;
+  canManageMediaLibrary: boolean;
+  canManageBrochurePresets: boolean;
+  canManageChangeRequests: boolean;
   canManageSocialGallery: boolean;
   canManageReviews: boolean;
   canManageFaqs: boolean;
@@ -113,6 +120,12 @@ function baseRoleCapabilities(role: string): AdminRoleCapabilities {
   return {
     canViewTelemetry: isSuper || isOps,
     canManageSettings: isSuper || isContent,
+    canManageContentVersions: isSuper || isContent,
+    canManagePages: isSuper || isContent,
+    canManageRedirects: isSuper || isContent,
+    canManageMediaLibrary: isSuper || isContent || isOps,
+    canManageBrochurePresets: isSuper || isContent || isOps,
+    canManageChangeRequests: isSuper || isOps,
     canManageSocialGallery: isSuper || isContent,
     canManageReviews: isSuper || isContent,
     canManageFaqs: isSuper || isContent,
@@ -217,6 +230,7 @@ export function getAllowedTabs(role: string, overrides: CapabilityOverrides = {}
   if (caps.canViewReceivables) tabs.push('receivables');
   if (caps.canReconcilePayments) tabs.push('reconciliation');
   if (caps.canManageSettings) tabs.push('cms');
+  if (caps.canManagePages) tabs.push('pages');
   if (caps.canManageReviews) tabs.push('reviews');
   if (caps.canManageQuestions) tabs.push('questions');
   if (caps.canManageFaqs) tabs.push('faqs');
