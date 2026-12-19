@@ -43,6 +43,7 @@ import {
 } from '../../utils/elevationProfile';
 import { parseGroupDiscount } from '../../utils/groupDiscount';
 import { MAX_TRAIL_NOTE_LENGTH, parseCoordinates } from '../../utils/weather';
+import { missingTrailDetails } from '../../utils/trailDetails';
 import {
   addTrekEssentialsHeadings,
   packingListToText,
@@ -177,7 +178,6 @@ interface TripDraftState {
   packingText: string;
   categoryIds: string[];
   itinerary: ItineraryDayDraft[];
-  showElevationProfile: boolean;
   requiresPermit: boolean;
   pickupPoints: PickupPointDraft[];
   packages: PackageDraft[];
@@ -236,7 +236,6 @@ const EMPTY_TRIP_DRAFT: TripDraftState = {
   packingText: '',
   categoryIds: [],
   itinerary: [{ ...EMPTY_ITINERARY_DAY }],
-  showElevationProfile: false,
   requiresPermit: false,
   pickupPoints: [{ ...EMPTY_PICKUP }],
   packages: [],
@@ -428,6 +427,7 @@ export function AdminCatalogSection({
   const openEditTripForm = async (trip: AdminTrip) => {
     setError(null);
     setStatusMessage(null);
+    const hasStructured = trip.itinerary !== undefined;
     const baseDraft: TripDraftState = {
       editingTripId: trip.id,
       slug: trip.slug,
@@ -458,14 +458,13 @@ export function AdminCatalogSection({
       coverImageAlt: trip.coverImageAlt,
       shortDescription: trip.shortDescription ?? '',
       description: trip.description ?? '',
-      inclusionsText: '',
-      exclusionsText: '',
-      packingText: '',
+      inclusionsText: hasStructured ? (trip.inclusions ?? []).join('\n') : '',
+      exclusionsText: hasStructured ? (trip.exclusions ?? []).join('\n') : '',
+      packingText: hasStructured ? packingListToText(trip.packingList ?? []) : '',
       categoryIds: trip.categoryIds,
-      itinerary: [],
-      showElevationProfile: trip.showElevationProfile ?? false,
+      itinerary: hasStructured ? toItineraryDrafts(trip.itinerary ?? []) : [],
       requiresPermit: trip.requiresPermit ?? false,
-      pickupPoints: [],
+      pickupPoints: hasStructured ? (trip.pickupPoints ?? []).map(toPickupDraft) : [],
       packages: toPackageDrafts(trip.packages),
       gearItems: toGearDrafts(trip.gearItems),
       isFeatured: trip.isFeatured,
@@ -476,7 +475,7 @@ export function AdminCatalogSection({
       seoDescription: trip.seoDescription ?? '',
       seoImageUrl: trip.seoImageUrl ?? '',
       seoNoindex: Boolean(trip.seoNoindex),
-      structuredLoaded: false,
+      structuredLoaded: hasStructured,
       availabilityStatus: trip.availabilityStatus ?? 'ACTIVE',
       reopensLabel: trip.reopensLabel ?? '',
       seasonalNotice: trip.seasonalNotice ?? '',
@@ -488,7 +487,7 @@ export function AdminCatalogSection({
     setTripDraft(baseDraft);
     setIsTripFormOpen(true);
 
-    if (trip.isPublished) {
+    if (!hasStructured && trip.isPublished) {
       try {
         const detail = await fetchPublicTripDetail(trip.slug);
         setTripDraft((curr) =>
@@ -591,6 +590,19 @@ export function AdminCatalogSection({
       setError(`The cancellation policy must be at most ${MAX_CANCELLATION_POLICY_LENGTH} characters.`);
       return;
     }
+    if (tripDraft.isPublished) {
+      const missing = missingTrailDetails({
+        itinerary: tripDraft.structuredLoaded ? itinerary.value : null,
+        latitude: coordinates.latitude,
+        longitude: coordinates.longitude,
+      });
+      if (missing) {
+        setTripTab(missing.tab);
+        setError(missing.message);
+        return;
+      }
+    }
+
     const pickupRows = tripDraft.pickupPoints.filter((p) => p.name.trim() && p.time.trim());
     const validPickups: PickupPoint[] = [];
     for (const row of pickupRows) {
@@ -642,7 +654,7 @@ export function AdminCatalogSection({
           region: tripDraft.region.trim() || null,
           vibeBadges: vibeBadges.value,
           maxAltitudeM: altitude.value,
-          showElevationProfile: tripDraft.showElevationProfile,
+          showElevationProfile: true,
           requiresPermit: tripDraft.requiresPermit,
           latitude: coordinates.latitude,
           longitude: coordinates.longitude,
@@ -694,7 +706,7 @@ export function AdminCatalogSection({
           region: tripDraft.region.trim() || null,
           vibeBadges: vibeBadges.value,
           maxAltitudeM: altitude.value,
-          showElevationProfile: tripDraft.showElevationProfile,
+          showElevationProfile: true,
           requiresPermit: tripDraft.requiresPermit,
           latitude: coordinates.latitude,
           longitude: coordinates.longitude,
@@ -997,6 +1009,11 @@ export function AdminCatalogSection({
                         Permit: {trip.requiresPermit ? 'On' : 'Off'}
                       </span>
                     </span>
+                    {trip.missingTrailDetails?.length ? (
+                      <p className="mt-1.5 max-w-full whitespace-normal break-words rounded-md bg-warning-container px-2 py-1 font-body text-xs font-medium text-on-warning-container">
+                        Missing: {trip.missingTrailDetails.join('; ')}
+                      </p>
+                    ) : null}
                   </td>
                   <td data-label="Region" className={`${RT_TD} text-admin-gray-700`}>
                     {trip.locationSummary}
@@ -1292,13 +1309,14 @@ export function AdminCatalogSection({
                     </select>
                   </div>
                   <div className="flex flex-col gap-1">
-                    <FieldLabel htmlFor="trip-latitude" tip={'Base camp position in decimal degrees. With longitude, it turns on the weather forecast on the trek page. Fill both or leave both blank.'}>
+                    <FieldLabel htmlFor="trip-latitude" tip={'Required on published treks. Base camp position in decimal degrees; with longitude, it turns on the weather forecast on the trek page.'}>
                       Base-camp latitude
                     </FieldLabel>
                     <input
                       id="trip-latitude"
                       type="text"
                       inputMode="decimal"
+                      aria-describedby="trip-coordinates-help"
                       value={tripDraft.latitude}
                       onChange={(e) => setTripDraft((p) => ({ ...p, latitude: e.target.value }))}
                       placeholder="e.g. 31.08"
@@ -1306,19 +1324,26 @@ export function AdminCatalogSection({
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <FieldLabel htmlFor="trip-longitude" tip={'Base camp position in decimal degrees. Needs latitude too; together they turn on the trek page weather forecast.'}>
+                    <FieldLabel htmlFor="trip-longitude" tip={'Required on published treks. Base camp position in decimal degrees; needs latitude too to turn on the trek page weather forecast.'}>
                       Base-camp longitude
                     </FieldLabel>
                     <input
                       id="trip-longitude"
                       type="text"
                       inputMode="decimal"
+                      aria-describedby="trip-coordinates-help"
                       value={tripDraft.longitude}
                       onChange={(e) => setTripDraft((p) => ({ ...p, longitude: e.target.value }))}
                       placeholder="e.g. 78.18"
                       className="min-h-[40px] rounded-md border border-admin-gray-200 bg-white px-gutter-sm font-mono text-mono-sm"
                     />
                   </div>
+                  <p
+                    id="trip-coordinates-help"
+                    className="font-body text-body-sm text-admin-gray-500 sm:col-span-2"
+                  >
+                    Required on published treks. Fill both latitude and longitude to show the weather forecast on the trek page.
+                  </p>
                   <div className="flex flex-col gap-1 sm:col-span-2">
                     <FieldLabel htmlFor="trip-trail-note" tip={'Short trail update shown on the trek page trail & weather card, e.g. "Permits reopen 1 Oct". Optional.'}>
                       Trail status note
@@ -1713,16 +1738,6 @@ export function AdminCatalogSection({
                   <label className="flex items-center gap-gutter-xs font-body text-body-sm text-admin-gray-900">
                     <input
                       type="checkbox"
-                      checked={tripDraft.showElevationProfile}
-                      onChange={(e) =>
-                        setTripDraft((p) => ({ ...p, showElevationProfile: e.target.checked }))
-                      }
-                    />
-                    Show Elevation &amp; Distance Profile
-                  </label>
-                  <label className="flex items-center gap-gutter-xs font-body text-body-sm text-admin-gray-900">
-                    <input
-                      type="checkbox"
                       checked={tripDraft.requiresPermit}
                       onChange={(e) =>
                         setTripDraft((p) => ({ ...p, requiresPermit: e.target.checked }))
@@ -1747,6 +1762,9 @@ export function AdminCatalogSection({
                     + Add Day
                   </button>
                 </div>
+                <p className="font-body text-body-sm text-admin-gray-600">
+                  Altitude is required for every day on published treks. It draws the elevation profile on the trek page.
+                </p>
                 {tripDraft.itinerary.map((dayItem, idx) => (
                   <div
                     key={idx}
@@ -1788,8 +1806,8 @@ export function AdminCatalogSection({
                       min={0}
                       max={MAX_DAY_ALTITUDE_FT}
                       step={1}
-                      aria-label={`Day ${idx + 1} highest altitude (ft)`}
-                      placeholder="Altitude ft"
+                      aria-label={`Day ${idx + 1} highest altitude (ft, required)`}
+                      placeholder="Altitude ft (required)"
                       value={dayItem.altitudeText}
                       onChange={(e) =>
                         setTripDraft((p) => ({

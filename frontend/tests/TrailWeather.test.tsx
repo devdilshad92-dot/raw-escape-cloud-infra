@@ -185,7 +185,7 @@ describe('admin trail and weather fields', () => {
   };
   const DETAIL = {
     slug: 'kedarkantha',
-    itinerary: [],
+    itinerary: [{ day: 1, title: 'Arrival', description: 'Reach Sankri.', altitudeFt: 6400 }],
     packingList: [],
     inclusions: [],
     exclusions: [],

@@ -12,6 +12,7 @@ import {
   parseItineraryDrafts,
   toItineraryDrafts,
 } from '../src/utils/elevationProfile';
+import { missingTrailDetails } from '../src/utils/trailDetails';
 
 const ITINERARY: ItineraryDay[] = [
   { day: 1, title: 'Drive to Sankri', description: 'Road day.', altitudeFt: 6400 },
@@ -151,11 +152,98 @@ describe('<ElevationProfileChart>', () => {
     const table = within(section).getByRole('table');
     expect(within(table).getAllByRole('row')).toHaveLength(4);
     expect(within(table).getByRole('rowheader', { name: 'Day 1 · Drive to Sankri' })).toBeInTheDocument();
+    expect(
+      within(section).getByText('Highest point reached each day. Not a GPS track or navigation map.'),
+    ).toBeInTheDocument();
   });
 
-  it('renders nothing without enough figures', () => {
-    const { container } = render(<ElevationProfileChart itinerary={[ITINERARY[0]]} />);
+  it('renders a simple card for a single day with an altitude and applies id with scroll margin', () => {
+    render(
+      <ElevationProfileChart
+        id="elevation"
+        itinerary={[{ day: 1, title: 'Peak', description: 'Day trek.', altitudeFt: 7700, distanceKm: 12 }]}
+      />,
+    );
+    const section = screen.getByRole('region', { name: 'Elevation & Distance Profile' });
+    expect(section).toHaveAttribute('id', 'elevation');
+    expect(section).toHaveClass('scroll-mt-40');
+    expect(within(section).getByTestId('elevation-summary')).toHaveTextContent(
+      'Highest point 7,700 ft · 12 km on foot',
+    );
+    expect(section.querySelector('svg')).toBeNull();
+    expect(within(section).queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('renders a single-day card without distance when distance is absent', () => {
+    render(
+      <ElevationProfileChart
+        itinerary={[{ day: 1, title: 'Peak', description: 'Day trek.', altitudeFt: 7700 }]}
+      />,
+    );
+    expect(screen.getByTestId('elevation-summary')).toHaveTextContent('Highest point 7,700 ft');
+    expect(screen.getByTestId('elevation-summary').textContent).not.toContain('on foot');
+  });
+
+  it('renders nothing when no day has an altitude', () => {
+    const { container } = render(
+      <ElevationProfileChart
+        itinerary={[{ day: 1, title: 'Rest', description: 'No altitude.', altitudeFt: null }]}
+      />,
+    );
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('missingTrailDetails helper', () => {
+  it('accepts 0 ft altitude and 0 coordinates as valid', () => {
+    expect(
+      missingTrailDetails({
+        latitude: 0,
+        longitude: 0,
+        itinerary: [{ day: 1, title: 'Beach', description: 'Coastal walk.', altitudeFt: 0 }],
+      }),
+    ).toBeNull();
+  });
+
+  it('flags missing coordinates on the basics tab', () => {
+    expect(
+      missingTrailDetails({
+        latitude: null,
+        longitude: 78.18,
+        itinerary: [{ day: 1, title: 'Start', description: 'Walk.', altitudeFt: 5000 }],
+      }),
+    ).toEqual({
+      tab: 'basics',
+      message: 'Add the weather location (latitude and longitude) before publishing, or save as a draft.',
+    });
+  });
+
+  it('flags empty itinerary and missing day altitudes on the itinerary tab', () => {
+    expect(
+      missingTrailDetails({ latitude: 31.08, longitude: 78.18, itinerary: [] }),
+    ).toMatchObject({ tab: 'itinerary' });
+
+    expect(
+      missingTrailDetails({
+        latitude: 31.08,
+        longitude: 78.18,
+        itinerary: [
+          { day: 1, title: 'A', description: 'd', altitudeFt: 6000 },
+          { day: 2, title: 'B', description: 'd', altitudeFt: null },
+          { day: 3, title: 'C', description: 'd', altitudeFt: undefined },
+        ],
+      }),
+    ).toEqual({
+      tab: 'itinerary',
+      message: 'Add the altitude for day 2, 3 before publishing, or save as a draft.',
+    });
+  });
+
+  it('skips only itinerary checks when itinerary is null', () => {
+    expect(missingTrailDetails({ latitude: 31.08, longitude: 78.18, itinerary: null })).toBeNull();
+    expect(missingTrailDetails({ latitude: null, longitude: null, itinerary: null })).toMatchObject({
+      tab: 'basics',
+    });
   });
 });
 
@@ -189,12 +277,11 @@ describe('elevation profile on the trek page', () => {
     ).toBeInTheDocument();
   });
 
-  it('hides the profile when the toggle is off', async () => {
+  it('shows the profile even when showElevationProfile is false', async () => {
     renderTrek({ ...TRIP, showElevationProfile: false });
-    await screen.findByRole('heading', { name: 'Kedarkantha Trek' });
     expect(
-      screen.queryByRole('region', { name: 'Elevation & Distance Profile' }),
-    ).not.toBeInTheDocument();
+      await screen.findByRole('region', { name: 'Elevation & Distance Profile' }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -210,6 +297,8 @@ describe('admin itinerary figures', () => {
     description: null,
     basePriceInr: 4999,
     originalPriceInr: null,
+    latitude: 31.08,
+    longitude: 78.18,
     showElevationProfile: false,
     coverImageUrl: 'https://cdn.example.com/cover.jpg',
     coverImageAlt: 'Cover',
@@ -220,7 +309,7 @@ describe('admin itinerary figures', () => {
     updatedAt: '2026-12-08T10:00:00Z',
   };
 
-  it('prefills the figures, edits them, and saves them with the toggle', async () => {
+  it('prefills the figures, edits them, and always saves showElevationProfile true without toggle', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       if (String(input).includes('/api/public/trips/kedarkantha')) {
         return new Response(JSON.stringify(TRIP), { status: 200 });
@@ -242,12 +331,18 @@ describe('admin itinerary figures', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
-    expect(await screen.findByLabelText('Day 2 highest altitude (ft)')).toHaveValue(9100);
+    expect(await screen.findByLabelText('Day 2 highest altitude (ft, required)')).toHaveValue(9100);
     expect(screen.getByLabelText('Day 4 distance walked (km)')).toHaveValue(9.5);
+    expect(screen.queryByLabelText('Show Elevation & Distance Profile')).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Altitude is required for every day on published treks. It draws the elevation profile on the trek page.'),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Day 3 highest altitude (ft, required)'), {
+      target: { value: '0' },
+    });
     fireEvent.change(screen.getByLabelText('Day 3 distance walked (km)'), {
       target: { value: '2.5' },
     });
-    fireEvent.click(screen.getByLabelText('Show Elevation & Distance Profile'));
     fireEvent.click(screen.getByRole('button', { name: 'Save Destination' }));
 
     await waitFor(() => expect(onTripsChange).toHaveBeenCalled());
@@ -257,8 +352,107 @@ describe('admin itinerary figures', () => {
       itinerary: ItineraryDay[];
     };
     expect(body.showElevationProfile).toBe(true);
-    expect(body.itinerary[2]).toMatchObject({ day: 3, altitudeFt: null, distanceKm: 2.5 });
+    expect(body.itinerary[2]).toMatchObject({ day: 3, altitudeFt: 0, distanceKm: 2.5 });
     expect(body.itinerary[3]).toMatchObject({ day: 4, altitudeFt: 12500, distanceKm: 9.5 });
+  });
+
+  it('loads draft itinerary from the admin trip without calling the public endpoint', async () => {
+    const draftTrip: AdminTrip = {
+      ...ADMIN_TRIP,
+      isPublished: false,
+      latitude: null,
+      longitude: null,
+      itinerary: [
+        { day: 1, title: 'Base camp', description: 'Arrive.', altitudeFt: 6000 },
+        { day: 2, title: 'Summit', description: 'Climb.', altitudeFt: null },
+      ],
+      inclusions: ['Meals'],
+      exclusions: ['Flights'],
+      pickupPoints: [{ name: 'Dehradun', time: '06:00 AM', location: null }],
+      packingList: [],
+    };
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      return new Response(JSON.stringify({ ...draftTrip, ...body }), { status: 200 });
+    });
+    const onTripsChange = vi.fn();
+    render(
+      <AdminCatalogSection
+        categories={[]}
+        trips={[draftTrip]}
+        canManageCategories
+        canManageTrips
+        getToken={async () => 'token'}
+        onCategoriesChange={vi.fn()}
+        onTripsChange={onTripsChange}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+    expect(await screen.findByLabelText('Day 1 highest altitude (ft, required)')).toHaveValue(6000);
+    expect(screen.getByLabelText('Day 2 highest altitude (ft, required)')).toHaveValue(null);
+    expect(fetchSpy.mock.calls.some(([input]) => String(input).includes('/api/public/trips/'))).toBe(false);
+
+    // Draft saves cleanly even without coordinates or Day 2 altitude.
+    fireEvent.click(screen.getByRole('button', { name: 'Save Destination' }));
+    await waitFor(() => expect(onTripsChange).toHaveBeenCalled());
+    expect(fetchSpy.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true);
+  });
+
+  it('blocks publishing without altitude and sends no request', async () => {
+    const tripWithMissingAlt: AdminTrip = {
+      ...ADMIN_TRIP,
+      itinerary: [
+        { day: 1, title: 'Start', description: 'Walk.', altitudeFt: 6400 },
+        { day: 2, title: 'Middle', description: 'Walk.', altitudeFt: null },
+        { day: 3, title: 'High', description: 'Walk.', altitudeFt: null },
+      ],
+      inclusions: [],
+      exclusions: [],
+      pickupPoints: [],
+      packingList: [],
+    };
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    render(
+      <AdminCatalogSection
+        categories={[]}
+        trips={[tripWithMissingAlt]}
+        canManageCategories
+        canManageTrips
+        getToken={async () => 'token'}
+        onCategoriesChange={vi.fn()}
+        onTripsChange={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Destination' }));
+
+    expect(
+      await screen.findByText('Add the altitude for day 2, 3 before publishing, or save as a draft.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Itinerary' })).toHaveAttribute('aria-selected', 'true');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('shows the missing trail details warning on the trip row', () => {
+    const incomplete: AdminTrip = {
+      ...ADMIN_TRIP,
+      missingTrailDetails: ['Weather location (latitude and longitude)', 'Day 2 altitude'],
+    };
+    render(
+      <AdminCatalogSection
+        categories={[]}
+        trips={[incomplete]}
+        canManageCategories
+        canManageTrips
+        getToken={async () => 'token'}
+        onCategoriesChange={vi.fn()}
+        onTripsChange={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText('Missing: Weather location (latitude and longitude); Day 2 altitude'),
+    ).toBeInTheDocument();
   });
 
   it('blocks saving an out-of-range altitude', async () => {
@@ -278,7 +472,7 @@ describe('admin itinerary figures', () => {
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
-    const altitude = await screen.findByLabelText('Day 1 highest altitude (ft)');
+    const altitude = await screen.findByLabelText('Day 1 highest altitude (ft, required)');
     fireEvent.change(altitude, { target: { value: '40000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Destination' }));
 

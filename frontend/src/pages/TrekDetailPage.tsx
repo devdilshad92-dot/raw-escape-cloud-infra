@@ -819,7 +819,7 @@ export function TrekDetailPage() {
                 animationPreset={siteSettings?.animationPreset}
               />
 
-              {trip.showElevationProfile && <ElevationProfileChart itinerary={trip.itinerary} />}
+              <ElevationProfileChart itinerary={trip.itinerary} />
 
               {trip.maxAltitudeM && siteSettings?.altitudeScale?.enabled ? (
                 <AltitudeLandmarkScale

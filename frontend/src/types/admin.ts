@@ -333,6 +333,13 @@ export interface AdminTrip {
   coverImageUrl: string;
   coverImageAlt: string;
   galleryImages?: GalleryImage[];
+  itinerary?: ItineraryDay[];
+  inclusions?: string[];
+  exclusions?: string[];
+  pickupPoints?: PickupPoint[];
+  packingList?: PackingCategory[];
+  /** Plain-text descriptions of missing weather/elevation details; empty when complete. */
+  missingTrailDetails?: string[];
   categoryIds: string[];
   isFeatured: boolean;
   isPublished: boolean;

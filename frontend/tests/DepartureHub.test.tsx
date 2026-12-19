@@ -384,8 +384,8 @@ describe('admin pickup point coordinates', () => {
     description: null,
     basePriceInr: 2599,
     originalPriceInr: null,
-    latitude: null,
-    longitude: null,
+    latitude: 13.19,
+    longitude: 75.43,
     trailCondition: null,
     trailStatusNote: null,
     coverImageUrl: 'https://cdn.example.com/cover.jpg',
@@ -398,7 +398,7 @@ describe('admin pickup point coordinates', () => {
   } as AdminTrip;
   const DETAIL = {
     slug: 'netravathi-peak',
-    itinerary: [],
+    itinerary: [{ day: 1, title: 'Summit', description: 'Trek day.', altitudeFt: 4980 }],
     packingList: [],
     inclusions: [],
     exclusions: [],

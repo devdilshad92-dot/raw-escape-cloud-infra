@@ -5,6 +5,7 @@ import { buildElevationProfile, formatFeet, formatKm } from '../../utils/elevati
 
 interface ElevationProfileChartProps {
   itinerary: ItineraryDay[];
+  id?: string;
 }
 
 /**
@@ -13,12 +14,52 @@ interface ElevationProfileChartProps {
  * The line is an SVG stretched to the plot; labels and points are HTML so text stays crisp
  * at any width. Each point is focusable and shows a tooltip; a table view holds every figure.
  */
-export function ElevationProfileChart({ itinerary }: ElevationProfileChartProps) {
+export function ElevationProfileChart({ itinerary, id }: ElevationProfileChartProps) {
   const profile = useMemo(() => buildElevationProfile(itinerary), [itinerary]);
+  const singleDayFallback = useMemo(() => {
+    const withAltitude = itinerary.filter((d) => typeof d.altitudeFt === 'number');
+    if (withAltitude.length !== 1) return null;
+    const distances = itinerary
+      .map((d) => d.distanceKm)
+      .filter((km): km is number => typeof km === 'number');
+    const totalDistanceKm =
+      distances.length > 0
+        ? Math.round(distances.reduce((sum, km) => sum + km, 0) * 10) / 10
+        : null;
+    return {
+      highestFt: withAltitude[0].altitudeFt as number,
+      totalDistanceKm,
+    };
+  }, [itinerary]);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const prefersReducedMotion = useReducedMotion() ?? false;
 
-  if (!profile) return null;
+  if (!profile) {
+    if (!singleDayFallback) return null;
+    return (
+      <section
+        id={id}
+        aria-labelledby="elevation-heading"
+        className="scroll-mt-40 flex flex-col gap-gutter-md"
+      >
+        <div className="flex flex-col gap-1">
+          <h2 id="elevation-heading" className="font-headline text-headline-md text-on-surface">
+            Elevation &amp; Distance Profile
+          </h2>
+        </div>
+        <div className="rounded-lg border border-outline-variant bg-surface p-3.5 sm:p-gutter-lg">
+          <p
+            data-testid="elevation-summary"
+            className="font-body text-body-md text-on-surface-variant"
+          >
+            Highest point {formatFeet(singleDayFallback.highestFt)}
+            {singleDayFallback.totalDistanceKm !== null &&
+              ` · ${formatKm(singleDayFallback.totalDistanceKm)} on foot`}
+          </p>
+        </div>
+      </section>
+    );
+  }
   const { points, ticks, baselineY, highestFt, totalDistanceKm, tableDays } = profile;
 
   const line = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x},${p.y}`).join(' ');
@@ -26,7 +67,11 @@ export function ElevationProfileChart({ itinerary }: ElevationProfileChartProps)
   const active = activeIndex !== null ? points[activeIndex] : null;
 
   return (
-    <section aria-labelledby="elevation-heading" className="flex flex-col gap-gutter-md">
+    <section
+      id={id}
+      aria-labelledby="elevation-heading"
+      className="scroll-mt-40 flex flex-col gap-gutter-md"
+    >
       <div className="flex flex-col gap-1">
         <h2 id="elevation-heading" className="font-headline text-headline-md text-on-surface">
           Elevation &amp; Distance Profile
@@ -197,6 +242,9 @@ export function ElevationProfileChart({ itinerary }: ElevationProfileChartProps)
           </div>
         </details>
       </div>
+      <p className="font-body text-body-sm text-on-surface-variant">
+        Highest point reached each day. Not a GPS track or navigation map.
+      </p>
     </section>
   );
 }
