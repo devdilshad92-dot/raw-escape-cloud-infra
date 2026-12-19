@@ -1374,3 +1374,85 @@ Finance entries linked to a vendor bill cannot be edited or deleted through `PAT
 | POST | `/api/admin/finance/reconciliation/mark` | `finance_manager` | 200 / 404 / 409 / 422 | `ReconciliationMarkResponse` | Body `{ "paymentIds" (1..200), "settlementReference"?, "reconciled": bool }`. Locks rows; captured payments only (`409`). Audited |
 
 **Important:** Reconciliation is an **internal comparison only**. The backend does not call Razorpay, and `providerChecked` is always `false`. Finance staff must still compare payouts and refunds against actual Razorpay settlement reports.
+
+## CMS depth, SEO, media library, brochure presets & customer portal
+
+### Content version history
+
+Every `PUT /api/admin/settings` (when settings exist) and `PATCH /api/admin/trips/{tripId}` saves a snapshot of the **previous** state in `content_versions`, keeping the latest 30 per `(resourceType, resourceId)`. Secrets (`socialWebhookSecret`, `googleSheetsWebhookUrl`) are never stored in settings snapshots. Trip snapshots and restores exclude pricing fields (`basePriceInr`, `originalPriceInr`, `groupDiscountMinSeats`, `groupDiscountPercent`, `advanceAmountInr`, `groupDiscountLabel`, `packages`, `gearItems`), batches, the online-booking switch, the slug and everything that controls visibility (`isPublished`, `availabilityStatus`, `publishAt`, `unpublishAt`). A settings restore keeps the current referral discount, add-on prices and Google Sheets settings. Saving without a change adds no version.
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/versions?resourceType=SETTINGS\|TRIP&resourceId=&limit=` | `content_manager` | 200 | `ContentVersionSummaryResponse[]` | Newest first, with `createdByName` |
+| GET | `/api/admin/versions/{versionId}` | `content_manager` | 200 / 404 | `ContentVersionDetailResponse` | Includes full `snapshot` |
+| POST | `/api/admin/versions/{versionId}/restore` | `content_manager` | 200 / 404 / 409 / 422 | `{ resourceType, resourceId, restoredVersionId }` | Runs through normal update schema and service (validation, audit log, and new version of current state apply) |
+
+### Scheduled publishing & trip SEO
+
+Trips add `publishAt`, `unpublishAt` (optional timestamps that must include a time zone; `unpublishAt > publishAt`), `seoTitle` (≤70), `seoDescription` (≤170), `seoImageUrl` (https or site path), and `seoNoindex` (default `false`).
+
+- A trip is publicly visible only when `isPublished = true`, `(publishAt IS NULL OR publishAt <= now)`, and `(unpublishAt IS NULL OR unpublishAt > now)`. Enforced via `publicly_listed()`, `open_for_booking()`, and `is_trip_published_now()` across catalog, detail, batches, sitemap, brochures, weather, Q&A, booking creation, quotes, waitlist, and lead trip checks.
+- `PATCH /api/admin/trips/{tripId}` now accepts `slug`. Changing a trip's slug automatically creates a permanent redirect from `/destinations/{oldSlug}` to `/destinations/{newSlug}` and collapses chains. Leads and `trip_cards` blocks that used the old slug are updated.
+- `GET /sitemap.xml` excludes trips and pages with `seoNoindex = true` and includes published non-noindex `LANDING` (`/p/{slug}`) and `ARTICLE` (`/journal/{slug}`) pages, plus `/journal` when it has articles.
+
+### Content pages (landing pages & blog articles)
+
+Block types: `heading`, `paragraph`, `list`, `image`, `quote`, `trip_cards`, `cta`. Plain text only (HTML tags are rejected with `422`); links and image URLs must be `https://` or a site-internal `/path` (`javascript:`, `data:`, `vbscript:`, and `//host` are refused).
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/pages?kind=&status=` | `content_manager` | 200 | `AdminContentPageResponse[]` | Filter by `LANDING`/`ARTICLE` and `DRAFT`/`PUBLISHED` |
+| POST | `/api/admin/pages` | `content_manager` | 201 / 409 / 422 | `AdminContentPageResponse` | Slug unique per kind |
+| GET | `/api/admin/pages/{pageId}` | `content_manager` | 200 / 404 | `AdminContentPageResponse` | Single page |
+| PATCH | `/api/admin/pages/{pageId}` | `content_manager` | 200 / 404 / 409 / 422 | `AdminContentPageResponse` | Explicit `null` rejected for NOT NULL fields. Renaming a published page creates a redirect |
+| DELETE | `/api/admin/pages/{pageId}` | `content_manager` | 204 / 404 | — | Audited |
+| GET | `/api/public/articles` | None | 200 | `PublicContentPageSummary[]` | Published articles inside their `publishAt` window |
+| GET | `/api/public/pages/{kind}/{slug}` | None | 200 / 404 | `PublicContentPageDetail` | `404` for drafts or future `publishAt` |
+
+### Redirects
+
+Site-internal paths only; no external targets, no `/admin` or `/api` prefixes, no self-loops, chains, or multi-step loops (checked in both directions on save). The website asks for a redirect only when a page is not found, so a real page always wins.
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/redirects` | `content_manager` | 200 | `RedirectResponse[]` | Ordered by `fromPath` |
+| POST | `/api/admin/redirects` | `content_manager` | 201 / 409 / 422 | `RedirectResponse` | `permanent` defaults to `true` |
+| PATCH | `/api/admin/redirects/{redirectId}` | `content_manager` | 200 / 404 / 409 / 422 | `RedirectResponse` | Checks chains and loops |
+| DELETE | `/api/admin/redirects/{redirectId}` | `content_manager` | 204 / 404 | — | Audited |
+| GET | `/api/public/redirects/resolve?path=` | None | 200 / 404 | `{ fromPath, toPath, permanent }` | Normalizes trailing slash |
+
+### Media library
+
+Every public image upload through `POST /api/admin/uploads/carousel-image` and `POST /api/admin/upload-url` (public image MIME types only; never private prefixes) creates a `media_assets` row. With presigned uploads the row is written when the URL is issued, so an abandoned upload leaves an entry that can be deleted.
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/media?tag=&search=&contentType=&limit=&offset=` | `content_manager`, `operations_manager` | 200 | `MediaAssetResponse[]` | Newest first |
+| GET | `/api/admin/media/{assetId}` | `content_manager`, `operations_manager` | 200 / 404 | `MediaAssetResponse` | Single asset |
+| PATCH | `/api/admin/media/{assetId}` | `content_manager`, `operations_manager` | 200 / 404 / 422 | `MediaAssetResponse` | Edit `altText` and `tags` |
+| GET | `/api/admin/media/{assetId}/usage` | `content_manager`, `operations_manager` | 200 / 404 | `MediaUsageResponse` | Finds the image in every text and JSON field of settings, trips, social gallery, content pages and brochure presets |
+| DELETE | `/api/admin/media/{assetId}` | `content_manager`, `operations_manager` | 204 / 404 / 409 / 502 | — | `409` with usage list when still referenced; deletes storage object first and keeps the DB row if storage delete fails |
+
+### Brochure presets
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/brochure-presets` | `content_manager`, `operations_manager` | 200 | `BrochurePresetResponse[]` | Ordered by name |
+| POST | `/api/admin/brochure-presets` | `content_manager`, `operations_manager` | 201 / 409 / 422 | `BrochurePresetResponse` | `config` validated by `AdminBrochureRequest`. One customer's details (name, custom price, dates, group size, note, validity) are removed |
+| PATCH | `/api/admin/brochure-presets/{presetId}` | `content_manager`, `operations_manager` | 200 / 404 / 409 / 422 | `BrochurePresetResponse` | Rename or update config |
+| DELETE | `/api/admin/brochure-presets/{presetId}` | `content_manager`, `operations_manager` | 204 / 404 | — | Audited |
+
+QR codes in brochures are already rendered using `segno` (`booking_qr_data_uri` in `app/services/brochure/renderer.py`).
+
+### Customer portal & change requests
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/public/portal/sessions` | None | 200 / 401 / 429 | `{ token, expiresInSeconds, publicReference }` | Verifies `{ publicReference, email }`; rate-limited per IP (10/15m) and per reference (5/15m); returns identical `401` message for every failure. Token TTL 30 min, purpose-bound |
+| GET | `/api/public/portal/trips` | Portal Bearer token | 200 / 401 | `PortalTripSummary[]` | Bookings where lead email **and** normalised phone match the verified booking, with per-booking `shareToken` and open change requests. Unpaid expired holds are left out |
+| POST | `/api/public/portal/bookings/{publicReference}/change-requests` | Portal Bearer token | 201 / 401 / 404 / 409 / 422 | `ChangeRequestResponse` | Kind: `DATE_CHANGE\|CANCELLATION\|DETAILS\|OTHER`, message 1–1000 chars. `CONFIRMED` or `PARTIALLY_REFUNDED` bookings before the departure day only; max one `OPEN` per kind. Notifies ops |
+| GET | `/api/public/portal/bookings/{publicReference}/change-requests` | Portal Bearer token | 200 / 401 / 404 | `ChangeRequestResponse[]` | Customer sees status and `staffNote` as the team's reply |
+| GET | `/api/admin/change-requests?status=&kind=&bookingId=` | `operations_manager` | 200 | `AdminChangeRequestResponse[]` | Open first, then newest; at most 200 |
+| PATCH | `/api/admin/change-requests/{requestId}` | `operations_manager` | 200 / 404 / 422 | `AdminChangeRequestResponse` | Updates `status` (`APPROVED\|DECLINED\|DONE`) and `staffNote` (the customer sees it). Does not alter the booking itself; staff handle transfer/refund separately. Audited |
+
+`GET /api/admin/attention` adds `change_requests` (`high`, tab `bookings`) for `operations_manager` when any change requests are `OPEN`.
