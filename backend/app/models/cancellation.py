@@ -108,6 +108,10 @@ class BookingCancellation(Base):
     cancelled_value_inr: Mapped[int] = mapped_column(Integer, nullable=False)
     charge_inr: Mapped[int] = mapped_column(Integer, nullable=False)
     refundable_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    # Part of the refundable money given as travel credit, or sent back to the booking it came from.
+    credited_paise: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     # Gear lines given back, and the booking's price figures before and after.
     gear_lines: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
     before: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)

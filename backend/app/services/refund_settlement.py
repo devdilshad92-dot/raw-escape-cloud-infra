@@ -31,6 +31,21 @@ def allocated_refund_paise(booking: Booking, payment: Payment) -> int:
     )
 
 
+def cash_left_paise(booking: Booking) -> int:
+    """Real money still held for this booking, gear included: the most that can be refunded.
+
+    Travel credit given and payments that followed moved seats are no longer here to return.
+    """
+    captured = sum(p.amount_paise for p in booking.payments if p.status == "CAPTURED")
+    refunded = sum(r.amount_paise for r in booking.refunds if r.status in _HELD_REFUND_STATUSES)
+    return max(0, captured - refunded - booking.credit_issued_paise - booking.moved_out_paise)
+
+
+def holds_other_money(booking: Booking) -> bool:
+    """Travel credit or moved-in payments also paid for this booking."""
+    return booking.credit_applied_paise > 0 or booking.moved_in_paise > 0
+
+
 def captured_trip_payments(booking: Booking) -> list[Payment]:
     return [p for p in booking.payments if p.purpose in TRIP_PURPOSES and p.status == "CAPTURED"]
 
@@ -38,7 +53,7 @@ def captured_trip_payments(booking: Booking) -> list[Payment]:
 def refunds_everything(booking: Booking) -> bool:
     """True when pending and processed refunds together cover every trip payment."""
     payments = captured_trip_payments(booking)
-    return bool(payments) and all(
+    return bool(payments) and not holds_other_money(booking) and all(
         allocated_refund_paise(booking, p) >= p.amount_paise for p in payments
     )
 
@@ -99,7 +114,11 @@ async def settle_processed_refund(
         )
         or 0
     )
-    everything_back = total_captured > 0 and total_refunded >= total_captured
+    everything_back = (
+        total_captured > 0
+        and total_refunded >= total_captured
+        and not holds_other_money(booking)
+    )
     if not everything_back and booking.confirmed_at is None:
         # Never confirmed, so it holds no seats: it stays waiting for the rest of its refund.
         return

@@ -26,6 +26,7 @@ from app.models import (
     Payment,
     Quotation,
     Refund,
+    TravelCredit,
     Trip,
 )
 from app.schemas.customers import (
@@ -597,6 +598,11 @@ async def merge_customers(
     await db.execute(
         update(LoyaltyEntry)
         .where(LoyaltyEntry.customer_id == duplicate.id)
+        .values(customer_id=survivor.id)
+    )
+    await db.execute(
+        update(TravelCredit)
+        .where(TravelCredit.customer_id == duplicate.id)
         .values(customer_id=survivor.id)
     )
     await db.execute(

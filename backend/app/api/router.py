@@ -13,6 +13,7 @@ from app.api.routes.admin_departures import admin_departures_router
 from app.api.routes.admin_desk import admin_desk_router
 from app.api.routes.admin_field_ops import admin_field_ops_router
 from app.api.routes.admin_form_options import admin_form_options_router
+from app.api.routes.admin_insights import admin_insights_router
 from app.api.routes.admin_locations import admin_locations_router
 from app.api.routes.admin_loyalty import admin_loyalty_router
 from app.api.routes.admin_messaging import admin_messaging_router, public_marketing_router
@@ -23,6 +24,7 @@ from app.api.routes.admin_reimbursements import admin_reimbursements_router
 from app.api.routes.admin_search import admin_search_router
 from app.api.routes.admin_tasks import admin_tasks_router
 from app.api.routes.admin_team import admin_team_router
+from app.api.routes.admin_travel_credits import admin_travel_credits_router
 from app.api.routes.admin_trek_templates import admin_trek_templates_router
 from app.api.routes.admin_vendors import admin_vendors_router
 from app.api.routes.admin_weather import admin_weather_router
@@ -56,6 +58,8 @@ api_router.include_router(admin_availability_router)
 api_router.include_router(admin_billing_router)
 api_router.include_router(admin_booking_actions_router)
 api_router.include_router(admin_cancellations_router)
+api_router.include_router(admin_travel_credits_router)
+api_router.include_router(admin_insights_router)
 api_router.include_router(admin_change_requests_router)
 api_router.include_router(admin_cms_depth_router)
 api_router.include_router(admin_cms_router)

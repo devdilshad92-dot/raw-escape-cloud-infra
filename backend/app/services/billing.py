@@ -351,12 +351,20 @@ def _booking_totals(
     paid_paise = sum(p.amount_paise for p in captured)
     refunded_paise = sum(r.amount_paise for r in processed)
     owes = booking.status in _OWES_BALANCE_STATUSES
-    balance_paise = max(0, total_paise - paid_paise) if owes else 0
+    # Travel credit and payments moved with their seats settle the price without being paid here.
+    credit_paise = (
+        booking.credit_applied_paise
+        + booking.moved_in_paise
+        - booking.credit_issued_paise
+        - booking.moved_out_paise
+    )
+    balance_paise = max(0, total_paise - paid_paise - credit_paise) if owes else 0
     totals = {
         "total_paise": total_paise,
         "paid_paise": paid_paise,
         "refunded_paise": refunded_paise,
         "balance_paise": balance_paise,
+        "credit_paise": credit_paise,
         "as_on_date": issue_date.isoformat(),
     }
     return totals, captured, processed
@@ -891,6 +899,17 @@ async def _hydrate_document_items(
     ).all()
     ref_map = {bid: int(amt) for bid, amt in ref_rows}
 
+    credit_rows = await db.execute(
+        select(
+            Booking.id,
+            Booking.credit_applied_paise
+            + Booking.moved_in_paise
+            - Booking.credit_issued_paise
+            - Booking.moved_out_paise,
+        ).where(Booking.id.in_(booking_ids))
+    )
+    credit_map = {bid: int(amt) for bid, amt in credit_rows.all()}
+
     replaces_numbers: dict[uuid.UUID, str] = {}
     if replaces_ids:
         rrows = (
@@ -920,7 +939,7 @@ async def _hydrate_document_items(
         ref, cname, booking_total_paise, bcode, ttitle, seats, bstatus = booking_meta[
             doc.booking_id
         ]
-        paid = paid_map.get(doc.booking_id, 0)
+        paid = paid_map.get(doc.booking_id, 0) + credit_map.get(doc.booking_id, 0)
         refunded = ref_map.get(doc.booking_id, 0)
         pstatus = _compute_payment_status_value(
             total_paise=booking_total_paise, paid_paise=paid, refunded_paise=refunded

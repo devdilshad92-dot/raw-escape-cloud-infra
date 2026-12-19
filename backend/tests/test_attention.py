@@ -136,6 +136,12 @@ async def test_attention_items_appear_and_disappear_when_fixed(
         "online_booking_paused",
     }.issubset(ops_keys)
     assert "reviews_pending" not in ops_keys
+    departure = next(i for i in ops_items if i["key"] == "departure_blocked")
+    assert departure["id"] == f"departure_blocked:{batch.id}"
+    assert departure["why"] and departure["action"] and departure["calculatedAt"]
+    assert "Trek leader assigned: No trek leader assigned" in departure["figures"]
+    # New business alerts stay silent until a super admin switches them on.
+    assert not {"demand_slow", "below_break_even"} & ops_keys
     assert "refunds_pending" not in ops_keys
 
     fin_keys = {
@@ -146,7 +152,7 @@ async def test_attention_items_appear_and_disappear_when_fixed(
     content_keys = {
         i["key"] for i in (await client.get("/api/admin/attention", headers=content_headers)).json()
     }
-    assert {"reviews_pending", "questions_pending"} == content_keys
+    assert {"reviews_pending", "questions_pending", "content_gaps"} == content_keys
 
     # Unassigned leader sees no batch items.
     leader_items = (await client.get("/api/admin/attention", headers=leader_headers)).json()

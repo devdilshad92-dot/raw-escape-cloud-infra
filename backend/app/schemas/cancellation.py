@@ -70,6 +70,15 @@ class CancellationPolicyResponse(CamelModel):
     in_force: bool = False
 
 
+class RefundRulesSchema(CamelModel):
+    """The refund rules a customer accepts when booking today."""
+
+    policy_id: uuid.UUID
+    name: str
+    effective_from: date
+    rules: CancellationRulesSchema
+
+
 class CancelledGearSchema(CamelModel):
     item_id: str = Field(min_length=1, max_length=40)
     mode: Literal["RENT", "BUY"]
@@ -118,6 +127,8 @@ class CancellationGearOption(CamelModel):
     mode: str
     quantity: int
     unit_price_inr: int
+    # NOT_ISSUED, ISSUED, RETURNED or DELIVERED; null when nobody has recorded it.
+    status: str | None = None
 
 
 class CancellationQuoteResponse(CamelModel):
@@ -155,6 +166,8 @@ class BookingCancellationResponse(CamelModel):
     refundable_paise: int
     refunded_paise: int
     pending_paise: int
+    # Given as travel credit, or sent back to the booking these seats were moved from.
+    credited_paise: int = 0
     # Still to be returned; a failed refund shows up here again.
     outstanding_paise: int
     created_at: datetime

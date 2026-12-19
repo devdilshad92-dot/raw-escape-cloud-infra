@@ -53,6 +53,7 @@ from app.services.booking import (
 from app.services.cancellations import refundable_for_cancellation
 from app.services.refund_settlement import (
     allocated_refund_paise,
+    cash_left_paise,
     refunds_everything,
     restore_after_failed_refund,
     settle_processed_refund,
@@ -1078,7 +1079,9 @@ async def initiate_admin_refund(
 
     payment = _online_payment_to_refund(booking, payload.payment_id)
     is_gear = payment.purpose == PaymentPurpose.ADDONS.value
-    remaining_paise = payment.amount_paise - allocated_refund_paise(booking, payment)
+    remaining_paise = min(
+        payment.amount_paise - allocated_refund_paise(booking, payment), cash_left_paise(booking)
+    )
     if remaining_paise > 0 and payload.cancellation_id is not None:
         owed_paise = await refundable_for_cancellation(db, booking, payload.cancellation_id)
         remaining_paise = min(remaining_paise, owed_paise)
