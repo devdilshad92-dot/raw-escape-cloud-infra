@@ -112,12 +112,24 @@ class Settings(BaseSettings):
         description="How long notified waitlisters keep priority on reopened seats.",
     )
 
-    open_meteo_forecast_url: str = Field(
-        default="https://api.open-meteo.com/v1/forecast",
-        description="Open-Meteo forecast endpoint for the trek-page weather card.",
+    met_norway_forecast_url: str = Field(
+        default="https://api.met.no/weatherapi/locationforecast/2.0/complete",
+        description="MET Norway Locationforecast 2.0 complete endpoint.",
+    )
+    weather_contact: str = Field(
+        default="",
+        description=(
+            "Website or business email sent to MET Norway with every request, as its terms "
+            "require. Falls back to PUBLIC_SITE_URL when that is https."
+        ),
     )
     weather_cache_seconds: int = Field(
-        default=1800, ge=60, description="How long a base-camp forecast is reused per location."
+        default=10800,
+        ge=60,
+        description=(
+            "How long a forecast is reused per location. Values under 3 hours count as "
+            "3 hours, the shortest interval MET Norway allows."
+        ),
     )
     weather_failure_cache_seconds: int = Field(
         default=300, ge=10, description="How long to wait before retrying after a failed fetch."

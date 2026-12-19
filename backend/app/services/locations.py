@@ -1010,3 +1010,54 @@ async def ensure_location_for_trip(
     found = await db.scalar(stmt)
     if found is None:
         raise ConflictError("Choose an active place from the library.")
+
+
+def _collect_itinerary_location_ids(itinerary: list[dict] | None) -> set[uuid.UUID]:
+    ids: set[uuid.UUID] = set()
+    for day in itinerary or []:
+        if not isinstance(day, dict):
+            continue
+        places: list[object] = [
+            day.get("start"),
+            day.get("end"),
+            day.get("highest_point"),
+            day.get("highestPoint"),
+        ]
+        waypoints = day.get("waypoints")
+        if isinstance(waypoints, list):
+            places.extend(waypoints)
+        for place in places:
+            if not isinstance(place, dict):
+                continue
+            raw_id = place.get("location_id") or place.get("locationId")
+            if raw_id is None:
+                continue
+            try:
+                ids.add(raw_id if isinstance(raw_id, uuid.UUID) else uuid.UUID(str(raw_id)))
+            except ValueError:
+                continue
+    return ids
+
+
+async def ensure_itinerary_locations_for_trip(
+    db: AsyncSession,
+    itinerary: list[dict] | None,
+    *,
+    admin: AdminUser,
+    current_itinerary: list[dict] | None = None,
+) -> None:
+    """Validate newly linked day-place location IDs in one bulk query."""
+    requested = _collect_itinerary_location_ids(itinerary)
+    if not requested:
+        return
+    existing = _collect_itinerary_location_ids(current_itinerary)
+    to_check = requested - existing
+    if not to_check:
+        return
+    stmt = select(Location.id).where(Location.id.in_(to_check))
+    vis = _visibility_clause(admin)
+    if vis is not None:
+        stmt = stmt.where(vis)
+    found = set((await db.execute(stmt)).scalars())
+    if found != to_check:
+        raise NotFoundError("A linked place was not found.")

@@ -1,4 +1,5 @@
 import secrets
+import uuid
 from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
@@ -1200,13 +1201,118 @@ class GalleryImageSchema(CamelModel):
 
 MAX_ITINERARY_ALTITUDE_FT = 30000
 MAX_ITINERARY_DISTANCE_KM = 100
-
+MAX_DAY_WAYPOINTS = 10
+MAX_DAY_TERRAIN = 8
+MAX_DAY_TRANSPORT = 6
+MAX_DAY_NOTES_LENGTH = 500
+MAX_DAY_TAG_LENGTH = 60
+MAX_ITINERARY_MEALS = 8
+MAX_MEAL_LENGTH = 40
+MAX_TRIP_TAG_LIST = 8
 
 ITINERARY_MEALS = ("Breakfast", "Lunch", "Snacks", "Dinner")
-ItineraryMeal = Literal["Breakfast", "Lunch", "Snacks", "Dinner"]
+_STANDARD_MEAL_ORDER = {meal.casefold(): idx for idx, meal in enumerate(ITINERARY_MEALS)}
+_DAY_PLACE_FIELDS = ("start", "end", "highest_point", "highestPoint")
+_DAY_WAYPOINT_FIELDS = ("waypoints",)
 
 
-class ItineraryDaySchema(CamelModel):
+def clean_tag_list(
+    value: object,
+    *,
+    max_items: int,
+    max_length: int = MAX_DAY_TAG_LENGTH,
+    label: str = "List",
+) -> object:
+    """Collapse whitespace, drop blanks, dedupe case-insensitively keeping order."""
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        return value
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for raw in value:
+        if not isinstance(raw, str):
+            raise ValueError(f"Each item in {label} must be text.")
+        item = " ".join(raw.split())
+        if not item:
+            continue
+        if len(item) > max_length:
+            raise ValueError(f"Each item in {label} must be {max_length} characters or fewer.")
+        key = item.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        cleaned.append(item)
+    if len(cleaned) > max_items:
+        raise ValueError(f"{label} may contain at most {max_items} items.")
+    return cleaned
+
+
+def clean_meals_list(value: object) -> object:
+    """Clean free-choice meals; keep the four standard meals first in their canonical order."""
+    cleaned = clean_tag_list(
+        value,
+        max_items=MAX_ITINERARY_MEALS,
+        max_length=MAX_MEAL_LENGTH,
+        label="meals",
+    )
+    if not isinstance(cleaned, list):
+        return cleaned
+    canonical_standard = {meal.casefold(): meal for meal in ITINERARY_MEALS}
+    standard = [
+        canonical_standard[item.casefold()]
+        for item in cleaned
+        if item.casefold() in _STANDARD_MEAL_ORDER
+    ]
+    standard.sort(key=lambda item: _STANDARD_MEAL_ORDER[item.casefold()])
+    custom = [item for item in cleaned if item.casefold() not in _STANDARD_MEAL_ORDER]
+    return standard + custom
+
+
+def _strip_place_location_id(place: Any) -> Any:
+    if not isinstance(place, dict):
+        return place
+    return {k: v for k, v in place.items() if k not in ("location_id", "locationId")}
+
+
+def strip_itinerary_location_ids(itinerary: Any) -> list[dict[str, Any]]:
+    """Return itinerary day copies with every internal place `location_id` removed."""
+    if not isinstance(itinerary, list):
+        return []
+    result: list[dict[str, Any]] = []
+    for day in itinerary:
+        if not isinstance(day, dict):
+            continue
+        copy_day = dict(day)
+        for field in _DAY_PLACE_FIELDS:
+            if field in copy_day and copy_day[field] is not None:
+                copy_day[field] = _strip_place_location_id(copy_day[field])
+        for field in _DAY_WAYPOINT_FIELDS:
+            if isinstance(copy_day.get(field), list):
+                copy_day[field] = [_strip_place_location_id(p) for p in copy_day[field]]
+        result.append(copy_day)
+    return result
+
+
+class PublicDayPlaceSchema(CamelModel):
+    """Public place summary for an itinerary day (never exposes internal location IDs)."""
+
+    name: str = Field(min_length=1, max_length=150)
+    elevation_m: int | None = Field(default=None, ge=-500, le=9000)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def strip_name(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class DayPlaceSchema(PublicDayPlaceSchema):
+    """Admin itinerary day place with an optional link to the location library."""
+
+    location_id: uuid.UUID | None = None
+
+
+class _ItineraryDayBase(CamelModel):
     day: int
     title: str
     description: str
@@ -1216,19 +1322,53 @@ class ItineraryDaySchema(CamelModel):
     distance_km: float | None = Field(default=None, ge=0, le=MAX_ITINERARY_DISTANCE_KM)
     # Optional brochure badges: overnight stay and meals included that day.
     stay: str | None = Field(default=None, max_length=80)
-    meals: list[ItineraryMeal] = Field(default_factory=list, max_length=4)
+    meals: list[str] = Field(default_factory=list, max_length=MAX_ITINERARY_MEALS)
+    duration_hours: float | None = Field(default=None, ge=0, le=48, allow_inf_nan=False)
+    terrain: list[str] = Field(default_factory=list, max_length=MAX_DAY_TERRAIN)
+    transport: list[str] = Field(default_factory=list, max_length=MAX_DAY_TRANSPORT)
+    notes: str | None = Field(default=None, max_length=MAX_DAY_NOTES_LENGTH)
 
-    @field_validator("stay", mode="before")
+    @field_validator("stay", "notes", mode="before")
     @classmethod
-    def blank_stay(cls, value: object) -> object:
+    def blank_optional_text(cls, value: object) -> object:
         if isinstance(value, str):
             return " ".join(value.split()) or None
         return value
 
-    @field_validator("meals")
+    @field_validator("meals", mode="before")
     @classmethod
-    def unique_meals(cls, meals: list[str]) -> list[str]:
-        return [m for m in ITINERARY_MEALS if m in meals]
+    def clean_meals(cls, value: object) -> object:
+        return clean_meals_list(value)
+
+    @field_validator("terrain", mode="before")
+    @classmethod
+    def clean_terrain(cls, value: object) -> object:
+        return clean_tag_list(value, max_items=MAX_DAY_TERRAIN, label="terrain")
+
+    @field_validator("transport", mode="before")
+    @classmethod
+    def clean_transport(cls, value: object) -> object:
+        return clean_tag_list(value, max_items=MAX_DAY_TRANSPORT, label="transport")
+
+
+class ItineraryDaySchema(_ItineraryDayBase):
+    """Admin itinerary day schema with optional library links on day places."""
+
+    start: DayPlaceSchema | None = None
+    end: DayPlaceSchema | None = None
+    highest_point: DayPlaceSchema | None = None
+    waypoints: list[DayPlaceSchema] = Field(default_factory=list, max_length=MAX_DAY_WAYPOINTS)
+
+
+class PublicItineraryDaySchema(_ItineraryDayBase):
+    """Public itinerary day schema; omits every internal `location_id`."""
+
+    start: PublicDayPlaceSchema | None = None
+    end: PublicDayPlaceSchema | None = None
+    highest_point: PublicDayPlaceSchema | None = None
+    waypoints: list[PublicDayPlaceSchema] = Field(
+        default_factory=list, max_length=MAX_DAY_WAYPOINTS
+    )
 
 
 TRAVEL_MODES = ("bus", "train", "air", "road")
@@ -1485,7 +1625,7 @@ class TripDetailSchema(TripSummarySchema):
     group_discount_min_seats: int | None = None
     group_discount_percent: int | None = None
     gallery_images: list[GalleryImageSchema]
-    itinerary: list[ItineraryDaySchema]
+    itinerary: list[PublicItineraryDaySchema]
     # Admin toggle: draw the Elevation & Distance Profile from the itinerary figures.
     show_elevation_profile: bool = False
     # Trail status badge (label comes from site settings) and admin note.
@@ -1497,6 +1637,8 @@ class TripDetailSchema(TripSummarySchema):
     has_weather_location: bool = False
     inclusions: list[str]
     exclusions: list[str]
+    diet_options: list[str] = Field(default_factory=list)
+    best_seasons: list[str] = Field(default_factory=list)
     pickup_points: list[PickupPointSchema]
     # e.g. "6:30 AM at Prince Chowk, near Dehradun Railway Station".
     reporting_time_label: str | None = None
@@ -1519,7 +1661,7 @@ class TripDetailSchema(TripSummarySchema):
 
 class WeatherNowSchema(CamelModel):
     temperature_c: float
-    # WMO weather interpretation code, as returned by Open-Meteo.
+    # WMO weather interpretation code mapped from MET Norway symbol codes.
     weather_code: int
     wind_kph: float | None = None
 
@@ -1530,6 +1672,7 @@ class WeatherDaySchema(CamelModel):
     max_c: float
     min_c: float
     precipitation_chance: int | None = None
+    precipitation_mm: float | None = None
 
 
 class TripWeatherSchema(CamelModel):
@@ -1539,3 +1682,10 @@ class TripWeatherSchema(CamelModel):
     current: WeatherNowSchema | None = None
     daily: list[WeatherDaySchema] = Field(default_factory=list)
     fetched_at: datetime | None = None
+    updated_at: datetime | None = None
+    location_name: str | None = None
+    location_elevation_m: int | None = None
+    source_name: str | None = None
+    source_url: str | None = None
+    license_name: str | None = None
+    license_url: str | None = None

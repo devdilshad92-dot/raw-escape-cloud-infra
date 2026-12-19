@@ -17,6 +17,7 @@ from sqlalchemy import (
     Text,
     Uuid,
     false,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -174,6 +175,13 @@ class Trip(TimestampMixin, Base):
     # Base-camp coordinates for the live weather card; both set or both null.
     latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    weather_location_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("locations.id", ondelete="RESTRICT"),
+        index=True,
+        nullable=True,
+    )
+    weather_location_label: Mapped[str | None] = mapped_column(String(120), nullable=True)
     # Optional trail status badge and a short admin note shown with the weather card.
     trail_condition: Mapped[str | None] = mapped_column(String(20), nullable=True)
     trail_status_note: Mapped[str | None] = mapped_column(String(200), nullable=True)
@@ -194,6 +202,12 @@ class Trip(TimestampMixin, Base):
     )
     inclusions: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     exclusions: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    diet_options: Mapped[list[str]] = mapped_column(
+        JSON, nullable=False, default=list, server_default=text("'[]'")
+    )
+    best_seasons: Mapped[list[str]] = mapped_column(
+        JSON, nullable=False, default=list, server_default=text("'[]'")
+    )
     pickup_points: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
     # Packing checklist grouped by category: [{"category": str, "items": [str, ...]}, ...].
     packing_list: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)

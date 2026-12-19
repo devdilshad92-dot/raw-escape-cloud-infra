@@ -111,7 +111,7 @@ from app.services.content_versions import (
 )
 from app.services.departures import ACTIVE_BOOKING_STATUSES
 from app.services.leads import convert_leads_for_booking
-from app.services.locations import ensure_location_for_trip
+from app.services.locations import ensure_itinerary_locations_for_trip, ensure_location_for_trip
 from app.services.public_catalog import clean_gear_items, clean_packages, clean_packing_list
 from app.services.redirects import create_slug_redirect, rename_trip_references
 from app.services.trail_details import (
@@ -237,6 +237,8 @@ def _to_trip_response(trip: Trip) -> AdminTripResponse:
         requires_permit=trip.requires_permit,
         latitude=trip.latitude,
         longitude=trip.longitude,
+        weather_location_id=trip.weather_location_id,
+        weather_location_label=trip.weather_location_label,
         trail_condition=trip.trail_condition,
         trail_status_note=trip.trail_status_note,
         vibe_badges=merge_vibe_badges(trip.vibe_badges),
@@ -260,6 +262,8 @@ def _to_trip_response(trip: Trip) -> AdminTripResponse:
         itinerary=trip.itinerary or [],
         inclusions=trip.inclusions or [],
         exclusions=trip.exclusions or [],
+        diet_options=list(trip.diet_options or []),
+        best_seasons=list(trip.best_seasons or []),
         pickup_points=trip.pickup_points or [],
         packing_list=clean_packing_list(trip.packing_list),
         missing_trail_details=missing_trail_details(
@@ -702,13 +706,22 @@ async def create_admin_trip(
 
     categories = await _resolve_categories(db, payload.category_ids)
     await ensure_location_for_trip(db, payload.location_id, admin=admin)
+    await ensure_location_for_trip(db, payload.weather_location_id, admin=admin)
     data = payload.model_dump(
         mode="json",
-        exclude={"category_ids", "publish_at", "unpublish_at", "location_id"},
+        exclude={
+            "category_ids",
+            "publish_at",
+            "unpublish_at",
+            "location_id",
+            "weather_location_id",
+        },
     )
     data["publish_at"] = payload.publish_at
     data["unpublish_at"] = payload.unpublish_at
     data["location_id"] = payload.location_id
+    data["weather_location_id"] = payload.weather_location_id
+    await ensure_itinerary_locations_for_trip(db, data["itinerary"], admin=admin)
     data["how_to_reach"] = compact_how_to_reach(data.get("how_to_reach"))
     # Required for every new trek, drafts included, so none can go live without them.
     ensure_trail_details(
@@ -760,6 +773,18 @@ async def update_admin_trip(
             db, payload.location_id, admin=admin, current_id=trip.location_id
         )
         changes["location_id"] = payload.location_id
+    if "weather_location_id" in changes:
+        await ensure_location_for_trip(
+            db,
+            payload.weather_location_id,
+            admin=admin,
+            current_id=trip.weather_location_id,
+        )
+        changes["weather_location_id"] = payload.weather_location_id
+    if "itinerary" in changes and changes["itinerary"] is not None:
+        await ensure_itinerary_locations_for_trip(
+            db, changes["itinerary"], admin=admin, current_itinerary=trip.itinerary
+        )
     if "how_to_reach" in changes:
         changes["how_to_reach"] = compact_how_to_reach(changes["how_to_reach"])
     for flag_field in ("show_elevation_profile", "requires_permit"):
@@ -768,7 +793,15 @@ async def update_admin_trip(
     for keep_field in ("availability_status", "brochure_theme", "brochure_cover_layout"):
         if changes.get(keep_field, "") is None:
             changes.pop(keep_field)
-    for list_field in ("packages", "gear_items", "vibe_badges", "trip_highlights", "hotel_details"):
+    for list_field in (
+        "packages",
+        "gear_items",
+        "vibe_badges",
+        "diet_options",
+        "best_seasons",
+        "trip_highlights",
+        "hotel_details",
+    ):
         if list_field in changes and changes[list_field] is None:
             changes[list_field] = []
     if "latitude" in changes or "longitude" in changes:
