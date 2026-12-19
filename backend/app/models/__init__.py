@@ -76,6 +76,8 @@ from app.models.field_ops import (
 )
 from app.models.finance import (
     FINANCE_CATEGORIES,
+    BatchCostEstimate,
+    CostEstimateBasis,
     FinanceApprovalStatus,
     FinanceEntry,
     FinanceEntryKind,
@@ -137,6 +139,8 @@ from app.models.waitlist import BatchWaitlistEntry
 from app.models.weather import WeatherForecastCache
 
 __all__ = [
+    "BatchCostEstimate",
+    "CostEstimateBasis",
     "BookingTransfer",
     "GearFulfilment",
     "GearFulfilmentStatus",

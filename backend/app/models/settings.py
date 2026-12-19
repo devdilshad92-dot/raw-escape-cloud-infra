@@ -173,6 +173,8 @@ class SiteSettings(TimestampMixin, Base):
     online_booking_paused_message: Mapped[str | None] = mapped_column(String(300), nullable=True)
     # Departure readiness checklist and alert thresholds (managed separately from CMS settings).
     operations_config: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Alert thresholds and suggestions (super admin only; see InsightsConfig).
+    insights_config: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     # Loyalty programme settings (super admin only; off by default).
     loyalty_config: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     # Travel credit (super admin only; off until the owner sets how long credit lasts).
