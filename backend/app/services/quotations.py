@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.core.clock import today_ist
 from app.core.exceptions import AppError, ConflictError, NotFoundError
@@ -551,5 +552,6 @@ async def build_quotation_pdf(
   {cancellation_section}
 </body>
 </html>"""
-    pdf_bytes = weasyprint.HTML(string=document_html).write_pdf()
+    # Rendering is slow CPU work, so it must not hold up every other request.
+    pdf_bytes = await run_in_threadpool(weasyprint.HTML(string=document_html).write_pdf)
     return pdf_bytes, quotation.reference

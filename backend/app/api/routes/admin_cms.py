@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps.auth import require_roles
 from app.core.database import get_db
@@ -465,7 +466,7 @@ async def admin_export_bookings_xlsx(
         source=source,
         search=search,
     )
-    data = build_bookings_xlsx(bookings)
+    data = await run_in_threadpool(build_bookings_xlsx, bookings)
     return Response(
         content=data,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -494,8 +495,10 @@ async def admin_export_bookings_pdf(
         status_filter=status_filter,
         source=source,
         search=search,
+        # Leaders print this for the field: nobody who is not coming may be on it.
+        travelling_only=True,
     )
-    data = build_manifest_pdf(bookings)
+    data = await run_in_threadpool(build_manifest_pdf, bookings)
     return Response(
         content=data,
         media_type="application/pdf",
