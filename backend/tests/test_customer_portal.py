@@ -228,6 +228,12 @@ async def test_portal_trips_scoping_and_change_requests_flow(
     assert cust_list.json()[0]["status"] == "APPROVED"
     assert cust_list.json()[0]["staffNote"] == "Approved — moving via transfer."
 
+    # The trips page is the only place customers look, so the reply must be there too.
+    answered = await client.get("/api/public/portal/trips", headers=portal_headers)
+    by_ref = {t["publicReference"]: t["changeRequests"] for t in answered.json()}
+    assert by_ref["RE-AAA1111111"][0]["status"] == "APPROVED"
+    assert by_ref["RE-AAA1111111"][0]["staffNote"] == "Approved — moving via transfer."
+
 
 async def test_portal_hides_unpaid_holds_and_limits_requests(
     client: AsyncClient, db_session: AsyncSession

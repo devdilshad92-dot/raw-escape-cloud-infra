@@ -86,4 +86,5 @@ class PortalTripSummary(CamelModel):
     total_amount_inr: int
     balance_due_inr: int
     share_token: str
-    open_change_requests: list[ChangeRequestResponse] = Field(default_factory=list)
+    # Newest first, answered ones included: this is where the customer reads the team's reply.
+    change_requests: list[ChangeRequestResponse] = Field(default_factory=list)
