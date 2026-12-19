@@ -13,6 +13,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 import { createPortal } from 'react-dom';
 import { useFocusTrap } from '../../../hooks/useFocusTrap';
 import {
+  fetchOnlineBookingStatus,
   toggleAdminBookingCheckIn,
   toggleAdminForestPermit,
   updateAdminBookingRoster,
@@ -46,6 +47,8 @@ import { describeGearLine } from '../../../utils/gear';
 import { statusBadgeClass } from '../AdminFormPrimitives';
 import { TravelerIdPhotoLinks } from '../TravelerIdPhotoLinks';
 import { MessageTemplatePicker } from '../messaging/MessageTemplatePicker';
+import { PaymentLinkControl } from '../PaymentLinkControl';
+import { PaymentProofControl } from '../PaymentProofControl';
 import { holdsSeats, isTravelling } from '../../../utils/bookingStatus';
 
 export type BookingDrawerTab = 'details' | 'timeline' | 'notes' | 'payments';
@@ -214,6 +217,24 @@ export function BookingDetailDrawer({
 
   const [receiptBusy, setReceiptBusy] = useState(false);
   const [receiptError, setReceiptError] = useState<string | null>(null);
+  const [razorpayConfigured, setRazorpayConfigured] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const token = await getToken();
+        if (!token || controller.signal.aborted) return;
+        const status = await fetchOnlineBookingStatus(token, controller.signal);
+        if (!controller.signal.aborted) {
+          setRazorpayConfigured(Boolean(status.razorpayConfigured));
+        }
+      } catch {
+        // Unknown stays unknown: no link and no wrong claim about the setup.
+      }
+    })();
+    return () => controller.abort();
+  }, [getToken]);
 
   const currentBatch = useMemo(
     () => batches.find((b) => b.id === booking.batchId),
@@ -1250,6 +1271,26 @@ export function BookingDetailDrawer({
                 </div>
               )}
 
+              {(booking.balanceDueInr ?? 0) > 0 && isTravelling(booking.status) && (
+                <section className="studio-card space-y-2" aria-label="Share payment link">
+                  <h3 className="text-sm font-semibold text-admin-gray-900">
+                    Balance payment link
+                  </h3>
+                  <PaymentLinkControl
+                    booking={booking}
+                    tripTitle={currentTrip?.title ?? null}
+                    dateRange={
+                      currentBatch
+                        ? `${formatIsoDate(currentBatch.startDate)} – ${formatIsoDate(currentBatch.endDate)}`
+                        : null
+                    }
+                    razorpayConfigured={razorpayConfigured}
+                    getToken={getToken}
+                    onShared={() => setTimeline(null)}
+                  />
+                </section>
+              )}
+
               <section className="studio-card space-y-3" aria-label="Captured payments and refunds">
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-admin-gray-900">
                   <IndianRupee className="h-4 w-4 text-admin-gray-500" aria-hidden="true" />
@@ -1283,14 +1324,36 @@ export function BookingDetailDrawer({
                       ) : (
                         <ul className="divide-y divide-admin-gray-100 rounded-xl border border-admin-gray-200 px-3">
                           {(payments?.payments ?? []).map((p) => (
-                            <li key={p.id} className="py-2.5">
-                              <p className="text-sm font-medium text-admin-gray-900">
-                                {PAYMENT_PURPOSE_LABELS[p.purpose] ?? 'Payment'}:{' '}
-                                {formatInrDecimal(p.amountPaise / 100)}
-                              </p>
-                              <p className="font-mono text-xs text-admin-gray-500 tabular-nums">
-                                {p.provider} · {formatDateTimeIst(p.capturedAt)}
-                              </p>
+                            <li key={p.id} className="space-y-2 py-2.5">
+                              <div>
+                                <p className="text-sm font-medium text-admin-gray-900">
+                                  {PAYMENT_PURPOSE_LABELS[p.purpose] ?? 'Payment'}:{' '}
+                                  {formatInrDecimal(p.amountPaise / 100)}
+                                </p>
+                                <p className="font-mono text-xs text-admin-gray-500 tabular-nums">
+                                  {p.provider} · {formatDateTimeIst(p.capturedAt)}
+                                </p>
+                              </div>
+                              {p.isOffline && (
+                                <PaymentProofControl
+                                  bookingId={booking.id}
+                                  paymentId={p.id}
+                                  hasProof={Boolean(p.hasProof)}
+                                  getToken={getToken}
+                                  onProofChanged={(pid, hasProof) => {
+                                    setPayments((prev) =>
+                                      prev
+                                        ? {
+                                            ...prev,
+                                            payments: prev.payments.map((row) =>
+                                              row.id === pid ? { ...row, hasProof } : row,
+                                            ),
+                                          }
+                                        : prev,
+                                    );
+                                  }}
+                                />
+                              )}
                             </li>
                           ))}
                         </ul>

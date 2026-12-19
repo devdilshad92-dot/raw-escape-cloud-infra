@@ -5,6 +5,7 @@ import type { AdminBookingSummary, BalancePaymentMethod } from '../../types/admi
 import { rosterWhatsAppUrl } from '../../utils/rosterLink';
 import { statusBadgeClass } from './AdminFormPrimitives';
 import { TravelerIdPhotoLinks } from './TravelerIdPhotoLinks';
+import { PaymentProofControl } from './PaymentProofControl';
 import { formatInr } from '../../utils/tripPackages';
 import { isTravelling } from '../../utils/bookingStatus';
 
@@ -40,6 +41,7 @@ export function AdminBookingRosterCard({
   const [busy, setBusy] = useState<'permit' | 'balance' | null>(null);
   const [pickMethod, setPickMethod] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [justPaidPaymentId, setJustPaidPaymentId] = useState<string | null>(null);
   const permit = Boolean(booking.forestPermitTaken);
   const balance = booking.balanceDueInr ?? 0;
   const isActive = isTravelling(booking.status);
@@ -51,7 +53,11 @@ export function AdminBookingRosterCard({
     try {
       const token = await getToken();
       if (!token) throw new Error('Session expired. Sign in again.');
-      onUpdated(await action(token));
+      const updated = await action(token);
+      onUpdated(updated);
+      if (kind === 'balance' && updated.latestOfflinePaymentId) {
+        setJustPaidPaymentId(updated.latestOfflinePaymentId);
+      }
       setPickMethod(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Update failed.');
@@ -147,6 +153,18 @@ export function AdminBookingRosterCard({
         Send Roster Link on WhatsApp
       </a>
       <TravelerIdPhotoLinks booking={booking} getToken={getToken} />
+      {justPaidPaymentId && (
+        <div className="mt-2 space-y-1 rounded-xl border border-admin-green-200 bg-admin-green-50 p-2.5">
+          <p className="text-xs font-semibold text-admin-green-900">Balance recorded. Attach proof (optional):</p>
+          <PaymentProofControl
+            key={justPaidPaymentId}
+            bookingId={booking.id}
+            paymentId={justPaidPaymentId}
+            hasProof={Boolean(booking.latestOfflinePaymentHasProof)}
+            getToken={getToken}
+          />
+        </div>
+      )}
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-700">
           {error}

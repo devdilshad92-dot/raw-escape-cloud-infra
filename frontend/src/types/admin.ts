@@ -189,6 +189,8 @@ export interface AdminSettingsRecord extends AdminSettingsPayload {
 export interface OnlineBookingStatus {
   enabled: boolean;
   message: string | null;
+  /** Whether Razorpay keys are configured on the server (keys themselves are never sent). */
+  razorpayConfigured?: boolean;
 }
 
 /** Landing page social gallery photo (`AdminSocialGalleryItemResponse`). */
@@ -551,6 +553,9 @@ export interface AdminBookingSummary {
   gearAddons?: GearAddon[];
   /** Captured gear (ADDONS) payments; refundable even after the booking is cancelled. */
   gearPayments?: AdminGearPayment[];
+  /** Most recent captured offline payment id, if any (for attaching payment proof). */
+  latestOfflinePaymentId?: string | null;
+  latestOfflinePaymentHasProof?: boolean;
   addonsTotalInr?: number;
   manualDiscountInr?: number;
   manualDiscountReason?: string | null;
@@ -762,6 +767,7 @@ export type UploadCategory =
   | 'trip_gallery'
   | 'social_moment'
   | 'expense_receipt'
+  | 'payment_proof'
   | 'invoice'
   | 'customer_document';
 

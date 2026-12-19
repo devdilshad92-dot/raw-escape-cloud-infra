@@ -66,6 +66,8 @@ export interface BookingPaymentLine {
   provider: string;
   amountPaise: number;
   capturedAt: string;
+  isOffline?: boolean;
+  hasProof?: boolean;
 }
 
 export interface BookingRefundLine {

@@ -36,6 +36,7 @@ import { BookingDetailDrawer } from './bookings/BookingDetailDrawer';
 import { SavedViewsBar } from './bookings/SavedViewsBar';
 import { paginateItems, TablePagination } from './TablePagination';
 import { TravelerIdPhotoLinks } from './TravelerIdPhotoLinks';
+import { PaymentProofControl } from './PaymentProofControl';
 import {
   ADMIN_TABLE_ACTION_BTN,
   ADMIN_TABLE_TD,
@@ -274,6 +275,12 @@ export function AdminBookingsSection({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkFailures, setBulkFailures] = useState<Array<{ ref: string; error: string }>>([]);
+  const [proofPrompt, setProofPrompt] = useState<{
+    bookingId: string;
+    publicReference: string;
+    paymentId: string;
+    hasProof: boolean;
+  } | null>(null);
 
   useEffect(() => {
     setSelectedIds(new Set());
@@ -749,6 +756,14 @@ export function AdminBookingsSection({
       setBalanceAmountInr('');
       setBalanceReference('');
       setFeedback(`Recorded ₹${parsedAmount.toLocaleString('en-IN')} payment for ${updated.publicReference}.`);
+      if (updated.latestOfflinePaymentId) {
+        setProofPrompt({
+          bookingId: updated.id,
+          publicReference: updated.publicReference,
+          paymentId: updated.latestOfflinePaymentId,
+          hasProof: Boolean(updated.latestOfflinePaymentHasProof),
+        });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to record the balance payment.');
     } finally {
@@ -848,6 +863,36 @@ export function AdminBookingsSection({
           </button>
         </div>
       </div>
+
+      {proofPrompt && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-admin-green-200 bg-admin-green-50 p-4"
+        >
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-admin-green-900">
+              Payment recorded for {proofPrompt.publicReference}. Attach payment proof (optional):
+            </p>
+            <PaymentProofControl
+              key={proofPrompt.paymentId}
+              bookingId={proofPrompt.bookingId}
+              paymentId={proofPrompt.paymentId}
+              hasProof={proofPrompt.hasProof}
+              getToken={getToken}
+              onProofChanged={(_pid, hasProof) =>
+                setProofPrompt((prev) => (prev ? { ...prev, hasProof } : prev))
+              }
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setProofPrompt(null)}
+            className="min-h-[44px] rounded-xl border border-admin-green-300 bg-white px-3 text-sm font-semibold text-admin-green-800"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <div data-testid="bookings-kpi-strip" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
         {[
