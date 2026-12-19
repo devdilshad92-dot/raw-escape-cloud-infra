@@ -1297,7 +1297,7 @@ Finance entries linked to a vendor bill cannot be edited or deleted through `PAT
 
 ### Expense approvals
 
-- `OperationsConfig` adds `expenseApprovalThresholdInr: int | null` (default `null` = approvals OFF). Only `finance_manager` or `super_admin` may change this field (`403` for `operations_manager`).
+- `OperationsConfig` adds `expenseApprovalThresholdInr: int | null` (default `null` = approvals OFF). Only `super_admin` may change it, because the settings route itself is limited to operations and super admin (`403` when operations sends a different value). Leaving the field out keeps the stored value.
 - When set, an `EXPENSE` above the threshold created by a non-finance user starts as `PENDING`; finance and super admin entries are auto-approved.
 - `PENDING` and `REJECTED` entries are excluded from all profit, summary, and export totals. Batch P&L exposes `pendingExpensesPaise`.
 - Editing a `PENDING` or `REJECTED` entry resubmits it as `PENDING`. Editing an `APPROVED` entry above the threshold as a non-finance user returns it to `PENDING`.
@@ -1313,7 +1313,7 @@ Finance entries linked to a vendor bill cannot be edited or deleted through `PAT
 
 | Method | Path | Role | Success | Response | Notes |
 | --- | --- | --- | --- | --- | --- |
-| GET | `/api/admin/finance/receivables` | `finance_manager`, `operations_manager` | 200 | `ReceivablesResponse` | `CONFIRMED` / `PARTIALLY_REFUNDED` bookings with `balanceDueInr > 0`, bucketed by IST days to departure (`overdue`, `0-3`, `4-7`, `8-30`, `later`) |
+| GET | `/api/admin/finance/receivables` | `finance_manager`, `operations_manager` | 200 | `ReceivablesResponse` | `CONFIRMED` / `COMPLETED` / `PARTIALLY_REFUNDED` bookings with `balanceDueInr > 0`, bucketed by IST days to departure (`overdue`, `0-3`, `4-7`, `8-30`, `later`) |
 | GET | `/api/admin/finance/receivables.xlsx` | `finance_manager`, `operations_manager` | 200 | `.xlsx` workbook | Formula-sanitized Excel aging export |
 
 ### Internal payment reconciliation
