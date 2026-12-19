@@ -102,3 +102,81 @@ export async function logoutAdmin(): Promise<void> {
   });
 }
 
+export interface AdminSessionSummary {
+  id: string;
+  createdAt: string;
+  lastUsedAt: string;
+  deviceLabel: string;
+  current: boolean;
+}
+
+/**
+ * List the signed-in administrator's live sign-in sessions (newest last-used first).
+ */
+export async function fetchAdminSessions(
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<AdminSessionSummary[]> {
+  const response = await apiFetch(`${API_BASE_URL}/api/admin/auth/sessions`, {
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    signal,
+  });
+
+  if (!response.ok) {
+    throw await toAdminAuthError(response, 'Unable to load sign-in sessions.');
+  }
+
+  const data = (await response.json()) as { sessions?: AdminSessionSummary[] };
+  return Array.isArray(data.sessions) ? data.sessions : [];
+}
+
+/**
+ * Revoke one other live sign-in session owned by the caller.
+ */
+export async function revokeAdminSession(
+  accessToken: string,
+  sessionId: string,
+): Promise<void> {
+  const response = await apiFetch(
+    `${API_BASE_URL}/api/admin/auth/sessions/${encodeURIComponent(sessionId)}`,
+    {
+      method: 'DELETE',
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+    },
+  );
+
+  if (!response.ok) {
+    throw await toAdminAuthError(response, 'Unable to end session.');
+  }
+}
+
+/**
+ * Revoke every other live sign-in session owned by the caller.
+ */
+export async function revokeOtherAdminSessions(
+  accessToken: string,
+): Promise<{ revokedCount: number }> {
+  const response = await apiFetch(`${API_BASE_URL}/api/admin/auth/sessions/revoke-others`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+  });
+
+  if (!response.ok) {
+    throw await toAdminAuthError(response, 'Unable to sign out other devices.');
+  }
+
+  return (await response.json()) as { revokedCount: number };
+}
+
