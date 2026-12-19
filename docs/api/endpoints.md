@@ -1526,3 +1526,35 @@ Each pass claims subjects by inserting `automation_runs` with a unique `dedupe_k
 - A stale lead counts again only after it was updated and went quiet once more. Waitlist rules act at most once per departure per day.
 - Notifications never contain customer names. They open the lead, booking or departure only for staff who may see it; trek leaders are told only about departures they lead.
 - Tasks for a suspended person are created unassigned. Tags follow the customer rules (24 characters, 10 per customer) and need a lead or booking trigger.
+
+## WhatsApp Desk drafts, payment link & payment proof
+
+### Server-side WhatsApp Desk drafts
+
+Drafts are stored in PostgreSQL (`desk_drafts`), never in browser storage, hold no seats, and expire 7 days after the last save. Drafts are strictly owner-only for every role, including `super_admin` (`404` otherwise). Each admin may keep up to 20 active drafts (`409` on overflow). Expired drafts are purged whenever the owner lists/creates and by `app.workers.reservation_expiry`. Audit logs record only IDs, never draft payloads.
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/desk/drafts` | `operations_manager`, `trek_leader` | 200 | `DeskDraftResponse[]` | Purges caller's expired drafts first; returns newest-updated first |
+| POST | `/api/admin/desk/drafts` | `operations_manager`, `trek_leader` | 201 / 404 / 409 / 422 | `DeskDraftResponse` | Validates `batchId` exists if provided; locks owner row to enforce max 20 |
+| PUT | `/api/admin/desk/drafts/{draftId}` | `operations_manager`, `trek_leader` | 200 / 404 / 422 | `DeskDraftResponse` | Owner only; resets `expiresAt` to +7 days |
+| DELETE | `/api/admin/desk/drafts/{draftId}` | `operations_manager`, `trek_leader` | 204 / 404 | — | Owner only |
+
+### Balance payment link sharing
+
+`GET /api/admin/online-booking` and `PUT /api/admin/online-booking` now include `razorpayConfigured` (boolean; keys themselves are never returned). The UI disables/explains payment link sharing when `razorpayConfigured` is `false`.
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| POST | `/api/admin/bookings/{bookingId}/payment-link-shared` | `operations_manager`, `finance_manager`, `trek_leader` | 200 / 404 / 409 | `PaymentLinkSharedResponse` | Requires `CONFIRMED`/`PARTIALLY_REFUNDED`, `balanceDueInr > 0`, and Razorpay configured (`409` otherwise). Trek leaders scoped to coordinated batches (`404`). Logs `booking.payment_link_shared` audit/timeline entry without phone or name; never marks paid |
+
+### Private offline payment proof
+
+Staff can attach one JPEG, PNG, WebP, or PDF (max 5 MB) to any captured `offline_*` payment using the private S3 upload pipeline (`POST /api/admin/upload-url` with `category: "payment_proof"`). Allowed roles: `super_admin`, `operations_manager`, `finance_manager`, `trek_leader` (trek leaders scoped to coordinated batches).
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| PUT | `/api/admin/bookings/{bookingId}/payments/{paymentId}/proof` | `operations_manager`, `finance_manager`, `trek_leader` | 200 / 404 / 409 / 413 / 422 | `PaymentProofResponse` | Verifies object key pattern and runs S3 HEAD check (existence, MIME, ≤5 MB). Offline payments only (`409` for Razorpay). Replacing is allowed and audited (`payment.proof_replaced`); old object left for lifecycle cleanup |
+| GET | `/api/admin/bookings/{bookingId}/payments/{paymentId}/proof-url` | `operations_manager`, `finance_manager`, `trek_leader` | 200 / 404 / 503 | `IdPhotoViewUrlResponse` | Short-lived presigned GET URL; audited as `payment.proof_viewed`. Never public or returned in customer responses |
+
+`GET /api/admin/bookings/{bookingId}/payments` adds `isOffline` and `hasProof` to each payment line (never `proofObjectKey`). `AdminBookingSummaryResponse` adds `latestOfflinePaymentId` and `latestOfflinePaymentHasProof` for immediate post-booking proof attachment.

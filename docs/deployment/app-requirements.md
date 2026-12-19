@@ -21,7 +21,7 @@ Notes for whoever builds the deployment. These are requirements of the applicati
 
 ## Storage permissions
 
-The application role needs `PutObject`, `GetObject` and `DeleteObject` on the public media prefix (deleting from the media library removes the file), and `PutObject` and `GetObject` on the private prefix.
+The application role needs `PutObject`, `GetObject` and `DeleteObject` on the public media prefix (deleting from the media library removes the file), and `PutObject` and `GetObject` on the private prefix. `GetObject` also covers the check made after a payment proof is uploaded. Expired desk drafts are deleted by the existing reservation expiry job.
 
 ## Settings added by the admin work
 
