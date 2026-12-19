@@ -6,6 +6,7 @@ import { rosterWhatsAppUrl } from '../../utils/rosterLink';
 import { statusBadgeClass } from './AdminFormPrimitives';
 import { TravelerIdPhotoLinks } from './TravelerIdPhotoLinks';
 import { formatInr } from '../../utils/tripPackages';
+import { isTravelling } from '../../utils/bookingStatus';
 
 const BALANCE_METHODS: Array<{ value: BalancePaymentMethod; label: string }> = [
   { value: 'UPI', label: 'UPI' },
@@ -41,7 +42,7 @@ export function AdminBookingRosterCard({
   const [error, setError] = useState<string | null>(null);
   const permit = Boolean(booking.forestPermitTaken);
   const balance = booking.balanceDueInr ?? 0;
-  const isActive = booking.status === 'CONFIRMED';
+  const isActive = isTravelling(booking.status);
   const rosterCount = booking.travelers?.length ?? 0;
 
   const run = async (kind: 'permit' | 'balance', action: (token: string) => Promise<AdminBookingSummary>) => {

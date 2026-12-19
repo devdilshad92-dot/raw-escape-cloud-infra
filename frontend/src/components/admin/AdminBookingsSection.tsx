@@ -46,6 +46,7 @@ import {
   statusBadgeClass,
   StudioFormHeader,
 } from './AdminFormPrimitives';
+import { holdsSeats, isTravelling } from '../../utils/bookingStatus';
 
 interface AdminBookingsSectionProps {
   bookings: AdminBookingSummary[];
@@ -156,6 +157,11 @@ function useIsMobileViewport(): boolean {
   }, []);
 
   return isMobile;
+}
+
+/** Travelling customers, and cancelled ones who had paid: the server checks what is left. */
+function canRefundBookingPayment(booking: AdminBookingSummary): boolean {
+  return isTravelling(booking.status) || (booking.status === 'CANCELLED' && Boolean(booking.confirmedAt));
 }
 
 /** Captured gear payments with money left to refund. */
@@ -378,7 +384,7 @@ export function AdminBookingsSection({
     let taken = 0;
     let total = 0;
     for (const b of scopedBookings) {
-      if (b.status !== 'CONFIRMED' && b.status !== 'COMPLETED') continue;
+      if (!holdsSeats(b.status)) continue;
       total += b.seatCount;
       if (b.forestPermitTaken) taken += b.seatCount;
     }
@@ -387,7 +393,7 @@ export function AdminBookingsSection({
 
   const filteredBookings = permitPendingOnly
     ? scopedBookings.filter(
-        (b) => (b.status === 'CONFIRMED' || b.status === 'COMPLETED') && !b.forestPermitTaken,
+        (b) => holdsSeats(b.status) && !b.forestPermitTaken,
       )
     : scopedBookings;
 
@@ -400,7 +406,7 @@ export function AdminBookingsSection({
 
     for (const b of filteredBookings) {
       collectedAmountInr += getCollectedAmountInr(b);
-      if (b.status === 'CONFIRMED' || b.status === 'COMPLETED') {
+      if (holdsSeats(b.status)) {
         confirmedSeats += b.seatCount;
         pendingBalanceInr += b.balanceDueInr ?? 0;
         eligibleCheckInCount += 1;
@@ -1128,15 +1134,15 @@ export function AdminBookingsSection({
               const trip = batch ? tripsById.get(batch.tripId) : undefined;
               const showCheckIn =
                 canToggleFieldOps &&
-                (booking.status === 'CONFIRMED' || booking.status === 'COMPLETED');
+                holdsSeats(booking.status);
               const showRecordBalance =
                 canRecordBalance &&
-                booking.status === 'CONFIRMED' &&
+                isTravelling(booking.status) &&
                 (booking.balanceDueInr ?? 0) > 0;
-              const showComplete = canUpdateStatus && booking.status === 'CONFIRMED';
+              const showComplete = canUpdateStatus && isTravelling(booking.status);
               const showRefund =
                 canInitiateRefund &&
-                (booking.status === 'CONFIRMED' || refundableGearPayments(booking).length > 0);
+                (canRefundBookingPayment(booking) || refundableGearPayments(booking).length > 0);
               const showCancel =
                 canUpdateStatus &&
                 booking.status !== 'CANCELLED' &&
@@ -1498,14 +1504,14 @@ export function AdminBookingsSection({
                     </div>
                   </td>
                   {(canUpdateStatus || canInitiateRefund || canRecordBalance || canToggleFieldOps) && (() => {
-                    const showComplete = canUpdateStatus && booking.status === 'CONFIRMED';
+                    const showComplete = canUpdateStatus && isTravelling(booking.status);
                     const showRecordBalance =
                       canRecordBalance &&
-                      booking.status === 'CONFIRMED' &&
+                      isTravelling(booking.status) &&
                       (booking.balanceDueInr ?? 0) > 0;
                     const showRefund =
                       canInitiateRefund &&
-                      (booking.status === 'CONFIRMED' || refundableGearPayments(booking).length > 0);
+                      (canRefundBookingPayment(booking) || refundableGearPayments(booking).length > 0);
                     const showCancel =
                       canUpdateStatus &&
                       booking.status !== 'CANCELLED' &&
@@ -1537,7 +1543,7 @@ export function AdminBookingsSection({
                           </button>
                         )}
                         {canToggleFieldOps &&
-                          (booking.status === 'CONFIRMED' || booking.status === 'COMPLETED') && (
+                          holdsSeats(booking.status) && (
                             <button
                               type="button"
                               disabled={isBusy}
@@ -1808,7 +1814,7 @@ export function AdminBookingsSection({
             <label className="flex flex-col gap-1 max-w-md">
               <span className="font-label text-label-sm text-admin-gray-500">Payment to refund</span>
               <select value={refundPaymentId} onChange={(e) => setRefundPaymentId(e.target.value)}>
-                {refundTarget.status === 'CONFIRMED' && <option value="">Booking payment</option>}
+                {canRefundBookingPayment(refundTarget) && <option value="">Booking payment</option>}
                 {refundableGearPayments(refundTarget).map((p) => (
                   <option key={p.id} value={p.id}>
                     Gear add-ons ₹{(p.amountPaise / 100).toLocaleString('en-IN')} (₹
@@ -2091,7 +2097,7 @@ export function AdminBookingsSection({
           onRequestRefund={(b) => {
             setRefundTarget(b);
             setRefundPaymentId(
-              b.status === 'CONFIRMED' ? '' : (refundableGearPayments(b)[0]?.id ?? ''),
+              canRefundBookingPayment(b) ? '' : (refundableGearPayments(b)[0]?.id ?? ''),
             );
             setRefundAmountInr('');
             setStatusTarget(null);

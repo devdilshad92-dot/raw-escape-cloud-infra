@@ -8,6 +8,7 @@ import { todayIst } from '../../utils/batchLifecycle';
 import { formatInr } from '../../utils/tripPackages';
 import { AdminFinancePnlPanel } from './AdminFinancePnlPanel';
 import { AttentionList } from './AttentionList';
+import { holdsSeats, isTravelling } from '../../utils/bookingStatus';
 
 interface AdminOverviewSectionProps {
   trips: AdminTrip[];
@@ -88,17 +89,17 @@ export function AdminOverviewSection({
   const occupancyPct =
     totalCapacity > 0 ? Math.round((totalOccupied / totalCapacity) * 1000) / 10 : 0;
 
-  const confirmedCount = bookings.filter((b) => b.status === 'CONFIRMED').length;
+  const confirmedCount = bookings.filter((b) => isTravelling(b.status)).length;
   const activeHoldCount = bookings.filter(
     (b) => b.status === 'RESERVED' || b.status === 'PAYMENT_PENDING',
   ).length;
   const confirmedRevenue = bookings
-    .filter((b) => b.status === 'CONFIRMED')
-    .reduce((acc, b) => acc + b.totalAmountInr, 0);
+    .filter((b) => holdsSeats(b.status))
+    .reduce((acc, b) => acc + (b.amountPaidInr ?? 0), 0);
   const pendingBalance = telemetry?.pendingBalanceDueInr ?? 0;
   const today = todayIst();
   const activeBatchCount = batches.filter((b) => b.endDate >= today && b.status !== 'CANCELLED').length;
-  const permitsPending = bookings.filter((b) => b.status === 'CONFIRMED' && !b.forestPermitTaken).length;
+  const permitsPending = bookings.filter((b) => isTravelling(b.status) && !b.forestPermitTaken).length;
   const quickLinks: Array<{ tab: AdminTabKey; title: string; hint: string }> = [
     { tab: 'offline' as const, title: 'WhatsApp Offline Desk', hint: 'Log direct bookings & send roster links' },
     { tab: 'batches' as const, title: `${activeBatchCount} Active Batches`, hint: 'Manage seat caps & departure dates' },

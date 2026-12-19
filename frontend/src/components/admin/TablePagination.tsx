@@ -88,7 +88,7 @@ export function TablePagination({
               onPageSizeChange(Number(e.target.value));
               onPageChange(1);
             }}
-            className="min-h-[36px] rounded-md border border-admin-gray-200 bg-white px-gutter-sm font-mono text-mono-sm text-admin-gray-900"
+            className="min-h-[44px] sm:min-h-[36px] rounded-md border border-admin-gray-200 bg-white px-gutter-sm font-mono text-mono-sm text-admin-gray-900"
           >
             {pageSizeOptions.map((size) => (
               <option key={size} value={size}>
@@ -104,7 +104,7 @@ export function TablePagination({
           type="button"
           onClick={() => onPageChange(safePage - 1)}
           disabled={safePage <= 1}
-          className="min-h-[36px] rounded-md border border-admin-gray-200 bg-white px-3 font-label text-label-sm text-admin-gray-900 hover:bg-admin-gray-100 disabled:opacity-45 disabled:pointer-events-none transition-colors"
+          className="min-h-[44px] sm:min-h-[36px] rounded-md border border-admin-gray-200 bg-white px-3 font-label text-label-sm text-admin-gray-900 hover:bg-admin-gray-100 disabled:opacity-45 disabled:pointer-events-none transition-colors"
         >
           Previous
         </button>
@@ -145,7 +145,7 @@ export function TablePagination({
           type="button"
           onClick={() => onPageChange(safePage + 1)}
           disabled={safePage >= totalPages}
-          className="min-h-[36px] rounded-md border border-admin-gray-200 bg-white px-3 font-label text-label-sm text-admin-gray-900 hover:bg-admin-gray-100 disabled:opacity-45 disabled:pointer-events-none transition-colors"
+          className="min-h-[44px] sm:min-h-[36px] rounded-md border border-admin-gray-200 bg-white px-3 font-label text-label-sm text-admin-gray-900 hover:bg-admin-gray-100 disabled:opacity-45 disabled:pointer-events-none transition-colors"
         >
           Next
         </button>

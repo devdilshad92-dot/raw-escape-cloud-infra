@@ -46,6 +46,7 @@ import { describeGearLine } from '../../../utils/gear';
 import { statusBadgeClass } from '../AdminFormPrimitives';
 import { TravelerIdPhotoLinks } from '../TravelerIdPhotoLinks';
 import { MessageTemplatePicker } from '../messaging/MessageTemplatePicker';
+import { holdsSeats, isTravelling } from '../../../utils/bookingStatus';
 
 export type BookingDrawerTab = 'details' | 'timeline' | 'notes' | 'payments';
 
@@ -226,7 +227,7 @@ export function BookingDetailDrawer({
   const canNoShowToday =
     canMarkNoShow &&
     Boolean(currentBatch && currentBatch.startDate <= today) &&
-    (booking.status === 'CONFIRMED' || booking.status === 'COMPLETED');
+    holdsSeats(booking.status);
 
   // Open future batches of the same trip with enough seats left.
   const transferTargets = useMemo(() => {
@@ -736,7 +737,7 @@ export function BookingDetailDrawer({
                 <h3 className="text-sm font-semibold text-admin-gray-900">Actions</h3>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {canToggleFieldOps &&
-                    (booking.status === 'CONFIRMED' || booking.status === 'COMPLETED') && (
+                    holdsSeats(booking.status) && (
                       <button
                         type="button"
                         disabled={isBusy}
@@ -747,7 +748,7 @@ export function BookingDetailDrawer({
                       </button>
                     )}
                   {canToggleFieldOps &&
-                    (booking.status === 'CONFIRMED' || booking.status === 'COMPLETED') && (
+                    holdsSeats(booking.status) && (
                     <button
                       type="button"
                       disabled={isBusy}
@@ -758,7 +759,7 @@ export function BookingDetailDrawer({
                     </button>
                   )}
                   {canRecordBalance &&
-                    booking.status === 'CONFIRMED' &&
+                    isTravelling(booking.status) &&
                     (booking.balanceDueInr ?? 0) > 0 &&
                     onRequestBalance && (
                       <button
@@ -772,7 +773,7 @@ export function BookingDetailDrawer({
                         Record Balance
                       </button>
                     )}
-                  {canUpdateStatus && booking.status === 'CONFIRMED' && onRequestStatus && (
+                  {canUpdateStatus && isTravelling(booking.status) && onRequestStatus && (
                     <button
                       type="button"
                       onClick={() => {
@@ -784,7 +785,10 @@ export function BookingDetailDrawer({
                       Mark Completed
                     </button>
                   )}
-                  {canInitiateRefund && booking.status === 'CONFIRMED' && onRequestRefund && (
+                  {canInitiateRefund &&
+                    (isTravelling(booking.status) ||
+                      (booking.status === 'CANCELLED' && booking.confirmedAt)) &&
+                    onRequestRefund && (
                     <button
                       type="button"
                       onClick={() => {
@@ -814,7 +818,7 @@ export function BookingDetailDrawer({
                 </div>
 
                 {/* Transfer section (ops only, confirmed bookings) */}
-                {canTransferBookings && booking.status === 'CONFIRMED' && (
+                {canTransferBookings && isTravelling(booking.status) && (
                   <div className="border-t border-admin-gray-200 pt-3">
                     <button
                       type="button"

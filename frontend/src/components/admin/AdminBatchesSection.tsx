@@ -35,6 +35,7 @@ import {
   statusBadgeClass,
   StudioFormHeader,
 } from './AdminFormPrimitives';
+import { isTravelling } from '../../utils/bookingStatus';
 
 interface AdminBatchesSectionProps {
   batches: AdminBatch[];
@@ -79,7 +80,7 @@ export function AdminBatchesSection({
   const permitByBatch = useMemo(() => {
     const map = new Map<string, { taken: number; total: number }>();
     for (const b of bookings) {
-      if (b.status !== 'CONFIRMED') continue;
+      if (!isTravelling(b.status)) continue;
       const row = map.get(b.batchId) ?? { taken: 0, total: 0 };
       row.total += b.seatCount;
       if (b.forestPermitTaken) row.taken += b.seatCount;
