@@ -1558,3 +1558,48 @@ Staff can attach one JPEG, PNG, WebP, or PDF (max 5 MB) to any captured `offline
 | GET | `/api/admin/bookings/{bookingId}/payments/{paymentId}/proof-url` | `operations_manager`, `finance_manager`, `trek_leader` | 200 / 404 / 503 | `IdPhotoViewUrlResponse` | Short-lived presigned GET URL; audited as `payment.proof_viewed`. Never public or returned in customer responses |
 
 `GET /api/admin/bookings/{bookingId}/payments` adds `isOffline` and `hasProof` to each payment line (never `proofObjectKey`). `AdminBookingSummaryResponse` adds `latestOfflinePaymentId` and `latestOfflinePaymentHasProof` for immediate post-booking proof attachment.
+
+## Staff availability, reimbursements & notification preferences
+
+### Staff availability (time off)
+
+Table `staff_time_off` stores unavailable date ranges (`endDate >= startDate`, max 60 days, not more than 365 days ahead, optional `note` max 160 chars). Overlapping entries for the same staff member return `409`. All mutations write an `AuditLog` entry without note text.
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/availability/mine?from=&to=` | Any authenticated admin | 200 | `StaffTimeOffResponse[]` | Own time off entries only |
+| POST | `/api/admin/availability/mine` | Any authenticated admin | 201 / 409 / 422 | `StaffTimeOffResponse` | Add own time off |
+| PATCH | `/api/admin/availability/mine/{entryId}` | Any authenticated admin | 200 / 404 / 409 / 422 | `StaffTimeOffResponse` | Edit own time off |
+| DELETE | `/api/admin/availability/mine/{entryId}` | Any authenticated admin | 204 / 404 | — | Delete own time off |
+| GET | `/api/admin/availability?from=&to=` | `operations_manager`, `super_admin` | 200 / 422 | `AvailabilityBoardResponse` | Max 62-day window (defaults to 14 days from today IST); returns each active staff member's time off and coordinated departures |
+| POST | `/api/admin/availability` | `operations_manager`, `super_admin` | 201 / 404 / 409 / 422 | `StaffTimeOffResponse` | Add time off for any active staff member |
+| DELETE | `/api/admin/availability/{entryId}` | `operations_manager`, `super_admin` | 204 / 404 | — | Delete any time off entry |
+| GET | `/api/admin/batches/{batchId}/coordinator/check?coordinatorId=` | `operations_manager`, `super_admin` (`can_manage_batches`) | 200 / 404 | `CoordinatorWarning[]` | Pre-check overlap (`overlap_batch`) and time-off (`time_off`) warnings before saving |
+
+`PUT /api/admin/batches/{batchId}/coordinator` warns and never blocks, returning both `warnings: string[]` and typed `warningItems: CoordinatorWarning[]`.
+
+`GET /api/admin/attention` includes `coordinator_on_leave` (`severity: "high"`, `tab: "departures"`) for non-cancelled departures in the next 7 days whose coordinator has overlapping time off.
+
+### Expense reimbursements
+
+`FinanceEntry` (`EXPENSE` or `OVERHEAD` only; `MARGIN` rejected with `422`) supports optional `paidByAdminId`, `reimbursedAt`, `reimbursedByAdminId`, `reimbursementMethod` (`CASH`, `UPI`, `BANK_TRANSFER`), and `reimbursementReference` (max 120 chars).
+
+- Finance managers and super admins may pick any active staff member as `paidByAdminId`; other staff who can log expenses may only set themselves, and may not change or clear someone else's `paidByAdminId` (`403` otherwise). Sending the unchanged value is always allowed.
+- Reimbursed entries cannot be edited, deleted, or rejected (`409`).
+- Rejected entries are never counted as owed.
+- Reimbursing does not alter expense totals or P&L net profit (the expense is already counted when approved).
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/reimbursements/staff` | `operations_manager`, `finance_manager`, `super_admin` (`can_manage_expenses`) | 200 | `ReimbursementStaffOption[]` | Finance/super see all active staff; others see only themselves |
+| GET | `/api/admin/reimbursements?state=open\|paid\|all` | Any authenticated admin | 200 | `ReimbursementsListResponse` | Finance/super see all + per-person totals; others see only their own |
+| POST | `/api/admin/reimbursements/pay` | `finance_manager`, `super_admin` | 200 / 404 / 409 / 422 | `ReimbursementPayResponse` | Locks rows in `id` order; all-or-nothing; `APPROVED` and unpaid only; one person per call; finance cannot pay their own (`409`); super admin may. Audited (`reimbursement.paid`) and sends locked `reimbursement.paid` notification |
+
+### Notification preferences
+
+Table `admin_notification_prefs` stores per-admin muted kinds (`muted_kinds` JSON list). Unknown kinds are ignored. Locked kinds (`task.assigned`, `reimbursement.paid`, `security`) can never be muted. `notify()` accepts a prefetched `muted_by_admin` map so loops execute zero extra queries per recipient.
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/notifications/preferences` | Any authenticated admin | 200 | `NotificationPreferencesResponse` | Returns only kinds the caller's role can receive, with `locked` and `enabled` flags |
+| PUT | `/api/admin/notifications/preferences` | Any authenticated admin | 200 | `NotificationPreferencesResponse` | Body `{ mutedKinds: string[] }`. Ignores unknown kinds and never mutes locked kinds. Audited |

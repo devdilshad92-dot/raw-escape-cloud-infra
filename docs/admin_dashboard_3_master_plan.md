@@ -41,19 +41,19 @@ Component names are in `frontend/src/components/admin/`; services are in `backen
 | 1 | Usability and navigation | Built | None |
 | 2 | Overview and attention center | Built | None |
 | 3 | Global search and palette | Built | None |
-| 4 | WhatsApp Desk | Partial | Saved drafts, receipt upload, payment link |
+| 4 | WhatsApp Desk | Built | None |
 | 5 | Booking management | Partial | Cancelling part of a group waits for a refund policy |
 | 6 | Departure Center | Built | None |
 | 7 | Traveller check-in | Built | None |
 | 8 | Trek leader mobile | Built | None |
 | 9 | Transport and accommodation | Built | None |
-| 10 | Calendar and capacity | Partial | Booking cutoff, blocked seats |
+| 10 | Calendar and capacity | Built | None |
 | 11 | Customer CRM | Built | None |
 | 12 | Sales pipeline and quotations | Built | None |
 | 13 | WhatsApp templates | Built | None |
 | 14 | Communication automation | Partial, External | Meta template approval, delivery status, automatic reminders |
 | 15 | Finance and expenses | Partial, Approval | GST invoices wait for registration |
-| 16 | Vendors | Built | Correcting a wrongly recorded vendor payment |
+| 16 | Vendors | Built | None |
 | 17 | Loyalty and referrals | Built | Off until the owner sets the rates |
 | 18 | Marketing campaigns | Partial, External | Automatic sending, email, attribution |
 | 19 | Automation builder | Built | Needs the scheduled worker on the server; rules are off by default |
@@ -64,12 +64,12 @@ Component names are in `frontend/src/components/admin/`; services are in `backen
 | 24 | Customer portal | Built | Change requests are answered by staff; nothing changes automatically |
 | 25 | Analytics and BI | Built | None |
 | 26 | AI assistant | Missing, Approval | Provider, budget and privacy decision first |
-| 27 | Staff and tasks | Partial | Availability calendar, reimbursements |
+| 27 | Staff and tasks | Built | None |
 | 28 | Roles and permissions | Built | None |
-| 29 | Notification center | Partial | Per-person notification preferences |
+| 29 | Notification center | Built | None |
 | 30 | Offline field operations | Missing, Approval | Data-retention decision first |
 | 31 | Dark mode | Built | Admin only; the public site stays light |
-| 32 | Settings and reliability | Partial | Two-factor sign-in, webhook history screen, backup status |
+| 32 | Settings and reliability | Partial | Backup status (DevOps work) |
 
 ## Daily-operations wave
 

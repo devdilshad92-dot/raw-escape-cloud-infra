@@ -217,12 +217,12 @@ Status per feature group: `docs/admin_dashboard_3_master_plan.md`.
 - [x] Customer "My trips" portal with change requests
 - [x] Analytics with saved reports and Excel export; internal automation rules with their own worker
 - [x] Admin dark mode, pinned and recent tabs, sign-in sessions, accessibility pass
-- [ ] Two-factor sign-in for staff
+- [x] Two-factor sign-in for staff (optional per person; set `TWO_FACTOR_KEY` first) and payment webhook history
 - [ ] Cancel part of a group booking (needs a refund policy)
-- [ ] WhatsApp Desk: saved drafts, payment link, receipt upload
-- [ ] Booking cutoff time and blocked seats per batch
-- [ ] Correct a wrongly recorded vendor payment
-- [ ] Staff availability calendar, reimbursements and notification preferences
+- [x] WhatsApp Desk: saved drafts, payment link, payment proof upload
+- [x] Booking cutoff time and held-back seats per batch
+- [x] Cancel a wrongly recorded vendor payment, with a reason
+- [x] Staff availability calendar, reimbursements and notification preferences
 - [ ] Automatic WhatsApp or email sending (needs a provider, approved templates and a budget)
 - [ ] Offline check-in for trek leaders (needs a data-retention decision)
 - [ ] AI assistant (needs a provider, budget and privacy decision)
