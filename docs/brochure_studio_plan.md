@@ -4,8 +4,8 @@ Approved 2026-12-20. Work stops for review after each batch. Nothing here needs 
 
 | Batch | Contents | Status |
 |---|---|---|
-| 1 | Real PDF preview, pre-send checks, export sizes, safe booking links, PDF engine health | Built, awaiting review |
-| 2 | Raw Escape Signature theme, photo focal points, hotel disclosure | Next |
+| 1 | Real PDF preview, pre-send checks, export sizes, safe booking links, PDF engine health | Done, merged locally |
+| 2 | Raw Escape Signature theme, photo focal points, hotel disclosure | Built, awaiting review |
 | 3A | Freeze sent quotations: snapshot plus the issued PDF in private storage | Planned |
 | 3B | Render quotations through the brochure designs | Planned |
 | 3C | Package options, payment schedule, revisions, WhatsApp sharing | Planned |
@@ -23,9 +23,16 @@ Approved 2026-12-20. Work stops for review after each batch. Nothing here needs 
 - **Raw Escape Signature** (`SIGNATURE_EDITORIAL`) is an extra theme. The ten existing themes and all defaults stay.
 - **Not planned:** AI writing, a job queue (renders take a few seconds), a free-form editor.
 
-## Found in batch 1, for batch 2
+## Found in batch 1, fixed in batch 2 (except the upload size)
 
 - Magazine pages can be nearly empty: the itinerary photo and the packing list each take a page of their own.
 - A long day title can run underneath the itinerary photos.
 - The cover tagline is hard to read over a busy photo.
 - Uploads are capped at 1920 px wide, which limits how sharp a printed full-page cover can be.
+
+## After batch 2
+
+- Existing brochures now print stays by category only. Staff choose a disclosure mode and a public name per stay to
+  show more.
+- Photos are limited to 1920 px wide on upload, so a landscape photo on a full-page cover rates "limited".
+- Each stay has one approved photo.

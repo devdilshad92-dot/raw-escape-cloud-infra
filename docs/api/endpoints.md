@@ -1217,6 +1217,9 @@ values:
   `himalayan_sunrise`, `misty_highlands`, `nomad_journal`.
 - Classic templates: `editorial_heritage`, `alpine_minimal`, `midnight_expedition`. These
   ignore the cover layout, cover tagline/route overrides and the watermark.
+- Raw Escape Signature: `signature_editorial`. Uses both cover layouts (`FULL_BLEED` is the
+  cinematic cover, `EDITORIAL_COLLAGE` the editorial one) and the `brochureCopy` headings.
+  It has no watermark. The public picker lists it only when it is the featured template.
 
 Every template key matches a saved `brochureTheme` value in uppercase, for example
 `nomad_journal` ↔ `NOMAD_JOURNAL`.
@@ -1229,12 +1232,22 @@ personalised client quotes. It works for draft and hidden trips. Responses are
 
 | Field | Rule |
 | --- | --- |
-| `brochureTheme` | Any of the ten templates in uppercase; `EMERALD_EXPEDITION` is the default. `null` in a `PATCH` keeps the current value |
+| `brochureTheme` | Any of the eleven templates in uppercase; `EMERALD_EXPEDITION` is the default. `null` in a `PATCH` keeps the current value |
 | `brochureCoverLayout` | `EDITORIAL_COLLAGE` (default: cover photo with a duration and route banner and up to four gallery thumbnails) or `FULL_BLEED` (single photo with the route and a Book Now pill). Both use the Raw Escape poster style: script "Explore" over the destination (`region`, else `title`), phones at the top, email and website at the foot. `null` keeps the current value |
 | `routeLabel`, `brochureTagline` | At most 200 characters each; whitespace collapsed; blank clears. The tagline falls back to `shortDescription` |
 | `tripHighlights` | Up to 6 `{ icon, label (≤40), value (≤60) }`. `icon` is one of `mountain`, `users`, `calendar`, `bed`, `clock`, `route`, `sun`, `snowflake`, `compass`, `tent`, `camera`, `utensils` |
-| `hotelDetails` | Up to 12 `{ city (≤80), nights (0–30), propertyName (≤120), roomBasis (≤80) }` |
+| `hotelDetails` | Up to 12 stays: `city` (≤80, required), `nights` (0–30), `propertyName` (≤120, internal), `roomBasis` (≤80), `disclosure`, `displayName` (≤120), `propertyCategory` (≤60), `mealPlan` (≤60), `amenities` (up to 8, each ≤40), `description` (≤300), `imageUrl`, `checkIn` and `checkOut` (≤20). See *Hotel disclosure* |
 | `brochureSections` | `{ highlights, itinerary, hotels, inclusionsExclusions, packingList, pricingAndQr, termsAndCancellation }` booleans. Missing keys take the defaults (all `true` except `packingList`). `null` restores the defaults |
+
+**Hotel disclosure.** Each stay has its own mode, enforced when the document is built, so it
+applies to previews, PDFs and quotes in every theme. `propertyName` is never printed:
+
+- `CATEGORY_ONLY` (default): category, room basis, meals and amenities. No name, photo or description.
+- `INDICATIVE`: adds `displayName`, marked with `brochureCopy.similarPropertyNote`.
+- `CONFIRMED`: adds `displayName`, check-in and check-out.
+
+A named mode without a `displayName` prints as category only, and the check endpoint reports
+`hotel_display_name_missing`.
 
 Itinerary days also accept optional `stay` (≤80) and `meals` (any of `Breakfast`, `Lunch`,
 `Snacks`, `Dinner`). These print as badges on the brochure's itinerary timeline.
@@ -1262,6 +1275,7 @@ which replaces the whole settings record, so clients must send them back on ever
 | `brochureEmail` | Falls back to `contactEmail` |
 | `brochureWebsite` | `https://` link. Falls back to `PUBLIC_SITE_URL` |
 | `brochureWatermarkOpacity` | 0–0.3, default 0.06. The watermark is the logo, or the site title when no logo is set |
+| `brochureCopy` | Signature headings and closing lines: `collectionLabel` (≤60), nine `…Heading` fields (≤80), `closingText` (≤240), `similarPropertyNote` (≤200). A blank heading returns to the standard wording |
 | `featuredBrochureTemplate` | Any uppercase theme, default `EMERALD_EXPEDITION`. Marked as the recommended edition in the public and admin template pickers. Also returned by `GET /api/public/settings` |
 | `featuredBrochureBadgeLabel` | 1–40 characters, default `Top Pick`; whitespace collapsed. Also public |
 
@@ -1288,6 +1302,8 @@ of quote overrides. Every field is optional, and nothing is saved.
 | `watermarkOpacity` | 0–0.3; overrides `brochureWatermarkOpacity` for this render (0 hides it) |
 | `accentColorHex` | `#RRGGBB`; defaults to the template's accent |
 | `coverImageUrl` | `https://` only, at most 500 characters; defaults to the trip cover |
+| `coverFocalPoint` | `{ x, y }`, each 0–1 from the top left; which part of the cover photo crops must keep, for this render only. Defaults to the point saved on the media asset, then the centre |
+| `itineraryDensity` | Signature only: `auto` (default: spacious up to 8 days, compact for longer trips), `editorial` or `compact` |
 | `preparedFor` | At most 120 characters; shown on the cover and in the file name |
 | `customPriceInr` | 0–10,000,000 whole rupees; replaces the trip and batch prices |
 | `customOriginalPriceInr` | Requires `customPriceInr`, and must be greater than it |
@@ -1315,7 +1331,7 @@ Render the preview in a sandboxed `<iframe srcdoc>`.
 
 Staff can always export drafts.
 
-**Preflight check.** `POST /api/admin/trips/{tripId}/brochure/check` accepts the same JSON body as preview, returns `Cache-Control: no-store`, fetches no images, and renders no PDF. It returns `{ issues: [{ code, severity, message, section }], canExport }`, where `severity` is `blocking`, `warning`, or `suggestion`, and `canExport` is `false` only when a blocking issue exists. The only blocking issue is `quote_expired`. The studio then disables Download; the PDF endpoint itself does not refuse, so staff can still preview. Cover resolution checks use widths recorded in `media_assets` (unknown images are skipped).
+**Preflight check.** `POST /api/admin/trips/{tripId}/brochure/check` accepts the same JSON body as preview, returns `Cache-Control: no-store`, fetches no images, and renders no PDF. It returns `{ issues: [{ code, severity, message, section }], canExport, images: [{ placement, url, width, height, effectiveDpi, rating }] }`, where `severity` is `blocking`, `warning`, or `suggestion`, and `canExport` is `false` only when a blocking issue exists. The only blocking issue is `quote_expired`. The studio then disables Download; the PDF endpoint itself does not refuse, so staff can still preview. Cover resolution checks use widths recorded in `media_assets` (unknown images are skipped).
 
 **Image safety.** The PDF renderer never loads URLs itself. Cover, logo, and gallery
 images are fetched first, and only when all of these hold:
@@ -1517,7 +1533,7 @@ Every public image upload through `POST /api/admin/uploads/carousel-image` and `
 | --- | --- | --- | --- | --- | --- |
 | GET | `/api/admin/media?tag=&search=&contentType=&limit=&offset=` | `content_manager`, `operations_manager` | 200 | `MediaAssetResponse[]` | Newest first |
 | GET | `/api/admin/media/{assetId}` | `content_manager`, `operations_manager` | 200 / 404 | `MediaAssetResponse` | Single asset |
-| PATCH | `/api/admin/media/{assetId}` | `content_manager`, `operations_manager` | 200 / 404 / 422 | `MediaAssetResponse` | Edit `altText` and `tags` |
+| PATCH | `/api/admin/media/{assetId}` | `content_manager`, `operations_manager` | 200 / 404 / 422 | `MediaAssetResponse` | Edit `altText`, `tags` and the focal point. `focalX` and `focalY` (0–1) are sent together; `null` for both returns to the centre |
 | GET | `/api/admin/media/{assetId}/usage` | `content_manager`, `operations_manager` | 200 / 404 | `MediaUsageResponse` | Finds the image in every text and JSON field of settings, trips, social gallery, content pages and brochure presets |
 | DELETE | `/api/admin/media/{assetId}` | `content_manager`, `operations_manager` | 204 / 404 / 409 / 502 | — | `409` with usage list when still referenced; deletes storage object first and keeps the DB row if storage delete fails |
 
