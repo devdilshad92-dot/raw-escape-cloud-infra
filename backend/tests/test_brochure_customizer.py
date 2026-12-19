@@ -482,7 +482,7 @@ async def test_public_brochure_uses_saved_theme_and_hides_hidden_trips(
 ) -> None:
     rendered: list[str] = []
 
-    def capture(html: str) -> bytes:
+    def capture(html: str, profile: str = "standard") -> bytes:
         rendered.append(html)
         return b"%PDF-stub"
 
@@ -509,7 +509,7 @@ async def test_custom_brochure_by_slug_generates_personalised_quote(
 ) -> None:
     rendered: list[str] = []
 
-    def capture(html: str) -> bytes:
+    def capture(html: str, profile: str = "standard") -> bytes:
         rendered.append(html)
         return b"%PDF-stub"
 

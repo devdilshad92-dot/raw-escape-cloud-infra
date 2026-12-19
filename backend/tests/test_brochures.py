@@ -462,7 +462,7 @@ async def test_public_brochure_is_rate_limited(
     db_session: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(service, "html_to_pdf", lambda html: b"%PDF-stub")
+    monkeypatch.setattr(service, "html_to_pdf", lambda html, profile="standard": b"%PDF-stub")
     headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.SUPER_ADMIN)
     await _create_trip(client, headers)
     url = "/api/public/trips/netravathi-peak/brochure.pdf"
@@ -486,7 +486,7 @@ async def test_admin_brochure_requires_content_or_operations_role(
     db_session: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(service, "html_to_pdf", lambda html: b"%PDF-stub")
+    monkeypatch.setattr(service, "html_to_pdf", lambda html, profile="standard": b"%PDF-stub")
     super_headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.SUPER_ADMIN)
     trip = await _create_trip(client, super_headers)
     pdf_url = f"/api/admin/trips/{trip['id']}/brochure.pdf"
@@ -589,7 +589,18 @@ def test_upgrade_image_url_for_print_bumps_thumbnail_params() -> None:
 
 
 def test_pdf_renderer_uses_print_dpi_high_jpeg_quality_and_vector_qr() -> None:
-    assert renderer.PRINT_DPI >= 300
-    assert renderer.PRINT_JPEG_QUALITY >= 92
+    assert renderer.PDF_EXPORT_PROFILES["print"]["dpi"] == 300
+    assert renderer.PDF_EXPORT_PROFILES["print"]["jpeg_quality"] == 95
+    assert renderer.PDF_EXPORT_PROFILES["print"]["optimize_images"] is False
+    assert renderer.PDF_EXPORT_PROFILES["standard"] == {
+        "dpi": 170,
+        "jpeg_quality": 85,
+        "optimize_images": True,
+    }
+    assert renderer.PDF_EXPORT_PROFILES["whatsapp"] == {
+        "dpi": 110,
+        "jpeg_quality": 72,
+        "optimize_images": True,
+    }
     qr_uri = renderer.booking_qr_data_uri("https://rawescape.in/destinations/netravathi-peak")
     assert qr_uri.startswith("data:image/svg+xml")
