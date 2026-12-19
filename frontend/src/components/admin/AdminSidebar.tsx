@@ -206,9 +206,20 @@ export function AdminWorkspacePills({
   activeTab: AdminTabKey;
   onSelectTab: (tab: AdminTabKey) => void;
 }) {
+  const navRef = useRef<HTMLElement>(null);
+  // On phones the row scrolls sideways: keep the open tab's pill visible.
+  useEffect(() => {
+    const nav = navRef.current;
+    const pill = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !pill) return;
+    const offset = pill.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+    nav.scrollLeft += offset - (nav.clientWidth - pill.offsetWidth) / 2;
+  }, [activeTab, workspace.key]);
+
   if (workspace.pills.length < 2) return null;
   return (
     <nav
+      ref={navRef}
       aria-label={`${workspace.label} sub-navigation`}
       className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]"
     >
