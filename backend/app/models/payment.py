@@ -12,7 +12,9 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
     Uuid,
+    false,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -92,7 +94,14 @@ class Refund(TimestampMixin, Base):
     """Refund request and completion record linked to a payment and booking."""
 
     __tablename__ = "refunds"
-    __table_args__ = (CheckConstraint("amount_paise > 0", name="positive_refund_paise"),)
+    __table_args__ = (
+        CheckConstraint("amount_paise > 0", name="positive_refund_paise"),
+        CheckConstraint(
+            "method IS NULL OR method IN ('CASH', 'UPI', 'BANK_TRANSFER')",
+            name="valid_refund_method",
+        ),
+        UniqueConstraint("booking_id", "idempotency_key", name="uq_refunds_booking_key"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     booking_id: Mapped[uuid.UUID] = mapped_column(
@@ -119,6 +128,14 @@ class Refund(TimestampMixin, Base):
         nullable=True,
     )
     processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # How staff returned the money outside Razorpay; null for a Razorpay refund.
+    method: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # Staff request key for Razorpay refunds: a repeated submit returns this same row.
+    idempotency_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # The travellers are still coming, so returning all the money must not free their seats.
+    keep_seats: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
 
     booking: Mapped["Booking"] = relationship(back_populates="refunds")
     payment: Mapped["Payment"] = relationship(back_populates="refunds")

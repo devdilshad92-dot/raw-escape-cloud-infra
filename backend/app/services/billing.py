@@ -749,6 +749,10 @@ def _build_refund_receipt_snapshot(
             "original_method_label": (
                 _payment_method_label(orig_payment.provider) if orig_payment else "Original method"
             ),
+            # Set when staff returned the money themselves instead of through Razorpay.
+            "paid_by_label": (
+                _payment_method_label(f"offline_{refund.method.lower()}") if refund.method else None
+            ),
             "reference": _customer_reference(refund.provider_refund_id),
             "reason": refund.reason,
         },

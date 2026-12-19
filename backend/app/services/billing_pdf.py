@@ -114,6 +114,7 @@ def _build_template_context(
         "amount_formatted": format_paise(int(refund_raw.get("amount_paise", 0))),
         "date_label": format_display_date(refund_raw.get("date_processed")),
         "original_method_label": refund_raw.get("original_method_label", ""),
+        "paid_by_label": refund_raw.get("paid_by_label"),
         "reference": refund_raw.get("reference"),
         "reason": refund_raw.get("reason"),
     }

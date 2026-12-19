@@ -32,6 +32,11 @@ class OfflineRefundRequest(CamelModel):
     method: Literal["CASH", "UPI", "BANK_TRANSFER"]
     reference: str | None = Field(default=None, max_length=120)
     reason: str = Field(min_length=3, max_length=255)
+    # Omit to refund the trip payments (offline ones first); set to refund one payment only,
+    # such as a gear payment.
+    payment_id: uuid.UUID | None = None
+    # The travellers are still coming: even a refund of everything paid keeps their seats.
+    keep_seats: bool = False
 
     @field_validator("reference", mode="before")
     @classmethod

@@ -57,7 +57,13 @@ class AddonGateway:
         }
 
     async def create_refund(
-        self, *, payment_id: str, amount_paise: int, notes: dict[str, str]
+        self,
+        *,
+        payment_id: str,
+        amount_paise: int,
+        notes: dict[str, str],
+        idempotency_key: str,
+        receipt: str,
     ) -> dict[str, Any]:
         self.refunds.append((payment_id, amount_paise))
         return {"id": f"rfnd_{len(self.refunds)}", "amount": amount_paise}
@@ -499,14 +505,16 @@ async def test_admin_refunds_a_gear_payment_without_touching_the_booking(
     res = await client.post(
         url,
         json={"reason": "Gear paid after cancellation", "paymentId": str(payment.id)},
-        headers=finance,
+        headers={**finance, "Idempotency-Key": "gear-refund-1"},
     )
     assert res.status_code == 202, res.text
     assert res.json()["amountPaise"] == payment.amount_paise
     assert gateway.refunds == [("pay_order_gear_1", payment.amount_paise)]
 
     again = await client.post(
-        url, json={"reason": "Twice", "paymentId": str(payment.id)}, headers=finance
+        url,
+        json={"reason": "Twice", "paymentId": str(payment.id)},
+        headers={**finance, "Idempotency-Key": "gear-refund-2"},
     )
     assert again.status_code == 409
 
@@ -562,6 +570,6 @@ async def test_gear_refund_rejects_the_booking_payment_and_unknown_payments(
     res = await client.post(
         f"/api/admin/bookings/{booking.id}/refund",
         json={"reason": "No such payment", "paymentId": str(uuid.uuid4())},
-        headers=finance,
+        headers={**finance, "Idempotency-Key": "gear-refund-3"},
     )
     assert res.status_code == 404

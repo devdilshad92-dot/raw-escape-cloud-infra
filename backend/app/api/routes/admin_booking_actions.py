@@ -3,12 +3,12 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Response, status
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps.auth import require_roles
+from app.api.deps.idempotency import require_idempotency_key
 from app.core.database import get_db
-from app.core.exceptions import AppError
 from app.integrations.s3.client import S3Presigner, get_s3_presigner
 from app.integrations.whatsapp.client import NotificationGateway, get_notification_service
 from app.models import AdminRoleSlug, AdminUser, BookingStatus, StaffCapability
@@ -109,15 +109,8 @@ async def admin_record_offline_refund(
     db: Annotated[AsyncSession, Depends(get_db)],
     admin: Annotated[AdminUser, Depends(_REFUND_GUARD)],
     notifier: Annotated[NotificationGateway, Depends(get_notification_service)],
-    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+    key: Annotated[str, Depends(require_idempotency_key)],
 ) -> OfflineRefundResponse:
-    key = (idempotency_key or "").strip()
-    if len(key) < 8 or len(key) > 64:
-        raise AppError(
-            "Idempotency-Key header is required and must be 8–64 characters.",
-            status_code=422,
-            code="validation_error",
-        )
     result, batch_id = await record_offline_refund(
         db, booking_id, payload, idempotency_key=key, admin=admin
     )

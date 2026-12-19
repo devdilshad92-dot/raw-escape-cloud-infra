@@ -303,14 +303,14 @@ async def test_no_show_rules_and_checkin_clears_no_show(
 
 
 @pytest.mark.asyncio
-async def test_offline_refund_partial_full_idempotency_and_gateway_only(
+async def test_offline_refund_partial_full_idempotency_and_online_payment(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     _trip, batch = await _seed_trip_and_batch(db_session, total_seats=2)
     _, finance_headers = await _make_admin(db_session, AdminRoleSlug.FINANCE_MANAGER)
     _, ops_headers = await _make_admin(db_session, AdminRoleSlug.OPERATIONS_MANAGER)
 
-    # Gateway-only booking cannot use offline refund.
+    # Money paid through Razorpay can also be returned by UPI, cash or bank transfer.
     gw_booking = await _seed_booking(db_session, batch, seat_count=1, total_inr=3000)
     db_session.add(
         Payment(
@@ -332,7 +332,7 @@ async def test_offline_refund_partial_full_idempotency_and_gateway_only(
             headers={**finance_headers, "Idempotency-Key": "gw-refund-key-1"},
             json={"amountInr": "500.00", "method": "UPI", "reason": "Test refund"},
         )
-    ).status_code == 409
+    ).status_code == 200
 
     # Offline booking with 1 seat (batch becomes FULL).
     off_booking = await _seed_booking(db_session, batch, seat_count=1, total_inr=3000)
@@ -381,7 +381,7 @@ async def test_offline_refund_partial_full_idempotency_and_gateway_only(
     gateway_only = await client.get(
         f"/api/admin/bookings/{gw_booking.id}/payments", headers=finance_headers
     )
-    assert gateway_only.json()["offlineRefundablePaise"] == 0
+    assert gateway_only.json()["offlineRefundablePaise"] == 250000
 
     # Over-amount rejected.
     assert (

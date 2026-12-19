@@ -22,6 +22,7 @@ from app.models import (
     IncidentReport,
     IncidentStatus,
     LeadStatus,
+    Refund,
     Review,
     SiteSettings,
     StaffCapability,
@@ -311,7 +312,11 @@ async def get_attention_items(db: AsyncSession, *, admin: AdminUser) -> list[Att
         refunds_count = int(
             await db.scalar(
                 select(func.count(Booking.id)).where(
-                    Booking.status == BookingStatus.REFUND_PENDING.value
+                    or_(
+                        Booking.status == BookingStatus.REFUND_PENDING.value,
+                        # A part refund leaves the booking confirmed while it is pending.
+                        Booking.refunds.any(Refund.status == "PENDING"),
+                    )
                 )
             )
             or 0

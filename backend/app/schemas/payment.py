@@ -81,6 +81,8 @@ class RefundCreateRequest(CamelModel):
     reason: str = Field(min_length=3, max_length=255)
     # Omit to refund the booking payment; set to a captured gear (ADDONS) payment to refund it.
     payment_id: uuid.UUID | None = None
+    # The travellers are still coming: even a refund of everything paid keeps their seats.
+    keep_seats: bool = False
 
 
 class RefundResponse(CamelModel):

@@ -13,6 +13,7 @@ from app.core.config import get_settings
 from app.core.exceptions import AppError, ConflictError, NotFoundError, UnauthorizedError
 from app.integrations.razorpay.client import (
     RazorpayGateway,
+    RefundRejectedError,
     verify_razorpay_payment_signature,
     verify_razorpay_webhook_signature,
 )
@@ -49,6 +50,12 @@ from app.services.booking import (
     release_expired_reservations,
     transition_booking_status,
 )
+from app.services.refund_settlement import (
+    allocated_refund_paise,
+    refunds_everything,
+    restore_after_failed_refund,
+    settle_processed_refund,
+)
 
 _BALANCE_APPLY_STATUSES = {
     BookingStatus.CONFIRMED.value,
@@ -56,7 +63,6 @@ _BALANCE_APPLY_STATUSES = {
     BookingStatus.PARTIALLY_REFUNDED.value,
 }
 _AUTHORIZED_CONFLICT_MSG = "Your payment is being processed. Please check again in a few minutes."
-_NON_GEAR_PURPOSES = {PaymentPurpose.BOOKING.value, PaymentPurpose.BALANCE.value}
 
 
 def apply_captured_balance(
@@ -91,9 +97,16 @@ def apply_captured_balance(
         payment.failure_reason = "Balance already collected; refund required."
         return
 
-    payment.failure_reason = None
-    booking.balance_due_inr = 0
-    booking.balance_paid_at = now
+    # The balance can drop after the order was made (part paid offline, travellers cancelled).
+    extra_paise = payment.amount_paise - booking.balance_due_inr * 100
+    payment.failure_reason = (
+        f"Paid ₹{extra_paise / 100:,.2f} more than the balance; refund required."
+        if extra_paise > 0
+        else None
+    )
+    booking.balance_due_inr = max(0, booking.balance_due_inr - payment.amount_paise // 100)
+    if booking.balance_due_inr == 0:
+        booking.balance_paid_at = now
 
 
 async def _confirm_captured_payment(
@@ -698,6 +711,16 @@ async def _handle_payment_failed(db: AsyncSession, body: dict[str, Any]) -> str:
     return "PROCESSED"
 
 
+def _refund_id_from_notes(notes: object) -> uuid.UUID | None:
+    """Our refund id, sent in the request notes; Razorpay sends `[]` when there are none."""
+    if not isinstance(notes, dict):
+        return None
+    try:
+        return uuid.UUID(str(notes.get("refund_id")))
+    except ValueError:
+        return None
+
+
 async def _handle_refund_event(
     db: AsyncSession, body: dict[str, Any], event_type: str
 ) -> str:
@@ -717,6 +740,7 @@ async def _handle_refund_event(
         )
     if booking_id is None:
         return "IGNORED"
+    our_refund_id = _refund_id_from_notes(entity.get("notes"))
 
     booking_res = await db.execute(
         select(Booking)
@@ -738,6 +762,18 @@ async def _handle_refund_event(
         .execution_options(populate_existing=True)
     )
     refund = refund_res.scalar_one_or_none()
+    if refund is None and our_refund_id is not None:
+        # Our own request whose reply was lost, or has not been saved yet.
+        refund = next(
+            (
+                r
+                for r in booking.refunds
+                if r.id == our_refund_id and r.provider_refund_id is None
+            ),
+            None,
+        )
+        if refund is not None:
+            refund.provider_refund_id = provider_refund_id
     if refund is None and provider_payment_id:
         payment = next(
             (p for p in booking.payments if p.provider_payment_id == provider_payment_id),
@@ -770,34 +806,7 @@ async def _handle_refund_event(
         refund.status = "FAILED"
         if payment.purpose == PaymentPurpose.ADDONS.value:
             return "PROCESSED"
-        if (
-            booking.status == BookingStatus.REFUND_PENDING.value
-            and booking.confirmed_at is not None
-        ):
-            non_gear_ids = {p.id for p in booking.payments if p.purpose in _NON_GEAR_PURPOSES}
-            other_pending = any(
-                r.id != refund.id and r.payment_id in non_gear_ids and r.status == "PENDING"
-                for r in booking.refunds
-            )
-            if not other_pending:
-                has_processed = any(
-                    r.payment_id in non_gear_ids and r.status == "PROCESSED"
-                    for r in booking.refunds
-                )
-                restore_status = (
-                    BookingStatus.PARTIALLY_REFUNDED
-                    if has_processed
-                    else BookingStatus.CONFIRMED
-                )
-                booking.status = restore_status.value
-                booking.status_history.append(
-                    BookingStatusHistory(
-                        from_status=BookingStatus.REFUND_PENDING.value,
-                        to_status=restore_status.value,
-                        reason=f"Refund {provider_refund_id} failed; restored booking status.",
-                        actor_type="webhook",
-                    )
-                )
+        restore_after_failed_refund(booking, refund, actor_type="webhook")
         return "PROCESSED"
 
     if refund.status == "PROCESSED":
@@ -809,85 +818,14 @@ async def _handle_refund_event(
         # A gear refund is money back for extras; the booking and its seats are unchanged.
         return "PROCESSED"
 
-    await db.flush()
-    from app.services.loyalty import reverse_earned_points_for_refund
-
-    await reverse_earned_points_for_refund(db, booking)
-
-    captured_non_gear = [
-        p
-        for p in booking.payments
-        if p.purpose in _NON_GEAR_PURPOSES and p.status == "CAPTURED"
-    ]
-    captured_ids = {p.id for p in captured_non_gear}
-    total_captured = sum(p.amount_paise for p in captured_non_gear)
-
-    all_refunds_res = await db.execute(
-        select(Refund).where(Refund.payment_id.in_(captured_ids), Refund.status == "PROCESSED")
+    await settle_processed_refund(
+        db,
+        booking,
+        keep_seats=refund.keep_seats,
+        reason=f"Refund {provider_refund_id} processed.",
+        actor_type="webhook",
     )
-    processed_refunds = list(all_refunds_res.scalars().all())
-    # Ensure the just-updated refund is counted even before flush.
-    total_refunded = sum(r.amount_paise for r in processed_refunds)
-    if refund.payment_id in captured_ids and all(r.id != refund.id for r in processed_refunds):
-        total_refunded += refund.amount_paise
-
-    target_status = (
-        BookingStatus.REFUNDED
-        if total_captured > 0 and total_refunded >= total_captured
-        else BookingStatus.PARTIALLY_REFUNDED
-    )
-
-    if booking.status in {BookingStatus.CANCELLED.value, BookingStatus.COMPLETED.value}:
-        # Already closed: its seats were freed (or used) then, so only the money changes.
-        return "PROCESSED"
-
-    if booking.status != target_status.value:
-        if target_status == BookingStatus.REFUNDED and booking.confirmed_at is not None:
-            decremented_booked = case(
-                (
-                    Batch.booked_seats >= booking.seat_count,
-                    Batch.booked_seats - booking.seat_count,
-                ),
-                else_=0,
-            )
-            await db.execute(
-                update(Batch)
-                .where(Batch.id == booking.batch_id)
-                .values(
-                    booked_seats=decremented_booked,
-                    status=case(
-                        (
-                            (Batch.status == "FULL")
-                            & (
-                                decremented_booked + Batch.reserved_seats + Batch.blocked_seats
-                                < Batch.total_seats
-                            ),
-                            "OPEN",
-                        ),
-                        else_=Batch.status,
-                    ),
-                )
-            )
-        transition_booking_status(
-            booking,
-            target_status,
-            reason=f"Refund {provider_refund_id} processed.",
-            actor_type="webhook",
-        )
-        if target_status == BookingStatus.REFUNDED:
-            from app.services.loyalty import return_redeemed_points_for_cancelled_booking
-
-            await return_redeemed_points_for_cancelled_booking(db, booking)
     return "PROCESSED"
-
-
-def _allocated_refund_paise(booking: Booking, payment: Payment) -> int:
-    """Refunds already requested or processed against one payment."""
-    return sum(
-        r.amount_paise
-        for r in booking.refunds
-        if r.payment_id == payment.id and r.status in {"PENDING", "PROCESSED"}
-    )
 
 
 def _refund_response(refund: Refund) -> RefundResponse:
@@ -901,74 +839,6 @@ def _refund_response(refund: Refund) -> RefundResponse:
         reason=refund.reason,
         processed_at=_as_utc(refund.processed_at),
     )
-
-
-async def _initiate_gear_refund(
-    db: AsyncSession,
-    *,
-    booking: Booking,
-    payload: RefundCreateRequest,
-    admin: AdminUser,
-    gateway: RazorpayGateway,
-) -> RefundResponse:
-    """Refund a captured gear (ADDONS) payment on the locked booking.
-
-    Allowed whatever the booking status, since gear paid after a cancellation must go back.
-    The booking status and seats are untouched; the Refund row is the financial record.
-    """
-    payment = next((p for p in booking.payments if p.id == payload.payment_id), None)
-    if payment is None:
-        raise NotFoundError("Payment was not found on this booking.")
-    if payment.purpose != PaymentPurpose.ADDONS.value:
-        raise ConflictError("Use the booking refund (no paymentId) for the booking payment.")
-    if payment.status != "CAPTURED" or not payment.provider_payment_id:
-        raise ConflictError("Only a captured gear payment can be refunded.")
-
-    remaining_paise = payment.amount_paise - _allocated_refund_paise(booking, payment)
-    if remaining_paise <= 0:
-        raise ConflictError("This gear payment has already been fully refunded or is pending.")
-    refund_amount = payload.amount_paise if payload.amount_paise is not None else remaining_paise
-    if refund_amount > remaining_paise:
-        raise ConflictError(
-            f"Requested refund exceeds remaining refundable amount ({remaining_paise} paise)."
-        )
-
-    gw_refund = await gateway.create_refund(
-        payment_id=payment.provider_payment_id,
-        amount_paise=refund_amount,
-        notes={
-            "booking_reference": booking.public_reference,
-            "reason": payload.reason,
-            "purpose": PaymentPurpose.ADDONS.value,
-        },
-    )
-    refund = Refund(
-        booking_id=booking.id,
-        payment_id=payment.id,
-        provider_refund_id=str(gw_refund["id"]),
-        amount_paise=refund_amount,
-        status="PENDING",
-        reason=payload.reason,
-        requested_by_admin_id=admin.id,
-    )
-    booking.refunds.append(refund)
-    db.add(
-        AuditLog(
-            actor_admin_id=admin.id,
-            action="refund.requested",
-            resource_type="booking",
-            resource_id=str(booking.id),
-            details={
-                "refund_amount_paise": refund_amount,
-                "reason": payload.reason,
-                "payment_id": str(payment.id),
-                "purpose": PaymentPurpose.ADDONS.value,
-            },
-        )
-    )
-    await db.commit()
-    await db.refresh(refund)
-    return _refund_response(refund)
 
 
 async def create_balance_order(
@@ -1112,6 +982,70 @@ async def verify_balance_payment(
     return _map_booking_response(refreshed, include_lookup_token=False)
 
 
+_ONLINE_REFUND_STATUSES: frozenset[str] = frozenset(
+    {
+        BookingStatus.CONFIRMED.value,
+        BookingStatus.PARTIALLY_REFUNDED.value,
+        BookingStatus.REFUND_PENDING.value,
+        # Cancelled first, refunded later: the money can still go back.
+        BookingStatus.CANCELLED.value,
+    }
+)
+
+
+async def _lock_booking_for_refund(db: AsyncSession, booking_id: uuid.UUID) -> Booking:
+    booking = (
+        await db.execute(
+            select(Booking)
+            .options(
+                selectinload(Booking.payments),
+                selectinload(Booking.refunds),
+                selectinload(Booking.status_history),
+            )
+            .where(Booking.id == booking_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+    if booking is None:
+        raise NotFoundError("Booking was not found.")
+    return booking
+
+
+def _online_payment_to_refund(booking: Booking, payment_id: uuid.UUID | None) -> Payment:
+    """The captured Razorpay payment a refund goes back to."""
+    if payment_id is not None:
+        payment = next((p for p in booking.payments if p.id == payment_id), None)
+        if payment is None:
+            raise NotFoundError("Payment was not found on this booking.")
+        if payment.purpose == PaymentPurpose.BOOKING.value:
+            raise ConflictError("Use the booking refund (no paymentId) for the booking payment.")
+        if payment.purpose == PaymentPurpose.ADDONS.value:
+            # Gear money goes back whatever the booking status, even after a cancellation.
+            if payment.status != "CAPTURED" or not payment.provider_payment_id:
+                raise ConflictError("Only a captured gear payment can be refunded.")
+            return payment
+    if booking.status not in _ONLINE_REFUND_STATUSES:
+        raise ConflictError(f"Booking in status {booking.status} is not eligible for refund.")
+    found = next(
+        (
+            p
+            for p in booking.payments
+            if p.status == "CAPTURED"
+            and p.provider_payment_id
+            and (
+                p.id == payment_id
+                if payment_id is not None
+                else p.purpose == PaymentPurpose.BOOKING.value
+            )
+        ),
+        None,
+    )
+    if found is None:
+        raise ConflictError("No captured payment record found for this booking.")
+    return found
+
+
 async def initiate_admin_refund(
     db: AsyncSession,
     *,
@@ -1119,135 +1053,171 @@ async def initiate_admin_refund(
     payload: RefundCreateRequest,
     admin: AdminUser,
     gateway: RazorpayGateway,
+    idempotency_key: str,
 ) -> RefundResponse:
-    """Request a full or partial refund from Razorpay without assuming immediate completion."""
-    booking_res = await db.execute(
-        select(Booking)
-        .options(
-            selectinload(Booking.payments),
-            selectinload(Booking.refunds),
-            selectinload(Booking.status_history),
-        )
-        .where(Booking.id == booking_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    booking = booking_res.scalar_one_or_none()
-    if booking is None:
-        raise NotFoundError("Booking was not found.")
+    """Save a refund request, then ask Razorpay for it; its webhook confirms completion.
 
-    target_payment: Payment | None = None
-    if payload.payment_id is not None:
-        selected = next((p for p in booking.payments if p.id == payload.payment_id), None)
-        if selected is None:
-            raise NotFoundError("Payment was not found on this booking.")
-        if selected.purpose == PaymentPurpose.ADDONS.value:
-            return await _initiate_gear_refund(
-                db, booking=booking, payload=payload, admin=admin, gateway=gateway
-            )
-        if selected.purpose != PaymentPurpose.BALANCE.value:
-            raise ConflictError("Use the booking refund (no paymentId) for the booking payment.")
-        target_payment = selected
+    The row is committed first, so a crash or a lost reply can never hide a refund. Repeating
+    the same `idempotency_key` returns the same refund.
+    """
+    admin_id = admin.id
+    booking = await _lock_booking_for_refund(db, booking_id)
 
-    if booking.status not in {
-        BookingStatus.CONFIRMED.value,
-        BookingStatus.PARTIALLY_REFUNDED.value,
-        BookingStatus.REFUND_PENDING.value,
-        # Cancelled first, refunded later: the money can still go back.
-        BookingStatus.CANCELLED.value,
-    }:
-        raise ConflictError(f"Booking in status {booking.status} is not eligible for refund.")
+    earlier = next((r for r in booking.refunds if r.idempotency_key == idempotency_key), None)
+    if earlier is not None:
+        if payload.amount_paise not in (None, earlier.amount_paise) or (
+            payload.payment_id not in (None, earlier.payment_id)
+        ):
+            raise ConflictError("This request was already used for a different refund.")
+        if earlier.status == "FAILED":
+            raise ConflictError("That refund failed. Start a new refund to try again.")
+        if earlier.provider_refund_id is None:
+            return await _send_refund(db, booking, earlier, gateway=gateway, admin_id=admin_id)
+        return _refund_response(earlier)
 
-    if target_payment is not None:
-        captured_payment = (
-            target_payment
-            if target_payment.status == "CAPTURED" and target_payment.provider_payment_id
-            else None
-        )
-    else:
-        # The booking's own payment; gear paid for after booking is a separate ADDONS payment.
-        captured_payment = next(
-            (
-                p
-                for p in booking.payments
-                if p.status == "CAPTURED"
-                and p.provider_payment_id
-                and p.purpose == PaymentPurpose.BOOKING.value
-            ),
-            None,
-        )
-    if captured_payment is None or captured_payment.provider_payment_id is None:
-        raise ConflictError("No captured payment record found for this booking.")
-
-    allocated_refunds = _allocated_refund_paise(booking, captured_payment)
-    remaining_paise = captured_payment.amount_paise - allocated_refunds
+    payment = _online_payment_to_refund(booking, payload.payment_id)
+    is_gear = payment.purpose == PaymentPurpose.ADDONS.value
+    remaining_paise = payment.amount_paise - allocated_refund_paise(booking, payment)
     if remaining_paise <= 0:
-        raise ConflictError("Payment has already been fully refunded or has a pending refund.")
-
+        raise ConflictError(
+            "This gear payment has already been fully refunded or is pending."
+            if is_gear
+            else "Payment has already been fully refunded or has a pending refund."
+        )
     refund_amount = payload.amount_paise if payload.amount_paise is not None else remaining_paise
     if refund_amount > remaining_paise:
         raise ConflictError(
             f"Requested refund exceeds remaining refundable amount ({remaining_paise} paise)."
         )
 
-    gw_refund = await gateway.create_refund(
-        payment_id=captured_payment.provider_payment_id,
-        amount_paise=refund_amount,
-        notes={
-            "booking_reference": booking.public_reference,
-            "reason": payload.reason,
-            "purpose": captured_payment.purpose,
-        },
-    )
-
     refund = Refund(
+        id=uuid.uuid4(),
         booking_id=booking.id,
-        payment_id=captured_payment.id,
-        provider_refund_id=str(gw_refund["id"]),
+        payment_id=payment.id,
         amount_paise=refund_amount,
         status="PENDING",
         reason=payload.reason,
-        requested_by_admin_id=admin.id,
+        requested_by_admin_id=admin_id,
+        idempotency_key=idempotency_key,
+        keep_seats=payload.keep_seats,
     )
     booking.refunds.append(refund)
 
-    if booking.status in {BookingStatus.REFUND_PENDING.value, BookingStatus.CANCELLED.value}:
-        booking.status_history.append(
-            BookingStatusHistory(
-                from_status=booking.status,
-                to_status=booking.status,
-                reason=f"Refund {refund.provider_refund_id} requested by admin.",
-                actor_type="admin",
-                actor_id=str(admin.id),
-            )
-        )
-    else:
-        transition_booking_status(
-            booking,
-            BookingStatus.REFUND_PENDING,
-            reason=f"Refund {refund.provider_refund_id} requested by admin.",
-            actor_type="admin",
-            actor_id=str(admin.id),
-        )
+    if not is_gear:
+        _mark_refund_requested(booking, refund, admin_id=admin_id)
+    details: dict[str, Any] = {
+        "refund_id": str(refund.id),
+        "refund_amount_paise": refund_amount,
+        "reason": payload.reason,
+        "payment_id": str(payment.id),
+        "purpose": payment.purpose,
+        "keep_seats": payload.keep_seats,
+    }
     db.add(
         AuditLog(
-            actor_admin_id=admin.id,
+            actor_admin_id=admin_id,
             action="refund.requested",
             resource_type="booking",
             resource_id=str(booking.id),
-            details={"refund_amount_paise": refund_amount, "reason": payload.reason},
+            details=details,
         )
     )
     await db.commit()
-    await db.refresh(refund)
+    return await _send_refund(db, booking, refund, gateway=gateway, admin_id=admin_id)
 
-    return RefundResponse(
-        id=str(refund.id),
-        booking_id=refund.booking_id,
-        payment_id=refund.payment_id,
-        provider_refund_id=refund.provider_refund_id,
-        amount_paise=refund.amount_paise,
-        status=refund.status,
-        reason=refund.reason,
-        processed_at=_as_utc(refund.processed_at),
+
+def _mark_refund_requested(booking: Booking, refund: Refund, *, admin_id: uuid.UUID) -> None:
+    """Show the booking as awaiting a refund only when that refund will end it.
+
+    A part refund (or one that keeps the seats) leaves the group on the roster, able to pay
+    its balance or change dates, while the refund itself stays visible as pending.
+    """
+    note = f"Refund of ₹{refund.amount_paise / 100:,.2f} requested by admin."
+    ends_booking = refunds_everything(booking) and not refund.keep_seats
+    if ends_booking and booking.status in TRAVELLING_STATUSES:
+        transition_booking_status(
+            booking,
+            BookingStatus.REFUND_PENDING,
+            reason=note,
+            actor_type="admin",
+            actor_id=str(admin_id),
+        )
+        return
+    booking.status_history.append(
+        BookingStatusHistory(
+            from_status=booking.status,
+            to_status=booking.status,
+            reason=note,
+            actor_type="admin",
+            actor_id=str(admin_id),
+        )
     )
+
+
+async def retry_unconfirmed_refund(
+    db: AsyncSession,
+    *,
+    booking_id: uuid.UUID,
+    refund_id: uuid.UUID,
+    admin: AdminUser,
+    gateway: RazorpayGateway,
+) -> RefundResponse:
+    """Ask Razorpay again for a saved refund it never confirmed, without risking a second one."""
+    admin_id = admin.id
+    booking = await _lock_booking_for_refund(db, booking_id)
+    refund = next((r for r in booking.refunds if r.id == refund_id), None)
+    if refund is None:
+        raise NotFoundError("Refund was not found on this booking.")
+    if refund.provider_refund_id is not None:
+        return _refund_response(refund)
+    if refund.status != "PENDING":
+        raise ConflictError("That refund failed. Start a new refund to try again.")
+    return await _send_refund(db, booking, refund, gateway=gateway, admin_id=admin_id)
+
+
+async def _send_refund(
+    db: AsyncSession,
+    booking: Booking,
+    refund: Refund,
+    *,
+    gateway: RazorpayGateway,
+    admin_id: uuid.UUID,
+) -> RefundResponse:
+    payment = next(p for p in booking.payments if p.id == refund.payment_id)
+    assert payment.provider_payment_id is not None
+    booking_id, refund_id = booking.id, refund.id
+    request = {
+        "payment_id": payment.provider_payment_id,
+        "amount_paise": refund.amount_paise,
+        "notes": {
+            "refund_id": str(refund_id),
+            "booking_reference": booking.public_reference,
+            "reason": refund.reason or "",
+            "purpose": payment.purpose,
+        },
+        "idempotency_key": str(refund_id),
+        "receipt": str(refund_id),
+    }
+    # Never hold the booking lock while waiting for Razorpay.
+    await db.commit()
+    try:
+        gw_refund = await gateway.create_refund(**request)
+    except AppError as exc:
+        if isinstance(exc, RefundRejectedError) or exc.code == "payment_gateway_unconfigured":
+            booking = await _lock_booking_for_refund(db, booking_id)
+            refund = next(r for r in booking.refunds if r.id == refund_id)
+            if refund.status == "PENDING" and refund.provider_refund_id is None:
+                refund.status = "FAILED"
+                restore_after_failed_refund(
+                    booking, refund, actor_type="admin", actor_id=str(admin_id)
+                )
+            await db.commit()
+        raise
+
+    booking = await _lock_booking_for_refund(db, booking_id)
+    refund = next(r for r in booking.refunds if r.id == refund_id)
+    if refund.provider_refund_id is None:
+        refund.provider_refund_id = str(gw_refund["id"])
+    await db.commit()
+    await db.refresh(refund)
+    return _refund_response(refund)
