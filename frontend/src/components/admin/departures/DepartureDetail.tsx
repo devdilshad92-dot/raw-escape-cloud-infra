@@ -7,9 +7,11 @@ import type { AdminRoleCapabilities } from '../../../utils/adminRoles';
 import { saveBlob } from '../../../utils/download';
 import { formatInr } from '../../../utils/tripPackages';
 import { AdminBatchLedgerDrawer } from '../AdminFinancePnlPanel';
+import { DepartureIncidents } from './DepartureIncidents';
 import { DepartureLogistics } from './DepartureLogistics';
 import { DepartureRoster } from './DepartureRoster';
 import { ReadinessChecklist } from './ReadinessChecklist';
+import { TransportAndRooms } from './TransportAndRooms';
 
 interface DepartureDetailProps {
   batchId: string;
@@ -20,7 +22,7 @@ interface DepartureDetailProps {
   onOpenBooking?: (bookingId: string) => void;
 }
 
-type DetailTab = 'roster' | 'checklist' | 'logistics' | 'money';
+type DetailTab = 'roster' | 'checklist' | 'logistics' | 'transport' | 'incidents' | 'money';
 
 function formatDateRange(startDate: string, endDate: string): string {
   const fmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -45,6 +47,7 @@ export function DepartureDetail({
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [isLedgerOpen, setIsLedgerOpen] = useState(false);
+  const [incidentsOpened, setIncidentsOpened] = useState(false);
   const [logisticsDirty, setLogisticsDirty] = useState(false);
 
   const load = useCallback(
@@ -68,6 +71,7 @@ export function DepartureDetail({
 
   useEffect(() => {
     setActiveTab('roster');
+    setIncidentsOpened(false);
     const controller = new AbortController();
     void load(controller.signal);
     return () => controller.abort();
@@ -145,10 +149,20 @@ export function DepartureDetail({
   if (!departure) return null;
 
   const hasMoney = departure.finance !== null;
+  const openIncidentCount = departure.openIncidentCount ?? 0;
   const tabs: Array<{ id: DetailTab; label: string }> = [
     { id: 'roster', label: 'Roster' },
     { id: 'checklist', label: 'Checklist' },
     { id: 'logistics', label: 'Logistics' },
+    ...(capabilities.canToggleFieldOps
+      ? [
+          { id: 'transport' as const, label: 'Transport & rooms' },
+          {
+            id: 'incidents' as const,
+            label: openIncidentCount > 0 ? `Incidents (${openIncidentCount})` : 'Incidents',
+          },
+        ]
+      : []),
     ...(hasMoney ? [{ id: 'money' as const, label: 'Money' }] : []),
   ];
   const safeTab = tabs.some((t) => t.id === activeTab) ? activeTab : 'roster';
@@ -269,7 +283,10 @@ export function DepartureDetail({
             role="tab"
             aria-selected={safeTab === tab.id}
             aria-controls={`dep-panel-${tab.id}`}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => {
+              setActiveTab(tab.id);
+              if (tab.id === 'incidents') setIncidentsOpened(true);
+            }}
             className={`min-h-[44px] shrink-0 rounded-full px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-green-600 ${
               safeTab === tab.id
                 ? 'bg-admin-green-700 text-white'
@@ -325,6 +342,42 @@ export function DepartureDetail({
           onDirtyChange={setLogisticsDirty}
         />
       </div>
+
+      {capabilities.canToggleFieldOps && (
+        <div
+          id="dep-panel-transport"
+          role="tabpanel"
+          aria-labelledby="dep-tab-transport"
+          className={safeTab === 'transport' ? '' : 'hidden'}
+        >
+          <TransportAndRooms
+            departure={departure}
+            canManageResources={capabilities.canManageBatches}
+            canAssign={capabilities.canToggleFieldOps}
+            getToken={getToken}
+            onMutated={handleMutated}
+          />
+        </div>
+      )}
+
+      {capabilities.canToggleFieldOps && (
+        <div
+          id="dep-panel-incidents"
+          role="tabpanel"
+          aria-labelledby="dep-tab-incidents"
+          className={safeTab === 'incidents' ? '' : 'hidden'}
+        >
+          {/* Loaded on first open, then kept so a half-written report survives tab changes. */}
+          {incidentsOpened && (
+            <DepartureIncidents
+              departure={departure}
+              canResolve={capabilities.canResolveIncidents}
+              getToken={getToken}
+              onCountChanged={handleMutated}
+            />
+          )}
+        </div>
+      )}
 
       {hasMoney && departure.finance && (
         <div
