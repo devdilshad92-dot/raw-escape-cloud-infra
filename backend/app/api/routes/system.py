@@ -9,7 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps.auth import require_roles
 from app.core.config import get_settings
 from app.core.database import check_db_health, get_db
-from app.models import AdminRoleSlug, AdminUser, Booking, BookingStatus, Payment
+from app.models import (
+    TRAVELLING_STATUSES,
+    AdminRoleSlug,
+    AdminUser,
+    Booking,
+    BookingStatus,
+    Payment,
+)
 from app.schemas.system import (
     AdminTelemetryResponse,
     HealthResponse,
@@ -108,7 +115,7 @@ async def admin_system_telemetry(
             await db.scalar(
                 select(func.count())
                 .select_from(Booking)
-                .where(Booking.status == BookingStatus.CONFIRMED.value)
+                .where(Booking.status.in_(TRAVELLING_STATUSES))
             )
             or 0
         )
@@ -125,7 +132,7 @@ async def admin_system_telemetry(
             await db.scalar(
                 select(func.coalesce(func.sum(Booking.balance_due_inr), 0)).where(
                     Booking.status.in_(
-                        [BookingStatus.CONFIRMED.value, BookingStatus.COMPLETED.value]
+                        [*TRAVELLING_STATUSES, BookingStatus.COMPLETED.value]
                     )
                 )
             )

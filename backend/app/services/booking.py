@@ -18,6 +18,7 @@ from app.core.rate_limit import (
 )
 from app.core.security import create_booking_lookup_token, verify_booking_lookup_token
 from app.models import (
+    TRAVELLING_STATUSES,
     Batch,
     Booking,
     BookingSource,
@@ -105,6 +106,8 @@ ALLOWED_BOOKING_TRANSITIONS: dict[BookingStatus, set[BookingStatus]] = {
         BookingStatus.PARTIALLY_REFUNDED,
     },
     BookingStatus.PARTIALLY_REFUNDED: {
+        BookingStatus.COMPLETED,
+        BookingStatus.CANCELLED,
         BookingStatus.REFUND_PENDING,
         BookingStatus.REFUNDED,
     },
@@ -890,7 +893,7 @@ async def update_safety_profile(
         booking, email=email, lookup_token=lookup_token
     ):
         raise NotFoundError("Booking was not found.")
-    if booking.status not in {BookingStatus.CONFIRMED.value, BookingStatus.RESERVED.value}:
+    if booking.status not in _ROSTER_EDITABLE_STATUSES:
         raise ConflictError("Safety profile can only be updated on active bookings.")
     if booking.batch.start_date < today_ist():
         raise ConflictError("This trek has already started. Message us to update safety details.")
@@ -954,7 +957,7 @@ async def update_emergency_contacts(
         booking, email=email, lookup_token=lookup_token
     ):
         raise NotFoundError("Booking was not found.")
-    if booking.status != BookingStatus.CONFIRMED.value:
+    if booking.status not in TRAVELLING_STATUSES:
         raise ConflictError("Emergency contacts can be added once the booking is confirmed.")
     if booking.batch.start_date <= today_ist():
         raise ConflictError("This trek has already started. Message us to update contacts.")
@@ -979,7 +982,7 @@ async def update_emergency_contacts(
     return _map_booking_response(refreshed, include_lookup_token=False)
 
 
-_ROSTER_EDITABLE_STATUSES = {BookingStatus.CONFIRMED.value, BookingStatus.RESERVED.value}
+_ROSTER_EDITABLE_STATUSES = TRAVELLING_STATUSES | {BookingStatus.RESERVED.value}
 
 
 async def update_customer_roster(

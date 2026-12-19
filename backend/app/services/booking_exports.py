@@ -12,7 +12,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.search import like_pattern
-from app.models import Batch, Booking, BookingSource, BookingStatus, EnquiryLead
+from app.models import (
+    TRAVELLING_STATUSES,
+    Batch,
+    Booking,
+    BookingSource,
+    BookingStatus,
+    EnquiryLead,
+)
 
 MAX_EXPORT_ROWS = 1000
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
@@ -158,7 +165,7 @@ def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
         batch_code = b.batch.batch_code if b.batch else ""
         dates = f"{b.batch.start_date} to {b.batch.end_date}" if b.batch else ""
         paid = _amount_paid(b)
-        if b.status in {BookingStatus.CONFIRMED.value, BookingStatus.COMPLETED.value}:
+        if b.status in TRAVELLING_STATUSES | {BookingStatus.COMPLETED.value}:
             total_collected += paid
             total_pending_balance += b.balance_due_inr
 

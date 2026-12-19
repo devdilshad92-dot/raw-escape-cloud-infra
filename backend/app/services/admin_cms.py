@@ -13,6 +13,7 @@ from app.core.exceptions import AppError, ConflictError, ForbiddenError, NotFoun
 from app.core.permissions import has_capability
 from app.core.search import like_pattern
 from app.models import (
+    TRAVELLING_STATUSES,
     AdminRole,
     AdminRoleSlug,
     AdminUser,
@@ -1655,7 +1656,7 @@ async def update_admin_booking_status(
             )
         )
         booking.cancelled_at = datetime.now(UTC)
-    elif target == BookingStatus.CANCELLED and previous == BookingStatus.CONFIRMED.value:
+    elif target == BookingStatus.CANCELLED and previous in TRAVELLING_STATUSES:
         await db.execute(
             update(Batch)
             .where(Batch.id == booking.batch_id)
@@ -1730,7 +1731,7 @@ async def record_admin_balance_payment(
     if booking is None:
         raise NotFoundError("Booking was not found.")
     await ensure_batch_access(db, admin, booking.batch_id)
-    if booking.status != BookingStatus.CONFIRMED.value:
+    if booking.status not in TRAVELLING_STATUSES:
         raise ConflictError("A balance can only be recorded for a confirmed booking.")
     if booking.balance_due_inr <= 0:
         raise ConflictError("This booking has no balance due.")
@@ -1788,7 +1789,7 @@ async def record_admin_payment(
     if booking is None:
         raise NotFoundError("Booking was not found.")
     await ensure_batch_access(db, admin, booking.batch_id)
-    if booking.status not in {BookingStatus.CONFIRMED.value, BookingStatus.COMPLETED.value}:
+    if booking.status not in TRAVELLING_STATUSES | {BookingStatus.COMPLETED.value}:
         raise ConflictError("Payments can only be recorded for confirmed or completed bookings.")
     if booking.balance_due_inr <= 0:
         raise ConflictError("This booking has no balance due.")
