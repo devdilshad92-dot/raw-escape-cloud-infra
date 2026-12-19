@@ -45,6 +45,7 @@ from app.models.cms_depth import (
 )
 from app.models.customer import Customer
 from app.models.departure import BatchChecklistTick, BatchOperations
+from app.models.desk_draft import DeskDraft
 from app.models.enquiry_lead import (
     EnquiryLead,
     LeadGroupSize,
@@ -149,6 +150,7 @@ __all__ = [
     "ContentVersion",
     "ContentVersionResourceType",
     "Customer",
+    "DeskDraft",
     "EnquiryLead",
     "Faq",
     "FINANCE_CATEGORIES",

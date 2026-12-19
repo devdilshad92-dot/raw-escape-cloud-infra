@@ -373,6 +373,7 @@ class AdminSettingsResponse(_AdminSettingsFields):
 class OnlineBookingStatusResponse(CamelModel):
     enabled: bool
     message: str | None = None
+    razorpay_configured: bool = False
 
 
 class OnlineBookingStatusUpdateRequest(CamelModel):
@@ -1041,6 +1042,8 @@ class AdminBookingSummaryResponse(CamelModel):
     gear_addons: list[GearAddonSchema] = Field(default_factory=list)
     addons_total_inr: int = 0
     gear_payments: list[AdminGearPaymentSummary] = Field(default_factory=list)
+    latest_offline_payment_id: uuid.UUID | None = None
+    latest_offline_payment_has_proof: bool = False
     travelers: list[AdminTravelerSummary] = Field(default_factory=list)
     reserved_until: datetime | None = None
     confirmed_at: datetime | None = None

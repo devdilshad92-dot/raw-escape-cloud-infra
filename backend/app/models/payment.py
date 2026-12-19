@@ -82,6 +82,7 @@ class Payment(TimestampMixin, Base):
         nullable=True,
     )
     settlement_reference: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    proof_object_key: Mapped[str | None] = mapped_column(String(300), nullable=True)
 
     booking: Mapped["Booking"] = relationship(back_populates="payments")
     refunds: Mapped[list["Refund"]] = relationship(back_populates="payment")

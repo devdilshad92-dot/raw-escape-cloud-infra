@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.clock import today_ist
+from app.core.config import get_settings
 from app.core.exceptions import AppError, ConflictError, ForbiddenError, NotFoundError
 from app.core.permissions import has_capability
 from app.core.search import like_pattern
@@ -352,9 +353,11 @@ async def get_online_booking_status(db: AsyncSession) -> OnlineBookingStatusResp
     row = await db.scalar(select(SiteSettings).order_by(SiteSettings.id.asc()).limit(1))
     if row is None:
         raise NotFoundError("Site settings have not been initialized yet.")
+    settings = get_settings()
     return OnlineBookingStatusResponse(
         enabled=row.online_booking_enabled,
         message=row.online_booking_paused_message,
+        razorpay_configured=bool(settings.razorpay_key_id and settings.razorpay_key_secret),
     )
 
 
@@ -385,9 +388,11 @@ async def update_online_booking_status(
     )
     await db.commit()
     await db.refresh(row)
+    settings = get_settings()
     return OnlineBookingStatusResponse(
         enabled=row.online_booking_enabled,
         message=row.online_booking_paused_message,
+        razorpay_configured=bool(settings.razorpay_key_id and settings.razorpay_key_secret),
     )
 
 
@@ -1102,7 +1107,31 @@ def _to_admin_booking_summary(booking: Booking) -> AdminBookingSummaryResponse:
     else:
         summary.amount_paid_inr = 0
     summary.gear_payments = _gear_payment_summaries(booking)
+    latest_offline = _latest_offline_payment(booking)
+    if latest_offline is not None:
+        summary.latest_offline_payment_id = latest_offline.id
+        summary.latest_offline_payment_has_proof = bool(latest_offline.proof_object_key)
     return summary
+
+
+def _latest_offline_payment(booking: Booking) -> Payment | None:
+    """Most recent captured offline payment for this booking (never lazy-loads)."""
+    if "payments" in sa_inspect(booking).unloaded:
+        return None
+    offline = [
+        p
+        for p in booking.payments
+        if p.status == "CAPTURED" and p.provider.startswith("offline_")
+    ]
+    if not offline:
+        return None
+    return max(
+        offline,
+        key=lambda p: (
+            _as_utc(p.captured_at or p.created_at) or datetime.min.replace(tzinfo=UTC),
+            str(p.id),
+        ),
+    )
 
 
 def _gear_payment_summaries(booking: Booking) -> list[AdminGearPaymentSummary]:

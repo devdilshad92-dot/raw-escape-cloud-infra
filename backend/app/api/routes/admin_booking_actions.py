@@ -9,9 +9,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps.auth import require_roles
 from app.core.database import get_db
 from app.core.exceptions import AppError
+from app.integrations.s3.client import S3Presigner, get_s3_presigner
 from app.integrations.whatsapp.client import NotificationGateway, get_notification_service
 from app.models import AdminRoleSlug, AdminUser, BookingStatus, StaffCapability
 from app.schemas.admin_cms import AdminBookingSummaryResponse
+from app.schemas.desk import (
+    PaymentLinkSharedResponse,
+    PaymentProofConfirmRequest,
+    PaymentProofResponse,
+)
+from app.schemas.media import IdPhotoViewUrlResponse
 from app.schemas.productivity import (
     BookingBulkActionRequest,
     BookingBulkActionResponse,
@@ -34,6 +41,11 @@ from app.services.booking_actions import (
     run_bulk_booking_action,
     set_traveler_no_show,
     transfer_booking,
+)
+from app.services.desk import (
+    attach_payment_proof,
+    issue_payment_proof_view_url,
+    mark_payment_link_shared,
 )
 from app.services.waitlist import trigger_waitlist_notifications
 
@@ -160,6 +172,55 @@ async def admin_get_booking_payments(
     admin: Annotated[AdminUser, Depends(_ROSTER_READ_GUARD)],
 ) -> BookingPaymentsResponse:
     return await get_booking_payments(db, booking_id, admin=admin)
+
+
+@admin_booking_actions_router.post(
+    "/{booking_id}/payment-link-shared", response_model=PaymentLinkSharedResponse
+)
+async def admin_mark_payment_link_shared(
+    booking_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_ROSTER_READ_GUARD)],
+) -> PaymentLinkSharedResponse:
+    return await mark_payment_link_shared(db, booking_id, admin=admin)
+
+
+@admin_booking_actions_router.put(
+    "/{booking_id}/payments/{payment_id}/proof",
+    response_model=PaymentProofResponse,
+)
+async def admin_attach_payment_proof(
+    booking_id: uuid.UUID,
+    payment_id: uuid.UUID,
+    payload: PaymentProofConfirmRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_ROSTER_READ_GUARD)],
+    presigner: Annotated[S3Presigner, Depends(get_s3_presigner)],
+) -> PaymentProofResponse:
+    return await attach_payment_proof(
+        db,
+        booking_id,
+        payment_id,
+        payload.object_key,
+        admin=admin,
+        presigner=presigner,
+    )
+
+
+@admin_booking_actions_router.get(
+    "/{booking_id}/payments/{payment_id}/proof-url",
+    response_model=IdPhotoViewUrlResponse,
+)
+async def admin_get_payment_proof_url(
+    booking_id: uuid.UUID,
+    payment_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_ROSTER_READ_GUARD)],
+    presigner: Annotated[S3Presigner, Depends(get_s3_presigner)],
+) -> IdPhotoViewUrlResponse:
+    return await issue_payment_proof_view_url(
+        db, booking_id, payment_id, admin=admin, presigner=presigner
+    )
 
 
 @admin_booking_actions_router.get("/{booking_id}/receipt.pdf")

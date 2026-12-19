@@ -106,6 +106,8 @@ class BookingPaymentLine(CamelModel):
     provider: str
     amount_paise: int
     captured_at: datetime
+    is_offline: bool = False
+    has_proof: bool = False
 
 
 class BookingRefundLine(CamelModel):

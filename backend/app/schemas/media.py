@@ -15,6 +15,7 @@ class UploadCategory(StrEnum):
     TRIP_GALLERY = "trip_gallery"
     SOCIAL_MOMENT = "social_moment"
     EXPENSE_RECEIPT = "expense_receipt"
+    PAYMENT_PROOF = "payment_proof"
     INVOICE = "invoice"
     CUSTOMER_DOCUMENT = "customer_document"
 
