@@ -568,6 +568,7 @@ class AdminTripCreateRequest(CamelModel):
     slug: str = Field(min_length=2, max_length=120, pattern=r"^[a-z0-9-]+$")
     title: str = Field(min_length=2, max_length=200)
     location_summary: str = Field(min_length=2, max_length=200)
+    location_id: uuid.UUID | None = None
     duration_label: str = Field(min_length=1, max_length=60)
     difficulty: str = Field(default="Moderate", min_length=2, max_length=40)
     region: str | None = Field(default=None, max_length=80)
@@ -684,6 +685,8 @@ class AdminTripUpdateRequest(CamelModel):
     slug: str | None = Field(default=None, min_length=2, max_length=120, pattern=r"^[a-z0-9-]+$")
     title: str | None = Field(default=None, min_length=2, max_length=200)
     location_summary: str | None = Field(default=None, min_length=2, max_length=200)
+    # Send null to clear the linked library place.
+    location_id: uuid.UUID | None = None
     duration_label: str | None = Field(default=None, min_length=1, max_length=60)
     difficulty: str | None = Field(default=None, min_length=2, max_length=40)
     region: str | None = Field(default=None, max_length=80)
@@ -804,6 +807,7 @@ class AdminTripResponse(CamelModel):
     slug: str
     title: str
     location_summary: str
+    location_id: uuid.UUID | None = None
     duration_label: str
     difficulty: str
     region: str | None = None

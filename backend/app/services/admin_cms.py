@@ -111,6 +111,7 @@ from app.services.content_versions import (
 )
 from app.services.departures import ACTIVE_BOOKING_STATUSES
 from app.services.leads import convert_leads_for_booking
+from app.services.locations import ensure_location_for_trip
 from app.services.public_catalog import clean_gear_items, clean_packages, clean_packing_list
 from app.services.redirects import create_slug_redirect, rename_trip_references
 from app.services.trail_details import (
@@ -227,6 +228,7 @@ def _to_trip_response(trip: Trip) -> AdminTripResponse:
         slug=trip.slug,
         title=trip.title,
         location_summary=trip.location_summary,
+        location_id=trip.location_id,
         duration_label=trip.duration_label,
         difficulty=trip.difficulty,
         region=trip.region,
@@ -699,9 +701,14 @@ async def create_admin_trip(
         raise ConflictError(f"Trip slug '{payload.slug}' already exists.")
 
     categories = await _resolve_categories(db, payload.category_ids)
-    data = payload.model_dump(mode="json", exclude={"category_ids", "publish_at", "unpublish_at"})
+    await ensure_location_for_trip(db, payload.location_id, admin=admin)
+    data = payload.model_dump(
+        mode="json",
+        exclude={"category_ids", "publish_at", "unpublish_at", "location_id"},
+    )
     data["publish_at"] = payload.publish_at
     data["unpublish_at"] = payload.unpublish_at
+    data["location_id"] = payload.location_id
     data["how_to_reach"] = compact_how_to_reach(data.get("how_to_reach"))
     # Required for every new trek, drafts included, so none can go live without them.
     ensure_trail_details(
@@ -748,6 +755,11 @@ async def update_admin_trip(
         changes["publish_at"] = payload.publish_at
     if "unpublish_at" in changes:
         changes["unpublish_at"] = payload.unpublish_at
+    if "location_id" in changes:
+        await ensure_location_for_trip(
+            db, payload.location_id, admin=admin, current_id=trip.location_id
+        )
+        changes["location_id"] = payload.location_id
     if "how_to_reach" in changes:
         changes["how_to_reach"] = compact_how_to_reach(changes["how_to_reach"])
     for flag_field in ("show_elevation_profile", "requires_permit"):
