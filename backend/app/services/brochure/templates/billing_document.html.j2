@@ -88,7 +88,7 @@
     <div class="party-card">
       <p class="section-label">Trip Summary</p>
       <p class="party-name">{{ trip.title }}</p>
-      <p class="party-line">Batch: {{ trip.batch_code }}</p>
+      <p class="party-line">{% if not trip.batch_code.lower().startswith("batch") %}Batch: {% endif %}{{ trip.batch_code }}</p>
       <p class="party-line">Dates: {{ trip.dates_label }}</p>
       {% if trip.package_name %}
       <p class="party-line">Package: {{ trip.package_name }}</p>
