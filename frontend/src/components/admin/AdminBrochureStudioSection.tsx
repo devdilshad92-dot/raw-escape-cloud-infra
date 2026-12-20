@@ -5,6 +5,7 @@ import { themeTemplateKey, type BrochureTemplateKey } from '../../types/brochure
 import { AdminBrochureBrandingFieldset } from './AdminBrochureBrandingFieldset';
 import { BrochureStudioModal } from './BrochureStudioModal';
 import { StickySaveBar, StudioSubTabs, StudioTabPanel, type SubTab } from './StudioControls';
+import { BrochureAnalyticsPanel } from './brochureStudio/BrochureAnalyticsPanel';
 import { BrochureCustomerSettingsPanel } from './brochureStudio/BrochureCustomerSettingsPanel';
 import { BrochureEditionsPanel } from './brochureStudio/BrochureEditionsPanel';
 import { useBrochureSettingsDraft } from './brochureStudio/useBrochureSettingsDraft';
@@ -16,21 +17,19 @@ interface AdminBrochureStudioSectionProps {
   featuredBadgeLabel?: string | null;
   settings?: AdminSettingsRecord | null;
   canManageSettings?: boolean;
+  canViewAnalytics?: boolean;
   onSettingsSaved?: (updated: AdminSettingsRecord) => void;
 }
 
-type BrochureHubTab = 'studio' | 'customer' | 'editions' | 'branding';
+type BrochureHubTab = 'studio' | 'customer' | 'editions' | 'branding' | 'analytics';
 
-const STUDIO_ONLY_TABS: SubTab<BrochureHubTab>[] = [
-  { key: 'studio', label: 'Create & customize' },
-];
-
-const FULL_HUB_TABS: SubTab<BrochureHubTab>[] = [
-  { key: 'studio', label: 'Create & customize' },
+const STUDIO_TAB: SubTab<BrochureHubTab> = { key: 'studio', label: 'Create & customize' };
+const SETTINGS_TABS: SubTab<BrochureHubTab>[] = [
   { key: 'customer', label: 'Customer settings' },
   { key: 'editions', label: 'Editions' },
   { key: 'branding', label: 'Branding' },
 ];
+const ANALYTICS_TAB: SubTab<BrochureHubTab> = { key: 'analytics', label: 'Analytics' };
 
 const noopSaved = () => {};
 
@@ -45,6 +44,7 @@ export function AdminBrochureStudioSection({
   featuredBadgeLabel = null,
   settings = null,
   canManageSettings = false,
+  canViewAnalytics = false,
   onSettingsSaved,
 }: AdminBrochureStudioSectionProps) {
   const [openTrip, setOpenTrip] = useState<AdminTrip | null>(null);
@@ -52,13 +52,25 @@ export function AdminBrochureStudioSection({
   const tabIds = useId().replace(/:/g, '');
 
   const showSettingsTabs = canManageSettings && settings !== null;
-  const tabs = showSettingsTabs ? FULL_HUB_TABS : STUDIO_ONLY_TABS;
+  const tabs: SubTab<BrochureHubTab>[] = [
+    STUDIO_TAB,
+    ...(showSettingsTabs ? SETTINGS_TABS : []),
+    ...(canViewAnalytics ? [ANALYTICS_TAB] : []),
+  ];
+  const isSettingsTab =
+    showSettingsTabs &&
+    (activeTab === 'customer' || activeTab === 'editions' || activeTab === 'branding');
 
   useEffect(() => {
-    if (!showSettingsTabs && activeTab !== 'studio') {
+    if (activeTab === 'analytics' && !canViewAnalytics) {
+      setActiveTab('studio');
+    } else if (
+      (activeTab === 'customer' || activeTab === 'editions' || activeTab === 'branding') &&
+      !showSettingsTabs
+    ) {
       setActiveTab('studio');
     }
-  }, [activeTab, showSettingsTabs]);
+  }, [activeTab, canViewAnalytics, showSettingsTabs]);
 
   const { draft, update, dirty, saving, error, status, reset, save } = useBrochureSettingsDraft({
     settings,
@@ -76,7 +88,7 @@ export function AdminBrochureStudioSection({
   return (
     <section
       aria-labelledby="brochure-studio-heading"
-      className={`studio-card flex flex-col gap-4 ${showSettingsTabs && activeTab !== 'studio' ? 'pb-40 lg:pb-24 xl:pb-8' : ''}`.trim()}
+      className={`studio-card flex flex-col gap-4 ${isSettingsTab ? 'pb-40 lg:pb-24 xl:pb-8' : ''}`.trim()}
     >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -165,6 +177,7 @@ export function AdminBrochureStudioSection({
               trips={trips}
               getToken={getToken}
               onOpenInStudio={setOpenTrip}
+              canViewAnalytics={canViewAnalytics}
             />
           </StudioTabPanel>
 
@@ -174,7 +187,7 @@ export function AdminBrochureStudioSection({
             </div>
           </StudioTabPanel>
 
-          {activeTab !== 'studio' && (
+          {isSettingsTab && (
             <StickySaveBar>
               <div className="mr-auto min-w-0" aria-live="polite">
                 {dirty && !status && !error && (
@@ -210,6 +223,12 @@ export function AdminBrochureStudioSection({
             </StickySaveBar>
           )}
         </>
+      )}
+
+      {canViewAnalytics && (
+        <StudioTabPanel idBase={tabIds} tabKey="analytics" active={activeTab === 'analytics'}>
+          <BrochureAnalyticsPanel trips={trips} getToken={getToken} />
+        </StudioTabPanel>
       )}
 
       {openTrip && (

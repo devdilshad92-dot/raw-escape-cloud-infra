@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react';
+import { fetchBrochureAnalytics } from '../../../services/brochureAnalyticsApi';
 import type { AdminSettingsPayload, AdminTrip } from '../../../types/admin';
 import {
   BROCHURE_TEMPLATES,
@@ -20,6 +21,7 @@ interface BrochureEditionsPanelProps {
   trips: AdminTrip[];
   getToken: () => Promise<string | null>;
   onOpenInStudio: (trip: AdminTrip) => void;
+  canViewAnalytics?: boolean;
 }
 
 const VALID_THEMES = new Set<BrochureTheme>(BROCHURE_TEMPLATES.map((t) => templateTheme(t.key)));
@@ -44,6 +46,7 @@ export function BrochureEditionsPanel({
   trips,
   getToken,
   onOpenInStudio,
+  canViewAnalytics = false,
 }: BrochureEditionsPanelProps) {
   const customerPreviewId = useId();
   const publishedTrips = useMemo(() => trips.filter((trip) => trip.isPublished), [trips]);
@@ -51,6 +54,27 @@ export function BrochureEditionsPanel({
   const [showCustomerPreview, setShowCustomerPreview] = useState(false);
   const [blockMessage, setBlockMessage] = useState<string | null>(null);
   const [previewOption, setPreviewOption] = useState<BrochureTemplateOption | null>(null);
+  const [downloadsByEdition, setDownloadsByEdition] = useState<Map<string, number> | null>(null);
+
+  useEffect(() => {
+    if (!canViewAnalytics) {
+      setDownloadsByEdition(null);
+      return;
+    }
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const token = await getToken();
+        if (!token || controller.signal.aborted) return;
+        const stats = await fetchBrochureAnalytics(token, {}, controller.signal);
+        if (controller.signal.aborted) return;
+        setDownloadsByEdition(new Map(stats.byEdition.map((row) => [row.edition, row.downloads])));
+      } catch {
+        // Hide edition download counts silently when analytics cannot be fetched.
+      }
+    })();
+    return () => controller.abort();
+  }, [canViewAnalytics, getToken]);
 
   useEffect(() => {
     if (publishedTrips.length === 0) {
@@ -212,6 +236,12 @@ export function BrochureEditionsPanel({
                   {isFeatured && <TopPickBadge label={badgeLabel} />}
                 </div>
                 <p className="font-body text-body-sm text-admin-gray-600">{option.description}</p>
+                {canViewAnalytics && downloadsByEdition !== null && (
+                  <p className="font-mono text-[12px] text-admin-gray-500 tabular-nums">
+                    {(downloadsByEdition.get(theme) ?? 0).toLocaleString('en-IN')}{' '}
+                    {(downloadsByEdition.get(theme) ?? 0) === 1 ? 'download' : 'downloads'} · 30 days
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-admin-gray-200/70 pt-3">

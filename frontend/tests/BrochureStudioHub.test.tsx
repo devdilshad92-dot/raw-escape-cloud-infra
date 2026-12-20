@@ -4,8 +4,13 @@ import { AdminBrochureStudioSection } from '../src/components/admin/AdminBrochur
 import { AdminSiteSettingsSection } from '../src/components/admin/AdminSiteSettingsSection';
 import { fetchAdminSettings, updateAdminSettings } from '../src/services/adminCmsApi';
 import { fetchAdminBrochurePreview } from '../src/services/brochureApi';
+import { fetchBrochureAnalytics } from '../src/services/brochureAnalyticsApi';
 import type { AdminSettingsRecord, AdminTrip } from '../src/types/admin';
 import { BROCHURE_TEMPLATES, type BrochureTheme } from '../src/types/brochure';
+
+vi.mock('../src/services/brochureAnalyticsApi', () => ({
+  fetchBrochureAnalytics: vi.fn(),
+}));
 
 vi.mock('../src/services/adminCmsApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/services/adminCmsApi')>()),
@@ -102,6 +107,20 @@ describe('Brochure Studio hub', () => {
       updatedAt: '2026-12-08T12:00:00Z',
     }));
     vi.mocked(fetchAdminBrochurePreview).mockResolvedValue('<html><body>Preview</body></html>');
+    vi.mocked(fetchBrochureAnalytics).mockResolvedValue({
+      dateFrom: '2026-11-22',
+      dateTo: '2026-12-21',
+      total: 12,
+      previousTotal: 6,
+      byEdition: [
+        { edition: 'DESERT_ROYAL', label: 'Desert Royal', downloads: 9, share: 75 },
+        { edition: 'EMERALD_EXPEDITION', label: 'Emerald Expedition', downloads: 3, share: 25 },
+      ],
+      byTrip: [],
+      bySource: [],
+      daily: [{ day: '2026-12-21', downloads: 12 }],
+      measurement: 'Counts successful PDF downloads.',
+    });
   });
 
   it('shows only Create & customize without canManageSettings', () => {
@@ -319,5 +338,44 @@ describe('Brochure Studio hub', () => {
       <AdminSiteSettingsSection settings={SETTINGS} getToken={getToken} onSaved={vi.fn()} />,
     );
     expect(screen.queryByRole('button', { name: 'Open Brochure Studio →' })).not.toBeInTheDocument();
+  });
+
+  it('shows the Analytics tab and edition download counts only with canViewAnalytics', async () => {
+    const { rerender } = render(
+      <AdminBrochureStudioSection
+        trips={[TRIP]}
+        getToken={getToken}
+        settings={SETTINGS}
+        canManageSettings
+        canViewAnalytics={false}
+        onSettingsSaved={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByRole('tab', { name: 'Analytics' })).not.toBeInTheDocument();
+    expect(fetchBrochureAnalytics).not.toHaveBeenCalled();
+
+    rerender(
+      <AdminBrochureStudioSection
+        trips={[TRIP]}
+        getToken={getToken}
+        settings={SETTINGS}
+        canManageSettings
+        canViewAnalytics
+        onSettingsSaved={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('tab', { name: 'Analytics' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Editions' }));
+    await waitFor(() => {
+      expect(screen.getByText('9 downloads · 30 days')).toBeInTheDocument();
+    });
+    expect(screen.getByText('3 downloads · 30 days')).toBeInTheDocument();
+    expect(screen.getAllByText('0 downloads · 30 days').length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Analytics' }));
+    expect(screen.queryByTestId('sticky-save-bar')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Brochure downloads' })).toBeInTheDocument();
   });
 });

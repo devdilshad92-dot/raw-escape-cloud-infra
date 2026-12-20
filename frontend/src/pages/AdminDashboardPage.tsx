@@ -827,6 +827,7 @@ export function AdminDashboardPage() {
                   featuredBadgeLabel={featuredBadgeLabel}
                   settings={settings}
                   canManageSettings={capabilities.canManageSettings}
+                  canViewAnalytics={capabilities.canViewAnalytics}
                   onSettingsSaved={setSettings}
                 />
               )}
