@@ -11,6 +11,7 @@ import type {
 import type {
   BatchDiscovery,
   BeginnerGuide,
+  BrochurePresentation,
   GalleryImage,
   HowToReach,
   ItineraryDay,
@@ -183,6 +184,7 @@ export interface AdminSettingsPayload {
   brochureSectionEnabled?: boolean;
   brochurePickerTemplates?: BrochureTheme[] | null;
   brochureSectionCopy?: BrochureSectionCopyDraft | null;
+  brochurePresentation?: BrochurePresentation | null;
 }
 
 export interface BrochureSectionCopyDraft {
@@ -190,6 +192,10 @@ export interface BrochureSectionCopyDraft {
   description: string | null;
   downloadLabel: string | null;
   tripDesignLabel: string | null;
+  eyebrow?: string | null;
+  alternativesLabel?: string | null;
+  viewAllLabel?: string | null;
+  notice?: string | null;
 }
 
 export interface AdminSettingsRecord extends AdminSettingsPayload {
