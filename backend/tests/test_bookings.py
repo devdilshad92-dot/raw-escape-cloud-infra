@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.exceptions import ConflictError
@@ -127,6 +128,41 @@ async def test_booking_idempotency_replay_and_conflict(
         json={**payload, "seatCount": 1},
     )
     assert mismatch.status_code == 409
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", ["RESERVED", "PAYMENT_PENDING"])
+async def test_reload_does_not_duplicate_a_live_hold(
+    db_session: AsyncSession, status: str
+) -> None:
+    batch = await _create_open_batch(db_session, booked_seats=0)
+    request = BookingCreateRequest(
+        batch_id=batch.id,
+        seat_count=1,
+        lead_name="Test Walker",
+        lead_email="walker@example.com",
+        lead_phone="+919845000001",
+    )
+    first, _ = await create_seat_reservation(db_session, request, idempotency_key="original-key")
+    booking = await db_session.scalar(
+        select(Booking).where(Booking.public_reference == first.public_reference)
+    )
+    assert booking is not None
+    booking.status = status
+    await db_session.commit()
+
+    with pytest.raises(ConflictError, match="seat hold"):
+        await create_seat_reservation(db_session, request, idempotency_key="refreshed-key")
+    await db_session.refresh(batch)
+    assert batch.reserved_seats == 1
+    booking.reserved_until = datetime.now(UTC) - timedelta(minutes=1)
+    await db_session.commit()
+    replacement, created = await create_seat_reservation(
+        db_session, request, idempotency_key="replacement-key"
+    )
+    assert created and replacement.public_reference != first.public_reference
+    await db_session.refresh(batch)
+    assert batch.reserved_seats == 1
 
 
 @pytest.mark.asyncio
