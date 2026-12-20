@@ -1,12 +1,37 @@
-import { AlertCircle, Plus, Trash2, X } from 'lucide-react';
+import { AlertCircle, Plus, X } from 'lucide-react';
 import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useFocusTrap } from '../../../hooks/useFocusTrap';
 import { createQuotation, updateQuotation } from '../../../services/customersApi';
 import type { AdminBatch, AdminLead, AdminTrip } from '../../../types/admin';
-import type { QuotationItem, QuotationResponse } from '../../../types/customers';
+import { BROCHURE_TEMPLATES } from '../../../types/brochure';
+import type { QuotationDesign, QuotationResponse } from '../../../types/customers';
 import { todayIst } from '../../../utils/batchLifecycle';
 import { seatsFromGroupSize } from '../../../utils/deskPrefill';
+import {
+  copyLines,
+  digitsOnly,
+  draftKey,
+  formatInr,
+  offerError,
+  parseNonNegInt,
+  parsePosInt,
+  subtotalOf,
+  toInstalmentDrafts,
+  toInstalments,
+  toItems,
+  toLineDrafts,
+  toOptionDrafts,
+  toOptionInputs,
+  type InstalmentDraft,
+  type LineDraft,
+  type OptionDraft,
+} from './quotationDraft';
+import {
+  LineItemsField,
+  PackageOptionsField,
+  PaymentScheduleField,
+} from './QuotationOfferFields';
 
 interface QuotationEditorProps {
   trips: AdminTrip[];
@@ -18,32 +43,11 @@ interface QuotationEditorProps {
   onSaved: (quotation: QuotationResponse) => void;
 }
 
-interface LineDraft {
-  key: string;
-  label: string;
-  quantity: string;
-  unitAmountInr: string;
-}
-
 function addDaysIso(isoDate: string, days: number): string {
   const d = new Date(`${isoDate}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return isoDate;
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
-}
-
-function parseNonNegInt(raw: string): number {
-  const n = Number.parseInt(raw.trim(), 10);
-  return Number.isFinite(n) && n >= 0 ? n : 0;
-}
-
-function parsePosInt(raw: string, fallback = 1): number {
-  const n = Number.parseInt(raw.trim(), 10);
-  return Number.isFinite(n) && n >= 1 ? n : fallback;
-}
-
-function formatInr(amount: number): string {
-  return `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 }
 
 function initialTripAndBatch(
@@ -57,12 +61,7 @@ function initialTripAndBatch(
       tripId: existing.tripId,
       batchId: existing.batchId ?? '',
       seats: String(existing.seatCount),
-      items: existing.items.map((it, idx) => ({
-        key: `existing-${idx}`,
-        label: it.label,
-        quantity: String(it.quantity),
-        unitAmountInr: String(it.unitAmountInr),
-      })),
+      items: toLineDrafts(existing.items),
     };
   }
 
@@ -112,7 +111,6 @@ export function QuotationEditor({
 }: QuotationEditorProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
-  const lineSeqRef = useRef(1);
   useFocusTrap(true, dialogRef, onClose);
 
   const init = useMemo(
@@ -140,6 +138,13 @@ export function QuotationEditor({
     initialQuotation?.validUntil ?? defaultValidUntil,
   );
   const [note, setNote] = useState(initialQuotation?.note ?? '');
+  const [design, setDesign] = useState<QuotationDesign>(initialQuotation?.design ?? 'SIMPLE');
+  const [options, setOptions] = useState<OptionDraft[]>(() =>
+    initialQuotation ? toOptionDrafts(initialQuotation) : [],
+  );
+  const [schedule, setSchedule] = useState<InstalmentDraft[]>(() =>
+    initialQuotation ? toInstalmentDrafts(initialQuotation) : [],
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -179,27 +184,22 @@ export function QuotationEditor({
     }
   };
 
-  const updateLine = (key: string, patch: Partial<LineDraft>) => {
-    setItems((prev) => prev.map((it) => (it.key === key ? { ...it, ...patch } : it)));
-  };
-
-  const addLine = () => {
-    const idx = lineSeqRef.current;
-    lineSeqRef.current += 1;
-    setItems((prev) => [
-      ...prev,
-      { key: `line-${idx}`, label: '', quantity: '1', unitAmountInr: '0' },
+  const startOptions = () => {
+    const first = {
+      key: draftKey(),
+      name: '',
+      description: '',
+      recommended: true,
+      items: copyLines(items),
+      discountInr,
+    };
+    setOptions([
+      first,
+      { ...first, key: draftKey(), recommended: false, items: copyLines(items) },
     ]);
   };
 
-  const removeLine = (key: string) => {
-    setItems((prev) => (prev.length > 1 ? prev.filter((it) => it.key !== key) : prev));
-  };
-
-  const subtotalEstimate = items.reduce(
-    (sum, it) => sum + parsePosInt(it.quantity, 0) * parseNonNegInt(it.unitAmountInr),
-    0,
-  );
+  const subtotalEstimate = subtotalOf(items);
   const discountNum = parseNonNegInt(discountInr);
   const estimatedTotal = subtotalEstimate - discountNum;
 
@@ -221,19 +221,9 @@ export function QuotationEditor({
       setError('Seats must be between 1 and 500.');
       return;
     }
-    const cleanedItems: QuotationItem[] = items
-      .map((it) => ({
-        label: it.label.trim(),
-        quantity: parsePosInt(it.quantity, 0),
-        unitAmountInr: parseNonNegInt(it.unitAmountInr),
-      }));
-
-    if (cleanedItems.some((it) => !it.label || it.quantity < 1)) {
-      setError('Every line item needs a description and a quantity of at least 1.');
-      return;
-    }
-    if (estimatedTotal < 0) {
-      setError('Discount cannot exceed the subtotal.');
+    const problem = offerError(items, discountInr, options, schedule);
+    if (problem) {
+      setError(problem);
       return;
     }
 
@@ -242,29 +232,26 @@ export function QuotationEditor({
     try {
       const token = await getToken();
       if (!token) throw new Error('Administrator session expired. Please sign in again.');
+      const fields = {
+        customerName: trimmedName,
+        customerPhone: customerPhone.trim() || null,
+        tripId,
+        batchId: batchId || null,
+        seatCount: seatsNum,
+        validUntil,
+        note: note.trim() || null,
+        design,
+        options: toOptionInputs(options),
+        paymentSchedule: toInstalments(schedule),
+        // With packages the server takes the items and total from the recommended one.
+        ...(options.length === 0 && { items: toItems(items), discountInr: discountNum }),
+      };
       const saved = initialQuotation
-        ? await updateQuotation(token, initialQuotation.id, {
-            customerName: trimmedName,
-            customerPhone: customerPhone.trim() || null,
-            tripId,
-            batchId: batchId || null,
-            seatCount: seatsNum,
-            items: cleanedItems,
-            discountInr: discountNum,
-            validUntil,
-            note: note.trim() || null,
-          })
+        ? await updateQuotation(token, initialQuotation.id, fields)
         : await createQuotation(token, {
+            items: [],
+            ...fields,
             leadId: initialLead?.id ?? null,
-            customerName: trimmedName,
-            customerPhone: customerPhone.trim() || null,
-            tripId,
-            batchId: batchId || null,
-            seatCount: seatsNum,
-            items: cleanedItems,
-            discountInr: discountNum,
-            validUntil,
-            note: note.trim() || null,
           });
       onSaved(saved);
     } catch (err) {
@@ -365,7 +352,7 @@ export function QuotationEditor({
                   inputMode="numeric"
                   required
                   value={seatCount}
-                  onChange={(e) => setSeatCount(e.target.value.replace(/[^\d]/g, ''))}
+                  onChange={(e) => setSeatCount(digitsOnly(e.target.value))}
                   className="min-h-[44px] rounded-lg border border-admin-gray-300 bg-white px-3 font-mono text-base tabular-nums text-admin-gray-900"
                 />
               </label>
@@ -399,113 +386,78 @@ export function QuotationEditor({
               </label>
             </div>
 
-            {/* Editable line items */}
-            <fieldset className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <legend className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-admin-gray-600">
-                  Line items
-                </legend>
+            {options.length > 0 ? (
+              <PackageOptionsField
+                options={options}
+                onChange={setOptions}
+                onSinglePrice={(kept) => {
+                  setItems(kept.items);
+                  setDiscountInr(kept.discountInr);
+                  setOptions([]);
+                }}
+              />
+            ) : (
+              <>
+                <LineItemsField lines={items} onChange={setItems} />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-medium text-admin-gray-700">Discount (₹)</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={discountInr}
+                      onChange={(e) => setDiscountInr(digitsOnly(e.target.value))}
+                      className="min-h-[44px] rounded-lg border border-admin-gray-300 bg-white px-3 font-mono text-base tabular-nums text-admin-gray-900"
+                    />
+                  </label>
+                  <div className="flex flex-col justify-center rounded-xl border border-admin-gray-200 bg-admin-gray-50 px-4 py-2.5">
+                    <span className="text-[11px] font-medium uppercase tracking-wide text-admin-gray-500">
+                      Estimate until saved
+                    </span>
+                    <span
+                      data-testid="quotation-estimate-total"
+                      className={`font-mono text-xl font-bold tabular-nums ${
+                        estimatedTotal < 0 ? 'text-error' : 'text-admin-gray-900'
+                      }`}
+                    >
+                      {formatInr(estimatedTotal)}
+                    </span>
+                    <span className="text-[11px] text-admin-gray-500">
+                      Subtotal {formatInr(subtotalEstimate)} − Discount {formatInr(discountNum)}
+                    </span>
+                  </div>
+                </div>
                 <button
                   type="button"
-                  onClick={addLine}
-                  className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-admin-gray-300 bg-white px-3 font-label text-xs font-semibold text-admin-gray-900 hover:bg-admin-gray-100 md:min-h-[36px]"
+                  onClick={startOptions}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-admin-gray-300 bg-white px-3 font-label text-xs font-semibold text-admin-gray-900 hover:bg-admin-gray-100"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  Add item
+                  Offer a choice of packages
                 </button>
-              </div>
-              <div className="space-y-2">
-                {items.map((line, idx) => (
-                  <div
-                    key={line.key}
-                    className="grid grid-cols-1 gap-2 rounded-xl border border-admin-gray-200 bg-admin-gray-50/60 p-3 sm:grid-cols-[1fr_5rem_7rem_auto]"
-                  >
-                    <label className="flex flex-col gap-1">
-                      <span className="text-[11px] font-medium text-admin-gray-600">
-                        Description {idx + 1}
-                      </span>
-                      <input
-                        type="text"
-                        required
-                        maxLength={120}
-                        value={line.label}
-                        onChange={(e) => updateLine(line.key, { label: e.target.value })}
-                        placeholder="e.g. Trek package per seat"
-                        className="min-h-[44px] rounded-lg border border-admin-gray-300 bg-white px-3 text-base text-admin-gray-900"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1">
-                      <span className="text-[11px] font-medium text-admin-gray-600">Qty</span>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        required
-                        value={line.quantity}
-                        onChange={(e) =>
-                          updateLine(line.key, { quantity: e.target.value.replace(/[^\d]/g, '') })
-                        }
-                        className="min-h-[44px] rounded-lg border border-admin-gray-300 bg-white px-2.5 font-mono text-base tabular-nums text-admin-gray-900"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1">
-                      <span className="text-[11px] font-medium text-admin-gray-600">Unit (₹)</span>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        required
-                        value={line.unitAmountInr}
-                        onChange={(e) =>
-                          updateLine(line.key, {
-                            unitAmountInr: e.target.value.replace(/[^\d]/g, ''),
-                          })
-                        }
-                        className="min-h-[44px] rounded-lg border border-admin-gray-300 bg-white px-2.5 font-mono text-base tabular-nums text-admin-gray-900"
-                      />
-                    </label>
-                    <div className="flex items-end">
-                      <button
-                        type="button"
-                        aria-label={`Remove line item ${idx + 1}`}
-                        disabled={items.length <= 1}
-                        onClick={() => removeLine(line.key)}
-                        className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-admin-gray-200 bg-white text-admin-gray-600 hover:text-error disabled:opacity-40"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </fieldset>
+              </>
+            )}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <label className="flex flex-col gap-1">
-                <span className="text-xs font-medium text-admin-gray-700">Discount (₹)</span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={discountInr}
-                  onChange={(e) => setDiscountInr(e.target.value.replace(/[^\d]/g, ''))}
-                  className="min-h-[44px] rounded-lg border border-admin-gray-300 bg-white px-3 font-mono text-base tabular-nums text-admin-gray-900"
-                />
-              </label>
-              <div className="flex flex-col justify-center rounded-xl border border-admin-gray-200 bg-admin-gray-50 px-4 py-2.5">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-admin-gray-500">
-                  Estimate until saved
-                </span>
-                <span
-                  data-testid="quotation-estimate-total"
-                  className={`font-mono text-xl font-bold tabular-nums ${
-                    estimatedTotal < 0 ? 'text-error' : 'text-admin-gray-900'
-                  }`}
-                >
-                  {formatInr(estimatedTotal)}
-                </span>
-                <span className="text-[11px] text-admin-gray-500">
-                  Subtotal {formatInr(subtotalEstimate)} − Discount {formatInr(discountNum)}
-                </span>
-              </div>
-            </div>
+            <PaymentScheduleField schedule={schedule} onChange={setSchedule} />
+
+            <label className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-admin-gray-700">PDF design</span>
+              <select
+                value={design}
+                onChange={(e) => setDesign(e.target.value as QuotationDesign)}
+                className="min-h-[44px] rounded-lg border border-admin-gray-300 bg-white px-3 text-base text-admin-gray-900"
+              >
+                <option value="SIMPLE">Simple itemised sheet</option>
+                {BROCHURE_TEMPLATES.map((template) => (
+                  <option key={template.key} value={template.key}>
+                    {template.label} (with photos and itinerary)
+                  </option>
+                ))}
+              </select>
+              <span className="text-[11px] text-admin-gray-500">
+                The design never changes a price or total.
+              </span>
+            </label>
 
             <label className="flex flex-col gap-1">
               <span className="text-xs font-medium text-admin-gray-700">Note (optional)</span>
