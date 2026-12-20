@@ -187,3 +187,21 @@ class BrochurePreset(TimestampMixin, Base):
         ForeignKey("admin_users.id", ondelete="SET NULL"),
         nullable=True,
     )
+
+
+class BrochureDraft(TimestampMixin, Base):
+    """Saved studio work for one trip, customer details included. Staff only."""
+
+    __tablename__ = "brochure_drafts"
+    __table_args__ = (UniqueConstraint("trip_id", "name"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    trip_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("trips.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    config: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("admin_users.id", ondelete="SET NULL"), nullable=True
+    )

@@ -48,6 +48,7 @@ from app.models.cancellation import (
 from app.models.category import Category
 from app.models.certificate import TrekCertificate
 from app.models.cms_depth import (
+    BrochureDraft,
     BrochurePreset,
     ContentPage,
     ContentPageKind,
@@ -203,6 +204,7 @@ __all__ = [
     "BookingSource",
     "BookingStatus",
     "BookingStatusHistory",
+    "BrochureDraft",
     "BrochurePreset",
     "PaymentOption",
     "Category",

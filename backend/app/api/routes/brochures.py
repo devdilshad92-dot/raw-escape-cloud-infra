@@ -3,14 +3,21 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Query, Request
+from fastapi import APIRouter, Depends, Path, Query, Request, status
 from fastapi.responses import HTMLResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps.auth import require_roles
 from app.core.database import get_db
 from app.models import AdminRoleSlug, AdminUser
-from app.schemas.brochure import AdminBrochureRequest, BrochureCheckResponse, BrochureTemplate
+from app.schemas.brochure import (
+    AdminBrochureRequest,
+    BrochureCheckResponse,
+    BrochureDraftResponse,
+    BrochureDraftSaveRequest,
+    BrochureDraftUpdateRequest,
+    BrochureTemplate,
+)
 from app.services.brochure.service import (
     admin_brochure_pdf,
     admin_brochure_preview_html,
@@ -18,6 +25,7 @@ from app.services.brochure.service import (
     check_brochure_rate_limit,
     public_brochure_pdf,
 )
+from app.services.brochure_drafts import create_draft, delete_draft, list_drafts, update_draft
 
 public_brochure_router = APIRouter(prefix="/public", tags=["brochures"])
 admin_brochure_router = APIRouter(prefix="/admin", tags=["brochures"])
@@ -133,3 +141,53 @@ async def check_admin_brochure_route(
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return await check_admin_brochure(db, trip_id, payload)
+
+
+@admin_brochure_router.get(
+    "/trips/{trip_id}/brochure-drafts", response_model=list[BrochureDraftResponse]
+)
+async def admin_list_brochure_drafts(
+    trip_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_BROCHURE_GUARD)],
+) -> list[BrochureDraftResponse]:
+    return await list_drafts(db, trip_id)
+
+
+@admin_brochure_router.post(
+    "/trips/{trip_id}/brochure-drafts",
+    response_model=BrochureDraftResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_create_brochure_draft(
+    trip_id: uuid.UUID,
+    payload: BrochureDraftSaveRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_BROCHURE_GUARD)],
+) -> BrochureDraftResponse:
+    return await create_draft(db, trip_id, payload, admin=admin)
+
+
+@admin_brochure_router.put(
+    "/trips/{trip_id}/brochure-drafts/{draft_id}", response_model=BrochureDraftResponse
+)
+async def admin_update_brochure_draft(
+    trip_id: uuid.UUID,
+    draft_id: uuid.UUID,
+    payload: BrochureDraftUpdateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_BROCHURE_GUARD)],
+) -> BrochureDraftResponse:
+    return await update_draft(db, trip_id, draft_id, payload, admin=admin)
+
+
+@admin_brochure_router.delete(
+    "/trips/{trip_id}/brochure-drafts/{draft_id}", status_code=status.HTTP_204_NO_CONTENT
+)
+async def admin_delete_brochure_draft(
+    trip_id: uuid.UUID,
+    draft_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_BROCHURE_GUARD)],
+) -> None:
+    await delete_draft(db, trip_id, draft_id, admin=admin)
