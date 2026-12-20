@@ -42,6 +42,8 @@ import type {
   OfflineRefundMethod,
 } from '../../../types/productivity';
 import { formatDateTimeIst, formatIsoDate, todayIst } from '../../../utils/batchLifecycle';
+import { HandbookButton } from '../../booking/HandbookDownload';
+import { fetchAdminHandbook } from '../../../services/handbookApi';
 import { saveBlob } from '../../../utils/download';
 import { describeGearLine } from '../../../utils/gear';
 import { statusBadgeClass } from '../AdminFormPrimitives';
@@ -782,6 +784,18 @@ export function BookingDetailDrawer({
                   <p className="pt-1 text-xs text-admin-gray-600">
                     Gear: {booking.gearAddons.map(describeGearLine).join(', ')}
                   </p>
+                )}
+                {canUpdateStatus && isTravelling(booking.status) && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <HandbookButton
+                      load={async () => {
+                        const token = await getToken();
+                        if (!token) throw new Error('Administrator session expired.');
+                        return fetchAdminHandbook(token, booking.id, booking.publicReference);
+                      }}
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-admin-green-700 bg-white px-4 text-sm font-semibold text-admin-green-800"
+                    />
+                  </div>
                 )}
               </section>
 
