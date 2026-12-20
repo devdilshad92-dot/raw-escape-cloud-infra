@@ -194,6 +194,28 @@ export interface AdminBrochureRequest {
   showReviews?: boolean;
   showTrustBadges?: boolean;
   showBookingQr?: boolean;
+  /** Signature only. Sections left out follow in their usual order. */
+  sectionOrder?: BrochureSectionKey[];
+}
+
+/** Signature pages staff can reorder; cover, journey and closing page are fixed. */
+export type BrochureSectionKey =
+  | 'moments'
+  | 'itinerary'
+  | 'stays'
+  | 'inclusions'
+  | 'investment'
+  | 'essentials'
+  | 'terms';
+
+/** Saved studio work for one trip. Staff only: it may hold a customer's name and price. */
+export interface BrochureDraft {
+  id: string;
+  name: string;
+  config: AdminBrochureRequest;
+  version: number;
+  updatedByName: string | null;
+  updatedAt: string;
 }
 
 export type BrochureSectionToggle =

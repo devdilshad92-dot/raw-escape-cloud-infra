@@ -6,13 +6,14 @@ import {
   downloadAdminBrochure,
   fetchAdminBrochurePreview,
 } from '../../services/brochureApi';
-import { SURFACE_ENTER_TRANSITION, SURFACE_EXIT_TRANSITION } from '../../styles/motion';
+import { SURFACE_ENTER_TRANSITION } from '../../styles/motion';
 import type { AdminTrip } from '../../types/admin';
 import {
   BROCHURE_TEMPLATES,
   LUXURY_ACCENT_PRESETS,
   type BrochureCheckResponse,
   type BrochureCoverLayout,
+  type BrochureDraft,
   type BrochureExportProfile,
   type BrochureTemplateKey,
   type ItineraryDensity,
@@ -22,6 +23,7 @@ import {
   BROCHURE_SECTION_TOGGLES,
   SAVED_SECTION_TOGGLE_COUNT,
   type BrochureFormState,
+  brochureFormFromRequest,
   buildBrochureRequest,
   initialBrochureForm,
 } from '../../utils/brochureForm';
@@ -30,12 +32,14 @@ import { BrochureTemplatePicker } from '../brochure/BrochureTemplatePicker';
 import { CloseIcon } from '../common/Icons';
 import { BrochurePresetsBar } from './BrochurePresetsBar';
 import { BrochureChecks } from './brochure/BrochureChecks';
+import { BrochureDraftsBar } from './brochure/BrochureDraftsBar';
 import { PhotoQualityList } from './brochure/PhotoQualityList';
 import { FocalPointEditor } from './FocalPointEditor';
 import { PrintPreview, type RenderedPrintPreview } from './brochure/PrintPreview';
+import { SectionOrderField } from './brochure/SectionOrderField';
 import { S3UploadField } from './S3UploadField';
 import { paneClass, type StudioPane } from '../../utils/studioPane';
-import { StudioPaneSwitch } from './StudioControls';
+import { StudioPaneSwitch, StudioSubTabs, StudioTabPanel, type SubTab } from './StudioControls';
 
 export const PREVIEW_DEBOUNCE_MS = 500;
 /** CSS width of the A4 preview document (210mm at 96dpi, plus page margins). */
@@ -73,6 +77,21 @@ const EXPORT_PROFILES: { value: BrochureExportProfile; label: string }[] = [
 
 type PreviewMode = 'live' | 'print';
 
+type StudioTab = 'design' | 'client' | 'pages' | 'check';
+const STUDIO_TABS: SubTab<StudioTab>[] = [
+  { key: 'design', label: 'Design' },
+  { key: 'client', label: 'Client and dates' },
+  { key: 'pages', label: 'Pages' },
+  { key: 'check', label: 'Check and export' },
+];
+const DESIGN_FIELDS = new Set([
+  'coverTagline',
+  'routeLabel',
+  'watermarkOpacity',
+  'accentColorHex',
+  'coverImageUrl',
+]);
+
 const DEFAULT_WATERMARK_OPACITY = 0.06;
 
 const inputClass =
@@ -86,7 +105,7 @@ function errorMessage(err: unknown, fallback: string): string {
 
 /**
  * Brochure Customizer Studio: pick a template, apply quote overrides and section toggles,
- * watch a live preview, and download the PDF. Nothing entered here is saved.
+ * watch a live preview, and download the PDF. Work is kept only when saved as a draft.
  */
 export function BrochureStudioModal({
   trip,
@@ -95,21 +114,10 @@ export function BrochureStudioModal({
   featuredTemplate,
   featuredBadgeLabel,
 }: BrochureStudioModalProps) {
-  useEscapeKey(Boolean(trip), onClose);
-
   return (
     <AnimatePresence>
       {trip ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-gutter-sm md:p-gutter-lg">
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={SURFACE_EXIT_TRANSITION}
-            onClick={onClose}
-            className="fixed inset-0 bg-admin-gray-900/40"
-            aria-hidden="true"
-          />
+        <div className="fixed inset-0 z-50">
           <BrochureStudioDialog
             key={trip.id}
             trip={trip}
@@ -138,7 +146,9 @@ function BrochureStudioDialog({
   featuredBadgeLabel: string | null;
 }) {
   const titleId = useId();
+  const tabsId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [form, setForm] = useState<BrochureFormState>(() => initialBrochureForm(trip));
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
@@ -156,6 +166,10 @@ function BrochureStudioDialog({
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const nextBatchKey = useRef(1);
   const [pane, setPane] = useState<StudioPane>('editor');
+  const [tab, setTab] = useState<StudioTab>('design');
+  const [draft, setDraft] = useState<BrochureDraft | null>(null);
+  // The request as it was last saved or opened; null when this is not a draft yet.
+  const [savedKey, setSavedKey] = useState<string | null>(null);
   // Keep the latest token getter without re-running the preview effect when its identity changes.
   const getTokenRef = useRef(getToken);
   useEffect(() => {
@@ -166,6 +180,35 @@ function BrochureStudioDialog({
   const errors = result.ok ? {} : result.errors;
   const requestKey = result.ok ? JSON.stringify(result.request) : null;
   const template = BROCHURE_TEMPLATES.find((t) => t.key === form.template) ?? BROCHURE_TEMPLATES[0];
+
+  const isDirty = draft !== null && requestKey !== savedKey;
+  const errorTabs = [
+    ...new Set(
+      Object.keys(errors).map((key): StudioTab => (DESIGN_FIELDS.has(key) ? 'design' : 'client')),
+    ),
+  ];
+
+  const showTab = (next: StudioTab) => {
+    setTab(next);
+    if (formRef.current) formRef.current.scrollTop = 0;
+  };
+
+  const openDraft = (next: BrochureDraft) => {
+    const nextForm = brochureFormFromRequest(trip, next.config);
+    const nextResult = buildBrochureRequest(nextForm);
+    setForm(nextForm);
+    setDraft(next);
+    setSavedKey(nextResult.ok ? JSON.stringify(nextResult.request) : null);
+    setDownloadMessage(null);
+  };
+
+  const requestClose = () => {
+    if (isDirty && !window.confirm('Close the studio and lose the changes you have not saved?')) {
+      return;
+    }
+    onClose();
+  };
+  useEscapeKey(true, requestClose);
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -292,11 +335,11 @@ function BrochureStudioDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      initial={{ opacity: 0, scale: 0.98, y: 8 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.98, y: 8 }}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 8 }}
       transition={SURFACE_ENTER_TRANSITION}
-      className="relative z-10 w-full max-w-7xl h-[100dvh] sm:h-[92dvh] bg-white text-admin-gray-900 border border-admin-gray-200 rounded-xl shadow-xl flex flex-col overflow-hidden"
+      className="flex h-[100dvh] w-full flex-col overflow-hidden bg-white text-admin-gray-900"
     >
       <header className="flex items-center justify-between gap-gutter-md border-b border-admin-gray-200 bg-white/85 backdrop-blur-md px-3.5 sm:px-gutter-lg py-3 sm:py-gutter-md">
         <div className="flex flex-col">
@@ -305,15 +348,16 @@ function BrochureStudioDialog({
           </h2>
           <p className="font-body text-body-sm text-admin-gray-500">
             {trip.title}
-            {!trip.isPublished && ' · Draft (booking link and QR are left out)'}
+            {draft && ` · ${draft.name}${isDirty ? ' (not saved)' : ''}`}
+            {!trip.isPublished && ' · Trip not published (booking link and QR are left out)'}
           </p>
         </div>
         <button
           ref={closeRef}
           type="button"
           aria-label="Close brochure studio"
-          onClick={onClose}
-          className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-admin-gray-50 hover:bg-admin-gray-100 transition-colors"
+          onClick={requestClose}
+          className="inline-flex shrink-0 items-center justify-center w-11 h-11 rounded-full bg-admin-gray-50 hover:bg-admin-gray-100 transition-colors"
         >
           <CloseIcon className="w-5 h-5" />
         </button>
@@ -321,15 +365,42 @@ function BrochureStudioDialog({
 
       <StudioPaneSwitch value={pane} onChange={setPane} hideFrom="lg" className="border-b border-admin-gray-200" />
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">
         <form
+          ref={formRef}
           aria-label="Brochure options"
+          noValidate
           onSubmit={(event) => {
             event.preventDefault();
             void handleDownload();
           }}
-          className={`${paneClass('editor', pane, 'lg')} min-h-0 overflow-y-auto lg:border-r border-admin-gray-200 px-3.5 sm:px-gutter-lg pt-gutter-md flex-col gap-gutter-lg ${pane === 'editor' ? 'flex' : ''}`}
+          className={`${paneClass('editor', pane, 'lg')} min-h-0 overflow-y-auto lg:border-r border-admin-gray-200 px-3.5 sm:px-gutter-lg flex-col gap-gutter-md ${pane === 'editor' ? 'flex' : ''}`}
         >
+          <div className="sticky top-0 z-10 -mx-3.5 shrink-0 bg-white px-3.5 py-2 sm:-mx-gutter-lg sm:px-gutter-lg">
+            <StudioSubTabs
+              label="Studio steps"
+              tabs={STUDIO_TABS}
+              value={tab}
+              onChange={showTab}
+              idBase={tabsId}
+            />
+          </div>
+
+          <StudioTabPanel idBase={tabsId} tabKey="design" active={tab === 'design'}>
+          <BrochureDraftsBar
+            tripId={trip.id}
+            request={result.ok ? result.request : null}
+            getToken={getToken}
+            current={draft}
+            isDirty={isDirty}
+            onOpen={openDraft}
+            onSaved={(saved) => {
+              setDraft(saved);
+              setSavedKey(requestKey);
+            }}
+            onDeleted={() => setDraft(null)}
+          />
+
           <BrochurePresetsBar
             form={form}
             getToken={getToken}
@@ -547,6 +618,9 @@ function BrochureStudioDialog({
             )}
           </fieldset>
 
+          </StudioTabPanel>
+
+          <StudioTabPanel idBase={tabsId} tabKey="client" active={tab === 'client'}>
           <fieldset className="flex flex-col gap-gutter-sm">
             <legend className="font-label text-label-lg text-admin-gray-900 mb-gutter-xs">
               Client quotation
@@ -725,6 +799,9 @@ function BrochureStudioDialog({
             )}
           </fieldset>
 
+          </StudioTabPanel>
+
+          <StudioTabPanel idBase={tabsId} tabKey="pages" active={tab === 'pages'}>
           <fieldset className="flex flex-col gap-gutter-xs">
             <legend className="font-label text-label-lg text-admin-gray-900 mb-gutter-xs">
               Section visibility
@@ -752,6 +829,20 @@ function BrochureStudioDialog({
             </div>
           </fieldset>
 
+          {template.signature ? (
+            <SectionOrderField
+              order={form.sectionOrder}
+              onChange={(order) => update('sectionOrder', order)}
+            />
+          ) : (
+            <p className="font-body text-body-sm text-admin-gray-500">
+              Page order can be changed in the Signature design. The other designs keep their own
+              order.
+            </p>
+          )}
+          </StudioTabPanel>
+
+          <StudioTabPanel idBase={tabsId} tabKey="check" active={tab === 'check'}>
           <BrochureChecks
             issues={checkResult ? checkResult.issues : null}
             error={checkError}
@@ -790,6 +881,8 @@ function BrochureStudioDialog({
             </div>
           </fieldset>
 
+          </StudioTabPanel>
+
           <div className="sticky bottom-0 -mx-3.5 sm:-mx-gutter-lg mt-auto px-3.5 sm:px-gutter-lg py-gutter-md bg-white/95 backdrop-blur-md border-t border-admin-gray-200 flex flex-col gap-gutter-sm">
             <button
               type="submit"
@@ -804,7 +897,19 @@ function BrochureStudioDialog({
               </p>
             )}
             {!result.ok && (
-              <p className={errorClass}>Fix the highlighted fields to update the preview.</p>
+              <p className={errorClass}>
+                Fix the highlighted fields to update the preview:{' '}
+                {errorTabs.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => showTab(key)}
+                    className="mr-2 min-h-[32px] font-semibold underline underline-offset-4"
+                  >
+                    {STUDIO_TABS.find((item) => item.key === key)?.label}
+                  </button>
+                ))}
+              </p>
             )}
             <div aria-live="polite">
               {downloadMessage && (

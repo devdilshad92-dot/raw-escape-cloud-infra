@@ -180,7 +180,7 @@ describe('BrochureDownload (trek detail)', () => {
 /** The studio also loads saved style presets when it opens. */
 function studioResponse(input: RequestInfo | URL): Response {
   const url = String(input);
-  if (url.endsWith('/brochure-presets')) return new Response('[]', { status: 200 });
+  if (/brochure-(presets|drafts)$/.test(url)) return new Response('[]', { status: 200 });
   if (url.endsWith('/brochure/check')) {
     return new Response(JSON.stringify({ issues: [], canExport: true }), {
       status: 200,

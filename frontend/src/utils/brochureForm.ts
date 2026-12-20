@@ -2,6 +2,7 @@ import type {
   AdminBrochureRequest,
   BrochureCoverLayout,
   BrochureExportProfile,
+  BrochureSectionKey,
   BrochureSectionToggle,
   BrochureTemplateKey,
   FocalPoint,
@@ -54,6 +55,8 @@ export interface BrochureFormState {
   customNote: string;
   batchDates: BrochureBatchDraft[];
   toggles: Record<BrochureSectionToggle, boolean>;
+  /** Signature page order; always lists every section. */
+  sectionOrder: BrochureSectionKey[];
 }
 
 /** The seven saved-section pages first, then studio-only extras. */
@@ -74,6 +77,26 @@ export const BROCHURE_SECTION_TOGGLES: { key: BrochureSectionToggle; label: stri
 
 /** Studio-only extras, shown under "More pages" after the seven saved sections. */
 export const SAVED_SECTION_TOGGLE_COUNT = 8;
+
+/** Default Signature order, mirrored from `DEFAULT_SECTION_ORDER` in the backend schema. */
+export const SIGNATURE_SECTIONS: { key: BrochureSectionKey; label: string }[] = [
+  { key: 'moments', label: 'Photo moments' },
+  { key: 'itinerary', label: 'Itinerary' },
+  { key: 'stays', label: 'Stays' },
+  { key: 'inclusions', label: 'Inclusions and exclusions' },
+  { key: 'investment', label: 'Price, dates and reviews' },
+  { key: 'essentials', label: 'Pickup points and packing' },
+  { key: 'terms', label: 'Terms and cancellation' },
+];
+
+export function completeSectionOrder(order?: BrochureSectionKey[]): BrochureSectionKey[] {
+  const all = SIGNATURE_SECTIONS.map((section) => section.key);
+  const chosen = (order ?? []).filter((key) => all.includes(key));
+  return [...chosen, ...all.filter((key) => !chosen.includes(key))];
+}
+
+const isDefaultOrder = (order: BrochureSectionKey[]): boolean =>
+  order.every((key, index) => key === SIGNATURE_SECTIONS[index].key);
 
 /** Start the studio from the trip's saved theme and brochure sections. */
 export function initialBrochureForm(
@@ -113,6 +136,47 @@ export function initialBrochureForm(
       showTrustBadges: true,
       showBookingQr: saved?.pricingAndQr ?? true,
     },
+    sectionOrder: completeSectionOrder(),
+  };
+}
+
+/** Reopen saved work: what the draft names wins, everything else starts as for a new document. */
+export function brochureFormFromRequest(
+  trip: Parameters<typeof initialBrochureForm>[0],
+  config: AdminBrochureRequest,
+): BrochureFormState {
+  const form = initialBrochureForm(trip);
+  const toggles = { ...form.toggles };
+  for (const { key } of BROCHURE_SECTION_TOGGLES) toggles[key] = config[key] ?? toggles[key];
+  const text = (value: number | undefined): string => (value === undefined ? '' : String(value));
+  return {
+    ...form,
+    template: config.template ?? form.template,
+    coverLayout: config.coverLayout ?? form.coverLayout,
+    exportProfile: config.exportProfile ?? form.exportProfile,
+    coverTagline: config.coverTagline ?? '',
+    routeLabel: config.routeLabel ?? '',
+    showWatermark: config.showWatermark ?? true,
+    watermarkOpacity: config.watermarkOpacity ?? null,
+    quoteValidUntil: config.quoteValidUntil ?? '',
+    accentColorHex: config.accentColorHex ?? '',
+    coverImageUrl: config.coverImageUrl ?? '',
+    coverFocalPoint: config.coverFocalPoint ?? null,
+    itineraryDensity: config.itineraryDensity ?? 'auto',
+    preparedFor: config.preparedFor ?? '',
+    customPriceInr: text(config.customPriceInr),
+    customOriginalPriceInr: text(config.customOriginalPriceInr),
+    groupSize: text(config.groupSize),
+    customNote: config.customNote ?? '',
+    batchDates: (config.customBatchDates ?? []).map((row, index) => ({
+      // Negative keys never meet the studio's own counter for added rows.
+      key: -1 - index,
+      startDate: row.startDate,
+      endDate: row.endDate,
+      label: row.label ?? '',
+    })),
+    toggles,
+    sectionOrder: completeSectionOrder(config.sectionOrder),
   };
 }
 
@@ -143,6 +207,10 @@ export function buildBrochureRequest(form: BrochureFormState): BrochureFormResul
   if (form.coverFocalPoint) request.coverFocalPoint = form.coverFocalPoint;
   if (form.itineraryDensity && form.itineraryDensity !== 'auto') {
     request.itineraryDensity = form.itineraryDensity;
+  }
+
+  if (form.template === 'signature_editorial' && !isDefaultOrder(form.sectionOrder)) {
+    request.sectionOrder = form.sectionOrder;
   }
 
   for (const field of ['coverTagline', 'routeLabel'] as const) {

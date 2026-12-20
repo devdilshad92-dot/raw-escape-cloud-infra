@@ -1,6 +1,7 @@
 import type {
   AdminBrochureRequest,
   BrochureCheckResponse,
+  BrochureDraft,
   BrochureTemplateKey,
 } from '../types/brochure';
 import { filenameFromContentDisposition } from '../utils/download';
@@ -128,3 +129,55 @@ export async function downloadCustomBrochure(
   };
 }
 
+const draftsPath = (tripId: string, draftId?: string): string =>
+  `/api/admin/trips/${encodeURIComponent(tripId)}/brochure-drafts${
+    draftId ? `/${encodeURIComponent(draftId)}` : ''
+  }`;
+
+export async function fetchBrochureDrafts(token: string, tripId: string): Promise<BrochureDraft[]> {
+  const response = await adminRequest(draftsPath(tripId), token, {}, 'Unable to load drafts.');
+  return (await response.json()) as BrochureDraft[];
+}
+
+export async function createBrochureDraft(
+  token: string,
+  tripId: string,
+  payload: { name: string; config: AdminBrochureRequest },
+): Promise<BrochureDraft> {
+  const response = await adminRequest(
+    draftsPath(tripId),
+    token,
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Unable to save the draft.',
+  );
+  return (await response.json()) as BrochureDraft;
+}
+
+/** `version` is the one this screen opened; the server refuses to overwrite a newer save. */
+export async function updateBrochureDraft(
+  token: string,
+  tripId: string,
+  draftId: string,
+  payload: { name: string; config: AdminBrochureRequest; version: number },
+): Promise<BrochureDraft> {
+  const response = await adminRequest(
+    draftsPath(tripId, draftId),
+    token,
+    { method: 'PUT', body: JSON.stringify(payload) },
+    'Unable to save the draft.',
+  );
+  return (await response.json()) as BrochureDraft;
+}
+
+export async function deleteBrochureDraft(
+  token: string,
+  tripId: string,
+  draftId: string,
+): Promise<void> {
+  await adminRequest(
+    draftsPath(tripId, draftId),
+    token,
+    { method: 'DELETE' },
+    'Unable to delete the draft.',
+  );
+}

@@ -7,7 +7,7 @@ import {
 } from '../../services/cmsDepthApi';
 import type { AdminBrochureRequest, BrochureSectionToggle } from '../../types/brochure';
 import type { BrochurePreset } from '../../types/cmsDepth';
-import type { BrochureFormState } from '../../utils/brochureForm';
+import { completeSectionOrder, type BrochureFormState } from '../../utils/brochureForm';
 
 interface BrochurePresetsBarProps {
   form: BrochureFormState;
@@ -39,6 +39,7 @@ function styleOnlyConfig(form: BrochureFormState): AdminBrochureRequest {
     showReviews: form.toggles.showReviews,
     showTrustBadges: form.toggles.showTrustBadges,
     showBookingQr: form.toggles.showBookingQr,
+    sectionOrder: form.sectionOrder,
   };
 }
 
@@ -73,6 +74,7 @@ function applyPreset(current: BrochureFormState, config: AdminBrochureRequest): 
     accentColorHex: config.accentColorHex ?? '',
     itineraryDensity: config.itineraryDensity ?? 'auto',
     toggles: nextToggles,
+    sectionOrder: completeSectionOrder(config.sectionOrder),
   };
 }
 
