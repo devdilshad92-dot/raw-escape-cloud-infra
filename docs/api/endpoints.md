@@ -1362,6 +1362,18 @@ Limits are set by `BROCHURE_RATE_LIMIT_MAX_ATTEMPTS` (default 10) per
 (default 2) caps simultaneous renders per process. Identical documents are served from a
 32-entry in-memory PDF cache.
 
+### Brochure download analytics
+
+| Method | Path | Role | Success | Response |
+| --- | --- | --- | --- | --- |
+| GET | `/api/public/trips/{slug}/brochure.pdf?template=&source=` | None; rate limited per IP | 200 / 404 / 422 / 429 | `application/pdf` |
+| GET | `/api/admin/brochure-analytics?date_from=&date_to=&trip_id=&edition=` | `operations_manager`, `finance_manager` (`super_admin` implied) | 200 / 401 / 403 / 422 | `BrochureAnalyticsResponse` |
+
+- `source` is optional (`featured`, `alternative`, `expanded`, `selector`, `direct`; default `direct`). Unknown values return `422`.
+- `date_from` / `date_to` default to the last 30 days in IST (`Asia/Kolkata`); maximum window is 366 days and `date_from <= date_to`. `trip_id` and `edition` (uppercase `BrochureTheme` or `TRIP_DESIGN`) are optional filters applied to current and previous-window totals.
+- Response fields: `dateFrom`, `dateTo`, `total`, `previousTotal`, `byEdition` (`{ edition, label, downloads, share }`), `byTrip` (top 10 `{ tripId, title, slug, downloads }`), `bySource` (`{ source, downloads }`), `daily` (zero-filled `{ day, downloads }`), and `measurement`.
+- **Measurement rules:** counts successful public PDF responses on the server after the PDF is ready (including render-cache hits). Failures, 404s, hidden editions, disabled sections, admin previews, and Studio exports are not counted. Browser-cache repeats within 5 minutes do not reach the server. No personal data is stored; counts represent downloads, not unique people.
+
 ## Booking productivity, tasks, notifications & receipts
 
 ### Booking actions
