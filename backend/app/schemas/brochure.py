@@ -366,6 +366,8 @@ class HandbookCopySchema(CamelModel):
             for key, value in data.items()
             if key not in ("emergencyContacts", "emergency_contacts")
         }
+        if isinstance(data.get("intro"), str):
+            cleaned["intro"] = data["intro"].strip()  # its line breaks are paragraphs
         contacts = data.get("emergencyContacts", data.get("emergency_contacts"))
         if contacts is not None:
             cleaned["emergencyContacts"] = contacts

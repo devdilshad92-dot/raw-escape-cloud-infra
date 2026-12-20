@@ -26,7 +26,7 @@
 <main class="flow">
 <section class="overview">
   {{ ui.chapter(handbook.wording.overview_heading) }}
-  {% for part in handbook.intro_paragraphs %}<p>{{ part }}</p>{% endfor %}
+  {% for part in handbook.intro_paragraphs %}<p class="handbook-intro">{{ part }}</p>{% endfor %}
   <table class="dates handbook-facts"><tbody>
     <tr><td>Dates</td><td>{{ handbook.dates }}</td></tr>
     <tr><td>Duration</td><td>{{ trip.duration }}</td></tr>
@@ -44,10 +44,12 @@
 </section>
 {% if handbook.safety_notes or handbook.emergency_contacts %}
 <section class="safety">
+  <div class="keep">
   {{ ui.chapter(handbook.wording.safety_heading) }}
   {% if handbook.emergency_contacts %}
   <table class="dates handbook-facts"><tbody>{% for row in handbook.emergency_contacts %}<tr><td>{{ row.label }}</td><td>{{ row.phone }}</td></tr>{% endfor %}</tbody></table>
   {% endif %}
+  </div>
   {% if handbook.safety_notes %}<ul class="lines handbook-notes">{% for note in handbook.safety_notes %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}
 </section>
 {% endif %}

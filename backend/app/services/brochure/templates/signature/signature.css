@@ -228,6 +228,7 @@ s { opacity: 0.75; }
 /* ---------- Travel handbook ---------- */
 .handbook-facts td:first-child { width: 48mm; font-weight: 500; color: var(--stone); }
 .handbook-facts td { font-size: var(--size-body); color: var(--forest); }
+.handbook-intro { margin-bottom: 4mm; }
 .handbook-facts + .lines, .handbook-notes { margin-top: 6mm; }
 
 /* ---------- Closing ---------- */
