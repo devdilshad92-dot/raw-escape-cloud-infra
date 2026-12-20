@@ -72,6 +72,7 @@ from app.schemas.admin_cms import (
     AdminTripResponse,
     AdminTripUpdateRequest,
     AuditLogResponse,
+    BrochurePresentationSchema,
     BrochureSectionCopySchema,
     OnlineBookingStatusResponse,
     OnlineBookingStatusUpdateRequest,
@@ -155,6 +156,15 @@ def _parse_brochure_section_copy(raw: object) -> BrochureSectionCopySchema | Non
     return None
 
 
+def _parse_brochure_presentation(raw: object) -> BrochurePresentationSchema | None:
+    if isinstance(raw, dict):
+        try:
+            return BrochurePresentationSchema.model_validate(raw)
+        except ValueError:
+            return None
+    return None
+
+
 def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
     return AdminSettingsResponse(
         id=row.id,
@@ -189,6 +199,7 @@ def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
             else None
         ),
         brochure_section_copy=_parse_brochure_section_copy(row.brochure_section_copy),
+        brochure_presentation=_parse_brochure_presentation(row.brochure_presentation),
         google_sheets_webhook_url=row.google_sheets_webhook_url,
         site_title=row.site_title,
         tagline=row.tagline,

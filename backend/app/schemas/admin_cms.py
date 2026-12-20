@@ -104,6 +104,17 @@ class SocialGalleryHeaderSchema(CamelModel):
         ) or ""
 
 
+BrochureDisplayMode = Literal["ALL", "RECOMMENDED_PLUS_ALTERNATIVES", "SINGLE"]
+
+
+class BrochurePresentationSchema(CamelModel):
+    """Display mode and density settings for the trip page Brochure section."""
+
+    display_mode: BrochureDisplayMode = "ALL"
+    alternatives_count: int = Field(3, ge=1, le=6)
+    show_edition_descriptions: bool = False
+
+
 class BrochureSectionCopySchema(CamelModel):
     """Optional overrides for the trip page Brochure section; blank strings clear to None."""
 
@@ -111,9 +122,21 @@ class BrochureSectionCopySchema(CamelModel):
     description: str | None = Field(default=None, max_length=300)
     download_label: str | None = Field(default=None, max_length=60)
     trip_design_label: str | None = Field(default=None, max_length=60)
+    eyebrow: str | None = Field(default=None, max_length=60)
+    alternatives_label: str | None = Field(default=None, max_length=60)
+    view_all_label: str | None = Field(default=None, max_length=60)
+    notice: str | None = Field(default=None, max_length=200)
 
     @field_validator(
-        "heading", "description", "download_label", "trip_design_label", mode="before"
+        "heading",
+        "description",
+        "download_label",
+        "trip_design_label",
+        "eyebrow",
+        "alternatives_label",
+        "view_all_label",
+        "notice",
+        mode="before",
     )
     @classmethod
     def strip_or_none(cls, value: object) -> object:
@@ -215,6 +238,7 @@ class _AdminSettingsFields(CamelModel):
     brochure_section_enabled: bool = True
     brochure_picker_templates: list[BrochureThemeValue] | None = None
     brochure_section_copy: BrochureSectionCopySchema | None = None
+    brochure_presentation: BrochurePresentationSchema | None = None
 
     _brochure_lists = field_validator(
         "brochure_terms_and_conditions", "brochure_phones", mode="before"
@@ -303,6 +327,16 @@ class AdminSettingsUpdateRequest(_AdminSettingsFields):
     def validate_sheets_sync(self) -> "AdminSettingsUpdateRequest":
         if self.enable_google_sheets_sync and not self.google_sheets_webhook_url:
             raise ValueError("Add the Google Sheets web app URL before turning sync on.")
+        return self
+
+    @model_validator(mode="after")
+    def validate_featured_in_picker(self) -> "AdminSettingsUpdateRequest":
+        if (
+            self.brochure_section_enabled
+            and isinstance(self.brochure_picker_templates, list)
+            and self.featured_brochure_template not in self.brochure_picker_templates
+        ):
+            raise ValueError("The Top Pick edition must be one customers can pick.")
         return self
 
     @field_validator("whatsapp_url")

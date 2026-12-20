@@ -820,6 +820,33 @@ AnimationPreset = Literal["NONE", "SUBTLE", "CINEMATIC"]
 SectionLayout = Literal["CAROUSEL", "GRID"]
 
 
+BrochureDisplayMode = Literal["ALL", "RECOMMENDED_PLUS_ALTERNATIVES", "SINGLE"]
+
+DEFAULT_BROCHURE_PRESENTATION: dict[str, Any] = {
+    "display_mode": "ALL",
+    "alternatives_count": 3,
+    "show_edition_descriptions": False,
+}
+
+
+class BrochurePresentation(CamelModel):
+    """Resolved public layout settings for the trip page Brochure section (never null)."""
+
+    display_mode: BrochureDisplayMode = "ALL"
+    alternatives_count: int = Field(default=3, ge=1, le=6)
+    show_edition_descriptions: bool = False
+
+
+def resolve_brochure_presentation(raw: object) -> BrochurePresentation:
+    """Stored brochure presentation, or defaults when missing or invalid."""
+    if isinstance(raw, dict):
+        try:
+            return BrochurePresentation.model_validate(raw)
+        except ValueError:
+            pass
+    return BrochurePresentation()
+
+
 DEFAULT_BROCHURE_SECTION_COPY: dict[str, str] = {
     "heading": "Trip Brochure",
     "description": (
@@ -828,6 +855,10 @@ DEFAULT_BROCHURE_SECTION_COPY: dict[str, str] = {
     ),
     "download_label": "Download Luxury Brochure (PDF)",
     "trip_design_label": "Signature edition",
+    "eyebrow": "",
+    "alternatives_label": "Prefer another style?",
+    "view_all_label": "View all editions",
+    "notice": "",
 }
 
 
@@ -838,6 +869,10 @@ class BrochureSectionCopy(CamelModel):
     description: str = DEFAULT_BROCHURE_SECTION_COPY["description"]
     download_label: str = DEFAULT_BROCHURE_SECTION_COPY["download_label"]
     trip_design_label: str = DEFAULT_BROCHURE_SECTION_COPY["trip_design_label"]
+    eyebrow: str = DEFAULT_BROCHURE_SECTION_COPY["eyebrow"]
+    alternatives_label: str = DEFAULT_BROCHURE_SECTION_COPY["alternatives_label"]
+    view_all_label: str = DEFAULT_BROCHURE_SECTION_COPY["view_all_label"]
+    notice: str = DEFAULT_BROCHURE_SECTION_COPY["notice"]
 
 
 def resolve_brochure_section_copy(raw: object) -> BrochureSectionCopy:
@@ -887,6 +922,7 @@ class SiteSettingsSchema(CamelModel):
     brochure_section_enabled: bool = True
     brochure_picker_templates: list[str] | None = None
     brochure_section_copy: BrochureSectionCopy = Field(default_factory=BrochureSectionCopy)
+    brochure_presentation: BrochurePresentation = Field(default_factory=BrochurePresentation)
     # Visible homepage section keys, so menus on any page only link to sections that exist.
     homepage_sections: list[str] = []
     online_booking_enabled: bool = True
