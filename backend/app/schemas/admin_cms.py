@@ -104,6 +104,25 @@ class SocialGalleryHeaderSchema(CamelModel):
         ) or ""
 
 
+class BrochureSectionCopySchema(CamelModel):
+    """Optional overrides for the trip page Brochure section; blank strings clear to None."""
+
+    heading: str | None = Field(default=None, max_length=60)
+    description: str | None = Field(default=None, max_length=300)
+    download_label: str | None = Field(default=None, max_length=60)
+    trip_design_label: str | None = Field(default=None, max_length=60)
+
+    @field_validator(
+        "heading", "description", "download_label", "trip_design_label", mode="before"
+    )
+    @classmethod
+    def strip_or_none(cls, value: object) -> object:
+        if isinstance(value, str):
+            stripped = value.strip()
+            return stripped or None
+        return value
+
+
 class _AdminSettingsFields(CamelModel):
     """Site settings fields shared by the update request and the response."""
 
@@ -192,10 +211,23 @@ class _AdminSettingsFields(CamelModel):
     # Recommended brochure edition, shown with the badge label in every template picker.
     featured_brochure_template: BrochureThemeValue = DEFAULT_BROCHURE_THEME
     featured_brochure_badge_label: str = Field(default="Top Pick", min_length=1, max_length=40)
+    # Trip page "Trip Brochure" section controls; null keeps today's picker list / defaults.
+    brochure_section_enabled: bool = True
+    brochure_picker_templates: list[BrochureThemeValue] | None = None
+    brochure_section_copy: BrochureSectionCopySchema | None = None
 
     _brochure_lists = field_validator(
         "brochure_terms_and_conditions", "brochure_phones", mode="before"
     )(clean_text_list)
+
+    @field_validator("brochure_picker_templates")
+    @classmethod
+    def unique_picker_templates(
+        cls, value: list[BrochureThemeValue] | None
+    ) -> list[BrochureThemeValue] | None:
+        if value is not None and len(set(value)) != len(value):
+            raise ValueError("Each brochure edition can be listed once.")
+        return value
 
     @field_validator("featured_brochure_badge_label", mode="before")
     @classmethod

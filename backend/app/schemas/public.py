@@ -820,6 +820,37 @@ AnimationPreset = Literal["NONE", "SUBTLE", "CINEMATIC"]
 SectionLayout = Literal["CAROUSEL", "GRID"]
 
 
+DEFAULT_BROCHURE_SECTION_COPY: dict[str, str] = {
+    "heading": "Trip Brochure",
+    "description": (
+        "A print-ready PDF of {trip} with the itinerary, inclusions, departures "
+        "and a QR code back to this page. Handy for sharing with your group."
+    ),
+    "download_label": "Download Luxury Brochure (PDF)",
+    "trip_design_label": "Signature edition",
+}
+
+
+class BrochureSectionCopy(CamelModel):
+    """Resolved public wording for the trip page Brochure section (never null)."""
+
+    heading: str = DEFAULT_BROCHURE_SECTION_COPY["heading"]
+    description: str = DEFAULT_BROCHURE_SECTION_COPY["description"]
+    download_label: str = DEFAULT_BROCHURE_SECTION_COPY["download_label"]
+    trip_design_label: str = DEFAULT_BROCHURE_SECTION_COPY["trip_design_label"]
+
+
+def resolve_brochure_section_copy(raw: object) -> BrochureSectionCopy:
+    """Stored brochure section copy, with blank or missing fields filled from defaults."""
+    resolved = dict(DEFAULT_BROCHURE_SECTION_COPY)
+    if isinstance(raw, dict):
+        for key in DEFAULT_BROCHURE_SECTION_COPY:
+            value = raw.get(key)
+            if isinstance(value, str) and value.strip():
+                resolved[key] = value.strip()
+    return BrochureSectionCopy.model_validate(resolved)
+
+
 class SiteSettingsSchema(CamelModel):
     site_title: str
     tagline: str
@@ -853,6 +884,9 @@ class SiteSettingsSchema(CamelModel):
     # Brochure theme (e.g. "EMERALD_EXPEDITION") highlighted as the recommended edition.
     featured_brochure_template: str = "EMERALD_EXPEDITION"
     featured_brochure_badge_label: str = "Top Pick"
+    brochure_section_enabled: bool = True
+    brochure_picker_templates: list[str] | None = None
+    brochure_section_copy: BrochureSectionCopy = Field(default_factory=BrochureSectionCopy)
     # Visible homepage section keys, so menus on any page only link to sections that exist.
     homepage_sections: list[str] = []
     online_booking_enabled: bool = True

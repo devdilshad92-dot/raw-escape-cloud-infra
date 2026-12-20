@@ -116,6 +116,9 @@ _SETTINGS_SNAPSHOT_FIELDS: tuple[str, ...] = (
     "handbook_copy",
     "featured_brochure_template",
     "featured_brochure_badge_label",
+    "brochure_section_enabled",
+    "brochure_picker_templates",
+    "brochure_section_copy",
 )
 
 _TRIP_SNAPSHOT_FIELDS: tuple[str, ...] = (

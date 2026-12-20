@@ -274,6 +274,20 @@ async def public_brochure_pdf(
     Without `template`, the trip's saved brochure theme, cover layout and sections apply.
     """
     trip = await _published_trip(db, slug)
+    settings_row = (
+        await db.execute(select(SiteSettings).order_by(SiteSettings.id.asc()).limit(1))
+    ).scalar_one_or_none()
+    if settings_row is not None:
+        if not settings_row.brochure_section_enabled:
+            raise NotFoundError(f"Trip '{slug}' brochure is not available.")
+        picker = settings_row.brochure_picker_templates
+        if template is not None and isinstance(picker, list):
+            requested_theme = template.upper()
+            if (
+                requested_theme not in picker
+                and requested_theme != settings_row.featured_brochure_template
+            ):
+                raise NotFoundError(f"Brochure edition '{template}' is not available.")
     html = await _render_html(
         db,
         trip,

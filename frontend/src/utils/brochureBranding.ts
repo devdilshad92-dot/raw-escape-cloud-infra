@@ -1,11 +1,71 @@
-import type { AdminSettingsPayload } from '../types/admin';
-import { DEFAULT_FEATURED_BADGE_LABEL, type BrochureCopy, type HandbookCopy } from '../types/brochure';
+import type { AdminSettingsPayload, BrochureSectionCopyDraft } from '../types/admin';
+import {
+  BROCHURE_TEMPLATES,
+  DEFAULT_FEATURED_BADGE_LABEL,
+  templateTheme,
+  themeTemplateKey,
+  type BrochureCopy,
+  type BrochureTheme,
+  type HandbookCopy,
+} from '../types/brochure';
 
 /** Limits mirror the site settings schema in `backend/app/schemas/admin_cms.py`. */
 export const MAX_BROCHURE_PHONES = 4;
 export const MAX_BROCHURE_TERMS = 30;
 export const MAX_WATERMARK_OPACITY = 0.3;
 export const MAX_FEATURED_BADGE_LABEL = 40;
+export const MAX_BROCHURE_SECTION_TEXT = 60;
+export const MAX_BROCHURE_SECTION_DESCRIPTION = 300;
+
+export const DEFAULT_BROCHURE_SECTION_COPY = {
+  heading: 'Trip Brochure',
+  description:
+    'A print-ready PDF of {trip} with the itinerary, inclusions, departures and a QR code back to this page. Handy for sharing with your group.',
+  downloadLabel: 'Download Luxury Brochure (PDF)',
+  tripDesignLabel: 'Signature edition',
+} as const;
+
+export function defaultBrochurePickerThemes(featured?: string | null): BrochureTheme[] {
+  const featuredKey = featured ? themeTemplateKey(featured) : null;
+  return BROCHURE_TEMPLATES.filter((t) => !t.signature || t.key === featuredKey).map((t) =>
+    templateTheme(t.key),
+  );
+}
+
+function cleanSectionCopy(
+  copy: BrochureSectionCopyDraft | null | undefined,
+): BrochureSectionCopyDraft | null | string {
+  if (!copy) return null;
+  const norm = (value: string | null | undefined) => {
+    const trimmed = value?.trim() ?? '';
+    return trimmed || null;
+  };
+  const cleaned: BrochureSectionCopyDraft = {
+    heading: norm(copy.heading),
+    description: norm(copy.description),
+    downloadLabel: norm(copy.downloadLabel),
+    tripDesignLabel: norm(copy.tripDesignLabel),
+  };
+  if (
+    (cleaned.heading?.length ?? 0) > MAX_BROCHURE_SECTION_TEXT ||
+    (cleaned.downloadLabel?.length ?? 0) > MAX_BROCHURE_SECTION_TEXT ||
+    (cleaned.tripDesignLabel?.length ?? 0) > MAX_BROCHURE_SECTION_TEXT
+  ) {
+    return `Trip brochure section labels must be ${MAX_BROCHURE_SECTION_TEXT} characters or fewer.`;
+  }
+  if ((cleaned.description?.length ?? 0) > MAX_BROCHURE_SECTION_DESCRIPTION) {
+    return `Trip brochure section description must be ${MAX_BROCHURE_SECTION_DESCRIPTION} characters or fewer.`;
+  }
+  if (
+    !cleaned.heading &&
+    !cleaned.description &&
+    !cleaned.downloadLabel &&
+    !cleaned.tripDesignLabel
+  ) {
+    return null;
+  }
+  return cleaned;
+}
 
 /** Signature brochure copy fields; limits mirror `BrochureCopySchema`. */
 export const BROCHURE_COPY_FIELDS: { key: keyof BrochureCopy; label: string; max: number }[] = [
@@ -87,6 +147,12 @@ export function brochureBrandingPayload(
   }
   const handbook = draft.handbookCopy ? cleanHandbook(draft.handbookCopy) : null;
   if (typeof handbook === 'string') return { ok: false, error: handbook };
+  const sectionCopy = cleanSectionCopy(draft.brochureSectionCopy);
+  if (typeof sectionCopy === 'string') return { ok: false, error: sectionCopy };
+  const picker = draft.brochurePickerTemplates;
+  if (Array.isArray(picker) && new Set(picker).size !== picker.length) {
+    return { ok: false, error: 'Each brochure edition can be listed once.' };
+  }
   const intro = draft.brochureCancellationPolicy?.intro.trim() ?? '';
   const items = cleanLines(draft.brochureCancellationPolicy?.items);
   return {
@@ -102,6 +168,9 @@ export function brochureBrandingPayload(
       brochureWatermarkOpacity: draft.brochureWatermarkOpacity ?? 0.06,
       featuredBrochureTemplate: draft.featuredBrochureTemplate ?? 'EMERALD_EXPEDITION',
       featuredBrochureBadgeLabel: badgeLabel,
+      brochureSectionEnabled: draft.brochureSectionEnabled ?? true,
+      brochurePickerTemplates: Array.isArray(picker) ? [...picker] : null,
+      brochureSectionCopy: sectionCopy,
     },
   };
 }

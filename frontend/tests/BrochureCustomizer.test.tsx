@@ -311,6 +311,9 @@ describe('brochure branding settings', () => {
         brochureWatermarkOpacity: 0.1,
         featuredBrochureTemplate: 'EMERALD_EXPEDITION',
         featuredBrochureBadgeLabel: 'Top Pick',
+        brochureSectionEnabled: true,
+        brochurePickerTemplates: null,
+        brochureSectionCopy: null,
       },
     });
     expect(

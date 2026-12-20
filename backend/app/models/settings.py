@@ -264,3 +264,10 @@ class SiteSettings(TimestampMixin, Base):
     featured_brochure_badge_label: Mapped[str] = mapped_column(
         String(40), nullable=False, default="Top Pick", server_default="Top Pick"
     )
+    brochure_section_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
+    # Ordered BrochureTheme values offered to customers; null keeps today's default set.
+    brochure_picker_templates: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    # Trip page "Trip Brochure" section copy overrides; null or blank fields use defaults.
+    brochure_section_copy: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)

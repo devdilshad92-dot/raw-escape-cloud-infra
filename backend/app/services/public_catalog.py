@@ -39,6 +39,7 @@ from app.schemas.public import (
     merge_vibe_badges,
     resolve_altitude_scale,
     resolve_batch_discovery,
+    resolve_brochure_section_copy,
     resolve_cost_splitter,
     resolve_departure_hub,
     resolve_enquiry_page,
@@ -122,6 +123,13 @@ def _map_site_settings(row: SiteSettings) -> SiteSettingsSchema:
         gallery_layout=row.gallery_layout,
         featured_brochure_template=row.featured_brochure_template,
         featured_brochure_badge_label=row.featured_brochure_badge_label,
+        brochure_section_enabled=row.brochure_section_enabled,
+        brochure_picker_templates=(
+            list(row.brochure_picker_templates)
+            if isinstance(row.brochure_picker_templates, list)
+            else None
+        ),
+        brochure_section_copy=resolve_brochure_section_copy(row.brochure_section_copy),
         homepage_sections=[
             item["key"]
             for item in sorted(

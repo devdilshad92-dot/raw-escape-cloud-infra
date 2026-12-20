@@ -919,6 +919,9 @@ export function TrekDetailPage() {
                   tripTitle={trip.title}
                   featuredTemplate={siteSettings?.featuredBrochureTemplate}
                   featuredBadgeLabel={siteSettings?.featuredBrochureBadgeLabel}
+                  enabled={siteSettings?.brochureSectionEnabled}
+                  pickerTemplates={siteSettings?.brochurePickerTemplates}
+                  copy={siteSettings?.brochureSectionCopy}
                 />
 
                 <div id="questions" className="scroll-mt-40">
