@@ -306,16 +306,19 @@ export function BrochureAnalyticsPanel({ trips, getToken }: BrochureAnalyticsPan
             </div>
           </div>
 
-          <SimpleBarSvgChart
-            title="Downloads by day"
-            yAxisLabel="Downloads"
-            summaryText={`${data.total.toLocaleString('en-IN')} downloads from ${formatIsoDate(data.dateFrom)} to ${formatIsoDate(data.dateTo)} (IST).`}
-            data={data.daily.map((point) => ({
-              label: shortDayLabel(point.day),
-              value: point.downloads,
-              displayValue: `${point.downloads.toLocaleString('en-IN')} download${point.downloads === 1 ? '' : 's'}`,
-            }))}
-          />
+          {/* Cap the width so the scaled SVG text stays readable on wide screens. */}
+          <div className="w-full max-w-3xl">
+            <SimpleBarSvgChart
+              title="Downloads by day"
+              yAxisLabel="Downloads"
+              summaryText={`${data.total.toLocaleString('en-IN')} downloads from ${formatIsoDate(data.dateFrom)} to ${formatIsoDate(data.dateTo)} (IST).`}
+              data={data.daily.map((point) => ({
+                label: shortDayLabel(point.day),
+                value: point.downloads,
+                displayValue: `${point.downloads.toLocaleString('en-IN')} download${point.downloads === 1 ? '' : 's'}`,
+              }))}
+            />
+          </div>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <section className="rounded-xl border border-admin-gray-200 bg-white p-4 flex flex-col gap-3">
