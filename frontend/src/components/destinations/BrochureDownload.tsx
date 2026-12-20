@@ -371,7 +371,7 @@ export function BrochureDownload({
                     onClick={() => setShowAll((prev) => !prev)}
                     className="self-start min-h-[44px] inline-flex items-center px-gutter-xs rounded-md font-label text-label-md text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
-                    {viewAllLabel}
+                    {showAll ? 'Show fewer editions' : viewAllLabel}
                   </button>
                 </>
               )}

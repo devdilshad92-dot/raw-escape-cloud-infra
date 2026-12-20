@@ -177,6 +177,7 @@ describe('BrochureDownload section settings', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle).toHaveTextContent('Show fewer editions');
     expect(screen.getByRole('button', { name: 'Alpine Snow' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Coastal Monsoon' })).toBeVisible();
 
