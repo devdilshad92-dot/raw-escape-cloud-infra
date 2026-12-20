@@ -50,6 +50,10 @@ export interface SiteSettings {
   /** Brochure theme highlighted as the recommended edition, e.g. "EMERALD_EXPEDITION". */
   featuredBrochureTemplate?: string;
   featuredBrochureBadgeLabel?: string;
+  /** Trip page "Trip Brochure" section toggle, picker list, and resolved copy. */
+  brochureSectionEnabled?: boolean;
+  brochurePickerTemplates?: string[] | null;
+  brochureSectionCopy?: BrochureSectionCopy | null;
   /** Lead concierge popup (shown after a delay, once per browser). */
   leadPopupEnabled?: boolean;
   leadPopupDelaySeconds?: number;
@@ -67,6 +71,13 @@ export interface SiteSettings {
   /** Missing = enabled; false means no new online payment can be started. */
   onlinePaymentsEnabled?: boolean;
   promoCodesEnabled?: boolean;
+}
+
+export interface BrochureSectionCopy {
+  heading: string;
+  description: string;
+  downloadLabel: string;
+  tripDesignLabel: string;
 }
 
 export interface EnquiryPageCopy {

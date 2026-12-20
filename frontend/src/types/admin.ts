@@ -180,6 +180,16 @@ export interface AdminSettingsPayload {
   /** Recommended brochure edition ("Top Pick" ribbon) and its badge label. */
   featuredBrochureTemplate?: BrochureTheme;
   featuredBrochureBadgeLabel?: string;
+  brochureSectionEnabled?: boolean;
+  brochurePickerTemplates?: BrochureTheme[] | null;
+  brochureSectionCopy?: BrochureSectionCopyDraft | null;
+}
+
+export interface BrochureSectionCopyDraft {
+  heading: string | null;
+  description: string | null;
+  downloadLabel: string | null;
+  tripDesignLabel: string | null;
 }
 
 export interface AdminSettingsRecord extends AdminSettingsPayload {

@@ -224,6 +224,9 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
     brochureWatermarkOpacity: record.brochureWatermarkOpacity ?? 0.06,
     featuredBrochureTemplate: record.featuredBrochureTemplate ?? 'EMERALD_EXPEDITION',
     featuredBrochureBadgeLabel: record.featuredBrochureBadgeLabel ?? DEFAULT_FEATURED_BADGE_LABEL,
+    brochureSectionEnabled: record.brochureSectionEnabled ?? true,
+    brochurePickerTemplates: record.brochurePickerTemplates ?? null,
+    brochureSectionCopy: record.brochureSectionCopy ?? null,
     // Write-only: undefined keeps the stored secret.
     socialWebhookSecret: undefined,
   };
