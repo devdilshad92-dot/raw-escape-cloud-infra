@@ -249,4 +249,44 @@ describe('BrochureDownload section settings', () => {
     expect(screen.getByText(/Palace maroon/)).toBeInTheDocument();
     expect(screen.getByText(/Glacier navy/)).toBeInTheDocument();
   });
+
+  it('calls onPreviewDownload instead of fetchPublicBrochure and shows a hidden placeholder when enabled is false', () => {
+    const onPreviewDownload = vi.fn();
+    const { rerender } = render(
+      <BrochureDownload
+        slug="kedarkantha"
+        tripTitle="Kedarkantha Trek"
+        featuredTemplate="NOMAD_JOURNAL"
+        pickerTemplates={['DESERT_ROYAL', 'NOMAD_JOURNAL']}
+        presentation={{
+          displayMode: 'RECOMMENDED_PLUS_ALTERNATIVES',
+          alternativesCount: 3,
+          showEditionDescriptions: false,
+        }}
+        onPreviewDownload={onPreviewDownload}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download Luxury Brochure (PDF)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Signature edition' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Desert Royal' }));
+
+    expect(onPreviewDownload).toHaveBeenNthCalledWith(1, 'nomad_journal');
+    expect(onPreviewDownload).toHaveBeenNthCalledWith(2, null);
+    expect(onPreviewDownload).toHaveBeenNthCalledWith(3, 'desert_royal');
+    expect(mockedFetchPublicBrochure).not.toHaveBeenCalled();
+    expect(screen.queryByText('Preparing brochure…')).not.toBeInTheDocument();
+
+    rerender(
+      <BrochureDownload
+        slug="kedarkantha"
+        tripTitle="Kedarkantha Trek"
+        enabled={false}
+        onPreviewDownload={onPreviewDownload}
+      />,
+    );
+    expect(
+      screen.getByText('The brochure section is hidden on trip pages.'),
+    ).toBeInTheDocument();
+  });
 });

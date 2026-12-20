@@ -29,6 +29,8 @@ interface BrochureDownloadProps {
   copy?: Partial<Record<keyof BrochureSectionCopy, string | null>> | null;
   /** Display mode and density; defaults to `ALL` (chips + single download button). */
   presentation?: Partial<BrochurePresentation> | null;
+  /** Admin live preview mode: intercept download clicks instead of calling the public API. */
+  onPreviewDownload?: (template: BrochureTemplateKey | null) => void;
 }
 
 const TEMPLATE_BY_KEY = new Map(BROCHURE_TEMPLATES.map((t) => [t.key, t]));
@@ -88,6 +90,7 @@ export function BrochureDownload({
   pickerTemplates,
   copy,
   presentation,
+  onPreviewDownload,
 }: BrochureDownloadProps) {
   const featured = featuredTemplate ? themeTemplateKey(featuredTemplate) : null;
   const badgeLabel = featuredBadgeLabel?.trim() || DEFAULT_FEATURED_BADGE_LABEL;
@@ -99,7 +102,17 @@ export function BrochureDownload({
   const [showAll, setShowAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (enabled === false) return null;
+  if (enabled === false) {
+    if (!onPreviewDownload) return null;
+    return (
+      <section
+        aria-label="Brochure section hidden"
+        className="rounded-lg border border-dashed border-outline-variant bg-surface-container-low p-gutter-lg text-center font-body text-body-md text-on-surface-variant"
+      >
+        The brochure section is hidden on trip pages.
+      </section>
+    );
+  }
 
   const displayMode = presentation?.displayMode ?? DEFAULT_BROCHURE_PRESENTATION.displayMode;
   const alternativesCount = Math.min(
@@ -138,6 +151,10 @@ export function BrochureDownload({
   const isBusyAny = downloadingKey !== null;
 
   const handleDownload = async (target: BrochureTemplateKey | null) => {
+    if (onPreviewDownload) {
+      onPreviewDownload(target);
+      return;
+    }
     const key = target ?? 'signature';
     setDownloadingKey(key);
     setError(null);
