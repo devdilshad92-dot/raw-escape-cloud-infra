@@ -15,7 +15,7 @@
 /* Second attempt when the last page would be almost empty (see renderer.py). */
 body[data-fit="tight"] { --gap: 7mm; }
 body[data-fit="tight"] .clauses, body[data-fit="tight"] .policy { line-height: 1.42; }
-body[data-fit="grouped"] .terms { break-before: page; }
+body[data-fit="grouped"] .terms:last-child { break-before: page; }
 
 @page { size: A4; margin: 0; background: var(--ivory); }
 @page cover { background: var(--deep-forest); }

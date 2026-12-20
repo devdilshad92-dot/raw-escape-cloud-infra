@@ -1,5 +1,6 @@
-from datetime import date
-from typing import Any, Literal
+import uuid
+from datetime import date, datetime
+from typing import Any, Literal, get_args
 
 from pydantic import Field, field_validator, model_validator
 
@@ -87,6 +88,20 @@ MAX_HOTEL_DETAILS = 12
 MAX_BROCHURE_TERMS = 30
 MAX_BROCHURE_TERM_LENGTH = 400
 MAX_BROCHURE_PHONES = 4
+
+
+# The Signature pages staff can reorder. The cover and the journey always open the document and
+# the closing page always ends it.
+BrochureSectionKey = Literal[
+    "moments", "itinerary", "stays", "inclusions", "investment", "essentials", "terms"
+]
+DEFAULT_SECTION_ORDER: tuple[BrochureSectionKey, ...] = get_args(BrochureSectionKey)
+
+
+def resolve_section_order(order: list[BrochureSectionKey] | None) -> list[BrochureSectionKey]:
+    """The chosen order, followed by any section it does not mention."""
+    chosen = list(order or [])
+    return chosen + [key for key in DEFAULT_SECTION_ORDER if key not in chosen]
 
 
 def _strip(value: object) -> object:
@@ -385,6 +400,19 @@ class AdminBrochureRequest(CamelModel):
     show_batches: bool = True
     show_reviews: bool = True
     show_trust_badges: bool = True
+    # Signature only; the other designs keep their fixed page order.
+    section_order: list[BrochureSectionKey] | None = Field(
+        default=None, max_length=len(DEFAULT_SECTION_ORDER)
+    )
+
+    @field_validator("section_order")
+    @classmethod
+    def validate_section_order(
+        cls, value: list[BrochureSectionKey] | None
+    ) -> list[BrochureSectionKey] | None:
+        if value and len(set(value)) != len(value):
+            raise ValueError("Each section can be listed only once.")
+        return value or None
 
     @field_validator("prepared_for", "custom_note", "cover_tagline", "route_label", mode="before")
     @classmethod
@@ -436,3 +464,24 @@ class BrochureCheckResponse(CamelModel):
     issues: list[BrochureIssue]
     can_export: bool
     images: list[BrochureImageQuality] = Field(default_factory=list)
+
+
+class BrochureDraftSaveRequest(CamelModel):
+    name: str = Field(min_length=2, max_length=80)
+    config: AdminBrochureRequest
+
+    _clean_name = field_validator("name", mode="before")(_strip)
+
+
+class BrochureDraftUpdateRequest(BrochureDraftSaveRequest):
+    # The version on the editor's screen, so two people cannot overwrite each other unseen.
+    version: int = Field(ge=1)
+
+
+class BrochureDraftResponse(CamelModel):
+    id: uuid.UUID
+    name: str
+    config: dict[str, Any]
+    version: int
+    updated_by_name: str | None
+    updated_at: datetime

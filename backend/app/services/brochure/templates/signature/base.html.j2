@@ -13,13 +13,9 @@
 {% include "signature/cover.html.j2" %}
 <main class="flow">
 {% include "signature/journey.html.j2" %}
-{% include "signature/moments.html.j2" %}
-{% include "signature/itinerary.html.j2" %}
-{% include "signature/stays.html.j2" %}
-{% include "signature/inclusions.html.j2" %}
-{% include "signature/investment.html.j2" %}
-{% include "signature/essentials.html.j2" %}
-{% include "signature/terms.html.j2" %}
+{% for section in section_order %}
+{% include "signature/" ~ section ~ ".html.j2" %}
+{% endfor %}
 </main>
 {% include "signature/closing.html.j2" %}
 {% if quotation and quotation.state_mark %}<div class="qo-mark">{{ quotation.state_mark }}</div>{% endif %}

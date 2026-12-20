@@ -19,6 +19,7 @@ from app.schemas.brochure import (
     resolve_brochure_cancellation_policy,
     resolve_brochure_copy,
     resolve_brochure_sections,
+    resolve_section_order,
     theme_template_key,
 )
 from app.schemas.quotation_document import QuotationDocument
@@ -463,6 +464,7 @@ def build_brochure_context(
         "is_magazine": is_magazine,
         "is_signature": is_signature,
         "itinerary_density": options.itinerary_density,
+        "section_order": resolve_section_order(options.section_order),
         "copy": resolve_brochure_copy(
             getattr(settings_row, "brochure_copy", None) if settings_row else None
         ).model_dump(),
