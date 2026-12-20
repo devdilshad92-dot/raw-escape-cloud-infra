@@ -1,6 +1,23 @@
-import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrochureDownload } from '../src/components/destinations/BrochureDownload';
+import { fetchPublicBrochure } from '../src/services/brochureApi';
+import { saveBlob } from '../src/utils/download';
+
+vi.mock('../src/services/brochureApi', () => ({
+  fetchPublicBrochure: vi.fn(),
+}));
+vi.mock('../src/utils/download', () => ({
+  saveBlob: vi.fn(),
+}));
+
+const mockedFetchPublicBrochure = vi.mocked(fetchPublicBrochure);
+const mockedSaveBlob = vi.mocked(saveBlob);
+
+beforeEach(() => {
+  mockedFetchPublicBrochure.mockReset();
+  mockedSaveBlob.mockReset();
+});
 
 describe('BrochureDownload section settings', () => {
   it('renders default wording and hides Raw Escape Signature until featured', () => {
@@ -94,5 +111,141 @@ describe('BrochureDownload section settings', () => {
     const emeraldLabel = screen.getByLabelText('Emerald Expedition').closest('label')!;
     const emeraldSwatch = within(emeraldLabel).getByText('', { selector: 'span[aria-hidden="true"]' });
     expect(emeraldSwatch).toHaveStyle({ background: '#143326' });
+  });
+
+  it('renders optional eyebrow and notice only when non-empty', () => {
+    const { rerender } = render(
+      <BrochureDownload
+        slug="kedarkantha"
+        tripTitle="Kedarkantha Trek"
+        copy={{ eyebrow: '   ', notice: '' }}
+      />,
+    );
+    expect(screen.queryByText('Curated editions')).not.toBeInTheDocument();
+    expect(screen.queryByText('Prices match live departures.')).not.toBeInTheDocument();
+
+    rerender(
+      <BrochureDownload
+        slug="kedarkantha"
+        tripTitle="Kedarkantha Trek"
+        copy={{ eyebrow: 'Curated editions', notice: 'Prices match live departures.' }}
+      />,
+    );
+    expect(screen.getByText('Curated editions')).toBeInTheDocument();
+    expect(screen.getByText('Prices match live departures.')).toBeInTheDocument();
+  });
+
+  it('renders recommended + alternatives with trip design first, disclosure, and direct download', async () => {
+    let resolveDownload!: (value: { blob: Blob; filename: string }) => void;
+    mockedFetchPublicBrochure.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveDownload = resolve;
+        }),
+    );
+
+    render(
+      <BrochureDownload
+        slug="kedarkantha"
+        tripTitle="Kedarkantha Trek"
+        featuredTemplate="NOMAD_JOURNAL"
+        pickerTemplates={['DESERT_ROYAL', 'NOMAD_JOURNAL', 'ALPINE_SNOW', 'COASTAL_MONSOON']}
+        copy={{
+          alternativesLabel: 'Try another edition',
+          viewAllLabel: 'Show more styles',
+          tripDesignLabel: 'Trip default',
+        }}
+        presentation={{
+          displayMode: 'RECOMMENDED_PLUS_ALTERNATIVES',
+          alternativesCount: 2,
+          showEditionDescriptions: false,
+        }}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Nomad Journal' })).toBeInTheDocument();
+    expect(screen.getByTestId('top-pick-badge')).toHaveTextContent('Top Pick');
+    expect(screen.getByRole('heading', { name: 'Try another edition' })).toBeInTheDocument();
+
+    // First 2 alternatives are trip design followed by Desert Royal; remaining are hidden until disclosed.
+    expect(screen.getByRole('button', { name: 'Trip default' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Desert Royal' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Alpine Snow' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Coastal Monsoon' })).not.toBeInTheDocument();
+
+    const toggle = screen.getByRole('button', { name: 'Show more styles' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Alpine Snow' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Coastal Monsoon' })).toBeVisible();
+
+    // One-tap alternative downloads its edition and shows per-button busy state.
+    const desertBtn = screen.getByRole('button', { name: 'Desert Royal' });
+    fireEvent.click(desertBtn);
+    expect(mockedFetchPublicBrochure).toHaveBeenCalledWith('kedarkantha', 'desert_royal');
+    expect(desertBtn).toHaveTextContent('Preparing brochure…');
+    expect(screen.getByRole('button', { name: 'Download Luxury Brochure (PDF)' })).toBeDisabled();
+
+    resolveDownload({ blob: new Blob(['pdf']), filename: 'kedarkantha.pdf' });
+    await waitFor(() => {
+      expect(mockedSaveBlob).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByRole('button', { name: 'Desert Royal' })).toBeEnabled();
+  });
+
+  it('falls back to trip design without badge when Top Pick is not offered, and hides empty disclosure', () => {
+    render(
+      <BrochureDownload
+        slug="kedarkantha"
+        tripTitle="Kedarkantha Trek"
+        featuredTemplate="NOMAD_JOURNAL"
+        pickerTemplates={['DESERT_ROYAL']}
+        copy={{ tripDesignLabel: 'Our default look' }}
+        presentation={{
+          displayMode: 'RECOMMENDED_PLUS_ALTERNATIVES',
+          alternativesCount: 3,
+          showEditionDescriptions: false,
+        }}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Our default look' })).toBeInTheDocument();
+    expect(screen.queryByTestId('top-pick-badge')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Desert Royal' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'View all editions' })).not.toBeInTheDocument();
+  });
+
+  it('supports SINGLE mode with only the featured card and toggles edition descriptions', () => {
+    const { rerender } = render(
+      <BrochureDownload
+        slug="kedarkantha"
+        tripTitle="Kedarkantha Trek"
+        featuredTemplate="DESERT_ROYAL"
+        pickerTemplates={['DESERT_ROYAL', 'ALPINE_SNOW']}
+        presentation={{
+          displayMode: 'SINGLE',
+          alternativesCount: 3,
+          showEditionDescriptions: false,
+        }}
+      />,
+    );
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.queryByText(/Palace maroon/)).not.toBeInTheDocument();
+
+    rerender(
+      <BrochureDownload
+        slug="kedarkantha"
+        tripTitle="Kedarkantha Trek"
+        featuredTemplate="DESERT_ROYAL"
+        pickerTemplates={['DESERT_ROYAL', 'ALPINE_SNOW']}
+        presentation={{
+          displayMode: 'RECOMMENDED_PLUS_ALTERNATIVES',
+          alternativesCount: 3,
+          showEditionDescriptions: true,
+        }}
+      />,
+    );
+    expect(screen.getByText(/Palace maroon/)).toBeInTheDocument();
+    expect(screen.getByText(/Glacier navy/)).toBeInTheDocument();
   });
 });

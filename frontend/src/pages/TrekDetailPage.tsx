@@ -922,6 +922,7 @@ export function TrekDetailPage() {
                   enabled={siteSettings?.brochureSectionEnabled}
                   pickerTemplates={siteSettings?.brochurePickerTemplates}
                   copy={siteSettings?.brochureSectionCopy}
+                  presentation={siteSettings?.brochurePresentation}
                 />
 
                 <div id="questions" className="scroll-mt-40">
