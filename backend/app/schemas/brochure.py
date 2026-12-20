@@ -330,6 +330,65 @@ def resolve_brochure_copy(raw: Any) -> BrochureCopySchema:
     return BrochureCopySchema()
 
 
+MAX_HANDBOOK_NOTES = 12
+MAX_HANDBOOK_CONTACTS = 6
+
+
+class HandbookContactSchema(CamelModel):
+    label: str = Field(min_length=1, max_length=60)
+    phone: str = Field(min_length=3, max_length=32, pattern=r"^[0-9+()\- ]+$")
+
+    _clean = field_validator("label", "phone", mode="before")(_strip)
+
+
+class HandbookCopySchema(CamelModel):
+    """Wording of the travel handbook. Safety notes and emergency numbers have no defaults: a
+    made-up one could be wrong when it matters."""
+
+    title: str = Field(default="Travel handbook", max_length=60)
+    intro: str = Field(default="", max_length=600)
+    overview_heading: str = Field(default="Your trip at a glance", max_length=80)
+    travellers_heading: str = Field(default="Travellers", max_length=80)
+    reach_heading: str = Field(default="Getting there", max_length=80)
+    safety_heading: str = Field(default="Safety and help", max_length=80)
+    safety_notes: list[str] = Field(default_factory=list, max_length=MAX_HANDBOOK_NOTES)
+    emergency_contacts: list[HandbookContactSchema] = Field(
+        default_factory=list, max_length=MAX_HANDBOOK_CONTACTS
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def blanks_use_defaults(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        cleaned = {
+            key: clean_text_list(value) if isinstance(value, list) else _strip(value)
+            for key, value in data.items()
+            if key not in ("emergencyContacts", "emergency_contacts")
+        }
+        contacts = data.get("emergencyContacts", data.get("emergency_contacts"))
+        if contacts is not None:
+            cleaned["emergencyContacts"] = contacts
+        return {key: value for key, value in cleaned.items() if value not in ("", None)}
+
+    @field_validator("safety_notes")
+    @classmethod
+    def limit_note_length(cls, notes: list[str]) -> list[str]:
+        if any(len(note) > 300 for note in notes):
+            raise ValueError("Each safety note must be 300 characters or fewer.")
+        return notes
+
+
+def resolve_handbook_copy(raw: Any) -> HandbookCopySchema:
+    """Stored handbook wording, or the defaults when missing or no longer valid."""
+    if isinstance(raw, dict):
+        try:
+            return HandbookCopySchema.model_validate(raw)
+        except ValueError:
+            pass
+    return HandbookCopySchema()
+
+
 MAX_BROCHURE_PRICE_INR = 10_000_000
 
 

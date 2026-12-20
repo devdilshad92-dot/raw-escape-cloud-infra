@@ -252,6 +252,8 @@ class SiteSettings(TimestampMixin, Base):
     )
     # Headings and closing lines for the Signature brochure; null uses the defaults.
     brochure_copy: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Headings, safety notes and emergency numbers of the travel handbook.
+    handbook_copy: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     # The brochure template recommended to customers and admins ("Top Pick" ribbon).
     featured_brochure_template: Mapped[str] = mapped_column(
         String(30),

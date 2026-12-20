@@ -28,6 +28,7 @@ from app.schemas.brochure import (
     BrochureCoverLayoutValue,
     BrochureSectionsSchema,
     BrochureThemeValue,
+    HandbookCopySchema,
     HotelDetailSchema,
     TripHighlightSchema,
     clean_text_list,
@@ -182,6 +183,8 @@ class _AdminSettingsFields(CamelModel):
     brochure_cancellation_policy: BrochureCancellationPolicySchema | None = None
     # Omit or send null to keep the default Signature brochure headings.
     brochure_copy: BrochureCopySchema | None = None
+    # Omit or send null to keep the default travel handbook wording.
+    handbook_copy: HandbookCopySchema | None = None
     brochure_phones: list[str] = Field(default_factory=list, max_length=MAX_BROCHURE_PHONES)
     brochure_email: str | None = Field(default=None, max_length=255)
     brochure_website: str | None = Field(default=None, max_length=255)

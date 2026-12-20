@@ -83,6 +83,7 @@ from app.schemas.brochure import (
     resolve_brochure_cancellation_policy,
     resolve_brochure_copy,
     resolve_brochure_sections,
+    resolve_handbook_copy,
 )
 from app.schemas.public import (
     compact_how_to_reach,
@@ -164,6 +165,7 @@ def _to_settings_response(row: SiteSettings) -> AdminSettingsResponse:
             row.brochure_cancellation_policy
         ),
         brochure_copy=resolve_brochure_copy(row.brochure_copy),
+        handbook_copy=resolve_handbook_copy(row.handbook_copy),
         brochure_phones=[p for p in (row.brochure_phones or []) if isinstance(p, str) and p],
         brochure_email=row.brochure_email,
         brochure_website=row.brochure_website,
