@@ -110,6 +110,7 @@ export function QuotationEditor({
   onSaved,
 }: QuotationEditorProps) {
   const titleId = useId();
+  const designHintId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(true, dialogRef, onClose);
 
@@ -444,6 +445,7 @@ export function QuotationEditor({
               <span className="text-xs font-medium text-admin-gray-700">PDF design</span>
               <select
                 value={design}
+                aria-describedby={designHintId}
                 onChange={(e) => setDesign(e.target.value as QuotationDesign)}
                 className="min-h-[44px] rounded-lg border border-admin-gray-300 bg-white px-3 text-base text-admin-gray-900"
               >
@@ -454,10 +456,10 @@ export function QuotationEditor({
                   </option>
                 ))}
               </select>
-              <span className="text-[11px] text-admin-gray-500">
-                The design never changes a price or total.
-              </span>
             </label>
+            <p id={designHintId} className="!mt-1 text-[11px] text-admin-gray-500">
+              The design never changes a price or total.
+            </p>
 
             <label className="flex flex-col gap-1">
               <span className="text-xs font-medium text-admin-gray-700">Note (optional)</span>

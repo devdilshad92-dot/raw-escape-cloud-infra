@@ -51,6 +51,9 @@ export function formatInr(amount: number): string {
   return `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 }
 
+export const hasActiveLink = (quotation: QuotationResponse): boolean =>
+  quotation.shareExpiresAt !== null && new Date(quotation.shareExpiresAt) > new Date();
+
 export const toLineDrafts = (items: QuotationItem[]): LineDraft[] =>
   items.map((item) => ({
     key: draftKey(),

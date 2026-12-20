@@ -311,7 +311,7 @@ export function QuotationPage() {
           </div>
         )}
 
-        <Section title={hasOptions ? 'Choose your package' : 'Price'}>
+        <Section title={!hasOptions ? 'Price' : open ? 'Choose your package' : 'Package options'}>
           {hasOptions ? (
             <fieldset className="flex flex-col gap-3" disabled={!open}>
               <legend className="sr-only">Package options</legend>
