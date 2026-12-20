@@ -9,6 +9,7 @@ import type {
   CustomerUpdateInput,
   QuotationCreateInput,
   QuotationResponse,
+  QuotationShare,
   QuotationStatus,
   QuotationUpdateInput,
 } from '../types/customers';
@@ -164,21 +165,54 @@ export function transitionQuotationStatus(
   token: string,
   quotationId: string,
   status: QuotationStatus,
+  /** Which package the customer took, when accepting a quotation with options. */
+  optionKey?: string,
 ): Promise<QuotationResponse> {
   return readJson<QuotationResponse>(
     `/api/admin/quotations/${encodeURIComponent(quotationId)}/status`,
     token,
-    { method: 'POST', body: JSON.stringify({ status }) },
+    { method: 'POST', body: JSON.stringify(optionKey ? { status, optionKey } : { status }) },
     'Unable to update quotation status.',
+  );
+}
+
+/** Reopen a sent quotation as a draft of the next revision; issued copies stay. */
+export function reviseQuotation(token: string, quotationId: string): Promise<QuotationResponse> {
+  return readJson<QuotationResponse>(
+    `/api/admin/quotations/${encodeURIComponent(quotationId)}/revise`,
+    token,
+    { method: 'POST' },
+    'Unable to revise quotation.',
+  );
+}
+
+/** Make a new private customer link. An earlier link stops working. */
+export function shareQuotation(token: string, quotationId: string): Promise<QuotationShare> {
+  return readJson<QuotationShare>(
+    `/api/admin/quotations/${encodeURIComponent(quotationId)}/share`,
+    token,
+    { method: 'POST' },
+    'Unable to create the customer link.',
+  );
+}
+
+export function unshareQuotation(token: string, quotationId: string): Promise<void> {
+  return readJson<void>(
+    `/api/admin/quotations/${encodeURIComponent(quotationId)}/unshare`,
+    token,
+    { method: 'POST' },
+    'Unable to remove the customer link.',
   );
 }
 
 export async function downloadQuotationPdf(
   token: string,
   quotationId: string,
+  revision?: number,
 ): Promise<Blob> {
+  const query = revision === undefined ? '' : `?revision=${revision}`;
   const res = await adminRequest(
-    `/api/admin/quotations/${encodeURIComponent(quotationId)}/quotation.pdf`,
+    `/api/admin/quotations/${encodeURIComponent(quotationId)}/quotation.pdf${query}`,
     token,
     { headers: { Accept: 'application/pdf' } },
     'Unable to download quotation PDF.',
