@@ -976,6 +976,18 @@ Batches accept `advanceAmountInr` (send `null` to stop offering a deposit). On c
 deposit that is not below `priceInr` returns `422`. On `PATCH`, the merged values are
 checked and a violation returns `409`.
 
+### Travel handbook
+
+| Method | Path | Auth | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/public/bookings/{reference}/handbook.pdf` | Booking holder (`X-Booking-Token` or `X-Booking-Email` header) | 200 / 404 / 409 / 429 | `application/pdf` | `409` unless the booking is `CONFIRMED` or `PARTIALLY_REFUNDED`. Shares the brochure render rate limit. `Cache-Control: private, no-store` |
+| GET | `/api/admin/bookings/{bookingId}/handbook.pdf` | `operations_manager` | 200 / 404 / 409 | `application/pdf` | Same document for staff |
+
+Made fresh from the current trip on every download. It prints dates, pickup, travellers, safety
+notes, emergency contacts, travel directions, packing list, day plan and stays. It never prints
+prices, ID details, medical notes, cancelled travellers or supplier names. Stays follow the same
+disclosure mode as brochures.
+
 ### Trek completion certificates
 
 | Method | Path | Auth | Success | Response | Notes |
@@ -1276,6 +1288,7 @@ which replaces the whole settings record, so clients must send them back on ever
 | `brochureWebsite` | `https://` link. Falls back to `PUBLIC_SITE_URL` |
 | `brochureWatermarkOpacity` | 0–0.3, default 0.06. The watermark is the logo, or the site title when no logo is set |
 | `brochureCopy` | Signature headings and closing lines: `collectionLabel` (≤60), nine `…Heading` fields (≤80), `closingText` (≤240), `similarPropertyNote` (≤200). A blank heading returns to the standard wording |
+| `handbookCopy` | Travel handbook wording: `title` (≤60), `intro` (≤600), four `…Heading` fields (≤80), `safetyNotes` (up to 12, each ≤300) and `emergencyContacts` (up to 6 `{ label, phone }`). Blank headings return to the standard wording. Safety notes and contacts have no defaults; that section is left out until they are added |
 | `featuredBrochureTemplate` | Any uppercase theme, default `EMERALD_EXPEDITION`. Marked as the recommended edition in the public and admin template pickers. Also returned by `GET /api/public/settings` |
 | `featuredBrochureBadgeLabel` | 1–40 characters, default `Top Pick`; whitespace collapsed. Also public |
 
@@ -1421,9 +1434,28 @@ Limits are set by `BROCHURE_RATE_LIMIT_MAX_ATTEMPTS` (default 10) per
 | POST | `/api/admin/quotations` | `operations_manager` | 201 / 404 / 422 | `QuotationResponse` | Non-binding quote (`QT-` + 8 base32 chars). Server computes `totalInr = sum(items) - discountInr` (client total ignored; negative returns `422`). Reserves no seats |
 | GET | `/api/admin/quotations?leadId=&status=` | `operations_manager` | 200 | `QuotationResponse[]` | Newest first; computed `expired` flag when `SENT` past `validUntil` |
 | GET | `/api/admin/quotations/{quotationId}` | `operations_manager` | 200 / 404 | `QuotationResponse` | Single quotation |
-| PATCH | `/api/admin/quotations/{quotationId}` | `operations_manager` | 200 / 404 / 409 / 422 | `QuotationResponse` | Editable only while `DRAFT` (`409` otherwise) |
-| POST | `/api/admin/quotations/{quotationId}/status` | `operations_manager` | 200 / 404 / 409 | `QuotationResponse` | `DRAFT -> SENT -> ACCEPTED|DECLINED`. Sending moves linked lead from `NEW`/`CONTACTED`/`QUALIFIED` to `QUOTED`. Expired `SENT` quotes cannot become `ACCEPTED` (`409`) |
-| GET | `/api/admin/quotations/{quotationId}/quotation.pdf` | `operations_manager` | 200 / 404 | `application/pdf` | WeasyPrint PDF titled "Quotation" (no GST wording), HTML-escaped, stating that it reserves no seats. `Cache-Control: private, no-store` |
+| PATCH | `/api/admin/quotations/{quotationId}` | `operations_manager` | 200 / 404 / 409 / 422 | `QuotationResponse` | Editable only while `DRAFT` (`409` otherwise). Use revise to change a sent one |
+| POST | `/api/admin/quotations/{quotationId}/status` | `operations_manager` | 200 / 404 / 409 | `QuotationResponse` | `DRAFT -> SENT -> ACCEPTED|DECLINED`. Sending moves linked lead from `NEW`/`CONTACTED`/`QUALIFIED` to `QUOTED`. Expired `SENT` quotes cannot become `ACCEPTED` (`409`). Sending prints the PDF and keeps that exact file in private storage; `503` (`storage_unconfigured`) in staging and production without `S3_PRIVATE_BUCKET`. Accepting a quotation with options needs `optionKey` |
+| GET | `/api/admin/quotations/{quotationId}/quotation.pdf?revision=` | `operations_manager` | 200 / 404 | `application/pdf` | A draft is printed now and marked as a draft. A sent one returns the kept file. A quotation sent before copies were kept is printed again and marked as a reprint. States that it reserves no seats. `Cache-Control: private, no-store` |
+| POST | `/api/admin/quotations/{quotationId}/revise` | `operations_manager` | 200 / 404 / 409 | `QuotationResponse` | Reopens a sent or declined quotation as a draft of the next `revision`. Issued copies stay |
+| POST | `/api/admin/quotations/{quotationId}/share` | `operations_manager` | 200 / 404 / 409 | `QuotationShareResponse` | New private customer link, valid 60 days. The token is returned once; only its hash is stored. Any earlier link stops working |
+| POST | `/api/admin/quotations/{quotationId}/unshare` | `operations_manager` | 204 / 404 | — | Turns the link off |
+| GET | `/api/admin/quotations/{quotationId}/events` | `operations_manager` | 200 / 404 | `QuotationEventResponse[]` | Opens, downloads, change requests and acceptance from the link |
+| GET | `/api/admin/quotations/analytics?days=90` | `operations_manager` | 200 / 422 | `QuotationAnalyticsResponse` | Quotations first sent in the last `days` (1–730) and how many were opened, downloaded, questioned, accepted or declined. Counts quotations, not visits. Accepted value is not money received |
+
+`design` is `SIMPLE` (the plain quotation, default) or any brochure template. The design never changes
+a total. `options` holds up to four alternative packages, each with its own `items` and `discountInr`; without
+options, `items` is the quotation. `paymentSchedule` is a list of up to six `{ label, percent, dueDate }` that
+adds up to 100.
+
+**Customer link.** Public, and the token travels in the request body, never in a URL the server sees.
+
+| Method | Path | Success | Response | Notes |
+| --- | --- | --- | --- | --- |
+| POST | `/api/quotations/open` | 200 / 404 / 429 | `QuotationLinkResponse` | Shows the issued revision. No internal notes, staff names, customer phone or supplier details |
+| POST | `/api/quotations/pdf` | 200 / 404 / 429 | `application/pdf` | The kept file |
+| POST | `/api/quotations/request-changes` | 200 / 404 / 409 / 422 / 429 | `QuotationLinkResponse` | Notifies staff; does not change the quotation |
+| POST | `/api/quotations/accept` | 200 / 404 / 409 / 422 / 429 | `QuotationLinkResponse` | Needs `revision`, `name`, `agreed: true`, and `optionKey` when there are options. `409` when expired, revised or already answered. Reserves no seats and takes no payment |
 
 ## Vendors, expense approvals, receivables & reconciliation
 
@@ -1545,6 +1577,17 @@ Every public image upload through `POST /api/admin/uploads/carousel-image` and `
 | POST | `/api/admin/brochure-presets` | `content_manager`, `operations_manager` | 201 / 409 / 422 | `BrochurePresetResponse` | `config` validated by `AdminBrochureRequest`. One customer's details (name, custom price, dates, group size, note, validity) are removed |
 | PATCH | `/api/admin/brochure-presets/{presetId}` | `content_manager`, `operations_manager` | 200 / 404 / 409 / 422 | `BrochurePresetResponse` | Rename or update config |
 | DELETE | `/api/admin/brochure-presets/{presetId}` | `content_manager`, `operations_manager` | 204 / 404 | — | Audited |
+
+### Brochure drafts
+
+Unfinished studio work, saved per trip and shared between staff. At most 30 per trip.
+
+| Method | Path | Role | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/trips/{tripId}/brochure-drafts` | `content_manager`, `operations_manager` | 200 / 404 | `BrochureDraftResponse[]` | Newest first |
+| POST | `/api/admin/trips/{tripId}/brochure-drafts` | `content_manager`, `operations_manager` | 201 / 404 / 409 / 422 | `BrochureDraftResponse` | `name` and `config` (an `AdminBrochureRequest`) |
+| PUT | `/api/admin/trips/{tripId}/brochure-drafts/{draftId}` | `content_manager`, `operations_manager` | 200 / 404 / 409 / 422 | `BrochureDraftResponse` | Send the `version` you loaded; `409` when someone else saved first |
+| DELETE | `/api/admin/trips/{tripId}/brochure-drafts/{draftId}` | `content_manager`, `operations_manager` | 204 / 404 | — | |
 
 QR codes in brochures are already rendered using `segno` (`booking_qr_data_uri` in `app/services/brochure/renderer.py`).
 
