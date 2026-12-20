@@ -39,6 +39,7 @@ from app.models.booking import (
     PaymentOption,
     Traveler,
 )
+from app.models.brochure_analytics import BrochureDownloadDaily
 from app.models.cancellation import (
     BookingCancellation,
     CancellationKind,
@@ -204,6 +205,7 @@ __all__ = [
     "BookingSource",
     "BookingStatus",
     "BookingStatusHistory",
+    "BrochureDownloadDaily",
     "BrochureDraft",
     "BrochurePreset",
     "PaymentOption",
