@@ -551,3 +551,16 @@ def test_quote_request_rejects_bad_dates_and_layouts() -> None:
         AdminBrochureRequest.model_validate({"quoteValidUntil": "soon"})
     with pytest.raises(ValidationError):
         AdminBrochureRequest.model_validate({"coverLayout": "SPLIT"})
+
+
+@pytest.mark.parametrize("template", ["alpine_minimal", "editorial_heritage", "midnight_expedition"])
+def test_classic_layouts_use_brochure_contacts(template: str) -> None:
+    _, html = _render(
+        _customised_trip(),
+        AdminBrochureRequest(template=template),
+        settings_row=_settings(brochure_website="https://trips.example.com"),
+    )
+    assert "trips@rawescape.in" in html
+    assert "hello@rawescape.in" not in html
+    assert "+91 98470 00000" in html
+    assert "https://trips.example.com" in html
