@@ -203,8 +203,9 @@
     <div class="contact-grid">
       <div class="contact-details">
         <h2 class="section-title">Reserve Your Seat</h2>
-        {% if site.contact_phone %}<p><span class="contact-label">Phone</span> {{ site.contact_phone }}</p>{% endif %}
-        {% if site.contact_email %}<p><span class="contact-label">Email</span> {{ site.contact_email }}</p>{% endif %}
+        {% for phone in contact.phones %}<p><span class="contact-label">Phone</span> {{ phone }}</p>{% endfor %}
+        {% if contact.email %}<p><span class="contact-label">Email</span> {{ contact.email }}</p>{% endif %}
+        {% if contact.website %}<p><span class="contact-label">Website</span> <a href="{{ contact.website.url }}">{{ contact.website.url }}</a></p>{% endif %}
         {% if site.whatsapp_url %}<p><span class="contact-label">WhatsApp</span> {{ site.whatsapp_url }}</p>{% endif %}
         {% for link in site.social_links %}<p><span class="contact-label">{{ link.label }}</span> {{ link.url }}</p>{% endfor %}
         {% if booking_url %}<p class="booking-url">{{ booking_url }}</p>{% elif enquiry_url %}<p class="booking-url"><a href="{{ enquiry_url }}">Enquire on WhatsApp</a></p>{% endif %}
