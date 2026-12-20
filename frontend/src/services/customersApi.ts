@@ -7,6 +7,7 @@ import type {
   CustomerSearchRequest,
   CustomerSearchResponse,
   CustomerUpdateInput,
+  QuotationAnalytics,
   QuotationCreateInput,
   QuotationResponse,
   QuotationShare,
@@ -120,6 +121,19 @@ export function fetchQuotations(
     token,
     { signal },
     'Unable to load quotations.',
+  );
+}
+
+export function fetchQuotationAnalytics(
+  token: string,
+  days: number,
+  signal?: AbortSignal,
+): Promise<QuotationAnalytics> {
+  return readJson<QuotationAnalytics>(
+    `/api/admin/quotations/analytics?days=${days}`,
+    token,
+    { signal },
+    'Unable to load proposal numbers.',
   );
 }
 

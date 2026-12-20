@@ -217,6 +217,7 @@ function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayloa
     brochureTermsAndConditions: record.brochureTermsAndConditions ?? [],
     brochureCancellationPolicy: record.brochureCancellationPolicy ?? null,
     brochureCopy: record.brochureCopy ?? null,
+    handbookCopy: record.handbookCopy ?? null,
     brochurePhones: record.brochurePhones ?? [],
     brochureEmail: record.brochureEmail ?? '',
     brochureWebsite: record.brochureWebsite ?? '',

@@ -25,6 +25,7 @@ import { formatIsoDate } from '../../../utils/batchLifecycle';
 import { saveBlob } from '../../../utils/download';
 import { statusBadgeClass } from '../AdminFormPrimitives';
 import { formatInr, hasActiveLink } from './quotationDraft';
+import { QuotationAnalyticsPanel } from './QuotationAnalyticsPanel';
 import { QuotationCustomerPanel } from './QuotationCustomerPanel';
 import { QuotationEditor } from './QuotationEditor';
 
@@ -250,6 +251,8 @@ export function AdminQuotationsSection({
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
         <span>A quote does not hold seats. Convert to a booking in the desk to reserve spots.</span>
       </div>
+
+      <QuotationAnalyticsPanel getToken={getToken} />
 
       <div role="group" aria-label="Quotation status filters" className="flex flex-wrap gap-1.5">
         {STATUS_FILTERS.map((f) => (

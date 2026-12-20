@@ -6,6 +6,7 @@ import type {
   HotelDetail,
   TripHighlight,
   BrochureCopy,
+  HandbookCopy,
 } from './brochure';
 import type {
   BatchDiscovery,
@@ -170,6 +171,7 @@ export interface AdminSettingsPayload {
   brochureTermsAndConditions?: string[];
   brochureCancellationPolicy?: BrochureCancellationPolicy | null;
   brochureCopy?: BrochureCopy | null;
+  handbookCopy?: HandbookCopy | null;
   brochurePhones?: string[];
   brochureEmail?: string | null;
   brochureWebsite?: string | null;

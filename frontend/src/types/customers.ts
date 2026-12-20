@@ -187,6 +187,21 @@ export interface QuotationShare {
   expiresAt: string;
 }
 
+/** Quotations first sent in the period, and how far each one got. */
+export interface QuotationAnalytics {
+  days: number;
+  sent: number;
+  opened: number;
+  downloaded: number;
+  changesRequested: number;
+  accepted: number;
+  acceptedOnline: number;
+  declined: number;
+  acceptedTotalInr: number;
+  medianHoursToOpen: number | null;
+  medianHoursToAccept: number | null;
+}
+
 export interface QuotationCreateInput {
   leadId?: string | null;
   customerName: string;

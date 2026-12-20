@@ -11,6 +11,7 @@ import {
   templateTheme,
   themeTemplateKey,
 } from '../../types/brochure';
+import { AdminHandbookFieldset } from './AdminHandbookFieldset';
 import { BrochureTemplatePicker } from '../brochure/BrochureTemplatePicker';
 
 interface AdminBrochureBrandingFieldsetProps {
@@ -131,6 +132,8 @@ export function AdminBrochureBrandingFieldset({ draft, onChange }: AdminBrochure
           </div>
         </details>
       )}
+
+      <AdminHandbookFieldset draft={draft} onChange={onChange} />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <label className={LABEL_CLASS}>

@@ -339,6 +339,23 @@ export interface BrochureCopy {
   similarPropertyNote: string;
 }
 
+export interface HandbookContact {
+  label: string;
+  phone: string;
+}
+
+/** Wording of the travel handbook (`HandbookCopySchema`). */
+export interface HandbookCopy {
+  title: string;
+  intro: string;
+  overviewHeading: string;
+  travellersHeading: string;
+  reachHeading: string;
+  safetyHeading: string;
+  safetyNotes: string[];
+  emergencyContacts: HandbookContact[];
+}
+
 /** Which magazine brochure blocks a trip prints. */
 export interface BrochureSections {
   highlights: boolean;
