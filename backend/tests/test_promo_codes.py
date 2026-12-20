@@ -505,9 +505,13 @@ async def test_per_email_limit_is_case_insensitive(
     assert (
         await client.post(BOOKINGS_URL, json=_booking_payload(batch, promoCode="WELCOME"))
     ).status_code == 201
+    # A new phone keeps this from being a duplicate hold on the same departure (409),
+    # so the per-email promo limit is what refuses it.
     repeat = await client.post(
         BOOKINGS_URL,
-        json=_booking_payload(batch, promoCode="welcome", leadEmail="ASHA@example.com"),
+        json=_booking_payload(
+            batch, promoCode="welcome", leadEmail="ASHA@example.com", leadPhone="+919800000001"
+        ),
     )
     assert repeat.status_code == 422
     assert "already been used with this email" in repeat.json()["error"]["message"]
