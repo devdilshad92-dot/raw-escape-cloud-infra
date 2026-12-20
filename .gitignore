@@ -32,3 +32,4 @@ docs/brochure-references/*
 
 # Local-dev uploads (production stores media in S3)
 backend/media/
+backend/private-media/

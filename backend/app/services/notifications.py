@@ -133,6 +133,13 @@ NOTIFICATION_KINDS: tuple[NotificationKindSpec, ...] = (
         roles=_OPS_ROLES,
     ),
     NotificationKindSpec(
+        kind="quotation.reply",
+        label="Customer replies to quotations",
+        description="When a customer accepts a quotation or asks for changes on their link.",
+        locked=False,
+        roles=_OPS_ROLES,
+    ),
+    NotificationKindSpec(
         kind="lead.assigned",
         label="Lead assigned to you",
         description="When an enquiry lead is assigned for you to follow up.",

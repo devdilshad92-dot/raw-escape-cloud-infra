@@ -1,0 +1,68 @@
+{#- Travel handbook for one confirmed booking, in the Signature style. No prices anywhere. -#}
+{% import "signature/macros.html.j2" as ui with context %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ handbook.wording.title }} | {{ trip.title }}</title>
+<style>{{ font_faces_css }}</style>
+<style>{{ template_css }}</style>
+<style>{{ base_css }}</style>
+</head>
+<body class="tpl-{{ template }} density-{{ plan.density }}" data-fit="normal">
+<section class="cover cover--{{ plan.cover }}">
+  {% if plan.cover_photo %}
+  <img class="cover-photo" src="{{ plan.cover_photo }}" alt="{{ trip.cover_alt }}" style="object-position: {{ photo_position(plan.cover_photo) }}">
+  {% endif %}
+  <div class="cover-brand">{{ ui.brand() }}</div>
+  <div class="cover-text">
+    {% if plan.cover == "cinematic" %}<span class="shade"></span>{% endif %}
+    <p class="cover-prepared">{{ handbook.wording.title }} for {{ handbook.lead_name }}</p>
+    <p class="cover-place">{{ trip.location }}</p>
+    <h1 class="cover-title" style="font-size: {{ plan.title_size }}pt">{{ trip.title }}</h1>
+    <p class="cover-facts"><span>{{ handbook.dates }}</span><span>Booking {{ handbook.reference }}</span></p>
+  </div>
+</section>
+<main class="flow">
+<section class="overview">
+  {{ ui.chapter(handbook.wording.overview_heading) }}
+  {% for part in handbook.intro_paragraphs %}<p class="handbook-intro">{{ part }}</p>{% endfor %}
+  <table class="dates handbook-facts"><tbody>
+    <tr><td>Dates</td><td>{{ handbook.dates }}</td></tr>
+    <tr><td>Duration</td><td>{{ trip.duration }}</td></tr>
+    {% if trip.difficulty %}<tr><td>Difficulty</td><td>{{ trip.difficulty }}</td></tr>{% endif %}
+    {% if handbook.package_name %}<tr><td>Package</td><td>{{ handbook.package_name }}</td></tr>{% endif %}
+    {% if trip.reporting_time_label %}<tr><td>Reporting time</td><td>{{ trip.reporting_time_label }}</td></tr>{% endif %}
+    {% if handbook.pickup %}<tr><td>Your pickup</td><td>{{ handbook.pickup }}</td></tr>{% endif %}
+    {% for phone in contact.phones %}<tr><td>{% if loop.first %}Call us{% endif %}</td><td>{{ phone }}</td></tr>{% endfor %}
+    {% if contact.email %}<tr><td>Email</td><td>{{ contact.email }}</td></tr>{% endif %}
+  </tbody></table>
+  {% if handbook.travellers %}
+  <h3 class="sub">{{ handbook.wording.travellers_heading }}</h3>
+  <ol class="lines{% if handbook.travellers|length > 5 %} lines--two{% endif %}">{% for name in handbook.travellers %}<li>{{ name }}</li>{% endfor %}</ol>
+  {% endif %}
+</section>
+{% if handbook.safety_notes or handbook.emergency_contacts %}
+<section class="safety">
+  <div class="keep">
+  {{ ui.chapter(handbook.wording.safety_heading) }}
+  {% if handbook.emergency_contacts %}
+  <table class="dates handbook-facts"><tbody>{% for row in handbook.emergency_contacts %}<tr><td>{{ row.label }}</td><td>{{ row.phone }}</td></tr>{% endfor %}</tbody></table>
+  {% endif %}
+  </div>
+  {% if handbook.safety_notes %}<ul class="lines handbook-notes">{% for note in handbook.safety_notes %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}
+</section>
+{% endif %}
+{% if handbook.reach %}
+<section class="reach">
+  {{ ui.chapter(handbook.wording.reach_heading) }}
+  {% for way in handbook.reach %}<div class="keep"><h3 class="sub">{{ way.label }}</h3><p>{{ way.text }}</p></div>{% endfor %}
+</section>
+{% endif %}
+{% include "signature/essentials.html.j2" %}
+{% include "signature/itinerary.html.j2" %}
+{% include "signature/stays.html.j2" %}
+<p class="fine">Details as of {{ handbook.generated_on }}. Our team will tell you if anything changes.</p>
+</main>
+</body>
+</html>

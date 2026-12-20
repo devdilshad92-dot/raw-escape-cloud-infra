@@ -73,7 +73,7 @@ afterEach(() => {
 function mockStudioFetch(checkPayload: BrochureCheckResponse = { issues: [], canExport: true }) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = String(input);
-    if (url.endsWith('/brochure-presets')) return new Response('[]', { status: 200 });
+    if (/brochure-(presets|drafts)$/.test(url)) return new Response('[]', { status: 200 });
     if (url.endsWith('/brochure/check')) {
       return new Response(JSON.stringify(checkPayload), {
         status: 200,
@@ -93,7 +93,7 @@ describe('BrochureStudioModal print preview & checks', () => {
     );
 
     expect(
-      screen.getByText(/Draft \(booking link and QR are left out\)/),
+      screen.getByText(/Trip not published \(booking link and QR are left out\)/),
     ).toBeInTheDocument();
     await screen.findByTitle('Brochure preview', {}, { timeout: 2000 });
 
@@ -186,7 +186,7 @@ describe('BrochureStudioModal print preview & checks', () => {
   it('keeps the live preview working when the check request fails', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
-      if (url.endsWith('/brochure-presets')) return new Response('[]', { status: 200 });
+      if (/brochure-(presets|drafts)$/.test(url)) return new Response('[]', { status: 200 });
       if (url.endsWith('/brochure/check')) return new Response('Boom', { status: 500 });
       return new Response(PREVIEW_HTML, { status: 200 });
     });

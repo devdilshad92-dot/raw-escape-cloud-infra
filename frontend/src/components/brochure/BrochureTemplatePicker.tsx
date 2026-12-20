@@ -18,7 +18,7 @@ interface BrochureTemplatePickerProps {
 }
 
 /**
- * Ten-template visual swatch picker. Each card is a miniature cover (paper, ink band and
+ * Visual swatch picker. Each card is a miniature cover (paper, ink band and
  * accent rule) with the template name; the CMS "Top Pick" edition carries a champagne badge.
  */
 export function BrochureTemplatePicker({

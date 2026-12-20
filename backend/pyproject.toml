@@ -44,7 +44,7 @@ dev = [
 include = ["app*"]
 
 [tool.setuptools.package-data]
-"app.services.brochure" = ["templates/*.j2", "templates/*.css", "assets/fonts/*.ttf", "assets/fonts/*.txt"]
+"app.services.brochure" = ["templates/*.j2", "templates/*.css", "templates/signature/*.j2", "templates/signature/*.css", "assets/fonts/*.ttf", "assets/fonts/*.txt"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

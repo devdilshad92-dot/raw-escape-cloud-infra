@@ -164,8 +164,10 @@ s { opacity: 0.65; }
 .note { font-style: italic; }
 
 .days { list-style: none; margin: 0; padding: 0; }
-.day { display: flex; gap: 5mm; padding: 3mm 0; border-bottom: 0.3mm solid var(--rule); break-inside: avoid; }
+.day { display: table; width: 100%; padding: 3mm 0; border-bottom: 0.3mm solid var(--rule); break-inside: avoid; }
 .day-number {
+  display: table-cell;
+  padding-right: 5mm;
   flex: none;
   width: 18mm;
   font-family: var(--display);

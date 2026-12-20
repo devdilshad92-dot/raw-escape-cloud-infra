@@ -340,11 +340,11 @@ describe('Quick tap-chip expense logger', () => {
       .mockImplementation(async () => json(pnlResponse));
     render(<AdminFinancePnlPanel getToken={async () => 'tok'} mode="full" />);
     const logger = await screen.findByRole('region', { name: 'Quick Tap-Chip Expense Logger' });
-    const before = fetchSpy.mock.calls.length;
     fireEvent.change(within(logger).getByLabelText('Amount (₹)'), { target: { value: '0' } });
     fireEvent.click(within(logger).getByRole('button', { name: 'Log Expense' }));
     expect(await within(logger).findByRole('alert')).toHaveTextContent('Enter an amount');
-    expect(fetchSpy.mock.calls.length).toBe(before);
+    // Only writes matter here: the page may still be loading its own figures.
+    expect(fetchSpy.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0);
   });
 });
 

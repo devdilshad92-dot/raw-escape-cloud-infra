@@ -1,11 +1,13 @@
 import { Calendar, LogOut, MessageSquarePlus, Ticket } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { HandbookButton } from '../components/booking/HandbookDownload';
 import { Footer } from '../components/landing/Footer';
 import { Navbar } from '../components/landing/Navbar';
 import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
 import { Seo } from '../components/seo/Seo';
 import { ApiError } from '../services/apiError';
+import { fetchBookingHandbook } from '../services/handbookApi';
 import {
   createPortalChangeRequest,
   fetchPortalTrips,
@@ -243,6 +245,12 @@ export function MyTripsPage() {
           <Ticket className="h-4 w-4" aria-hidden="true" />
           View booking pass
         </Link>
+        {isTravelling(trip.status) && (
+          <HandbookButton
+            load={() => fetchBookingHandbook(trip.publicReference, { token: trip.shareToken })}
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-primary/20 bg-white px-4 text-sm font-semibold text-primary hover:bg-surface-container-low"
+          />
+        )}
         {canRequestChange(trip) && (
           <button
             type="button"

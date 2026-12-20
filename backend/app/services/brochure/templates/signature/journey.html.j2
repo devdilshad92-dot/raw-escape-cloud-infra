@@ -1,0 +1,36 @@
+{% import "signature/macros.html.j2" as ui with context %}
+{#- WeasyPrint does not apply page CSS inside an SVG, so its colours are attributes. -#}
+{% set route_colours = {"line": accent, "dot": palette.forest, "paper": palette.ivory} %}
+<section class="journey">
+  {% if plan.opening_photo %}<figure class="opening-photo">{{ ui.photo(plan.opening_photo) }}</figure>{% endif %}
+  <aside class="glance">
+    <dl>
+      <div><dt>Duration</dt><dd>{{ trip.duration }}</dd></div>
+      <div><dt>Region</dt><dd>{{ trip.location }}</dd></div>
+      {% if trip.difficulty %}<div><dt>Difficulty</dt><dd>{{ trip.difficulty }}</dd></div>{% endif %}
+      {% if trip.best_season %}<div><dt>Best season</dt><dd>{{ trip.best_season }}</dd></div>{% endif %}
+      {% if show.highlights %}{% for item in trip.highlights %}
+      <div><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd></div>
+      {% endfor %}{% endif %}
+    </dl>
+  </aside>
+  <div class="journey-text">
+    {{ ui.chapter(copy.intro_heading) }}
+    {% if trip.summary %}<p class="lede">{{ trip.summary }}</p>{% endif %}
+    {% for paragraph in trip.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+  </div>
+  {% if plan.route_rows %}
+  <figure class="route">
+    {% for row in plan.route_rows %}
+    <div class="route-row">
+      <svg viewBox="0 0 170 16" aria-hidden="true">
+        <path fill="none" stroke="{{ route_colours.line }}" stroke-width="0.5" stroke-dasharray="1.6 1.2" d="{{ row.path }}"/>
+        {% for stop in row.stops %}<circle fill="{% if stop.edge %}{{ route_colours.dot }}{% else %}{{ route_colours.paper }}{% endif %}" stroke="{{ route_colours.dot }}" stroke-width="0.5" cx="{{ stop.x }}" cy="{{ stop.y }}" r="{% if stop.edge %}1.7{% else %}1.2{% endif %}"/>{% endfor %}
+      </svg>
+      <table class="route-names"><tr>{% for stop in row.stops %}<td style="width: {{ row.width_percent }}%">{{ stop.name }}</td>{% endfor %}</tr></table>
+    </div>
+    {% endfor %}
+    <figcaption>Illustrative route, not to scale</figcaption>
+  </figure>
+  {% endif %}
+</section>

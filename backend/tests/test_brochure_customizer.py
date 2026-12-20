@@ -61,7 +61,9 @@ def _customised_trip(**overrides: object) -> object:
             {
                 "city": "Srinagar",
                 "nights": 2,
-                "propertyName": "Lakeview Houseboat",
+                "propertyName": "Internal Supplier Name",
+                "displayName": "Lakeview Houseboat",
+                "disclosure": "CONFIRMED",
                 "roomBasis": "Twin",
             }
         ],
@@ -208,9 +210,9 @@ def test_inner_pages_carry_running_chrome_mastheads_and_photography() -> None:
         '<span class="mh-block">Terms</span><span class="mh-script">&amp; Policies</span>' in flow
     )
     assert '<span class="day-pill">Day 01</span>' in flow
-    # Itinerary rail uses gallery 4-6, polaroids the first three, the band the last photo.
+    # Itinerary rail uses gallery 4-6, one polaroid for this two-line list, the band the last.
     assert "photo-rail-2" in flow
-    assert flow.count('class="polaroid polaroid-') == 3
+    assert flow.count('class="polaroid polaroid-') == 1
     assert '<figure class="band-photo"><img src="https://img.example.com/5.jpg"' in flow
     assert '<aside class="legal-photo">' in flow
 
@@ -252,6 +254,7 @@ def test_magazine_prints_highlights_hotels_badges_branding_and_policies() -> Non
     assert "13,750 ft" in html
     assert "Srinagar → Gulmarg → Pahalgam" in html
     assert "Lakeview Houseboat" in html
+    assert "Internal Supplier Name" not in html
     assert (
         '<span class="hotel-nights-num">02</span><span class="hotel-nights-word">nights</span>'
         in html

@@ -9,7 +9,8 @@ export type BrochureTemplateKey =
   | 'coastal_monsoon'
   | 'himalayan_sunrise'
   | 'misty_highlands'
-  | 'nomad_journal';
+  | 'nomad_journal'
+  | 'signature_editorial';
 
 export interface BrochureTemplateOption {
   key: BrochureTemplateKey;
@@ -20,6 +21,8 @@ export interface BrochureTemplateOption {
   defaultAccent: string;
   /** Magazine layout (cover layouts, cover copy and watermark apply); false = classic. */
   magazine: boolean;
+  /** Signature layout: cover layouts and copy apply, the watermark does not. */
+  signature?: boolean;
 }
 
 /** Design-system presets (layout and typography), not business content. */
@@ -104,6 +107,15 @@ export const BROCHURE_TEMPLATES: BrochureTemplateOption[] = [
     defaultAccent: '#B5832E',
     magazine: true,
   },
+  {
+    key: 'signature_editorial',
+    label: 'Raw Escape Signature',
+    description: 'Travel magazine pages in deep forest and ivory with large photography.',
+    swatch: ['#F8F5EE', '#163C35', '#C4A36B'],
+    defaultAccent: '#C4A36B',
+    magazine: false,
+    signature: true,
+  },
 ];
 
 /** Restrained accent presets for the studio colour picker (design tokens, not content). */
@@ -165,6 +177,9 @@ export interface AdminBrochureRequest {
   showTerms?: boolean;
   accentColorHex?: string;
   coverImageUrl?: string;
+  /** For this document only; omit to use the point saved in the media library. */
+  coverFocalPoint?: FocalPoint;
+  itineraryDensity?: ItineraryDensity;
   preparedFor?: string;
   customPriceInr?: number;
   customOriginalPriceInr?: number;
@@ -179,6 +194,28 @@ export interface AdminBrochureRequest {
   showReviews?: boolean;
   showTrustBadges?: boolean;
   showBookingQr?: boolean;
+  /** Signature only. Sections left out follow in their usual order. */
+  sectionOrder?: BrochureSectionKey[];
+}
+
+/** Signature pages staff can reorder; cover, journey and closing page are fixed. */
+export type BrochureSectionKey =
+  | 'moments'
+  | 'itinerary'
+  | 'stays'
+  | 'inclusions'
+  | 'investment'
+  | 'essentials'
+  | 'terms';
+
+/** Saved studio work for one trip. Staff only: it may hold a customer's name and price. */
+export interface BrochureDraft {
+  id: string;
+  name: string;
+  config: AdminBrochureRequest;
+  version: number;
+  updatedByName: string | null;
+  updatedAt: string;
 }
 
 export type BrochureSectionToggle =
@@ -206,9 +243,28 @@ export type BrochureTheme =
   | 'COASTAL_MONSOON'
   | 'HIMALAYAN_SUNRISE'
   | 'MISTY_HIGHLANDS'
-  | 'NOMAD_JOURNAL';
+  | 'NOMAD_JOURNAL'
+  | 'SIGNATURE_EDITORIAL';
 export type BrochureCoverLayout = 'FULL_BLEED' | 'EDITORIAL_COLLAGE';
 export type BrochureExportProfile = 'whatsapp' | 'standard' | 'print';
+/** Fractions from the top left of the photo. */
+export interface FocalPoint {
+  x: number;
+  y: number;
+}
+export type ItineraryDensity = 'auto' | 'editorial' | 'compact';
+export type ImageQualityRating = 'excellent' | 'good' | 'acceptable' | 'limited' | 'low';
+
+export interface BrochureImageQuality {
+  placement: string;
+  url: string;
+  width: number | null;
+  height: number | null;
+  /** null when the photo is not in the media library. */
+  effectiveDpi: number | null;
+  rating: ImageQualityRating | null;
+}
+
 export type BrochureIssueSeverity = 'blocking' | 'warning' | 'suggestion';
 
 export interface BrochureIssue {
@@ -221,6 +277,7 @@ export interface BrochureIssue {
 export interface BrochureCheckResponse {
   issues: BrochureIssue[];
   canExport: boolean;
+  images?: BrochureImageQuality[];
 }
 
 /** Vector icons the PDF template can draw beside a highlight (`HighlightIcon`). */
@@ -246,11 +303,57 @@ export interface TripHighlight {
   value: string;
 }
 
+/** How much of a stay customers see. The internal property name is never printed. */
+export type HotelDisclosure = 'CATEGORY_ONLY' | 'INDICATIVE' | 'CONFIRMED';
+
 export interface HotelDetail {
   city: string;
   nights: number;
+  /** Staff reference only. */
   propertyName: string;
   roomBasis: string;
+  disclosure?: HotelDisclosure;
+  displayName?: string;
+  propertyCategory?: string;
+  mealPlan?: string;
+  amenities?: string[];
+  description?: string;
+  imageUrl?: string | null;
+  checkIn?: string;
+  checkOut?: string;
+}
+
+/** Headings and closing lines of the Signature brochure (`BrochureCopySchema`). */
+export interface BrochureCopy {
+  collectionLabel: string;
+  introHeading: string;
+  momentsHeading: string;
+  itineraryHeading: string;
+  staysHeading: string;
+  inclusionsHeading: string;
+  investmentHeading: string;
+  essentialsHeading: string;
+  termsHeading: string;
+  closingHeading: string;
+  closingText: string;
+  similarPropertyNote: string;
+}
+
+export interface HandbookContact {
+  label: string;
+  phone: string;
+}
+
+/** Wording of the travel handbook (`HandbookCopySchema`). */
+export interface HandbookCopy {
+  title: string;
+  intro: string;
+  overviewHeading: string;
+  travellersHeading: string;
+  reachHeading: string;
+  safetyHeading: string;
+  safetyNotes: string[];
+  emergencyContacts: HandbookContact[];
 }
 
 /** Which magazine brochure blocks a trip prints. */

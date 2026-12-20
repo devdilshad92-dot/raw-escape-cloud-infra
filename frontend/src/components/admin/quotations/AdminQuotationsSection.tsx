@@ -6,19 +6,27 @@ import {
   MessageCircle,
   Pencil,
   Plus,
+  RefreshCw,
+  Send,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   downloadQuotationPdf,
   fetchQuotations,
+  reviseQuotation,
+  shareQuotation,
   transitionQuotationStatus,
+  unshareQuotation,
 } from '../../../services/customersApi';
 import type { AdminBatch, AdminLead, AdminTrip } from '../../../types/admin';
 import type { QuotationResponse, QuotationStatus } from '../../../types/customers';
 import { formatIsoDate } from '../../../utils/batchLifecycle';
 import { saveBlob } from '../../../utils/download';
 import { statusBadgeClass } from '../AdminFormPrimitives';
+import { formatInr, hasActiveLink } from './quotationDraft';
+import { QuotationAnalyticsPanel } from './QuotationAnalyticsPanel';
+import { QuotationCustomerPanel } from './QuotationCustomerPanel';
 import { QuotationEditor } from './QuotationEditor';
 
 interface AdminQuotationsSectionProps {
@@ -40,17 +48,18 @@ const STATUS_FILTERS: Array<{ value: QuotationStatus | 'ALL'; label: string }> =
   { value: 'DECLINED', label: 'Declined' },
 ];
 
-function formatInr(amount: number): string {
-  return `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
-}
-
-function buildWhatsAppHref(q: QuotationResponse): string {
+function buildWhatsAppHref(q: QuotationResponse, link: string | null): string {
   const digits = (q.customerPhone ?? '').replace(/\D+/g, '');
   const batchText = q.batchStartDate ? ` (${formatIsoDate(q.batchStartDate)})` : '';
   const text = [
     `Hi ${q.customerName.split(' ')[0]},`,
     `Here is your quotation ${q.reference} for ${q.tripTitle}${batchText}.`,
-    `Seats: ${q.seatCount} | Total: ${formatInr(q.totalInr)} | Valid until: ${formatIsoDate(q.validUntil)}.`,
+    q.options.length > 0 && !q.acceptedOptionKey
+      ? `Seats: ${q.seatCount} | Packages: ${q.options
+          .map((option) => `${option.name} ${formatInr(option.totalInr)}`)
+          .join(', ')} | Valid until: ${formatIsoDate(q.validUntil)}.`
+      : `Seats: ${q.seatCount} | Total: ${formatInr(q.totalInr)} | Valid until: ${formatIsoDate(q.validUntil)}.`,
+    ...(link ? [`Read it, ask for changes or accept it here: ${link}`] : []),
     'Note: This quotation does not hold seats.',
   ].join('\n');
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
@@ -81,6 +90,11 @@ export function AdminQuotationsSection({
 
   // Prompt shown right after opening WhatsApp on a DRAFT quotation.
   const [markSentPromptId, setMarkSentPromptId] = useState<string | null>(null);
+
+  // Links are shown once by the server, so they live only in this screen's memory.
+  const [links, setLinks] = useState<Record<string, string>>({});
+  const [acceptPromptId, setAcceptPromptId] = useState<string | null>(null);
+  const [acceptOption, setAcceptOption] = useState('');
 
   useEffect(() => {
     if (prefillLead) {
@@ -116,42 +130,89 @@ export function AdminQuotationsSection({
     void load();
   }, [load]);
 
-  const handleStatusTransition = async (q: QuotationResponse, next: QuotationStatus) => {
+  const replaceRow = (updated: QuotationResponse) =>
+    setQuotations((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+
+  const runFor = async (
+    q: QuotationResponse,
+    fallback: string,
+    task: (token: string) => Promise<void>,
+  ) => {
     setBusyId(q.id);
     setError(null);
     setStatusMessage(null);
     try {
       const token = await getToken();
       if (!token) throw new Error('Administrator session expired. Please sign in again.');
-      const updated = await transitionQuotationStatus(token, q.id, next);
-      setQuotations((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-      setMarkSentPromptId(null);
-      setStatusMessage(`${updated.reference} marked ${next.toLowerCase()}.`);
+      await task(token);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to update quotation status.');
+      setError(err instanceof Error ? err.message : fallback);
     } finally {
       setBusyId(null);
     }
   };
 
-  const handleDownloadPdf = async (q: QuotationResponse) => {
-    setBusyId(q.id);
-    setError(null);
-    try {
-      const token = await getToken();
-      if (!token) throw new Error('Administrator session expired. Please sign in again.');
-      const blob = await downloadQuotationPdf(token, q.id);
-      saveBlob(blob, `quotation-${q.reference}.pdf`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to download quotation PDF.');
-    } finally {
-      setBusyId(null);
-    }
+  const handleStatusTransition = (
+    q: QuotationResponse,
+    next: QuotationStatus,
+    optionKey?: string,
+  ) =>
+    runFor(q, 'Unable to update quotation status.', async (token) => {
+      const updated = await transitionQuotationStatus(token, q.id, next, optionKey);
+      replaceRow(updated);
+      setMarkSentPromptId(null);
+      setAcceptPromptId(null);
+      setStatusMessage(`${updated.reference} marked ${next.toLowerCase()}.`);
+    });
+
+  const createLink = async (token: string, q: QuotationResponse) => {
+    const share = await shareQuotation(token, q.id);
+    setLinks((prev) => ({ ...prev, [q.id]: `${window.location.origin}${share.path}` }));
+    replaceRow({ ...q, shareExpiresAt: share.expiresAt });
+    setStatusMessage(`Customer link ready for ${q.reference}.`);
   };
+
+  const handleSendWithLink = (q: QuotationResponse) =>
+    runFor(q, 'Unable to send quotation.', async (token) => {
+      const sent = await transitionQuotationStatus(token, q.id, 'SENT');
+      replaceRow(sent);
+      if (hasActiveLink(sent)) {
+        setStatusMessage(`${sent.reference} sent. The customer's link now shows this revision.`);
+      } else {
+        await createLink(token, sent);
+      }
+    });
+
+  const handleRemoveLink = (q: QuotationResponse) =>
+    runFor(q, 'Unable to turn off the link.', async (token) => {
+      await unshareQuotation(token, q.id);
+      setLinks((prev) => {
+        const rest = { ...prev };
+        delete rest[q.id];
+        return rest;
+      });
+      replaceRow({ ...q, shareExpiresAt: null });
+      setStatusMessage(`Customer link for ${q.reference} is off.`);
+    });
+
+  const handleRevise = (q: QuotationResponse) =>
+    runFor(q, 'Unable to revise quotation.', async (token) => {
+      const draft = await reviseQuotation(token, q.id);
+      replaceRow(draft);
+      setEditingQuotation(draft);
+      setEditorLead(null);
+      setEditorOpen(true);
+    });
+
+  const handleDownloadPdf = (q: QuotationResponse, revision?: number) =>
+    runFor(q, 'Unable to download quotation PDF.', async (token) => {
+      const blob = await downloadQuotationPdf(token, q.id, revision);
+      saveBlob(blob, `quotation-${q.reference}${revision ? `-r${revision}` : ''}.pdf`);
+    });
 
   const handleSendWhatsApp = (q: QuotationResponse) => {
     // Open synchronously before any await and without 'noopener', then clear opener.
-    const popup = window.open(buildWhatsAppHref(q), '_blank');
+    const popup = window.open(buildWhatsAppHref(q, links[q.id] ?? null), '_blank');
     if (popup) popup.opener = null;
     if (q.status === 'DRAFT') {
       setMarkSentPromptId(q.id);
@@ -190,6 +251,8 @@ export function AdminQuotationsSection({
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
         <span>A quote does not hold seats. Convert to a booking in the desk to reserve spots.</span>
       </div>
+
+      <QuotationAnalyticsPanel getToken={getToken} />
 
       <div role="group" aria-label="Quotation status filters" className="flex flex-wrap gap-1.5">
         {STATUS_FILTERS.map((f) => (
@@ -255,6 +318,11 @@ export function AdminQuotationsSection({
                         {q.reference}
                       </span>
                       <span className={statusBadgeClass(q.status)}>{q.status}</span>
+                      {q.revision > 1 && (
+                        <span className="font-mono text-[11px] font-semibold text-admin-gray-600">
+                          Revision {q.revision}
+                        </span>
+                      )}
                       {q.expired && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-error/40 bg-error-container/70 px-2 py-0.5 font-mono text-[11px] font-semibold text-on-error-container">
                           <AlertCircle className="h-3 w-3" aria-hidden="true" />
@@ -291,6 +359,77 @@ export function AdminQuotationsSection({
                     )}
                   </div>
                 </div>
+
+                {q.options.length > 0 && (
+                  <ul className="flex flex-wrap gap-2" aria-label={`Packages in ${q.reference}`}>
+                    {q.options.map((option) => (
+                      <li
+                        key={option.key}
+                        className={`rounded-lg border px-2.5 py-1 text-xs tabular-nums ${
+                          option.key === q.acceptedOptionKey
+                            ? 'border-admin-green-700 bg-admin-green-50 font-semibold text-admin-green-900'
+                            : 'border-admin-gray-200 text-admin-gray-700'
+                        }`}
+                      >
+                        {option.name} {formatInr(option.totalInr)}
+                        {option.key === q.acceptedOptionKey
+                          ? ' · accepted'
+                          : option.recommended
+                            ? ' · recommended'
+                            : ''}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <QuotationCustomerPanel
+                  quotation={q}
+                  link={links[q.id] ?? null}
+                  busy={busy}
+                  onCreateLink={() =>
+                    void runFor(q, 'Unable to create the customer link.', (token) =>
+                      createLink(token, q),
+                    )
+                  }
+                  onRemoveLink={() => void handleRemoveLink(q)}
+                  onSendLink={() => handleSendWhatsApp(q)}
+                  onDownloadRevision={(revision) => void handleDownloadPdf(q, revision)}
+                />
+
+                {acceptPromptId === q.id && (
+                  <div className="flex flex-col gap-2 rounded-xl border border-admin-green-700/30 bg-admin-green-50 p-3 sm:flex-row sm:items-end">
+                    <label className="flex flex-1 flex-col gap-1 text-xs font-medium text-admin-green-900">
+                      Package the customer accepted
+                      <select
+                        value={acceptOption}
+                        onChange={(e) => setAcceptOption(e.target.value)}
+                        className="min-h-[44px] rounded-lg border border-admin-gray-300 bg-white px-3 text-base text-admin-gray-900"
+                      >
+                        <option value="">Choose a package</option>
+                        {q.options.map((option) => (
+                          <option key={option.key} value={option.key}>
+                            {option.name} ({formatInr(option.totalInr)})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      disabled={busy || !acceptOption}
+                      onClick={() => void handleStatusTransition(q, 'ACCEPTED', acceptOption)}
+                      className="min-h-[44px] rounded-lg bg-admin-green-700 px-3.5 font-label text-xs font-semibold text-white disabled:opacity-60"
+                    >
+                      Confirm accepted
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAcceptPromptId(null)}
+                      className="min-h-[44px] rounded-lg border border-admin-gray-300 bg-white px-3 font-label text-xs font-semibold text-admin-gray-800"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
 
                 {q.expired && q.status === 'DRAFT' && (
                   <p className="text-xs text-admin-gray-600">
@@ -341,6 +480,28 @@ export function AdminQuotationsSection({
                       Edit
                     </button>
                   )}
+                  {q.status === 'DRAFT' && !q.expired && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleSendWithLink(q)}
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-admin-green-700 px-3 font-label text-xs font-semibold text-white hover:bg-admin-green-800 disabled:opacity-60 md:min-h-[36px]"
+                    >
+                      <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                      {busy ? 'Working…' : hasActiveLink(q) ? 'Send this revision' : 'Send with private link'}
+                    </button>
+                  )}
+                  {(q.status === 'SENT' || q.status === 'DECLINED') && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleRevise(q)}
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-admin-gray-300 bg-white px-3 font-label text-xs font-semibold text-admin-gray-900 hover:bg-admin-gray-100 md:min-h-[36px]"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                      Revise
+                    </button>
+                  )}
                   <button
                     type="button"
                     disabled={busy}
@@ -350,7 +511,7 @@ export function AdminQuotationsSection({
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     Download PDF
                   </button>
-                  {(q.status === 'DRAFT' || q.status === 'SENT') && !q.expired && (
+                  {(q.status === 'DRAFT' || q.status === 'SENT') && !q.expired && !links[q.id] && (
                     <button
                       type="button"
                       disabled={busy}
@@ -365,7 +526,14 @@ export function AdminQuotationsSection({
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => void handleStatusTransition(q, 'ACCEPTED')}
+                      onClick={() => {
+                        if (q.options.length > 0) {
+                          setAcceptOption('');
+                          setAcceptPromptId(q.id);
+                        } else {
+                          void handleStatusTransition(q, 'ACCEPTED');
+                        }
+                      }}
                       className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-admin-green-700 px-3 font-label text-xs font-semibold text-white hover:bg-admin-green-800 md:min-h-[36px]"
                     >
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />

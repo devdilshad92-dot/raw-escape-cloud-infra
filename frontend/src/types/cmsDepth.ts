@@ -201,6 +201,8 @@ export interface MediaAsset {
   size: number;
   width: number | null;
   height: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
   altText: string;
   tags: string[];
   uploadedBy: string | null;
@@ -210,6 +212,9 @@ export interface MediaAsset {
 export interface MediaAssetUpdateInput {
   altText?: string;
   tags?: string[];
+  /** Send both, or null for both to go back to the centre. */
+  focalX?: number | null;
+  focalY?: number | null;
 }
 
 export interface MediaUsageItem {

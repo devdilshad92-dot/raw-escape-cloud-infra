@@ -10,6 +10,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -139,6 +140,13 @@ class MediaAsset(Base):
     """Catalog record for every public image uploaded via the backend or presigned PUT."""
 
     __tablename__ = "media_assets"
+    __table_args__ = (
+        CheckConstraint(
+            "(focal_x IS NULL) = (focal_y IS NULL)"
+            " AND (focal_x IS NULL OR (focal_x BETWEEN 0 AND 1 AND focal_y BETWEEN 0 AND 1))",
+            name="valid_focal_point",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     object_key: Mapped[str] = mapped_column(String(400), unique=True, index=True, nullable=False)
@@ -147,6 +155,9 @@ class MediaAsset(Base):
     size: Mapped[int] = mapped_column(Integer, nullable=False)
     width: Mapped[int | None] = mapped_column(Integer, nullable=True)
     height: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # The point crops keep in view, as fractions from the top left; null means the centre.
+    focal_x: Mapped[float | None] = mapped_column(Float, nullable=True)
+    focal_y: Mapped[float | None] = mapped_column(Float, nullable=True)
     alt_text: Mapped[str] = mapped_column(
         String(300), nullable=False, default="", server_default=""
     )
@@ -175,4 +186,22 @@ class BrochurePreset(TimestampMixin, Base):
         Uuid(as_uuid=True),
         ForeignKey("admin_users.id", ondelete="SET NULL"),
         nullable=True,
+    )
+
+
+class BrochureDraft(TimestampMixin, Base):
+    """Saved studio work for one trip, customer details included. Staff only."""
+
+    __tablename__ = "brochure_drafts"
+    __table_args__ = (UniqueConstraint("trip_id", "name"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    trip_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("trips.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    config: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("admin_users.id", ondelete="SET NULL"), nullable=True
     )

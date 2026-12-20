@@ -11,7 +11,7 @@
 <body class="tpl-{{ template }}">
 
 <section class="cover">
-  {% if images.cover %}<img class="cover-image" src="{{ images.cover }}" alt="{{ trip.cover_alt }}">{% endif %}
+  {% if images.cover %}<img class="cover-image" src="{{ images.cover }}" alt="{{ trip.cover_alt }}" style="object-position: {{ photo_position(images.cover) }}">{% endif %}
   <div class="cover-shade"></div>
   <div class="cover-content">
     <div class="brand">
@@ -25,10 +25,10 @@
       <p class="cover-meta">{{ trip.duration }} <span class="dot">•</span> {{ trip.difficulty }}</p>
     </div>
     <div class="cover-price">
-      <span class="cover-price-label">{% if price.is_quote %}Quoted price{% else %}From{% endif %}</span>
+      <span class="cover-price-label">{% if price.is_quote %}{{ price.label }}{% else %}From{% endif %}</span>
       {% if price.original %}<s class="price-original">{{ price.original }}</s>{% endif %}
       <span class="price-amount">{{ price.amount }}</span>
-      <span class="cover-price-unit">per person</span>
+      <span class="cover-price-unit">{{ price.unit }}</span>
     </div>
   </div>
 </section>
@@ -47,7 +47,7 @@
     </dl>
     {% if images.gallery %}
     <div class="gallery gallery-{{ images.gallery|length }}">
-      {% for src in images.gallery %}<img src="{{ src }}" alt="">{% endfor %}
+      {% for src in images.gallery %}<img src="{{ src }}" alt="" style="object-position: {{ photo_position(src) }}">{% endfor %}
     </div>
     {% endif %}
   </section>
@@ -57,6 +57,13 @@
     <ul class="badges">
       {% for badge in trust_badges %}<li><span class="badge-mark"></span>{{ badge }}</li>{% endfor %}
     </ul>
+  </section>
+  {% endif %}
+
+  {% if quotation %}
+  <section class="block">
+    <h2 class="section-title">Your Quotation</h2>
+    {% include "quotation_offer.html.j2" %}
   </section>
   {% endif %}
 
@@ -163,6 +170,20 @@
   </section>
   {% endif %}
 
+  {% if quotation and (terms or cancellation) %}
+  <section class="block">
+    <h2 class="section-title">Terms &amp; Cancellation</h2>
+    <div class="qo qo-terms">
+      {% if terms %}<ul>{% for line in terms %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+      {% if cancellation %}
+      {% if cancellation.intro %}<p class="qo-text">{{ cancellation.intro }}</p>{% endif %}
+      {% for paragraph in cancellation.paragraphs %}<p class="qo-text">{{ paragraph }}</p>{% endfor %}
+      {% if cancellation["items"] %}<ul>{% for line in cancellation["items"] %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+
   {% if show.reviews and reviews %}
   <section class="block reviews">
     <h2 class="section-title">Traveller Stories</h2>
@@ -203,5 +224,6 @@
   {% if site.title %}{{ site.title }}{% endif %}{% if site.footer_summary %} · {{ site.footer_summary }}{% endif %} · Generated {{ generated_on }}
 </footer>
 
+{% if quotation and quotation.state_mark %}<div class="qo-mark">{{ quotation.state_mark }}</div>{% endif %}
 </body>
 </html>

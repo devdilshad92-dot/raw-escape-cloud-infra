@@ -1,3 +1,4 @@
+import type { BrochureTemplateKey } from './brochure';
 import type { LoyaltyEntry } from './loyaltyMessaging';
 
 export interface CustomerSearchRequest {
@@ -141,6 +142,66 @@ export interface QuotationItem {
   unitAmountInr: number;
 }
 
+/** SIMPLE is the plain itemised quotation; every other value is a brochure design. */
+export type QuotationDesign = 'SIMPLE' | BrochureTemplateKey;
+
+export interface QuotationOptionInput {
+  name: string;
+  description: string;
+  recommended: boolean;
+  items: QuotationItem[];
+  discountInr: number;
+}
+
+export interface QuotationOption extends QuotationOptionInput {
+  key: string;
+  totalInr: number;
+}
+
+export interface QuotationInstalment {
+  label: string;
+  percent: number;
+  dueDate: string | null;
+}
+
+/** What the customer did on the link to the current revision. */
+export interface QuotationActivity {
+  openCount: number;
+  lastOpenedAt: string | null;
+  downloadCount: number;
+  changeRequest: string | null;
+  changeRequestedAt: string | null;
+}
+
+export interface QuotationVersion {
+  revision: number;
+  issuedAt: string;
+  totalInr: number;
+  validUntil: string;
+  pdfSizeBytes: number;
+}
+
+export interface QuotationShare {
+  /** Shown once; the server keeps only a hash of the token. */
+  path: string;
+  expiresAt: string;
+}
+
+/** Quotations first sent in the period, and how far each one got. */
+export interface QuotationAnalytics {
+  days: number;
+  sent: number;
+  opened: number;
+  downloaded: number;
+  changesRequested: number;
+  accepted: number;
+  acceptedOnline: number;
+  declined: number;
+  acceptedTotalInr: number;
+  medianHoursToOpen: number | null;
+  medianHoursToAccept: number | null;
+}
+
 export interface QuotationCreateInput {
   leadId?: string | null;
   customerName: string;
@@ -152,6 +213,9 @@ export interface QuotationCreateInput {
   discountInr?: number;
   validUntil: string;
   note?: string | null;
+  design?: QuotationDesign;
+  options?: QuotationOptionInput[];
+  paymentSchedule?: QuotationInstalment[];
 }
 
 export interface QuotationUpdateInput {
@@ -164,6 +228,9 @@ export interface QuotationUpdateInput {
   discountInr?: number | null;
   validUntil?: string | null;
   note?: string | null;
+  design?: QuotationDesign;
+  options?: QuotationOptionInput[];
+  paymentSchedule?: QuotationInstalment[];
 }
 
 export interface QuotationResponse {
@@ -187,6 +254,16 @@ export interface QuotationResponse {
   status: QuotationStatus;
   expired: boolean;
   note: string | null;
+  design: QuotationDesign;
+  options: QuotationOption[];
+  paymentSchedule: QuotationInstalment[];
+  revision: number;
+  acceptedOptionKey: string | null;
+  acceptedAt: string | null;
+  shareExpiresAt: string | null;
+  activity: QuotationActivity;
+  /** Issued copies, newest first. A sent quotation with none predates kept copies. */
+  versions: QuotationVersion[];
   sentAt: string | null;
   createdByAdminId: string | null;
   createdAt: string;

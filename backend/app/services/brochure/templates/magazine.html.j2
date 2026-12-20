@@ -12,7 +12,9 @@
     essentials page and a tall framed photo beside the terms. -#}
 {% set band_photo = images.gallery[-1] if images.gallery else images.cover %}
 {% set side_photo = images.cover or (images.gallery[0] if images.gallery else None) %}
-{% set polaroids = images.gallery[:3] %}
+{#- About one photo for three lines, so a short list does not get a tall stack beside it. -#}
+{% set list_lines = trip.inclusions|length + trip.exclusions|length %}
+{% set polaroids = images.gallery[:(3 if list_lines > 6 else 2 if list_lines > 2 else 1)] %}
 {% set tagline_tags = trip.vibes or ([trip.route_label] if trip.route_label else [trip.location]) %}
 {% macro masthead(block, script, kicker) -%}
 <header class="masthead">
@@ -31,7 +33,7 @@
 <style>{{ template_css }}</style>
 <style>:root { --accent: {{ accent }}; --watermark-opacity: {{ watermark_opacity }}; }</style>
 </head>
-<body class="tpl-{{ template }} layout-{{ cover_layout|lower }}">
+<body class="tpl-{{ template }} layout-{{ cover_layout|lower }}" data-fit="normal">
 
 {# ============================ Cover ============================ #}
 {#- Raw Escape cover: script "Explore" over a condensed destination wordmark, photo fading into
@@ -41,7 +43,7 @@
 {% set title_size = "xl" if dest_len <= 8 else ("lg" if dest_len <= 11 else ("md" if dest_len <= 15 else "sm")) %}
 {% set route_line = trip.route_label or trip.location %}
 <section class="cover {% if collage %}cover--collage{% else %}cover--full{% endif %}">
-  {% if images.cover %}<img class="cover-photo" src="{{ images.cover }}" alt="{{ trip.cover_alt }}">{% endif %}
+  {% if images.cover %}<img class="cover-photo" src="{{ images.cover }}" alt="{{ trip.cover_alt }}" style="object-position: {{ photo_position(images.cover) }}">{% endif %}
   <div class="cover-shade"></div>
 
   <header class="cover-top">
@@ -75,7 +77,7 @@
   </div>
   {% if side_photos %}
   <div class="cover-thumbs cover-thumbs-{{ side_photos|length }}">
-    {% for src in side_photos %}<img src="{{ src }}" alt="">{% endfor %}
+    {% for src in side_photos %}<img src="{{ src }}" alt="" style="object-position: {{ photo_position(src) }}">{% endfor %}
   </div>
   {% endif %}
   {% endif %}
@@ -94,9 +96,9 @@
     <div class="cover-offer">
       {% if show_price %}
       <p class="cover-price">
-        <span class="cover-price-label">{% if price.is_quote %}Quoted price{% else %}Starting from{% endif %}</span>
+        <span class="cover-price-label">{{ price.label }}</span>
         <span class="cover-price-value">{% if price.original %}<s>{{ price.original }}</s> {% endif %}{{ price.amount }}</span>
-        <span class="cover-price-unit">per person</span>
+        <span class="cover-price-unit">{{ price.unit }}</span>
       </p>
       {% endif %}
       {% if collage and booking_url %}<span><a class="book-pill book-pill--accent" href="{{ booking_url }}">{{ cta }} {{ svg("arrow", "book-pill-icon") }}</a></span>{% endif %}
@@ -141,7 +143,7 @@
 
   {% if frames %}
   <aside class="photo-rail photo-rail-{{ frames|length }}">
-    {% for src in frames %}<figure class="rail-photo"><img src="{{ src }}" alt=""></figure>{% endfor %}
+    {% for src in frames %}<figure class="rail-photo"><img src="{{ src }}" alt="" style="object-position: {{ photo_position(src) }}"></figure>{% endfor %}
   </aside>
   {% endif %}
 
@@ -173,7 +175,7 @@
   </ol>
   {% endif %}
   {% if band_photo %}
-  <figure class="band-photo"><img src="{{ band_photo }}" alt=""><span class="band-fade"></span></figure>
+  <figure class="band-photo"><img src="{{ band_photo }}" alt="" style="object-position: {{ photo_position(band_photo) }}"><span class="band-fade"></span></figure>
   {% endif %}
 </section>
 
@@ -190,7 +192,7 @@
   <div class="incl-layout{% if polaroids %} has-polaroids{% endif %}">
     {% if polaroids %}
     <div class="polaroids polaroids-{{ polaroids|length }}">
-      {% for src in polaroids %}<figure class="polaroid polaroid-{{ loop.index }}"><img src="{{ src }}" alt=""></figure>{% endfor %}
+      {% for src in polaroids %}<figure class="polaroid polaroid-{{ loop.index }}"><img src="{{ src }}" alt="" style="object-position: {{ photo_position(src) }}"></figure>{% endfor %}
     </div>
     {% endif %}
     <div class="incl-lists">
@@ -219,12 +221,13 @@
         <span class="hotel-nights"><span class="hotel-nights-num">{{ "%02d"|format(hotel.nights) }}</span><span class="hotel-nights-word">night{% if hotel.nights != 1 %}s{% endif %}</span></span>
         <span class="hotel-body">
           <span class="hotel-city">{{ svg("pin") }}{{ hotel.city }}</span>
-          <span class="hotel-name">{{ hotel.propertyName }}</span>
-          {% if hotel.roomBasis %}<span class="hotel-basis">{{ hotel.roomBasis }}</span>{% endif %}
+          {% if hotel.name or hotel.category %}<span class="hotel-name">{{ hotel.name or hotel.category }}</span>{% endif %}
+          {% if hotel.room_basis %}<span class="hotel-basis">{{ hotel.room_basis }}</span>{% endif %}
         </span>
       </div>
       {% endfor %}
     </div>
+    {% if trip.hotels|selectattr("indicative")|list %}<p class="fine-print">{{ copy.similar_property_note }}</p>{% endif %}
   </div>
   {% endif %}
 
@@ -274,8 +277,8 @@
     {% if show_price_box %}
     <div class="price-box">
       {% if prepared_for %}<p class="price-for">Prepared for <strong>{{ prepared_for }}</strong></p>{% endif %}
-      <p class="price-label">{% if price.is_quote %}Quoted price{% else %}Starting from{% endif %}</p>
-      <p class="price-hero num">{% if price.original %}<s>{{ price.original }}</s> {% endif %}{{ price.amount }}<span class="price-unit">per person</span></p>
+      <p class="price-label">{{ price.label }}</p>
+      <p class="price-hero num">{% if price.original %}<s>{{ price.original }}</s> {% endif %}{{ price.amount }}<span class="price-unit">{{ price.unit }}</span></p>
       <table class="price-table">
         {% if price.group_size %}
         <tr><th>Travellers</th><td class="num">{{ price.group_size }}</td></tr>
@@ -295,6 +298,8 @@
     {% endif %}
   </div>
   {% endif %}
+
+  {% if quotation %}{% include "quotation_offer.html.j2" %}{% endif %}
 
   {% if show.batches and batches %}
   <div class="block">
@@ -347,7 +352,7 @@
 {% if show.terms and (terms or cancellation) %}
 <section class="sec-legal">
   {{ masthead("Terms", "& Policies", trip.title) }}
-  {% if side_photo %}<aside class="legal-photo"><img src="{{ side_photo }}" alt=""></aside>{% endif %}
+  {% if side_photo %}<aside class="legal-photo"><img src="{{ side_photo }}" alt="" style="object-position: {{ photo_position(side_photo) }}"></aside>{% endif %}
   {% if terms %}
   <div class="block">
     <h3 class="pill-title">Terms &amp; Conditions</h3>
@@ -367,5 +372,6 @@
 {% endif %}
 
 </main>
+{% if quotation and quotation.state_mark %}<div class="qo-mark">{{ quotation.state_mark }}</div>{% endif %}
 </body>
 </html>

@@ -1,0 +1,45 @@
+{#- The price part of a quotation, shared by the simple sheet and every brochure design. -#}
+{% macro money_table(option) -%}
+<table class="qo-items">
+  <thead><tr><th>Description</th><th class="qo-num">Qty</th><th class="qo-num">Unit price</th><th class="qo-num">Amount</th></tr></thead>
+  <tbody>
+    {% for item in option["items"] %}
+    <tr><td>{{ item.label }}</td><td class="qo-num">{{ item.quantity }}</td><td class="qo-num">{{ item.unit }}</td><td class="qo-num">{{ item.amount }}</td></tr>
+    {% endfor %}
+    {% if option.discount %}<tr><td colspan="3">Discount</td><td class="qo-num">-{{ option.discount }}</td></tr>{% endif %}
+    <tr class="qo-total"><td colspan="3">Total for {{ quotation.travellers }}</td><td class="qo-num">{{ option.total }}</td></tr>
+  </tbody>
+</table>
+{%- endmacro %}
+<div class="qo">
+  <table class="qo-facts">
+    <tr><th>Quotation</th><td>{{ quotation.reference }}{% if quotation.revision > 1 %}, revision {{ quotation.revision }}{% endif %}</td><th>Prepared for</th><td>{{ quotation.customer_name }}</td></tr>
+    <tr><th>Dates</th><td>{{ quotation.dates }}</td><th>Travellers</th><td>{{ quotation.seat_count }}</td></tr>
+    <tr><th>Valid until</th><td>{{ quotation.valid_until }}</td><th>Issued on</th><td>{{ quotation.issued_on }}</td></tr>
+  </table>
+  {% if quotation.state_label %}<p class="qo-state">{{ quotation.state_label }}</p>{% endif %}
+
+  {% for option in quotation.options %}
+  {#- Short options stay on one page; long ones may run on. #}
+  <div class="qo-option{% if option['items']|length + option.schedule|length <= 14 %} qo-keep{% endif %}">
+    {% if quotation.options|length > 1 %}
+    <h3 class="qo-name">Option {{ option.key }}: {{ option.name }}{% if option.recommended %} <span class="qo-tag">Recommended</span>{% endif %}</h3>
+    {% if option.description %}<p class="qo-text">{{ option.description }}</p>{% endif %}
+    {% endif %}
+    {{ money_table(option) }}
+    {% if option.schedule %}
+    <table class="qo-schedule">
+      <thead><tr><th>Payment</th><th>Due</th><th class="qo-num">Share</th><th class="qo-num">Amount</th></tr></thead>
+      <tbody>
+        {% for part in option.schedule %}
+        <tr><td>{{ part.label }}</td><td>{{ part.due or "To be agreed" }}</td><td class="qo-num">{{ part.percent }}%</td><td class="qo-num">{{ part.amount }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+  {% for paragraph in quotation.note_paragraphs %}<p class="qo-text">{{ paragraph }}</p>{% endfor %}
+  <p class="qo-notice">This quotation does not reserve seats. Prices and availability are confirmed only upon booking.</p>
+</div>

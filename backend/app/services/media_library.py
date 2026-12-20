@@ -11,6 +11,7 @@ from app.core.exceptions import AppError, ConflictError, NotFoundError
 from app.models import (
     AdminUser,
     AuditLog,
+    BrochureDraft,
     BrochurePreset,
     ContentPage,
     MediaAsset,
@@ -124,6 +125,7 @@ _USAGE_SOURCES = (
     (SocialGalleryItem, "SOCIAL_GALLERY", lambda row: row.caption or "Social gallery photo"),
     (ContentPage, "CONTENT_PAGE", lambda row: row.title),
     (BrochurePreset, "BROCHURE_PRESET", lambda row: row.name),
+    (BrochureDraft, "BROCHURE_DRAFT", lambda row: row.name),
 )
 
 

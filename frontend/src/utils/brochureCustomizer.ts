@@ -6,6 +6,7 @@ import type {
   BrochureTheme,
   HighlightIcon,
   HotelDetail,
+  HotelDisclosure,
   TripHighlight,
 } from '../types/brochure';
 import { BROCHURE_LIMITS } from './brochureForm';
@@ -20,6 +21,12 @@ export const CUSTOMIZER_LIMITS = {
   maxHotelCity: 80,
   maxHotelName: 120,
   maxRoomBasis: 80,
+  maxHotelCategory: 60,
+  maxMealPlan: 60,
+  maxAmenities: 8,
+  maxAmenity: 40,
+  maxHotelDescription: 300,
+  maxHotelTime: 20,
   maxRouteLabel: 200,
   maxTagline: 200,
 } as const;
@@ -55,7 +62,23 @@ export interface HotelDraft {
   nightsText: string;
   propertyName: string;
   roomBasis: string;
+  disclosure: HotelDisclosure;
+  displayName: string;
+  propertyCategory: string;
+  mealPlan: string;
+  /** Comma separated while editing. */
+  amenitiesText: string;
+  description: string;
+  imageUrl: string;
+  checkIn: string;
+  checkOut: string;
 }
+
+export const HOTEL_DISCLOSURES: { value: HotelDisclosure; label: string }[] = [
+  { value: 'CATEGORY_ONLY', label: 'Category only (no name)' },
+  { value: 'INDICATIVE', label: 'Name it as indicative' },
+  { value: 'CONFIRMED', label: 'Confirmed stay' },
+];
 
 export interface BrochureCustomizerDraft {
   theme: BrochureTheme;
@@ -68,7 +91,21 @@ export interface BrochureCustomizerDraft {
 }
 
 export const EMPTY_HIGHLIGHT: HighlightDraft = { icon: 'mountain', label: '', value: '' };
-export const EMPTY_HOTEL: HotelDraft = { city: '', nightsText: '1', propertyName: '', roomBasis: '' };
+export const EMPTY_HOTEL: HotelDraft = {
+  city: '',
+  nightsText: '1',
+  propertyName: '',
+  roomBasis: '',
+  disclosure: 'CATEGORY_ONLY',
+  displayName: '',
+  propertyCategory: '',
+  mealPlan: '',
+  amenitiesText: '',
+  description: '',
+  imageUrl: '',
+  checkIn: '',
+  checkOut: '',
+};
 
 export const EMPTY_BROCHURE_DRAFT: BrochureCustomizerDraft = {
   theme: 'EMERALD_EXPEDITION',
@@ -92,6 +129,15 @@ export function toBrochureDraft(trip: AdminTrip): BrochureCustomizerDraft {
       nightsText: String(h.nights),
       propertyName: h.propertyName,
       roomBasis: h.roomBasis ?? '',
+      disclosure: h.disclosure ?? 'CATEGORY_ONLY',
+      displayName: h.displayName ?? '',
+      propertyCategory: h.propertyCategory ?? '',
+      mealPlan: h.mealPlan ?? '',
+      amenitiesText: (h.amenities ?? []).join(', '),
+      description: h.description ?? '',
+      imageUrl: h.imageUrl ?? '',
+      checkIn: h.checkIn ?? '',
+      checkOut: h.checkOut ?? '',
     })),
     sections: { ...DEFAULT_BROCHURE_SECTIONS, ...(trip.brochureSections ?? {}) },
   };
@@ -146,9 +192,30 @@ export function parseBrochureDraft(draft: BrochureCustomizerDraft): Result<Broch
     const city = row.city.trim();
     const propertyName = row.propertyName.trim();
     const roomBasis = row.roomBasis.trim();
-    if (!city && !propertyName && !roomBasis) continue;
-    if (!city || !propertyName) {
-      return { ok: false, error: `Hotel ${index + 1} needs a city and a property name.` };
+    const displayName = row.displayName.trim();
+    const propertyCategory = row.propertyCategory.trim();
+    const isBlank = !city && !propertyName && !roomBasis && !displayName && !propertyCategory;
+    if (isBlank) continue;
+    if (!city) return { ok: false, error: `Hotel ${index + 1} needs a city.` };
+    if (row.disclosure !== 'CATEGORY_ONLY' && !displayName) {
+      return {
+        ok: false,
+        error: `Hotel ${index + 1}: add the name customers may see, or choose category only.`,
+      };
+    }
+    const amenities = row.amenitiesText
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    if (amenities.length > L.maxAmenities || amenities.some((a) => a.length > L.maxAmenity)) {
+      return {
+        ok: false,
+        error: `Hotel ${index + 1}: add at most ${L.maxAmenities} amenities of up to ${L.maxAmenity} characters.`,
+      };
+    }
+    const imageUrl = row.imageUrl.trim();
+    if (imageUrl && !/^(https:\/\/|\/(?!\/))\S+$/i.test(imageUrl)) {
+      return { ok: false, error: `Hotel ${index + 1}: the photo must be an https:// address.` };
     }
     const nights = Number(row.nightsText.trim() || '0');
     if (!Number.isInteger(nights) || nights < 0 || nights > L.maxHotelNights) {
@@ -157,7 +224,21 @@ export function parseBrochureDraft(draft: BrochureCustomizerDraft): Result<Broch
     if (city.length > L.maxHotelCity || propertyName.length > L.maxHotelName || roomBasis.length > L.maxRoomBasis) {
       return { ok: false, error: `Hotel ${index + 1}: one of the fields is too long.` };
     }
-    hotels.push({ city, nights, propertyName, roomBasis });
+    hotels.push({
+      city,
+      nights,
+      propertyName,
+      roomBasis,
+      disclosure: row.disclosure,
+      displayName,
+      propertyCategory,
+      mealPlan: row.mealPlan.trim(),
+      amenities,
+      description: row.description.trim(),
+      imageUrl: imageUrl || null,
+      checkIn: row.checkIn.trim(),
+      checkOut: row.checkOut.trim(),
+    });
   }
   if (hotels.length > L.maxHotels) {
     return { ok: false, error: `Add at most ${L.maxHotels} hotels.` };

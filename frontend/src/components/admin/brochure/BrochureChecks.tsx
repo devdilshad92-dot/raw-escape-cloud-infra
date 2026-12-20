@@ -84,7 +84,7 @@ export function BrochureChecks({ issues, error, isLoading }: BrochureChecksProps
             </h3>
             <ul className="flex flex-col gap-1 font-body text-body-sm">
               {items.map((issue) => (
-                <li key={issue.code}>{issue.message}</li>
+                <li key={`${issue.code}-${issue.message}`}>{issue.message}</li>
               ))}
             </ul>
           </section>

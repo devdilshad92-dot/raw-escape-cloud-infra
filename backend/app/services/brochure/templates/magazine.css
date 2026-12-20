@@ -134,12 +134,13 @@ s { opacity: 0.6; font-weight: 400; }
 /* One overlay (two stacked layers would leave a visible seam): page colour over the sky for
    the wordmark, clear through the middle, dark at the foot for the white contact line. */
 .cover-shade { position: absolute; inset: 0; }
+/* The page colour stays solid down to the tagline, so dark text never sits on the photo. */
 .cover--full .cover-shade {
   background: linear-gradient(
     180deg,
     var(--cover-fade) 0%,
-    var(--cover-fade) 26%,
-    var(--cover-fade-clear) 50%,
+    var(--cover-fade) 34%,
+    var(--cover-fade-clear) 54%,
     rgba(0, 0, 0, 0) 60%,
     rgba(0, 0, 0, 0.38) 80%,
     rgba(0, 0, 0, 0.8) 100%
@@ -149,9 +150,9 @@ s { opacity: 0.6; font-weight: 400; }
   background: linear-gradient(
     180deg,
     var(--cover-fade-soft) 0%,
-    var(--cover-fade-soft) 20%,
-    var(--cover-fade-clear) 42%,
-    rgba(8, 12, 18, 0) 44%,
+    var(--cover-fade-soft) 34%,
+    var(--cover-fade-clear) 45%,
+    rgba(8, 12, 18, 0) 46%,
     rgba(8, 12, 18, 0.55) 58%,
     rgba(8, 12, 18, 0.88) 100%
   );
@@ -239,6 +240,7 @@ s { opacity: 0.6; font-weight: 400; }
   margin: 3mm auto 2.5mm;
   font-size: 10.5pt;
   line-height: 1.45;
+  font-weight: 600;
   color: var(--cover-body);
 }
 .cover-route {
@@ -277,6 +279,8 @@ s { opacity: 0.6; font-weight: 400; }
   display: flex;
   align-items: center;
   padding-left: 14mm;
+  /* Keeps the white duration readable when the photo is snow or cloud. */
+  background: rgba(20, 24, 30, 0.6);
 }
 .cover-duration {
   margin: 0;
@@ -379,7 +383,14 @@ s { opacity: 0.6; font-weight: 400; }
 
 /* ============================ Flow pages ============================ */
 .flow { page: flow; position: relative; z-index: 1; }
-.sec-itinerary, .sec-stay, .sec-pricing, .sec-legal { break-before: page; }
+.sec-itinerary { break-before: page; }
+/* Sections follow each other, so a short one no longer leaves most of a page empty. */
+.sec-stay, .sec-pricing, .sec-legal { padding-top: 12mm; }
+/* Moves the whole section when it does not fit, so its masthead is never left behind. Longer
+   ones still continue over several pages. */
+.sec-pricing, .sec-legal { break-inside: avoid; }
+body[data-fit="tight"] .sec-stay, body[data-fit="tight"] .sec-pricing, body[data-fit="tight"] .sec-legal { padding-top: 5mm; }
+body[data-fit="grouped"] .sec-legal { break-before: page; }
 
 /* Landscape band closing the itinerary: bleeds to the trim and fades up into the paper. */
 .band-photo { position: relative; margin: 10mm -20mm 0; height: 78mm; break-inside: avoid; }
@@ -387,10 +398,11 @@ s { opacity: 0.6; font-weight: 400; }
 .band-fade {
   position: absolute;
   left: 0;
-  top: 0;
+  /* Covers the photo's top edge, which otherwise prints as a hairline. */
+  top: -1mm;
   width: 100%;
-  height: 100%;
-  background: linear-gradient(180deg, var(--paper) 0%, var(--paper-clear) 46%, var(--paper-clear) 100%);
+  height: 79mm;
+  background: linear-gradient(180deg, var(--paper) 0%, var(--paper) 3%, var(--paper-clear) 46%, var(--paper-clear) 100%);
 }
 
 /* Tall framed photo beside the terms. */
@@ -403,11 +415,11 @@ s { opacity: 0.6; font-weight: 400; }
   border: var(--hair) solid var(--hairline-soft);
   border-radius: 2mm;
 }
-.legal-photo img { display: block; width: 100%; height: 150mm; object-fit: cover; border-radius: 1mm; }
+.legal-photo img { display: block; width: 100%; height: 96mm; object-fit: cover; border-radius: 1mm; }
 
 /* Masthead: solid "Travel" block beside a script word, tags underneath (as on the printed
    brochures), with the trip name as a small kicker above. */
-.masthead { margin-bottom: 9mm; padding-bottom: 4mm; border-bottom: var(--hair) solid var(--hairline); break-after: avoid; }
+.masthead { margin-bottom: 9mm; padding-bottom: 4mm; border-bottom: var(--hair) solid var(--hairline); break-after: avoid; break-inside: avoid; }
 .masthead-kicker {
   margin: 0 0 2mm;
   font-family: var(--condensed);
@@ -494,8 +506,12 @@ s { opacity: 0.6; font-weight: 400; }
   border: 0.6mm solid var(--paper);
 }
 .day-marker svg { display: block; width: 100%; height: 100%; transform: rotate(-35deg); }
-.day-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 1mm 3mm; margin: 0 0 1.5mm; padding-top: 1.2mm; }
+/* Normal inline flow, not flex: only inline text wraps around the photo rail. */
+.day-head { margin: 0 0 1.5mm; padding-top: 1.2mm; line-height: 1.5; break-after: avoid; }
 .day-pill {
+  display: inline-block;
+  margin-right: 3mm;
+  line-height: 1.4;
   padding: 0.8mm 3mm;
   border-radius: 10mm;
   background: var(--accent);
@@ -515,11 +531,10 @@ s { opacity: 0.6; font-weight: 400; }
   color: var(--primary);
 }
 .day-text { margin: 0 0 1.5mm; }
-.day-meta { display: flex; flex-wrap: wrap; gap: 1.6mm; margin-top: 1.5mm; }
+.day-meta { margin-top: 1.5mm; }
 .meta-chip {
-  display: flex;
-  align-items: center;
-  gap: 1.2mm;
+  display: inline-block;
+  margin: 0 1.2mm 1.4mm 0;
   padding: 0.8mm 2.4mm;
   border-radius: 10mm;
   background: var(--panel);
@@ -529,7 +544,7 @@ s { opacity: 0.6; font-weight: 400; }
   color: var(--accent-ink);
   white-space: nowrap;
 }
-.meta-chip .icon { width: 3mm; height: 3mm; }
+.meta-chip .icon { width: 3mm; height: 3mm; margin-right: 1.2mm; }
 
 .block { margin-bottom: 9mm; }
 .pill-title {
@@ -710,7 +725,9 @@ s { opacity: 0.6; font-weight: 400; }
   color: var(--accent-ink);
 }
 .legal-list--bullets li::before { content: ""; top: 1.6mm; width: 2.2mm; height: 2.2mm; border-radius: 50%; background: var(--accent); }
-.legal-para { break-inside: avoid; }
+.legal-para { orphans: 3; widows: 3; }
+body[data-fit="tight"] .sec-legal { line-height: 1.42; }
+body[data-fit="tight"] .legal-para { margin-bottom: 2mm; }
 .fine-print { font-size: 7.5pt; color: var(--muted); margin-top: 2mm; }
 
 /* ---------- Browser preview: emulate A4 pages on a neutral desk ---------- */

@@ -27,8 +27,11 @@ from markupsafe import Markup
 
 from app.schemas.brochure import BrochureExportProfile
 from app.services.brochure.context import BrochureImages
+from app.services.brochure.design import SIGNATURE_DESIGN
 from app.services.brochure.icons import PLANE_PATH, icon
 from app.services.brochure.image_fetch import fetch_images
+from app.services.brochure.photos import PhotoSrc, photo_position
+from app.services.brochure.signature import build_signature_plan
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +41,12 @@ ASSETS_DIR = PACKAGE_DIR / "assets"
 FONTS_DIR = ASSETS_DIR / "fonts"
 
 PDF_CACHE_MAX_ENTRIES = 32
+# Layout attempts for a document whose last page is nearly empty: closer sections first, then the
+# terms moved as a whole so the last page is well filled.
+FIT_NORMAL, FIT_TIGHT, FIT_GROUPED = (
+    f'data-fit="{name}"' for name in ("normal", "tight", "grouped")
+)
+MIN_LAST_PAGE_FILL = 0.25
 PDF_EXPORT_PROFILES: dict[BrochureExportProfile, dict[str, int | bool]] = {
     "whatsapp": {"dpi": 110, "jpeg_quality": 72, "optimize_images": True},
     "standard": {"dpi": 170, "jpeg_quality": 85, "optimize_images": True},
@@ -99,6 +108,14 @@ def booking_qr_data_uri(url: str) -> str:
     return qr.svg_data_uri(scale=4, border=2, dark="#111111", light="#FFFFFF")
 
 
+def _embedded(src: str | None, fetched: dict[str, str | None]) -> str | None:
+    """The prefetched copy of an image, keeping its focal point and caption."""
+    data = fetched.get(src) if src else None
+    if data is None:
+        return None
+    return src.with_source(data) if isinstance(src, PhotoSrc) else data
+
+
 def render_brochure_html(
     context: dict[str, Any],
     images: BrochureImages,
@@ -113,28 +130,82 @@ def render_brochure_html(
     if for_pdf:
         fetched = fetch_images(images.all_urls())
         resolved = BrochureImages(
-            cover=fetched.get(images.cover) if images.cover else None,
-            logo=fetched.get(images.logo) if images.logo else None,
-            gallery=[d for d in (fetched.get(u) for u in images.gallery) if d],
+            cover=_embedded(images.cover, fetched),
+            logo=_embedded(images.logo, fetched),
+            gallery=[d for d in (_embedded(u, fetched) for u in images.gallery) if d],
+            stays=[_embedded(u, fetched) for u in images.stays],
         )
     else:
         resolved = images
 
     template_key = context["template"]
-    is_magazine = context.get("is_magazine", False)
+    plan = None
+    if context.get("is_signature", False):
+        template, base_css = "signature/base.html.j2", "signature/signature.css"
+        accent = context["accent"] if context["accent"] != context["style"].accent else None
+        template_css = SIGNATURE_DESIGN.css(accent=accent)
+        plan = build_signature_plan(context, resolved)
+    else:
+        is_magazine = context.get("is_magazine", False)
+        template = "magazine.html.j2" if is_magazine else "brochure.html.j2"
+        base_css = "magazine.css" if is_magazine else "base.css"
+        template_css = _read_css(f"{template_key}.css")
+    if context.get("quotation"):
+        template_css += _read_css("quotation.css")
     show_qr = bool(context["show"]["booking_qr"] and context["booking_url"])
     return (
         _jinja_env()
-        .get_template("magazine.html.j2" if is_magazine else "brochure.html.j2")
+        .get_template(template)
         .render(
             **context,
             images=resolved,
+            plan=plan,
+            palette=SIGNATURE_DESIGN.palette,
+            photo_position=photo_position,
             icon=icon,
             plane_path=PLANE_PATH,
             qr_svg=booking_qr_data_uri(context["booking_url"]) if show_qr else None,
             font_faces_css=Markup(font_faces_css(inline=not for_pdf)),
-            base_css=Markup(_read_css("magazine.css" if is_magazine else "base.css")),
-            template_css=Markup(_read_css(f"{template_key}.css")),
+            base_css=Markup(_read_css(base_css)),
+            template_css=Markup(template_css),
+        )
+    )
+
+
+def render_handbook_html(context: dict[str, Any], images: BrochureImages) -> str:
+    """The travel handbook: Signature styling, no prices. `context["handbook"]` holds the trip."""
+    fetched = fetch_images(images.all_urls())
+    resolved = BrochureImages(
+        cover=_embedded(images.cover, fetched),
+        logo=_embedded(images.logo, fetched),
+        gallery=[],
+        stays=[_embedded(u, fetched) for u in images.stays],
+    )
+    return (
+        _jinja_env()
+        .get_template("signature/handbook.html.j2")
+        .render(
+            **context,
+            images=resolved,
+            plan=build_signature_plan(context, resolved),
+            palette=SIGNATURE_DESIGN.palette,
+            photo_position=photo_position,
+            font_faces_css=Markup(font_faces_css(inline=False)),
+            base_css=Markup(_read_css("signature/signature.css")),
+            template_css=Markup(SIGNATURE_DESIGN.css(accent=None)),
+        )
+    )
+
+
+def render_quotation_html(quotation: dict[str, Any]) -> str:
+    """The plain quotation sheet, without photos."""
+    return (
+        _jinja_env()
+        .get_template("quotation.html.j2")
+        .render(
+            quotation=quotation,
+            font_faces_css=Markup(font_faces_css(inline=False)),
+            quotation_css=Markup(_read_css("quotation.css")),
         )
     )
 
@@ -193,21 +264,74 @@ class _PdfCache:
 pdf_cache = _PdfCache(PDF_CACHE_MAX_ENTRIES)
 
 
+def _page_bottom(box: Any) -> float:
+    """Lowest printed text or image inside a laid-out box, in CSS pixels."""
+    bottom = 0.0
+    for child in getattr(box, "children", None) or ():
+        element = getattr(child, "element", None)
+        if type(child).__name__ == "MarginBox" or (
+            # These repeat on every page, so they say nothing about how full one is.
+            element is not None
+            and not {"watermark", "qo-mark"}.isdisjoint((element.get("class") or "").split())
+        ):
+            continue
+        if type(child).__name__ == "TextBox" or "Replaced" in type(child).__name__:
+            bottom = max(bottom, child.position_y + child.height)
+        bottom = max(bottom, _page_bottom(child))
+    return bottom
+
+
+def _last_flow_page_fill(document: Any) -> float:
+    """How much of the last text page is used, from 0 to 1. Cover pages do not count."""
+    for page in reversed(document.pages):
+        box = page._page_box  # noqa: SLF001 - WeasyPrint has no public way to read the layout
+        if box.page_type.name == "flow":
+            return (_page_bottom(box) - box.margin_top) / box.height
+    return 1.0
+
+
+def layout_pdf(html: str, opts: dict[str, int | bool]) -> Any:
+    """Lay out the pages; a nearly empty last page gets up to two more tries."""
+    from weasyprint import HTML
+
+    def render(markup: str) -> Any:
+        return HTML(
+            string=markup,
+            base_url=ASSETS_DIR.as_uri() + "/",
+            url_fetcher=_restricted_url_fetcher(),
+        ).render(**opts)
+
+    document = render(html)
+    if FIT_NORMAL in html and _last_flow_page_fill(document) < MIN_LAST_PAGE_FILL:
+        tighter = render(html.replace(FIT_NORMAL, FIT_TIGHT, 1))
+        if len(tighter.pages) < len(document.pages):
+            return tighter
+        grouped = render(html.replace(FIT_NORMAL, FIT_GROUPED, 1))
+        if (
+            len(grouped.pages) <= len(document.pages)
+            and _last_flow_page_fill(grouped) >= MIN_LAST_PAGE_FILL
+        ):
+            return grouped
+    return document
+
+
+def cached_pdf(html: str, profile: BrochureExportProfile = "standard") -> bytes | None:
+    return pdf_cache.get(pdf_cache_key(html, profile))
+
+
+def pdf_cache_key(html: str, profile: BrochureExportProfile) -> str:
+    return hashlib.sha256(f"{profile}\0{html}".encode()).hexdigest()
+
+
 def html_to_pdf(html: str, profile: BrochureExportProfile = "standard") -> bytes:
     """Convert brochure HTML to PDF bytes (CPU-bound; call from a worker thread)."""
     opts = PDF_EXPORT_PROFILES[profile]
-    key = hashlib.sha256(f"{profile}\0{html}".encode()).hexdigest()
+    key = pdf_cache_key(html, profile)
     cached = pdf_cache.get(key)
     if cached is not None:
         return cached
 
-    from weasyprint import HTML
-
-    pdf = HTML(
-        string=html,
-        base_url=ASSETS_DIR.as_uri() + "/",
-        url_fetcher=_restricted_url_fetcher(),
-    ).write_pdf(**opts)
+    pdf = layout_pdf(html, opts).write_pdf(**opts)
     assert pdf is not None
     pdf_cache.set(key, pdf)
     return pdf

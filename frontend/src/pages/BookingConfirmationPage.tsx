@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BookingPassCard } from '../components/booking/BookingPassCard';
+import { HandbookDownload } from '../components/booking/HandbookDownload';
 import { PackingChecklist } from '../components/booking/PackingChecklist';
 import { CertificateDownload } from '../components/certificates/CertificateDownload';
 import { ArrowBackIcon, RefreshIcon } from '../components/common/Icons';
@@ -34,6 +35,8 @@ import {
   downloadBookingPassPdf,
   downloadCalendarIcs,
 } from '../utils/passExports';
+import { fetchBookingHandbook } from '../services/handbookApi';
+import { isTravelling } from '../utils/bookingStatus';
 import { Seo } from '../components/seo/Seo';
 
 interface BookingLocationState {
@@ -568,6 +571,17 @@ export function BookingConfirmationPage() {
                 }}
                 siteTitle={siteSettings?.siteTitle}
                 onBookingUpdated={setBooking}
+              />
+            )}
+
+            {isTravelling(booking.status) && (
+              <HandbookDownload
+                load={() =>
+                  fetchBookingHandbook(booking.publicReference, {
+                    token: queryToken ?? booking.lookupToken,
+                    email: authEmail || booking.leadEmail,
+                  })
+                }
               />
             )}
 

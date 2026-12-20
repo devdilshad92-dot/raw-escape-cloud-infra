@@ -5,6 +5,7 @@ import re
 import uuid
 from datetime import date
 from typing import Any
+from weakref import WeakValueDictionary
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,11 +24,23 @@ from app.schemas.brochure import (
     BrochureExportProfile,
     BrochureTemplate,
 )
+from app.schemas.quotation_document import SIMPLE_DESIGN, QuotationDocument
 from app.services.brochure.context import BrochureImages, absolute_image_url, build_brochure_context
-from app.services.brochure.quality import check_brochure
-from app.services.brochure.renderer import html_to_pdf, render_brochure_html
+from app.services.brochure.photos import PhotoDetail
+from app.services.brochure.quality import assess_photos, check_brochure
+from app.services.brochure.quotation import quotation_view
+from app.services.brochure.renderer import (
+    cached_pdf,
+    html_to_pdf,
+    pdf_cache_key,
+    render_brochure_html,
+    render_handbook_html,
+    render_quotation_html,
+)
 
 _render_slots: asyncio.Semaphore | None = None
+# One lock per document being rendered; entries vanish when nobody holds them.
+_document_locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
 
 
 def _slots() -> asyncio.Semaphore:
@@ -49,8 +62,15 @@ def check_brochure_rate_limit(client_key: str) -> None:
 
 
 async def _to_pdf(html: str, profile: BrochureExportProfile = "standard") -> bytes:
-    async with _slots():
-        return await run_in_threadpool(html_to_pdf, html, profile)
+    """Render once per document: identical requests wait for the first and reuse its file."""
+    if (ready := cached_pdf(html, profile)) is not None:
+        return ready
+    lock = _document_locks.setdefault(pdf_cache_key(html, profile), asyncio.Lock())
+    async with lock:
+        if (ready := cached_pdf(html, profile)) is not None:
+            return ready
+        async with _slots():
+            return await run_in_threadpool(html_to_pdf, html, profile)
 
 
 async def _load_sources(db: AsyncSession) -> tuple[SiteSettings | None, list[Review]]:
@@ -99,52 +119,55 @@ async def _prepare_brochure_context(
     options: AdminBrochureRequest,
     *,
     is_custom_quote: bool,
+    quotation: QuotationDocument | None = None,
+    quotation_state: dict[str, str | None] | None = None,
 ) -> tuple[dict[str, Any], BrochureImages, date]:
     settings_row, reviews = await _load_sources(db)
     page_is_public, booking_open = await _trip_visibility(db, trip.id)
     today = today_ist()
+    site_url = get_settings().public_site_url
     context, images = build_brochure_context(
         trip=trip,
         batches=list(trip.batches),
         settings_row=settings_row,
         reviews=reviews,
         options=options,
-        site_url=get_settings().public_site_url,
+        site_url=site_url,
         today=today,
         is_custom_quote=is_custom_quote,
         page_is_public=page_is_public,
         booking_open=booking_open,
+        photo_details=await _lookup_photo_details(db, trip, options, site_url),
+        quotation=quotation,
+        quotation_state=quotation_state,
     )
     return context, images, today
 
 
-async def _lookup_image_widths(
-    db: AsyncSession,
-    *,
-    images: BrochureImages,
-    raw_urls: list[str | None],
-    site_url: str,
-) -> dict[str, int]:
-    candidates = {u for u in [images.cover, *images.gallery, *raw_urls] if u}
-    if not candidates:
+async def _lookup_photo_details(
+    db: AsyncSession, trip: Trip, options: AdminBrochureRequest, site_url: str
+) -> dict[str, PhotoDetail]:
+    """Size and focal point of this trip's photos, for those that are in the media library."""
+    rows_of = (trip.gallery_images, "url"), (trip.hotel_details, "image_url")
+    urls = {
+        options.cover_image_url or trip.cover_image_url,
+        *(
+            row.get(key)
+            for rows, key in rows_of
+            for row in (rows or [])
+            if isinstance(row, dict) and isinstance(row.get(key), str)
+        ),
+    } - {None, ""}
+    if not urls:
         return {}
-    rows = (
-        await db.execute(
-            select(MediaAsset.url, MediaAsset.width).where(
-                MediaAsset.url.in_(candidates),
-                MediaAsset.width.is_not(None),
-            )
-        )
-    ).all()
-    widths: dict[str, int] = {}
-    for url, width in rows:
-        if width is None:
-            continue
-        widths[url] = width
-        resolved = absolute_image_url(url, site_url)
-        if resolved:
-            widths[resolved] = width
-    return widths
+    # The library may hold the full address of a photo the trip saved as a site path.
+    wanted = urls | {absolute_image_url(url, site_url) for url in urls} - {None}
+    details: dict[str, PhotoDetail] = {}
+    for asset in (await db.scalars(select(MediaAsset).where(MediaAsset.url.in_(wanted)))).all():
+        absolute = absolute_image_url(asset.url, site_url)
+        if absolute:
+            details[absolute] = PhotoDetail(asset.width, asset.height, asset.focal_x, asset.focal_y)
+    return details
 
 
 async def _render_html(
@@ -163,6 +186,53 @@ async def _render_html(
     )
     # Image prefetching performs blocking network I/O, so render in a worker thread.
     return await run_in_threadpool(render_brochure_html, context, images, for_pdf=for_pdf)
+
+
+async def quotation_pdf(
+    db: AsyncSession,
+    trip_id: uuid.UUID,
+    document: QuotationDocument,
+    *,
+    state_mark: str | None = None,
+    state_label: str | None = None,
+) -> bytes:
+    """Print a saved quotation as the plain sheet or in its brochure design."""
+    state = {"state_mark": state_mark, "state_label": state_label}
+    if document.design == SIMPLE_DESIGN:
+        html = await run_in_threadpool(render_quotation_html, quotation_view(document, **state))
+        return await _to_pdf(html)
+
+    trip = await _admin_trip(db, trip_id)
+    options = AdminBrochureRequest(
+        template=document.design,  # type: ignore[arg-type]
+        prepared_for=document.customer_name[:120],
+        quote_valid_until=document.valid_until,
+    )
+    context, images, _today = await _prepare_brochure_context(
+        db, trip, options, is_custom_quote=True, quotation=document, quotation_state=state
+    )
+    html = await run_in_threadpool(render_brochure_html, context, images, for_pdf=True)
+    return await _to_pdf(html)
+
+
+async def handbook_pdf(db: AsyncSession, trip: Trip, handbook: dict[str, Any]) -> bytes:
+    """Print a travel handbook. `handbook` is the booking's part, see services/handbooks.py."""
+    options = AdminBrochureRequest(
+        template="signature_editorial",
+        cover_layout="FULL_BLEED",
+        show_itinerary=True,
+        show_hotels=True,
+        show_packing_list=True,
+        show_pickup_points=True,
+    )
+    context, images, _today = await _prepare_brochure_context(
+        db, trip, options, is_custom_quote=False
+    )
+    images.gallery.clear()
+    html = await run_in_threadpool(
+        render_handbook_html, {**context, "handbook": handbook}, images
+    )
+    return await _to_pdf(html)
 
 
 async def _published_trip(db: AsyncSession, slug: str) -> Trip:
@@ -264,31 +334,19 @@ async def check_admin_brochure(
         options,
         is_custom_quote=_has_customization(options),
     )
-    raw_urls = [
-        options.cover_image_url or trip.cover_image_url,
-        *(
-            img.get("url")
-            for img in (trip.gallery_images or [])
-            if isinstance(img, dict) and isinstance(img.get("url"), str)
-        ),
-    ]
-    image_widths = await _lookup_image_widths(
-        db,
-        images=images,
-        raw_urls=raw_urls,
-        site_url=get_settings().public_site_url,
-    )
+    photos = assess_photos(context, images)
     issues = check_brochure(
         trip=trip,
         context=context,
         images=images,
         options=options,
         today=today,
-        image_widths=image_widths,
+        photo_quality=photos,
     )
     return BrochureCheckResponse(
         issues=issues,
         can_export=not any(issue.severity == "blocking" for issue in issues),
+        images=photos,
     )
 
 

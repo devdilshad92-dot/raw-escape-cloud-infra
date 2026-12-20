@@ -1,0 +1,65 @@
+{% import "signature/macros.html.j2" as ui with context %}
+{% set show_price = show.pricing or is_custom_quote %}
+{% set show_qr = show.booking_qr and qr_svg and booking_url %}
+{% set has_batches = show.batches and batches %}
+{% set has_badges = show.trust_badges and trust_badges %}
+{% set has_reviews = show.reviews and reviews %}
+{% if show_price or show_qr or has_batches or has_badges or has_reviews %}
+<section class="investment">
+  <div class="keep">
+  {{ ui.chapter(copy.investment_heading) }}
+  {% if show_price or show_qr %}
+  <div class="price-panel">
+    {% if show_qr %}
+    <a class="price-qr" href="{{ booking_url }}"><img src="{{ qr_svg }}" alt="QR code linking to {{ booking_url }}"><span>{% if booking_open %}Scan to book{% else %}Scan to view the trip{% endif %}</span></a>
+    {% endif %}
+    {% if show_price %}
+    <p class="price-label">{{ price.label }}</p>
+    <p class="price-amount">{{ price.amount }}</p>
+    <p class="price-unit">{{ price.unit }}{% if price.original %}, was <s>{{ price.original }}</s>{% endif %}</p>
+    {% if not quotation and (prepared_for or price.group_size or quote_valid_until) %}
+    <table class="price-table">
+      {% if prepared_for %}<tr><th>Prepared for</th><td>{{ prepared_for }}</td></tr>{% endif %}
+      {% if price.group_size %}
+      <tr><th>Travellers</th><td>{{ price.group_size }}</td></tr>
+      <tr class="price-total"><th>Package total</th><td>{{ price.group_total }}</td></tr>
+      {% endif %}
+      {% if quote_valid_until %}<tr><th>Valid until</th><td>{{ quote_valid_until }}</td></tr>{% endif %}
+    </table>
+    {% endif %}
+    {% endif %}
+  </div>
+  {% endif %}
+  </div>
+  {% for paragraph in custom_note_paragraphs %}<p class="note">{{ paragraph }}</p>{% endfor %}
+
+  {% if quotation %}{% include "quotation_offer.html.j2" %}{% endif %}
+
+  {% if has_batches %}
+  <h3 class="sub">{% if batches_are_custom %}Proposed departures{% else %}Upcoming departures{% endif %}</h3>
+  <table class="dates">
+    <thead><tr><th>Departure</th><th>Dates</th><th>Price</th>{% if not batches_are_custom %}<th>Availability</th>{% endif %}</tr></thead>
+    <tbody>
+      {% for batch in batches %}
+      <tr{% if batch.sold_out %} class="is-closed"{% endif %}>
+        <td>{{ batch.label }}</td><td>{{ batch.dates }}</td>
+        <td>{% if batch.original_price %}<s>{{ batch.original_price }}</s> {% endif %}{{ batch.price }}</td>
+        {% if not batches_are_custom %}<td>{{ batch.availability }}</td>{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if not batches_are_custom %}<p class="fine">Availability as of {{ generated_on }}. Seats are confirmed only after payment.</p>{% endif %}
+  {% endif %}
+
+  {% if has_badges %}<p class="badges">{% for badge in trust_badges %}<span>{{ badge }}</span>{% endfor %}</p>{% endif %}
+  {% if has_reviews %}
+  {% for review in reviews[:2] %}
+  <figure class="review">
+    <blockquote>{{ review.comment }}</blockquote>
+    <figcaption>{{ review.author }}{% if review.trip_title %}, {{ review.trip_title }}{% endif %}{% if review.is_verified %} (verified traveller){% endif %}</figcaption>
+  </figure>
+  {% endfor %}
+  {% endif %}
+</section>
+{% endif %}

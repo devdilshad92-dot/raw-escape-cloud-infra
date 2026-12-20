@@ -48,6 +48,7 @@ from app.models.cancellation import (
 from app.models.category import Category
 from app.models.certificate import TrekCertificate
 from app.models.cms_depth import (
+    BrochureDraft,
     BrochurePreset,
     ContentPage,
     ContentPageKind,
@@ -113,7 +114,13 @@ from app.models.productivity import (
     StaffTaskStatus,
 )
 from app.models.promo_code import PromoCode, PromoDiscountType, promo_code_trips
-from app.models.quotation import Quotation, QuotationStatus
+from app.models.quotation import (
+    Quotation,
+    QuotationEvent,
+    QuotationEventKind,
+    QuotationStatus,
+    QuotationVersion,
+)
 from app.models.review import Review
 from app.models.settings import SiteSettings
 from app.models.social_gallery import SocialGalleryItem
@@ -197,6 +204,7 @@ __all__ = [
     "BookingSource",
     "BookingStatus",
     "BookingStatusHistory",
+    "BrochureDraft",
     "BrochurePreset",
     "PaymentOption",
     "Category",
@@ -247,7 +255,10 @@ __all__ = [
     "PromoCode",
     "PromoDiscountType",
     "Quotation",
+    "QuotationEvent",
+    "QuotationEventKind",
     "QuotationStatus",
+    "QuotationVersion",
     "Redirect",
     "Refund",
     "Review",

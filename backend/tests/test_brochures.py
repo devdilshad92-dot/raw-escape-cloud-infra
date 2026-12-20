@@ -211,6 +211,8 @@ def test_context_quote_overrides_prices_and_computes_group_total() -> None:
         "amount": "₹10,500",
         "original": "₹12,000",
         "is_quote": True,
+        "label": "Quoted price",
+        "unit": "per person",
         "group_size": 8,
         "group_total": "₹84,000",
     }

@@ -374,6 +374,16 @@ class PublicRedirectResolveResponse(CamelModel):
 class MediaAssetUpdateRequest(CamelModel):
     alt_text: str | None = Field(default=None, max_length=300)
     tags: list[str] | None = Field(default=None, max_length=20)
+    # Send both, or null for both to go back to the centre.
+    focal_x: float | None = Field(default=None, ge=0, le=1)
+    focal_y: float | None = Field(default=None, ge=0, le=1)
+
+    @model_validator(mode="after")
+    def validate_focal_pair(self) -> "MediaAssetUpdateRequest":
+        sent = {"focal_x", "focal_y"} & self.model_fields_set
+        if len(sent) == 1 or (self.focal_x is None) != (self.focal_y is None):
+            raise ValueError("Send focalX and focalY together.")
+        return self
 
     @field_validator("alt_text", mode="before")
     @classmethod
@@ -414,6 +424,8 @@ class MediaAssetResponse(CamelModel):
     size: int
     width: int | None = None
     height: int | None = None
+    focal_x: float | None = None
+    focal_y: float | None = None
     alt_text: str
     tags: list[str]
     uploaded_by: uuid.UUID | None = None

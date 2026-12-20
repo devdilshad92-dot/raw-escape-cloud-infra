@@ -22,6 +22,7 @@ import {
   type HotelDraft,
 } from '../../utils/brochureCustomizer';
 import { saveBlob } from '../../utils/download';
+import { HotelStayFields } from './brochure/HotelStayFields';
 
 interface TripBrochureCustomizerProps {
   draft: BrochureCustomizerDraft;
@@ -44,6 +45,10 @@ const INPUT_CLASS =
 const COVER_LAYOUTS: { value: BrochureCoverLayout; label: string; hint: string }[] = [
   { value: 'EDITORIAL_COLLAGE', label: 'Editorial collage', hint: 'Duration and route banner with up to four gallery photos' },
   { value: 'FULL_BLEED', label: 'Full bleed', hint: 'One edge-to-edge photo with the route and Book Now' },
+];
+const SIGNATURE_COVER_LAYOUTS: typeof COVER_LAYOUTS = [
+  { value: 'EDITORIAL_COLLAGE', label: 'Editorial', hint: 'Off-centre photo with the title on plain paper' },
+  { value: 'FULL_BLEED', label: 'Cinematic', hint: 'One edge-to-edge photo with the title over it' },
 ];
 
 function todayIso(): string {
@@ -131,7 +136,7 @@ export function TripBrochureCustomizer({
         <fieldset className="flex flex-col gap-gutter-xs">
           <legend className="font-label text-label-lg text-admin-gray-900 mb-1">Cover layout</legend>
           <div className="flex flex-wrap gap-gutter-sm">
-            {COVER_LAYOUTS.map((layout) => (
+            {(draft.theme === 'SIGNATURE_EDITORIAL' ? SIGNATURE_COVER_LAYOUTS : COVER_LAYOUTS).map((layout) => (
               <label key={layout.value} className="flex items-start gap-2 min-h-[44px] cursor-pointer">
                 <input
                   type="radio"
@@ -246,54 +251,18 @@ export function TripBrochureCustomizer({
               + Add Hotel
             </button>
           </div>
+          <p className="font-body text-body-sm text-admin-gray-500">
+            Customers never see the internal property name. They see the category, or the public
+            name once you allow it.
+          </p>
           {draft.hotels.map((row, idx) => (
-            <div key={idx} className="grid grid-cols-1 md:grid-cols-12 gap-gutter-xs">
-              <input
-                type="text"
-                aria-label={`Hotel ${idx + 1} city`}
-                placeholder="City"
-                maxLength={CUSTOMIZER_LIMITS.maxHotelCity}
-                value={row.city}
-                onChange={(e) => updateHotel(idx, { city: e.target.value })}
-                className={`md:col-span-3 ${INPUT_CLASS}`}
-              />
-              <input
-                type="number"
-                min={0}
-                max={CUSTOMIZER_LIMITS.maxHotelNights}
-                step={1}
-                aria-label={`Hotel ${idx + 1} nights`}
-                placeholder="Nights"
-                value={row.nightsText}
-                onChange={(e) => updateHotel(idx, { nightsText: e.target.value })}
-                className={`md:col-span-2 ${INPUT_CLASS}`}
-              />
-              <input
-                type="text"
-                aria-label={`Hotel ${idx + 1} property name`}
-                placeholder="Property name"
-                maxLength={CUSTOMIZER_LIMITS.maxHotelName}
-                value={row.propertyName}
-                onChange={(e) => updateHotel(idx, { propertyName: e.target.value })}
-                className={`md:col-span-4 ${INPUT_CLASS}`}
-              />
-              <input
-                type="text"
-                aria-label={`Hotel ${idx + 1} room basis`}
-                placeholder="Room basis"
-                maxLength={CUSTOMIZER_LIMITS.maxRoomBasis}
-                value={row.roomBasis}
-                onChange={(e) => updateHotel(idx, { roomBasis: e.target.value })}
-                className={`md:col-span-2 ${INPUT_CLASS}`}
-              />
-              <button
-                type="button"
-                onClick={() => set('hotels', draft.hotels.filter((_, i) => i !== idx))}
-                className="md:col-span-1 min-h-[38px] font-mono text-mono-sm text-error"
-              >
-                Remove
-              </button>
-            </div>
+            <HotelStayFields
+              key={idx}
+              index={idx}
+              row={row}
+              onChange={(patch) => updateHotel(idx, patch)}
+              onRemove={() => set('hotels', draft.hotels.filter((_, i) => i !== idx))}
+            />
           ))}
         </div>
 

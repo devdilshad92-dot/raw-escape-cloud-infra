@@ -33,6 +33,7 @@ from app.api.routes.brochures import admin_brochure_router, public_brochure_rout
 from app.api.routes.certificates import public_certificates_router
 from app.api.routes.cms_depth import admin_cms_depth_router, public_cms_depth_router
 from app.api.routes.faqs import admin_faqs_router, public_faqs_router
+from app.api.routes.handbooks import admin_handbooks_router, public_handbooks_router
 from app.api.routes.leads import (
     admin_leads_router,
     public_leads_router,
@@ -47,6 +48,7 @@ from app.api.routes.payments import (
 from app.api.routes.portal import admin_change_requests_router, public_portal_router
 from app.api.routes.public import public_router
 from app.api.routes.questions import admin_questions_router, public_questions_router
+from app.api.routes.quotation_links import public_quotations_router
 from app.api.routes.system import status_router
 from app.api.routes.waitlist import admin_waitlist_router, public_waitlist_router
 from app.api.routes.waivers import admin_waivers_router, public_waivers_router
@@ -99,10 +101,13 @@ api_router.include_router(public_leads_router)
 api_router.include_router(public_marketing_router)
 api_router.include_router(public_brochure_router)
 api_router.include_router(public_certificates_router)
+api_router.include_router(public_handbooks_router)
+api_router.include_router(admin_handbooks_router)
 api_router.include_router(public_cms_depth_router)
 api_router.include_router(public_documents_router)
 api_router.include_router(public_portal_router)
 api_router.include_router(public_questions_router)
+api_router.include_router(public_quotations_router)
 api_router.include_router(public_faqs_router)
 api_router.include_router(public_waitlist_router)
 api_router.include_router(status_router)

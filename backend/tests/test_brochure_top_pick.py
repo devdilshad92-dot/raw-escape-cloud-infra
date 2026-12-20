@@ -1,4 +1,4 @@
-"""Ten brochure templates, studio-only cover/watermark overrides and the "Top Pick" setting."""
+"""Every brochure template, studio-only cover/watermark overrides and the "Top Pick" setting."""
 
 import pytest
 from httpx import AsyncClient
@@ -10,6 +10,7 @@ from app.models.trip import BrochureTheme
 from app.schemas.brochure import (
     BROCHURE_TEMPLATES,
     BROCHURE_THEMES,
+    CLASSIC_TEMPLATES,
     MAGAZINE_TEMPLATES,
     AdminBrochureRequest,
     theme_template_key,
@@ -22,11 +23,11 @@ from tests.test_brochures import _auth_headers, _create_trip
 NEW_THEMES = ("COASTAL_MONSOON", "HIMALAYAN_SUNRISE", "MISTY_HIGHLANDS", "NOMAD_JOURNAL")
 
 
-def test_catalogue_has_ten_templates_in_every_layer() -> None:
-    assert len(BROCHURE_TEMPLATES) == 10
+def test_catalogue_is_the_same_in_every_layer() -> None:
+    assert len(BROCHURE_TEMPLATES) == 11
     assert set(BROCHURE_THEMES) == {theme.value for theme in BrochureTheme}
     assert set(TEMPLATE_STYLES) == set(BROCHURE_TEMPLATES)
-    for key in BROCHURE_TEMPLATES:
+    for key in MAGAZINE_TEMPLATES + CLASSIC_TEMPLATES:
         assert (renderer.TEMPLATES_DIR / f"{key}.css").is_file(), key
     for theme in NEW_THEMES:
         assert theme.lower() in MAGAZINE_TEMPLATES

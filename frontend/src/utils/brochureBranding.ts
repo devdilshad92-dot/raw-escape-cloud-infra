@@ -1,5 +1,5 @@
 import type { AdminSettingsPayload } from '../types/admin';
-import { DEFAULT_FEATURED_BADGE_LABEL } from '../types/brochure';
+import { DEFAULT_FEATURED_BADGE_LABEL, type BrochureCopy, type HandbookCopy } from '../types/brochure';
 
 /** Limits mirror the site settings schema in `backend/app/schemas/admin_cms.py`. */
 export const MAX_BROCHURE_PHONES = 4;
@@ -7,8 +7,57 @@ export const MAX_BROCHURE_TERMS = 30;
 export const MAX_WATERMARK_OPACITY = 0.3;
 export const MAX_FEATURED_BADGE_LABEL = 40;
 
+/** Signature brochure copy fields; limits mirror `BrochureCopySchema`. */
+export const BROCHURE_COPY_FIELDS: { key: keyof BrochureCopy; label: string; max: number }[] = [
+  { key: 'collectionLabel', label: 'Cover label (optional)', max: 60 },
+  { key: 'introHeading', label: 'Introduction heading', max: 80 },
+  { key: 'momentsHeading', label: 'Photo story heading', max: 80 },
+  { key: 'itineraryHeading', label: 'Itinerary heading', max: 80 },
+  { key: 'staysHeading', label: 'Stays heading', max: 80 },
+  { key: 'inclusionsHeading', label: 'Inclusions heading', max: 80 },
+  { key: 'investmentHeading', label: 'Price and dates heading', max: 80 },
+  { key: 'essentialsHeading', label: 'Essentials heading', max: 80 },
+  { key: 'termsHeading', label: 'Terms heading', max: 80 },
+  { key: 'closingHeading', label: 'Closing heading', max: 80 },
+  { key: 'closingText', label: 'Closing line (optional)', max: 240 },
+  { key: 'similarPropertyNote', label: 'Note under indicative stays', max: 200 },
+];
+
+/** Limits mirror `HandbookCopySchema`. */
+export const MAX_HANDBOOK_NOTES = 12;
+export const MAX_HANDBOOK_NOTE_LENGTH = 300;
+export const MAX_HANDBOOK_CONTACTS = 6;
+
+type HandbookHeadingKey = Exclude<keyof HandbookCopy, 'intro' | 'safetyNotes' | 'emergencyContacts'>;
+
+export const HANDBOOK_HEADING_FIELDS: { key: HandbookHeadingKey; label: string; max: number }[] = [
+  { key: 'title', label: 'Handbook title', max: 60 },
+  { key: 'overviewHeading', label: 'Overview heading', max: 80 },
+  { key: 'travellersHeading', label: 'Travellers heading', max: 80 },
+  { key: 'safetyHeading', label: 'Safety heading', max: 80 },
+  { key: 'reachHeading', label: 'Getting there heading', max: 80 },
+];
+
 export function cleanLines(lines: string[] | undefined | null): string[] {
   return (lines ?? []).map((line) => line.trim()).filter(Boolean);
+}
+
+/** Drops empty rows; returns an error message for what the server would reject. */
+function cleanHandbook(copy: HandbookCopy): HandbookCopy | string {
+  const safetyNotes = cleanLines(copy.safetyNotes);
+  if (safetyNotes.length > MAX_HANDBOOK_NOTES) {
+    return `Add at most ${MAX_HANDBOOK_NOTES} handbook safety notes.`;
+  }
+  if (safetyNotes.some((note) => note.length > MAX_HANDBOOK_NOTE_LENGTH)) {
+    return `Each handbook safety note must be ${MAX_HANDBOOK_NOTE_LENGTH} characters or fewer.`;
+  }
+  const emergencyContacts = copy.emergencyContacts
+    .map((row) => ({ label: row.label.trim(), phone: row.phone.trim() }))
+    .filter((row) => row.label || row.phone);
+  if (emergencyContacts.some((row) => !row.label || !/^[0-9+() -]{3,32}$/.test(row.phone))) {
+    return 'Each handbook emergency contact needs a name and a phone number.';
+  }
+  return { ...copy, safetyNotes, emergencyContacts };
 }
 
 /** Build the brochure branding part of the settings payload; returns an error message or the patch. */
@@ -36,6 +85,8 @@ export function brochureBrandingPayload(
       error: `The Top Pick badge label needs 1–${MAX_FEATURED_BADGE_LABEL} characters.`,
     };
   }
+  const handbook = draft.handbookCopy ? cleanHandbook(draft.handbookCopy) : null;
+  if (typeof handbook === 'string') return { ok: false, error: handbook };
   const intro = draft.brochureCancellationPolicy?.intro.trim() ?? '';
   const items = cleanLines(draft.brochureCancellationPolicy?.items);
   return {
@@ -43,6 +94,8 @@ export function brochureBrandingPayload(
     value: {
       brochureTermsAndConditions: terms,
       brochureCancellationPolicy: intro || items.length ? { intro, items } : null,
+      ...(draft.brochureCopy ? { brochureCopy: draft.brochureCopy } : {}),
+      ...(handbook ? { handbookCopy: handbook } : {}),
       brochurePhones: phones,
       brochureEmail: draft.brochureEmail?.trim() || null,
       brochureWebsite: website,

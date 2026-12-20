@@ -7,7 +7,7 @@ import {
 } from '../../services/cmsDepthApi';
 import type { AdminBrochureRequest, BrochureSectionToggle } from '../../types/brochure';
 import type { BrochurePreset } from '../../types/cmsDepth';
-import type { BrochureFormState } from '../../utils/brochureForm';
+import { completeSectionOrder, type BrochureFormState } from '../../utils/brochureForm';
 
 interface BrochurePresetsBarProps {
   form: BrochureFormState;
@@ -26,6 +26,7 @@ function styleOnlyConfig(form: BrochureFormState): AdminBrochureRequest {
     showWatermark: form.showWatermark,
     watermarkOpacity: form.watermarkOpacity ?? undefined,
     accentColorHex: form.accentColorHex.trim() || undefined,
+    itineraryDensity: form.itineraryDensity === 'auto' ? undefined : form.itineraryDensity,
     showHighlights: form.toggles.showHighlights,
     showHotels: form.toggles.showHotels,
     showPricing: form.toggles.showPricing,
@@ -38,6 +39,7 @@ function styleOnlyConfig(form: BrochureFormState): AdminBrochureRequest {
     showReviews: form.toggles.showReviews,
     showTrustBadges: form.toggles.showTrustBadges,
     showBookingQr: form.toggles.showBookingQr,
+    sectionOrder: form.sectionOrder,
   };
 }
 
@@ -70,7 +72,9 @@ function applyPreset(current: BrochureFormState, config: AdminBrochureRequest): 
     // Left out of a preset means "use the default", not "keep whatever was set before".
     watermarkOpacity: config.watermarkOpacity ?? null,
     accentColorHex: config.accentColorHex ?? '',
+    itineraryDensity: config.itineraryDensity ?? 'auto',
     toggles: nextToggles,
+    sectionOrder: completeSectionOrder(config.sectionOrder),
   };
 }
 

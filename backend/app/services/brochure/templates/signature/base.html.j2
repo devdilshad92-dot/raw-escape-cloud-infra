@@ -1,0 +1,23 @@
+{#- Raw Escape Signature. Each page group is its own file; this one only sets the order.
+    Every business value comes from the CMS context, and headings from the brochure copy. -#}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ trip.title }}{% if site.title %} | {{ site.title }}{% endif %}</title>
+<style>{{ font_faces_css }}</style>
+<style>{{ template_css }}</style>
+<style>{{ base_css }}</style>
+</head>
+<body class="tpl-{{ template }} density-{{ plan.density }}" data-fit="normal">
+{% include "signature/cover.html.j2" %}
+<main class="flow">
+{% include "signature/journey.html.j2" %}
+{% for section in section_order %}
+{% include "signature/" ~ section ~ ".html.j2" %}
+{% endfor %}
+</main>
+{% include "signature/closing.html.j2" %}
+{% if quotation and quotation.state_mark %}<div class="qo-mark">{{ quotation.state_mark }}</div>{% endif %}
+</body>
+</html>

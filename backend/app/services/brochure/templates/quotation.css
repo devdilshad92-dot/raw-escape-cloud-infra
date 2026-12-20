@@ -1,0 +1,20 @@
+.qo { margin: 5mm 0 0; font-size: 9.5pt; line-height: 1.45; color: inherit; }
+.qo table { width: 100%; border-collapse: collapse; margin: 0 0 4mm; }
+.qo th, .qo td { padding: 1.8mm 2mm 1.8mm 0; border-bottom: 0.25mm solid rgba(128, 128, 128, 0.35); text-align: left; vertical-align: top; background: none; color: inherit; font-size: 9.5pt; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
+.qo th { font-weight: 600; }
+.qo-facts th { width: 24mm; white-space: nowrap; }
+.qo thead { display: table-header-group; }
+.qo .qo-keep { break-inside: avoid; }
+.qo tr { break-inside: avoid; }
+.qo .qo-num { text-align: right; padding-right: 0; padding-left: 2mm; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.qo .qo-total td { font-weight: 700; font-size: 11.5pt; border-bottom: 0.5mm solid currentColor; }
+.qo .qo-name { margin: 5mm 0 1.5mm; font-size: 12.5pt; line-height: 1.3; break-after: avoid; }
+.qo .qo-tag { margin-left: 2mm; padding: 0.6mm 2mm; border: 0.25mm solid currentColor; font-size: 8pt; font-weight: 600; }
+.qo .qo-text { margin: 0 0 2.5mm; }
+.qo .qo-notice { margin: 3mm 0 0; padding: 2.5mm 0 0; font-size: 9pt; }
+.qo .qo-state { margin: 0 0 3mm; font-weight: 700; }
+.qo-mark { position: fixed; top: -14mm; right: 0; z-index: 5; padding: 1mm 2.5mm; background: #FFFFFF; color: #8A1C1C; border: 0.3mm solid #8A1C1C; font-family: "Instrument Sans", sans-serif; font-size: 8pt; font-weight: 700; }
+.qo-terms ul { margin: 0 0 3mm; padding-left: 5mm; }
+.qo-terms li { margin: 0 0 1mm; }
+/* Magazine pages carry the brand name in that corner. */
+.sec-pricing ~ .qo-mark { right: 45mm; }
