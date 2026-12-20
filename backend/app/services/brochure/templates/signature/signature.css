@@ -225,6 +225,11 @@ s { opacity: 0.75; }
 .policy li { position: relative; padding-left: 5mm; }
 .policy li::before { content: ""; position: absolute; left: 0; top: 2.2mm; width: 2.4mm; border-top: 1.2pt solid var(--champagne); }
 
+/* ---------- Travel handbook ---------- */
+.handbook-facts td:first-child { width: 48mm; font-weight: 500; color: var(--stone); }
+.handbook-facts td { font-size: var(--size-body); color: var(--forest); }
+.handbook-facts + .lines, .handbook-notes { margin-top: 6mm; }
+
 /* ---------- Closing ---------- */
 .closing { page: cover; break-before: page; }
 .closing-photo { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }

@@ -34,6 +34,7 @@ from app.services.brochure.renderer import (
     html_to_pdf,
     pdf_cache_key,
     render_brochure_html,
+    render_handbook_html,
     render_quotation_html,
 )
 
@@ -211,6 +212,26 @@ async def quotation_pdf(
         db, trip, options, is_custom_quote=True, quotation=document, quotation_state=state
     )
     html = await run_in_threadpool(render_brochure_html, context, images, for_pdf=True)
+    return await _to_pdf(html)
+
+
+async def handbook_pdf(db: AsyncSession, trip: Trip, handbook: dict[str, Any]) -> bytes:
+    """Print a travel handbook. `handbook` is the booking's part, see services/handbooks.py."""
+    options = AdminBrochureRequest(
+        template="signature_editorial",
+        cover_layout="FULL_BLEED",
+        show_itinerary=True,
+        show_hotels=True,
+        show_packing_list=True,
+        show_pickup_points=True,
+    )
+    context, images, _today = await _prepare_brochure_context(
+        db, trip, options, is_custom_quote=False
+    )
+    images.gallery.clear()
+    html = await run_in_threadpool(
+        render_handbook_html, {**context, "handbook": handbook}, images
+    )
     return await _to_pdf(html)
 
 

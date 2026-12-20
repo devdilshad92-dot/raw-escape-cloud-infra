@@ -172,6 +172,31 @@ def render_brochure_html(
     )
 
 
+def render_handbook_html(context: dict[str, Any], images: BrochureImages) -> str:
+    """The travel handbook: Signature styling, no prices. `context["handbook"]` holds the trip."""
+    fetched = fetch_images(images.all_urls())
+    resolved = BrochureImages(
+        cover=_embedded(images.cover, fetched),
+        logo=_embedded(images.logo, fetched),
+        gallery=[],
+        stays=[_embedded(u, fetched) for u in images.stays],
+    )
+    return (
+        _jinja_env()
+        .get_template("signature/handbook.html.j2")
+        .render(
+            **context,
+            images=resolved,
+            plan=build_signature_plan(context, resolved),
+            palette=SIGNATURE_DESIGN.palette,
+            photo_position=photo_position,
+            font_faces_css=Markup(font_faces_css(inline=False)),
+            base_css=Markup(_read_css("signature/signature.css")),
+            template_css=Markup(SIGNATURE_DESIGN.css(accent=None)),
+        )
+    )
+
+
 def render_quotation_html(quotation: dict[str, Any]) -> str:
     """The plain quotation sheet, without photos."""
     return (
