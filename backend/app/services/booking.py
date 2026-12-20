@@ -472,16 +472,32 @@ async def _ensure_online_booking_enabled(db: AsyncSession) -> None:
     raise ConflictError(row[1] or DEFAULT_BOOKING_PAUSED_MESSAGE)
 
 
-async def _ensure_hold_allowance(db: AsyncSession, *, email: str, phone: str) -> None:
+async def _ensure_hold_allowance(
+    db: AsyncSession, *, batch_id: uuid.UUID, email: str, phone: str
+) -> None:
     """Stop one customer from keeping many unpaid holds and blocking seats for everyone else."""
     limit = get_settings().max_open_holds_per_customer
-    open_holds = await db.scalar(
-        select(func.count(Booking.id)).where(
-            or_(func.lower(Booking.lead_email) == email.lower(), Booking.lead_phone == phone),
-            Booking.status.in_([BookingStatus.RESERVED.value, BookingStatus.PAYMENT_PENDING.value]),
-            Booking.reserved_until > datetime.now(UTC),
+    same_email = func.lower(Booking.lead_email) == email.lower()
+    same_phone = Booking.lead_phone == phone
+    # The departure row is locked, so another checkout cannot allocate a second
+    # hold for this lead between this check and the insert.
+    open_holds, duplicate = (
+        await db.execute(
+            select(
+                func.count(Booking.id),
+                func.count(Booking.id).filter(Booking.batch_id == batch_id, same_email, same_phone),
+            ).where(
+                or_(same_email, same_phone),
+                Booking.status.in_(_EXPIRABLE_STATUSES),
+                Booking.reserved_until > datetime.now(UTC),
+            )
         )
-    )
+    ).one()
+    if duplicate:
+        raise ConflictError(
+            "You already have a seat hold for this departure. "
+            "Resume or cancel it, or wait for it to expire."
+        )
     if (open_holds or 0) >= limit:
         raise ConflictError(
             f"You already have {open_holds} unpaid reservations. Pay for or cancel one first."
@@ -510,6 +526,14 @@ async def create_seat_reservation(
     promo_input, referral_input, _ = _split_promo_and_referral(
         payload.promo_code, payload.referral_code
     )
+    # Serialize concurrent replays before looking up the idempotency key.
+    batch_res = await db.execute(
+        select(Batch)
+        .options(selectinload(Batch.trip))
+        .where(Batch.id == payload.batch_id)
+        .with_for_update()
+    )
+    batch = batch_res.scalar_one_or_none()
     effective_key = idempotency_key or payload.idempotency_key
     if effective_key:
         existing = await _load_booking_with_relations(db, idempotency_key=effective_key)
@@ -531,13 +555,6 @@ async def create_seat_reservation(
 
     await _ensure_online_booking_enabled(db)
 
-    batch_res = await db.execute(
-        select(Batch)
-        .options(selectinload(Batch.trip))
-        .where(Batch.id == payload.batch_id)
-        .with_for_update()
-    )
-    batch = batch_res.scalar_one_or_none()
     if batch is None or not batch.is_published or not is_trip_published_now(batch.trip):
         raise NotFoundError("Departure batch was not found.")
     ensure_trip_open_for_booking(batch.trip)
@@ -562,7 +579,9 @@ async def create_seat_reservation(
 
     # Release any expired holds on this batch inside the same locked transaction.
     await release_expired_reservations(db, batch_id=batch.id, auto_commit=False)
-    await _ensure_hold_allowance(db, email=payload.lead_email, phone=payload.lead_phone)
+    await _ensure_hold_allowance(
+        db, batch_id=batch.id, email=payload.lead_email, phone=payload.lead_phone
+    )
 
     # Price inside the locked transaction. The promo row is locked too (batch first, then
     # promo, on every path) so two reservations cannot both take a code's last use.
