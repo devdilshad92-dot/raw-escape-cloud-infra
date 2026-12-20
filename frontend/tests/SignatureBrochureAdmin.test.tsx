@@ -162,4 +162,56 @@ describe('Signature headings in settings', () => {
     const payload = brochureBrandingPayload(draft);
     expect(payload.ok && payload.value.brochureCopy).toEqual(copy);
   });
+
+  it('toggles, reorders, resets the picker list and edits section copy', () => {
+    function Host() {
+      const [draft, setDraft] = useState<AdminSettingsPayload>(
+        { brochurePhones: [] } as unknown as AdminSettingsPayload,
+      );
+      return (
+        <>
+          <AdminBrochureBrandingFieldset
+            draft={draft}
+            onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+          />
+          <pre data-testid="draft">{JSON.stringify(draft)}</pre>
+        </>
+      );
+    }
+    render(<Host />);
+    const section = screen.getByTestId('trip-brochure-section-settings');
+    const read = () => JSON.parse(screen.getByTestId('draft').textContent || '{}');
+
+    // Toggle section visibility off.
+    fireEvent.click(screen.getByLabelText('Show the brochure section on trip pages'));
+    expect(read().brochureSectionEnabled).toBe(false);
+
+    // Move Desert Royal up from default index 1 -> explicit list with Desert Royal first.
+    fireEvent.click(screen.getByRole('button', { name: 'Move Desert Royal up' }));
+    expect(read().brochurePickerTemplates[0]).toBe('DESERT_ROYAL');
+    expect(read().brochurePickerTemplates[1]).toBe('EMERALD_EXPEDITION');
+    expect(read().brochurePickerTemplates).not.toContain('SIGNATURE_EDITORIAL');
+
+    // Uncheck Emerald Expedition.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Emerald Expedition' }));
+    expect(read().brochurePickerTemplates).not.toContain('EMERALD_EXPEDITION');
+
+    // Reset back to null.
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to default' }));
+    expect(read().brochurePickerTemplates).toBeNull();
+
+    // Edit copy inputs and clear back to null.
+    fireEvent.change(screen.getByLabelText('Section heading'), { target: { value: 'PDF Guide' } });
+    fireEvent.change(screen.getByLabelText(/^Description/), { target: { value: 'See {trip}' } });
+    expect(read().brochureSectionCopy).toEqual({
+      heading: 'PDF Guide',
+      description: 'See {trip}',
+      downloadLabel: null,
+      tripDesignLabel: null,
+    });
+    fireEvent.change(screen.getByLabelText('Section heading'), { target: { value: '' } });
+    expect(read().brochureSectionCopy.heading).toBeNull();
+
+    expect(section).toHaveTextContent("The trip's own design is always offered first.");
+  });
 });
