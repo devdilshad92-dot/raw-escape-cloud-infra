@@ -18,12 +18,17 @@ from app.schemas.brochure import (
     BrochureDraftUpdateRequest,
     BrochureTemplate,
 )
+from app.schemas.brochure_analytics import BrochureDownloadSource
 from app.services.brochure.service import (
     admin_brochure_pdf,
     admin_brochure_preview_html,
     check_admin_brochure,
     check_brochure_rate_limit,
-    public_brochure_pdf,
+    public_brochure_with_trip_id,
+)
+from app.services.brochure_analytics import (
+    TRIP_DESIGN_EDITION,
+    record_public_brochure_download,
 )
 from app.services.brochure_drafts import create_draft, delete_draft, list_drafts, update_draft
 
@@ -63,14 +68,19 @@ async def download_public_brochure(
     db: Annotated[AsyncSession, Depends(get_db)],
     slug: Annotated[str, Path(max_length=160)],
     template: Annotated[BrochureTemplate | None, Query()] = None,
+    source: Annotated[BrochureDownloadSource, Query()] = "direct",
 ) -> Response:
     """Render a published trip's brochure from live catalog data (rate-limited per client IP).
 
     Uses the trip's saved theme unless `template` names another one. Hidden and unpublished
-    trips return 404.
+    trips return 404. Successful PDF responses (including render-cache hits) increment a
+    daily aggregate counter; browser-cache hits within 5 minutes do not reach the server.
     """
     check_brochure_rate_limit(f"ip:{request.client.host if request.client else 'unknown'}")
-    pdf, filename = await public_brochure_pdf(db, slug, template)
+    pdf, filename, trip_id = await public_brochure_with_trip_id(db, slug, template)
+    # Count only after the PDF is ready and right before returning it; never blocks downloads.
+    edition = template.upper() if template is not None else TRIP_DESIGN_EDITION
+    await record_public_brochure_download(db, trip_id=trip_id, edition=edition, source=source)
     # Availability changes as seats sell, so shared caches may only hold it briefly.
     return _pdf_response(pdf, filename, cache_control="public, max-age=300")
 

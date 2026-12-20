@@ -266,10 +266,10 @@ async def _admin_trip_by_slug(db: AsyncSession, slug: str) -> Trip:
     return trip
 
 
-async def public_brochure_pdf(
+async def public_brochure_with_trip_id(
     db: AsyncSession, slug: str, template: BrochureTemplate | None = None
-) -> tuple[bytes, str]:
-    """Return (pdf, filename) for a published trip using live catalog data only.
+) -> tuple[bytes, str, uuid.UUID]:
+    """Return (pdf, filename, trip_id) for a published trip using live catalog data only.
 
     Without `template`, the trip's saved brochure theme, cover layout and sections apply.
     """
@@ -295,7 +295,18 @@ async def public_brochure_pdf(
         for_pdf=True,
         is_custom_quote=False,
     )
-    return await _to_pdf(html, "standard"), brochure_filename(trip.slug, None)
+    return await _to_pdf(html, "standard"), brochure_filename(trip.slug, None), trip.id
+
+
+async def public_brochure_pdf(
+    db: AsyncSession, slug: str, template: BrochureTemplate | None = None
+) -> tuple[bytes, str]:
+    """Return (pdf, filename) for a published trip using live catalog data only.
+
+    Without `template`, the trip's saved brochure theme, cover layout and sections apply.
+    """
+    pdf, filename, _trip_id = await public_brochure_with_trip_id(db, slug, template)
+    return pdf, filename
 
 
 async def admin_brochure_pdf(
