@@ -6,6 +6,8 @@ import {
   themeTemplateKey,
   type BrochureTemplateKey,
 } from '../../types/brochure';
+import type { BrochureSectionCopy } from '../../types/landing';
+import { DEFAULT_BROCHURE_SECTION_COPY } from '../../utils/brochureBranding';
 import { TopPickBadge } from '../common/TopPickBadge';
 import { saveBlob } from '../../utils/download';
 
@@ -16,6 +18,29 @@ interface BrochureDownloadProps {
   featuredTemplate?: string | null;
   /** CMS badge text for the recommended edition, e.g. "Top Pick". */
   featuredBadgeLabel?: string | null;
+  /** When false, hide the section entirely. */
+  enabled?: boolean;
+  /** Ordered BrochureTheme values (e.g. "DESERT_ROYAL"); null/omitted keeps the default list. */
+  pickerTemplates?: string[] | null;
+  /** Optional CMS wording overrides; `{trip}` in `description` expands to `tripTitle`. */
+  copy?: Partial<Record<keyof BrochureSectionCopy, string | null>> | null;
+}
+
+const TEMPLATE_BY_KEY = new Map(BROCHURE_TEMPLATES.map((t) => [t.key, t]));
+
+function relativeLuminance(hex: string): number {
+  const clean = hex.replace('#', '');
+  if (!/^[0-9a-f]{6}$/i.test(clean)) return 1;
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const channel = parseInt(clean.slice(i, i + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Pick whichever of paper/ink is darker so dark-paper editions stay visible on light chips. */
+function darkerSwatch(swatch: [string, string, string]): string {
+  return relativeLuminance(swatch[0]) <= relativeLuminance(swatch[1]) ? swatch[0] : swatch[1];
 }
 
 /**
@@ -26,20 +51,41 @@ export function BrochureDownload({
   tripTitle,
   featuredTemplate,
   featuredBadgeLabel,
+  enabled,
+  pickerTemplates,
+  copy,
 }: BrochureDownloadProps) {
   const featured = featuredTemplate ? themeTemplateKey(featuredTemplate) : null;
   const badgeLabel = featuredBadgeLabel?.trim() || DEFAULT_FEATURED_BADGE_LABEL;
-  // Recommended edition first, then the rest in catalogue order.
-  // Raw Escape Signature stays a team choice until it is featured; a trip saved with it already
-  // downloads that way through the first option.
-  const options = BROCHURE_TEMPLATES.filter((t) => !t.signature || t.key === featured).sort(
-    (a, b) => Number(b.key === featured) - Number(a.key === featured),
-  );
   const headingId = useId();
   // null = the edition the team designed for this trip (its saved brochure theme).
   const [template, setTemplate] = useState<BrochureTemplateKey | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  if (enabled === false) return null;
+
+  // Custom list: keep exact order (skip unknown keys), then move featured first if present.
+  // Default (null/undefined): every non-signature edition, plus signature only when featured.
+  const baseOptions = Array.isArray(pickerTemplates)
+    ? pickerTemplates
+        .map((theme) => TEMPLATE_BY_KEY.get(theme.toLowerCase() as BrochureTemplateKey))
+        .filter((item): item is (typeof BROCHURE_TEMPLATES)[number] => Boolean(item))
+        .filter((item, index, list) => list.findIndex((other) => other.key === item.key) === index)
+    : BROCHURE_TEMPLATES.filter((t) => !t.signature || t.key === featured);
+  const options = [...baseOptions].sort(
+    (a, b) => Number(b.key === featured) - Number(a.key === featured),
+  );
+
+  const heading = copy?.heading?.trim() || DEFAULT_BROCHURE_SECTION_COPY.heading;
+  const description = (
+    copy?.description?.trim() || DEFAULT_BROCHURE_SECTION_COPY.description
+  ).replaceAll('{trip}', tripTitle);
+  const downloadLabel = copy?.downloadLabel?.trim() || DEFAULT_BROCHURE_SECTION_COPY.downloadLabel;
+  const tripDesignLabel =
+    featured === 'signature_editorial'
+      ? 'Made for this trip'
+      : copy?.tripDesignLabel?.trim() || DEFAULT_BROCHURE_SECTION_COPY.tripDesignLabel;
 
   const handleDownload = async () => {
     setIsDownloading(true);
@@ -65,12 +111,9 @@ export function BrochureDownload({
     >
       <div className="flex flex-col gap-gutter-xs">
         <h2 id={headingId} className="font-headline text-headline-sm text-on-surface">
-          Trip Brochure
+          {heading}
         </h2>
-        <p className="font-body text-body-md text-on-surface-variant">
-          A print-ready PDF of {tripTitle} with the itinerary, inclusions, departures and a QR
-          code back to this page. Handy for sharing with your group.
-        </p>
+        <p className="font-body text-body-md text-on-surface-variant">{description}</p>
       </div>
 
       <fieldset className="flex flex-wrap gap-gutter-xs">
@@ -90,7 +133,7 @@ export function BrochureDownload({
             onChange={() => setTemplate(null)}
             className="sr-only"
           />
-          {featured === 'signature_editorial' ? 'Made for this trip' : 'Signature edition'}
+          {tripDesignLabel}
         </label>
         {options.map((option) => (
           <label
@@ -116,7 +159,7 @@ export function BrochureDownload({
             <span
               aria-hidden="true"
               className="w-3 h-3 rounded-sm border border-outline-variant shrink-0"
-              style={{ background: option.swatch[1] }}
+              style={{ background: darkerSwatch(option.swatch) }}
             />
             {option.key === featured && (
               <TopPickBadge label={badgeLabel} tone={template === option.key ? 'onDark' : 'onLight'} />
@@ -132,7 +175,7 @@ export function BrochureDownload({
           disabled={isDownloading}
           className="self-start min-h-[48px] px-gutter-xl rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 transition-colors disabled:opacity-60 disabled:cursor-wait"
         >
-          {isDownloading ? 'Preparing brochure…' : 'Download Luxury Brochure (PDF)'}
+          {isDownloading ? 'Preparing brochure…' : downloadLabel}
         </button>
         {error && (
           <p role="alert" className="font-body text-body-sm text-error">
