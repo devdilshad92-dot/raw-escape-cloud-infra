@@ -237,6 +237,23 @@ class QuotationResponse(CamelModel):
     updated_at: datetime
 
 
+class QuotationAnalyticsResponse(CamelModel):
+    """Quotations first sent in the last `days` days and how far each one got."""
+
+    days: int
+    sent: int
+    opened: int
+    downloaded: int
+    changes_requested: int
+    # Every accepted quotation, including those staff recorded.
+    accepted: int
+    accepted_online: int
+    declined: int
+    accepted_total_inr: int
+    median_hours_to_open: float | None
+    median_hours_to_accept: float | None
+
+
 QuotationLinkState = Literal["OPEN", "EXPIRED", "ACCEPTED", "DECLINED", "UPDATING"]
 
 

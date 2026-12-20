@@ -8,6 +8,7 @@ from app.api.deps.auth import require_roles
 from app.core.database import get_db
 from app.models import AdminRoleSlug, AdminUser
 from app.schemas.quotations import (
+    QuotationAnalyticsResponse,
     QuotationCreateRequest,
     QuotationEventResponse,
     QuotationResponse,
@@ -16,6 +17,7 @@ from app.schemas.quotations import (
     QuotationUpdateRequest,
 )
 from app.services.brochure.service import check_brochure_rate_limit
+from app.services.quotation_analytics import quotation_analytics
 from app.services.quotation_documents import quotation_pdf_for
 from app.services.quotation_links import list_events, share_quotation, unshare_quotation
 from app.services.quotations import (
@@ -52,6 +54,15 @@ async def admin_list_quotations(
     status_filter: Annotated[QuotationStatusFilter | None, Query(alias="status")] = None,
 ) -> list[QuotationResponse]:
     return await list_quotations(db, lead_id=lead_id, status=status_filter)
+
+
+@admin_quotations_router.get("/analytics", response_model=QuotationAnalyticsResponse)
+async def admin_quotation_analytics(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+    days: Annotated[int, Query(ge=1, le=730)] = 90,
+) -> QuotationAnalyticsResponse:
+    return await quotation_analytics(db, days=days)
 
 
 @admin_quotations_router.get("/{quotation_id}", response_model=QuotationResponse)

@@ -201,3 +201,37 @@ async def test_replies_are_rate_limited(client: AsyncClient, db_session: AsyncSe
     ]
     assert codes[:10] == [200] * 10
     assert codes[10] == 429
+
+
+@pytest.mark.asyncio
+async def test_analytics_count_each_quotation_once(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    quote, token, headers = await _shared(client, db_session)
+    url = f"{URL}/analytics"
+    start = (await client.get(url, headers=headers)).json()
+    assert (start["sent"], start["opened"], start["accepted"]) == (1, 0, 0)
+    assert start["medianHoursToOpen"] is None
+
+    await _open(client, token)
+    for _ in range(2):
+        await client.post(f"{PUBLIC}/pdf", json={"token": token})
+    await client.post(
+        f"{PUBLIC}/request-changes",
+        json={"token": token, "revision": 1, "message": "Please add a rest day."},
+    )
+    assert (await client.post(f"{PUBLIC}/accept", json=_accept(token))).status_code == 200
+    done = (await client.get(url, headers=headers)).json()
+    assert {k: done[k] for k in ("sent", "opened", "downloaded", "changesRequested")} == {
+        "sent": 1,
+        "opened": 1,
+        "downloaded": 1,
+        "changesRequested": 1,
+    }
+    assert (done["accepted"], done["acceptedOnline"]) == (1, 1)
+    assert done["acceptedTotalInr"] == quote["totalInr"]
+    assert done["medianHoursToAccept"] == 0.0
+
+    assert (await client.get(url, headers=headers, params={"days": 0})).status_code == 422
+    _, finance = await _make_admin(db_session, AdminRoleSlug.FINANCE_MANAGER)
+    assert (await client.get(url, headers=finance)).status_code == 403
