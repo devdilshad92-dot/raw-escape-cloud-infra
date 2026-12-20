@@ -758,6 +758,9 @@ export function AdminDashboardPage() {
                   settings={settings}
                   getToken={getValidAccessToken}
                   onSaved={(updated) => setSettings(updated)}
+                  onOpenBrochureStudio={
+                    capabilities.canGenerateBrochures ? () => openTab('brochures') : undefined
+                  }
                 />
               )}
 
@@ -822,6 +825,9 @@ export function AdminDashboardPage() {
                   getToken={getValidAccessToken}
                   featuredTemplate={featuredTemplate}
                   featuredBadgeLabel={featuredBadgeLabel}
+                  settings={settings}
+                  canManageSettings={capabilities.canManageSettings}
+                  onSettingsSaved={setSettings}
                 />
               )}
 
