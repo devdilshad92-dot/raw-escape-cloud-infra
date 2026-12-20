@@ -1,5 +1,9 @@
 import { useId } from 'react';
-import type { AdminSettingsPayload, BrochureSectionCopyDraft } from '../../../types/admin';
+import type {
+  AdminSettingsPayload,
+  AdminTrip,
+  BrochureSectionCopyDraft,
+} from '../../../types/admin';
 import { DEFAULT_FEATURED_BADGE_LABEL } from '../../../types/brochure';
 import type { BrochureDisplayMode, BrochurePresentation } from '../../../types/landing';
 import {
@@ -12,10 +16,15 @@ import {
   MAX_FEATURED_BADGE_LABEL,
   MIN_BROCHURE_ALTERNATIVES,
 } from '../../../utils/brochureBranding';
+import { BrochureCustomerPreview } from './BrochureCustomerPreview';
 
 interface BrochureCustomerSettingsPanelProps {
   draft: AdminSettingsPayload;
   onChange: (patch: Partial<AdminSettingsPayload>) => void;
+  trips: AdminTrip[];
+  getToken: () => Promise<string | null>;
+  /** Mounts the live preview iframe only while the tab is active (default: true). */
+  previewActive?: boolean;
 }
 
 const INPUT_CLASS =
@@ -48,6 +57,9 @@ const DISPLAY_MODE_OPTIONS: {
 export function BrochureCustomerSettingsPanel({
   draft,
   onChange,
+  trips,
+  getToken,
+  previewActive = true,
 }: BrochureCustomerSettingsPanelProps) {
   const modeGroupName = useId();
   const sectionEnabled = draft.brochureSectionEnabled ?? true;
@@ -299,8 +311,11 @@ export function BrochureCustomerSettingsPanel({
         </div>
       </div>
 
-      {/* Reserved right-hand column for the live customer brochure section preview (Batch 2). */}
-      <div data-slot="customer-preview" className="min-w-0" />
+      <div data-slot="customer-preview" className="min-w-0 lg:sticky lg:top-6">
+        {previewActive && (
+          <BrochureCustomerPreview draft={draft} trips={trips} getToken={getToken} />
+        )}
+      </div>
     </div>
   );
 }

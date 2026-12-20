@@ -175,6 +175,8 @@ describe('Signature headings in settings', () => {
           <BrochureCustomerSettingsPanel
             draft={draft}
             onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+            trips={[]}
+            getToken={async () => 'tok'}
           />
           <BrochureEditionsPanel
             draft={draft}

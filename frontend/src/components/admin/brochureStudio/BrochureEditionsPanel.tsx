@@ -1,6 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useEscapeKey } from '../../../hooks/useEscapeKey';
-import { fetchAdminBrochurePreview } from '../../../services/brochureApi';
+import { useEffect, useId, useMemo, useState } from 'react';
 import type { AdminSettingsPayload, AdminTrip } from '../../../types/admin';
 import {
   BROCHURE_TEMPLATES,
@@ -12,8 +10,9 @@ import {
 } from '../../../types/brochure';
 import { defaultBrochurePickerThemes } from '../../../utils/brochureBranding';
 import { BrochureCoverSwatch } from '../../brochure/BrochureTemplatePicker';
-import { CloseIcon } from '../../common/Icons';
 import { TopPickBadge } from '../../common/TopPickBadge';
+import { BrochureCustomerPreview } from './BrochureCustomerPreview';
+import { BrochureHtmlPreviewDialog } from './BrochureHtmlPreviewDialog';
 
 interface BrochureEditionsPanelProps {
   draft: AdminSettingsPayload;
@@ -24,7 +23,6 @@ interface BrochureEditionsPanelProps {
 }
 
 const VALID_THEMES = new Set<BrochureTheme>(BROCHURE_TEMPLATES.map((t) => templateTheme(t.key)));
-const PREVIEW_DOCUMENT_WIDTH = 860;
 const TOP_PICK_HIDE_BLOCKED = 'Choose another Top Pick before hiding this edition.';
 
 function normalizeVisibleThemes(raw: BrochureTheme[] | null | undefined): BrochureTheme[] | null {
@@ -47,13 +45,12 @@ export function BrochureEditionsPanel({
   getToken,
   onOpenInStudio,
 }: BrochureEditionsPanelProps) {
+  const customerPreviewId = useId();
   const publishedTrips = useMemo(() => trips.filter((trip) => trip.isPublished), [trips]);
   const [selectedTripId, setSelectedTripId] = useState<string>(publishedTrips[0]?.id ?? '');
+  const [showCustomerPreview, setShowCustomerPreview] = useState(false);
   const [blockMessage, setBlockMessage] = useState<string | null>(null);
   const [previewOption, setPreviewOption] = useState<BrochureTemplateOption | null>(null);
-  const [previewHtml, setPreviewHtml] = useState<string | null>(null);
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const [previewError, setPreviewError] = useState<string | null>(null);
 
   useEffect(() => {
     if (publishedTrips.length === 0) {
@@ -123,45 +120,27 @@ export function BrochureEditionsPanel({
     onChange({ brochurePickerTemplates: null });
   };
 
-  useEscapeKey(Boolean(previewOption), () => {
-    if (previewOption) setPreviewOption(null);
-  });
-
-  useEffect(() => {
-    if (!previewOption || !selectedTrip) return;
-    const controller = new AbortController();
-    setPreviewLoading(true);
-    setPreviewError(null);
-    setPreviewHtml(null);
-
-    void (async () => {
-      try {
-        const token = await getToken();
-        if (controller.signal.aborted) return;
-        if (!token) {
-          throw new Error('Your session has ended. Sign in again.');
-        }
-        const html = await fetchAdminBrochurePreview(
-          token,
-          selectedTrip.id,
-          { template: previewOption.key },
-          controller.signal,
-        );
-        if (!controller.signal.aborted) setPreviewHtml(html);
-      } catch (err) {
-        if (!controller.signal.aborted) {
-          setPreviewError(err instanceof Error ? err.message : 'Unable to render the preview.');
-        }
-      } finally {
-        if (!controller.signal.aborted) setPreviewLoading(false);
-      }
-    })();
-
-    return () => controller.abort();
-  }, [getToken, previewOption, selectedTrip]);
-
   return (
     <div data-testid="featured-brochure-settings" className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
+        <div className="flex justify-start">
+          <button
+            type="button"
+            aria-expanded={showCustomerPreview}
+            aria-controls={customerPreviewId}
+            onClick={() => setShowCustomerPreview((prev) => !prev)}
+            className="min-h-[40px] rounded-lg border border-admin-gray-200 bg-white px-3.5 font-label text-label-sm text-admin-gray-900 hover:bg-admin-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-green-700"
+          >
+            {showCustomerPreview ? 'Hide customer preview' : 'Show customer preview'}
+          </button>
+        </div>
+        {showCustomerPreview && (
+          <div id={customerPreviewId}>
+            <BrochureCustomerPreview draft={draft} trips={trips} getToken={getToken} />
+          </div>
+        )}
+      </div>
+
       <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-admin-gray-200 bg-white p-4">
         <div className="min-w-0">
           <h3 className="font-headline text-title-md text-admin-gray-900">Editions</h3>
@@ -325,62 +304,14 @@ export function BrochureEditionsPanel({
         })}
       </ul>
 
-      {previewOption && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Preview ${previewOption.label}`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-6"
-          onClick={() => setPreviewOption(null)}
-        >
-          <div
-            className="flex h-[85vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-admin-gray-200 bg-white shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-3 border-b border-admin-gray-200 px-4 py-3">
-              <div className="min-w-0">
-                <h4 className="truncate font-semibold text-sm text-admin-gray-900">
-                  {previewOption.label}
-                </h4>
-                {selectedTrip && (
-                  <p className="truncate font-mono text-[12px] text-admin-gray-500">
-                    {selectedTrip.title}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                aria-label="Close preview"
-                onClick={() => setPreviewOption(null)}
-                className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-admin-gray-200 bg-white text-admin-gray-800 hover:bg-admin-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-green-700"
-              >
-                <CloseIcon className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="relative flex-1 overflow-auto bg-admin-gray-100">
-              {previewLoading && (
-                <p className="p-6 font-body text-body-md text-admin-gray-600">
-                  Preparing preview…
-                </p>
-              )}
-              {previewError && (
-                <p role="alert" className="p-6 font-body text-body-md text-error">
-                  {previewError}
-                </p>
-              )}
-              {previewHtml && !previewLoading && (
-                <iframe
-                  title={`Brochure preview: ${previewOption.label}`}
-                  sandbox=""
-                  srcDoc={previewHtml}
-                  style={{ width: PREVIEW_DOCUMENT_WIDTH }}
-                  className="mx-auto block h-full min-h-[36rem] border-0 bg-white"
-                />
-              )}
-            </div>
-          </div>
-        </div>
+      {previewOption && selectedTrip && (
+        <BrochureHtmlPreviewDialog
+          trip={selectedTrip}
+          template={previewOption.key}
+          label={previewOption.label}
+          getToken={getToken}
+          onClose={() => setPreviewOption(null)}
+        />
       )}
     </div>
   );

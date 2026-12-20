@@ -149,7 +149,13 @@ export function AdminBrochureStudioSection({
       {showSettingsTabs && (
         <>
           <StudioTabPanel idBase={tabIds} tabKey="customer" active={activeTab === 'customer'}>
-            <BrochureCustomerSettingsPanel draft={draft} onChange={update} />
+            <BrochureCustomerSettingsPanel
+              draft={draft}
+              onChange={update}
+              trips={trips}
+              getToken={getToken}
+              previewActive={activeTab === 'customer'}
+            />
           </StudioTabPanel>
 
           <StudioTabPanel idBase={tabIds} tabKey="editions" active={activeTab === 'editions'}>
