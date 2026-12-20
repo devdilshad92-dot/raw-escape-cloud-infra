@@ -159,7 +159,7 @@ describe('BrochureDownload (trek detail)', () => {
 
     await waitFor(() => expect(createObjectURL).toHaveBeenCalledTimes(1));
     expect(String(fetchSpy.mock.calls[0][0])).toBe(
-      '/api/public/trips/netravathi-peak/brochure.pdf?template=midnight_expedition',
+      '/api/public/trips/netravathi-peak/brochure.pdf?template=midnight_expedition&source=selector',
     );
     expect(screen.getByRole('button', { name: 'Download Luxury Brochure (PDF)' })).toBeEnabled();
   });

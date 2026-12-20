@@ -184,7 +184,11 @@ describe('BrochureDownload section settings', () => {
     // One-tap alternative downloads its edition and shows per-button busy state.
     const desertBtn = screen.getByRole('button', { name: 'Desert Royal' });
     fireEvent.click(desertBtn);
-    expect(mockedFetchPublicBrochure).toHaveBeenCalledWith('kedarkantha', 'desert_royal');
+    expect(mockedFetchPublicBrochure).toHaveBeenCalledWith(
+      'kedarkantha',
+      'desert_royal',
+      'alternative',
+    );
     expect(desertBtn).toHaveTextContent('Preparing brochure…');
     expect(screen.getByRole('button', { name: 'Download Luxury Brochure (PDF)' })).toBeDisabled();
 
@@ -193,6 +197,39 @@ describe('BrochureDownload section settings', () => {
       expect(mockedSaveBlob).toHaveBeenCalledTimes(1);
     });
     expect(screen.getByRole('button', { name: 'Desert Royal' })).toBeEnabled();
+
+    // Expanded edition sends "expanded", and featured button sends "featured".
+    mockedFetchPublicBrochure.mockResolvedValue({
+      blob: new Blob(['pdf']),
+      filename: 'kedarkantha.pdf',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Alpine Snow' }));
+    expect(mockedFetchPublicBrochure).toHaveBeenLastCalledWith(
+      'kedarkantha',
+      'alpine_snow',
+      'expanded',
+    );
+    await waitFor(() => expect(mockedSaveBlob).toHaveBeenCalledTimes(2));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download Luxury Brochure (PDF)' }));
+    expect(mockedFetchPublicBrochure).toHaveBeenLastCalledWith(
+      'kedarkantha',
+      'nomad_journal',
+      'featured',
+    );
+    await waitFor(() => expect(mockedSaveBlob).toHaveBeenCalledTimes(3));
+  });
+
+  it('passes selector source when downloading from ALL mode', async () => {
+    mockedFetchPublicBrochure.mockResolvedValueOnce({
+      blob: new Blob(['pdf']),
+      filename: 'kedarkantha.pdf',
+    });
+
+    render(<BrochureDownload slug="kedarkantha" tripTitle="Kedarkantha Trek" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Download Luxury Brochure (PDF)' }));
+    expect(mockedFetchPublicBrochure).toHaveBeenCalledWith('kedarkantha', null, 'selector');
+    await waitFor(() => expect(mockedSaveBlob).toHaveBeenCalledTimes(1));
   });
 
   it('falls back to trip design without badge when Top Pick is not offered, and hides empty disclosure', () => {

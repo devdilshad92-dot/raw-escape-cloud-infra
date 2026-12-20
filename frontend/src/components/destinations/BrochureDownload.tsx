@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { fetchPublicBrochure } from '../../services/brochureApi';
+import type { BrochureDownloadSource } from '../../types/brochureAnalytics';
 import {
   BROCHURE_TEMPLATES,
   DEFAULT_FEATURED_BADGE_LABEL,
@@ -150,7 +151,10 @@ export function BrochureDownload({
 
   const isBusyAny = downloadingKey !== null;
 
-  const handleDownload = async (target: BrochureTemplateKey | null) => {
+  const handleDownload = async (
+    target: BrochureTemplateKey | null,
+    source: BrochureDownloadSource,
+  ) => {
     if (onPreviewDownload) {
       onPreviewDownload(target);
       return;
@@ -159,7 +163,7 @@ export function BrochureDownload({
     setDownloadingKey(key);
     setError(null);
     try {
-      const file = await fetchPublicBrochure(slug, target);
+      const file = await fetchPublicBrochure(slug, target, source);
       saveBlob(file.blob, file.filename);
     } catch (err) {
       setError(
@@ -172,14 +176,17 @@ export function BrochureDownload({
     }
   };
 
-  const renderAlternativeButton = (choice: DownloadChoice) => {
+  const renderAlternativeButton = (
+    choice: DownloadChoice,
+    source: Extract<BrochureDownloadSource, 'alternative' | 'expanded'>,
+  ) => {
     const isBusy = downloadingKey === choice.id;
     return (
       <button
         key={choice.id}
         type="button"
         disabled={isBusyAny}
-        onClick={() => void handleDownload(choice.template)}
+        onClick={() => void handleDownload(choice.template, source)}
         className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-between gap-gutter-sm px-gutter-sm py-2 rounded-md border border-outline-variant bg-surface text-left text-on-surface hover:bg-surface-container transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60 disabled:cursor-wait"
       >
         <span className="flex items-start gap-gutter-xs min-w-0">
@@ -314,7 +321,7 @@ export function BrochureDownload({
           <div className="flex flex-col gap-gutter-xs">
             <button
               type="button"
-              onClick={() => void handleDownload(template)}
+              onClick={() => void handleDownload(template, 'selector')}
               disabled={isBusyAny}
               className="self-start min-h-[48px] px-gutter-xl rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-60 disabled:cursor-wait"
             >
@@ -355,7 +362,7 @@ export function BrochureDownload({
               )}
               <button
                 type="button"
-                onClick={() => void handleDownload(featuredTemplateKey)}
+                onClick={() => void handleDownload(featuredTemplateKey, 'featured')}
                 disabled={isBusyAny}
                 className="mt-1 w-full sm:w-auto sm:self-start min-h-[44px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg hover:bg-primary/90 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-60 disabled:cursor-wait"
               >
@@ -370,7 +377,7 @@ export function BrochureDownload({
                 {alternativesLabel}
               </h3>
               <div className="flex flex-col sm:flex-row sm:flex-wrap gap-gutter-xs">
-                {visibleAlternatives.map(renderAlternativeButton)}
+                {visibleAlternatives.map((choice) => renderAlternativeButton(choice, 'alternative'))}
               </div>
               {remainingAlternatives.length > 0 && (
                 <>
@@ -379,7 +386,7 @@ export function BrochureDownload({
                     hidden={!showAll}
                     className={showAll ? 'flex flex-col sm:flex-row sm:flex-wrap gap-gutter-xs' : 'hidden'}
                   >
-                    {remainingAlternatives.map(renderAlternativeButton)}
+                    {remainingAlternatives.map((choice) => renderAlternativeButton(choice, 'expanded'))}
                   </div>
                   <button
                     type="button"

@@ -4,6 +4,7 @@ import type {
   BrochureDraft,
   BrochureTemplateKey,
 } from '../types/brochure';
+import type { BrochureDownloadSource } from '../types/brochureAnalytics';
 import { filenameFromContentDisposition } from '../utils/download';
 import { adminRequest } from './adminCmsApi';
 import { ApiError, apiFetch, readErrorEnvelope } from './apiError';
@@ -22,9 +23,14 @@ export interface BrochureFile {
 export async function fetchPublicBrochure(
   slug: string,
   template?: BrochureTemplateKey | null,
+  source?: BrochureDownloadSource,
 ): Promise<BrochureFile> {
   // Without a template the trip's saved brochure theme is used.
-  const query = template ? `?${new URLSearchParams({ template })}` : '';
+  const params = new URLSearchParams();
+  if (template) params.set('template', template);
+  if (source) params.set('source', source);
+  const qs = params.toString();
+  const query = qs ? `?${qs}` : '';
   const response = await apiFetch(
     `${API_BASE_URL}/api/public/trips/${encodeURIComponent(slug)}/brochure.pdf${query}`,
     { headers: { Accept: 'application/pdf' } },
