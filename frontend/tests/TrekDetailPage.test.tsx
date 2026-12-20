@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MotionConfig } from 'framer-motion';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { onTestFinished, vi } from 'vitest';
@@ -382,9 +382,13 @@ describe('TrekDetailPage', () => {
 
     const { unmount } = renderTrekDetail();
     expect(await screen.findByRole('heading', { name: 'How to Reach' })).toBeInTheDocument();
-    expect(screen.getByTestId('how-to-reach-bus')).toHaveTextContent('By BusKSRTC to Kottigehara');
-    expect(screen.getByTestId('how-to-reach-air')).toHaveTextContent('Mangaluru airport');
-    expect(screen.queryByTestId('how-to-reach-train')).not.toBeInTheDocument();
+    // One tab per configured way to travel; the others are left out.
+    const modes = screen.getByRole('tablist', { name: 'Travel modes' });
+    expect(within(modes).getAllByRole('tab')).toHaveLength(2);
+    fireEvent.click(within(modes).getByRole('tab', { name: 'By Bus' }));
+    expect(await screen.findByTestId('how-to-reach-bus')).toHaveTextContent('KSRTC to Kottigehara');
+    fireEvent.click(within(modes).getByRole('tab', { name: 'By Air' }));
+    expect(await screen.findByTestId('how-to-reach-air')).toHaveTextContent('Mangaluru airport');
     expect(screen.getByRole('heading', { name: 'Cancellation Policy' })).toBeInTheDocument();
     expect(screen.getByText(/No refund after 7 days/)).toBeInTheDocument();
     unmount();

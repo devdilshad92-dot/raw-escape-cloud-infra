@@ -120,7 +120,8 @@ describe('BookingConfirmationPage', () => {
     expect(await screen.findByText('Copied')).toBeInTheDocument();
 
     // On phones the floating pill would cover the pass, so it shows from tablet width up.
-    expect(screen.getByRole('link', { name: 'Chat on WhatsApp' })).toHaveClass(
+    // The wrapper around the link carries the position and visibility.
+    expect(screen.getByRole('link', { name: 'Chat on WhatsApp' }).parentElement).toHaveClass(
       'hidden',
       'md:inline-flex',
     );

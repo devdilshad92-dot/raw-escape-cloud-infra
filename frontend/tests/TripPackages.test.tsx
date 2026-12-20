@@ -385,7 +385,8 @@ describe('package at checkout', () => {
     mockPublicApi();
     renderAt('/book/batch-38?package=kochi');
     await screen.findByLabelText('Package');
-    expect(screen.getByRole('link', { name: 'Chat on WhatsApp' })).toHaveClass(
+    // The wrapper around the link carries the position and visibility.
+    expect(screen.getByRole('link', { name: 'Chat on WhatsApp' }).parentElement).toHaveClass(
       'hidden',
       'md:inline-flex',
     );

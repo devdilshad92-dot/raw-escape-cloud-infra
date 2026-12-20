@@ -170,7 +170,8 @@ describe('action bar on the trek page', () => {
     const footer = screen.getByRole('contentinfo');
     expect(main.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // On phones the bar carries WhatsApp; the float is hidden there and lifted above the bar.
-    expect(screen.getByRole('link', { name: 'Chat on WhatsApp' })).toHaveClass(
+    // The wrapper around the link carries the position and visibility.
+    expect(screen.getByRole('link', { name: 'Chat on WhatsApp' }).parentElement).toHaveClass(
       'hidden',
       'md:inline-flex',
       'md:bottom-28',
