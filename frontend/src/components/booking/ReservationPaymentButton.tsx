@@ -30,6 +30,17 @@ export function ReservationPaymentButton({
   const [message, setMessage] = useState<string | null>(null);
   const busy = phase === 'opening' || phase === 'verifying';
 
+  // The server may already hold a payment the browser lost track of (closed window, network
+  // error). Reload the booking so the page stops offering a second payment.
+  const recheck = async () => {
+    try {
+      const fresh = await fetchBookingByReference(booking.publicReference, auth);
+      if (fresh.status !== 'RESERVED') onUpdated(fresh);
+    } catch {
+      // Keep the current message; the Refresh Status button can try again.
+    }
+  };
+
   const pay = async () => {
     setPhase('opening');
     setMessage(null);
@@ -75,12 +86,14 @@ export function ReservationPaymentButton({
                 setMessage(
                   'Payment received; waiting for the bank to confirm. Do not pay again.',
                 );
+                await recheck();
                 return;
               }
               setPhase('failed');
               setMessage(
                 `Payment status: ${verified.paymentStatus}. Please try again.`,
               );
+              await recheck();
             } catch (err) {
               setPhase('failed');
               setMessage(
@@ -88,10 +101,14 @@ export function ReservationPaymentButton({
                   ? err.message
                   : 'We could not check this payment.',
               );
+              await recheck();
             }
           },
           modal: {
-            ondismiss: () => setPhase((p) => (p === 'opening' ? 'idle' : p)),
+            ondismiss: () => {
+              setPhase((p) => (p === 'opening' ? 'idle' : p));
+              void recheck();
+            },
           },
         },
         (failure) => {
@@ -99,6 +116,7 @@ export function ReservationPaymentButton({
           setMessage(
             failure.error?.description || 'The payment did not go through.',
           );
+          void recheck();
         },
       );
       if (!opened) {

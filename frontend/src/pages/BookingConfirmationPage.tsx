@@ -380,6 +380,11 @@ export function BookingConfirmationPage() {
                     bookingReference={booking.publicReference}
                   />
                 </>
+              ) : booking.status === 'PAYMENT_PENDING' ? (
+                <p role="status" className="text-sm text-on-surface-variant">
+                  We have your payment and are waiting for the bank to confirm it. Do not pay
+                  again. Use Refresh Status to check.
+                </p>
               ) : (
                 <Link
                   to="/destinations"

@@ -204,6 +204,7 @@ describe('BookingConfirmationPage', () => {
     renderConfirmation('/booking/RE-CONFIRM99?token=signed-tok');
 
     expect(await screen.findByText('PAYMENT PENDING')).toBeInTheDocument();
+    expect(screen.getByText(/Do not pay\s+again/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Refresh Status' }));
     await waitFor(() => {
