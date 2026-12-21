@@ -1,3 +1,5 @@
+import { ResumeHold } from '../components/checkout/ResumeHold';
+import { forgetHold, readHold, rememberHold } from '../utils/checkoutHold';
 import { seatsLeftLabel } from '../utils/batchSeats';
 import { buildBookingLookupQuery } from '../utils/bookingLookup';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -88,6 +90,16 @@ function generateIdempotencyKey(): string {
  */
 export function CheckoutPage() {
   const { batchId = '' } = useParams<{ batchId: string }>();
+  return <BatchCheckout key={batchId} batchId={batchId} />;
+}
+
+function BatchCheckout({ batchId }: { batchId: string }) {
+  const [savedHold, setSavedHold] = useState(() => readHold(batchId));
+  useEffect(() => {
+    if (!savedHold) return;
+    const timeout = window.setTimeout(() => setSavedHold(null), Math.max(0, savedHold.expires - Date.now()));
+    return () => window.clearTimeout(timeout);
+  }, [savedHold]);
   const [searchParams] = useSearchParams();
   const requestedPackageId = searchParams.get('package');
   const requestedSeatsParam = searchParams.get('seats');
@@ -442,6 +454,7 @@ export function CheckoutPage() {
         idempotencyKey,
       );
 
+      rememberHold(created);
       setReservation(created);
       if (created.status === 'CONFIRMED') {
         navigate(`/booking/${created.publicReference}${buildBookingLookupQuery(created)}`, {
@@ -488,6 +501,7 @@ export function CheckoutPage() {
         { email: reservation.leadEmail, token: reservation.lookupToken },
         'Traveler cancelled unpaid hold during checkout.',
       );
+      forgetHold(reservation);
       setReservation(null);
       setIsHoldExpired(false);
       setPaymentPhase('idle');
@@ -515,6 +529,7 @@ export function CheckoutPage() {
       });
       setReservation(refreshed);
       if (refreshed.status === 'CONFIRMED') {
+        forgetHold(refreshed);
         navigate(`/booking/${refreshed.publicReference}${buildBookingLookupQuery(refreshed)}`, {
           state: { booking: refreshed },
         });
@@ -587,6 +602,7 @@ export function CheckoutPage() {
               );
 
               if (verified.bookingStatus === 'CONFIRMED') {
+                forgetHold(reservation);
                 let confirmedBooking = { ...reservation, status: 'CONFIRMED' };
                 try {
                   confirmedBooking = await fetchBookingByReference(
@@ -640,7 +656,7 @@ export function CheckoutPage() {
       if (!opened) {
         setPaymentPhase('failed');
         setPaymentMessage(
-          'Unable to load Razorpay Checkout in your browser. Please allow checkout.razorpay.com and retry.',
+          'Payment checkout couldn’t load. Your seats remain held until the timer ends. Check your connection and try again.',
         );
       }
     } catch (err) {
@@ -701,8 +717,8 @@ export function CheckoutPage() {
           </div>
         ) : (
           <div className="max-w-5xl mx-auto px-page-margin md:px-gutter-xl py-gutter-xl flex flex-col gap-gutter-xl">
-            <header className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-outline-variant pb-gutter-md">
-              <div className="flex items-center gap-gutter-md">
+            <header className="flex flex-wrap items-center justify-between gap-4 border-b border-champagne/50 pb-5">
+              <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-5">
                 <Link
                   to={`/destinations/${trip.slug}`}
                   className="shrink-0 whitespace-nowrap inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container transition-colors font-label text-label-md"
@@ -722,7 +738,27 @@ export function CheckoutPage() {
               />
             </header>
 
-            {siteSettings &&
+            {savedHold && !reservation ? (
+              <ResumeHold
+                reference={savedHold.reference}
+                batchId={batchId}
+                onDismiss={() => setSavedHold(null)}
+                onResume={(booking) => {
+                  setSavedHold(null);
+                  if (booking.status === 'CONFIRMED') {
+                    forgetHold(booking);
+                    navigate(`/booking/${booking.publicReference}`, { state: { booking } });
+                  } else if (['RESERVED', 'PAYMENT_PENDING'].includes(booking.status)) {
+                    setReservation(booking);
+                    setSeatCount(booking.seatCount);
+                    setPaymentMessage('Your hold is active. Review the details below. If you already paid, check your reservation status before paying again.');
+                  } else {
+                    forgetHold(booking);
+                    setReloadNonce((n) => n + 1);
+                  }
+                }}
+              />
+            ) : siteSettings &&
             (siteSettings.onlineBookingEnabled === false ||
               siteSettings.onlinePaymentsEnabled === false) &&
             !reservation ? (
@@ -1350,7 +1386,9 @@ export function CheckoutPage() {
                           >
                             {paymentPhase === 'creating_order'
                               ? 'Preparing Razorpay Order...'
-                              : paymentPhase === 'verifying'
+                              : paymentPhase === 'checkout_open'
+                                ? 'Opening secure checkout…'
+                                : paymentPhase === 'verifying'
                                 ? 'Verifying Payment...'
                                 : `Pay ${reservation.upfrontFormatted ?? reservation.totalFormatted} with Razorpay`}
                           </button>
@@ -1360,7 +1398,8 @@ export function CheckoutPage() {
                             disabled={
                               isCancelling ||
                               paymentPhase === 'verifying' ||
-                              paymentPhase === 'creating_order'
+                              paymentPhase === 'creating_order' ||
+                              paymentPhase === 'checkout_open'
                             }
                             onClick={handleCancelHold}
                             className="w-full min-h-[44px] px-gutter-lg rounded-md border border-outline bg-surface text-on-surface font-label text-label-md hover:bg-surface-container disabled:opacity-50"
