@@ -52,6 +52,8 @@ Legend: ✅ verified · 🟡 partial · ❌ missing · ⛔ blocked (reason)
 | 2026-12-21 (after task 33) | full backend / full Vitest | 1046 passed, 25 skipped / 160 files, 997 passed |
 | 2026-12-21 | migration e6b2d8f4a0c3 on throwaway DB | upgrade → check clean → downgrade → upgrade |
 | 2026-12-21 (after task 36) | full backend with `TEST_POSTGRES_URL` / full Vitest / migration a8d4f0b6c2e5 round trip | 1101 passed / 164 files, 1010 passed / upgrade → check clean → downgrade → upgrade |
+| 2026-12-21 (after 186cb0a) | full backend with `TEST_POSTGRES_URL` (from `backend/`) | 1102 passed |
+| 2026-12-21 (split payments phase 1) | split, payments, cancellations, credits/moves, offline suites; SplitPaymentsPanel Vitest; migration b9e1f2a3c4d5 round trip | 50 passed; 5 passed; upgrade → check clean → downgrade → upgrade |
 | 2026-12-21 (after task 35) | full backend with `TEST_POSTGRES_URL` / full Vitest | 1090 passed, 0 skipped / 162 files, 1004 passed (before the stale-preview fix; its file re-run 10 passed) |
 
 ## Open items needing the owner
@@ -79,4 +81,23 @@ Script: scratchpad `j3-import-waitlist-refund.mjs` (synthetic data, simulator pa
 - ✅ Waitlist offer: a 2-seat departure filled by a desk booking; a traveller joins the waitlist; staff cancel one seat in the booking drawer (charge 0); the departure immediately shows the entry OFFERED with expiry and "Offer active (no WhatsApp consent): send link manually" (`j3-06`); staff take a one-time link via "New link".
 - ✅ Pixel 9: the link opens "We're holding 1 seat for you until … IST", 12 h countdown, token removed from the address bar (`j3-07`); Accept creates the reservation; a simulated captured payment confirms it — pass shows CONFIRMED, ₹3,000 paid (`j3-10`).
 - Found and fixed during the run: (1) the booking page's "Complete Payment" for a reserved booking linked to a *new* checkout, so a waitlist traveller on a full departure could never pay → now pays the existing reservation (cb4d734); (2) offer links shared the 5-per-10-minutes sign-up limit, which a college group on one Wi-Fi would exhaust → own 60-per-window limit (186cb0a); (3) "Convert to Booking" was offered on entries whose seats an offer already holds → hidden (baef84c); (4) offer copy said "Seat reserved" before acceptance → reworded (baef84c).
-- ⛔ Not yet run in the browser: staff cancellation + Razorpay-simulator refund of the paid booking (Part C), and the new "Complete payment" button on the booking page. The e2e servers were stopped before that step; both are covered only by tests (`ReservationPaymentButton.test.tsx`, existing cancellation/refund backend tests).
+- ✅ Part C and the "Complete payment" button were run later in J4 (below).
+
+### J4 — pay a reservation, cancel a seat, refund online (2026-12-21)
+
+Script: scratchpad `j4-pay-refund.mjs`.
+
+- ✅ Pixel 9: a 2-seat RESERVED booking shows "Complete payment" (no link to a new checkout) (`j4-01`) → simulator dialog → "Pay successfully" → CONFIRMED, ₹5,000 paid.
+- ✅ Desktop: staff cancel 1 seat (charge ₹0) → "Return money" → Online → refund of ₹2,500 shows "On its way" until the signed `refund.processed` webhook arrives (simulator route added in 384ef09), then "Refunded ₹2,500" (`j4-08`). The customer pass then reads PARTLY REFUNDED with the paid details kept. Batch seats: 1 booked, 0 reserved of 10.
+- Found and fixed: the pass printed the raw status `PARTIALLY_REFUNDED` and dropped the paid details (923f640); after a lost or unverified payment the button offered a second payment although the server already held one (07e41d2, raised by codex); the simulator reported refunds as processed before their webhook (67b8f47, raised by codex).
+
+### J5 — brochure, CMS, company enquiry, 220 separate bookings, deletions (2026-12-21)
+
+Script: scratchpad `j5-brochure-cms-enquiry-220.mjs`.
+
+- ✅ Brochure Studio (content manager) → "Download PDF": a 575 KB, 5-page WeasyPrint PDF (`j5-01`); the public trek page on Pixel 9 downloads the same 5-page brochure.
+- ✅ CMS: the announcement banner was edited and published, shown on the Pixel 9 home page (`j5-04`), then restored to its original text (the test text is no longer shown).
+- ✅ Company enquiry from a WhatsApp link (Company, 310 people) → lead in admin with the organization, "310 people" and the WhatsApp source (`j5-07`).
+- ✅ 220 separate bookings on one 220-seat departure through the public API, each paid through the simulator: 220 created and paid in 14 s, the 221st refused with "Only 0 seat(s) remaining"; admin lists 220 CONFIRMED and the departures page shows 220/220, balance due ₹0 (`j5-08`); the public trek page shows the departure full/waitlist.
+- ✅ Deletions in the admin UI: a test promo code (inline Confirm) and a test task are gone after reload (`j5-12`); a waitlist entry is removed with "Removed … from the … waitlist". Departures have no delete (they are closed instead), by design.
+
