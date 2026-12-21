@@ -614,3 +614,61 @@ async def test_coordinator_timeline_notes_and_next_action(
     assert (
         await client.get(f"/api/admin/organizations/{org['id']}/timeline", headers=leader)
     ).status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_export_keeps_the_enquiry_channel_and_organization(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    import io
+
+    import openpyxl
+
+    _, batch = await _seed_trip_and_batch(db_session, total_seats=40, price_inr=2000)
+    batch_id = batch.id
+    _, ops = await _make_admin(db_session, AdminRoleSlug.OPERATIONS_MANAGER)
+    org = await _create_org(client, ops, "Rajagiri College")
+    lead = EnquiryLead(
+        full_name="Ms Anu",
+        phone="+919845000931",
+        organization_type="COLLEGE",
+        headcount=30,
+        source_channel=LeadSourceChannel.INSTAGRAM.value,
+        lead_score=LeadScore.HOT.value,
+        status=LeadStatus.QUALIFIED.value,
+        organization_id=uuid.UUID(org["id"]),
+    )
+    db_session.add(lead)
+    await db_session.commit()
+    lead_id = lead.id
+    booked = await client.post(
+        "/api/admin/bookings/offline",
+        headers=ops,
+        json={
+            "batchId": str(batch_id),
+            # Booked over WhatsApp, but the group first came from Instagram.
+            "bookingSource": "WHATSAPP",
+            "seatCount": 30,
+            "leadName": "Ms Anu",
+            "leadPhone": "+919845000931",
+            "packageId": "pkg-base",
+            "amountPaidInr": 0,
+            "enquiryLeadId": str(lead_id),
+        },
+    )
+    assert booked.status_code == 201, booked.text
+    assert booked.json()["organizationId"] == org["id"]
+
+    res = await client.get("/api/admin/bookings/export.xlsx", headers=ops)
+    assert res.status_code == 200, res.text
+    ws = openpyxl.load_workbook(io.BytesIO(res.content))["Bookings & Revenue"]
+    headers = [c.value for c in ws[1]]
+    row = next(
+        [c.value for c in r]
+        for r in ws.iter_rows(min_row=2)
+        if r[0].value == booked.json()["publicReference"]
+    )
+    assert row[headers.index("Source")] == "WHATSAPP"
+    assert row[headers.index("Enquiry Channel")] == "INSTAGRAM"
+    assert str(row[headers.index("First Contact (IST)")]).startswith("20")
+    assert row[headers.index("Organization")] == "Rajagiri College"
