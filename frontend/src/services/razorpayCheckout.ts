@@ -48,6 +48,8 @@ declare global {
 
 const RAZORPAY_SCRIPT_URL = 'https://checkout.razorpay.com/v1/checkout.js';
 
+let pendingScript: Promise<boolean> | undefined;
+
 /**
  * Lazily load Razorpay Checkout JS once in browser sessions.
  */
@@ -59,23 +61,27 @@ export function loadRazorpayScript(): Promise<boolean> {
     return Promise.resolve(true);
   }
 
-  return new Promise((resolve) => {
-    const existing = document.querySelector<HTMLScriptElement>(
-      `script[src="${RAZORPAY_SCRIPT_URL}"]`,
-    );
-    if (existing) {
-      existing.addEventListener('load', () => resolve(Boolean(window.Razorpay)), { once: true });
-      existing.addEventListener('error', () => resolve(false), { once: true });
-      return;
-    }
+  if (pendingScript) return pendingScript;
 
+  pendingScript = new Promise<boolean>((resolve) => {
     const script = document.createElement('script');
+    const finish = (ready: boolean) => {
+      window.clearTimeout(timeout);
+      script.onload = null;
+      script.onerror = null;
+      if (!ready) script.remove();
+      resolve(ready);
+    };
+    const timeout = window.setTimeout(() => finish(false), 15000);
     script.src = RAZORPAY_SCRIPT_URL;
     script.async = true;
-    script.onload = () => resolve(Boolean(window.Razorpay));
-    script.onerror = () => resolve(false);
+    script.onload = () => finish(typeof window.Razorpay === 'function');
+    script.onerror = () => finish(false);
     document.body.appendChild(script);
+  }).finally(() => {
+    pendingScript = undefined;
   });
+  return pendingScript;
 }
 
 /**
