@@ -552,6 +552,14 @@ export function ItineraryDayCard({
           />
         </div>
 
+        <label className="flex flex-col gap-1 text-admin-gray-900">
+          <span className="font-label text-label-sm">Public route pin · Day {index + 1}</span>
+          <input className="min-h-[44px] rounded-lg border border-admin-gray-200 bg-white px-3 text-base"
+            value={day.routeCoordinates ?? ''} placeholder="Latitude, longitude"
+            onChange={event => setPatch({ routeCoordinates: event.target.value })} />
+          <span className="text-xs text-admin-gray-600">Only enter landmarks safe to publish. Leave blank to omit this day from the map.</span>
+        </label>
+
         <label className="flex flex-col gap-1">
           <span className="font-label text-label-sm text-admin-gray-500">Day notes (optional)</span>
           <textarea
