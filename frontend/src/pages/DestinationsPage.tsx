@@ -1,3 +1,5 @@
+import { useSavedTrips } from '../hooks/useSavedTrips';
+import { rankSimilar } from '../utils/tripRecommendations';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -31,7 +33,7 @@ import type {
 import { Seo } from '../components/seo/Seo';
 import { LeadCapturePopup } from '../components/leads/LeadCapturePopup';
 
-type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'batches-most';
+type SortOption = 'similar' | 'featured' | 'price-asc' | 'price-desc' | 'batches-most';
 
 const DEFAULT_FILTERS: CatalogFilters = {
   difficulty: 'all',
@@ -191,6 +193,8 @@ export function DestinationsPage() {
     return Array.from(seen);
   }, [trips]);
 
+  const { savedSlugs } = useSavedTrips();
+  const savedTrips = useMemo(() => trips.filter(t => savedSlugs.includes(t.slug)), [trips, savedSlugs]);
   const displayedTrips = useMemo(() => {
     const normalizedSearch = searchQuery.trim().toLowerCase();
     const filtered = trips.filter((trip) => {
@@ -224,6 +228,7 @@ export function DestinationsPage() {
       return true;
     });
 
+    if (sortBy === 'similar' && savedTrips.length) return rankSimilar(filtered, savedTrips);
     const sorted = [...filtered];
     if (sortBy === 'price-asc') {
       sorted.sort((a, b) => a.basePriceInr - b.basePriceInr);
@@ -235,7 +240,7 @@ export function DestinationsPage() {
       sorted.sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
     }
     return sorted;
-  }, [trips, selectedCategory, filters, searchQuery, sortBy]);
+  }, [trips, selectedCategory, filters, searchQuery, sortBy, savedTrips]);
 
   const activeFilterCount =
     (filters.difficulty !== 'all' ? 1 : 0) +
@@ -328,11 +333,12 @@ export function DestinationsPage() {
                   <span className="sr-only">Sort expeditions</span>
                   <select
                     aria-label="Sort expeditions"
-                    value={sortBy}
+                    value={sortBy === 'similar' && !savedTrips.length ? 'featured' : sortBy}
                     onChange={(e) => setSortBy(e.target.value as SortOption)}
                     className="min-h-[48px] px-gutter-md rounded-md border border-outline bg-surface text-on-surface font-label text-label-md"
                   >
                     <option value="featured">Sort: Featured</option>
+                    {savedTrips.length > 0 && <option value="similar">Like saved trips</option>}
                     <option value="price-asc">Price: Low to High</option>
                     <option value="price-desc">Price: High to Low</option>
                     <option value="batches-most">Most Upcoming Batches</option>
@@ -341,6 +347,11 @@ export function DestinationsPage() {
               </div>
             </div>
 
+            {sortBy === 'similar' && savedTrips.length > 0 && (
+              <p role="status" className="font-body text-body-sm text-on-surface-variant">
+                Upcoming trips that share a region, category or experience with your saved trips appear first.
+              </p>
+            )}
             {categories.length > 0 && (
               <div
                 role="tablist"
