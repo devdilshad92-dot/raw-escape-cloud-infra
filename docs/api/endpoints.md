@@ -2041,3 +2041,21 @@ A different value returns **409** with code `roster_stale`; reload the booking a
 | --- | --- | --- | --- | --- |
 | POST | `/api/admin/bookings/{bookingId}/travelers/{travelerId}/substitute` | Bearer: `operations_manager` (and super admin), batch access | 200 `AdminBookingSummaryResponse` / 403 / 404 / 409 / 422 | Body `{ fullName, phone?, dob?, gender?, reason (3–200), expectedRosterRevision }`. The old traveller is retired (no refund) and keeps their waiver, ID photo and links; the new person starts with nothing signed. Old invitation and pay links are revoked; an active split share moves to the new person. 409 when stale, within `SUBSTITUTION_CUTOFF_HOURS` (default 24) of 00:00 IST on the start date, after check-in or no-show, when a certificate exists, or while a share payment is authorizing or a share checkout opened in the last 30 minutes. `no-store` |
 | GET | `/api/admin/bookings/{bookingId}/substitutions` | same | 200 `[{ id, oldTravelerId, newTravelerId, oldName, newName, reason, adminName, createdAt }]` | Newest first; names only, no ID numbers or phones; the hidden platform admin is never named |
+
+### Organizations (colleges and companies)
+
+Read routes: `operations_manager`, `finance_manager` (and super admin). Write routes: `operations_manager` (and super admin). Trek leaders and content managers get 403. All responses are `no-store`.
+
+| Method | Path | Success | Notes |
+| --- | --- | --- | --- |
+| GET | `/api/admin/organizations?q=&kind=` | 200 `[OrganizationSummary]` | `{ id, name, kind (COLLEGE/COMPANY), city, leadCount, quotationCount, bookingCount, createdAt }`; up to 100, by name |
+| GET | `/api/admin/organizations/suggest?name=&kind=&city=` | 200 `[OrganizationSummary]` | Likely duplicates: same normalised name and type; a different city is not a duplicate |
+| POST | `/api/admin/organizations` | 201 `OrganizationSummary` / 409 `organization_duplicate` | Body `{ name, kind, city?, notes?, confirmNew? }`. Send `confirmNew: true` after staff confirm it is a different client |
+| GET | `/api/admin/organizations/{id}` | 200 `OrganizationDetail` / 404 | Adds `notes`, `bookings[]`, `seatsBooked` (CONFIRMED and PARTIALLY_REFUNDED only), `capturedPaise`, `refundedPaise` (PROCESSED refunds, reported apart) |
+| PATCH | `/api/admin/organizations/{id}` | 200 `OrganizationDetail` / 409 `organization_duplicate` | Body `{ name?, city?, notes?, confirmNew? }`; a rename into an existing name needs `confirmNew` |
+| PUT | `/api/admin/leads/{id}/organization` | 204 / 404 | Body `{ organizationId \| null }` |
+| PUT | `/api/admin/quotations/{id}/organization` | 204 / 404 / 409 | 409 when the quote's active booking belongs to another organization |
+| PATCH | `/api/admin/bookings/{id}/coordinator` | 200 `AdminBookingSummaryResponse` / 404 / 409 / 422 | Body `{ organizationId?, coordinatorName?, coordinatorPhone?, coordinatorEmail? }`; the coordinator is never added as a traveller; 409 when the booking's quotation belongs to another organization. The audit log records field names, never contact values |
+
+`POST /api/admin/bookings/offline` also accepts `organizationId`, `coordinatorName`, `coordinatorPhone` and `coordinatorEmail`. The organization is the explicit choice, else the accepted quotation's, else the enquiry's; an explicit choice that contradicts the quotation is 409, and a trek leader sending `organizationId` gets 403. A replay of the same `Idempotency-Key` with a different organization or coordinator is 409. Booking responses include `organizationId` and the coordinator fields; quotation and lead responses include `organizationId`.
+
