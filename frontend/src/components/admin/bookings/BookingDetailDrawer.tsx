@@ -53,6 +53,7 @@ import { PaymentLinkControl } from '../PaymentLinkControl';
 import { PaymentProofControl } from '../PaymentProofControl';
 import { BookingChangesPanel } from './BookingChangesPanel';
 import { GroupInvitationsPanel } from './GroupInvitationsPanel';
+import { SplitPaymentsPanel } from './SplitPaymentsPanel';
 import { StaffWaiverPanel } from './StaffWaiverPanel';
 import { BookingDocumentsPanel } from '../billing/BookingDocumentsPanel';
 import { holdsSeats, isTravelling } from '../../../utils/bookingStatus';
@@ -715,12 +716,26 @@ export function BookingDetailDrawer({
           )}
 
           {activeTab === 'group' && booking.seatCount >= 2 && (
-            <GroupInvitationsPanel
-              mode="admin"
-              bookingId={booking.id}
-              seatCount={booking.seatCount}
-              getToken={getToken}
-            />
+            <div className="space-y-4">
+              <GroupInvitationsPanel
+                mode="admin"
+                bookingId={booking.id}
+                seatCount={booking.seatCount}
+                getToken={getToken}
+              />
+              {canViewBilling && (
+                <SplitPaymentsPanel
+                  bookingId={booking.id}
+                  seatCount={booking.seatCount}
+                  balanceDueInr={booking.balanceDueInr ?? 0}
+                  getToken={getToken}
+                  onChanged={async () => {
+                    setPayments(null);
+                    await onRefreshBookings?.();
+                  }}
+                />
+              )}
+            </div>
           )}
 
           {activeTab === 'changes' && (
