@@ -122,7 +122,17 @@ async def _record_lead(
         .order_by(EnquiryLead.created_at.desc())
         .limit(1)
     )
-    if existing is not None:
+    trip_compatible = existing is not None and (
+        existing.interested_trip_slug is None
+        or trip_slug is None
+        or existing.interested_trip_slug == trip_slug
+    )
+    org_compatible = existing is not None and (
+        existing.organization is None
+        or payload.organization is None
+        or existing.organization.casefold() == payload.organization.casefold()
+    )
+    if existing is not None and trip_compatible and org_compatible:
         # Keep the first answers; only fill gaps, and never downgrade the score.
         existing.full_name = existing.full_name or payload.full_name
         existing.interested_trip_slug = existing.interested_trip_slug or trip_slug
@@ -132,6 +142,15 @@ async def _record_lead(
         if existing.headcount is None and count is not None:
             existing.headcount = count
             existing.group_size = payload.group_size
+        elif existing.headcount is not None and count is not None and count != existing.headcount:
+            note_line = (
+                f"Repeat enquiry ({source_channel}) asked for {count} people; "
+                f"first enquiry said {existing.headcount}. Confirm the headcount."
+            )
+            if not existing.agent_notes:
+                existing.agent_notes = note_line
+            elif note_line not in existing.agent_notes:
+                existing.agent_notes = f"{existing.agent_notes}\n{note_line}"
         existing.group_size = existing.group_size or payload.group_size
         rescored = score_lead(
             trip_known=existing.interested_trip_slug is not None,
