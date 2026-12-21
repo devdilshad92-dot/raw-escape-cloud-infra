@@ -27,6 +27,7 @@ const STANDARD_MEAL_ORDER = new Map(ITINERARY_MEALS.map((meal, idx) => [meal.toL
 const STANDARD_MEAL_CANONICAL = new Map(ITINERARY_MEALS.map((meal) => [meal.toLowerCase(), meal]));
 
 const KNOWN_DAY_KEYS = new Set([
+  'routePin',
   'day',
   'title',
   'description',
@@ -201,6 +202,7 @@ export interface ItineraryDayDraft {
   /** Unit in which `altitudeText` was typed or loaded (defaults to `'ft'`). */
   altitudeUnit?: AltitudeUnit;
   distanceText: string;
+  routeCoordinates?: string;
   /** Overnight stay for the brochure day card; blank sends null. */
   stay: string;
   meals: ItineraryMeal[];
@@ -282,6 +284,7 @@ export function isDayEmpty(day: ItineraryDayDraft): boolean {
   if (day.title.trim()) return false;
   if (day.description.trim()) return false;
   if (day.altitudeText.trim()) return false;
+  if (day.routeCoordinates?.trim()) return false;
   if (day.distanceText.trim()) return false;
   if (day.stay.trim()) return false;
   if (day.meals.length > 0) return false;
@@ -456,6 +459,7 @@ export function toItineraryDrafts(days: ItineraryDay[]): ItineraryDayDraft[] {
       description: d.description,
       altitudeText: d.altitudeFt != null ? String(d.altitudeFt) : '',
       altitudeUnit: 'ft',
+      ...(d.routePin ? { routeCoordinates: `${d.routePin.latitude}, ${d.routePin.longitude}` } : {}),
       distanceText: d.distanceKm != null ? String(d.distanceKm) : '',
       stay: d.stay ?? '',
       meals: d.meals ? [...d.meals] : [],
@@ -667,6 +671,15 @@ export function parseItineraryDrafts(drafts: ItineraryDayDraft[]): ParseResult {
       payload.notes = notesText || null;
     }
 
+    if (d.routeCoordinates?.trim()) {
+      const parts = d.routeCoordinates.split(',').map(s => s.trim());
+      const [latitude, longitude] = parts.map(Number);
+      if (parts.length !== 2 || !parts.every(s => /^-?\d+(?:\.\d+)?$/.test(s)) ||
+          Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
+        return { ok: false, error: `Day ${day} needs valid latitude, longitude or a blank route pin.` };
+      }
+      payload.routePin = { latitude, longitude };
+    }
     value.push(payload as unknown as ItineraryDay);
   }
   return { ok: true, value };
