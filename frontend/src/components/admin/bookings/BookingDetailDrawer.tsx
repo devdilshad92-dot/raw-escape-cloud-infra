@@ -51,6 +51,7 @@ import { describeGearLine } from '../../../utils/gear';
 import { statusBadgeClass } from '../AdminFormPrimitives';
 import { TravelerIdPhotoLinks } from '../TravelerIdPhotoLinks';
 import { TravelerSubstitutionPanel } from './TravelerSubstitutionPanel';
+import { BookingCoordinatorPanel } from '../organizations/BookingCoordinatorPanel';
 import { MessageTemplatePicker } from '../messaging/MessageTemplatePicker';
 import { PaymentLinkControl } from '../PaymentLinkControl';
 import { PaymentProofControl } from '../PaymentProofControl';
@@ -85,6 +86,8 @@ interface BookingDetailDrawerProps {
   canViewBilling?: boolean;
   /** Group invitation routes use the desk guard (ops, super admin, trek leaders). */
   canManageInvitations?: boolean;
+  /** Organization and coordinator edits use the ops guard (operations, super admin). */
+  canManageOrganizations?: boolean;
   canManageBilling?: boolean;
   canDownloadLeaderReceipts?: boolean;
   /** Reuse existing parent inline actions when clicked from Details tab. */
@@ -175,6 +178,7 @@ export function BookingDetailDrawer({
   canDownloadReceipts,
   canViewBilling = false,
   canManageInvitations = true,
+  canManageOrganizations = false,
   canManageBilling = false,
   canDownloadLeaderReceipts = false,
   onRequestStatus,
@@ -1239,6 +1243,14 @@ export function BookingDetailDrawer({
                   getToken={getToken}
                   onBookingUpdated={onBookingUpdated}
                   onReloadBooking={reloadBooking}
+                />
+              )}
+
+              {canManageOrganizations && (
+                <BookingCoordinatorPanel
+                  booking={booking}
+                  getToken={getToken}
+                  onBookingUpdated={onBookingUpdated}
                 />
               )}
             </div>
