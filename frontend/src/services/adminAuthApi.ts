@@ -329,3 +329,26 @@ export async function regenerateRecoveryCodes(
   return (await response.json()) as AdminTwoFactorRecoveryCodesPayload;
 }
 
+
+/**
+ * Change the signed-in administrator's own password. Other devices are signed out.
+ */
+export async function changeOwnPassword(
+  accessToken: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  const response = await apiFetch(`${API_BASE_URL}/api/admin/auth/password`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+  if (!response.ok) {
+    throw await toAdminAuthError(response, 'Unable to change your password.');
+  }
+}
