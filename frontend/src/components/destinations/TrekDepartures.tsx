@@ -1,3 +1,4 @@
+import { seatsLeftLabel } from '../../utils/batchSeats';
 import { Check } from 'lucide-react';
 import { useState } from 'react';
 import type { BatchAvailability } from '../../types/landing';
@@ -27,7 +28,7 @@ interface TrekDeparturesProps {
 
 function seatText(batch: BatchAvailability): string {
   if (batch.bookingClosed) return 'Bookings closed';
-  return batch.seatsLeft <= 0 ? 'Batch full' : `${batch.seatsLeft} seats left`;
+  return batch.seatsLeft <= 0 ? 'Batch full' : seatsLeftLabel(batch.seatsLeft);
 }
 
 /** Departure cards with real seat counts, a month filter, the waitlist, and group enquiry. */
