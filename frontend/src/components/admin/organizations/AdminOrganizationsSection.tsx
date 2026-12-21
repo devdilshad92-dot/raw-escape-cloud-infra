@@ -11,6 +11,7 @@ import { formatPaiseInr } from '../../../utils/analyticsLabels';
 import { statusBadgeClass } from '../AdminFormPrimitives';
 import { KIND_LABEL, ORG_INPUT } from '../../../utils/organizationUi';
 import { OrganizationPicker } from './OrganizationPicker';
+import { OrganizationTimeline } from './OrganizationTimeline';
 
 interface AdminOrganizationsSectionProps {
   getToken: () => Promise<string | null>;
@@ -284,6 +285,8 @@ function OrganizationDetailPanel({
           ))}
         </ul>
       )}
+
+      <OrganizationTimeline orgId={orgId} getToken={getToken} canAddNotes={canManage} />
 
       {canManage ? (
         <div className="space-y-2">

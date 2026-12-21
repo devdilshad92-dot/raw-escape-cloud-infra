@@ -169,3 +169,45 @@ export async function updateBookingCoordinator(
   );
   return (await res.json()) as AdminBookingSummary;
 }
+
+export type ContactChannel = 'WHATSAPP' | 'INSTAGRAM' | 'CALL' | 'EMAIL' | 'MEETING' | 'OTHER';
+
+export interface OrganizationTimelineEvent {
+  at: string;
+  kind: 'NOTE' | 'ENQUIRY' | 'QUOTATION' | 'QUOTATION_ACCEPTED' | 'BOOKING' | 'PAYMENT';
+  title: string;
+  detail: string | null;
+  channel: string | null;
+  adminName: string | null;
+  leadId: string | null;
+  quotationId: string | null;
+  bookingId: string | null;
+}
+
+export async function getOrganizationTimeline(
+  token: string,
+  id: string,
+  signal?: AbortSignal,
+): Promise<OrganizationTimelineEvent[]> {
+  const res = await adminRequest(
+    `/api/admin/organizations/${enc(id)}/timeline`,
+    token,
+    { method: 'GET', signal },
+    'Could not load the timeline.',
+  );
+  return (await res.json()) as OrganizationTimelineEvent[];
+}
+
+export async function addOrganizationNote(
+  token: string,
+  id: string,
+  body: { channel: ContactChannel; summary: string; leadId?: string | null; bookingId?: string | null },
+): Promise<OrganizationTimelineEvent> {
+  const res = await adminRequest(
+    `/api/admin/organizations/${enc(id)}/notes`,
+    token,
+    { method: 'POST', body: JSON.stringify(body) },
+    'Could not save the note.',
+  );
+  return (await res.json()) as OrganizationTimelineEvent;
+}
