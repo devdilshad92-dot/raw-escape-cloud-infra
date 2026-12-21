@@ -22,6 +22,7 @@ from app.services.leads import (
     create_social_lead,
     list_admin_leads,
     push_lead_to_sheet,
+    record_desk_enquiry,
     resolve_assignee_names,
     to_admin_response,
     update_admin_lead,
@@ -72,6 +73,17 @@ async def social_lead_webhook(
     if sheets_url:
         background.add_task(push_lead_to_sheet, session_factory, lead_id, sheets_url)
     return LeadReceivedResponse()
+
+
+@admin_leads_router.post("/dm", response_model=AdminLeadResponse)
+async def log_direct_message(
+    payload: SocialLeadWebhookRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_LEADS_GUARD)],
+) -> AdminLeadResponse:
+    """Save a direct enquiry without sending messages or forwarding to Sheets."""
+    lead, _ = await record_desk_enquiry(db, payload)
+    return to_admin_response(lead)
 
 
 @admin_leads_router.get("", response_model=list[AdminLeadResponse])
