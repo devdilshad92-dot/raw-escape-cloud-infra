@@ -10,6 +10,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -134,6 +135,11 @@ class Booking(TimestampMixin, Base):
             " AND upfront_amount_inr + balance_due_inr <= total_amount_inr",
             name="payment_split_within_total",
         ),
+        CheckConstraint(
+            "complimentary_seats >= 0 AND complimentary_seats < seat_count",
+            name="complimentary_seats",
+        ),
+        Index("uq_bookings_quotation_id", "quotation_id", unique=True),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -151,6 +157,9 @@ class Booking(TimestampMixin, Base):
         String(30), index=True, nullable=False, default=BookingStatus.RESERVED.value
     )
     seat_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    complimentary_seats: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     unit_price_inr: Mapped[int] = mapped_column(Integer, nullable=False)
     # Price breakdown, fixed at reservation time: total = subtotal - group - promo discounts.
     subtotal_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=_default_subtotal)
@@ -239,6 +248,11 @@ class Booking(TimestampMixin, Base):
         Uuid(as_uuid=True),
         ForeignKey("enquiry_leads.id", ondelete="SET NULL"),
         index=True,
+        nullable=True,
+    )
+    quotation_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("quotations.id", ondelete="SET NULL"),
         nullable=True,
     )
     pickup_point: Mapped[str | None] = mapped_column(String(150), nullable=True)
