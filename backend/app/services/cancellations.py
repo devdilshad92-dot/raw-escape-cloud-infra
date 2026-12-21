@@ -47,6 +47,7 @@ from app.schemas.cancellation import (
 )
 from app.services.booking import transition_booking_status
 from app.services.refund_settlement import release_booked_seats
+from app.services.split_payments import has_active_split, split_active_error
 
 _HELD_REFUNDS = {"PENDING", "PROCESSED"}
 DISCOUNT_FIELDS = (
@@ -326,6 +327,8 @@ async def preview_cancellation(
     db: AsyncSession, booking_id: uuid.UUID, request: CancellationPreviewRequest
 ) -> CancellationQuoteResponse:
     booking = await load_booking(db, booking_id)
+    if await has_active_split(db, booking.id):
+        raise split_active_error()
     gear_status = await gear_statuses(db, booking_id)
     quote, _ = checked_quote(booking, request, gear_status)
 
@@ -468,6 +471,8 @@ async def confirm_cancellation(
 ) -> tuple[CancellationConfirmResponse, uuid.UUID]:
     """Cancel the chosen seats in one transaction. Returns (result, batch_id)."""
     booking = await load_booking(db, booking_id, for_update=True)
+    if await has_active_split(db, booking.id):
+        raise split_active_error()
     earlier = await db.scalar(
         select(BookingCancellation.id).where(
             BookingCancellation.booking_id == booking.id,

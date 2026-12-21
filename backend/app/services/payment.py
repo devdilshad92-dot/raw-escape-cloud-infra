@@ -60,6 +60,7 @@ from app.services.refund_settlement import (
     restore_after_failed_refund,
     settle_processed_refund,
 )
+from app.services.split_payments import has_active_split, split_active_error
 
 _BALANCE_APPLY_STATUSES = {
     BookingStatus.CONFIRMED.value,
@@ -863,6 +864,8 @@ async def create_balance_order(
         booking, email=email, lookup_token=lookup_token
     ):
         raise NotFoundError("Booking was not found.")
+    if await has_active_split(db, booking.id):
+        raise split_active_error()
     if booking.status not in TRAVELLING_STATUSES:
         raise ConflictError("Balance can only be paid on a confirmed booking.")
     if booking.balance_due_inr <= 0:

@@ -38,6 +38,7 @@ from app.schemas.travel_credit import (
 from app.services.cancellations import load_booking, refundable_for_cancellation
 from app.services.customers import link_customer
 from app.services.pauses import is_paused
+from app.services.split_payments import has_active_split, split_active_error
 
 # No 0/O or 1/I/L: staff read these out over the phone.
 _CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
@@ -304,6 +305,8 @@ async def redeem_credit(
 ) -> BookingCreditsResponse:
     """Use credit towards the balance of the same customer's confirmed booking."""
     booking = await load_booking(db, booking_id, for_update=True)
+    if await has_active_split(db, booking.id):
+        raise split_active_error()
     if await _already_done(db, booking.id, idempotency_key):
         return await booking_credits(db, booking.id)
     if await is_paused(db, "travel_credit_paused"):
@@ -349,6 +352,8 @@ async def restore_credit(
 ) -> BookingCreditsResponse:
     """Take a credit off a booking that is still going ahead; the booking owes that money again."""
     booking = await load_booking(db, booking_id, for_update=True)
+    if await has_active_split(db, booking.id):
+        raise split_active_error()
     if booking.status not in TRAVELLING_STATUSES:
         raise ConflictError("This booking is closed. Give new credit from its cancellation.")
     credit = await _lock_credit(db, credit_id)

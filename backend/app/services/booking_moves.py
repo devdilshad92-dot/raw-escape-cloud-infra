@@ -50,6 +50,7 @@ from app.services.cancellations import (
 )
 from app.services.notifications import load_muted_kinds, notify
 from app.services.pricing import PackageSelectionError, resolve_seat_pricing
+from app.services.split_payments import has_active_split, split_active_error
 
 
 @dataclass(frozen=True)
@@ -188,6 +189,8 @@ async def preview_move(
     db: AsyncSession, booking_id: uuid.UUID, request: BookingMoveRequest
 ) -> BookingMoveQuoteResponse:
     booking = await load_booking(db, booking_id)
+    if await has_active_split(db, booking.id):
+        raise split_active_error()
     target, trip = await _target_batch(db, request.target_batch_id)
     move = _plan(booking, request, source=booking.batch, target=target, trip=trip)
     return BookingMoveQuoteResponse(
@@ -263,6 +266,8 @@ async def confirm_move(
 ) -> tuple[BookingMoveResponse, uuid.UUID]:
     """Move the chosen seats in one transaction. Returns (result, departure they left)."""
     booking = await load_booking(db, booking_id, for_update=True)
+    if await has_active_split(db, booking.id):
+        raise split_active_error()
     earlier = await db.scalar(
         select(BookingTransfer).where(
             BookingTransfer.booking_id == booking.id,

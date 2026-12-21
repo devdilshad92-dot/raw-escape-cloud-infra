@@ -125,6 +125,7 @@ from app.services.locations import ensure_itinerary_locations_for_trip, ensure_l
 from app.services.pauses import is_paused
 from app.services.public_catalog import clean_gear_items, clean_packages, clean_packing_list
 from app.services.redirects import create_slug_redirect, rename_trip_references
+from app.services.split_payments import has_active_split, split_active_error
 from app.services.trail_details import (
     TRAIL_DETAIL_FIELDS,
     ensure_trail_details,
@@ -2208,6 +2209,8 @@ async def record_admin_balance_payment(
     if booking is None:
         raise NotFoundError("Booking was not found.")
     await ensure_batch_access(db, admin, booking.batch_id)
+    if await has_active_split(db, booking.id):
+        raise split_active_error()
     if booking.status not in TRAVELLING_STATUSES:
         raise ConflictError("A balance can only be recorded for a confirmed booking.")
     if booking.balance_due_inr <= 0:
@@ -2266,6 +2269,8 @@ async def record_admin_payment(
     if booking is None:
         raise NotFoundError("Booking was not found.")
     await ensure_batch_access(db, admin, booking.batch_id)
+    if await has_active_split(db, booking.id):
+        raise split_active_error()
     if booking.status not in TRAVELLING_STATUSES | {BookingStatus.COMPLETED.value}:
         raise ConflictError("Payments can only be recorded for confirmed or completed bookings.")
     if booking.balance_due_inr <= 0:
