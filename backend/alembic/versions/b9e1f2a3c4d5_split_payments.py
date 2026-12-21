@@ -127,6 +127,9 @@ def upgrade() -> None:
 
     op.add_column("payments", sa.Column("payer_label", sa.String(length=150), nullable=True))
     op.add_column("payments", sa.Column("idempotency_key", sa.String(length=64), nullable=True))
+    op.add_column(
+        "payments", sa.Column("idempotency_fingerprint", sa.String(length=64), nullable=True)
+    )
     op.create_index(
         op.f("ix_payments_booking_idempotency_key"),
         "payments",
@@ -137,6 +140,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_index(op.f("ix_payments_booking_idempotency_key"), table_name="payments")
+    op.drop_column("payments", "idempotency_fingerprint")
     op.drop_column("payments", "idempotency_key")
     op.drop_column("payments", "payer_label")
 

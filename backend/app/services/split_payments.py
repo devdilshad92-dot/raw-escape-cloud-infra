@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import uuid
 from datetime import UTC, datetime
 
@@ -88,6 +90,43 @@ def _assert_invariant(booking: Booking, active_shares: list[BookingShare]) -> No
             status_code=500,
             code="internal_error",
         )
+
+
+def _fingerprint(payload: SplitCollectionRequest) -> str:
+    """Canonical hash of everything one collection request asks for."""
+    body = {
+        "method": payload.method,
+        "payer_label": payload.payer_label,
+        "reference": payload.reference,
+        "note": payload.note,
+        "allocations": sorted([str(a.share_id), a.amount_inr] for a in (payload.allocations or []))
+        if payload.allocations is not None
+        else None,
+        "spread_amount_inr": payload.spread_amount_inr,
+    }
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+async def absorb_balance_drop(
+    db: AsyncSession, booking: Booking, payment: Payment, dropped_inr: int
+) -> None:
+    """Spread money that reduced the balance outside a split collection across the split.
+
+    A delayed online capture (an order made before the split, or the original booking payment
+    on a hand-confirmed booking) still lowers ``booking.balance_due_inr``; this keeps every
+    active share in step so the split invariant holds. The caller has locked the booking.
+    """
+    if dropped_inr <= 0:
+        return
+    shares = await _lock_active_shares(db, booking.id)
+    if not shares:
+        return
+    await db.flush()
+    for share, amount in _spread_across_shares(shares, dropped_inr):
+        db.add(PaymentAllocation(payment_id=payment.id, share_id=share.id, amount_inr=amount))
+        share.paid_inr += amount
+    payment.payer_label = payment.payer_label or "Online payment"
+    _assert_invariant(booking, shares)
 
 
 def _spread_across_shares(
@@ -245,6 +284,15 @@ async def start_split(
     existing_active = await _lock_active_shares(db, booking.id)
     if existing_active:
         raise ConflictError("This booking already has an active split.")
+    in_flight = await db.scalar(
+        select(Payment.id)
+        .where(Payment.booking_id == booking.id, Payment.status == "AUTHORIZED")
+        .limit(1)
+    )
+    if in_flight is not None:
+        raise ConflictError(
+            "A payment on this booking is still being confirmed. Try again in a few minutes."
+        )
 
     max_round = await db.scalar(
         select(func.coalesce(func.max(BookingShare.split_round), 0)).where(
@@ -306,8 +354,10 @@ async def start_split(
             "amount_inr": booking.balance_due_inr,
         },
     )
+    await db.flush()
+    summary = await _build_summary(db, booking)
     await db.commit()
-    return await _build_summary(db, booking)
+    return summary
 
 
 async def end_split(
@@ -342,8 +392,10 @@ async def end_split(
             "remaining_due_inr": remaining_due,
         },
     )
+    await db.flush()
+    summary = await _build_summary(db, booking)
     await db.commit()
-    return await _build_summary(db, booking)
+    return summary
 
 
 async def record_split_collection(
@@ -362,8 +414,7 @@ async def record_split_collection(
 
     booking = await _lock_booking(db, booking_id)
     await ensure_batch_access(db, admin, booking.batch_id)
-    if booking.status not in TRAVELLING_STATUSES | {BookingStatus.COMPLETED.value}:
-        raise ConflictError("Payments can only be recorded for confirmed or completed bookings.")
+    fingerprint = _fingerprint(payload)
 
     existing = await db.scalar(
         select(Payment).where(
@@ -372,31 +423,12 @@ async def record_split_collection(
         )
     )
     if existing is not None:
-        existing_allocs = {
-            row.share_id: row.amount_inr
-            for row in (
-                await db.execute(
-                    select(PaymentAllocation).where(PaymentAllocation.payment_id == existing.id)
-                )
-            )
-            .scalars()
-            .all()
-        }
-        if payload.allocations is not None:
-            requested_allocs = {a.share_id: a.amount_inr for a in payload.allocations}
-            requested_total = sum(requested_allocs.values())
-            matches = (
-                existing.amount_paise == requested_total * 100
-                and existing_allocs == requested_allocs
-            )
-        else:
-            matches = (
-                payload.spread_amount_inr is not None
-                and existing.amount_paise == payload.spread_amount_inr * 100
-            )
-        if matches:
+        if existing.idempotency_fingerprint == fingerprint:
             return await _build_summary(db, booking), True
         raise ConflictError("This request was already used for a different payment.")
+
+    if booking.status not in TRAVELLING_STATUSES | {BookingStatus.COMPLETED.value}:
+        raise ConflictError("Payments can only be recorded for confirmed or completed bookings.")
 
     active_shares = await _lock_active_shares(db, booking.id)
     if not active_shares:
@@ -438,6 +470,7 @@ async def record_split_collection(
         purpose=PaymentPurpose.BALANCE.value,
         payer_label=payload.payer_label,
         idempotency_key=idempotency_key,
+        idempotency_fingerprint=fingerprint,
     )
     db.add(payment)
     await db.flush()
@@ -478,5 +511,7 @@ async def record_split_collection(
             "share_count": len(plan),
         },
     )
+    await db.flush()
+    summary = await _build_summary(db, booking)
     await db.commit()
-    return await _build_summary(db, booking), False
+    return summary, False

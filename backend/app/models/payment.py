@@ -94,6 +94,8 @@ class Payment(TimestampMixin, Base):
     proof_object_key: Mapped[str | None] = mapped_column(String(300), nullable=True)
     payer_label: Mapped[str | None] = mapped_column(String(150), nullable=True)
     idempotency_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # sha256 of the staff request that used idempotency_key, so a replay must match exactly.
+    idempotency_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     booking: Mapped["Booking"] = relationship(back_populates="payments")
     refunds: Mapped[list["Refund"]] = relationship(back_populates="payment")
