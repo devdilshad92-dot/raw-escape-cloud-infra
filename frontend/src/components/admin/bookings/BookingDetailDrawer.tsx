@@ -52,6 +52,7 @@ import { statusBadgeClass } from '../AdminFormPrimitives';
 import { TravelerIdPhotoLinks } from '../TravelerIdPhotoLinks';
 import { TravelerSubstitutionPanel } from './TravelerSubstitutionPanel';
 import { BookingCoordinatorPanel } from '../organizations/BookingCoordinatorPanel';
+import { PaymentSchedulePanel } from './PaymentSchedulePanel';
 import { MessageTemplatePicker } from '../messaging/MessageTemplatePicker';
 import { PaymentLinkControl } from '../PaymentLinkControl';
 import { PaymentProofControl } from '../PaymentProofControl';
@@ -1243,6 +1244,15 @@ export function BookingDetailDrawer({
                   getToken={getToken}
                   onBookingUpdated={onBookingUpdated}
                   onReloadBooking={reloadBooking}
+                />
+              )}
+
+              {canViewBilling && (
+                <PaymentSchedulePanel
+                  bookingId={booking.id}
+                  getToken={getToken}
+                  canEdit={canViewBilling}
+                  refreshKey={`${booking.totalAmountInr}:${booking.balanceDueInr}:${booking.batchId}:${booking.status}`}
                 />
               )}
 
