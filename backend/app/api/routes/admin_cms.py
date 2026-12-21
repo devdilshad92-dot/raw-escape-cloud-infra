@@ -3,15 +3,16 @@ from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Response, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app.api.deps.auth import require_roles
 from app.core.database import get_db
-from app.core.exceptions import AppError
+from app.core.exceptions import AppError, NotFoundError
 from app.integrations.s3.client import S3Presigner, get_s3_presigner
 from app.integrations.whatsapp.client import NotificationGateway, get_notification_service
-from app.models import AdminRoleSlug, AdminUser, StaffCapability
+from app.models import AdminRoleSlug, AdminUser, Booking, StaffCapability
 from app.schemas.admin_cms import (
     AdminBalancePaymentRequest,
     AdminBatchCoordinatorRequest,
@@ -54,6 +55,12 @@ from app.schemas.admin_cms import (
     PausesUpdateRequest,
 )
 from app.schemas.availability import CoordinatorWarning
+from app.schemas.invitations import (
+    GroupProgressResponse,
+    InvitationCreateRequest,
+    InvitationCreateResponse,
+    InvitationListItem,
+)
 from app.schemas.media import IdPhotoViewUrlResponse
 from app.schemas.reconciliation import (
     FinanceEntryDecisionRequest,
@@ -120,6 +127,12 @@ from app.services.finance import (
     update_finance_entry,
 )
 from app.services.id_photos import issue_id_photo_view_url
+from app.services.invitations import (
+    create_invitations_response,
+    group_progress,
+    list_invitations,
+    revoke_invitation,
+)
 from app.services.reconciliation import (
     build_receivables_xlsx,
     get_receivables,
@@ -712,6 +725,85 @@ async def admin_update_booking_roster(
     admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
 ) -> AdminBookingSummaryResponse:
     return await update_admin_booking_roster(db, booking_id, payload, admin=admin)
+
+
+async def _load_admin_booking_for_invites(
+    db: AsyncSession,
+    booking_id: uuid.UUID,
+    admin: AdminUser,
+) -> Booking:
+    booking = (
+        await db.execute(select(Booking).where(Booking.id == booking_id))
+    ).scalar_one_or_none()
+    if booking is None:
+        raise NotFoundError("Booking was not found.")
+    await ensure_batch_access(db, admin, booking.batch_id)
+    return booking
+
+
+@admin_cms_router.post(
+    "/bookings/{booking_id}/invitations",
+    response_model=InvitationCreateResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_create_invitations(
+    booking_id: uuid.UUID,
+    payload: InvitationCreateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_DESK_GUARD)],
+    response: Response,
+) -> InvitationCreateResponse:
+    response.headers["Cache-Control"] = "no-store"
+    booking = await _load_admin_booking_for_invites(db, booking_id, admin)
+    return await create_invitations_response(
+        db,
+        booking,
+        count=payload.count,
+        expires_in_days=payload.expires_in_days,
+        labels=payload.labels,
+        created_via="STAFF",
+        admin_id=admin.id,
+    )
+
+
+@admin_cms_router.get(
+    "/bookings/{booking_id}/invitations",
+    response_model=list[InvitationListItem],
+)
+async def admin_list_invitations(
+    booking_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_DESK_GUARD)],
+) -> list[InvitationListItem]:
+    booking = await _load_admin_booking_for_invites(db, booking_id, admin)
+    return await list_invitations(db, booking.id)
+
+
+@admin_cms_router.post(
+    "/bookings/{booking_id}/invitations/{invitation_id}/revoke",
+    response_model=InvitationListItem,
+)
+async def admin_revoke_invitation(
+    booking_id: uuid.UUID,
+    invitation_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_DESK_GUARD)],
+) -> InvitationListItem:
+    booking = await _load_admin_booking_for_invites(db, booking_id, admin)
+    return await revoke_invitation(db, booking.id, invitation_id)
+
+
+@admin_cms_router.get(
+    "/bookings/{booking_id}/group-progress",
+    response_model=GroupProgressResponse,
+)
+async def admin_get_group_progress(
+    booking_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_DESK_GUARD)],
+) -> GroupProgressResponse:
+    booking = await _load_admin_booking_for_invites(db, booking_id, admin)
+    return await group_progress(db, booking)
 
 
 @admin_cms_router.get("/finance/pnl", response_model=AdminFinancePnlResponse)
