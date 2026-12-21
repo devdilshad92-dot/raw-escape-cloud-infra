@@ -283,8 +283,8 @@ export function WaitlistOfferPage() {
                     </p>
                   )}
                   <p className="text-sm leading-relaxed text-on-surface-variant">
-                    Accepting turns this offer hold into a short booking reservation. Seat reserved —
-                    complete payment within the checkout window to finish booking.
+                    When you accept, these seats become your reservation and you pay within the
+                    checkout window. Your booking is confirmed only after payment.
                   </p>
                 </div>
 

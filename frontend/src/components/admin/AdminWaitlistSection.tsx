@@ -407,7 +407,8 @@ export function AdminWaitlistSection({ getToken, onConvertToBooking }: AdminWait
                             </button>
                           </>
                         )}
-                        {onConvertToBooking && (
+                        {/* An offer already holds these seats (or became a booking); the desk must not book them again. */}
+                        {onConvertToBooking && offerStatus === 'WAITING' && (
                           <button
                             type="button"
                             onClick={() => onConvertToBooking(entry)}

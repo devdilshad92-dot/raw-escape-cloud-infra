@@ -72,9 +72,9 @@ describe('WaitlistOfferPage', () => {
     });
     expect(window.location.hash).toBe('');
     expect(await screen.findByText(/We're holding 2 seats for you/i)).toBeInTheDocument();
-    expect(screen.getByText(/Seat reserved — complete payment within/i)).toBeInTheDocument();
-    expect(screen.queryByText(/\bconfirmed\b/i)).not.toBeInTheDocument();
-
+    expect(screen.getByText(/these seats become your reservation and you pay/i)).toBeInTheDocument();
+    expect(screen.getByText(/confirmed only after payment/i)).toBeInTheDocument();
+    
     const countdown = screen.getByRole('status');
     expect(countdown).toHaveAttribute('aria-live', 'polite');
     expect(countdown.textContent).toMatch(/left/i);
