@@ -539,7 +539,14 @@ class BrochureDraftUpdateRequest(BrochureDraftSaveRequest):
     version: int = Field(ge=1)
 
 
+class BrochureRevision(CamelModel):
+    version: int
+    config: dict[str, Any]
+    saved_at: datetime
+
+
 class BrochureDraftResponse(CamelModel):
+    history: list[BrochureRevision] = Field(default_factory=list)
     id: uuid.UUID
     name: str
     config: dict[str, Any]
