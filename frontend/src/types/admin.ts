@@ -1031,6 +1031,8 @@ export interface AdminLead {
   assigneeAdminId?: string | null;
   assigneeName?: string | null;
   followUpOn?: string | null;
+  /** What staff will do on the follow-up date. */
+  nextAction?: string | null;
   lostReason?: string | null;
   customerId?: string | null;
   googleSheetSyncedAt: string | null;
@@ -1043,6 +1045,8 @@ export interface AdminLeadUpdateInput {
   agentNotes?: string | null;
   assigneeAdminId?: string | null;
   followUpOn?: string | null;
+  /** What staff will do on the follow-up date. */
+  nextAction?: string | null;
   lostReason?: string | null;
 }
 

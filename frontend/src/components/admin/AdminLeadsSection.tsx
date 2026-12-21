@@ -631,6 +631,23 @@ export function AdminLeadsSection({
               className="min-h-[44px] rounded-lg border border-admin-gray-200 bg-white px-2.5 text-base text-admin-gray-900 md:min-h-[38px] md:text-sm"
             />
           </label>
+          <label className="flex flex-col gap-1 sm:col-span-2">
+            <span className="text-[11px] font-medium text-admin-gray-500">Next action</span>
+            <input
+              aria-label={`Next action for ${lead.fullName}`}
+              key={`${lead.nextAction ?? ''}-${dateResetKey}`}
+              defaultValue={lead.nextAction ?? ''}
+              maxLength={200}
+              disabled={disabled}
+              placeholder="For example: send the HOD a 2-day option"
+              onBlur={(e) => {
+                const next = e.target.value.trim();
+                if (next === (lead.nextAction ?? '')) return;
+                void saveLead(lead, { nextAction: next || null });
+              }}
+              className="min-h-[44px] rounded-lg border border-admin-gray-200 bg-white px-2.5 text-base text-admin-gray-900 md:min-h-[38px] md:text-sm"
+            />
+          </label>
         </div>
 
         {/* Notes */}
