@@ -403,12 +403,22 @@ export function TrekDetailPage() {
     !selectedBatch.bookingClosed &&
     selectedBatch.seatsLeft > 0 &&
     travellers > selectedBatch.seatsLeft;
+  const bookingPaused = siteSettings?.onlineBookingEnabled === false ||
+    siteSettings?.onlinePaymentsEnabled === false;
   const action: TrekAction = isSeasonClosed
     ? { kind: 'notify' }
     : !selectedBatch || selectedBatch.bookingClosed
       ? { kind: 'browse' }
       : selectedBatch.seatsLeft <= 0
         ? { kind: 'waitlist' }
+        : bookingPaused
+          ? {
+              kind: 'options',
+              label: 'Booking paused',
+              message: siteSettings?.onlineBookingEnabled === false
+                ? siteSettings.onlineBookingPausedMessage?.trim() || 'Online booking is paused.'
+                : 'Online payments are paused.',
+            }
         : seatsShort
           ? {
               kind: 'options',
@@ -434,7 +444,7 @@ export function TrekDetailPage() {
     enabled: wantsQuote,
   });
 
-  const splitterLabel = siteSettings?.costSplitter?.enabled ? siteSettings.costSplitter.openLabel : null;
+  const splitterLabel = !bookingPaused && siteSettings?.costSplitter?.enabled ? siteSettings.costSplitter.openLabel : null;
   const openSplitterDrawer = () => {
     setIsSheetOpen(false);
     setIsSplitterOpen(true);
