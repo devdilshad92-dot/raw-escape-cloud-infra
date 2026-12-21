@@ -147,6 +147,10 @@ class Settings(BaseSettings):
     razorpay_key_id: str = Field(default="", description="Razorpay public Key ID.")
     razorpay_key_secret: str = Field(default="", description="Razorpay API Key Secret.")
     razorpay_webhook_secret: str = Field(default="", description="Razorpay Webhook Secret.")
+    payment_simulator_enabled: bool = Field(
+        default=False,
+        description="Local browser test payment simulator; refused in staging/production.",
+    )
 
     aws_region: str = Field(default="ap-south-1", description="AWS region for S3 operations.")
     s3_public_bucket: str = Field(default="", description="S3 bucket for public media.")
@@ -198,6 +202,17 @@ class Settings(BaseSettings):
             "https://"
         ):
             raise ValueError("PUBLIC_SITE_URL must be an https:// origin in staging/production.")
+        if not self.payment_simulator_enabled and self.razorpay_key_id.startswith("rzp_sim_"):
+            raise ValueError("RAZORPAY_KEY_ID must be a real Razorpay key, not a simulator key.")
+        if self.payment_simulator_enabled and self.app_env in {"staging", "production"}:
+            raise ValueError("PAYMENT_SIMULATOR_ENABLED must be false in staging/production.")
+        if self.payment_simulator_enabled and (
+            not self.razorpay_key_secret.strip() or not self.razorpay_webhook_secret.strip()
+        ):
+            raise ValueError(
+                "PAYMENT_SIMULATOR_ENABLED requires non-empty RAZORPAY_KEY_SECRET "
+                "and RAZORPAY_WEBHOOK_SECRET."
+            )
         return self
 
     @property
