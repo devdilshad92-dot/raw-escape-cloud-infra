@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import type { TripBatchCardData } from '../../types/landing';
 import { formatDay } from '../../utils/batchFilters';
-import { canBookOnline } from '../../utils/batchSeats';
+import { canBookOnline, seatsLeftLabel } from '../../utils/batchSeats';
 import { CloseIcon } from '../common/Icons';
 import { PriceTag } from '../common/PriceTag';
 import { SURFACE_ENTER_TRANSITION, SURFACE_EXIT_TRANSITION } from '../../styles/motion';
@@ -80,7 +80,7 @@ export function QuickReserveModal({ batch, onClose }: QuickReserveModalProps) {
               <div className="flex flex-col min-w-0">
                 <span className="font-headline text-title-md text-on-surface truncate">{batch.title}</span>
                 <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                  {batch.batchCode} • {activeClosed ? 'Bookings closed' : activeSeatsLeft <= 0 ? 'Batch full' : `${activeSeatsLeft} seats left`}
+                  {batch.batchCode} • {activeClosed ? 'Bookings closed' : activeSeatsLeft <= 0 ? 'Batch full' : seatsLeftLabel(activeSeatsLeft)}
                 </span>
               </div>
               <PriceTag
@@ -132,7 +132,7 @@ export function QuickReserveModal({ batch, onClose }: QuickReserveModalProps) {
                             ? 'Closed'
                             : pill.seatsLeft <= 0
                               ? 'Full'
-                              : `${pill.seatsLeft} seats left`}
+                              : seatsLeftLabel(pill.seatsLeft)}
                         </span>
                       </button>
                     );
