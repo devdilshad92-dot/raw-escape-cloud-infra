@@ -41,6 +41,7 @@ from app.schemas.reconciliation import (
     WebhookHistoryResponse,
 )
 from app.services.booking_exports import sanitize_excel_cell
+from app.services.payment_schedule import schedule_dues
 
 _BUCKET_ORDER: tuple[ReceivableBucketName, ...] = ("overdue", "0-3", "4-7", "8-30", "later")
 _RECEIVABLE_STATUSES = (
@@ -82,6 +83,7 @@ async def get_receivables(db: AsyncSession) -> ReceivablesResponse:
         .order_by(Batch.start_date.asc(), Booking.public_reference.asc())
     )
     items = (await db.execute(stmt)).all()
+    dues = await schedule_dues(db, [(booking, batch.start_date) for booking, batch, _ in items])
 
     bucket_counts: dict[ReceivableBucketName, int] = defaultdict(int)
     bucket_totals: dict[ReceivableBucketName, int] = defaultdict(int)
@@ -95,6 +97,7 @@ async def get_receivables(db: AsyncSession) -> ReceivablesResponse:
         paid_paise = max(0, total_paise - balance_paise)
         bucket_counts[bucket] += 1
         bucket_totals[bucket] += balance_paise
+        next_due_on, next_due_paise, overdue_paise = dues.get(booking.id, (None, 0, 0))
         rows.append(
             ReceivableRow(
                 booking_id=booking.id,
@@ -109,6 +112,9 @@ async def get_receivables(db: AsyncSession) -> ReceivablesResponse:
                 total_paise=total_paise,
                 paid_paise=paid_paise,
                 balance_paise=balance_paise,
+                next_due_on=next_due_on,
+                next_due_paise=next_due_paise,
+                overdue_paise=overdue_paise,
             )
         )
 
@@ -161,6 +167,9 @@ def build_receivables_xlsx(report: ReceivablesResponse) -> bytes:
         "Total (INR)",
         "Paid (INR)",
         "Balance (INR)",
+        "Next Instalment Due",
+        "Next Instalment (INR)",
+        "Overdue Instalments (INR)",
     ]
     ws.append(headers)
     for cell in ws[ws.max_row]:
@@ -181,11 +190,14 @@ def build_receivables_xlsx(report: ReceivablesResponse) -> bytes:
                 row.total_paise / 100,
                 row.paid_paise / 100,
                 row.balance_paise / 100,
+                row.next_due_on.isoformat() if row.next_due_on else "",
+                row.next_due_paise / 100,
+                row.overdue_paise / 100,
             ]
         )
 
     for col_letter, width in zip(
-        "ABCDEFGHIJK", (16, 22, 16, 24, 16, 12, 14, 10, 14, 14, 14), strict=True
+        "ABCDEFGHIJKLMN", (16, 22, 16, 24, 16, 12, 14, 10, 14, 14, 14, 14, 14, 16), strict=True
     ):
         ws.column_dimensions[col_letter].width = width
 
