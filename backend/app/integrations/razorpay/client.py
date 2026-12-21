@@ -148,9 +148,29 @@ class HttpRazorpayGateway:
         return resp.json()  # type: ignore[no-any-return]
 
 
-def get_razorpay_gateway() -> RazorpayGateway:
-    """FastAPI dependency returning the configured Razorpay HTTP gateway."""
+_simulator_gateway: RazorpayGateway | None = None
+
+
+def checkout_key_id() -> str:
+    """Public key id the browser checkout uses; the simulator's marks it as a test-only flow."""
     settings = get_settings()
+    if settings.payment_simulator_enabled:
+        from app.integrations.razorpay.simulator import SIMULATOR_KEY_ID
+
+        return SIMULATOR_KEY_ID
+    return settings.razorpay_key_id
+
+
+def get_razorpay_gateway() -> RazorpayGateway:
+    """FastAPI dependency returning the configured Razorpay gateway."""
+    global _simulator_gateway
+    settings = get_settings()
+    if settings.payment_simulator_enabled:
+        if _simulator_gateway is None:
+            from app.integrations.razorpay.simulator import SimulatedRazorpayGateway
+
+            _simulator_gateway = SimulatedRazorpayGateway()
+        return _simulator_gateway
     return HttpRazorpayGateway(settings.razorpay_key_id, settings.razorpay_key_secret)
 
 

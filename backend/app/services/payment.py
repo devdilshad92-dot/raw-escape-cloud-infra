@@ -14,6 +14,7 @@ from app.core.exceptions import AppError, ConflictError, NotFoundError, Unauthor
 from app.integrations.razorpay.client import (
     RazorpayGateway,
     RefundRejectedError,
+    checkout_key_id,
     verify_razorpay_payment_signature,
     verify_razorpay_webhook_signature,
 )
@@ -401,7 +402,7 @@ async def create_payment_order(
             order_id=existing_order.provider_order_id,
             amount_paise=existing_order.amount_paise,
             currency=existing_order.currency,
-            key_id=settings.razorpay_key_id,
+            key_id=checkout_key_id(),
         )
 
     try:
@@ -447,7 +448,7 @@ async def create_payment_order(
         order_id=payment.provider_order_id,
         amount_paise=payment.amount_paise,
         currency=payment.currency,
-        key_id=settings.razorpay_key_id,
+        key_id=checkout_key_id(),
     )
 
 
@@ -855,7 +856,6 @@ async def create_balance_order(
 ) -> PaymentOrderResponse:
     """Create (or reuse) a Razorpay order for the remaining balance on a confirmed booking."""
     await ensure_online_payments_open(db)
-    settings = get_settings()
     booking = await _load_booking_with_relations(
         db, public_reference=booking_reference.strip().upper(), for_update=True
     )
@@ -889,7 +889,7 @@ async def create_balance_order(
                 order_id=existing.provider_order_id,
                 amount_paise=existing.amount_paise,
                 currency=existing.currency,
-                key_id=settings.razorpay_key_id,
+                key_id=checkout_key_id(),
             )
 
     order = await gateway.create_order(
@@ -917,7 +917,7 @@ async def create_balance_order(
         order_id=payment.provider_order_id,
         amount_paise=payment.amount_paise,
         currency=payment.currency,
-        key_id=settings.razorpay_key_id,
+        key_id=checkout_key_id(),
     )
 
 
