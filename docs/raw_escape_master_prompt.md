@@ -58,6 +58,84 @@ Recheck these handoff observations against the current branch. Do not mark them 
 - Finish interactive route landmarks and elevation profiles, trek comparison, saved-trip recommendations, verified traveler photos and reviews, up-to-date seat counts, clear freshness indicators and responsive calls to action. Optimize responsive images, lazy loading, data-saver behavior and large JavaScript bundles. Measure mobile performance before and after.
 - Finish the executive dashboard, booking calendar, departure occupancy, daily collections, balances due, expenses, profit, institutional pipeline, customer timeline, role-based approval queues, notification center, CMS preview/publish, change history and restoration. Verify every tab and subtab with relevant roles, including mobile tables, drawers, dialogs and keyboard navigation.
 
+## Roadmap coverage checklist
+
+Use these six groups to audit the implementation phases above. Each box tracks verification on the current branch. For each item record existing behavior, any gap, the fix and evidence in the progress log. Check it only after the acceptance test passes. Keep blocked items open with the reason. Earlier status labels are historical.
+
+Follow one test customer through the entire journey from Instagram Reel → DM → personalized trek link → premium brochure → group booking → payment → confirmation → WhatsApp updates → repeat booking. Repeat with WhatsApp as the first contact. Use simulated messaging and payment events locally.
+
+### Customer website
+
+- [ ] Cinematic homepage with CMS photography, readable text and accessible slideshow controls.
+- [ ] Interactive trek route map with selectable landmarks and clear disclosure of schematic paths.
+- [ ] Elevation profile synchronized with the day-by-day itinerary.
+- [ ] Side-by-side trek comparison on desktop and mobile.
+- [ ] Automatic seat availability refresh with stale-data and reconnect handling.
+- [ ] Instant real-time availability across active sessions. Measure update delay after holds, expiry, confirmation and cancellation in two browsers. Verify fallback polling separately.
+- [ ] Mobile booking from discovery to confirmation on Pixel 9.
+- [ ] Personalized recommendations with an appropriate fallback for first-time visitors.
+- [ ] Verified traveler reviews and photographs with permission and moderation.
+- [ ] Slow-network optimization measured with throttling, data saver and interrupted requests.
+
+### Booking experience
+
+- [ ] Online and offline group booking with consistent capacity and prices.
+- [ ] Individual traveler invitation links with expiry, revocation and completion tracking.
+- [ ] Split payments between friends with accurate per-person and group balances.
+- [ ] Resume existing reservations after reload without allocating seats twice.
+- [ ] Automatic waitlist promotion with eligibility, offer expiry and an explicit acceptance step.
+- [ ] Cancellation and refund estimates before payment, including partial group cancellations.
+- [ ] Digital boarding passes and QR check-in, including duplicate scans.
+- [ ] Customer self-service dashboard with trips, invoices, payment history and changes.
+- [ ] Payment failure recovery after declined, interrupted or timed-out checkout.
+
+### Brochure Studio
+
+- [ ] Multiple premium retail, college, corporate and private brochure templates.
+- [ ] Drag-and-drop page arrangement with touch and keyboard alternatives. Check the exported PDF order and document any fixed-layout template restrictions.
+- [ ] Desktop and phone previews compared with the generated PDF.
+- [ ] Personalized quotations using the exact group size and agreed terms.
+- [ ] Reusable design presets that exclude prior clients’ private details.
+- [ ] Expiring brochure links with revocation and clear expired-link feedback.
+- [ ] Brochure version restoration with preview, confirmation and conflict handling.
+- [ ] CMS pricing integration with current draft prices and preserved accepted quotes.
+- [ ] Download analytics with repeat-event handling and staff previews excluded.
+- [ ] Download-to-booking conversion analytics with verified revenue and unattributed bookings reported separately.
+
+### Admin command center
+
+- [ ] Executive dashboard showing daily collections, occupancy, outstanding balances and profit.
+- [ ] Booking calendar with departures, capacity and booking details.
+- [ ] Bulk CSV traveler import into one booking.
+- [ ] Excel multi-booking import creating separate bookings with row validation and safe retries.
+- [ ] Customer timeline spanning enquiries, quotes, trips, payments and follow-ups.
+- [ ] Approval workflows for refunds and sensitive changes with an audit trail.
+- [ ] CMS draft, preview and publishing with unpublished edits kept off the public site.
+- [ ] Content version restoration with change history and rollback verification.
+- [ ] Notification center with actionable alerts and read states.
+- [ ] Instagram and WhatsApp lead management with attribution, ownership and follow-up filters.
+
+### Operational reliability
+
+- [ ] Payment reconciliation across orders, captures, refunds and settlements.
+- [ ] Concurrent booking protection under contention for the last seats.
+- [ ] Automatic reservation expiry with safe retries and seat release.
+- [ ] Refund lifecycle verification including pending, failed, partial and completed refunds.
+- [ ] Database backup restoration drill with integrity checks. Track local and approved production recovery evidence separately.
+- [ ] Production monitoring verification covering health, alert delivery and recovery. Keep open until authorized checks run.
+- [ ] Accessibility audit covering keyboard navigation, screen readers, contrast, focus, zoom and reduced motion.
+- [ ] Automated regression coverage for critical public, admin, booking, payment and recovery journeys.
+
+### Premium design refinement
+
+- [ ] Editorial redesign of the homepage, destination catalog and trek detail pages.
+- [ ] Consistent typography, spacing, imagery and brand colors across all screens.
+- [ ] Loading skeletons that reserve final layout space and avoid unnecessary animation.
+- [ ] Refined transitions that respect reduced motion and keep critical actions accessible.
+- [ ] Mobile admin optimization for navigation, tables, large rosters, forms and drawers.
+- [ ] Consistent dialogs, confirmations, validation, error recovery and success feedback.
+- [ ] CMS-managed English and Malayalam communication templates with reviewed translations and correct placeholders.
+
 ## Required acceptance evidence
 
 Run these checks in a disposable environment. Record actual results, timings, commands, sanitized screenshots and what remains unverified.
