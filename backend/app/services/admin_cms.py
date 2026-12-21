@@ -1543,14 +1543,15 @@ async def assign_batch_coordinator(
 _IDEMPOTENCY_KEY_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
-async def create_admin_offline_booking(
+async def _create_offline_booking_core(
     db: AsyncSession,
     payload: AdminOfflineBookingCreateRequest,
     *,
     admin: AdminUser,
     idempotency_key: str | None = None,
-) -> AdminBookingSummaryResponse:
-    """Create a confirmed offline booking under batch row-lock (raises capacity if overbooked)."""
+    idempotency_is_scoped: bool = False,
+) -> Booking:
+    """Create a confirmed offline booking under batch row-lock without committing."""
     from app.services.booking import _generate_public_reference, ensure_squad_referral_code
     from app.services.pricing import (
         GearSelectionError,
@@ -1562,13 +1563,16 @@ async def create_admin_offline_booking(
 
     scoped_idempotency_key: str | None = None
     if idempotency_key is not None:
-        if not _IDEMPOTENCY_KEY_RE.fullmatch(idempotency_key):
-            raise AppError(
-                "Idempotency-Key may only contain letters, digits, hyphens, and underscores.",
-                status_code=422,
-                code="validation_error",
-            )
-        scoped_idempotency_key = f"desk:{admin.id}:{idempotency_key}"
+        if idempotency_is_scoped:
+            scoped_idempotency_key = idempotency_key
+        else:
+            if not _IDEMPOTENCY_KEY_RE.fullmatch(idempotency_key):
+                raise AppError(
+                    "Idempotency-Key may only contain letters, digits, hyphens, and underscores.",
+                    status_code=422,
+                    code="validation_error",
+                )
+            scoped_idempotency_key = f"desk:{admin.id}:{idempotency_key}"
         if len(scoped_idempotency_key) > 128:
             raise AppError(
                 "Idempotency-Key is too long.",
@@ -1603,13 +1607,7 @@ async def create_admin_offline_booking(
                 or existing.upfront_amount_inr != payload.amount_paid_inr
             ):
                 raise ConflictError("This request was already used for a different booking.")
-            q_refs = await _quotation_references(db, [existing])
-            return _to_admin_booking_summary(
-                existing,
-                quotation_reference=q_refs.get(existing.quotation_id)
-                if existing.quotation_id
-                else None,
-            )
+            return existing
     if batch is None:
         raise NotFoundError("Batch was not found.")
     if batch.status in {"CANCELLED", "CLOSED"}:
@@ -1999,10 +1997,28 @@ async def create_admin_offline_booking(
         resource_id=str(booking.id),
         details=audit_details,
     )
+    return booking
+
+
+async def create_admin_offline_booking(
+    db: AsyncSession,
+    payload: AdminOfflineBookingCreateRequest,
+    *,
+    admin: AdminUser,
+    idempotency_key: str | None = None,
+) -> AdminBookingSummaryResponse:
+    """Create a confirmed offline booking under batch row-lock (raises capacity if overbooked)."""
+    booking = await _create_offline_booking_core(
+        db, payload, admin=admin, idempotency_key=idempotency_key
+    )
     await db.commit()
     refreshed = await _reload_booking_for_summary(db, booking.id)
+    q_refs = await _quotation_references(db, [refreshed])
     return _to_admin_booking_summary(
-        refreshed, quotation_reference=quotation.reference if quotation is not None else None
+        refreshed,
+        quotation_reference=q_refs.get(refreshed.quotation_id)
+        if refreshed.quotation_id
+        else None,
     )
 
 
