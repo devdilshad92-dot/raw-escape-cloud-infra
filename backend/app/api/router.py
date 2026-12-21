@@ -21,6 +21,7 @@ from app.api.routes.admin_locations import admin_locations_router
 from app.api.routes.admin_loyalty import admin_loyalty_router
 from app.api.routes.admin_messaging import admin_messaging_router, public_marketing_router
 from app.api.routes.admin_notifications import admin_notifications_router
+from app.api.routes.admin_organizations import admin_organizations_router
 from app.api.routes.admin_promo_codes import admin_promo_codes_router
 from app.api.routes.admin_quotations import admin_quotations_router
 from app.api.routes.admin_reimbursements import admin_reimbursements_router
@@ -90,6 +91,7 @@ api_router.include_router(admin_reimbursements_router)
 api_router.include_router(admin_search_router)
 api_router.include_router(admin_seat_holds_router)
 api_router.include_router(admin_substitutions_router)
+api_router.include_router(admin_organizations_router)
 api_router.include_router(admin_tasks_router)
 api_router.include_router(admin_team_router)
 api_router.include_router(admin_trek_templates_router)
