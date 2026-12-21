@@ -205,6 +205,7 @@ function renderAt(path: string) {
 }
 
 afterEach(() => {
+  sessionStorage.clear();
   vi.restoreAllMocks();
 });
 
