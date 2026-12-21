@@ -23,7 +23,8 @@ Legend: ✅ verified · 🟡 partial · ❌ missing · ⛔ blocked (reason)
 ## Acceptance gates
 
 - [x] Gate 3 (backend): 220 separate one-seat bookings on a fresh 220-seat batch — `backend/tests/test_220_separate_bookings_postgres.py`, PostgreSQL 16, 1 passed in 18.2 s. Covers 100 desk + 120 online test-gateway payments, blocked seats, 3 expired holds, 1 failed payment, a 5× same-key retry, a 10-way race for the last seat, 221st online and desk rejection, exact DB counts, authorized override. Browser part still open.
-- [ ] Gate 2: 220-person single booking — API test exists (`test_college_group_fills_batch_and_cancellation_restores_capacity`); browser and reconciliation open.
+- [x] Gate 2 (API + browser booking): 220-person single booking — `test_quote_to_booking.py::test_gate2_quote_to_booking_locks_price_and_blocks_double_conversion` and the browser journey below: desk shows **Total ₹6,60,000 · Balance ₹5,60,000**, API returns total 660000, balance 560000, CONFIRMED; batch shows 0 left; 221st seat → 409. Cancellation and financial reconciliation in the browser are still open.
+- [x] Gate 1 (partial, browser): College enquiry from an Instagram link (`/enquire?source=instagram`, Pixel 9) → Leads shows organization and "220 people" → desk prefill → 220-seat booking. Company-via-WhatsApp, repeat/changed counts in the browser still open (covered by API tests).
 
 ## Codex enhancement review (2026-12-21) — Claude's decisions
 
@@ -55,3 +56,15 @@ Legend: ✅ verified · 🟡 partial · ❌ missing · ⛔ blocked (reason)
 
 - Dev servers on :3000/:8000 were stopped during an agy run (its `pkill`); not restarted.
 - DevOps items (Docker validation, CI, monitoring, production restore) are the owner's.
+
+## Browser evidence (visible Chrome via playwright-core, isolated stack)
+
+Stack: backend `127.0.0.1:18000` (`APP_ENV=local`, `PAYMENT_SIMULATOR_ENABLED=true`, database `raw_escape_e2e_test`, WhatsApp and S3 unset), web `127.0.0.1:13010`. Disposable admins `e2e-<role>@example.test`. No owner data touched.
+
+| Run | Viewport | Result |
+|---|---|---|
+| Smoke: 7 public routes + trek detail + 39 admin tabs | Desktop 1440×900 and Pixel 9 412×915 @2.625 | 94 page loads, 0 console errors, 0 HTTP 5xx, 0 crash screens, 0 px horizontal overflow |
+| J1 mobile booking | Pixel 9 | destinations → trek → checkout (missing co-traveller name blocked and focused) → hold → simulator payment → **CONFIRMED** pass, 2 travellers, ₹10,998; reload keeps the booking |
+| J2 institutional | Pixel 9 + desktop | enquiry (College, 220) → lead with organization + "220 people" → 220-seat desk booking ₹6,60,000 / ₹5,60,000 → 221st refused (409) → 3 invitation links shown once → participant joins with Unicode name; token stripped from the URL; progress named 2/220, pending 2, completed 1 |
+
+Screenshots: `docs/evidence/2026-12-21/` (synthetic data only).
