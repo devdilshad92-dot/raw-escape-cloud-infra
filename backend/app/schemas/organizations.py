@@ -95,3 +95,31 @@ class OrganizationDetail(OrganizationSummary):
 
 class OrganizationDuplicateResponse(CamelModel):
     candidates: list[OrganizationSummary]
+
+
+ContactChannel = Literal["WHATSAPP", "INSTAGRAM", "CALL", "EMAIL", "MEETING", "OTHER"]
+TimelineKind = Literal["NOTE", "ENQUIRY", "QUOTATION", "QUOTATION_ACCEPTED", "BOOKING", "PAYMENT"]
+
+
+class OrganizationNoteCreateRequest(CamelModel):
+    channel: ContactChannel
+    summary: str = Field(min_length=2, max_length=1000)
+    lead_id: uuid.UUID | None = None
+    booking_id: uuid.UUID | None = None
+
+    @field_validator("summary", mode="before")
+    @classmethod
+    def _strip(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class OrganizationTimelineEvent(CamelModel):
+    at: datetime
+    kind: TimelineKind
+    title: str
+    detail: str | None = None
+    channel: str | None = None
+    admin_name: str | None = None
+    lead_id: uuid.UUID | None = None
+    quotation_id: uuid.UUID | None = None
+    booking_id: uuid.UUID | None = None

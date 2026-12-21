@@ -6,6 +6,7 @@ payments). Links are explicit staff choices: nothing is merged or matched by pho
 
 import re
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,6 +21,7 @@ from app.models import (
     BookingStatus,
     EnquiryLead,
     Organization,
+    OrganizationContactNote,
     Payment,
     Quotation,
     Refund,
@@ -30,9 +32,12 @@ from app.schemas.organizations import (
     OrganizationBookingRow,
     OrganizationCreateRequest,
     OrganizationDetail,
+    OrganizationNoteCreateRequest,
     OrganizationSummary,
+    OrganizationTimelineEvent,
     OrganizationUpdateRequest,
 )
+from app.services.public_catalog import format_inr
 
 _NON_WORD = re.compile(r"[^a-z0-9]+")
 # Words that do not tell two organizations apart.
@@ -384,3 +389,169 @@ async def resolve_booking_organization(
     if quote_org is not None:
         return quote_org
     return lead.organization_id if lead is not None else None
+
+
+_CHANNEL_LABEL = {
+    "WHATSAPP": "WhatsApp",
+    "INSTAGRAM": "Instagram",
+    "CALL": "Phone call",
+    "EMAIL": "Email",
+    "MEETING": "Meeting",
+    "OTHER": "Other",
+}
+
+
+async def add_organization_note(
+    db: AsyncSession, org_id: uuid.UUID, payload: OrganizationNoteCreateRequest, *, admin: AdminUser
+) -> OrganizationTimelineEvent:
+    await _require_org(db, org_id)
+    # A note may point at this organization's own enquiry or booking only.
+    if payload.lead_id is not None:
+        lead_org = await db.scalar(
+            select(EnquiryLead.organization_id).where(EnquiryLead.id == payload.lead_id)
+        )
+        if lead_org != org_id:
+            raise ConflictError("That enquiry is not linked to this organization.")
+    if payload.booking_id is not None:
+        booking_org = await db.scalar(
+            select(Booking.organization_id).where(Booking.id == payload.booking_id)
+        )
+        if booking_org != org_id:
+            raise ConflictError("That booking is not linked to this organization.")
+    note = OrganizationContactNote(
+        organization_id=org_id,
+        lead_id=payload.lead_id,
+        booking_id=payload.booking_id,
+        channel=payload.channel,
+        summary=payload.summary,
+        admin_id=admin.id,
+    )
+    db.add(note)
+    await db.flush()
+    # The summary may hold personal details, so only the channel is audited.
+    _audit(db, admin, "organization.note_added", str(org_id), {"channel": payload.channel})
+    await db.commit()
+    await db.refresh(note)
+    return OrganizationTimelineEvent(
+        at=note.created_at,
+        kind="NOTE",
+        title=_CHANNEL_LABEL[note.channel],
+        detail=note.summary,
+        channel=note.channel,
+        admin_name=None if admin.is_hidden else admin.full_name,
+        lead_id=note.lead_id,
+        booking_id=note.booking_id,
+    )
+
+
+async def organization_timeline(
+    db: AsyncSession, org_id: uuid.UUID, *, limit: int = 200
+) -> list[OrganizationTimelineEvent]:
+    """Notes, enquiries, quotations, bookings and captured payments, newest first."""
+    await _require_org(db, org_id)
+    events: list[OrganizationTimelineEvent] = []
+
+    notes = await db.execute(
+        select(OrganizationContactNote, AdminUser.full_name, AdminUser.is_hidden)
+        .outerjoin(AdminUser, AdminUser.id == OrganizationContactNote.admin_id)
+        .where(OrganizationContactNote.organization_id == org_id)
+    )
+    for note, admin_name, hidden in notes.all():
+        events.append(
+            OrganizationTimelineEvent(
+                at=note.created_at,
+                kind="NOTE",
+                title=_CHANNEL_LABEL.get(note.channel, note.channel),
+                detail=note.summary,
+                channel=note.channel,
+                # The hidden platform admin is never named to other staff.
+                admin_name=None if hidden else admin_name,
+                lead_id=note.lead_id,
+                booking_id=note.booking_id,
+            )
+        )
+
+    leads = (
+        await db.execute(select(EnquiryLead).where(EnquiryLead.organization_id == org_id))
+    ).scalars()
+    for lead in leads:
+        size = f"{lead.headcount} people" if lead.headcount else None
+        events.append(
+            OrganizationTimelineEvent(
+                at=lead.created_at,
+                kind="ENQUIRY",
+                title=f"Enquiry via {lead.source_channel.replace('_', ' ').title()}",
+                detail=" · ".join(p for p in (size, lead.interested_trip_slug) if p) or None,
+                channel=lead.source_channel,
+                lead_id=lead.id,
+            )
+        )
+
+    quotes = (
+        await db.execute(select(Quotation).where(Quotation.organization_id == org_id))
+    ).scalars()
+    for quote in quotes:
+        events.append(
+            OrganizationTimelineEvent(
+                at=quote.created_at,
+                kind="QUOTATION",
+                title=f"Quotation {quote.reference}",
+                detail=f"{quote.seat_count} seats",
+                quotation_id=quote.id,
+            )
+        )
+        if quote.accepted_at is not None:
+            events.append(
+                OrganizationTimelineEvent(
+                    at=quote.accepted_at,
+                    kind="QUOTATION_ACCEPTED",
+                    title=f"Quotation {quote.reference} accepted",
+                    quotation_id=quote.id,
+                )
+            )
+
+    bookings = (
+        await db.execute(
+            select(Booking, Trip.title)
+            .join(Batch, Batch.id == Booking.batch_id)
+            .join(Trip, Trip.id == Batch.trip_id)
+            .where(Booking.organization_id == org_id)
+        )
+    ).all()
+    booking_refs = {}
+    for booking, title in bookings:
+        booking_refs[booking.id] = booking.public_reference
+        events.append(
+            OrganizationTimelineEvent(
+                at=booking.created_at,
+                kind="BOOKING",
+                title=f"Booking {booking.public_reference}",
+                detail=f"{booking.seat_count} seats · {title} · {booking.status}",
+                booking_id=booking.id,
+            )
+        )
+    if booking_refs:
+        payments = (
+            await db.execute(
+                select(Payment).where(
+                    Payment.booking_id.in_(list(booking_refs)), Payment.status == "CAPTURED"
+                )
+            )
+        ).scalars()
+        for payment in payments:
+            events.append(
+                OrganizationTimelineEvent(
+                    at=payment.captured_at or payment.created_at,
+                    kind="PAYMENT",
+                    title=f"Payment received on {booking_refs[payment.booking_id]}",
+                    detail=format_inr(payment.amount_paise // 100),
+                    booking_id=payment.booking_id,
+                )
+            )
+
+    def _key(event: OrganizationTimelineEvent) -> datetime:
+        at = event.at
+        return at if at.tzinfo else at.replace(tzinfo=UTC)
+
+    events.sort(key=_key, reverse=True)
+    return events[:limit]

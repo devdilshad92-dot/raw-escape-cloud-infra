@@ -13,16 +13,20 @@ from app.schemas.organizations import (
     OrganizationCreateRequest,
     OrganizationDetail,
     OrganizationLinkRequest,
+    OrganizationNoteCreateRequest,
     OrganizationSummary,
+    OrganizationTimelineEvent,
     OrganizationUpdateRequest,
 )
 from app.services.admin_cms import _reload_booking_for_summary, _to_admin_booking_summary
 from app.services.organizations import (
+    add_organization_note,
     create_organization,
     get_organization,
     link_lead,
     link_quotation,
     list_organizations,
+    organization_timeline,
     suggest_organizations,
     update_booking_coordinator,
     update_organization,
@@ -132,3 +136,32 @@ async def admin_update_booking_coordinator(
 ) -> AdminBookingSummaryResponse:
     await update_booking_coordinator(db, booking_id, payload, admin=admin)
     return _to_admin_booking_summary(await _reload_booking_for_summary(db, booking_id))
+
+
+@admin_organizations_router.get(
+    "/organizations/{org_id}/timeline", response_model=list[OrganizationTimelineEvent]
+)
+async def admin_organization_timeline(
+    org_id: uuid.UUID,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_READ_GUARD)],
+) -> list[OrganizationTimelineEvent]:
+    response.headers["Cache-Control"] = "no-store"
+    return await organization_timeline(db, org_id)
+
+
+@admin_organizations_router.post(
+    "/organizations/{org_id}/notes",
+    response_model=OrganizationTimelineEvent,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_add_organization_note(
+    org_id: uuid.UUID,
+    payload: OrganizationNoteCreateRequest,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_WRITE_GUARD)],
+) -> OrganizationTimelineEvent:
+    response.headers["Cache-Control"] = "no-store"
+    return await add_organization_note(db, org_id, payload, admin=admin)
