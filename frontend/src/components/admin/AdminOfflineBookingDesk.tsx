@@ -1,3 +1,4 @@
+import { RosterImport } from './RosterImport';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Armchair, FileText, Wallet, Zap } from 'lucide-react';
 import { seatsLeftLabel } from '../../utils/batchSeats';
@@ -1099,12 +1100,20 @@ export function AdminOfflineBookingDesk({
                 <summary className="flex min-h-[48px] cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold text-admin-gray-900 [&::-webkit-details-marker]:hidden">
                   <span aria-hidden="true" className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-admin-gray-100 text-admin-green-700 group-open:hidden">+</span>
                   <span aria-hidden="true" className="hidden h-6 w-6 items-center justify-center rounded-full bg-admin-gray-100 text-admin-green-700 group-open:inline-flex">−</span>
-                  Add traveler IDs &amp; DOB now (optional)
+                  Import CSV or add traveler IDs &amp; DOB (optional)
                 </summary>
                 <div className="space-y-3 px-4 pb-4">
                   <p className="text-xs text-admin-gray-500">
                     Skip this — the customer can fill the group from the roster link. Anything entered here is saved with the booking.
                   </p>
+                  <RosterImport
+                    key={JSON.stringify([selectedBatch?.id, activePrefill?.nonce, created?.id])}
+                    max={Math.max(0, Math.min(MAX_SEATS, seatsLeft) - 1)}
+                    onApply={names => {
+                      setSeatCount(names.length + 1);
+                      setCoTravelers(names.map(fullName => ({ ...EMPTY_CO_TRAVELER, fullName })));
+                    }}
+                  />
                   <div className="space-y-2 rounded-xl border border-admin-gray-200/60 bg-admin-gray-50 p-3" data-testid="offline-lead-traveller">
                     <p className="text-xs font-semibold text-admin-green-800">
                       Traveller 1 · Lead <span className="font-normal text-admin-gray-500">(synced with Lead Name)</span>
