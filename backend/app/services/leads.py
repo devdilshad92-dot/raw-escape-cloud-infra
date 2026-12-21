@@ -74,9 +74,7 @@ def score_lead(
     return LeadScore.LOW.value
 
 
-def to_admin_response(
-    lead: EnquiryLead, *, assignee_name: str | None = None
-) -> AdminLeadResponse:
+def to_admin_response(lead: EnquiryLead, *, assignee_name: str | None = None) -> AdminLeadResponse:
     data = AdminLeadResponse.model_validate(lead, from_attributes=True)
     data.assignee_name = assignee_name
     return data
