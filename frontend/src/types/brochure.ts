@@ -210,6 +210,7 @@ export type BrochureSectionKey =
 
 /** Saved studio work for one trip. Staff only: it may hold a customer's name and price. */
 export interface BrochureDraft {
+  history?: Array<{ version: number; savedAt: string; config: AdminBrochureRequest }>;
   id: string;
   name: string;
   config: AdminBrochureRequest;
