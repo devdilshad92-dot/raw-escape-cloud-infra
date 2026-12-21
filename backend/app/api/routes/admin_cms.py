@@ -77,7 +77,12 @@ from app.schemas.reconciliation import (
     ReconciliationMarkResponse,
     WebhookHistoryResponse,
 )
-from app.schemas.split_payments import SplitCollectionRequest, SplitSummaryResponse
+from app.schemas.split_payments import (
+    ShareLinkOut,
+    ShareLinksResponse,
+    SplitCollectionRequest,
+    SplitSummaryResponse,
+)
 from app.services.admin_cms import (
     assign_batch_coordinator,
     create_admin_batch,
@@ -150,6 +155,8 @@ from app.services.reconciliation import (
     mark_reconciliation_payments,
 )
 from app.services.split_payments import (
+    create_links_for_owing,
+    create_share_link,
     end_split,
     get_split_summary,
     record_split_collection,
@@ -833,6 +840,52 @@ async def admin_end_booking_split(
 ) -> SplitSummaryResponse:
     response.headers["Cache-Control"] = "no-store"
     return await end_split(db, booking_id, admin=admin)
+
+
+@admin_cms_router.post(
+    "/bookings/{booking_id}/split/shares/{share_id}/link",
+    response_model=ShareLinkOut,
+)
+async def admin_create_share_payment_link(
+    booking_id: uuid.UUID,
+    share_id: uuid.UUID,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+) -> ShareLinkOut:
+    from sqlalchemy import select
+
+    from app.models import BookingShare
+
+    response.headers["Cache-Control"] = "no-store"
+    url, expires_at = await create_share_link(db, booking_id, share_id, admin=admin)
+    label = await db.scalar(select(BookingShare.label).where(BookingShare.id == share_id))
+    return ShareLinkOut(
+        share_id=share_id,
+        label=label or "",
+        url=url,
+        expires_at=expires_at,
+    )
+
+
+@admin_cms_router.post(
+    "/bookings/{booking_id}/split/links",
+    response_model=ShareLinksResponse,
+)
+async def admin_create_share_payment_links(
+    booking_id: uuid.UUID,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+) -> ShareLinksResponse:
+    response.headers["Cache-Control"] = "no-store"
+    rows = await create_links_for_owing(db, booking_id, admin=admin)
+    return ShareLinksResponse(
+        links=[
+            ShareLinkOut(share_id=sid, label=label, url=url, expires_at=expires_at)
+            for sid, label, url, expires_at in rows
+        ]
+    )
 
 
 @admin_cms_router.patch(

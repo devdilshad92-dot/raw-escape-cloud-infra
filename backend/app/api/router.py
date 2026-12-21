@@ -53,6 +53,7 @@ from app.api.routes.portal import admin_change_requests_router, public_portal_ro
 from app.api.routes.public import public_router
 from app.api.routes.questions import admin_questions_router, public_questions_router
 from app.api.routes.quotation_links import public_quotations_router
+from app.api.routes.share_payments import public_share_payments_router
 from app.api.routes.system import status_router
 from app.api.routes.waitlist import admin_waitlist_router, public_waitlist_router
 from app.api.routes.waitlist_offers import public_waitlist_offers_router
@@ -115,6 +116,7 @@ api_router.include_router(public_documents_router)
 api_router.include_router(public_portal_router)
 api_router.include_router(public_questions_router)
 api_router.include_router(public_quotations_router)
+api_router.include_router(public_share_payments_router)
 api_router.include_router(public_faqs_router)
 api_router.include_router(public_waitlist_router)
 api_router.include_router(public_waitlist_offers_router)
