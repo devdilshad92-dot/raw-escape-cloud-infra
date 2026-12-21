@@ -458,3 +458,20 @@ async def test_rejoining_after_decline_goes_to_the_back_of_the_line(
     assert first_row is not None
     assert first_row.offer_status == "WAITING"
     assert first_row.created_at.replace(tzinfo=UTC) > second_row.created_at.replace(tzinfo=UTC)
+
+
+@pytest.mark.asyncio
+async def test_offer_links_allow_a_shared_campus_network_more_than_sign_up_limit(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    batch = await _sold_out_batch(db_session, seats=10)
+    await _entry(db_session, batch, "campus@example.com", 1, minutes_ago=5, name="Campus User")
+    batch.booked_seats = 9
+    await db_session.commit()
+    offered = await make_offers_for_batch(db_session, batch.id, notifier=RecordingNotifier())
+    token = offered[0][1]
+    # Sign-ups allow 5 per window; many students opening their links from one Wi-Fi must not
+    # be locked out.
+    for _ in range(12):
+        res = await client.post(f"{OFFERS_URL}/resolve", json={"token": token})
+        assert res.status_code == 200, res.text

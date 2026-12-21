@@ -101,7 +101,7 @@ def _check_offer_rate_limit(client_ip: str | None) -> None:
     settings = get_settings()
     waitlist_rate_limiter.check(
         f"waitlist-offer:{client_ip or 'unknown'}",
-        max_attempts=settings.waitlist_rate_limit_max_attempts,
+        max_attempts=settings.waitlist_offer_rate_limit_max_attempts,
         window_seconds=settings.waitlist_rate_limit_window_seconds,
     )
 

@@ -90,6 +90,15 @@ class Settings(BaseSettings):
         default=5, ge=1, description="Sold-out waitlist sign-ups allowed per client per window."
     )
     waitlist_rate_limit_window_seconds: int = Field(default=600, ge=1)
+    waitlist_offer_rate_limit_max_attempts: int = Field(
+        default=60,
+        ge=1,
+        description=(
+            "Offer-link opens, accepts and declines allowed per client per waitlist window. "
+            "Looser than sign-ups: a whole college group may share one network address, and "
+            "the 32-byte link tokens cannot be guessed."
+        ),
+    )
     certificate_verify_rate_limit_max_attempts: int = Field(
         default=30, ge=1, description="Public certificate verifications per client per window."
     )
