@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
+  createLinksForOwing,
+  createShareLink,
   createSplitIdempotencyKey,
   endSplit,
   getSplit,
   recordSplitCollection,
   startSplit,
+  type SharePaymentLink,
   type SplitCollectionPayload,
   type SplitPaymentMethod,
   type SplitSummary,
@@ -14,6 +17,7 @@ interface SplitPaymentsPanelProps {
   bookingId: string;
   seatCount: number;
   balanceDueInr: number;
+  tripTitle?: string;
   getToken: () => Promise<string | null>;
   onChanged?: () => Promise<void> | void;
 }
@@ -29,10 +33,23 @@ function formatRupees(amount: number): string {
   return `₹${amount.toLocaleString('en-IN')}`;
 }
 
+function formatLinkDate(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      timeZone: 'Asia/Kolkata',
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
 export function SplitPaymentsPanel({
   bookingId,
   seatCount,
   balanceDueInr,
+  tripTitle,
   getToken,
   onChanged,
 }: SplitPaymentsPanelProps) {
@@ -49,6 +66,10 @@ export function SplitPaymentsPanel({
   const [reference, setReference] = useState('');
   const [spreadInput, setSpreadInput] = useState('');
   const [confirmingEnd, setConfirmingEnd] = useState(false);
+  const [shareLinks, setShareLinks] = useState<Record<string, SharePaymentLink>>({});
+  const [bulkLinks, setBulkLinks] = useState<SharePaymentLink[]>([]);
+  const [linkBusyId, setLinkBusyId] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // Kept for the exact same form attempt so retries reuse the same Idempotency-Key.
   const attemptRef = useRef<{ signature: string; key: string } | null>(null);
@@ -138,6 +159,8 @@ export function SplitPaymentsPanel({
       setSummary(next);
       setSelectedIds([]);
       setConfirmingEnd(false);
+      setShareLinks({});
+      setBulkLinks([]);
       attemptRef.current = null;
       await onChanged?.();
     } catch (err) {
@@ -216,6 +239,76 @@ export function SplitPaymentsPanel({
     }
   };
 
+  const copyText = async (text: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2000);
+    } catch {
+      setError('Could not copy to clipboard. Copy the link manually.');
+    }
+  };
+
+  const handleCreateShareLink = async (shareId: string) => {
+    setLinkBusyId(shareId);
+    setError(null);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Your session has expired. Please sign in again.');
+      const link = await createShareLink(token, bookingId, shareId);
+      setShareLinks((prev) => ({ ...prev, [shareId]: link }));
+      setSummary((prev) =>
+        prev
+          ? {
+              ...prev,
+              shares: prev.shares.map((s) =>
+                s.id === shareId
+                  ? { ...s, linkActive: true, linkExpiresAt: link.expiresAt }
+                  : s,
+              ),
+            }
+          : prev,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create payment link.');
+    } finally {
+      setLinkBusyId(null);
+    }
+  };
+
+  const handleCreateAllLinks = async () => {
+    setLinkBusyId('__all__');
+    setError(null);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Your session has expired. Please sign in again.');
+      const res = await createLinksForOwing(token, bookingId);
+      setBulkLinks(res.links);
+      const byId: Record<string, SharePaymentLink> = {};
+      for (const link of res.links) {
+        byId[link.shareId] = link;
+      }
+      setShareLinks((prev) => ({ ...prev, ...byId }));
+      setSummary((prev) =>
+        prev
+          ? {
+              ...prev,
+              shares: prev.shares.map((s) =>
+                byId[s.id]
+                  ? { ...s, linkActive: true, linkExpiresAt: byId[s.id].expiresAt }
+                  : s,
+              ),
+            }
+          : prev,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create payment links.');
+    } finally {
+      setLinkBusyId(null);
+    }
+  };
+
+  const tripName = tripTitle?.trim() || 'your trip';
   const displayBalance = summary ? summary.bookingBalanceDueInr : balanceDueInr;
 
   return (
@@ -333,54 +426,157 @@ export function SplitPaymentsPanel({
           </dl>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="text-xs font-semibold uppercase tracking-wide text-admin-gray-600">
                 Traveller shares
               </h4>
               {owingShares.length > 0 && (
-                <button
-                  type="button"
-                  onClick={selectAllOwing}
-                  className="inline-flex min-h-[44px] items-center rounded-xl px-2.5 text-xs font-medium text-admin-green-700 hover:bg-admin-gray-50"
-                >
-                  Select all owing
-                </button>
+                <div className="flex flex-wrap items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={busy || linkBusyId !== null}
+                    onClick={() => void handleCreateAllLinks()}
+                    className="inline-flex min-h-[44px] items-center rounded-xl border border-admin-gray-300 bg-white px-2.5 text-xs font-medium text-admin-gray-800 hover:bg-admin-gray-50 disabled:opacity-50"
+                  >
+                    {linkBusyId === '__all__' ? 'Creating…' : 'Links for everyone who owes'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={selectAllOwing}
+                    className="inline-flex min-h-[44px] items-center rounded-xl px-2.5 text-xs font-medium text-admin-green-700 hover:bg-admin-gray-50"
+                  >
+                    Select all owing
+                  </button>
+                </div>
               )}
             </div>
+
+            {bulkLinks.length > 0 && (
+              <div className="space-y-2 rounded-xl border border-admin-gray-200 bg-admin-gray-50 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-admin-gray-700">
+                    Payment links ({bulkLinks.length})
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void copyText(
+                        bulkLinks.map((l) => `${l.label} \u2013 ${l.url}`).join('\n'),
+                        '__all__',
+                      )
+                    }
+                    className="inline-flex min-h-[44px] items-center rounded-xl border border-admin-gray-300 bg-white px-3 text-xs font-medium text-admin-gray-800 hover:bg-admin-gray-50"
+                  >
+                    {copiedKey === '__all__' ? 'Copied all' : 'Copy all'}
+                  </button>
+                </div>
+                <ul className="space-y-1 text-xs text-admin-gray-700">
+                  {bulkLinks.map((link) => (
+                    <li key={link.shareId} className="truncate font-mono">
+                      <span className="font-sans font-medium text-admin-gray-900">
+                        {link.label}
+                      </span>{' '}
+                      – {link.url}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <ul className="divide-y divide-admin-gray-200 rounded-xl border border-admin-gray-200 bg-white">
               {summary.shares.map((share) => {
                 const isPaid = share.dueInr === 0;
                 const checked = selectedIds.includes(share.id);
+                const activeLink = shareLinks[share.id];
+                const waHref = activeLink
+                  ? `https://wa.me/?text=${encodeURIComponent(`Hi ${share.label}, here is your payment link for ${tripName}: ${activeLink.url}`)}`
+                  : '';
                 return (
-                  <li key={share.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
-                    <label className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center gap-3">
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${share.label}`}
-                        checked={checked}
-                        disabled={isPaid || busy}
-                        onChange={() => toggleShare(share.id)}
-                        className="h-4 w-4 rounded border-admin-gray-300 text-admin-green-700 disabled:opacity-40"
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-admin-gray-900">
-                          {share.label}
+                  <li key={share.id} className="space-y-2 px-3 py-2.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <label className="flex min-h-[44px] min-w-0 flex-1 cursor-pointer items-center gap-3">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${share.label}`}
+                          checked={checked}
+                          disabled={isPaid || busy}
+                          onChange={() => toggleShare(share.id)}
+                          className="h-4 w-4 rounded border-admin-gray-300 text-admin-green-700 disabled:opacity-40"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium text-admin-gray-900">
+                            {share.label}
+                          </span>
+                          <span className="block text-xs tabular-nums text-admin-gray-500">
+                            Paid {formatRupees(share.paidInr)} of {formatRupees(share.amountInr)}
+                          </span>
                         </span>
-                        <span className="block text-xs tabular-nums text-admin-gray-500">
-                          Paid {formatRupees(share.paidInr)} of {formatRupees(share.amountInr)}
+                      </label>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {!isPaid && share.linkActive && share.linkExpiresAt && (
+                          <span className="hidden rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 sm:inline-block">
+                            {`Link active until ${formatLinkDate(share.linkExpiresAt)}`}
+                          </span>
+                        )}
+                        <span
+                          className={`rounded-full border px-2.5 py-1 text-xs font-medium tabular-nums ${
+                            isPaid
+                              ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                              : 'border-amber-300 bg-amber-50 text-amber-800'
+                          }`}
+                        >
+                          {isPaid ? 'Paid' : `${formatRupees(share.dueInr)} due`}
                         </span>
-                      </span>
-                    </label>
-                    <span
-                      className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium tabular-nums ${
-                        isPaid
-                          ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                          : 'border-amber-300 bg-amber-50 text-amber-800'
-                      }`}
-                    >
-                      {isPaid ? 'Paid' : `${formatRupees(share.dueInr)} due`}
-                    </span>
+                      </div>
+                    </div>
+
+                    {!isPaid && (
+                      <div className="space-y-2 pl-7">
+                        {share.linkActive && share.linkExpiresAt && (
+                          <span className="inline-block rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 sm:hidden">
+                            {`Link active until ${formatLinkDate(share.linkExpiresAt)}`}
+                          </span>
+                        )}
+                        {!activeLink ? (
+                          <button
+                            type="button"
+                            aria-label={`Create payment link for ${share.label}`}
+                            disabled={busy || linkBusyId !== null}
+                            onClick={() => void handleCreateShareLink(share.id)}
+                            className="inline-flex min-h-[44px] items-center rounded-xl border border-admin-gray-300 bg-white px-3 text-xs font-medium text-admin-gray-800 hover:bg-admin-gray-50 disabled:opacity-50"
+                          >
+                            {linkBusyId === share.id ? 'Creating…' : 'Payment link'}
+                          </button>
+                        ) : (
+                          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                            <input
+                              type="text"
+                              readOnly
+                              aria-label={`Payment link for ${share.label}`}
+                              value={activeLink.url}
+                              className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-admin-gray-300 bg-admin-gray-50 px-3 font-mono text-base text-admin-gray-800 sm:text-xs"
+                            />
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => void copyText(activeLink.url, share.id)}
+                                className="inline-flex min-h-[44px] items-center rounded-xl border border-admin-gray-300 bg-white px-3 text-xs font-medium text-admin-gray-800 hover:bg-admin-gray-50"
+                              >
+                                {copiedKey === share.id ? 'Copied' : 'Copy'}
+                              </button>
+                              <a
+                                href={waHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex min-h-[44px] items-center rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-medium text-emerald-900 hover:bg-emerald-100"
+                              >
+                                WhatsApp
+                              </a>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </li>
                 );
               })}

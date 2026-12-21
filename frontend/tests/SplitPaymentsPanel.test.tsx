@@ -13,6 +13,8 @@ vi.mock('../src/services/splitPaymentsApi', async () => {
     startSplit: vi.fn(),
     recordSplitCollection: vi.fn(),
     endSplit: vi.fn(),
+    createShareLink: vi.fn(),
+    createLinksForOwing: vi.fn(),
   };
 });
 
@@ -20,6 +22,8 @@ const mockedGetSplit = vi.mocked(splitApi.getSplit);
 const mockedStartSplit = vi.mocked(splitApi.startSplit);
 const mockedRecord = vi.mocked(splitApi.recordSplitCollection);
 const mockedEnd = vi.mocked(splitApi.endSplit);
+const mockedCreateLink = vi.mocked(splitApi.createShareLink);
+const mockedCreateAllLinks = vi.mocked(splitApi.createLinksForOwing);
 
 const INACTIVE: splitApi.SplitSummary = {
   bookingId: 'bk-1',
@@ -258,6 +262,78 @@ describe('SplitPaymentsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm end split' }));
     await waitFor(() => {
       expect(mockedEnd).toHaveBeenCalledWith('token-abc', 'bk-1');
+    });
+  });
+
+  it('creates a share payment link with WhatsApp anchor and copies all owing links', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    mockedGetSplit.mockResolvedValueOnce({
+      ...ACTIVE,
+      shares: ACTIVE.shares.map((s, idx) =>
+        idx === 0 ? { ...s, linkActive: true, linkExpiresAt: '2027-01-05T10:00:00Z' } : s,
+      ),
+    });
+    mockedCreateLink.mockResolvedValueOnce({
+      shareId: 'sh-1',
+      label: 'Anu',
+      url: 'https://rawescape.in/pay#t=tok1',
+      expiresAt: '2027-01-05T10:00:00Z',
+    });
+    mockedCreateAllLinks.mockResolvedValueOnce({
+      links: [
+        {
+          shareId: 'sh-1',
+          label: 'Anu',
+          url: 'https://rawescape.in/pay#t=tok1',
+          expiresAt: '2027-01-05T10:00:00Z',
+        },
+        {
+          shareId: 'sh-2',
+          label: 'Bala',
+          url: 'https://rawescape.in/pay#t=tok2',
+          expiresAt: '2027-01-05T10:00:00Z',
+        },
+      ],
+    });
+
+    render(
+      <SplitPaymentsPanel
+        bookingId="bk-1"
+        seatCount={3}
+        balanceDueInr={6000}
+        tripTitle="Netravathi Peak"
+        getToken={getToken}
+      />,
+    );
+
+    await screen.findByText('Anu');
+    expect(screen.getAllByText(/Link active until/i).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create payment link for Anu' }));
+    const input = (await screen.findByLabelText('Payment link for Anu')) as HTMLInputElement;
+    expect(input.value).toBe('https://rawescape.in/pay#t=tok1');
+
+    const waLink = screen.getByRole('link', { name: 'WhatsApp' });
+    expect(waLink.getAttribute('href')).toBe(
+      `https://wa.me/?text=${encodeURIComponent(
+        'Hi Anu, here is your payment link for Netravathi Peak: https://rawescape.in/pay#t=tok1',
+      )}`,
+    );
+    expect(waLink.getAttribute('target')).toBe('_blank');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Links for everyone who owes' }));
+    const copyAllBtn = await screen.findByRole('button', { name: 'Copy all' });
+    fireEvent.click(copyAllBtn);
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith(
+        'Anu – https://rawescape.in/pay#t=tok1\nBala – https://rawescape.in/pay#t=tok2',
+      );
     });
   });
 });

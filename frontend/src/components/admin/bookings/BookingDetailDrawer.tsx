@@ -728,6 +728,7 @@ export function BookingDetailDrawer({
                   bookingId={booking.id}
                   seatCount={booking.seatCount}
                   balanceDueInr={booking.balanceDueInr ?? 0}
+                  tripTitle={currentTrip?.title ?? undefined}
                   getToken={getToken}
                   onChanged={async () => {
                     setPayments(null);

@@ -19,7 +19,20 @@ export interface BookingShareItem {
   paidInr: number;
   dueInr: number;
   status: string;
+  linkActive?: boolean;
+  linkExpiresAt?: string | null;
   allocations: ShareAllocation[];
+}
+
+export interface SharePaymentLink {
+  shareId: string;
+  label: string;
+  url: string;
+  expiresAt: string;
+}
+
+export interface ShareLinksResponse {
+  links: SharePaymentLink[];
 }
 
 export interface SplitSummary {
@@ -101,4 +114,31 @@ export async function endSplit(token: string, bookingId: string): Promise<SplitS
     'Could not end split payments.',
   );
   return (await res.json()) as SplitSummary;
+}
+
+export async function createShareLink(
+  token: string,
+  bookingId: string,
+  shareId: string,
+): Promise<SharePaymentLink> {
+  const res = await adminRequest(
+    `/api/admin/bookings/${encodeURIComponent(bookingId)}/split/shares/${encodeURIComponent(shareId)}/link`,
+    token,
+    { method: 'POST' },
+    'Could not create payment link.',
+  );
+  return (await res.json()) as SharePaymentLink;
+}
+
+export async function createLinksForOwing(
+  token: string,
+  bookingId: string,
+): Promise<ShareLinksResponse> {
+  const res = await adminRequest(
+    `/api/admin/bookings/${encodeURIComponent(bookingId)}/split/links`,
+    token,
+    { method: 'POST' },
+    'Could not create payment links.',
+  );
+  return (await res.json()) as ShareLinksResponse;
 }
