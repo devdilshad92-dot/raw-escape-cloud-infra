@@ -18,7 +18,7 @@ Legend: ✅ verified · 🟡 partial · ❌ missing · ⛔ blocked (reason)
 | Lead conversion | Every open lead for the phone became CONVERTED | Unrelated trips/organizations lost | ✅ `bookings.enquiry_lead_id` (migration e6b2d8f4a0c3); explicit lead or same-trip/untargeted only; trek leaders cannot link by id | same file; codex R3–R6 fixed |
 | Split payments | — | Missing | planned | — |
 | Waitlist offers with expiry | Waitlist notify only | No offer/hold/acceptance | planned | — |
-| Multi-booking import (XLSX) | Roster CSV names only | Missing | planned | — |
+| Multi-booking import (XLSX/CSV) | Roster CSV names only | Missing | ✅ one row = one desk booking; preview with row errors and duplicate warnings, all-or-nothing commit under the batch lock, replay by content hash, `import:` prefix reserved; Excel rosters for co-travellers (257a571…e1dd372) | `test_bulk_booking_import.py` 7 + `test_bulk_import_hardening.py` 5 passed; `test_bulk_import_race_postgres.py` passed; codex 5/11 pass → R3, R5, R6, R8, stale preview fixed; R4 (unsigned hash, staff-only), R7 (no-op commit on replay), R10 (no personal data in admin error bodies) accepted. Browser run still open |
 
 ## Acceptance gates
 
@@ -51,6 +51,7 @@ Legend: ✅ verified · 🟡 partial · ❌ missing · ⛔ blocked (reason)
 | 2026-12-21 | `tsc -b`, eslint, ruff | clean |
 | 2026-12-21 (after task 33) | full backend / full Vitest | 1046 passed, 25 skipped / 160 files, 997 passed |
 | 2026-12-21 | migration e6b2d8f4a0c3 on throwaway DB | upgrade → check clean → downgrade → upgrade |
+| 2026-12-21 (after task 35) | full backend with `TEST_POSTGRES_URL` / full Vitest | 1090 passed, 0 skipped / 162 files, 1004 passed (before the stale-preview fix; its file re-run 10 passed) |
 
 ## Open items needing the owner
 
