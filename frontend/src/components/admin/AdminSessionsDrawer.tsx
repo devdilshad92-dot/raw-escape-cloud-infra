@@ -17,6 +17,8 @@ interface AdminSessionsDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   getToken: () => Promise<string | null>;
+  /** Only the platform admin sees the active-devices list and its controls. */
+  canViewDevops?: boolean;
 }
 
 /**
@@ -27,6 +29,7 @@ export function AdminSessionsDrawer({
   isOpen,
   onClose,
   getToken,
+  canViewDevops = false,
 }: AdminSessionsDrawerProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(isOpen, dialogRef, onClose);
@@ -68,10 +71,10 @@ export function AdminSessionsDrawer({
   }, [getToken]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !canViewDevops) return;
     setNotice(null);
     void loadSessions();
-  }, [isOpen, loadSessions]);
+  }, [isOpen, canViewDevops, loadSessions]);
 
   const handleRevokeOne = async (session: AdminSessionSummary) => {
     if (session.current) return;
@@ -169,7 +172,9 @@ export function AdminSessionsDrawer({
                 Sign-in &amp; security
               </h2>
               <p className="text-xs text-admin-gray-500">
-                Password, two-factor sign-in and active devices
+                {canViewDevops
+                  ? 'Password, two-factor sign-in and active devices'
+                  : 'Password and two-factor sign-in'}
               </p>
             </div>
           </div>
@@ -187,18 +192,20 @@ export function AdminSessionsDrawer({
           <AdminChangePasswordPanel
             isOpen={isOpen}
             getToken={getToken}
-            onOtherSessionsEnded={loadSessions}
+            onOtherSessionsEnded={canViewDevops ? loadSessions : undefined}
           />
 
           <AdminTwoFactorPanel
             isOpen={isOpen}
             getToken={getToken}
-            onOtherSessionsEnded={loadSessions}
+            onOtherSessionsEnded={canViewDevops ? loadSessions : undefined}
           />
 
-          <h3 className="font-label text-sm font-semibold text-admin-gray-900">
-            Active devices
-          </h3>
+          {canViewDevops && (
+            <>
+              <h3 className="font-label text-sm font-semibold text-admin-gray-900">
+                Active devices
+              </h3>
 
           {notice && (
             <div
@@ -291,10 +298,12 @@ export function AdminSessionsDrawer({
               ))}
             </ul>
           )}
+            </>
+          )}
         </div>
 
         <footer className="border-t border-admin-gray-200 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-2">
-          {otherSessionsCount > 0 && (
+          {canViewDevops && otherSessionsCount > 0 && (
             <button
               type="button"
               disabled={isRevokingOthers || busyId !== null}

@@ -1343,6 +1343,7 @@ export function AdminDashboardPage() {
         isOpen={isSessionsOpen}
         onClose={() => setIsSessionsOpen(false)}
         getToken={getValidAccessToken}
+        canViewDevops={canViewDevops}
       />
 
       {canViewDevops && (
