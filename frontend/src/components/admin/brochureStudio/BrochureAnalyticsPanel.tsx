@@ -13,6 +13,7 @@ import { formatIsoDate } from '../../../utils/batchLifecycle';
 import { SimpleBarSvgChart } from '../analytics/AnalyticsSection';
 
 interface BrochureAnalyticsPanelProps {
+  active?: boolean;
   trips: AdminTrip[];
   getToken: () => Promise<string | null>;
 }
@@ -69,7 +70,7 @@ function editionName(edition: string, label?: string | null): string {
 }
 
 /** Brochure Studio › Analytics tab: privacy-preserving public PDF download counts. */
-export function BrochureAnalyticsPanel({ trips, getToken }: BrochureAnalyticsPanelProps) {
+export function BrochureAnalyticsPanel({ trips, getToken, active = true }: BrochureAnalyticsPanelProps) {
   const initialRange = presetRange(30);
   const [dateFrom, setDateFrom] = useState(initialRange.from);
   const [dateTo, setDateTo] = useState(initialRange.to);
@@ -112,10 +113,11 @@ export function BrochureAnalyticsPanel({ trips, getToken }: BrochureAnalyticsPan
   );
 
   useEffect(() => {
+    if (!active) return;
     const controller = new AbortController();
     void loadAnalytics(controller.signal);
     return () => controller.abort();
-  }, [loadAnalytics]);
+  }, [active, loadAnalytics]);
 
   const applyPreset = (days: number) => {
     const next = presetRange(days);
