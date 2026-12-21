@@ -156,6 +156,11 @@ export function LandingPage({
 
   const bookingPaused = data?.siteSettings.onlineBookingEnabled === false ||
     data?.siteSettings.onlinePaymentsEnabled === false;
+  const currentBatch = selectedBatch && data?.upcomingBatches.find(({ id }) => id === selectedBatch.id);
+  const canReserve = !bookingPaused && currentBatch && !currentBatch.bookingClosed && currentBatch.seatsLeft > 0;
+  useEffect(() => {
+    if (selectedBatch && !canReserve) setSelectedBatch(null);
+  }, [selectedBatch, canReserve]);
   const trustStrip = <TrustBadges badges={data?.siteSettings.trustBadges} />;
 
   const renderSection = (key: LandingSectionKey) => {
@@ -345,7 +350,7 @@ export function LandingPage({
         onRefresh={onRefreshStatus}
       />
 
-      <QuickReserveModal batch={bookingPaused ? null : selectedBatch} onClose={() => setSelectedBatch(null)} />
+      <QuickReserveModal batch={canReserve ? currentBatch : null} onClose={() => setSelectedBatch(null)} />
     </div>
   );
 }

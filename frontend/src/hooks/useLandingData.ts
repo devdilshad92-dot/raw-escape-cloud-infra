@@ -33,10 +33,13 @@ export function useLandingData(): UseLandingDataResult {
     setIsLoading(true);
     setError(null);
 
+    let refreshing = true;
     fetchLandingPageData(controller.signal)
       .then((payload) => {
+        if (controller.signal.aborted) return;
         setData(payload);
         setIsLoading(false);
+        refreshing = false;
       })
       .catch((err: unknown) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -46,7 +49,27 @@ export function useLandingData(): UseLandingDataResult {
         setIsLoading(false);
       });
 
-    return () => controller.abort();
+    // Keep availability and CMS pauses in sync without replacing the page with a loader.
+    // Never poll a hidden tab or overlap an outstanding request.
+    async function refresh() {
+      if (refreshing || document.hidden) return;
+      refreshing = true;
+      try {
+        const next = await fetchLandingPageData(controller.signal);
+        if (!controller.signal.aborted) setData(next);
+      } catch {
+        // Preserve the last successful snapshot and its original freshness timestamp.
+      } finally {
+        refreshing = false;
+      }
+    }
+    const timer = window.setInterval(refresh, 60_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [reloadKey]);
 
   useEffect(() => {
