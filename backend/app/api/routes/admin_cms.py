@@ -2,7 +2,7 @@ import uuid
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Header, Query, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -641,8 +641,13 @@ async def admin_create_offline_booking(
     payload: AdminOfflineBookingCreateRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
     admin: Annotated[AdminUser, Depends(_DESK_GUARD)],
+    idempotency_key: Annotated[
+        str | None, Header(alias="Idempotency-Key", max_length=100)
+    ] = None,
 ) -> AdminBookingSummaryResponse:
-    return await create_admin_offline_booking(db, payload, admin=admin)
+    return await create_admin_offline_booking(
+        db, payload, admin=admin, idempotency_key=idempotency_key
+    )
 
 
 @admin_cms_router.patch(

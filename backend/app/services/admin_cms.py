@@ -1,3 +1,4 @@
+import re
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -26,6 +27,8 @@ from app.models import (
     BookingStatusHistory,
     Category,
     ContentVersionResourceType,
+    EnquiryLead,
+    LeadStatus,
     Payment,
     PaymentPurpose,
     PromoCode,
@@ -1512,11 +1515,15 @@ async def assign_batch_coordinator(
     )
 
 
+_IDEMPOTENCY_KEY_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
 async def create_admin_offline_booking(
     db: AsyncSession,
     payload: AdminOfflineBookingCreateRequest,
     *,
     admin: AdminUser,
+    idempotency_key: str | None = None,
 ) -> AdminBookingSummaryResponse:
     """Create a confirmed offline booking under batch row-lock (raises capacity if overbooked)."""
     from app.services.booking import _generate_public_reference, ensure_squad_referral_code
@@ -1528,10 +1535,48 @@ async def create_admin_offline_booking(
         resolve_seat_pricing,
     )
 
+    scoped_idempotency_key: str | None = None
+    if idempotency_key is not None:
+        if not _IDEMPOTENCY_KEY_RE.fullmatch(idempotency_key):
+            raise AppError(
+                "Idempotency-Key may only contain letters, digits, hyphens, and underscores.",
+                status_code=422,
+                code="validation_error",
+            )
+        scoped_idempotency_key = f"desk:{admin.id}:{idempotency_key}"
+        if len(scoped_idempotency_key) > 128:
+            raise AppError(
+                "Idempotency-Key is too long.",
+                status_code=422,
+                code="validation_error",
+            )
+
     batch_res = await db.execute(
         select(Batch).where(Batch.id == payload.batch_id).with_for_update()
     )
     batch = batch_res.scalar_one_or_none()
+    if scoped_idempotency_key is not None:
+        existing = (
+            await db.execute(
+                select(Booking)
+                .options(
+                    selectinload(Booking.travelers),
+                    selectinload(Booking.payments),
+                    selectinload(Booking.refunds),
+                )
+                .where(Booking.idempotency_key == scoped_idempotency_key)
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            if (
+                existing.batch_id != payload.batch_id
+                or existing.seat_count != payload.seat_count
+                or existing.lead_phone != payload.lead_phone
+                or existing.package_id != payload.package_id
+                or existing.upfront_amount_inr != payload.amount_paid_inr
+            ):
+                raise ConflictError("This request was already used for a different booking.")
+            return _to_admin_booking_summary(existing)
     if batch is None:
         raise NotFoundError("Batch was not found.")
     if batch.status in {"CANCELLED", "CLOSED"}:
@@ -1557,6 +1602,15 @@ async def create_admin_offline_booking(
     trip = await db.get(Trip, batch.trip_id)
     if trip is None:
         raise NotFoundError("Trip for this batch was not found.")
+
+    explicit_lead: EnquiryLead | None = None
+    if payload.enquiry_lead_id is not None:
+        if is_batch_scoped(admin):
+            # Trek leaders cannot see enquiries, so they must not change one by id.
+            raise ForbiddenError("Ask operations to link this booking to an enquiry.")
+        explicit_lead = await db.get(EnquiryLead, payload.enquiry_lead_id)
+        if explicit_lead is None:
+            raise NotFoundError("Enquiry lead was not found.")
 
     try:
         seat_pricing = resolve_seat_pricing(batch, trip, payload.package_id)
@@ -1641,6 +1695,8 @@ async def create_admin_offline_booking(
     booking = Booking(
         public_reference=_generate_public_reference(),
         batch_id=batch.id,
+        idempotency_key=scoped_idempotency_key,
+        enquiry_lead_id=explicit_lead.id if explicit_lead is not None else None,
         status=BookingStatus.CONFIRMED.value,
         seat_count=payload.seat_count,
         unit_price_inr=price.unit_price_inr,
@@ -1688,7 +1744,20 @@ async def create_admin_offline_booking(
         )
     else:
         await link_customer(db, booking)
-    await convert_leads_for_booking(db, booking.lead_phone, customer_id=booking.customer_id)
+    if explicit_lead is not None:
+        explicit_lead.status = LeadStatus.CONVERTED.value
+        explicit_lead.updated_at = now
+        if booking.customer_id is not None:
+            explicit_lead.customer_id = booking.customer_id
+    else:
+        converted_lead_ids = await convert_leads_for_booking(
+            db,
+            booking.lead_phone,
+            customer_id=booking.customer_id,
+            trip_slug=trip.slug,
+        )
+        if len(converted_lead_ids) == 1:
+            booking.enquiry_lead_id = converted_lead_ids[0]
 
     await ensure_squad_referral_code(db, booking)
 

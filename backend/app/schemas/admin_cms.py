@@ -1170,6 +1170,7 @@ class AdminBookingSummaryResponse(CamelModel):
     forest_permit_taken: bool = False
     offline_payment_note: str | None = None
     recorded_by_admin_id: uuid.UUID | None = None
+    enquiry_lead_id: uuid.UUID | None = None
     checked_in_at: datetime | None = None
     pass_access_token: str | None = None
     lead_name: str
@@ -1239,6 +1240,7 @@ class AdminOfflineBookingCreateRequest(CamelModel):
     offline_payment_note: str | None = Field(default=None, max_length=300)
     allow_overbook: bool = False
     notes: str | None = Field(default=None, max_length=500)
+    enquiry_lead_id: uuid.UUID | None = None
 
     @field_validator("lead_email")
     @classmethod
