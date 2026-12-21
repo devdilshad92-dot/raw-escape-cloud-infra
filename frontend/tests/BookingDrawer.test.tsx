@@ -166,6 +166,41 @@ describe('BookingDetailDrawer', () => {
     expect(await screen.findByText('Vegetarian meal requested')).toBeInTheDocument();
   });
 
+  it('skips group invitation calls for roles without desk access', async () => {
+    const urls: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      urls.push(String(input));
+      return json([]);
+    });
+
+    render(
+      <BookingDetailDrawer
+        booking={BOOKING}
+        batches={BATCHES}
+        trips={TRIPS}
+        getToken={async () => 'tok'}
+        onClose={() => {}}
+        onBookingUpdated={() => {}}
+        canUpdateStatus={false}
+        canToggleFieldOps={false}
+        canViewIdPhotos={false}
+        canInitiateRefund={false}
+        canRecordBalance
+        canTransferBookings={false}
+        canMarkNoShow={false}
+        canDownloadReceipts={false}
+        canManageInvitations={false}
+        initialTab="group"
+      />,
+    );
+
+    await waitFor(() => expect(urls.length).toBeGreaterThan(0));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(urls.some((url) => url.includes('/invitations') || url.includes('/group-progress'))).toBe(
+      false,
+    );
+  });
+
   it('reuses Idempotency-Key when retrying a failed offline refund', async () => {
     const keys: string[] = [];
     let attempt = 0;

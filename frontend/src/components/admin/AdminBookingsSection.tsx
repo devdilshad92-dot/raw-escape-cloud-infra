@@ -86,6 +86,7 @@ interface AdminBookingsSectionProps {
   canMarkNoShow?: boolean;
   canDownloadReceipts?: boolean;
   canViewBilling?: boolean;
+  canManageInvitations?: boolean;
   canManageBilling?: boolean;
   canDownloadLeaderReceipts?: boolean;
   /** Optional columns hidden by the admin's personal preference (reference & status stay visible). */
@@ -209,6 +210,7 @@ export function AdminBookingsSection({
   canMarkNoShow = canToggleFieldOps,
   canDownloadReceipts = false,
   canViewBilling = false,
+  canManageInvitations = true,
   canManageBilling = false,
   canDownloadLeaderReceipts = false,
   hiddenColumns = [],
@@ -2213,6 +2215,7 @@ export function AdminBookingsSection({
           canMarkNoShow={canMarkNoShow}
           canDownloadReceipts={canDownloadReceipts}
           canViewBilling={canViewBilling}
+          canManageInvitations={canManageInvitations}
           canManageBilling={canManageBilling}
           canDownloadLeaderReceipts={canDownloadLeaderReceipts}
           onRequestStatus={(b, next) => {

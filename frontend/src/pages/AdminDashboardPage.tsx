@@ -920,6 +920,7 @@ export function AdminDashboardPage() {
                     canMarkNoShow={capabilities.canMarkNoShow}
                     canDownloadReceipts={capabilities.canDownloadReceipts}
                     canViewBilling={capabilities.canViewBilling}
+                    canManageInvitations={capabilities.canCreateOfflineBookings}
                     canManageBilling={capabilities.canManageBilling}
                     canDownloadLeaderReceipts={capabilities.canDownloadLeaderReceipts}
                     hiddenColumns={prefs.hiddenBookingColumns}

@@ -80,6 +80,8 @@ interface BookingDetailDrawerProps {
   canMarkNoShow: boolean;
   canDownloadReceipts: boolean;
   canViewBilling?: boolean;
+  /** Group invitation routes use the desk guard (ops, super admin, trek leaders). */
+  canManageInvitations?: boolean;
   canManageBilling?: boolean;
   canDownloadLeaderReceipts?: boolean;
   /** Reuse existing parent inline actions when clicked from Details tab. */
@@ -169,6 +171,7 @@ export function BookingDetailDrawer({
   canMarkNoShow,
   canDownloadReceipts,
   canViewBilling = false,
+  canManageInvitations = true,
   canManageBilling = false,
   canDownloadLeaderReceipts = false,
   onRequestStatus,
@@ -717,12 +720,14 @@ export function BookingDetailDrawer({
 
           {activeTab === 'group' && booking.seatCount >= 2 && (
             <div className="space-y-4">
-              <GroupInvitationsPanel
-                mode="admin"
-                bookingId={booking.id}
-                seatCount={booking.seatCount}
-                getToken={getToken}
-              />
+              {canManageInvitations && (
+                <GroupInvitationsPanel
+                  mode="admin"
+                  bookingId={booking.id}
+                  seatCount={booking.seatCount}
+                  getToken={getToken}
+                />
+              )}
               {canViewBilling && (
                 <SplitPaymentsPanel
                   bookingId={booking.id}
