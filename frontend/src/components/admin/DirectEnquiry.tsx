@@ -5,6 +5,12 @@ import { getPublicSiteUrl } from '../../utils/seo';
 
 const field = 'mt-1 block min-h-[44px] w-full min-w-0 rounded-lg border border-admin-gray-300 bg-white px-3 text-base text-admin-gray-900';
 const channels = { INSTAGRAM: 'Instagram DM', WHATSAPP: 'WhatsApp' } as const;
+type EnquiryType = 'ORDINARY' | 'COLLEGE' | 'COMPANY';
+const enquiryTypes: readonly { value: EnquiryType; label: string }[] = [
+  { value: 'ORDINARY', label: 'Just us' },
+  { value: 'COLLEGE', label: 'College' },
+  { value: 'COMPANY', label: 'Company' },
+];
 
 export function DirectEnquiry({ trips, getToken, onSaved }: {
   trips: AdminTrip[];
@@ -12,6 +18,9 @@ export function DirectEnquiry({ trips, getToken, onSaved }: {
   onSaved: (phone: string) => void;
 }) {
   const [source, setSource] = useState<keyof typeof channels>('INSTAGRAM');
+  const [enquiryType, setEnquiryType] = useState<EnquiryType>('ORDINARY');
+  const [organization, setOrganization] = useState('');
+  const [headcount, setHeadcount] = useState('');
   const [slug, setSlug] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -25,6 +34,17 @@ export function DirectEnquiry({ trips, getToken, onSaved }: {
     if (busy) return;
     const form = event.currentTarget;
     const values = new FormData(form);
+    const isInstitutional = enquiryType !== 'ORDINARY';
+    const rawCount = headcount.trim();
+    const parsedCount = rawCount ? Number.parseInt(rawCount, 10) : null;
+    if (isInstitutional && organization.trim().length < 2) {
+      setNotice('Enter the college or company name.');
+      return;
+    }
+    if ((isInstitutional || rawCount) && (!parsedCount || !/^\d+$/.test(rawCount) || parsedCount < 1 || parsedCount > 500)) {
+      setNotice('Enter the number of people (1–500).');
+      return;
+    }
     setBusy(true);
     setNotice('');
     try {
@@ -36,10 +56,16 @@ export function DirectEnquiry({ trips, getToken, onSaved }: {
         sourceChannel: source,
         interestedTripSlug: slug || null,
         preferredMonth: Number(values.get('month')) || null,
-        groupSize: String(values.get('group')) || null,
+        groupSize: isInstitutional ? null : String(values.get('group') ?? '') || null,
+        organization: isInstitutional ? organization.trim() : null,
+        organizationType: isInstitutional ? enquiryType : null,
+        headcount: parsedCount,
       });
       form.reset();
       setSlug('');
+      setEnquiryType('ORDINARY');
+      setOrganization('');
+      setHeadcount('');
       setNotice('Enquiry saved. Repeat enquiries within 24 hours keep their original source.');
       onSaved(lead.phone);
     } catch (err) {
@@ -78,11 +104,28 @@ export function DirectEnquiry({ trips, getToken, onSaved }: {
               } catch { setNotice('Select the link above and copy it manually.'); }
             }}>Copy {local ? 'preview' : 'enquiry'} link</button>
           </div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Who is travelling?">
+            {enquiryTypes.map(option => (
+              <button type="button" key={option.value} aria-pressed={enquiryType === option.value}
+                className="min-h-[44px] rounded-full border border-admin-gray-300 px-4 aria-pressed:bg-admin-green-800 aria-pressed:text-white"
+                onClick={() => { setEnquiryType(option.value); setNotice(''); }}>{option.label}</button>
+            ))}
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label>Traveller name<input required name="name" autoComplete="off" minLength={2} maxLength={120} className={field} /></label>
             <label>Contact number<input required name="phone" type="tel" autoComplete="off" maxLength={32} className={field} /></label>
-            <label>Group size<select name="group" className={field}><option value="">Unknown</option>
-              {['1','2-3','4-6','7+'].map(n => <option key={n}>{n}</option>)}</select></label>
+            {enquiryType !== 'ORDINARY' ? (
+              <>
+                <label>Organization name<input required name="organization" minLength={2} maxLength={150} value={organization} onChange={e => setOrganization(e.target.value)} className={field} /></label>
+                <label>Exact number of people<input required name="headcount" type="number" inputMode="numeric" min={1} max={500} step={1} value={headcount} onChange={e => setHeadcount(e.target.value)} className={`${field} tabular-nums`} /></label>
+              </>
+            ) : (
+              <>
+                <label>Group size<select name="group" className={field}><option value="">Unknown</option>
+                  {['1','2-3','4-6','7+'].map(n => <option key={n}>{n}</option>)}</select></label>
+                <label>Exact people (optional)<input name="headcount" type="number" inputMode="numeric" min={1} max={500} step={1} value={headcount} onChange={e => setHeadcount(e.target.value)} className={`${field} tabular-nums`} /></label>
+              </>
+            )}
             <label>Travel month<select name="month" className={field}><option value="">Flexible</option>
               {Array.from({length:12}, (_, i) => <option key={i} value={i+1}>{new Date(2000,i,1).toLocaleString('en-IN',{month:'long'})}</option>)}</select></label>
           </div>

@@ -986,6 +986,9 @@ export interface AdminLead {
   interestedTripSlug: string | null;
   preferredMonth: number | null;
   groupSize: string | null;
+  organization?: string | null;
+  organizationType?: 'COLLEGE' | 'COMPANY' | null;
+  headcount?: number | null;
   sourceChannel: string;
   sourcePage: string | null;
   leadScore: LeadScore;

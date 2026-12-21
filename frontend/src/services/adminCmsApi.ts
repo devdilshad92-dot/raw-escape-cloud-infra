@@ -981,6 +981,9 @@ export function saveDeskEnquiry(token: string, input: {
   interestedTripSlug: string | null;
   preferredMonth: number | null;
   groupSize: string | null;
+  organization?: string | null;
+  organizationType?: 'COLLEGE' | 'COMPANY' | null;
+  headcount?: number | null;
 }): Promise<AdminLead> {
   return adminFetch<AdminLead>(
     '/api/admin/leads/dm',
