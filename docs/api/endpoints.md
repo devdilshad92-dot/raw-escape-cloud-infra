@@ -550,6 +550,11 @@ complete) and include `itinerary`, `inclusions`, `exclusions`, `pickupPoints` an
 `packingList`, so drafts and hidden trips can be edited. Restoring an older version that
 lacks these details keeps today's values for them.
 
+Each itinerary day can include a public `routePin` with numeric `latitude`
+(−90 to 90) and `longitude` (−180 to 180). Omit the pin to leave that day off
+the landmark map. Pins are deliberately entered for publication. The map
+never looks up private library coordinates. Lines indicate stop order only.
+
 The trek page always draws the profile. `showElevationProfile` is still accepted and
 returned for compatibility but no longer hides it.
 
@@ -1616,6 +1621,13 @@ Unfinished studio work, saved per trip and shared between staff. At most 30 per 
 | POST | `/api/admin/trips/{tripId}/brochure-drafts` | `content_manager`, `operations_manager` | 201 / 404 / 409 / 422 | `BrochureDraftResponse` | `name` and `config` (an `AdminBrochureRequest`) |
 | PUT | `/api/admin/trips/{tripId}/brochure-drafts/{draftId}` | `content_manager`, `operations_manager` | 200 / 404 / 409 / 422 | `BrochureDraftResponse` | Send the `version` you loaded; `409` when someone else saved first |
 | DELETE | `/api/admin/trips/{tripId}/brochure-drafts/{draftId}` | `content_manager`, `operations_manager` | 204 / 404 | — | |
+
+After migration `af321bdec672`, draft responses include `history` with at
+most five previous configurations, newest first. Each has `version`, `savedAt`
+and `config`. Previewing a revision is local. Restoring it uses the normal
+PUT with the current version and the selected configuration. This restores
+design, client and quote fields against today's CMS content. These snapshots
+can contain customer data and are removed when the draft is deleted.
 
 QR codes in brochures are already rendered using `segno` (`booking_qr_data_uri` in `app/services/brochure/renderer.py`).
 
