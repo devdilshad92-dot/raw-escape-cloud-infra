@@ -16,7 +16,8 @@ Legend: ✅ verified · 🟡 partial · ❌ missing · ⛔ blocked (reason)
 | Browser-testable payments | Only Razorpay checkout.js | No way to test checkout locally without the provider | ✅ local simulator: `PAYMENT_SIMULATOR_ENABLED` (refused in staging/production), in-memory gateway, signed webhooks via `/api/dev/payment-simulator/{orderId}`, accessible test dialog (d22c498…e5d8c68) | `test_payment_simulator.py` 7 passed; codex 7/10 pass, R7 + R10 fixed, R9 accepted (local-only route) |
 | Desk retries | No idempotency on `POST /api/admin/bookings/offline` | A retried 220-seat submit could book twice | ✅ `Idempotency-Key` scoped per staff member, checked after the batch lock; `desk:` prefix reserved from public checkout | `test_desk_idempotency_and_lead_link.py` 6 passed; `test_desk_idempotency_postgres.py` 5 concurrent same-key requests → 1 booking |
 | Lead conversion | Every open lead for the phone became CONVERTED | Unrelated trips/organizations lost | ✅ `bookings.enquiry_lead_id` (migration e6b2d8f4a0c3); explicit lead or same-trip/untargeted only; trek leaders cannot link by id | same file; codex R3–R6 fixed |
-| Split payments | — | Missing | planned | — |
+| Split payments | — | Missing | ✅ per-traveller shares that always add up to the booking balance; company or sponsor pays chosen shares offline (idempotent, fingerprinted replay); private expiring `/pay#t=` link per share, paid through the gateway or simulator; delayed captures, cancellations, moves and credits respect an active split (`split_active` 409) (migrations b9e1f2a3c4d5, c0f2a4b6d8e1) | `test_split_payments.py` 10 + `test_split_share_links.py` 10 passed; `test_split_share_race_postgres.py` 5/5; Vitest SplitPaymentsPanel 6 + SharePaymentPage 5; codex two rounds, all findings fixed; browser J6 |
+| Institutional seat holds | Manual `blockedSeats` only | No expiry, owner or conversion | ✅ named, time-limited holds roll up into `blockedSeats`, so every capacity check and public count stays correct; extend, release (with waitlist offers), automatic expiry in the reservation worker; desk converts a hold into the booking in the same batch lock; batch edits cannot drop blocked seats below held seats or move the start before a hold ends (migration d1e3f5a7b9c2) | `test_seat_holds.py` 11 passed; `test_seat_hold_race_postgres.py` passed; Vitest SeatHoldsPanel 7 + desk 2; codex 4/6 → R2 lock order, R5 trek-leader access, stale-expiry conversion, reschedule and downgrade fixed (92b4439); browser J7 found and fixed the desk capacity bug (eee9867) |
 | Waitlist offers with expiry | Waitlist notify only | No offer/hold/acceptance | ✅ reopened seats are held for the next group that fits (join order, never split) for `WAITLIST_OFFER_HOLD_MINUTES`; private `/waitlist-offer#t=` link; Accept turns the hold into a normal reservation in one locked transaction, with the same refund-rule consent and package choice as checkout; decline/expiry hands the seats to the next person; staff offer / withdraw / new link; paused booking keeps holds (migration a8d4f0b6c2e5; 5a29687…366c0b9) | `test_waitlist_offers.py` 9 + `test_waitlist.py` 11 passed; `test_waitlist_offer_race_postgres.py` 2 passed ×4 runs; codex 6/13 → I found and fixed consent bypass + package failure before review; codex R1/R6 rejoin race, R2 rejoin jumping the line, R10 label, R12 downgrade hold release fixed; manual staff offers out of order (by design), booking-expiry lock order (pre-existing), no-store on error bodies accepted. Browser run open |
 | Multi-booking import (XLSX/CSV) | Roster CSV names only | Missing | ✅ one row = one desk booking; preview with row errors and duplicate warnings, all-or-nothing commit under the batch lock, replay by content hash, `import:` prefix reserved; Excel rosters for co-travellers (257a571…e1dd372) | `test_bulk_booking_import.py` 7 + `test_bulk_import_hardening.py` 5 passed; `test_bulk_import_race_postgres.py` passed; codex 5/11 pass → R3, R5, R6, R8, stale preview fixed; R4 (unsigned hash, staff-only), R7 (no-op commit on replay), R10 (no personal data in admin error bodies) accepted. Browser run still open |
 
@@ -54,6 +55,7 @@ Legend: ✅ verified · 🟡 partial · ❌ missing · ⛔ blocked (reason)
 | 2026-12-21 (after task 36) | full backend with `TEST_POSTGRES_URL` / full Vitest / migration a8d4f0b6c2e5 round trip | 1101 passed / 164 files, 1010 passed / upgrade → check clean → downgrade → upgrade |
 | 2026-12-21 (after 186cb0a) | full backend with `TEST_POSTGRES_URL` (from `backend/`) | 1102 passed |
 | 2026-12-21 (split payments phase 1) | split, payments, cancellations, credits/moves, offline suites; SplitPaymentsPanel Vitest; migration b9e1f2a3c4d5 round trip | 50 passed; 5 passed; upgrade → check clean → downgrade → upgrade |
+| 2026-12-21 (seat holds) | seat holds, waitlist offers, offline, quotation and batch suites; migration d1e3f5a7b9c2 round trip; seat-hold race; full Vitest; build | 64 passed, 1 skipped; clean; passed; 168 files, 1036 passed (before eee9867, whose file re-run 6 passed); built |
 | 2026-12-21 (after task 35) | full backend with `TEST_POSTGRES_URL` / full Vitest | 1090 passed, 0 skipped / 162 files, 1004 passed (before the stale-preview fix; its file re-run 10 passed) |
 
 ## Open items needing the owner
@@ -100,4 +102,25 @@ Script: scratchpad `j5-brochure-cms-enquiry-220.mjs`.
 - ✅ Company enquiry from a WhatsApp link (Company, 310 people) → lead in admin with the organization, "310 people" and the WhatsApp source (`j5-07`).
 - ✅ 220 separate bookings on one 220-seat departure through the public API, each paid through the simulator: 220 created and paid in 14 s, the 221st refused with "Only 0 seat(s) remaining"; admin lists 220 CONFIRMED and the departures page shows 220/220, balance due ₹0 (`j5-08`); the public trek page shows the departure full/waitlist.
 - ✅ Deletions in the admin UI: a test promo code (inline Confirm) and a test task are gone after reload (`j5-12`); a waitlist entry is removed with "Removed … from the … waitlist". Departures have no delete (they are closed instead), by design.
+
+### J6 — split a college balance, sponsor pays two, traveller pays by link (2026-12-21)
+
+Script: scratchpad `j6-split-payments.mjs`.
+
+- ✅ Desk booking for 4 seats, ₹2,000 paid, ₹10,000 balance → finance manager splits it into four ₹2,500 shares.
+- ✅ "E2E Acme Sponsors" pays two shares offline (Record ₹5,000) (`j6-03`).
+- ✅ Staff create a private link for Ciju; on Pixel 9 the `/pay` page shows only the trip, dates, Ciju's name and ₹2,500 due: no booking reference, other travellers or phone numbers, and the link token is removed from the address bar (`j6-05`).
+- ✅ Payment through the simulator → "Nothing is due. Thank you!" (`j6-06`); booking balance ₹2,500, split paid ₹7,500, only Diya still owes ₹2,500.
+- ✅ Recording a normal balance payment during the split is refused with 409 `split_active`.
+- Fixed after this run: the finance manager's console showed 403s from group invitations, now hidden for roles without desk access (dd9fd14).
+
+### J7 — hold seats for a college, convert at the desk (2026-12-21)
+
+Script: scratchpad `j7-seat-holds.mjs`.
+
+- ✅ Operations manager holds 30 of 40 seats for "E2E St. Hold College" on the departure roster (`j7-02`); the public trip API and the Pixel 9 trek page drop to 10 seats left at once.
+- ✅ The desk lists the hold ("30 seats · until …"); a 25-seat booking against it is created (`j7-04`). Seats left becomes 15, the hold is CONVERTED and linked to the booking, and the roster shows "Booked" (`j7-06`).
+- ✅ Finance manager sees the holds read-only (no Hold/Extend/Release buttons); a trek leader gets 403 from the list.
+- ✅ No console errors.
+- Bug found by the first run and fixed: the desk disabled Create because it did not count the chosen hold's seats as free (eee9867, with a test that fails without the fix).
 
