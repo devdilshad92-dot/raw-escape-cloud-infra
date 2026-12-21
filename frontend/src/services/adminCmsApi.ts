@@ -722,6 +722,7 @@ export function uploadCarouselImage(token: string, file: File): Promise<Carousel
 
 function leadFilterBody(filters: AdminLeadFilters): string {
   return JSON.stringify({
+    ...(filters.sourceChannel ? { sourceChannel: filters.sourceChannel } : {}),
     score: filters.score || null,
     status: filters.status || null,
     search: filters.search?.trim() || null,
