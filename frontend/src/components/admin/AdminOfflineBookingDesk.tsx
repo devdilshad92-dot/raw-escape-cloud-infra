@@ -397,7 +397,9 @@ export function AdminOfflineBookingDesk({
         selectedBatch.totalSeats -
           selectedBatch.bookedSeats -
           (selectedBatch.reservedSeats ?? 0) -
-          (selectedBatch.blockedSeats ?? 0),
+          (selectedBatch.blockedSeats ?? 0) +
+          // A chosen hold returns its seats to this booking, as the server does.
+          (seatHolds.find((hold) => hold.id === seatHoldId)?.seats ?? 0),
       )
     : 0;
   const exceedsCapacity = seatCount > seatsLeft && !(canOverbook && allowOverbook);

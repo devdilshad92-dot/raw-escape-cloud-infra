@@ -273,6 +273,79 @@ describe('AdminOfflineBookingDesk large groups', () => {
   });
 });
 
+describe('AdminOfflineBookingDesk seat hold capacity', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('counts the chosen hold seats as free for this booking', async () => {
+    const heldBatches = [
+      { ...BATCHES[0], totalSeats: 230, blockedSeats: 220 },
+    ] as unknown as AdminBatch[];
+    let submittedBody = null as Record<string, unknown> | null;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('/api/admin/seat-holds')) {
+        return json([
+          {
+            id: 'hold-7',
+            batchId: 'batch-1',
+            label: 'Hold College',
+            seats: 220,
+            status: 'ACTIVE',
+            expiresAt: '2099-01-05T10:30:00.000Z',
+          },
+        ]);
+      }
+      if (url.endsWith('/api/admin/bookings/offline') && init?.method === 'POST') {
+        submittedBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+        return json(
+          {
+            id: 'bk-7',
+            publicReference: 'RE-7',
+            batchId: 'batch-1',
+            status: 'CONFIRMED',
+            seatCount: 25,
+            balanceDueInr: 0,
+            bookingSource: 'WHATSAPP',
+            leadName: 'Meera',
+            leadPhone: '+919845012345',
+            passAccessToken: 'tok',
+            travelers: [],
+            createdAt: new Date().toISOString(),
+          },
+          201,
+        );
+      }
+      return json([]);
+    });
+
+    render(
+      <AdminOfflineBookingDesk
+        batches={heldBatches}
+        trips={TRIPS}
+        bookings={[]}
+        getToken={async () => 'tok'}
+        onBookingsChange={vi.fn()}
+        canRecordBalance={false}
+        canOverbook
+      />,
+    );
+
+    const holdSelect = await screen.findByLabelText('Use a seat hold');
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Seats' }), { target: { value: '25' } });
+    const submit = screen.getByRole('button', { name: 'Create Offline Booking' });
+    fireEvent.change(screen.getByLabelText('Lead Name'), { target: { value: 'Meera' } });
+    fireEvent.change(screen.getByLabelText('Lead Phone'), { target: { value: '9845012345' } });
+    expect(submit).toBeDisabled();
+
+    fireEvent.change(holdSelect, { target: { value: 'hold-7' } });
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
+    await waitFor(() => expect(submittedBody).not.toBeNull());
+    expect(submittedBody?.seatHoldId).toBe('hold-7');
+    expect(submittedBody?.seatCount).toBe(25);
+  });
+});
+
 describe('EnquirePage institutional mode', () => {
   afterEach(() => vi.clearAllMocks());
 
