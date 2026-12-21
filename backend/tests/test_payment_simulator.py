@@ -211,7 +211,7 @@ async def test_simulated_refund_webhook_settles_admin_refund(
 
     listed = await client.get("/api/dev/payment-simulator/refunds")
     assert listed.headers.get("cache-control") == "no-store"
-    assert provider_id in {r["id"] for r in listed.json()}
+    assert {r["id"]: r["status"] for r in listed.json()}[provider_id] == "pending"
 
     settle = await client.post(f"/api/dev/payment-simulator/refunds/{provider_id}", json={})
     assert settle.status_code == 200, settle.text
@@ -222,6 +222,12 @@ async def test_simulated_refund_webhook_settles_admin_refund(
         .execution_options(populate_existing=True)
     )
     assert row is not None and row.status == "PROCESSED"
+    listed = await client.get("/api/dev/payment-simulator/refunds")
+    assert {r["id"]: r["status"] for r in listed.json()}[provider_id] == "processed"
+    again = await client.post(
+        f"/api/dev/payment-simulator/refunds/{provider_id}", json={"outcome": "failed"}
+    )
+    assert again.status_code == 409
 
     missing = await client.post("/api/dev/payment-simulator/refunds/rfnd_sim_missing", json={})
     assert missing.status_code == 404

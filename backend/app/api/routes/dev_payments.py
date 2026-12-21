@@ -7,7 +7,12 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.integrations.razorpay.simulator import list_refunds, simulate, simulate_refund
+from app.integrations.razorpay.simulator import (
+    list_refunds,
+    mark_refund_settled,
+    simulate,
+    simulate_refund,
+)
 from app.schemas.public import CamelModel
 from app.services.payment import process_razorpay_webhook
 
@@ -71,6 +76,7 @@ async def settle_simulated_refund(
         signature=signature,
         event_id_header=f"evt_sim_{uuid.uuid4().hex}",
     )
+    mark_refund_settled(refund_id, payload.outcome)
     return SimulateRefundResponse(webhook_result=result.status)
 
 

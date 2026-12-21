@@ -7,7 +7,7 @@ import secrets
 from typing import Any, Literal
 
 from app.core.config import get_settings
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import ConflictError, NotFoundError
 
 SIMULATOR_KEY_ID = "rzp_sim_local"
 
@@ -69,7 +69,8 @@ class SimulatedRazorpayGateway:
             "id": refund_id,
             "payment_id": payment_id,
             "amount": amount_paise,
-            "status": "processed",
+            # Like a normal Razorpay refund: pending until the refund webhook settles it.
+            "status": "pending",
             "notes": dict(notes),
             "receipt": receipt,
             "idempotency_key": idempotency_key,
@@ -145,7 +146,8 @@ def simulate_refund(
     refund = _refunds.get(refund_id)
     if refund is None:
         raise NotFoundError("Simulated refund not found.")
-    refund["status"] = outcome
+    if refund["status"] != "pending":
+        raise ConflictError("This simulated refund is already settled.")
     entity = {
         "id": refund_id,
         "payment_id": refund["payment_id"],
@@ -158,3 +160,10 @@ def simulate_refund(
     ).encode("utf-8")
     settings = get_settings()
     return raw_webhook_body, _hmac_hex(settings.razorpay_webhook_secret, raw_webhook_body)
+
+
+def mark_refund_settled(refund_id: str, outcome: Literal["processed", "failed"]) -> None:
+    """Record the outcome only after the app has accepted the refund webhook."""
+    refund = _refunds.get(refund_id)
+    if refund is not None:
+        refund["status"] = outcome
