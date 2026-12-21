@@ -109,6 +109,10 @@ async def _record_lead(
     source_channel: str,
 ) -> tuple[EnquiryLead, bool]:
     """Create a lead, or merge into this phone's lead from the last 24h. True when new."""
+    count = payload.headcount
+    if count is not None:
+        band = "1" if count == 1 else "2-3" if count <= 3 else "4-6" if count <= 6 else "7+"
+        payload = payload.model_copy(update={"group_size": band})
     trip_known = await _trip_exists(db, payload.interested_trip_slug)
     trip_slug = payload.interested_trip_slug if trip_known else None
     since = datetime.now(UTC) - DEDUPE_WINDOW
@@ -123,6 +127,11 @@ async def _record_lead(
         existing.full_name = existing.full_name or payload.full_name
         existing.interested_trip_slug = existing.interested_trip_slug or trip_slug
         existing.preferred_month = existing.preferred_month or payload.preferred_month
+        existing.organization = existing.organization or payload.organization
+        existing.organization_type = existing.organization_type or payload.organization_type
+        if existing.headcount is None and count is not None:
+            existing.headcount = count
+            existing.group_size = payload.group_size
         existing.group_size = existing.group_size or payload.group_size
         rescored = score_lead(
             trip_known=existing.interested_trip_slug is not None,
@@ -138,6 +147,9 @@ async def _record_lead(
         return existing, False
 
     lead = EnquiryLead(
+        organization=payload.organization,
+        organization_type=payload.organization_type,
+        headcount=count,
         full_name=payload.full_name,
         phone=payload.phone,
         interested_trip_slug=trip_slug,
@@ -292,6 +304,7 @@ async def list_admin_leads(
         pattern = like_pattern(search.strip())
         stmt = stmt.where(
             or_(
+                EnquiryLead.organization.ilike(pattern, escape="\\"),
                 EnquiryLead.full_name.ilike(pattern, escape="\\"),
                 EnquiryLead.phone.ilike(pattern, escape="\\"),
                 EnquiryLead.interested_trip_slug.ilike(pattern, escape="\\"),
