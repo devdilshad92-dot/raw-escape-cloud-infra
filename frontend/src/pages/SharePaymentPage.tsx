@@ -1,5 +1,5 @@
 import { Calendar, CheckCircle2, Clock, ShieldAlert } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link } from 'react-router-dom';
 import { openRazorpayCheckout } from '../services/razorpayCheckout';
@@ -48,21 +48,32 @@ export function SharePaymentPage() {
     }
   }, []);
 
+  // Only the newest server answer may update the page; an older one can arrive last.
+  const requestSeq = useRef(0);
+  const inFlight = useRef(false);
+
   const refreshShare = useCallback(
     async (signal?: AbortSignal) => {
       if (!token) return;
+      const seq = ++requestSeq.current;
       try {
         const data = await resolveShareLink(token, signal);
+        if (seq !== requestSeq.current) return;
         setShare(data);
         setInvalidMessage(null);
       } catch (err) {
-        if (signal?.aborted) return;
+        if (signal?.aborted || seq !== requestSeq.current) return;
         setShare(null);
         setInvalidMessage(err instanceof Error ? err.message : INVALID_MESSAGE);
       }
     },
     [token],
   );
+
+  const applyServerShare = (data: SharePaymentPublic) => {
+    requestSeq.current += 1;
+    setShare(data);
+  };
 
   useEffect(() => {
     if (!token) return;
@@ -76,6 +87,13 @@ export function SharePaymentPage() {
 
   const handlePay = async () => {
     if (!token || !share || share.dueInr <= 0 || share.hasPendingPayment) return;
+    if (inFlight.current) return;
+    inFlight.current = true;
+    const settle = async () => {
+      await refreshShare();
+      inFlight.current = false;
+      setPhase('idle');
+    };
     setPhase('opening');
     setActionError(null);
     try {
@@ -98,37 +116,34 @@ export function SharePaymentPage() {
                 razorpayPaymentId: gateway.razorpay_payment_id,
                 razorpaySignature: gateway.razorpay_signature,
               });
-              setShare(updated);
+              applyServerShare(updated);
+              inFlight.current = false;
+              setPhase('idle');
             } catch (err) {
               setActionError(
                 err instanceof Error ? err.message : 'We could not check this payment yet.',
               );
-              await refreshShare();
-            } finally {
-              setPhase('idle');
+              await settle();
             }
           },
           modal: {
             ondismiss: () => {
-              setPhase((p) => (p === 'opening' ? 'idle' : p));
-              void refreshShare();
+              void settle();
             },
           },
         },
         (failure) => {
-          setPhase('idle');
           setActionError(failure.error?.description || 'The payment did not go through.');
-          void refreshShare();
+          void settle();
         },
       );
       if (!opened) {
-        setPhase('idle');
         setActionError('The payment window could not be opened. Please try again.');
+        await settle();
       }
     } catch (err) {
-      setPhase('idle');
       setActionError(err instanceof Error ? err.message : 'Unable to start payment.');
-      await refreshShare();
+      await settle();
     }
   };
 
