@@ -46,7 +46,13 @@ export function HeroCarousel({ slides, autoplayMs }: HeroCarouselProps) {
   const pointerStartX = useRef<number | null>(null);
 
   const count = slides.length;
-  const canAutoplay = count > 1 && autoplayMs > 0 && preset !== 'NONE';
+  const connection = (navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  }).connection;
+  const lowData = connection?.saveData || ['slow-2g', '2g'].includes(connection?.effectiveType ?? '');
+  const [ready, setReady] = useState<string | null>(null);
+  const [outgoing, setOutgoing] = useState<number | null>(null);
+  const canAutoplay = !lowData && count > 1 && autoplayMs > 0 && preset !== 'NONE';
   const isRunning =
     canAutoplay && !isPausedByUser && !isHovered && !hasFocus && !isTabHidden && !isOffscreen;
 
@@ -72,7 +78,10 @@ export function HeroCarousel({ slides, autoplayMs }: HeroCarouselProps) {
     return () => observer.disconnect();
   }, []);
 
-  const goTo = useCallback((index: number) => setActive(((index % count) + count) % count), [count]);
+  const goTo = useCallback((index: number) => {
+    setOutgoing(active);
+    setActive(((index % count) + count) % count);
+  }, [active, count]);
   const next = useCallback(() => goTo(active + 1), [active, goTo]);
   const previous = useCallback(() => goTo(active - 1), [active, goTo]);
 
@@ -133,6 +142,8 @@ export function HeroCarousel({ slides, autoplayMs }: HeroCarouselProps) {
       <div aria-live={isRunning ? 'off' : 'polite'} className="absolute inset-0">
         {slides.map((slide, index) => {
           const isActive = index === active;
+          const preloadNext = canAutoplay && !isTabHidden && !isOffscreen &&
+            ready === slides[active]?.imageUrl && index === (active + 1) % count;
           const Heading = isActive ? 'h1' : 'p';
           return (
             <motion.div
@@ -152,11 +163,13 @@ export function HeroCarousel({ slides, autoplayMs }: HeroCarouselProps) {
               <motion.img
                 // Re-keying restarts the subtle Ken Burns settle on initial mount & slide switch.
                 key={isActive ? `${slide.id}-on` : `${slide.id}-off`}
-                src={slide.imageUrl}
+                src={isActive || index === outgoing || preloadNext ? slide.imageUrl : undefined}
+                onLoad={isActive ? () => setReady(slide.imageUrl) : undefined}
+                decoding="async"
                 alt={slide.imageAlt}
                 draggable={false}
-                loading={index === 0 ? 'eager' : 'lazy'}
-                fetchPriority={index === 0 ? 'high' : 'auto'}
+                loading={isActive ? 'eager' : 'lazy'}
+                fetchPriority={isActive ? 'high' : 'low'}
                 initial={reduceMotion || !isActive ? false : { scale: 1.07 }}
                 animate={{ scale: isActive ? 1 : 1.04 }}
                 transition={{
@@ -165,7 +178,8 @@ export function HeroCarousel({ slides, autoplayMs }: HeroCarouselProps) {
                 }}
                 className="absolute inset-0 h-full w-full object-cover will-change-transform"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-scrim/85 via-scrim/35 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-scrim/90 via-scrim/40 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-r from-primary/55 via-transparent to-transparent" />
               <div
                 key={isActive ? `${slide.id}-copy-on` : `${slide.id}-copy-off`}
                 className="absolute inset-x-0 bottom-0 px-page-margin pb-28 sm:px-20 sm:pb-32 md:px-20 lg:px-24 md:pb-36 flex flex-col gap-3 sm:gap-gutter-md max-w-4xl"
@@ -185,7 +199,7 @@ export function HeroCarousel({ slides, autoplayMs }: HeroCarouselProps) {
                   animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
                   transition={{ duration: reduceMotion ? 0 : 0.65, delay: reduceMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
                 >
-                  <Heading className="font-display text-display-lg-mobile md:text-display-xl text-white tracking-tight text-balance">
+                  <Heading className="font-display text-display-lg-mobile md:text-display-xl text-white tracking-tight text-balance drop-shadow-sm">
                     {slide.headline}
                   </Heading>
                 </motion.div>
