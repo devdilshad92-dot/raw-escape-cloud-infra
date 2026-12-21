@@ -298,3 +298,36 @@ export interface CustomerRosterTravelerInput {
   /** Masked values (containing •) keep the stored number unchanged. */
   idProofNumber?: string | null;
 }
+
+export interface InvitationMyDetails {
+  fullName: string;
+  dob: string | null;
+  gender: string | null;
+  phone: string | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  emergencyContactRelationship: string | null;
+  hasMedicalNotes: boolean;
+}
+
+export interface InvitationPublic {
+  tripTitle: string;
+  batchCode: string;
+  startDate: string;
+  endDate: string;
+  organizerFirstName: string;
+  label: string | null;
+  completed: boolean;
+  myDetails: InvitationMyDetails | null;
+}
+
+export interface InvitationCompleteInput {
+  fullName: string;
+  dob?: string | null;
+  gender?: string | null;
+  phone?: string | null;
+  emergencyContactName?: string | null;
+  emergencyContactPhone?: string | null;
+  emergencyContactRelationship?: string | null;
+  medicalNotes?: string | null;
+}

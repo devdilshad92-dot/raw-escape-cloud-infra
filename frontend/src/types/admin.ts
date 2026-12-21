@@ -1128,3 +1128,48 @@ export interface AdminStaffUpdateInput extends AdminStaffProfileInput {
   /** Replaces the whole map; omit a capability to use the role default. */
   permissionOverrides?: Partial<Record<StaffCapability, boolean>>;
 }
+
+export type InvitationStatus = 'PENDING' | 'COMPLETED' | 'REVOKED' | 'EXPIRED';
+export type InvitationCreatedVia = 'STAFF' | 'COORDINATOR';
+
+export interface AdminInvitation {
+  id: string;
+  label: string | null;
+  status: InvitationStatus;
+  createdVia: InvitationCreatedVia;
+  expiresAt: string;
+  completedAt: string | null;
+  lastOpenedAt: string | null;
+  opened: boolean;
+  travelerName: string | null;
+}
+
+export interface InvitationCreated {
+  id: string;
+  label: string | null;
+  expiresAt: string;
+  urlToken: string;
+}
+
+export interface InvitationCreateResponse {
+  items: InvitationCreated[];
+  openSlotsAfter: number;
+}
+
+export interface GroupProgress {
+  seats: number;
+  named: number;
+  invited: number;
+  invitationPending: number;
+  invitationCompleted: number;
+  invitationExpired: number;
+  invitationRevoked: number;
+  waiversSigned: number;
+  emergencyContacts: number;
+  idPhotos: number;
+  checkedIn: number;
+  missingDetails: number;
+  totalAmountInr: number;
+  paidAmountInr: number;
+  balanceDueInr: number;
+}
