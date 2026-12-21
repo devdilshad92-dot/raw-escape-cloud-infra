@@ -12,6 +12,7 @@ from app.schemas.leads import (
     AdminLeadResponse,
     AdminLeadSearchRequest,
     AdminLeadUpdateRequest,
+    LeadChannel,
     LeadReceivedResponse,
     PublicLeadCreateRequest,
     SocialLeadWebhookRequest,
@@ -95,6 +96,7 @@ async def admin_list_leads(
     search: Annotated[str | None, Query(max_length=120)] = None,
     assignee: Annotated[str | None, Query(max_length=64)] = None,
     follow_up: Annotated[FollowUpFilter | None, Query(alias="followUp")] = None,
+    source_channel: Annotated[LeadChannel | None, Query(alias="sourceChannel")] = None,
 ) -> list[AdminLeadResponse]:
     leads = await list_admin_leads(
         db,
@@ -103,6 +105,7 @@ async def admin_list_leads(
         search=search,
         assignee=assignee,
         follow_up=follow_up,
+        source_channel=source_channel,
         current_admin_id=admin.id,
     )
     names = await resolve_assignee_names(db, leads)
@@ -150,6 +153,7 @@ async def admin_search_leads(
         payload.search,
         payload.assignee,
         payload.follow_up,
+        payload.source_channel,
     )
 
 
@@ -167,6 +171,7 @@ async def admin_export_leads_search(
         search=payload.search,
         assignee=payload.assignee,
         follow_up=payload.follow_up,
+        source_channel=payload.source_channel,
         current_admin_id=admin.id,
         limit=5000,
     )
