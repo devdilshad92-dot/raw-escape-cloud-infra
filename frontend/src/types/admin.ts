@@ -1016,6 +1016,7 @@ export interface CarouselImageUpload {
 }
 
 export interface AdminLeadFilters {
+  sourceChannel?: string;
   score?: LeadScore;
   status?: LeadStatus;
   search?: string;
