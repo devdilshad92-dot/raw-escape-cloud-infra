@@ -135,6 +135,29 @@ describe('Admin Leads tab', () => {
     expect(saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'raw-escape-leads.xlsx');
   });
 
+  it('shows institutional organization badge, exact headcount, and conflict warning', async () => {
+    vi.mocked(fetchAdminLeads).mockResolvedValue([
+      {
+        ...LEAD,
+        organization: "St. Joseph's College",
+        organizationType: 'COLLEGE',
+        headcount: 220,
+        agentNotes:
+          'Repeat enquiry (WHATSAPP) asked for 250 people; first enquiry said 220. Confirm the headcount.',
+      },
+    ]);
+    render(<AdminLeadsSection getToken={getToken} />);
+    const row = await screen.findByTestId('lead-row');
+    expect(row).toHaveTextContent("St. Joseph's College");
+    expect(row).toHaveTextContent('College');
+    expect(row).toHaveTextContent('220 people');
+    expect(row).toHaveTextContent('Headcount conflict');
+    expect(within(row).getByText('Headcount conflict')).toHaveAttribute(
+      'title',
+      'Repeat enquiry (WHATSAPP) asked for 250 people; first enquiry said 220. Confirm the headcount.',
+    );
+  });
+
   it('shows the empty state', async () => {
     vi.mocked(fetchAdminLeads).mockResolvedValue([]);
     render(<AdminLeadsSection getToken={getToken} />);

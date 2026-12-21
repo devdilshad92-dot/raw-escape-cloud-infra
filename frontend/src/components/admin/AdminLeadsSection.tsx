@@ -425,9 +425,18 @@ export function AdminLeadsSection({
     const details = [
       lead.interestedTripSlug,
       monthName(lead.preferredMonth),
-      lead.groupSize ? `Group ${lead.groupSize}` : null,
+      lead.headcount ? null : lead.groupSize ? `Group ${lead.groupSize}` : null,
       CHANNEL_LABELS[lead.sourceChannel] ?? lead.sourceChannel,
     ].filter(Boolean);
+    const conflictLine = lead.agentNotes
+      ?.split('\n')
+      .find((line) => line.includes('Confirm the headcount.'));
+    const orgBadge =
+      lead.organizationType === 'COLLEGE'
+        ? 'College'
+        : lead.organizationType === 'COMPANY'
+          ? 'Company'
+          : null;
     const notesChanged = (notes[lead.id] ?? '') !== (lead.agentNotes ?? '');
     const disabled = busyId === lead.id;
     const priority = priorities.get(lead.id);
@@ -449,6 +458,14 @@ export function AdminLeadsSection({
               >
                 {lead.leadScore}
               </span>
+              {conflictLine && (
+                <span
+                  title={conflictLine}
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-accent-ink"
+                >
+                  Headcount conflict
+                </span>
+              )}
               {renderFollowUpBadge(lead)}
               {priority && (
                 <span className="rounded-full bg-admin-green-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-admin-green-800">
@@ -456,6 +473,16 @@ export function AdminLeadsSection({
                 </span>
               )}
             </div>
+            {lead.organization && (
+              <p className="flex flex-wrap items-center gap-1.5 text-xs text-admin-gray-800">
+                <span className="font-semibold">{lead.organization}</span>
+                {orgBadge && (
+                  <span className="rounded-full border border-champagne/60 bg-admin-gray-50 px-2 py-0.5 text-[11px] font-medium text-admin-gray-700">
+                    {orgBadge}
+                  </span>
+                )}
+              </p>
+            )}
             {priority && (
               <p className="text-xs text-admin-gray-600">
                 {priority.parts
@@ -467,7 +494,16 @@ export function AdminLeadsSection({
             <p className="font-mono text-xs tabular-nums text-admin-gray-500">
               {lead.phone} · {formatDateTimeIst(lead.createdAt)}
             </p>
-            <p className="font-body text-xs text-admin-gray-600">{details.join(' · ')}</p>
+            <p className="font-body text-xs text-admin-gray-600">
+              {lead.headcount ? (
+                <>
+                  <span className="tabular-nums font-medium">{lead.headcount} people</span>
+                  {details.length > 0 ? ` · ${details.join(' · ')}` : null}
+                </>
+              ) : (
+                details.join(' · ')
+              )}
+            </p>
             {lead.status === 'CLOSED' && lead.lostReason && (
               <p className="text-xs text-admin-gray-600">
                 <span className="font-semibold">Closed reason:</span> {lead.lostReason}
