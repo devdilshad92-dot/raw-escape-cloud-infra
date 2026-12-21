@@ -64,6 +64,7 @@ from app.services.refund_settlement import (
     cash_left_paise,
     settle_processed_refund,
 )
+from app.services.roster_revision import bump_roster_revision
 
 _PURPOSE_LABELS = {
     PaymentPurpose.BOOKING.value: "Booking payment",
@@ -210,6 +211,7 @@ async def transfer_booking(
     booking.batch_id = target_batch.id
     booking.checked_in_at = None
     booking.forest_permit_taken = False
+    bump_roster_revision(booking)
     for traveler in booking.travelers:
         traveler.checked_in_at = None
         traveler.no_show_at = None

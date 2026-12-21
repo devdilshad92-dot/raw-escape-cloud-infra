@@ -1014,9 +1014,9 @@ async def update_safety_profile(
     else:
         booking.waiver_accepted_at = None
 
-    if payload.travelers:
-        check_roster_revision(booking, payload.expected_roster_revision)
-        bump_roster_revision(booking)
+    # Also covers an empty traveller list: the lead's contact and notes are still written.
+    check_roster_revision(booking, payload.expected_roster_revision)
+    bump_roster_revision(booking)
     travelers_by_id = {t.id: t for t in booking.travelers}
     for item in payload.travelers:
         traveler = travelers_by_id.get(item.traveler_id)
@@ -1072,6 +1072,8 @@ async def update_emergency_contacts(
     if booking.batch.start_date <= today_ist():
         raise ConflictError("This trek has already started. Message us to update contacts.")
 
+    # The safety profile rewrites the lead's contact, so it must not save over this.
+    bump_roster_revision(booking)
     travelers = {traveler.id: traveler for traveler in booking.travelers}
     for contact in payload.contacts:
         traveler = travelers.get(contact.traveler_id)

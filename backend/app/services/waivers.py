@@ -36,6 +36,7 @@ from app.schemas.waiver import (
 from app.services.batch_access import ensure_batch_access
 from app.services.booking import _is_authorized_for_booking, _load_booking_with_relations
 from app.services.brochure.service import _to_pdf
+from app.services.roster_revision import bump_roster_revision
 
 _DRAFT = WaiverStatus.DRAFT.value
 _PUBLISHED = WaiverStatus.PUBLISHED.value
@@ -319,6 +320,8 @@ async def _sign(
     db.add(signature)
     if ask_birth_date:
         traveler.dob = payload.date_of_birth
+        # Roster editors also write DOB, so open editors must reload.
+        bump_roster_revision(booking)
     traveler.waiver_signed_at = now
     traveler.waiver_signed_name = traveler.full_name
     traveler.waiver_signed_as_minor = is_minor

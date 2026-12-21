@@ -384,6 +384,7 @@ def _move_whole(booking: Booking, move: _Move, target: Batch) -> None:
     booking.batch_id = target.id
     booking.checked_in_at = None
     booking.forest_permit_taken = False
+    bump_roster_revision(booking)
     for traveler in booking.travelers:
         _reset_traveler(traveler)
     if not move.same_trip:
