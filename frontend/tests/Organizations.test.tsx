@@ -164,3 +164,45 @@ describe('AdminOrganizationsSection', () => {
     expect(methods.every((m) => m === 'GET')).toBe(true);
   });
 });
+
+describe('OrganizationTimeline', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('lists events newest first and adds a conversation note once', async () => {
+    const { OrganizationTimeline } = await import('../src/components/admin/organizations/OrganizationTimeline');
+    const posts: Record<string, unknown>[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/notes') && init?.method === 'POST') {
+        posts.push(JSON.parse(String(init.body)));
+        return json(
+          { at: '2026-12-21T10:00:00Z', kind: 'NOTE', title: 'Phone call', detail: 'HOD agreed to 30% deposit', channel: 'CALL', adminName: 'Ops', leadId: null, quotationId: null, bookingId: null },
+          201,
+        );
+      }
+      return json([
+        { at: '2026-12-20T10:00:00Z', kind: 'PAYMENT', title: 'Payment received on RE-1', detail: '₹5,000', channel: null, adminName: null, leadId: null, quotationId: null, bookingId: 'bk' },
+        { at: '2026-12-01T10:00:00Z', kind: 'ENQUIRY', title: 'Enquiry via Instagram', detail: '180 people', channel: 'INSTAGRAM', adminName: null, leadId: 'l1', quotationId: null, bookingId: null },
+      ]);
+    });
+    render(<OrganizationTimeline orgId="org-1" getToken={async () => 'tok'} canAddNotes />);
+    const list = await screen.findByRole('list', { name: 'Organization timeline' });
+    expect(list.querySelectorAll('li')).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText('Channel'), { target: { value: 'CALL' } });
+    fireEvent.change(screen.getByLabelText('What was said or agreed'), { target: { value: 'HOD agreed to 30% deposit' } });
+    const add = screen.getByRole('button', { name: 'Add to timeline' });
+    fireEvent.click(add);
+    fireEvent.click(add);
+    expect(await screen.findByText('HOD agreed to 30% deposit')).toBeInTheDocument();
+    expect(posts).toEqual([{ channel: 'CALL', summary: 'HOD agreed to 30% deposit' }]);
+    expect(list.querySelectorAll('li')[0]).toHaveTextContent('Conversation');
+  });
+
+  it('hides the note form from read-only staff', async () => {
+    const { OrganizationTimeline } = await import('../src/components/admin/organizations/OrganizationTimeline');
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json([]));
+    render(<OrganizationTimeline orgId="org-1" getToken={async () => 'tok'} canAddNotes={false} />);
+    expect(await screen.findByText('Nothing has happened with this organization yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add to timeline' })).toBeNull();
+  });
+});
