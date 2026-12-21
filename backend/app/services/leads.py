@@ -136,6 +136,7 @@ async def _record_lead(
         if order.index(rescored) > order.index(existing.lead_score):
             existing.lead_score = rescored
         await db.commit()
+        await db.refresh(existing)
         return existing, False
 
     lead = EnquiryLead(
