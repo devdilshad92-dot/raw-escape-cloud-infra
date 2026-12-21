@@ -50,6 +50,7 @@ import { saveBlob } from '../../../utils/download';
 import { describeGearLine } from '../../../utils/gear';
 import { statusBadgeClass } from '../AdminFormPrimitives';
 import { TravelerIdPhotoLinks } from '../TravelerIdPhotoLinks';
+import { TravelerSubstitutionPanel } from './TravelerSubstitutionPanel';
 import { MessageTemplatePicker } from '../messaging/MessageTemplatePicker';
 import { PaymentLinkControl } from '../PaymentLinkControl';
 import { PaymentProofControl } from '../PaymentProofControl';
@@ -467,17 +468,21 @@ export function BookingDetailDrawer({
     }
   };
 
+  /** Fetch the latest copy of this booking; the [booking] effect rebuilds the editors. */
+  const reloadBooking = async () => {
+    const token = await getToken();
+    if (!token) throw new Error('Administrator session expired.');
+    const rows = await fetchAdminBookings(token, { search: booking.publicReference });
+    const fresh = rows.find((row) => row.id === booking.id);
+    if (!fresh) throw new Error('missing');
+    onBookingUpdated(fresh);
+  };
+
   const handleReloadRoster = async () => {
     setIsBusy(true);
     try {
-      const token = await getToken();
-      if (!token) throw new Error('Administrator session expired.');
-      const rows = await fetchAdminBookings(token, { search: booking.publicReference });
-      const fresh = rows.find((row) => row.id === booking.id);
-      if (!fresh) throw new Error('missing');
+      await reloadBooking();
       setActionError(null);
-      // The [booking] effect rebuilds the rows and revision from the fresh booking.
-      onBookingUpdated(fresh);
     } catch {
       setActionError(ROSTER_RELOAD_FAILED);
     } finally {
@@ -1226,6 +1231,15 @@ export function BookingDetailDrawer({
                     {isBusy ? 'Saving…' : 'Save Roster & Permits'}
                   </button>
                 </form>
+              )}
+
+              {canUpdateStatus && (
+                <TravelerSubstitutionPanel
+                  booking={booking}
+                  getToken={getToken}
+                  onBookingUpdated={onBookingUpdated}
+                  onReloadBooking={reloadBooking}
+                />
               )}
             </div>
           )}
