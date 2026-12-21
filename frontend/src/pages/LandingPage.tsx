@@ -154,6 +154,8 @@ export function LandingPage({
     return [...source].filter((section) => section.visible).sort((a, b) => a.order - b.order);
   }, [data?.sections]);
 
+  const bookingPaused = data?.siteSettings.onlineBookingEnabled === false ||
+    data?.siteSettings.onlinePaymentsEnabled === false;
   const trustStrip = <TrustBadges badges={data?.siteSettings.trustBadges} />;
 
   const renderSection = (key: LandingSectionKey) => {
@@ -182,7 +184,7 @@ export function LandingPage({
               isLoading={isLoading}
               error={error}
               onRetry={onRetry}
-              onReserve={setSelectedBatch}
+              onReserve={bookingPaused ? undefined : setSelectedBatch}
               discovery={data?.batchDiscovery}
               batchesUpdatedAt={data?.batchesUpdatedAt}
               whatsappUrl={data?.siteSettings.whatsappUrl}
@@ -343,7 +345,7 @@ export function LandingPage({
         onRefresh={onRefreshStatus}
       />
 
-      <QuickReserveModal batch={selectedBatch} onClose={() => setSelectedBatch(null)} />
+      <QuickReserveModal batch={bookingPaused ? null : selectedBatch} onClose={() => setSelectedBatch(null)} />
     </div>
   );
 }

@@ -22,7 +22,7 @@ interface UpcomingBatchesSectionProps {
   isLoading: boolean;
   error: string | null;
   onRetry: () => void;
-  onReserve: (batch: TripBatchCardData) => void;
+  onReserve?: (batch: TripBatchCardData) => void;
   /** CMS controls: which filters show, labels, freshness badge, card buttons. */
   discovery?: BatchDiscovery | null;
   batchesUpdatedAt?: string | null;

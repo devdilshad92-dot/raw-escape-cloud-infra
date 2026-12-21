@@ -21,7 +21,7 @@ import { VibeBadges } from '../common/VibeBadges';
 
 interface TripBatchCardProps {
   batch: TripBatchCardData;
-  onReserve: (batch: TripBatchCardData) => void;
+  onReserve?: (batch: TripBatchCardData) => void;
   /** CMS card controls (date pills, button labels); older APIs may omit them. */
   discovery?: BatchDiscovery | null;
   whatsappUrl?: string | null;
@@ -301,9 +301,9 @@ export function TripBatchCard({
               <span className="font-body text-label-sm text-on-surface-variant">per person</span>
             </div>
             <div className="flex flex-col sm:flex-row gap-gutter-sm">
-            {isClosed ? (
+            {isClosed || !onReserve ? (
               <span className="w-full inline-flex items-center justify-center min-h-[48px] px-gutter-xl bg-surface-container text-on-surface-variant rounded-full font-label text-label-lg">
-                Bookings closed
+                {isClosed ? "Bookings closed" : "Online booking paused"}
               </span>
             ) : (
               <button
