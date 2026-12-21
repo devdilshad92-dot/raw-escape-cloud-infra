@@ -14,7 +14,7 @@ endpoint.
 | GET | `/sitemap.xml` | None | 200 | `application/xml` | `/`, `/destinations`, and each published trip at `/destinations/{slug}` (with `lastmod`). URLs use `PUBLIC_SITE_URL`. Cached 1 hour |
 | GET | `/metrics` | None (network-restricted) | 200 | Prometheus text | Excluded from OpenAPI |
 | GET | `/api/system/status` | None | 200 | `PublicServiceStatusResponse` | Footer status: `state`, `summary`, `lastCheckedAt` |
-| GET | `/api/system/telemetry` | Bearer: `operations_manager` | 200 | `AdminTelemetryResponse` | Never returns secrets, hosts, or connection strings |
+| GET | `/api/system/telemetry` | Bearer: `can_view_devops` flag | 200 / 403 | `AdminTelemetryResponse` | Platform-admin only: requires the per-account `can_view_devops` flag, not a role (even a Super Admin is refused without it). Never returns secrets, hosts, or connection strings |
 
 ## Public catalog
 
@@ -768,7 +768,7 @@ Friends can send `referralCode` (or enter `SQUAD-...` in `promoCode`) on
 | GET | `/api/admin/bookings/export.pdf` | Bearer: `operations_manager`, `finance_manager`, `trek_leader` (requires `batchId` for own batch; else 422 / 404) | 200 / 404 / 422 | `application/pdf` | Print-ready A4 Trip Leader Field Manifest with emergency contacts, gear, and balance alerts |
 
 - Offline bookings (`bookingSource != "WEBSITE"`) are excluded from automatic reservation hold expiry and receive a random `passAccessToken` so `?token=...` pass links work without exposing unauthenticated PII.
-- `GET /api/system/telemetry` also returns `collectedRevenueInr` (sum of `CAPTURED` payments), `pendingBalanceDueInr` (sum of `balanceDueInr` on `CONFIRMED`/`COMPLETED` bookings), and `pdfRendererStatus` (`ok`, `fonts_missing`, `libraries_missing` or `render_failed`, from a one-line test render cached for 10 minutes per process; exception text is never returned). Public `/api/system/status` is unchanged.
+- `GET /api/system/telemetry` also returns `collectedRevenueInr` (sum of `CAPTURED` payments), `pendingBalanceDueInr` (sum of `balanceDueInr` on `CONFIRMED`/`COMPLETED` bookings), and `pdfRendererStatus` (`ok`, `fonts_missing`, `libraries_missing` or `render_failed`, from a one-line test render cached for 10 minutes per process; exception text is never returned). Access is limited to accounts with the `can_view_devops` flag (the hidden platform admin); Operations Managers and ordinary Super Admins are refused with 403, and their Overview tab falls back to locally computed figures. Public `/api/system/status` is unchanged.
 - `/api/public/settings` and `PUT /api/admin/settings` expose `whatsappTemplates` (`bookingConfirmed`, `balanceReminder`, `pickupDetails`, `certificateReady`).
 
 ### Hero carousel, motion preset and carousel layouts
