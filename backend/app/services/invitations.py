@@ -566,6 +566,8 @@ async def complete_invitation(
                 select(Traveler)
                 .where(
                     Traveler.id == inv.traveler_id,
+                    # A traveller moved to another booking is no longer this link's to edit.
+                    Traveler.booking_id == booking.id,
                     Traveler.cancelled_at.is_(None),
                 )
                 .with_for_update()
