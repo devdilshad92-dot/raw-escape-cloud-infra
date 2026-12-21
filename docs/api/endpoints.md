@@ -50,7 +50,7 @@ appended as visible after the stored ones.
 
 | Method | Path | Auth | Success | Response | Notes |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/api/public/bookings` | None; optional `Idempotency-Key` header | 201 (200 on replay) | `BookingReservationResponse` | Holds seats for `RESERVATION_HOLD_MINUTES` (default 15). Returns `lookupToken` **once**. Rate limited. |
+| POST | `/api/public/bookings` | None; optional `Idempotency-Key` header | 201 (200 on replay) | `BookingReservationResponse` | Holds seats for `RESERVATION_HOLD_MINUTES` (default 15). A new key for the same batch, email and phone while a hold is active returns 409. Retry with the original key. Checkout keeps only the reference and expiry in session storage and asks for the booking email to resume. Rate limited. |
 | GET | `/api/public/bookings/{publicReference}` | `token` or `email` query | 200 | `BookingReservationResponse` | `lookupToken` is not returned |
 | POST | `/api/public/bookings/{publicReference}/cancel` | `token` or `email` query | 200 | `BookingReservationResponse` | Optional body `{ "reason" }`. Only unpaid reservations; releases seats |
 
@@ -1275,6 +1275,16 @@ a script "Itinerary"). Photos come from the trip gallery:
 - the terms page has a tall framed photo (the cover).
 
 Without photos these elements are left out.
+
+**Managing client brochures.** Open Trips & Batches → Brochure Studio or use
+Website & System → Site CMS → Integrations → Open Brochure Studio. Customer
+settings, Editions and Branding control public downloads. Set the default for
+a specific trip under Trips & Itineraries → Edit → PDF Brochure.
+
+In Create & customize, open a trip and use Design to save a reusable style.
+For a client copy, fill in Client and dates and choose Save as new draft.
+Studio exports are excluded from public download analytics. Reopening
+Analytics refreshes the counts while keeping the selected filters.
 
 **Brochure branding (site settings).** These fields are part of `PUT /api/admin/settings`,
 which replaces the whole settings record, so clients must send them back on every save:
