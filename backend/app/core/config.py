@@ -111,6 +111,12 @@ class Settings(BaseSettings):
         ge=1,
         description="How long notified waitlisters keep priority on reopened seats.",
     )
+    waitlist_offer_hold_minutes: int = Field(
+        default=720,
+        ge=15,
+        le=4320,
+        description="How long a waitlist offer holds seats before expiring.",
+    )
 
     met_norway_forecast_url: str = Field(
         default="https://api.met.no/weatherapi/locationforecast/2.0/complete",

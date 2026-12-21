@@ -27,7 +27,13 @@ class NotificationGateway(Protocol):
     async def send_booking_confirmation(self, booking: Booking) -> NotificationResult: ...
 
     async def send_waitlist_seats_available(
-        self, entry: BatchWaitlistEntry, *, trip_title: str, batch_code: str, seats_left: int
+        self,
+        entry: BatchWaitlistEntry,
+        *,
+        trip_title: str,
+        batch_code: str,
+        seats_left: int,
+        offer_url: str | None = None,
     ) -> NotificationResult: ...
 
 
@@ -76,7 +82,13 @@ class WhatsAppCloudNotificationService:
         )
 
     async def send_waitlist_seats_available(
-        self, entry: BatchWaitlistEntry, *, trip_title: str, batch_code: str, seats_left: int
+        self,
+        entry: BatchWaitlistEntry,
+        *,
+        trip_title: str,
+        batch_code: str,
+        seats_left: int,
+        offer_url: str | None = None,
     ) -> NotificationResult:
         """Tell a waitlisted traveller that seats reopened (requires WhatsApp opt-in)."""
         template = self._waitlist_template_name
@@ -94,10 +106,13 @@ class WhatsAppCloudNotificationService:
                 template_name=template,
                 skipped_reason="whatsapp_unconfigured",
             )
+        parameters = [entry.name, trip_title, batch_code, str(seats_left)]
+        if offer_url:
+            parameters.append(offer_url)
         return await self._send_template(
             to=entry.phone,
             template_name=template,
-            parameters=[entry.name, trip_title, batch_code, str(seats_left)],
+            parameters=parameters,
             log_ref=f"waitlist entry {entry.id}",
         )
 

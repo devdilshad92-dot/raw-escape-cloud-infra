@@ -55,4 +55,61 @@ class AdminWaitlistEntryResponse(CamelModel):
     whatsapp_opt_in: bool
     notified_at: datetime | None = None
     notification_status: str | None = None
+    offer_status: str = "WAITING"
+    offered_at: datetime | None = None
+    offer_expires_at: datetime | None = None
+    offer_booking_reference: str | None = None
     created_at: datetime
+
+
+class AdminWaitlistOfferLinkResponse(CamelModel):
+    """Returned once when staff create an offer or rotate its link."""
+
+    entry: AdminWaitlistEntryResponse
+    offer_url: str
+
+
+class WaitlistOfferTokenRequest(CamelModel):
+    token: str = Field(min_length=8, max_length=256)
+
+    @field_validator("token")
+    @classmethod
+    def strip_token(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 8:
+            raise ValueError("Invalid offer token.")
+        return cleaned
+
+
+class WaitlistOfferAcceptRequest(WaitlistOfferTokenRequest):
+    """Accepting needs the same consent and package choice as the normal checkout."""
+
+    accepted_policy_id: uuid.UUID | None = None
+    package_id: str | None = Field(default=None, max_length=40)
+
+
+class WaitlistOfferPackage(CamelModel):
+    id: str
+    name: str
+    price_inr: int
+
+
+class WaitlistOfferPublicResponse(CamelModel):
+    """Public view of a waitlist offer link: never reveals contact details or others."""
+
+    trip_title: str
+    trip_slug: str
+    price_per_seat_inr: int
+    packages: list[WaitlistOfferPackage] = Field(default_factory=list)
+    batch_code: str
+    start_date: date
+    end_date: date
+    seats_requested: int
+    status: str
+    expires_at: datetime | None = None
+    first_name: str
+
+
+class WaitlistOfferAcceptResponse(CamelModel):
+    public_reference: str
+    lookup_token: str
