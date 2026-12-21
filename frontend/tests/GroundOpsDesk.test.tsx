@@ -52,6 +52,26 @@ function json(body: unknown, status = 200) {
 describe('Offline Booking desk', () => {
   afterEach(() => vi.restoreAllMocks());
 
+  it('counts held and blocked seats before enabling a group booking', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json([]));
+    render(
+      <AdminOfflineBookingDesk
+        batches={[{ ...BATCHES[0], totalSeats: 8, reservedSeats: 2, blockedSeats: 1 }]}
+        trips={TRIPS}
+        bookings={[]}
+        getToken={async () => 'tok'}
+        onBookingsChange={vi.fn()}
+      />,
+    );
+    const submit = await screen.findByRole('button', { name: 'Create Offline Booking' });
+    expect(submit).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Add seat' }));
+    expect(screen.getByText(/Only 1 seat left/)).toBeInTheDocument();
+    expect(submit).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove seat' }));
+    expect(submit).toBeEnabled();
+  });
+
   it('creates a booking from 4 quick inputs, then offers a token roster link and 1-tap actions', async () => {
     const posted: Record<string, unknown>[] = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
