@@ -93,6 +93,7 @@ def build_admin_profile(admin: AdminUser) -> AdminProfileSchema:
         permissions=list(admin.role.permissions or []),
         is_active=admin.is_active,
         permission_overrides=dict(admin.permission_overrides or {}),
+        can_view_devops=admin.can_view_devops,
         last_login_at=admin.last_login_at,
     )
 
