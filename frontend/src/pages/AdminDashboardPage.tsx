@@ -52,6 +52,7 @@ import { AdminFaqsSection } from '../components/admin/AdminFaqsSection';
 import { AdminReviewsSection } from '../components/admin/AdminReviewsSection';
 import { AdminQuestionsSection } from '../components/admin/AdminQuestionsSection';
 import { AdminLeadsSection } from '../components/admin/AdminLeadsSection';
+import { AdminOrganizationsSection } from '../components/admin/organizations/AdminOrganizationsSection';
 import { AdminCustomersSection } from '../components/admin/customers/AdminCustomersSection';
 import { AdminQuotationsSection } from '../components/admin/quotations/AdminQuotationsSection';
 import { AdminWaitlistSection } from '../components/admin/AdminWaitlistSection';
@@ -921,6 +922,7 @@ export function AdminDashboardPage() {
                     canDownloadReceipts={capabilities.canDownloadReceipts}
                     canViewBilling={capabilities.canViewBilling}
                     canManageInvitations={capabilities.canCreateOfflineBookings}
+                    canManageOrganizations={capabilities.canManageOrganizations}
                     canManageBilling={capabilities.canManageBilling}
                     canDownloadLeaderReceipts={capabilities.canDownloadLeaderReceipts}
                     hiddenColumns={prefs.hiddenBookingColumns}
@@ -945,6 +947,7 @@ export function AdminDashboardPage() {
                   canRecordBalance={capabilities.canRecordBalancePayments}
                   canOverbook={capabilities.canManageBatches}
                   canLookupCustomers={capabilities.canLookupCustomers}
+                  canManageOrganizations={capabilities.canManageOrganizations}
                   prefill={deskPrefill}
                   onPrefillBooked={(prefill) => void handlePrefillBooked(prefill)}
                   leaderAdminId={admin.role === 'trek_leader' ? admin.id : null}
@@ -1012,6 +1015,13 @@ export function AdminDashboardPage() {
                         }
                       : undefined
                   }
+                />
+              )}
+
+              {activeTab === 'organizations' && capabilities.canViewOrganizations && (
+                <AdminOrganizationsSection
+                  getToken={getValidAccessToken}
+                  canManage={capabilities.canManageOrganizations}
                 />
               )}
 
