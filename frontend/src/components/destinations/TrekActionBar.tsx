@@ -11,7 +11,7 @@ export type TrekAction =
   | { kind: 'notify' }
   | { kind: 'browse' }
   /** The choice cannot be booked as it stands, e.g. more travellers than seats. */
-  | { kind: 'options'; message: string };
+  | { kind: 'options'; message: string; label?: string };
 
 interface TrekActionBarProps {
   /** Context line, e.g. "From Kochi · Batch #38 · 4 seats left". */
@@ -122,7 +122,7 @@ export function TrekActionBar({
               onClick={onOpenOptions}
               className={`${PRIMARY} border border-primary bg-surface text-primary`}
             >
-              Check Seats
+              {action.label ?? 'Check Seats'}
             </button>
           ) : (
             <Link to="/destinations" className={`${PRIMARY} border border-outline bg-surface text-on-surface`}>
