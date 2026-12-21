@@ -70,3 +70,13 @@ Stack: backend `127.0.0.1:18000` (`APP_ENV=local`, `PAYMENT_SIMULATOR_ENABLED=tr
 | J2 institutional | Pixel 9 + desktop | enquiry (College, 220) → lead with organization + "220 people" → 220-seat desk booking ₹6,60,000 / ₹5,60,000 → 221st refused (409) → 3 invitation links shown once → participant joins with Unicode name; token stripped from the URL; progress named 2/220, pending 2, completed 1 |
 
 Screenshots: `docs/evidence/2026-12-21/` (synthetic data only).
+
+### J3 — bulk import, waitlist offer, payment (2026-12-21, visible Chrome, isolated stack)
+
+Script: scratchpad `j3-import-waitlist-refund.mjs` (synthetic data, simulator payments, WhatsApp unconfigured).
+
+- ✅ Bulk import (desktop): a 4-row `.xlsx` with a bad phone and a "Cheque" method shows row errors and blocks import (`j3-01`); a clean 40-row `.xlsx` with one repeated phone keeps "Create 40 bookings" disabled until "I reviewed the possible duplicates" is ticked; result "Created 40 bookings (40 seats)", API lists 40 bookings (`j3-03`).
+- ✅ Waitlist offer: a 2-seat departure filled by a desk booking; a traveller joins the waitlist; staff cancel one seat in the booking drawer (charge 0); the departure immediately shows the entry OFFERED with expiry and "Offer active (no WhatsApp consent): send link manually" (`j3-06`); staff take a one-time link via "New link".
+- ✅ Pixel 9: the link opens "We're holding 1 seat for you until … IST", 12 h countdown, token removed from the address bar (`j3-07`); Accept creates the reservation; a simulated captured payment confirms it — pass shows CONFIRMED, ₹3,000 paid (`j3-10`).
+- Found and fixed during the run: (1) the booking page's "Complete Payment" for a reserved booking linked to a *new* checkout, so a waitlist traveller on a full departure could never pay → now pays the existing reservation (cb4d734); (2) offer links shared the 5-per-10-minutes sign-up limit, which a college group on one Wi-Fi would exhaust → own 60-per-window limit (186cb0a); (3) "Convert to Booking" was offered on entries whose seats an offer already holds → hidden (baef84c); (4) offer copy said "Seat reserved" before acceptance → reworded (baef84c).
+- ⛔ Not yet run in the browser: staff cancellation + Razorpay-simulator refund of the paid booking (Part C), and the new "Complete payment" button on the booking page. The e2e servers were stopped before that step; both are covered only by tests (`ReservationPaymentButton.test.tsx`, existing cancellation/refund backend tests).
