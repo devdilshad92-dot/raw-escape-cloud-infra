@@ -40,7 +40,7 @@ import {
   type GearQuantities,
 } from '../../utils/gear';
 import { formatInr } from '../../utils/tripPackages';
-import { splitDialCode, type DeskPrefill } from '../../utils/deskPrefill';
+import { MAX_STAFF_SEATS, splitDialCode, type DeskPrefill } from '../../utils/deskPrefill';
 
 interface AdminOfflineBookingDeskProps {
   batches: AdminBatch[];
@@ -79,7 +79,7 @@ const PAYMENT_METHODS: Array<{ value: OfflinePaymentMethod; label: string }> = [
 /** Generic channel chips shown alongside referrers loaded from past bookings. */
 const CHANNEL_REFERRAL_CHIPS = ['Instagram', 'Direct'];
 const ID_PROOF_TYPES: IdProofType[] = ['Aadhaar', 'PAN', 'Driving License'];
-const MAX_SEATS = 20;
+const ROSTER_PAGE = 20;
 /** Set when a draft's batch is gone, so another batch is never chosen silently. */
 const PICK_BATCH = 'pick-a-batch';
 /** Dial codes for domestic + common NRI/international trekkers; +91 is the default. */
@@ -149,6 +149,7 @@ export function AdminOfflineBookingDesk({
   const [leadIdProofType, setLeadIdProofType] = useState<IdProofType | ''>('');
   const [leadIdProofNumber, setLeadIdProofNumber] = useState('');
   const [seatCount, setSeatCount] = useState(1);
+  const [rosterPage, setRosterPage] = useState(0);
   const [amountPaidInr, setAmountPaidInr] = useState('');
   const [referral, setReferral] = useState('');
   const [knownReferrers, setKnownReferrers] = useState<string[]>([]);
@@ -237,7 +238,8 @@ export function AdminOfflineBookingDesk({
     setCountryCode(code);
     setLeadPhone(toLocalDigits(local, code));
     setLeadEmail(prefill.email);
-    setSeatCount(Math.max(1, Math.min(MAX_SEATS, prefill.seatCount)));
+    setSeatCount(Math.max(1, Math.min(MAX_STAFF_SEATS, prefill.seatCount)));
+    setRosterPage(0);
     setCoTravelers([]);
     setBookingSource(prefill.bookingSource);
     setReferral(prefill.referral);
@@ -399,10 +401,15 @@ export function AdminOfflineBookingDesk({
   );
   const paidVal = Math.max(0, Number.parseInt(amountPaidInr || '0', 10) || 0);
 
-  const changeSeats = (delta: number) => {
-    const next = Math.max(1, Math.min(MAX_SEATS, seatCount + delta));
+  const setSeatsClamped = (value: number) => {
+    const next = Math.max(1, Math.min(MAX_STAFF_SEATS, value));
     setSeatCount(next);
     setCoTravelers((prev) => prev.slice(0, next - 1));
+    setRosterPage((page) => (page * ROSTER_PAGE >= next - 1 ? 0 : page));
+  };
+
+  const changeSeats = (delta: number) => {
+    setSeatsClamped(seatCount + delta);
   };
 
   const updateCoTraveler = (idx: number, patch: Partial<CoTravelerDraft>) =>
@@ -419,6 +426,7 @@ export function AdminOfflineBookingDesk({
     setLeadIdProofType('');
     setLeadIdProofNumber('');
     setSeatCount(1);
+    setRosterPage(0);
     setAmountPaidInr('');
     setReferral('');
     setCoTravelers([]);
@@ -522,7 +530,8 @@ export function AdminOfflineBookingDesk({
     setActivePrefill(null);
     setBookingSource(p.bookingSource ?? 'WHATSAPP');
     setReferral(p.leadReferralSource ?? '');
-    setSeatCount(Math.max(1, Math.min(MAX_SEATS, p.seatCount ?? 1)));
+    setSeatCount(Math.max(1, Math.min(MAX_STAFF_SEATS, p.seatCount ?? 1)));
+    setRosterPage(0);
     setLeadName(p.leadName ?? '');
     setLeadEmail(p.leadEmail ?? '');
     const code = p.countryCode && COUNTRY_CODES.includes(p.countryCode) ? p.countryCode : '+91';
@@ -998,10 +1007,21 @@ export function AdminOfflineBookingDesk({
                     <button type="button" onClick={() => changeSeats(-1)} disabled={seatCount <= 1} aria-label="Remove seat" className="min-h-[44px] min-w-[44px] text-xl text-admin-gray-900 disabled:opacity-40">
                       −
                     </button>
-                    <output aria-live="polite" className="flex-1 text-center text-base font-semibold tabular-nums text-admin-gray-900">
-                      {seatCount}
-                    </output>
-                    <button type="button" onClick={() => changeSeats(1)} disabled={seatCount >= MAX_SEATS} aria-label="Add seat" className="min-h-[44px] min-w-[44px] text-xl text-admin-gray-900 disabled:opacity-40">
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={MAX_STAFF_SEATS}
+                      aria-label="Seats"
+                      value={seatCount}
+                      onChange={(e) => {
+                        const parsed = Number.parseInt(e.target.value, 10);
+                        if (Number.isFinite(parsed)) setSeatsClamped(parsed);
+                      }}
+                      className="min-h-[44px] w-14 flex-1 bg-transparent text-center text-base font-semibold tabular-nums text-admin-gray-900 focus:outline-none"
+                    />
+                    <span className="sr-only" aria-live="polite">{seatCount} seats</span>
+                    <button type="button" onClick={() => changeSeats(1)} disabled={seatCount >= MAX_STAFF_SEATS} aria-label="Add seat" className="min-h-[44px] min-w-[44px] text-xl text-admin-gray-900 disabled:opacity-40">
                       +
                     </button>
                   </div>
@@ -1018,6 +1038,11 @@ export function AdminOfflineBookingDesk({
                   />
                 </label>
               </div>
+              {seatCount > 20 && (
+                <p className="text-xs text-admin-gray-600">
+                  Large group: save now and collect names later from the roster link or a CSV import.
+                </p>
+              )}
               <div className="rounded-xl border border-admin-gray-200 bg-admin-green-50 px-3 py-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-admin-green-600" data-testid="offline-booking-estimate">
@@ -1108,9 +1133,10 @@ export function AdminOfflineBookingDesk({
                   </p>
                   <RosterImport
                     key={JSON.stringify([selectedBatch?.id, activePrefill?.nonce, created?.id])}
-                    max={Math.max(0, Math.min(MAX_SEATS, seatsLeft) - 1)}
+                    max={canOverbook && allowOverbook ? MAX_STAFF_SEATS - 1 : Math.max(0, Math.min(MAX_STAFF_SEATS, seatsLeft) - 1)}
                     onApply={names => {
                       setSeatCount(names.length + 1);
+                      setRosterPage(0);
                       setCoTravelers(names.map(fullName => ({ ...EMPTY_CO_TRAVELER, fullName })));
                     }}
                   />
@@ -1156,48 +1182,88 @@ export function AdminOfflineBookingDesk({
                       onChange={(e) => setLeadIdProofNumber(e.target.value)}
                     />
                   </div>
-                  {Array.from({ length: seatCount - 1 }, (_, idx) => coTravelers[idx] ?? EMPTY_CO_TRAVELER).map((t, idx) => (
-                    <div key={idx} className="space-y-2 rounded-xl bg-admin-gray-50 p-3">
-                      <p className="text-xs font-semibold text-admin-green-800">Traveller {idx + 2}</p>
-                      <input
-                        className={INPUT}
-                        aria-label={`Traveller ${idx + 2} full name`}
-                        placeholder="Full name"
-                        value={t.fullName}
-                        onChange={(e) => updateCoTraveler(idx, { fullName: e.target.value })}
-                      />
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        <input
-                          type="date"
-                          className={INPUT}
-                          aria-label={`Traveller ${idx + 2} date of birth`}
-                          value={t.dob}
-                          onChange={(e) => updateCoTraveler(idx, { dob: e.target.value })}
-                        />
-                        <select
-                          className={INPUT}
-                          aria-label={`Traveller ${idx + 2} ID type`}
-                          value={t.idProofType}
-                          onChange={(e) => updateCoTraveler(idx, { idProofType: e.target.value as IdProofType | '' })}
-                        >
-                          <option value="">ID type</option>
-                          {ID_PROOF_TYPES.map((type) => (
-                            <option key={type} value={type}>
-                              {type}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <input
-                        className={INPUT}
-                        aria-label={`Traveller ${idx + 2} ID number`}
-                        placeholder="ID number"
-                        autoComplete="off"
-                        value={t.idProofNumber}
-                        onChange={(e) => updateCoTraveler(idx, { idProofNumber: e.target.value })}
-                      />
-                    </div>
-                  ))}
+                  {(() => {
+                    const totalCo = Math.max(0, seatCount - 1);
+                    const totalPages = Math.max(1, Math.ceil(totalCo / ROSTER_PAGE));
+                    const safePage = Math.min(rosterPage, totalPages - 1);
+                    const start = safePage * ROSTER_PAGE;
+                    const end = Math.min(totalCo, start + ROSTER_PAGE);
+                    const pageRows = Array.from({ length: Math.max(0, end - start) }, (_, offset) => {
+                      const idx = start + offset;
+                      return { idx, t: coTravelers[idx] ?? EMPTY_CO_TRAVELER };
+                    });
+                    return (
+                      <>
+                        {totalCo > ROSTER_PAGE && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-admin-gray-200 bg-admin-gray-50 px-3 py-2 text-xs text-admin-gray-700">
+                            <span className="tabular-nums font-medium">
+                              Travellers {start + 2}–{end + 1} of {seatCount}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={safePage <= 0}
+                                onClick={() => setRosterPage(Math.max(0, safePage - 1))}
+                                className="min-h-[44px] rounded-lg border border-admin-gray-300 bg-white px-3 font-semibold text-admin-gray-900 disabled:opacity-40"
+                              >
+                                Previous
+                              </button>
+                              <button
+                                type="button"
+                                disabled={safePage >= totalPages - 1}
+                                onClick={() => setRosterPage(Math.min(totalPages - 1, safePage + 1))}
+                                className="min-h-[44px] rounded-lg border border-admin-gray-300 bg-white px-3 font-semibold text-admin-gray-900 disabled:opacity-40"
+                              >
+                                Next
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                        {pageRows.map(({ idx, t }) => (
+                          <div key={idx} className="space-y-2 rounded-xl bg-admin-gray-50 p-3">
+                            <p className="text-xs font-semibold text-admin-green-800">Traveller {idx + 2}</p>
+                            <input
+                              className={INPUT}
+                              aria-label={`Traveller ${idx + 2} full name`}
+                              placeholder="Full name"
+                              value={t.fullName}
+                              onChange={(e) => updateCoTraveler(idx, { fullName: e.target.value })}
+                            />
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                              <input
+                                type="date"
+                                className={INPUT}
+                                aria-label={`Traveller ${idx + 2} date of birth`}
+                                value={t.dob}
+                                onChange={(e) => updateCoTraveler(idx, { dob: e.target.value })}
+                              />
+                              <select
+                                className={INPUT}
+                                aria-label={`Traveller ${idx + 2} ID type`}
+                                value={t.idProofType}
+                                onChange={(e) => updateCoTraveler(idx, { idProofType: e.target.value as IdProofType | '' })}
+                              >
+                                <option value="">ID type</option>
+                                {ID_PROOF_TYPES.map((type) => (
+                                  <option key={type} value={type}>
+                                    {type}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <input
+                              className={INPUT}
+                              aria-label={`Traveller ${idx + 2} ID number`}
+                              placeholder="ID number"
+                              autoComplete="off"
+                              value={t.idProofNumber}
+                              onChange={(e) => updateCoTraveler(idx, { idProofNumber: e.target.value })}
+                            />
+                          </div>
+                        ))}
+                      </>
+                    );
+                  })()}
                   {seatCount === 1 && <p className="text-xs text-admin-gray-500">Add seats to list co-travellers.</p>}
                 </div>
               </details>
