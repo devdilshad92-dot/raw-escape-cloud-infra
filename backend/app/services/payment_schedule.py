@@ -88,7 +88,6 @@ def _plain(
             label=row.label,
             due_on=row.due_on,
             amount_inr=row.amount_inr,
-            remaining_inr=row.amount_inr,
             after_departure=start_date is not None and row.due_on > start_date,
         )
         for row in sorted(rows, key=lambda r: (r.due_on, r.sequence))
@@ -179,20 +178,28 @@ async def _suggestion(db: AsyncSession, booking: Booking) -> list[PaymentMilesto
                 label=str(part.get("label") or f"Instalment {index}")[:80],
                 due_on=date.fromisoformat(due) if isinstance(due, str) and due else None,
                 amount_inr=amount,
-                remaining_inr=amount,
             )
         )
     return [v for v in views if v.amount_inr > 0]
 
 
-async def get_payment_schedule(db: AsyncSession, booking_id: uuid.UUID) -> PaymentScheduleResponse:
-    booking = await db.get(Booking, booking_id, populate_existing=True)
-    if booking is None:
-        raise NotFoundError("Booking was not found.")
+async def _response(db: AsyncSession, booking: Booking) -> PaymentScheduleResponse:
     rows = await _rows(db, booking.id)
     start_date = await db.scalar(select(Batch.start_date).where(Batch.id == booking.batch_id))
     suggestion = [] if rows else await _suggestion(db, booking)
     return _build(booking, rows, start_date, suggestion)
+
+
+async def get_payment_schedule(db: AsyncSession, booking_id: uuid.UUID) -> PaymentScheduleResponse:
+    # A share lock waits for a schedule writer, so the revision and rows match.
+    booking = await db.get(
+        Booking, booking_id, with_for_update={"read": True}, populate_existing=True
+    )
+    if booking is None:
+        raise NotFoundError("Booking was not found.")
+    response = await _response(db, booking)
+    await db.commit()
+    return response
 
 
 def _snapshot(rows: list[tuple[str, date, int]]) -> list[dict]:
@@ -218,8 +225,9 @@ async def replace_payment_schedule(
 
     # A repeated identical save (double click, retry) changes nothing.
     if before == after and booking.payment_schedule_batch_id in (None, booking.batch_id):
+        response = await _response(db, booking)
         await db.commit()
-        return await get_payment_schedule(db, booking.id)
+        return response
     if payload.expected_revision != (booking.payment_schedule_revision or 0):
         raise ConflictError(SCHEDULE_STALE_MESSAGE, code="payment_schedule_stale")
     if after:
@@ -249,6 +257,7 @@ async def replace_payment_schedule(
                 created_by_admin_id=admin.id,
             )
         )
+    previous_batch = booking.payment_schedule_batch_id
     booking.payment_schedule_revision = (booking.payment_schedule_revision or 0) + 1
     booking.payment_schedule_batch_id = booking.batch_id if after else None
     db.add(
@@ -260,13 +269,19 @@ async def replace_payment_schedule(
             details={
                 "reason": payload.reason,
                 "revision": booking.payment_schedule_revision,
+                "booking_total_inr": booking.total_amount_inr,
+                "previous_batch_id": str(previous_batch) if previous_batch else None,
+                "batch_id": str(booking.batch_id),
                 "before": _snapshot(before),
                 "after": _snapshot(after),
             },
         )
     )
+    await db.flush()
+    # Built while the booking is still locked, so it shows this writer's schedule.
+    response = await _response(db, booking)
     await db.commit()
-    return await get_payment_schedule(db, booking.id)
+    return response
 
 
 async def schedule_dues(
@@ -299,11 +314,10 @@ async def schedule_dues(
         views = [
             v for v in _waterfall(items, covered_inr(booking), today, start) if v.remaining_inr
         ]
-        if not views:
+        if not views or views[0].due_on is None:
             continue
-        overdue = sum(v.remaining_inr for v in views if v.is_overdue)
-        first = views[0]
-        if first.due_on is None:  # stored rows always have a date
-            continue
-        out[booking_id] = (first.due_on, first.remaining_inr * 100, overdue * 100)
+        next_on = views[0].due_on
+        next_due = sum(v.remaining_inr or 0 for v in views if v.due_on == next_on)
+        overdue = sum(v.remaining_inr or 0 for v in views if v.is_overdue)
+        out[booking_id] = (next_on, next_due * 100, overdue * 100)
     return out

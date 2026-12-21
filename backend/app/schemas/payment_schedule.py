@@ -26,7 +26,8 @@ class PaymentMilestoneInput(CamelModel):
 class PaymentScheduleUpdateRequest(CamelModel):
     """Replace a booking's whole schedule. An empty list removes it."""
 
-    milestones: list[PaymentMilestoneInput] = Field(default_factory=list, max_length=MAX_MILESTONES)
+    # Required: an empty list removes the schedule, so it must be sent on purpose.
+    milestones: list[PaymentMilestoneInput] = Field(max_length=MAX_MILESTONES)
     # The revision the form was opened on; a stale form is refused with 409.
     expected_revision: int = Field(ge=0)
     reason: str = Field(min_length=3, max_length=200)
@@ -51,9 +52,10 @@ class PaymentMilestoneView(CamelModel):
     due_on: date | None
     amount_inr: int
     # Worked out on read from what the booking has covered, earliest first.
-    covered_inr: int = 0
-    remaining_inr: int = 0
-    payment_status: MilestonePaymentStatus = "UNPAID"
+    # Null while the schedule needs a review or is not tracked: no figure beats a wrong one.
+    covered_inr: int | None = None
+    remaining_inr: int | None = None
+    payment_status: MilestonePaymentStatus | None = None
     is_overdue: bool = False
     due_today: bool = False
     after_departure: bool = False
