@@ -33,6 +33,7 @@ from app.schemas.invitations import (
     InvitationPublicResponse,
     InvitationStatus,
 )
+from app.services.roster_revision import bump_roster_revision
 
 _UNAVAILABLE_MESSAGE = (
     "This invitation link has expired or was withdrawn. Ask your group coordinator for a new one."
@@ -555,6 +556,8 @@ async def complete_invitation(
     now = datetime.now(UTC)
     _check_resolvable(inv, booking, now)
     assert booking is not None and inv is not None
+    # A participant's own save is a second roster writer: open editors must reload.
+    bump_roster_revision(booking)
 
     traveler: Traveler | None = None
     if inv.traveler_id is not None:

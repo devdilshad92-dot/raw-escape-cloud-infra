@@ -158,6 +158,7 @@ class BookingReservationResponse(CamelModel):
     id: str
     public_reference: str
     lookup_token: str | None = None
+    roster_revision: int = 0
     status: str
     seat_count: int
     forest_permit_taken: bool = False
@@ -339,6 +340,7 @@ class SafetyProfileUpdateRequest(CamelModel):
     medical_notes: str | None = Field(default=None, max_length=500)
     waiver_accepted: bool = False
     travelers: list[SafetyProfileTravelerUpdate] = Field(default_factory=list, max_length=500)
+    expected_roster_revision: int | None = Field(default=None, ge=0)
 
     @field_validator("emergency_contact_name", "emergency_contact_relationship", mode="before")
     @classmethod
@@ -401,3 +403,4 @@ class CustomerRosterUpdateRequest(CamelModel):
     model_config = ConfigDict(extra="forbid")
 
     travelers: list[CustomerRosterTravelerInput] = Field(min_length=1, max_length=500)
+    expected_roster_revision: int | None = Field(default=None, ge=0)

@@ -126,6 +126,7 @@ from app.services.locations import ensure_itinerary_locations_for_trip, ensure_l
 from app.services.pauses import is_paused
 from app.services.public_catalog import clean_gear_items, clean_packages, clean_packing_list
 from app.services.redirects import create_slug_redirect, rename_trip_references
+from app.services.roster_revision import bump_roster_revision, check_roster_revision
 from app.services.split_payments import has_active_split, split_active_error
 from app.services.trail_details import (
     TRAIL_DETAIL_FIELDS,
@@ -2508,6 +2509,8 @@ async def toggle_admin_forest_permit(
     if booking is None:
         raise NotFoundError("Booking was not found.")
     await ensure_batch_access(db, admin, booking.batch_id)
+    # The roster save also writes permit flags, so an open roster editor must reload.
+    bump_roster_revision(booking)
 
     if payload.traveler_id is not None:
         target = next((t for t in booking.travelers if t.id == payload.traveler_id), None)
@@ -2557,6 +2560,8 @@ async def update_admin_booking_roster(
     ).scalar_one_or_none()
     if booking is None:
         raise NotFoundError("Booking was not found.")
+    check_roster_revision(booking, payload.expected_roster_revision)
+    bump_roster_revision(booking)
 
     prev_norm = normalize_staff_name(booking.lead_referral_source or "")
     next_norm = normalize_staff_name(payload.lead_referral_source or "")

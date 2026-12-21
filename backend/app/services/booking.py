@@ -59,6 +59,7 @@ from app.services.pricing import (
     resolve_seat_pricing,
 )
 from app.services.public_catalog import clean_packing_list, format_inr
+from app.services.roster_revision import bump_roster_revision, check_roster_revision
 from app.services.trip_availability import ensure_trip_open_for_booking
 
 logger = logging.getLogger(__name__)
@@ -277,6 +278,7 @@ def _map_booking_response(
     return BookingReservationResponse(
         id=str(booking.id),
         public_reference=booking.public_reference,
+        roster_revision=booking.roster_revision or 0,
         lookup_token=(
             create_booking_lookup_token(booking.public_reference) if include_lookup_token else None
         ),
@@ -1012,6 +1014,9 @@ async def update_safety_profile(
     else:
         booking.waiver_accepted_at = None
 
+    if payload.travelers:
+        check_roster_revision(booking, payload.expected_roster_revision)
+        bump_roster_revision(booking)
     travelers_by_id = {t.id: t for t in booking.travelers}
     for item in payload.travelers:
         traveler = travelers_by_id.get(item.traveler_id)
@@ -1124,6 +1129,8 @@ async def update_customer_roster(
         raise ConflictError("The traveller roster can only be edited on an active booking.")
     if booking.batch.start_date <= today_ist():
         raise ConflictError("This trek has already started. Message us to update travellers.")
+    check_roster_revision(booking, payload.expected_roster_revision)
+    bump_roster_revision(booking)
 
     existing = {t.id: t for t in booking.travelers}
     seen: set[uuid.UUID] = set()

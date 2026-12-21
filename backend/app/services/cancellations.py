@@ -47,6 +47,7 @@ from app.schemas.cancellation import (
 )
 from app.services.booking import transition_booking_status
 from app.services.refund_settlement import release_booked_seats
+from app.services.roster_revision import bump_roster_revision
 from app.services.split_payments import has_active_split, split_active_error
 
 _HELD_REFUNDS = {"PENDING", "PROCESSED"}
@@ -537,6 +538,7 @@ async def confirm_cancellation(
     db.add(cancellation)
     await db.flush()
     if not quote.whole_booking:
+        bump_roster_revision(booking)
         for traveler in chosen:
             traveler.cancelled_at = now
             traveler.cancellation_id = cancellation.id

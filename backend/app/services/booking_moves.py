@@ -50,6 +50,7 @@ from app.services.cancellations import (
 )
 from app.services.notifications import load_muted_kinds, notify
 from app.services.pricing import PackageSelectionError, resolve_seat_pricing
+from app.services.roster_revision import bump_roster_revision
 from app.services.split_payments import has_active_split, split_active_error
 
 
@@ -471,6 +472,7 @@ async def _split_off(
     )
     await ensure_squad_referral_code(db, new)
     if moving_ids:
+        bump_roster_revision(booking)
         await db.execute(
             update(Traveler)
             .where(Traveler.id.in_(moving_ids))

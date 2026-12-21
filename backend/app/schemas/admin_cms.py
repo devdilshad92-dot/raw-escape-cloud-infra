@@ -1149,6 +1149,7 @@ class AdminBookingSearchRequest(CamelModel):
 class AdminBookingSummaryResponse(CamelModel):
     id: uuid.UUID
     public_reference: str
+    roster_revision: int = 0
     batch_id: uuid.UUID
     status: str
     seat_count: int
@@ -1347,6 +1348,7 @@ class AdminBookingRosterUpdateRequest(CamelModel):
     lead_referral_source: str | None = Field(default=None, max_length=80)
     forest_permit_taken: bool | None = None
     travelers: list[AdminTravelerRosterItem] = Field(default_factory=list, max_length=500)
+    expected_roster_revision: int | None = Field(default=None, ge=0)
 
     @field_validator("lead_referral_source", mode="before")
     @classmethod
