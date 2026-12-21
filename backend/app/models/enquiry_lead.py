@@ -105,6 +105,8 @@ class EnquiryLead(TimestampMixin, Base):
         nullable=True,
     )
     follow_up_on: Mapped[date | None] = mapped_column(Date, index=True, nullable=True)
+    # What staff will do on the follow-up date, e.g. "Send revised quote to the HOD".
+    next_action: Mapped[str | None] = mapped_column(String(200), nullable=True)
     lost_reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
     customer_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),

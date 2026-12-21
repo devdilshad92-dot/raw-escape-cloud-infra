@@ -106,7 +106,12 @@ from app.models.messaging import (
     MessageTemplate,
     MessageTemplateKind,
 )
-from app.models.organization import ORGANIZATION_TYPES, Organization
+from app.models.organization import (
+    CONTACT_CHANNELS,
+    ORGANIZATION_TYPES,
+    Organization,
+    OrganizationContactNote,
+)
 from app.models.payment import Payment, PaymentPurpose, Refund, WebhookEvent
 from app.models.payment_milestone import BookingPaymentMilestone
 from app.models.portal import ChangeRequest, ChangeRequestKind, ChangeRequestStatus
@@ -278,6 +283,8 @@ __all__ = [
     "Organization",
     "ORGANIZATION_TYPES",
     "TravelerSubstitution",
+    "OrganizationContactNote",
+    "CONTACT_CHANNELS",
     "BookingPaymentMilestone",
     "SiteSettings",
     "SocialGalleryItem",
