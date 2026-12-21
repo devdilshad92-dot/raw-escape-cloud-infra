@@ -764,7 +764,7 @@ Friends can send `referralCode` (or enter `SQUAD-...` in `promoCode`) on
 
 | Method | Path | Auth | Success | Response | Notes |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/api/admin/bookings/offline` | Bearer: `operations_manager`, `trek_leader` | 201 / 403 / 409 / 422 | `AdminBookingSummaryResponse` | Uses `SELECT ... FOR UPDATE` on batch; rejects overbook unless `allowOverbook: true` (requires `can_manage_batches` / ops; raises `totalSeats` and audits `batch.capacity_raised`) |
+| POST | `/api/admin/bookings/offline` | Bearer: `operations_manager`, `trek_leader` | 201 / 403 / 409 / 422 | `AdminBookingSummaryResponse` | Uses `SELECT ... FOR UPDATE` on batch; rejects overbook unless `allowOverbook: true` (requires `can_manage_batches` / ops; raises `totalSeats` and audits `batch.capacity_raised`); accepts optional `seatHoldId` to convert an active seat hold |
 | POST | `/api/admin/bookings/{bookingId}/record-payment` | Bearer: `operations_manager`, `finance_manager` | 200 / 404 / 409 | `AdminBookingSummaryResponse` | Partial or full offline balance collection (`CASH`, `UPI_DIRECT`, `BANK_TRANSFER`, `UPI`); 404 for out-of-scope `trek_leader` |
 | PATCH | `/api/admin/bookings/{bookingId}/check-in` | Bearer: `operations_manager`, `trek_leader` (own batches, else 404) | 200 / 404 / 409 | `AdminBookingSummaryResponse` | Body `{ "checkedIn": true \| false, "travelerId"?: uuid }`. With `travelerId` only that traveller changes and the booking is checked in once every seat has a checked-in traveller; without it booking and all travellers update together |
 | PATCH | `/api/admin/bookings/{bookingId}/forest-permit` | Bearer: `operations_manager`, `trek_leader` (own batches, else 404) | 200 / 404 | `AdminBookingSummaryResponse` | Body `{ "forestPermitTaken": true \| false, "travelerId"?: uuid }`. With `travelerId` only that traveller changes and the booking flag becomes true when every traveller has a permit; without it the booking and all travellers change together. Audited as `booking.forest_permit_updated` |
@@ -2009,3 +2009,18 @@ Cancelling a whole booking gives back all uncollected gear at full price, whatev
 ### Invoice signature and stamp
 
 Super admin only: `POST /admin/billing/images/{SIGNATURE|STAMP}` (multipart `file`, up to 2 MB) and `GET /admin/billing/images/{id}`. Images are stored in the database, never in public media. Save the id in `PUT /admin/billing/settings` as `signatureImageId` or `stampImageId`, with optional `signatoryName` and `signatoryTitle`. Only documents issued after that carry them, and drafts never do.
+
+### Seat holds (group reservations)
+
+All routes live under `/api/admin/seat-holds` with an admin bearer token and camelCase JSON. Each response returns a `SeatHold` object (`id`, `batchId`, `batchCode`, `tripTitle`, `startDate`, `label`, `seats`, `status`: `ACTIVE` \| `RELEASED` \| `EXPIRED` \| `CONVERTED`, `expiresAt`, `minutesLeft`, `leadId`, `quotationId`, `note`, `createdByAdminId`, `closedAt`, `convertedBookingId`, `createdAt`, `updatedAt`).
+
+| Method | Path | Success | Body / Query | Response |
+| --- | --- | --- | --- | --- |
+| GET | `/api/admin/seat-holds` | 200 | Query: optional `batchId`, `status` | `SeatHold[]` |
+| POST | `/api/admin/seat-holds` | 201 | `{ batchId, label, seats, expiresAt, leadId?, quotationId?, note? }` | `SeatHold` |
+| POST | `/api/admin/seat-holds/{id}/extend` | 200 | `{ expiresAt }` (ISO timestamp) | `SeatHold` |
+| POST | `/api/admin/seat-holds/{id}/release` | 200 | `{ reason }` (3–200 chars) | `SeatHold` |
+
+Listing is for `super_admin`, `operations_manager` and `finance_manager` (trek leaders get 403). Create, extend and release need batch management (`operations_manager` or the `MANAGE_BATCHES` override). Holds add to the batch's `blockedSeats`, so public seat counts drop at once. A hold must end in the future, at most 30 days ahead and no later than 00:00 IST on the start date. A hold past its `expiresAt` cannot be extended or converted, even before the expiry worker marks it `EXPIRED`. Moving a departure's start earlier than an active hold's end is refused with 409.
+
+Offline booking (`POST /api/admin/bookings/offline`) accepts an optional `seatHoldId` to convert an active hold into the booking. This needs batch management and access to the batch. The held seats return to the pool inside the same locked transaction, the hold becomes `CONVERTED`, and an idempotent replay leaves it untouched.
