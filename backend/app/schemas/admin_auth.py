@@ -134,3 +134,11 @@ class AdminTwoFactorRegenerateRequest(CamelModel):
     password: str = Field(min_length=1, max_length=128)
     code: str = Field(min_length=6, max_length=16)
 
+
+
+class AdminPasswordChangeRequest(CamelModel):
+    """Current password plus a new one for a signed-in administrator's own account."""
+
+    current_password: str = Field(min_length=1, max_length=128)
+    # Same minimum as staff passwords set from Team & Roles.
+    new_password: str = Field(min_length=12, max_length=128)

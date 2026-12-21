@@ -12,10 +12,11 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.exceptions import ConflictError, NotFoundError, UnauthorizedError
 from app.core.rate_limit import two_factor_rate_limiter
-from app.core.security import verify_password
+from app.core.security import hash_password, verify_password
 from app.models import AdminTwoFactor, AdminUser, AuditLog
 from app.schemas.admin_auth import (
     AdminLoginRequest,
+    AdminPasswordChangeRequest,
     AdminProfileSchema,
     AdminRefreshRequest,
     AdminRevokeOthersResponse,
@@ -47,6 +48,7 @@ from app.services.admin_sessions import (
     list_live_sessions,
     revoke_other_sessions,
     revoke_own_session,
+    revoke_sessions,
 )
 from app.services.two_factor import (
     NONCE_BYTES,
@@ -471,3 +473,44 @@ async def regenerate_two_factor_recovery_codes(
     await db.commit()
     return AdminTwoFactorRecoveryCodesResponse(recovery_codes=codes)
 
+
+
+@admin_auth_router.post("/password", status_code=status.HTTP_204_NO_CONTENT)
+async def change_own_password(
+    payload: AdminPasswordChangeRequest,
+    request: Request,
+    current_admin: Annotated[AdminUser, Depends(get_current_admin)],
+    current_session_id: Annotated[uuid.UUID | None, Depends(get_current_session_id)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    """Change the caller's own password and sign out every other device."""
+    _check_account_two_factor_rate_limit(current_admin.id, "password")
+    if not verify_password(payload.current_password, current_admin.password_hash):
+        raise UnauthorizedError("Incorrect current password.")
+    if payload.new_password == payload.current_password:
+        raise ConflictError("Choose a new password that differs from the current one.")
+
+    current_admin.password_hash = hash_password(payload.new_password)
+    details: dict[str, int | bool]
+    if current_session_id is not None:
+        revoked_count = await revoke_other_sessions(
+            db, current_admin.id, keep_session_id=current_session_id
+        )
+        details = {"revoked_other_sessions": revoked_count}
+    else:
+        # A token without a session id cannot be told apart from the others: end them all.
+        await revoke_sessions(db, current_admin.id)
+        details = {"revoked_all_sessions": True}
+
+    client_ip = request.client.host if request.client else None
+    db.add(
+        AuditLog(
+            actor_admin_id=current_admin.id,
+            action="admin.password_changed",
+            resource_type="admin_user",
+            resource_id=str(current_admin.id),
+            details=details,
+            ip_address=client_ip,
+        )
+    )
+    await db.commit()
