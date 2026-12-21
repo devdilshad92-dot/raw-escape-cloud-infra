@@ -776,6 +776,17 @@ Friends can send `referralCode` (or enter `SQUAD-...` in `promoCode`) on
 - `GET /api/system/telemetry` also returns `collectedRevenueInr` (sum of `CAPTURED` payments), `pendingBalanceDueInr` (sum of `balanceDueInr` on `CONFIRMED`/`COMPLETED` bookings), and `pdfRendererStatus` (`ok`, `fonts_missing`, `libraries_missing` or `render_failed`, from a one-line test render cached for 10 minutes per process; exception text is never returned). Access is limited to accounts with the `can_view_devops` flag (the hidden platform admin); Operations Managers and ordinary Super Admins are refused with 403, and their Overview tab falls back to locally computed figures. Public `/api/system/status` is unchanged.
 - `/api/public/settings` and `PUT /api/admin/settings` expose `whatsappTemplates` (`bookingConfirmed`, `balanceReminder`, `pickupDetails`, `certificateReady`).
 
+### Split payments (per-traveller balance collections)
+
+While a split is active, whole-balance collection endpoints (`balance-payment`, `record-payment`, public balance order) and seat cancellation/move previews and confirmations return `409` with code `split_active`. Responses set `Cache-Control: no-store` and never include traveller phone or email.
+
+| Method | Path | Auth | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/bookings/{bookingId}/split` | Bearer: `operations_manager`, `finance_manager` | 200 / 404 | `SplitSummaryResponse` | Returns active round shares, per-share allocations, totals, and `closedRounds` |
+| POST | `/api/admin/bookings/{bookingId}/split` | Bearer: `operations_manager`, `finance_manager` | 201 / 404 / 409 | `SplitSummaryResponse` | Divides current `balanceDueInr` across `seatCount` (first `r` seats get `+1`); requires confirmed booking, `balanceDueInr > 0`, `seatCount >= 2`, and no active split |
+| POST | `/api/admin/bookings/{bookingId}/split/collections` | Bearer: `operations_manager`, `finance_manager` | 201 (200 replay) / 404 / 409 / 422 | `SplitSummaryResponse` | Requires `Idempotency-Key` header (8–64 chars). Body takes `method`, `payerLabel`, optional `reference`/`note`, and either `allocations` or `spreadAmountInr`. Creates one captured `BALANCE` `Payment` with allocation rows |
+| POST | `/api/admin/bookings/{bookingId}/split/end` | Bearer: `operations_manager`, `finance_manager` | 200 / 404 / 409 | `SplitSummaryResponse` | Marks all `ACTIVE` shares `CLOSED` while keeping payment and allocation history |
+
 ### Hero carousel, motion preset and carousel layouts
 
 Stored on `site_settings` and saved with `PUT /api/admin/settings` (content managers and super admins).

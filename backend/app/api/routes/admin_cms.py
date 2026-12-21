@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app.api.deps.auth import require_roles
+from app.api.deps.idempotency import require_idempotency_key
 from app.core.database import get_db
 from app.core.exceptions import AppError, NotFoundError
 from app.integrations.s3.client import S3Presigner, get_s3_presigner
@@ -76,6 +77,7 @@ from app.schemas.reconciliation import (
     ReconciliationMarkResponse,
     WebhookHistoryResponse,
 )
+from app.schemas.split_payments import SplitCollectionRequest, SplitSummaryResponse
 from app.services.admin_cms import (
     assign_batch_coordinator,
     create_admin_batch,
@@ -146,6 +148,12 @@ from app.services.reconciliation import (
     list_reconciliation_payments,
     list_webhook_history,
     mark_reconciliation_payments,
+)
+from app.services.split_payments import (
+    end_split,
+    get_split_summary,
+    record_split_collection,
+    start_split,
 )
 from app.services.tabular_import import MAX_IMPORT_BYTES, parse_table
 from app.services.waitlist import trigger_waitlist_notifications
@@ -756,6 +764,75 @@ async def admin_record_offline_payment(
     admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
 ) -> AdminBookingSummaryResponse:
     return await record_admin_payment(db, booking_id, payload, admin=admin)
+
+
+@admin_cms_router.get(
+    "/bookings/{booking_id}/split",
+    response_model=SplitSummaryResponse,
+)
+async def admin_get_booking_split(
+    booking_id: uuid.UUID,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+) -> SplitSummaryResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return await get_split_summary(db, booking_id, admin=admin)
+
+
+@admin_cms_router.post(
+    "/bookings/{booking_id}/split",
+    response_model=SplitSummaryResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_start_booking_split(
+    booking_id: uuid.UUID,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+) -> SplitSummaryResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return await start_split(db, booking_id, admin=admin)
+
+
+@admin_cms_router.post(
+    "/bookings/{booking_id}/split/collections",
+    response_model=SplitSummaryResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_record_split_collection(
+    booking_id: uuid.UUID,
+    payload: SplitCollectionRequest,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+    idempotency_key: Annotated[str, Depends(require_idempotency_key)],
+) -> SplitSummaryResponse:
+    summary, replayed = await record_split_collection(
+        db,
+        booking_id,
+        payload,
+        admin=admin,
+        idempotency_key=idempotency_key,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    if replayed:
+        response.status_code = status.HTTP_200_OK
+    return summary
+
+
+@admin_cms_router.post(
+    "/bookings/{booking_id}/split/end",
+    response_model=SplitSummaryResponse,
+)
+async def admin_end_booking_split(
+    booking_id: uuid.UUID,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+) -> SplitSummaryResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return await end_split(db, booking_id, admin=admin)
 
 
 @admin_cms_router.patch(
