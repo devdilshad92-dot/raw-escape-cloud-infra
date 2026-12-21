@@ -74,8 +74,14 @@ async def create_or_update_admin(
     password: str,
     role_slug: AdminRoleSlug = AdminRoleSlug.SUPER_ADMIN,
     reset_password: bool = False,
+    hidden: bool = False,
+    can_view_devops: bool = False,
 ) -> tuple[AdminUser, bool]:
     """Create a new admin user (or optionally reset password for an existing one).
+
+    `hidden` keeps the account out of the Team UI and every team-management API.
+    `can_view_devops` grants the restricted DevOps telemetry view. These flags are
+    only ever turned on here, never off, so a stray run cannot un-hide an account.
 
     Returns `(user, created)`.
     """
@@ -101,6 +107,10 @@ async def create_or_update_admin(
         existing.is_active = True
         if reset_password:
             existing.password_hash = hash_password(password)
+        if hidden:
+            existing.is_hidden = True
+        if can_view_devops:
+            existing.can_view_devops = True
         await db.commit()
         await db.refresh(existing)
         return existing, False
@@ -111,6 +121,8 @@ async def create_or_update_admin(
         password_hash=hash_password(password),
         role_id=role.id,
         is_active=True,
+        is_hidden=hidden,
+        can_view_devops=can_view_devops,
     )
     db.add(user)
     await db.commit()
@@ -138,6 +150,21 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Update password if the email already exists",
     )
+    parser.add_argument(
+        "--hidden",
+        action="store_true",
+        help="Keep the account out of the Team UI and every team-management API",
+    )
+    parser.add_argument(
+        "--devops",
+        action="store_true",
+        help="Grant the restricted DevOps telemetry view",
+    )
+    parser.add_argument(
+        "--platform-admin",
+        action="store_true",
+        help="Shortcut: a hidden Super Admin with DevOps telemetry (implies --hidden --devops)",
+    )
     return parser.parse_args(argv)
 
 
@@ -151,17 +178,29 @@ async def _run_cli(argv: list[str] | None = None) -> int:
             print("Error: passwords do not match.", file=sys.stderr)
             return 1
 
+    hidden = args.hidden or args.platform_admin
+    can_view_devops = args.devops or args.platform_admin
+    role_slug = AdminRoleSlug.SUPER_ADMIN if args.platform_admin else AdminRoleSlug(args.role)
+
     async with AsyncSessionLocal() as db:
         user, created = await create_or_update_admin(
             db,
             email=args.email,
             full_name=args.name,
             password=password,
-            role_slug=AdminRoleSlug(args.role),
+            role_slug=role_slug,
             reset_password=args.reset_password,
+            hidden=hidden,
+            can_view_devops=can_view_devops,
         )
     action = "Created" if created else "Updated"
-    print(f"{action} {args.role} account: {user.email}")
+    flags = []
+    if user.is_hidden:
+        flags.append("hidden")
+    if user.can_view_devops:
+        flags.append("devops")
+    suffix = f" [{', '.join(flags)}]" if flags else ""
+    print(f"{action} {role_slug.value} account: {user.email}{suffix}")
     return 0
 
 
