@@ -933,6 +933,8 @@ export interface AdminPromoCodeCreateInput {
 
 export type AdminPromoCodeUpdateInput = Partial<Omit<AdminPromoCodeCreateInput, 'code'>>;
 
+export type WaitlistOfferStatus = 'WAITING' | 'OFFERED' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED';
+
 /** Sold-out batch waitlist entry (`GET /api/admin/waitlist`). */
 export interface AdminWaitlistEntry {
   id: string;
@@ -950,7 +952,16 @@ export interface AdminWaitlistEntry {
   notifiedAt: string | null;
   /** `pending`, `sent:<channel>`, `skipped:<reason>`, or `failed`. */
   notificationStatus: string | null;
+  offerStatus?: WaitlistOfferStatus;
+  offeredAt?: string | null;
+  offerExpiresAt?: string | null;
+  offerBookingReference?: string | null;
   createdAt: string;
+}
+
+export interface AdminWaitlistOfferLinkResponse {
+  entry: AdminWaitlistEntry;
+  offerUrl: string;
 }
 
 export type TripQuestionStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
