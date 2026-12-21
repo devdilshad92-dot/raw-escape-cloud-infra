@@ -198,6 +198,79 @@ describe('AdminOfflineBookingDesk large groups', () => {
     expect(keys[2]).toBeTruthy();
     expect(keys[2]).not.toBe(keys[0]);
   });
+
+  it('loads active seat holds and sends seatHoldId only when chosen', async () => {
+    let submittedBody = null as Record<string, unknown> | null;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('/api/admin/seat-holds')) {
+        return json([
+          {
+            id: 'hold-99',
+            batchId: 'batch-1',
+            batchCode: 'NV-JAN',
+            tripTitle: 'Netravathi Peak',
+            startDate: '2099-01-10',
+            label: "St. Joseph's College",
+            seats: 220,
+            status: 'ACTIVE',
+            expiresAt: '2099-01-05T10:30:00.000Z',
+            minutesLeft: 3120,
+            leadId: null,
+            quotationId: null,
+            note: null,
+            createdByAdminId: 'admin-1',
+            closedAt: null,
+            convertedBookingId: null,
+            createdAt: '2099-01-01T10:00:00.000Z',
+            updatedAt: '2099-01-01T10:00:00.000Z',
+          },
+        ]);
+      }
+      if (url.endsWith('/api/admin/bookings/offline') && init?.method === 'POST') {
+        submittedBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+        return json(
+          {
+            id: 'bk-hold',
+            publicReference: 'RE-HOLD',
+            batchId: 'batch-1',
+            status: 'CONFIRMED',
+            seatCount: 1,
+            balanceDueInr: 0,
+            bookingSource: 'WHATSAPP',
+            leadName: 'Meera',
+            leadPhone: '+919845012345',
+            passAccessToken: 'tok',
+            travelers: [],
+            createdAt: new Date().toISOString(),
+          },
+          201,
+        );
+      }
+      return json([]);
+    });
+
+    render(
+      <AdminOfflineBookingDesk
+        batches={BATCHES}
+        trips={TRIPS}
+        bookings={[]}
+        getToken={async () => 'tok'}
+        onBookingsChange={vi.fn()}
+        canRecordBalance={false}
+        canOverbook
+      />,
+    );
+
+    const holdSelect = await screen.findByLabelText('Use a seat hold');
+    fireEvent.change(holdSelect, { target: { value: 'hold-99' } });
+    fireEvent.change(screen.getByLabelText('Lead Name'), { target: { value: 'Meera' } });
+    fireEvent.change(screen.getByLabelText('Lead Phone'), { target: { value: '9845012345' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Offline Booking' }));
+
+    await waitFor(() => expect(submittedBody).not.toBeNull());
+    expect(submittedBody?.seatHoldId).toBe('hold-99');
+  });
 });
 
 describe('EnquirePage institutional mode', () => {

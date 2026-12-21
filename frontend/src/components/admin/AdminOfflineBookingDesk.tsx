@@ -20,9 +20,10 @@ import {
 } from '../../services/deskApi';
 import { ApiError } from '../../services/apiError';
 import { lookupCustomerByPhone } from '../../services/departuresApi';
+import { listSeatHolds, type SeatHold } from '../../services/seatHoldsApi';
 import type { CustomerLookupResponse } from '../../types/departures';
 import type { DeskDraft, DeskDraftPayload } from '../../types/desk';
-import { formatIsoDate } from '../../utils/batchLifecycle';
+import { formatDateTimeIst, formatIsoDate } from '../../utils/batchLifecycle';
 import type {
   AdminBatch,
   AdminBookingSummary,
@@ -167,6 +168,8 @@ export function AdminOfflineBookingDesk({
   const [paymentMethod, setPaymentMethod] = useState<OfflinePaymentMethod>('UPI_DIRECT');
   const [offlinePaymentNote, setOfflinePaymentNote] = useState('');
   const [allowOverbook, setAllowOverbook] = useState(false);
+  const [seatHolds, setSeatHolds] = useState<SeatHold[]>([]);
+  const [seatHoldId, setSeatHoldId] = useState('');
 
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -303,6 +306,32 @@ export function AdminOfflineBookingDesk({
     batchId === PICK_BATCH
       ? null
       : (openBatches.find((b) => b.id === batchId) ?? openBatches[0] ?? null);
+
+  useEffect(() => {
+    setSeatHoldId('');
+    setSeatHolds([]);
+    const targetBatchId = selectedBatch?.id;
+    // Converting a hold needs batch management, the same right as overbooking.
+    if (!targetBatchId || !canOverbook) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const token = await getToken();
+        if (!token || controller.signal.aborted) return;
+        const rows = await listSeatHolds(
+          token,
+          { batchId: targetBatchId, status: 'ACTIVE' },
+          controller.signal,
+        );
+        if (!controller.signal.aborted && Array.isArray(rows)) {
+          setSeatHolds(rows);
+        }
+      } catch {
+        // Seat holds are optional here; roles without access still book normally.
+      }
+    })();
+    return () => controller.abort();
+  }, [selectedBatch?.id, getToken, canOverbook]);
 
   useEffect(() => {
     if (!canLookupCustomers) {
@@ -457,6 +486,7 @@ export function AdminOfflineBookingDesk({
     setManualDiscountReason('');
     setOfflinePaymentNote('');
     setAllowOverbook(false);
+    setSeatHoldId('');
     setLookupResult(null);
     setRedeemPoints('');
     setActiveDraftId(null);
@@ -706,10 +736,14 @@ export function AdminOfflineBookingDesk({
           allowOverbook: canOverbook && allowOverbook,
           enquiryLeadId: activePrefill?.leadId ?? null,
           quotationId: activePrefill?.quotationId ?? null,
+          ...(seatHoldId ? { seatHoldId } : {}),
         },
         idempotencyKey,
       );
       idempotencyKeyRef.current = null;
+      if (seatHoldId) {
+        setSeatHolds((prev) => prev.filter((h) => h.id !== seatHoldId));
+      }
       onBookingsChange([booking, ...bookings]);
       setCreated(booking);
       if (activePrefill) {
@@ -969,6 +1003,25 @@ export function AdminOfflineBookingDesk({
                   })}
                 </select>
               </label>
+
+              {seatHolds.length > 0 && (
+                <label className={LABEL}>
+                  Use a seat hold
+                  <select
+                    aria-label="Use a seat hold"
+                    value={seatHoldId}
+                    onChange={(e) => setSeatHoldId(e.target.value)}
+                    className={INPUT}
+                  >
+                    <option value="">No seat hold</option>
+                    {seatHolds.map((hold) => (
+                      <option key={hold.id} value={hold.id}>
+                        {hold.label} · {hold.seats} seats · until {formatDateTimeIst(hold.expiresAt)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className={LABEL}>
