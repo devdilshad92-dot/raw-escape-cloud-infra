@@ -367,6 +367,7 @@ describe('Brochure Studio hub', () => {
     );
 
     expect(screen.getByRole('tab', { name: 'Analytics' })).toBeInTheDocument();
+    expect(fetchBrochureAnalytics).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('tab', { name: 'Editions' }));
     await waitFor(() => {
       expect(screen.getByText('9 downloads · 30 days')).toBeInTheDocument();
@@ -377,5 +378,8 @@ describe('Brochure Studio hub', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Analytics' }));
     expect(screen.queryByTestId('sticky-save-bar')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Brochure downloads' })).toBeInTheDocument();
+    await waitFor(() => expect(fetchBrochureAnalytics).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole('tab', { name: 'Editions' }));
+    await waitFor(() => expect(fetchBrochureAnalytics).toHaveBeenCalledTimes(3));
   });
 });
