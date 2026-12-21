@@ -41,6 +41,7 @@ def _response(draft: BrochureDraft, updated_by_name: str | None) -> BrochureDraf
             "name": draft.name,
             "config": draft.config,
             "version": draft.version,
+            "history": draft.history,
             "updated_by_name": updated_by_name,
             "updated_at": draft.updated_at,
         }
@@ -116,6 +117,12 @@ async def update_draft(
     draft = await _get(db, trip_id, draft_id, lock=True)
     if draft.version != payload.version:
         raise ConflictError("Someone else saved this draft after you opened it.")
+    previous = {
+        "version": draft.version,
+        "savedAt": draft.updated_at.isoformat(),
+        "config": draft.config,
+    }
+    draft.history = [previous, *draft.history[:4]]
     draft.name = payload.name
     draft.config = payload.config.model_dump(mode="json", by_alias=True, exclude_none=True)
     draft.version += 1
