@@ -36,6 +36,7 @@ from app.models import (
     Quotation,
     QuotationStatus,
     Review,
+    SeatHold,
     SiteSettings,
     SocialGalleryItem,
     StaffCapability,
@@ -1112,6 +1113,20 @@ async def update_admin_batch(
         raise ConflictError(
             f"Cannot lower totalSeats below already allocated seats ({batch.seats_filled})."
         )
+    if "blocked_seats" in changes:
+        held = int(
+            await db.scalar(
+                select(func.coalesce(func.sum(SeatHold.seats), 0)).where(
+                    SeatHold.batch_id == batch.id,
+                    SeatHold.status == "ACTIVE",
+                )
+            )
+            or 0
+        )
+        if next_blocked < held:
+            raise ConflictError(
+                f"{held} seat(s) are held for groups. Release a hold first."
+            )
     if ("total_seats" in changes or "blocked_seats" in changes) and (
         batch.seats_filled + next_blocked > next_total
     ):
@@ -1614,6 +1629,28 @@ async def _create_offline_booking_core(
     if batch.status in {"CANCELLED", "CLOSED"}:
         raise ConflictError(f"Batch is {batch.status} and cannot accept offline bookings.")
 
+    seat_hold: SeatHold | None = None
+    if payload.seat_hold_id is not None:
+        seat_hold = (
+            await db.execute(
+                select(SeatHold)
+                .where(SeatHold.id == payload.seat_hold_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        ).scalar_one_or_none()
+        if (
+            seat_hold is None
+            or seat_hold.batch_id != batch.id
+            or seat_hold.status != "ACTIVE"
+        ):
+            raise ConflictError("That seat hold is not active on this departure.")
+        batch.blocked_seats = max(0, batch.blocked_seats - seat_hold.seats)
+        if batch.status == "FULL" and batch.seats_left > 0:
+            batch.status = "OPEN"
+        seat_hold.status = "CONVERTED"
+        seat_hold.closed_at = datetime.now(UTC)
+
     seats_left = (
         batch.total_seats - (batch.booked_seats + batch.reserved_seats + batch.blocked_seats)
     )
@@ -1873,6 +1910,8 @@ async def _create_offline_booking_core(
         if "uq_bookings_quotation_id" in err_msg or "quotation_id" in err_msg:
             raise ConflictError("This quotation is already booked.") from exc
         raise
+    if seat_hold is not None:
+        seat_hold.converted_booking_id = booking.id
     if loyalty_customer_id is not None and payload.redeem_points > 0:
         booking.customer_id = loyalty_customer_id
         record_redeem_entry(
@@ -1990,6 +2029,9 @@ async def _create_offline_booking_core(
         audit_details["quotation_total_inr"] = quotation.total_inr
         if cleared_cancelled_ref is not None:
             audit_details["cleared_cancelled_booking_reference"] = cleared_cancelled_ref
+    if seat_hold is not None:
+        audit_details["seat_hold_id"] = str(seat_hold.id)
+        audit_details["seat_hold_seats"] = seat_hold.seats
     _record_audit(
         db,
         admin=admin,

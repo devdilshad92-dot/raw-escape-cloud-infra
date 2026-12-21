@@ -1246,6 +1246,7 @@ class AdminOfflineBookingCreateRequest(CamelModel):
     notes: str | None = Field(default=None, max_length=500)
     enquiry_lead_id: uuid.UUID | None = None
     quotation_id: uuid.UUID | None = None
+    seat_hold_id: uuid.UUID | None = None
 
     @field_validator("lead_email")
     @classmethod
