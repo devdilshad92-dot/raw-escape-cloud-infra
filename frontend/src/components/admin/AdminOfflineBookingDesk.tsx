@@ -1184,6 +1184,7 @@ export function AdminOfflineBookingDesk({
                   <RosterImport
                     key={JSON.stringify([selectedBatch?.id, activePrefill?.nonce, created?.id])}
                     max={canOverbook && allowOverbook ? MAX_STAFF_SEATS - 1 : Math.max(0, Math.min(MAX_STAFF_SEATS, seatsLeft) - 1)}
+                    getToken={getToken}
                     onApply={names => {
                       setSeatCount(names.length + 1);
                       setRosterPage(0);
