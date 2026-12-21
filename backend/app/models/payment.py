@@ -96,6 +96,12 @@ class Payment(TimestampMixin, Base):
     idempotency_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # sha256 of the staff request that used idempotency_key, so a replay must match exactly.
     idempotency_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    share_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("booking_shares.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
 
     booking: Mapped["Booking"] = relationship(back_populates="payments")
     refunds: Mapped[list["Refund"]] = relationship(back_populates="payment")

@@ -126,6 +126,20 @@ class Settings(BaseSettings):
         le=4320,
         description="How long a waitlist offer holds seats before expiring.",
     )
+    split_share_link_days: int = Field(
+        default=14,
+        ge=1,
+        le=60,
+        description="How many days a private split-payment share link stays valid.",
+    )
+    split_share_rate_limit_max_attempts: int = Field(
+        default=60,
+        ge=1,
+        description=(
+            "Split-share payment link resolve/order attempts allowed per client per "
+            "10-minute window."
+        ),
+    )
 
     met_norway_forecast_url: str = Field(
         default="https://api.met.no/weatherapi/locationforecast/2.0/complete",

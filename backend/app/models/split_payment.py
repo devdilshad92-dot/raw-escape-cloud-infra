@@ -61,6 +61,10 @@ class BookingShare(TimestampMixin, Base):
         server_default=SHARE_STATUS_ACTIVE,
     )
     split_round: Mapped[int] = mapped_column(Integer, nullable=False)
+    pay_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    pay_token_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class PaymentAllocation(Base):
