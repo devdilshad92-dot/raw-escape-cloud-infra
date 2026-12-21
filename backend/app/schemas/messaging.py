@@ -38,6 +38,7 @@ class MessageTemplateCreateRequest(CamelModel):
     name: str = Field(min_length=1, max_length=120)
     kind: MessageTemplateKindLiteral
     body: str = Field(min_length=1, max_length=1000)
+    language: Literal["en", "ml"] = "en"
     is_active: bool = True
 
     @field_validator("name", "body", mode="before")
@@ -55,6 +56,7 @@ class MessageTemplateUpdateRequest(CamelModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     kind: MessageTemplateKindLiteral | None = None
     body: str | None = Field(default=None, min_length=1, max_length=1000)
+    language: Literal["en", "ml"] | None = None
     is_active: bool | None = None
 
     @field_validator("name", "body", mode="before")
@@ -64,7 +66,7 @@ class MessageTemplateUpdateRequest(CamelModel):
 
     @model_validator(mode="after")
     def reject_null_required(self) -> "MessageTemplateUpdateRequest":
-        for field in ("name", "kind", "body", "is_active"):
+        for field in ("name", "kind", "body", "language", "is_active"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} cannot be null.")
         return self
@@ -75,6 +77,7 @@ class MessageTemplateResponse(CamelModel):
     name: str
     kind: str
     body: str
+    language: str = "en"
     is_active: bool
     created_at: datetime
     updated_at: datetime

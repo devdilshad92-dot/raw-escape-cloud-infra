@@ -68,11 +68,17 @@ def _build_opt_out_url(customer_id: uuid.UUID) -> str:
 
 
 async def list_message_templates(
-    db: AsyncSession, *, kind: str | None = None, active_only: bool = False
+    db: AsyncSession,
+    *,
+    kind: str | None = None,
+    active_only: bool = False,
+    language: str | None = None,
 ) -> list[MessageTemplateResponse]:
     stmt = select(MessageTemplate).order_by(MessageTemplate.kind.asc(), MessageTemplate.name.asc())
     if kind:
         stmt = stmt.where(MessageTemplate.kind == kind)
+    if language:
+        stmt = stmt.where(MessageTemplate.language == language)
     if active_only:
         stmt = stmt.where(MessageTemplate.is_active.is_(True))
     rows = (await db.execute(stmt)).scalars().all()
@@ -86,6 +92,7 @@ async def create_message_template(
         name=payload.name,
         kind=payload.kind,
         body=payload.body,
+        language=payload.language,
         is_active=payload.is_active,
     )
     db.add(row)
@@ -96,7 +103,7 @@ async def create_message_template(
             action="message_template.created",
             resource_type="message_template",
             resource_id=str(row.id),
-            details={"name": row.name, "kind": row.kind},
+            details={"name": row.name, "kind": row.kind, "language": row.language},
         )
     )
     await db.commit()
