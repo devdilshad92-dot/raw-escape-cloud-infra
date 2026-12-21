@@ -10,7 +10,7 @@ row starts with no waiver, ID, permit, check-in or medical details.
 import uuid
 from datetime import UTC, datetime, time, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -32,6 +32,8 @@ from app.models import (
 from app.schemas.substitutions import TravelerSubstituteRequest, TravelerSubstitutionResponse
 from app.services.batch_access import ensure_batch_access
 from app.services.roster_revision import bump_roster_revision, check_roster_revision
+
+OPEN_CHECKOUT_MINUTES = 30
 
 
 def substitution_deadline(start_date) -> datetime:  # type: ignore[no-untyped-def]
@@ -87,10 +89,22 @@ async def substitute_traveler(
         )
     ).scalar_one_or_none()
     if share is not None and await db.scalar(
-        select(Payment.id).where(Payment.share_id == share.id, Payment.status == "AUTHORIZED")
+        select(Payment.id).where(
+            Payment.share_id == share.id,
+            or_(
+                Payment.status == "AUTHORIZED",
+                # A checkout opened in the last half hour may still be paid in the old
+                # person's name; wait for it rather than swap under it. Older unpaid orders
+                # are abandoned: a late capture still pays this seat's share.
+                and_(
+                    Payment.status == "CREATED",
+                    Payment.created_at > now - timedelta(minutes=OPEN_CHECKOUT_MINUTES),
+                ),
+            ),
+        )
     ):
         raise ConflictError(
-            "A payment for this traveller's share is still being confirmed. Try again shortly."
+            "A payment for this traveller's share is still in progress. Try again shortly."
         )
 
     old_name = old.full_name
