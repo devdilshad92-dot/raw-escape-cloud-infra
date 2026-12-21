@@ -177,7 +177,7 @@ export function AdminBrochureStudioSection({
               trips={trips}
               getToken={getToken}
               onOpenInStudio={setOpenTrip}
-              canViewAnalytics={canViewAnalytics}
+              canViewAnalytics={canViewAnalytics && activeTab === 'editions'}
             />
           </StudioTabPanel>
 
@@ -227,7 +227,7 @@ export function AdminBrochureStudioSection({
 
       {canViewAnalytics && (
         <StudioTabPanel idBase={tabIds} tabKey="analytics" active={activeTab === 'analytics'}>
-          <BrochureAnalyticsPanel trips={trips} getToken={getToken} />
+          <BrochureAnalyticsPanel active={activeTab === 'analytics'} trips={trips} getToken={getToken} />
         </StudioTabPanel>
       )}
 
