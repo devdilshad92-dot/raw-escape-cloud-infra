@@ -1,3 +1,4 @@
+import { DirectEnquiry } from './DirectEnquiry';
 import {
   AlertCircle,
   Calendar,
@@ -671,6 +672,14 @@ export function AdminLeadsSection({
           </button>
         </div>
       </div>
+
+      <DirectEnquiry trips={trips} getToken={getToken} onSaved={(phone) => {
+        setFilterKey('ALL');
+        setSearch(phone);
+        setAppliedSearch(phone);
+        setCurrentPage(1);
+        if (filterKey === 'ALL' && appliedSearch === phone) void load();
+      }} />
 
       {/* Filters & search (collapsed behind one button on mobile) */}
       <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
