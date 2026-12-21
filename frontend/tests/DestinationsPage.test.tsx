@@ -168,3 +168,13 @@ describe('DestinationsPage', () => {
   });
 });
 
+
+it('ranks unsaved matching departures first, excluding closed matches from promotion', async () => {
+  const { rankSimilar } = await import('../src/utils/tripRecommendations');
+  const [saved, unrelated] = MOCK_TRIPS;
+  const open = { ...saved, slug: 'similar' };
+  const closed = { ...saved, slug: 'closed', availabilityStatus: 'SEASONALLY_CLOSED' as const };
+  const options = [unrelated, saved, closed, open];
+  expect(rankSimilar(options, [saved])).toEqual([open, unrelated, saved, closed]);
+  expect(rankSimilar(options, [])).toEqual(options);
+});
