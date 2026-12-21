@@ -182,6 +182,15 @@ async def create_public_lead(
     return lead.id, (await _sheets_target(db)) if created else None
 
 
+async def record_desk_enquiry(
+    db: AsyncSession, payload: SocialLeadWebhookRequest
+) -> tuple[EnquiryLead, bool]:
+    """Log an inbound conversation locally, retaining first-touch attribution on merge."""
+    return await _record_lead(
+        db, payload.model_copy(update={"source_page": "admin-dm"}), payload.source_channel
+    )
+
+
 async def create_social_lead(
     db: AsyncSession, payload: SocialLeadWebhookRequest, *, provided_secret: str | None
 ) -> tuple[uuid.UUID, str | None]:
