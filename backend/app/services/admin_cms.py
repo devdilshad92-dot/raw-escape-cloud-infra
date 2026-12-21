@@ -1645,6 +1645,13 @@ async def _create_offline_booking_core(
                 or existing.lead_phone != payload.lead_phone
                 or existing.package_id != payload.package_id
                 or existing.upfront_amount_inr != payload.amount_paid_inr
+                or (
+                    payload.organization_id is not None
+                    and existing.organization_id != payload.organization_id
+                )
+                or existing.coordinator_name != payload.coordinator_name
+                or existing.coordinator_phone != payload.coordinator_phone
+                or existing.coordinator_email != payload.coordinator_email
             ):
                 raise ConflictError("This request was already used for a different booking.")
             return existing
@@ -1773,11 +1780,11 @@ async def _create_offline_booking_core(
         if is_batch_scoped(admin):
             # Trek leaders cannot see enquiries, so they must not change one by id.
             raise ForbiddenError("Ask operations to link this booking to an enquiry.")
-        explicit_lead = await db.get(EnquiryLead, payload.enquiry_lead_id)
+        explicit_lead = await db.get(EnquiryLead, payload.enquiry_lead_id, populate_existing=True)
         if explicit_lead is None:
             raise NotFoundError("Enquiry lead was not found.")
     elif quotation is not None and quotation.lead_id is not None and not is_batch_scoped(admin):
-        explicit_lead = await db.get(EnquiryLead, quotation.lead_id)
+        explicit_lead = await db.get(EnquiryLead, quotation.lead_id, populate_existing=True)
 
     from app.services.customers import get_or_create_customer_by_phone, link_customer
     from app.services.loyalty import (

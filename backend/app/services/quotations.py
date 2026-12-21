@@ -317,7 +317,8 @@ async def create_quotation(
 
     lead = None
     if payload.lead_id is not None:
-        lead = await db.get(EnquiryLead, payload.lead_id)
+        # Fresh read: the lead's organization link may have just changed.
+        lead = await db.get(EnquiryLead, payload.lead_id, populate_existing=True)
         if lead is None:
             raise NotFoundError("Lead was not found.")
 
