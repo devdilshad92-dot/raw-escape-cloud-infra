@@ -41,6 +41,10 @@ def _blank_to_none(value: object) -> object:
 
 
 class _LeadFields(CamelModel):
+    organization: str | None = Field(default=None, min_length=2, max_length=150)
+    organization_type: Literal["COLLEGE", "COMPANY"] | None = None
+    headcount: int | None = Field(default=None, ge=1, le=500, strict=True)
+    _organization = field_validator("organization", mode="before")(_blank_to_none)
     full_name: str = Field(min_length=2, max_length=120)
     phone: str = Field(max_length=32)
     interested_trip_slug: str | None = Field(default=None, max_length=120, pattern=_SLUG_PATTERN)
@@ -68,6 +72,9 @@ class LeadReceivedResponse(CamelModel):
 
 
 class AdminLeadResponse(CamelModel):
+    organization: str | None = None
+    organization_type: str | None = None
+    headcount: int | None = None
     id: uuid.UUID
     full_name: str
     phone: str
