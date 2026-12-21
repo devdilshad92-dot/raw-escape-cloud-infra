@@ -35,6 +35,13 @@ const GROUP_SIZE_LABELS: Record<LeadGroupSize, string> = {
   '7+': '7+',
 };
 
+type EnquiryType = 'ORDINARY' | 'COLLEGE' | 'COMPANY';
+const ENQUIRY_TYPES: readonly { value: EnquiryType; label: string }[] = [
+  { value: 'ORDINARY', label: 'Just us' },
+  { value: 'COLLEGE', label: 'College' },
+  { value: 'COMPANY', label: 'Company' },
+];
+
 // Stitch "Find your trek": pill-shaped fields on a soft card.
 const FIELD_CLASS =
   'min-h-[48px] w-full rounded-full border border-stone-200 bg-surface-container-lowest px-5 font-body text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary';
@@ -113,6 +120,9 @@ export function EnquirePage() {
   const [phone, setPhone] = useState('');
   const [tripSlug, setTripSlug] = useState('');
   const [month, setMonth] = useState('');
+  const [enquiryType, setEnquiryType] = useState<EnquiryType>('ORDINARY');
+  const [organization, setOrganization] = useState('');
+  const [headcount, setHeadcount] = useState('');
   const [groupSize, setGroupSize] = useState<LeadGroupSize | ''>('');
   const [error, setError] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
@@ -167,19 +177,38 @@ export function EnquirePage() {
       setError(phoneProblem);
       return;
     }
+    const isInstitutional = enquiryType !== 'ORDINARY';
+    const trimmedOrg = organization.trim();
+    const parsedCount = /^\d+$/.test(headcount.trim()) ? Number.parseInt(headcount.trim(), 10) : NaN;
+    if (isInstitutional) {
+      if (trimmedOrg.length < 2 || trimmedOrg.length > 150) {
+        setError('Enter the college or company name.');
+        return;
+      }
+      if (!Number.isInteger(parsedCount) || parsedCount < 1 || parsedCount > 500) {
+        setError('Enter the number of people (1–500).');
+        return;
+      }
+    }
     setError(null);
     setIsSending(true);
     try {
-      await submitLead({
+      const payload: LeadSubmitInput = {
         fullName: name,
         phone,
         interestedTripSlug: tripSlug || null,
         preferredMonth: month ? Number(month) : null,
-        groupSize: groupSize || null,
+        groupSize: isInstitutional ? null : groupSize || null,
         sourceChannel: 'ENQUIRE_LINK',
         campaignSource,
         sourcePage: `${location.pathname}${location.search}`.slice(0, 300),
-      });
+      };
+      if (isInstitutional) {
+        payload.organization = trimmedOrg;
+        payload.organizationType = enquiryType;
+        payload.headcount = parsedCount;
+      }
+      await submitLead(payload);
       setIsUnlocked(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'We could not send your details.');
@@ -425,30 +454,89 @@ export function EnquirePage() {
                 </select>
               </label>
               <fieldset className="flex flex-col gap-1.5">
-                <legend className={`mb-1 ${LABEL_CLASS}`}>Group size</legend>
-                <div className="grid grid-cols-4 gap-2">
-                  {GROUP_SIZES.map((size) => (
+                <legend className={`mb-1 ${LABEL_CLASS}`}>Who is travelling?</legend>
+                <div className="grid grid-cols-3 gap-2">
+                  {ENQUIRY_TYPES.map((option) => (
                     <label
-                      key={size}
+                      key={option.value}
                       className={`relative flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border px-2 font-label text-label-sm transition-[background-color,transform] active:scale-[0.96] focus-within:ring-2 focus-within:ring-primary ${
-                        groupSize === size
+                        enquiryType === option.value
                           ? 'border-primary bg-primary text-on-primary'
                           : 'border-stone-200 bg-surface-container-lowest text-on-surface hover:bg-surface-container'
                       }`}
                     >
                       <input
                         type="radio"
-                        name="group-size"
-                        value={size}
-                        checked={groupSize === size}
-                        onChange={() => setGroupSize(size)}
+                        name="enquiry-type"
+                        value={option.value}
+                        checked={enquiryType === option.value}
+                        onChange={() => {
+                          setEnquiryType(option.value);
+                          setError(null);
+                        }}
                         className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                       />
-                      {GROUP_SIZE_LABELS[size]}
+                      {option.label}
                     </label>
                   ))}
                 </div>
               </fieldset>
+              {enquiryType !== 'ORDINARY' ? (
+                <>
+                  <label className="flex flex-col gap-1">
+                    <span className={LABEL_CLASS}>Organization name</span>
+                    <input
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={150}
+                      value={organization}
+                      onChange={(e) => setOrganization(e.target.value)}
+                      className={FIELD_CLASS}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className={LABEL_CLASS}>Exact number of people</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      required
+                      min={1}
+                      max={500}
+                      step={1}
+                      value={headcount}
+                      onChange={(e) => setHeadcount(e.target.value)}
+                      className={`${FIELD_CLASS} tabular-nums`}
+                    />
+                  </label>
+                </>
+              ) : (
+                <fieldset className="flex flex-col gap-1.5">
+                  <legend className={`mb-1 ${LABEL_CLASS}`}>Group size</legend>
+                  <div className="grid grid-cols-4 gap-2">
+                    {GROUP_SIZES.map((size) => (
+                      <label
+                        key={size}
+                        className={`relative flex min-h-[44px] cursor-pointer items-center justify-center rounded-full border px-2 font-label text-label-sm transition-[background-color,transform] active:scale-[0.96] focus-within:ring-2 focus-within:ring-primary ${
+                          groupSize === size
+                            ? 'border-primary bg-primary text-on-primary'
+                            : 'border-stone-200 bg-surface-container-lowest text-on-surface hover:bg-surface-container'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="group-size"
+                          value={size}
+                          checked={groupSize === size}
+                          onChange={() => setGroupSize(size)}
+                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                        />
+                        {GROUP_SIZE_LABELS[size]}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
               {error && (
                 <p role="alert" className="font-body text-body-sm text-error">
                   {error}

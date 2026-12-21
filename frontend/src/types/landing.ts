@@ -126,6 +126,9 @@ export interface LeadSubmitInput {
   interestedTripSlug?: string | null;
   preferredMonth?: number | null;
   groupSize?: LeadGroupSize | null;
+  organization?: string | null;
+  organizationType?: 'COLLEGE' | 'COMPANY' | null;
+  headcount?: number | null;
   sourceChannel: LeadSourceChannel;
   campaignSource?: 'instagram' | 'whatsapp' | 'meta_ad' | null;
   sourcePage?: string | null;
