@@ -11,7 +11,9 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.orm import selectinload
 
+from app.core.exceptions import ConflictError
 from app.models import (
     AdminRole,
     AdminRoleSlug,
@@ -80,7 +82,11 @@ async def test_concurrent_offline_collection_and_share_capture_webhook() -> None
 
         async def offline_collect() -> None:
             async with sessions() as db:
-                admin_obj = await db.get(AdminUser, admin_id)
+                admin_obj = await db.scalar(
+                    select(AdminUser)
+                    .options(selectinload(AdminUser.role))
+                    .where(AdminUser.id == admin_id)
+                )
                 assert admin_obj is not None
                 await record_split_collection(
                     db,
@@ -116,7 +122,14 @@ async def test_concurrent_offline_collection_and_share_capture_webhook() -> None
                 )
                 await db.commit()
 
-        await asyncio.gather(offline_collect(), capture_webhook(), return_exceptions=True)
+        offline_result, webhook_result = await asyncio.gather(
+            offline_collect(), capture_webhook(), return_exceptions=True
+        )
+        # The webhook must never fail. The staff collection may lose the race and be refused
+        # (the share is already paid), but only with a ConflictError.
+        assert not isinstance(webhook_result, BaseException), repr(webhook_result)
+        if isinstance(offline_result, BaseException):
+            assert isinstance(offline_result, ConflictError), repr(offline_result)
 
         async with sessions() as db:
             refreshed_share = await db.get(BookingShare, share_id)

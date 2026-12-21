@@ -579,3 +579,75 @@ async def test_share_order_cannot_be_settled_through_whole_balance_verify(
     assert cross.status_code == 404, cross.text
     row = await db_session.get(Booking, booking_id, populate_existing=True)
     assert row is not None and row.balance_due_inr == 4000
+
+
+@pytest.mark.asyncio
+async def test_failed_authorization_frees_the_share_for_a_new_payment(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    share_razorpay_secrets: dict[str, str],
+) -> None:
+    gateway = ShareFakeRazorpayGateway(capture_status="authorized")
+    app.dependency_overrides[get_razorpay_gateway] = lambda: gateway
+    ops_headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.OPERATIONS_MANAGER)
+    _trip, _batch, booking = await _seed_group_booking(
+        db_session, seat_count=2, total_amount_inr=6000, balance_due_inr=4000
+    )
+    shares = await _start_split_and_get_shares(client, booking.id, ops_headers)
+    link_res = await client.post(
+        f"/api/admin/bookings/{booking.id}/split/shares/{shares[0]['id']}/link",
+        headers=ops_headers,
+    )
+    token = _extract_token(link_res.json()["url"])
+    order = (await client.post("/api/public/share-payments/order", json={"token": token})).json()
+    sig = _sign_checkout(order["orderId"], "pay_fail_1", share_razorpay_secrets["key_secret"])
+    ver = await client.post(
+        "/api/public/share-payments/verify",
+        json={
+            "token": token,
+            "razorpayOrderId": order["orderId"],
+            "razorpayPaymentId": "pay_fail_1",
+            "razorpaySignature": sig,
+        },
+    )
+    assert ver.status_code == 200 and ver.json()["hasPendingPayment"] is True
+    blocked = await client.post("/api/public/share-payments/order", json={"token": token})
+    assert blocked.status_code == 409
+
+    raw = json.dumps(
+        {
+            "event": "payment.failed",
+            "payload": {
+                "payment": {
+                    "entity": {
+                        "id": "pay_fail_1",
+                        "order_id": order["orderId"],
+                        "amount": order["amountPaise"],
+                        "currency": "INR",
+                        "error_description": "Bank declined",
+                    }
+                }
+            },
+        }
+    ).encode("utf-8")
+    wh = await client.post(
+        "/api/webhooks/razorpay",
+        content=raw,
+        headers={
+            "Content-Type": "application/json",
+            "X-Razorpay-Signature": _sign_webhook(raw, share_razorpay_secrets["webhook_secret"]),
+            "X-Razorpay-Event-Id": "evt_share_fail_1",
+        },
+    )
+    assert wh.status_code == 200, wh.text
+    failed = await db_session.scalar(
+        select(Payment)
+        .where(Payment.provider_order_id == order["orderId"])
+        .execution_options(populate_existing=True)
+    )
+    assert failed is not None and failed.status == "FAILED"
+    again = await client.post("/api/public/share-payments/order", json={"token": token})
+    assert again.status_code == 200, again.text
+    assert again.json()["orderId"] != order["orderId"]
+    row = await db_session.get(Booking, booking.id, populate_existing=True)
+    assert row is not None and row.status == "CONFIRMED" and row.balance_due_inr == 4000
