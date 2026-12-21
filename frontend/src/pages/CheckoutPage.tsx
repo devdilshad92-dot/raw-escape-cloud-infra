@@ -1,3 +1,4 @@
+import { seatsLeftLabel } from '../utils/batchSeats';
 import { buildBookingLookupQuery } from '../utils/bookingLookup';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -907,7 +908,7 @@ export function CheckoutPage() {
                               Seats to Reserve
                             </span>
                             <span className="font-mono text-mono-sm text-secondary tabular-nums">
-                              Max {batch.seatsLeft} seats left in {batch.batchCode}
+                              {seatsLeftLabel(batch.seatsLeft)} in {batch.batchCode}
                             </span>
                           </div>
                           <div className="flex items-center gap-gutter-sm">
