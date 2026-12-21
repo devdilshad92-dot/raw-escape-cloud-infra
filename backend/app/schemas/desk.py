@@ -21,7 +21,7 @@ class DeskDraftPayload(CamelModel):
 
     booking_source: Literal["WHATSAPP", "PHONE", "WALK_IN", "INSTAGRAM"] | None = None
     lead_referral_source: str | None = Field(default=None, max_length=80)
-    seat_count: int | None = Field(default=None, ge=1, le=20)
+    seat_count: int | None = Field(default=None, ge=1, le=500)
     lead_name: str | None = Field(default=None, max_length=150)
     lead_email: str | None = Field(default=None, max_length=255)
     lead_phone: str | None = Field(default=None, max_length=32)
@@ -34,7 +34,7 @@ class DeskDraftPayload(CamelModel):
     gear: dict[Annotated[str, Field(max_length=64)], int] | None = Field(
         default=None, max_length=50
     )
-    travelers: list[DeskDraftTravelerSchema] | None = Field(default=None, max_length=20)
+    travelers: list[DeskDraftTravelerSchema] | None = Field(default=None, max_length=500)
     manual_discount_inr: str | None = Field(default=None, max_length=12)
     manual_discount_reason: str | None = Field(default=None, max_length=200)
     redeem_points: str | None = Field(default=None, max_length=12)
