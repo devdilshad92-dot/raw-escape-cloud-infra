@@ -1551,6 +1551,8 @@ async def create_admin_offline_booking(
             admin, StaffCapability.MANAGE_BATCHES, {AdminRoleSlug.OPERATIONS_MANAGER}
         ):
             raise ForbiddenError("Only staff who manage batches can overbook a departure.")
+        if batch.total_seats + payload.seat_count - seats_left > 500:
+            raise ConflictError("A single batch cannot exceed 500 seats.")
 
     trip = await db.get(Trip, batch.trip_id)
     if trip is None:
