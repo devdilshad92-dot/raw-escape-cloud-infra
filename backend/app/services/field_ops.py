@@ -406,6 +406,11 @@ async def update_bulk_assignments(
                     Booking.status.in_(ACTIVE_BOOKING_STATUSES),
                     Traveler.cancelled_at.is_(None),
                 )
+                # Lock only the travellers: a traveller swapped or cancelled meanwhile drops
+                # out here instead of getting a seat or bed back. Bookings stay unlocked so
+                # this batch-first path cannot deadlock with booking-first cancellations.
+                .with_for_update(of=Traveler)
+                .execution_options(populate_existing=True)
             )
         ).scalars()
     )
