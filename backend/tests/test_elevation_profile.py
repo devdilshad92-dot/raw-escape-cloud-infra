@@ -171,3 +171,26 @@ async def test_older_published_trip_stays_editable_and_restorable(
     body = (await client.get("/api/admin/trips", headers=headers)).json()[0]
     assert body["title"] == "Old title"
     assert body["missingTrailDetails"] == []
+
+
+@pytest.mark.asyncio
+async def test_route_pin_is_optional_and_validated(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.CONTENT_MANAGER)
+    days = [dict(day) for day in TRIP["itinerary"]]
+    for bad in ({"latitude": 10}, {"latitude": -91, "longitude": 65}):
+        days[0]["routePin"] = bad
+        response = await client.post(
+            "/api/admin/trips", json={**TRIP, "itinerary": days}, headers=headers
+        )
+        assert response.status_code == 422
+    pin = {"latitude": 10.5, "longitude": 76.3}
+    days[0]["routePin"] = pin
+    response = await client.post(
+        "/api/admin/trips", json={**TRIP, "itinerary": days}, headers=headers
+    )
+    assert response.status_code == 201
+    detail = (await client.get("/api/public/trips/kedar-profile")).json()
+    assert detail["itinerary"][0]["routePin"] == pin
+    assert detail["itinerary"][1].get("routePin") is None
