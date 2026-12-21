@@ -27,7 +27,7 @@ interface BrochureDraftsBarProps {
   getToken: () => Promise<string | null>;
   current: BrochureDraft | null;
   isDirty: boolean;
-  onOpen: (draft: BrochureDraft) => void;
+  onOpen: (draft: BrochureDraft, preview?: BrochureDraft['config']) => void;
   onSaved: (draft: BrochureDraft) => void;
   onDeleted: () => void;
 }
@@ -155,6 +155,24 @@ export function BrochureDraftsBar({
             Save changes
           </button>
         </div>
+      )}
+      {current && !!current.history?.length && (
+        <details className="rounded-xl border border-admin-gray-200 p-3">
+          <summary className="cursor-pointer text-sm font-semibold text-admin-gray-900">Version history</summary>
+          <p className="my-2 text-xs text-admin-gray-600">
+            Preview a previous version, then save changes to restore it. Trip content uses current CMS data.
+          </p>
+          {current.history.map(item => (
+            <button type="button" key={item.version} className={BUTTON} disabled={busy}
+              onClick={() => {
+                if (isDirty && !window.confirm('Discard unsaved changes and preview this version?')) return;
+                onOpen(current, item.config);
+                setMessage(`Previewing version ${item.version}. Save changes to restore it.`);
+              }}>
+              Preview version {item.version} · {new Date(item.savedAt).toLocaleString('en-IN')}
+            </button>
+          ))}
+        </details>
       )}
       <div className="flex flex-wrap items-center gap-2">
         <input
