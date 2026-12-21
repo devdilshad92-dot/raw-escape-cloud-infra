@@ -17,6 +17,7 @@ import { EmergencyContactsForm } from '../components/booking/EmergencyContactsFo
 import { SquadReferralCard } from '../components/booking/SquadReferralCard';
 import { TravelerSafetyWaiverCard } from '../components/booking/TravelerSafetyWaiverCard';
 import { CustomerRosterCard } from '../components/booking/CustomerRosterCard';
+import { GroupInvitationsPanel } from '../components/admin/bookings/GroupInvitationsPanel';
 import {
   createBalanceOrder,
   fetchBookingByReference,
@@ -497,6 +498,19 @@ export function BookingConfirmationPage() {
                   booking={booking}
                   shareToken={(queryToken ?? booking.lookupToken) as string}
                   onUpdated={setBooking}
+                />
+              )}
+
+            {(booking.status === 'CONFIRMED' || booking.status === 'RESERVED') &&
+              booking.batch.startDate > todayIso &&
+              booking.seatCount >= 2 &&
+              (queryToken ?? booking.lookupToken) && (
+                <GroupInvitationsPanel
+                  key={`group-invites-${booking.publicReference}`}
+                  mode="coordinator"
+                  publicReference={booking.publicReference}
+                  shareToken={(queryToken ?? booking.lookupToken) as string}
+                  seatCount={booking.seatCount}
                 />
               )}
 
