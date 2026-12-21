@@ -90,14 +90,14 @@ export function GroupInvitationsPanel(props: PanelProps) {
             listAdminInvitations(accessToken, adminBookingId, signal),
           ]);
           setProgress(prog);
-          setInvitations(list);
+          setInvitations(Array.isArray(list) ? list : []);
         } else {
           const [prog, list] = await Promise.all([
             fetchCoordinatorGroupProgress(coordRef, coordToken, signal),
             listCoordinatorInvitations(coordRef, coordToken, signal),
           ]);
           setProgress(prog);
-          setInvitations(list);
+          setInvitations(Array.isArray(list) ? list : []);
         }
       } catch (err) {
         if (signal?.aborted) return;
