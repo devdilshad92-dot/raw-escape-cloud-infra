@@ -168,11 +168,11 @@ function fakeQuote(body: PriceQuoteInput): PriceQuote {
   };
 }
 
-function mockPublicApi() {
+function mockPublicApi(settings = SETTINGS) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input);
     if (url.endsWith('/api/public/settings')) {
-      return new Response(JSON.stringify(SETTINGS), { status: 200 });
+      return new Response(JSON.stringify(settings), { status: 200 });
     }
     if (url.includes('/api/public/batches')) {
       return new Response(JSON.stringify(BATCH_CARDS), { status: 200 });
@@ -274,6 +274,16 @@ describe('trip package helpers', () => {
 });
 
 describe('package selector on the trek page', () => {
+  it.each(['onlineBookingEnabled', 'onlinePaymentsEnabled'])(
+    'hides the checkout link when %s is false',
+    async (flag) => {
+      mockPublicApi({ ...SETTINGS, [flag]: false });
+      renderAt('/destinations/netravathi-peak');
+      expect((await screen.findAllByText(/paused/i)).length).toBeGreaterThan(0);
+      expect(screen.queryByRole('link', { name: 'Book Now' })).not.toBeInTheDocument();
+    },
+  );
+
   it('defaults to the cheapest package and carries the choice to price, WhatsApp and checkout', async () => {
     mockPublicApi();
     renderAt('/destinations/netravathi-peak');
