@@ -55,6 +55,7 @@ from app.api.routes.questions import admin_questions_router, public_questions_ro
 from app.api.routes.quotation_links import public_quotations_router
 from app.api.routes.system import status_router
 from app.api.routes.waitlist import admin_waitlist_router, public_waitlist_router
+from app.api.routes.waitlist_offers import public_waitlist_offers_router
 from app.api.routes.waivers import admin_waivers_router, public_waivers_router
 
 api_router = APIRouter(prefix="/api")
@@ -116,6 +117,7 @@ api_router.include_router(public_questions_router)
 api_router.include_router(public_quotations_router)
 api_router.include_router(public_faqs_router)
 api_router.include_router(public_waitlist_router)
+api_router.include_router(public_waitlist_offers_router)
 api_router.include_router(status_router)
 api_router.include_router(webhooks_router)
 api_router.include_router(social_leads_webhook_router)
