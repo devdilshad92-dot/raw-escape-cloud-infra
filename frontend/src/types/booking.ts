@@ -103,6 +103,8 @@ export interface BookingReservation {
   id: string;
   publicReference: string;
   lookupToken: string | null;
+  /** Bumped on every traveller-list change; send it back to detect stale saves. */
+  rosterRevision?: number;
   status: string;
   seatCount: number;
   /** Booking-level forest permit status (read-only for customers). */
@@ -183,6 +185,7 @@ export interface SafetyProfileTravelerInput {
 export type BloodGroupOption = 'A+' | 'A-' | 'B+' | 'B-' | 'O+' | 'O-' | 'AB+' | 'AB-';
 
 export interface SafetyProfileUpdateInput {
+  expectedRosterRevision?: number | null;
   emergencyContactName: string;
   emergencyContactPhone: string;
   emergencyContactRelationship: string;

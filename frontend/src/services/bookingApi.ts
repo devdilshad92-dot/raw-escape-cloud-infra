@@ -299,13 +299,18 @@ export function saveCustomerRoster(
   bookingReference: string,
   travelers: CustomerRosterTravelerInput[],
   token: string,
+  expectedRosterRevision?: number,
 ): Promise<BookingReservation> {
   return requestJson<BookingReservation>(
     `/api/public/bookings/${encodeURIComponent(bookingReference)}/roster`,
     {
       method: 'PUT',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...bookingAuthHeaders({ token }) },
-      body: JSON.stringify({ travelers }),
+      body: JSON.stringify(
+        typeof expectedRosterRevision === 'number'
+          ? { travelers, expectedRosterRevision }
+          : { travelers },
+      ),
     },
     'Unable to save your group details',
   );

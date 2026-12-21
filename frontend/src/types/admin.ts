@@ -583,6 +583,8 @@ export interface AdminTravelerSummary {
 export interface AdminBookingSummary {
   id: string;
   publicReference: string;
+  /** Bumped on every traveller-list change; send it back to detect stale saves. */
+  rosterRevision?: number;
   batchId: string;
   status: string;
   seatCount: number;
@@ -703,6 +705,7 @@ export interface AdminBookingRosterUpdateInput {
   leadReferralSource?: string | null;
   forestPermitTaken?: boolean | null;
   travelers: AdminTravelerRosterItemInput[];
+  expectedRosterRevision?: number | null;
 }
 
 export type FinanceEntryKind = 'EXPENSE' | 'MARGIN' | 'OVERHEAD';
