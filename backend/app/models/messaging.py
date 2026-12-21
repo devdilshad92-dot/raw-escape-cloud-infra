@@ -56,12 +56,17 @@ class MessageTemplate(TimestampMixin, Base):
             "kind IN ('BOOKING', 'BALANCE', 'DEPARTURE', 'FOLLOW_UP', 'CAMPAIGN')",
             name="valid_kind",
         ),
+        CheckConstraint("language IN ('en', 'ml')", name="valid_language"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     kind: Mapped[str] = mapped_column(String(20), nullable=False)
     body: Mapped[str] = mapped_column(String(1000), nullable=False)
+    # English or Malayalam; staff pick the one the coordinator prefers.
+    language: Mapped[str] = mapped_column(
+        String(2), nullable=False, default="en", server_default="en"
+    )
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=true()
     )
