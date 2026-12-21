@@ -394,6 +394,12 @@ class Traveler(TimestampMixin, Base):
         index=True,
         nullable=True,
     )
+    # Set with cancelled_at when another person took this seat (no cancellation, no refund).
+    replaced_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("travelers.id", ondelete="SET NULL"),
+        nullable=True,
+    )
 
     booking: Mapped["Booking"] = relationship(back_populates="travelers")
 

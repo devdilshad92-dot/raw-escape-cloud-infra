@@ -126,6 +126,12 @@ class Settings(BaseSettings):
         le=4320,
         description="How long a waitlist offer holds seats before expiring.",
     )
+    substitution_cutoff_hours: int = Field(
+        default=24,
+        ge=0,
+        le=720,
+        description="Hours before 00:00 IST on the start date that staff can swap a traveller.",
+    )
     split_share_link_days: int = Field(
         default=14,
         ge=1,

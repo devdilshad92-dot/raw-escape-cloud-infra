@@ -137,6 +137,7 @@ from app.models.travel_credit import (
     TravelCreditEntry,
     TravelCreditEntryKind,
 )
+from app.models.traveler_substitution import TravelerSubstitution
 from app.models.trek_template import TrekTemplate
 from app.models.trip import TrailCondition, Trip, TripAvailability, trip_categories
 from app.models.trip_question import TripQuestion
@@ -272,6 +273,7 @@ __all__ = [
     "SEAT_HOLD_STATUSES",
     "SavedReport",
     "SeatHold",
+    "TravelerSubstitution",
     "SiteSettings",
     "SocialGalleryItem",
     "TimestampMixin",
