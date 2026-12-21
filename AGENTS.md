@@ -662,11 +662,16 @@ relevant.
 For infrastructure changes, include a reviewed Terraform plan and
 cost/security considerations.
 
-## Balanced Model Routing (Opus 5.5 + agy Helium-High)
+## Balanced Model Routing (Opus 5.5 + agy Helium-High + codex reviewer)
 
-For Claude Code only; other agents, including `agy`, ignore this section. It is
-standing permission to start the `agy-executor` subagent
-(`~/.claude/agents/agy-executor.md`).
+For Claude Code only; other agents, including `agy` and `codex`, ignore this
+section. It is standing permission to start the `agy-executor` subagent
+(`~/.claude/agents/agy-executor.md`) and to run `codex` as a read-only reviewer.
+
+- **Default flow:** Opus writes the spec plus failing tests or acceptance
+    criteria; `agy-executor` implements and runs targeted tests; `codex`
+    reviews risky diffs; Opus makes the final call and commits after the
+    user approves.
 
 - **Delegate to `agy-executor`:** reading files over 200 lines, codebase-wide
     searches, multi-file implementations, boilerplate, and running or fixing
@@ -676,7 +681,15 @@ standing permission to start the `agy-executor` subagent
     seats, authorization, migrations) before finishing. Opus makes the commits.
 - **Check the result:** a subagent report is a lead, not proof. Confirm test
     results with one final run that prints only result lines.
-- **One writer at a time:** do not edit files while `agy-executor` is writing.
+- **Review risky diffs with `codex`:** for payments, seats, authorization and
+    migrations, run `codex exec --sandbox read-only` with a narrow prompt, such
+    as "Assume this diff has a bug. Find race conditions, auth gaps and data
+    integrity issues. Do not rewrite it." Its findings are leads; Opus decides
+    and tests settle disagreements.
+- **Escalate, don't loop:** after two failed attempts on a bug, switch models
+    (`codex` to debug if `agy` was stuck) or rewrite the spec.
+- **One writer at a time:** do not edit files while `agy-executor` is writing;
+    `codex` never writes project files.
 - **Context hygiene:** never echo full files in chat, and remind the user to run
     `/compact` after completing a major feature.
 
