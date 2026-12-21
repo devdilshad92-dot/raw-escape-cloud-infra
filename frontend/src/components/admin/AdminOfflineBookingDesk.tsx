@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Armchair, FileText, Wallet, Zap } from 'lucide-react';
+import { seatsLeftLabel } from '../../utils/batchSeats';
 import { rosterShareUrl, rosterWhatsAppUrl } from '../../utils/rosterLink';
 import { AdminBookingRosterCard } from './AdminBookingRosterCard';
 import { DeskDraftsDialog } from './DeskDraftsDialog';
@@ -354,6 +355,7 @@ export function AdminOfflineBookingDesk({
           (selectedBatch.blockedSeats ?? 0),
       )
     : 0;
+  const exceedsCapacity = seatCount > seatsLeft && !(canOverbook && allowOverbook);
 
   const unitPrice = activePackage?.priceInr ?? selectedBatch?.priceInr ?? 0;
   const subtotal = unitPrice * seatCount;
@@ -612,6 +614,7 @@ export function AdminOfflineBookingDesk({
     e.preventDefault();
     setError(null);
     if (!selectedBatch) return setError('Select an open batch.');
+    if (exceedsCapacity) return;
     if (leadName.trim().length < 2) return setError('Lead name must be at least 2 characters.');
     const minDigits = countryCode === '+91' ? PHONE_MAX_DIGITS : 7;
     if (leadPhone.length < minDigits)
@@ -663,7 +666,7 @@ export function AdminOfflineBookingDesk({
         amountPaidInr: paidVal,
         paymentMethod,
         offlinePaymentNote: offlinePaymentNote.trim() || null,
-        allowOverbook,
+        allowOverbook: canOverbook && allowOverbook,
       });
       onBookingsChange([booking, ...bookings]);
       setCreated(booking);
@@ -752,7 +755,7 @@ export function AdminOfflineBookingDesk({
             <p className="text-xs uppercase tracking-wide text-white/80">Saved · Reference</p>
             <p className="font-display text-2xl font-semibold">{created.publicReference}</p>
             <p className="mt-1 text-sm text-white/90">
-              {created.leadName} · {created.seatCount} seat(s) · balance{' '}
+              {created.leadName} · {created.seatCount} {created.seatCount === 1 ? 'seat' : 'seats'} · balance{' '}
               <span className="tabular-nums">{formatInr(created.balanceDueInr ?? 0)}</span>
             </p>
           </div>
@@ -1024,8 +1027,8 @@ export function AdminOfflineBookingDesk({
                     Instant Lock
                   </span>
                 </div>
-                {selectedBatch && seatCount > seatsLeft && !allowOverbook && (
-                  <p className="mt-1 text-sm text-red-700">Only {Math.max(0, seatsLeft)} seat(s) left{canOverbook ? ' — enable overbook under More options.' : '. Ask a batch manager to add seats.'}</p>
+                {selectedBatch && exceedsCapacity && (
+                  <p className="mt-1 text-sm text-red-700">Only {seatsLeftLabel(seatsLeft)}{canOverbook ? ' — enable overbook under More options.' : '. Ask a batch manager to add seats.'}</p>
                 )}
               </div>
 
@@ -1302,7 +1305,7 @@ export function AdminOfflineBookingDesk({
               <div className="flex flex-col gap-2 sm:flex-row">
                 <button
                   type="submit"
-                  disabled={isSaving || !selectedBatch}
+                  disabled={isSaving || !selectedBatch || exceedsCapacity}
                   className="min-h-[48px] flex-1 rounded-xl bg-admin-green-700 px-4 text-base font-semibold text-white disabled:opacity-50"
                 >
                   {isSaving ? 'Saving…' : 'Create Offline Booking'}
