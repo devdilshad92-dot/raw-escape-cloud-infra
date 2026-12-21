@@ -196,6 +196,20 @@ describe('LandingPage', () => {
     });
   });
 
+  it.each(['onlineBookingEnabled', 'onlinePaymentsEnabled'])(
+    'shows a pause instead of opening the reservation modal when %s is false',
+    (flag) => {
+      renderPage({
+        data: {
+          ...FIXTURE_DATA,
+          siteSettings: { ...FIXTURE_DATA.siteSettings, [flag]: false },
+        },
+      });
+      expect(screen.getAllByText('Online booking paused')).toHaveLength(FIXTURE_DATA.upcomingBatches.length);
+      expect(screen.queryByRole('button', { name: 'Reserve Seat' })).not.toBeInTheDocument();
+    },
+  );
+
   it('opens and closes the reservation modal when clicking Reserve Seat', async () => {
     renderPage();
 
