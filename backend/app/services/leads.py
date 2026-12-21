@@ -247,7 +247,7 @@ async def convert_leads_for_booking(
 async def list_admin_leads(
     db: AsyncSession,
     *,
-    source_channel: str | None = None
+    source_channel: str | None = None,
     score: str | None = None,
     status: str | None = None,
     search: str | None = None,
