@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.clock import today_ist
 from app.models import (
     AdminRoleSlug,
+    AuditLog,
     Booking,
     EnquiryLead,
     LeadScore,
@@ -367,3 +368,132 @@ async def test_repeat_bookings_totals_and_coordinator_is_not_a_traveller(
     assert detail["capturedPaise"] == (5000 + 2000) * 100
     assert detail["refundedPaise"] == 100000
     assert {b["id"] for b in detail["bookings"]} == {first["id"], second["id"]}
+
+
+@pytest.mark.asyncio
+async def test_rename_duplicate_quote_conflict_and_idempotent_replay(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    trip, batch = await _seed_trip_and_batch(db_session, total_seats=40, price_inr=2000)
+    batch_id = batch.id
+    trip_id = trip.id
+    _, ops = await _make_admin(db_session, AdminRoleSlug.OPERATIONS_MANAGER)
+    org = await _create_org(client, ops, "Sacred Heart College")
+    other = await _create_org(client, ops, "Bharata Mata College")
+
+    # Renaming into another organization's name needs the same confirmation as creating.
+    clash = await client.patch(
+        f"/api/admin/organizations/{other['id']}",
+        headers=ops,
+        json={"name": "Sacred Heart College"},
+    )
+    assert clash.status_code == 409
+    assert clash.json()["error"]["code"] == "organization_duplicate"
+    # Editing notes alone on an organization never trips the guard on itself.
+    notes = await client.patch(
+        f"/api/admin/organizations/{org['id']}", headers=ops, json={"notes": "Repeat client"}
+    )
+    assert notes.status_code == 200, notes.text
+    assert notes.json()["notes"] == "Repeat client"
+
+    # The idempotent desk replay with a different organization is refused, not reused.
+    payload = {
+        "batchId": str(batch_id),
+        "bookingSource": "PHONE",
+        "seatCount": 3,
+        "leadName": "Sr Mary",
+        "leadPhone": "+919845000777",
+        "packageId": "pkg-base",
+        "amountPaidInr": 0,
+        "organizationId": org["id"],
+    }
+    key = {**ops, "Idempotency-Key": "org-desk-attempt-1"}
+    first = await client.post("/api/admin/bookings/offline", headers=key, json=payload)
+    assert first.status_code == 201, first.text
+    same = await client.post("/api/admin/bookings/offline", headers=key, json=payload)
+    assert same.status_code in (200, 201), same.text
+    assert same.json()["id"] == first.json()["id"]
+    changed = await client.post(
+        "/api/admin/bookings/offline", headers=key, json={**payload, "organizationId": other["id"]}
+    )
+    assert changed.status_code == 409, changed.text
+    await db_session.rollback()
+
+    # A booking converted from a quotation cannot be moved to a different organization.
+    db_session.add(
+        SiteSettings(
+            site_title="Raw Escape",
+            contact_email="hello@example.com",
+            contact_phone="+910000000000",
+        )
+    )
+    await db_session.commit()
+    quote_res = await client.post(
+        "/api/admin/quotations",
+        headers=ops,
+        json={
+            "customerName": "Sacred Heart College",
+            "customerPhone": "+919845000778",
+            "tripId": str(trip_id),
+            "batchId": str(batch_id),
+            "seatCount": 5,
+            "items": [{"label": "Trek package", "quantity": 5, "unitAmountInr": 2000}],
+            "validUntil": str(today_ist() + timedelta(days=7)),
+        },
+    )
+    assert quote_res.status_code == 201, quote_res.text
+    quote_id = quote_res.json()["id"]
+    assert (
+        await client.put(
+            f"/api/admin/quotations/{quote_id}/organization",
+            headers=ops,
+            json={"organizationId": org["id"]},
+        )
+    ).status_code == 204
+    for status_value in ("SENT", "ACCEPTED"):
+        moved = await client.post(
+            f"/api/admin/quotations/{quote_id}/status", headers=ops, json={"status": status_value}
+        )
+        assert moved.status_code == 200, moved.text
+    booked = await client.post(
+        "/api/admin/bookings/offline",
+        headers=ops,
+        json={
+            "batchId": str(batch_id),
+            "bookingSource": "WHATSAPP",
+            "seatCount": 5,
+            "leadName": "Sr Mary",
+            "leadPhone": "+919845000778",
+            "amountPaidInr": 0,
+            "paymentMethod": "BANK_TRANSFER",
+            "quotationId": quote_id,
+        },
+    )
+    assert booked.status_code == 201, booked.text
+    booking_id = booked.json()["id"]
+    assert booked.json()["organizationId"] == org["id"]
+    moved_org = await client.patch(
+        f"/api/admin/bookings/{booking_id}/coordinator",
+        headers=ops,
+        json={"organizationId": other["id"]},
+    )
+    assert moved_org.status_code == 409, moved_org.text
+    await db_session.rollback()
+    relinked_quote = await client.put(
+        f"/api/admin/quotations/{quote_id}/organization",
+        headers=ops,
+        json={"organizationId": other["id"]},
+    )
+    assert relinked_quote.status_code == 409, relinked_quote.text
+    await db_session.rollback()
+
+    # Audit rows name the record that changed, never the literal "None".
+    rows = (
+        await db_session.execute(
+            select(AuditLog.resource_type, AuditLog.resource_id).where(
+                AuditLog.action.like("organization.%")
+            )
+        )
+    ).all()
+    assert ("quotation", quote_id) in rows
+    assert all(resource_id != "None" for _, resource_id in rows)
