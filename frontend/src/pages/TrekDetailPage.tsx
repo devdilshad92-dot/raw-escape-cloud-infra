@@ -1,3 +1,4 @@
+import { RouteMap } from '../components/destinations/RouteMap';
 import { seatsLeftLabel } from '../utils/batchSeats';
 import { motion, useMotionValue } from 'framer-motion';
 import { Link as LinkIcon } from 'lucide-react';
@@ -862,6 +863,7 @@ export function TrekDetailPage() {
                     isVisible={hasElevation && isInsideItinerary && isElevationPastTop}
                     onSelectDay={journeySync.navigateToDay}
                   />
+                  <RouteMap key={trip.slug} days={trip.itinerary} />
                   <TrekItinerary
                     key={`itinerary-${trip.slug}`}
                     itinerary={trip.itinerary}
