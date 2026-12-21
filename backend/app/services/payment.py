@@ -711,6 +711,15 @@ async def _handle_payment_failed(db: AsyncSession, body: dict[str, Any]) -> str:
     booking, payment = locked
     if payment.purpose == PaymentPurpose.ADDONS.value:
         return handle_addon_webhook_failure(payment, entity)
+    if payment.purpose == PaymentPurpose.BALANCE.value:
+        # A failed balance or traveller-share payment never changes the booking, but the row must
+        # leave CREATED/AUTHORIZED, or that traveller could never start a new payment.
+        if payment.status == "CAPTURED":
+            return "IGNORED"
+        payment.status = "FAILED"
+        payment.provider_payment_id = entity.get("id") or payment.provider_payment_id
+        payment.failure_reason = entity.get("error_description") or entity.get("error_reason")
+        return "PROCESSED"
 
     # Guard against out-of-order failure arriving after a successful capture.
     if payment.status == "CAPTURED" or booking.status == BookingStatus.CONFIRMED.value:
