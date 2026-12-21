@@ -2024,3 +2024,20 @@ All routes live under `/api/admin/seat-holds` with an admin bearer token and cam
 Listing is for `super_admin`, `operations_manager` and `finance_manager` (trek leaders get 403). Create, extend and release need batch management (`operations_manager` or the `MANAGE_BATCHES` override). Holds add to the batch's `blockedSeats`, so public seat counts drop at once. A hold must end in the future, at most 30 days ahead and no later than 00:00 IST on the start date. A hold past its `expiresAt` cannot be extended or converted, even before the expiry worker marks it `EXPIRED`. Moving a departure's start earlier than an active hold's end is refused with 409.
 
 Offline booking (`POST /api/admin/bookings/offline`) accepts an optional `seatHoldId` to convert an active hold into the booking. This needs batch management and access to the batch. The held seats return to the pool inside the same locked transaction, the hold becomes `CONVERTED`, and an idempotent replay leaves it untouched.
+
+### Roster revision (stale save protection)
+
+`AdminBookingSummary` and the public booking response carry `rosterRevision`. It goes up on every change to a booking's travellers: roster saves, safety profile, emergency contacts, invitation completions, forest-permit toggles, waiver birth dates, seat cancellations, moves and swaps. Editors send back the value they loaded as `expectedRosterRevision` on:
+
+- `PATCH /api/admin/bookings/{bookingId}/roster`
+- `PUT /api/public/bookings/{reference}/roster`
+- `PUT /api/public/bookings/{reference}/safety-profile`
+
+A different value returns **409** with code `roster_stale`; reload the booking and try again. These three routes keep working without the field for older clients. The swap route below requires it.
+
+### Traveller substitution
+
+| Method | Path | Auth | Success | Notes |
+| --- | --- | --- | --- | --- |
+| POST | `/api/admin/bookings/{bookingId}/travelers/{travelerId}/substitute` | Bearer: `operations_manager` (and super admin), batch access | 200 `AdminBookingSummaryResponse` / 403 / 404 / 409 / 422 | Body `{ fullName, phone?, dob?, gender?, reason (3–200), expectedRosterRevision }`. The old traveller is retired (no refund) and keeps their waiver, ID photo and links; the new person starts with nothing signed. Old invitation and pay links are revoked; an active split share moves to the new person. 409 when stale, within `SUBSTITUTION_CUTOFF_HOURS` (default 24) of 00:00 IST on the start date, after check-in or no-show, when a certificate exists, or while a share payment is authorizing or a share checkout opened in the last 30 minutes. `no-store` |
+| GET | `/api/admin/bookings/{bookingId}/substitutions` | same | 200 `[{ id, oldTravelerId, newTravelerId, oldName, newName, reason, adminName, createdAt }]` | Newest first; names only, no ID numbers or phones; the hidden platform admin is never named |
