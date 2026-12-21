@@ -42,6 +42,8 @@ import {
 } from '../../utils/gear';
 import { formatInr } from '../../utils/tripPackages';
 import { MAX_STAFF_SEATS, splitDialCode, type DeskPrefill } from '../../utils/deskPrefill';
+import { OrganizationPicker } from './organizations/OrganizationPicker';
+import type { OrganizationSummary } from '../../services/organizationsApi';
 
 interface AdminOfflineBookingDeskProps {
   batches: AdminBatch[];
@@ -60,6 +62,8 @@ interface AdminOfflineBookingDeskProps {
   onPrefillBooked?: (prefill: DeskPrefill, booking: AdminBookingSummary) => void;
   /** Set only for a trek leader: their id, to limit payment actions to their own departures. */
   leaderAdminId?: string | null;
+  /** College/company and coordinator fields (operations and super admin). */
+  canManageOrganizations?: boolean;
 }
 
 const RECENT_LIMIT = 12;
@@ -135,6 +139,7 @@ export function AdminOfflineBookingDesk({
   prefill = null,
   onPrefillBooked,
   leaderAdminId = null,
+  canManageOrganizations = false,
 }: AdminOfflineBookingDeskProps) {
   const openBatches = useMemo(
     () => batches.filter((b) => b.status !== 'CANCELLED' && b.status !== 'CLOSED'),
@@ -170,6 +175,10 @@ export function AdminOfflineBookingDesk({
   const [allowOverbook, setAllowOverbook] = useState(false);
   const [seatHolds, setSeatHolds] = useState<SeatHold[]>([]);
   const [seatHoldId, setSeatHoldId] = useState('');
+  const [organization, setOrganization] = useState<OrganizationSummary | null>(null);
+  const [coordinatorName, setCoordinatorName] = useState('');
+  const [coordinatorPhone, setCoordinatorPhone] = useState('');
+  const [coordinatorEmail, setCoordinatorEmail] = useState('');
 
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -489,6 +498,10 @@ export function AdminOfflineBookingDesk({
     setOfflinePaymentNote('');
     setAllowOverbook(false);
     setSeatHoldId('');
+    setOrganization(null);
+    setCoordinatorName('');
+    setCoordinatorPhone('');
+    setCoordinatorEmail('');
     setLookupResult(null);
     setRedeemPoints('');
     setActiveDraftId(null);
@@ -739,6 +752,15 @@ export function AdminOfflineBookingDesk({
           enquiryLeadId: activePrefill?.leadId ?? null,
           quotationId: activePrefill?.quotationId ?? null,
           ...(seatHoldId ? { seatHoldId } : {}),
+          ...(canManageOrganizations
+            ? {
+                // A quoted booking takes the quotation's organization on the server.
+                organizationId: isQuoted ? null : (organization?.id ?? null),
+                coordinatorName: coordinatorName.trim() || null,
+                coordinatorPhone: coordinatorPhone.trim() || null,
+                coordinatorEmail: coordinatorEmail.trim() || null,
+              }
+            : {}),
         },
         idempotencyKey,
       );
@@ -1023,6 +1045,65 @@ export function AdminOfflineBookingDesk({
                     ))}
                   </select>
                 </label>
+              )}
+
+              {canManageOrganizations && (
+                <details className="rounded-xl border border-admin-gray-200 p-3">
+                  <summary className="min-h-[44px] cursor-pointer py-2 text-sm font-semibold text-admin-gray-900">
+                    College or company group
+                  </summary>
+                  <div className="mt-2 space-y-3">
+                    {isQuoted ? (
+                      <p className="text-xs text-admin-gray-600">
+                        This booking takes the organization linked to its quotation.
+                      </p>
+                    ) : (
+                      <OrganizationPicker
+                        getToken={getToken}
+                        value={organization}
+                        onChange={setOrganization}
+                      />
+                    )}
+                    <p className="text-xs text-admin-gray-600">
+                      The coordinator is the organizer you deal with. They are not added as a
+                      traveller.
+                    </p>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <label className={LABEL}>
+                        Coordinator name
+                        <input
+                          className={INPUT}
+                          maxLength={150}
+                          value={coordinatorName}
+                          onChange={(e) => setCoordinatorName(e.target.value)}
+                          autoComplete="off"
+                        />
+                      </label>
+                      <label className={LABEL}>
+                        Coordinator phone
+                        <input
+                          type="tel"
+                          className={INPUT}
+                          maxLength={32}
+                          value={coordinatorPhone}
+                          onChange={(e) => setCoordinatorPhone(e.target.value)}
+                          autoComplete="off"
+                        />
+                      </label>
+                      <label className={LABEL}>
+                        Coordinator email
+                        <input
+                          type="email"
+                          className={INPUT}
+                          maxLength={255}
+                          value={coordinatorEmail}
+                          onChange={(e) => setCoordinatorEmail(e.target.value)}
+                          autoComplete="off"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </details>
               )}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
