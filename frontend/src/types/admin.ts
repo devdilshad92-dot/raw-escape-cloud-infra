@@ -665,6 +665,7 @@ export interface AdminOfflineBookingCreateInput {
   notes?: string | null;
   enquiryLeadId?: string | null;
   quotationId?: string | null;
+  seatHoldId?: string | null;
 }
 
 export interface AdminRecordPaymentInput {
