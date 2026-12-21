@@ -258,6 +258,7 @@ async function fillLeadDetailsAndReserve() {
 const payButton = () => screen.getByRole('button', { name: /pay ₹2,599 with razorpay/i });
 
 afterEach(() => {
+  sessionStorage.clear();
   vi.restoreAllMocks();
   delete window.Razorpay;
 });
