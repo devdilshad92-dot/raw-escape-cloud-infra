@@ -26,6 +26,7 @@ import type { WhatsAppTemplatesConfig } from '../../types/landing';
 import type { BookingBulkAction } from '../../types/productivity';
 import { saveBlob } from '../../utils/download';
 import { describeGearLine } from '../../utils/gear';
+import { isRosterStale, ROSTER_RELOAD_FAILED } from '../../utils/rosterRevision';
 import {
   loadSavedViews,
   makeViewId,
@@ -615,6 +616,10 @@ export function AdminBookingsSection({
     }
   };
 
+  const [rosterBaseRevision, setRosterBaseRevision] = useState(0);
+  const [rosterError, setRosterError] = useState<string | null>(null);
+  const [rosterStale, setRosterStale] = useState(false);
+
   const openRosterEditor = (booking: AdminBookingSummary) => {
     const existing = booking.travelers ?? [];
     const totalRows = Math.max(booking.seatCount, existing.length);
@@ -646,6 +651,10 @@ export function AdminBookingsSection({
     setRosterTarget(booking);
     setRosterReferral(booking.leadReferralSource ?? '');
     setRosterRows(rows);
+    // The revision these rows were built from: sent back so a stale form is refused.
+    setRosterBaseRevision(booking.rosterRevision ?? 0);
+    setRosterError(null);
+    setRosterStale(false);
     setStatusTarget(null);
     setRefundTarget(null);
     setBalanceTarget(null);
@@ -655,6 +664,8 @@ export function AdminBookingsSection({
     e.preventDefault();
     if (!rosterTarget) return;
     setError(null);
+    setRosterError(null);
+    setRosterStale(false);
     setIsBusy(true);
     try {
       const token = await getToken();
@@ -662,6 +673,7 @@ export function AdminBookingsSection({
       const allPermitsTaken =
         rosterRows.length > 0 && rosterRows.every((r) => Boolean(r.forestPermitTaken));
       const updated = await updateAdminBookingRoster(token, rosterTarget.id, {
+        expectedRosterRevision: rosterBaseRevision,
         leadReferralSource: rosterReferral.trim() || null,
         forestPermitTaken: allPermitsTaken,
         travelers: rosterRows.map((r) => ({
@@ -679,7 +691,28 @@ export function AdminBookingsSection({
       setRosterTarget(null);
       setFeedback(`Updated group roster & permit details for ${updated.publicReference}.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to save group roster.');
+      const message = err instanceof Error ? err.message : 'Unable to save group roster.';
+      setRosterStale(isRosterStale(err));
+      setRosterError(message);
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleReloadRoster = async () => {
+    if (!rosterTarget) return;
+    setIsBusy(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Administrator session expired.');
+      const rows = await fetchAdminBookings(token, { search: rosterTarget.publicReference });
+      const fresh = rows.find((row) => row.id === rosterTarget.id);
+      if (!fresh) throw new Error('missing');
+      onBookingsChange(bookings.map((b) => (b.id === fresh.id ? fresh : b)));
+      setError(null);
+      openRosterEditor(fresh);
+    } catch {
+      setRosterError(ROSTER_RELOAD_FAILED);
     } finally {
       setIsBusy(false);
     }
@@ -2122,6 +2155,21 @@ export function AdminBookingsSection({
             ))}
           </div>
 
+          {rosterError && (
+            <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800">
+              {rosterError}
+            </p>
+          )}
+          {rosterStale && (
+            <button
+              type="button"
+              onClick={() => void handleReloadRoster()}
+              disabled={isBusy}
+              className="min-h-[44px] self-start rounded-md border border-admin-gray-300 bg-white px-4 text-sm font-semibold text-admin-gray-900 disabled:opacity-50"
+            >
+              Reload latest
+            </button>
+          )}
           <div className="studio-actions">
             <button
               type="submit"

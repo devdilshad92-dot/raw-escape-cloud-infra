@@ -13,6 +13,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 import { createPortal } from 'react-dom';
 import { useFocusTrap } from '../../../hooks/useFocusTrap';
 import {
+  fetchAdminBookings,
   fetchOnlineBookingStatus,
   toggleAdminBookingCheckIn,
   toggleAdminForestPermit,
@@ -42,6 +43,7 @@ import type {
   OfflineRefundMethod,
 } from '../../../types/productivity';
 import { formatDateTimeIst, formatIsoDate, todayIst } from '../../../utils/batchLifecycle';
+import { isRosterStale, ROSTER_RELOAD_FAILED } from '../../../utils/rosterRevision';
 import { HandbookButton } from '../../booking/HandbookDownload';
 import { fetchAdminHandbook } from '../../../services/handbookApi';
 import { saveBlob } from '../../../utils/download';
@@ -193,9 +195,16 @@ export function BookingDetailDrawer({
   const [rosterRows, setRosterRows] = useState<AdminTravelerRosterItemInput[]>(() =>
     buildRosterRows(booking),
   );
+  // The revision the editable rows were built from: sent back so a stale form is refused.
+  const [rosterBaseRevision, setRosterBaseRevision] = useState<number>(
+    booking.rosterRevision ?? 0,
+  );
+  const [rosterStale, setRosterStale] = useState(false);
   useEffect(() => {
     setRosterReferral(booking.leadReferralSource ?? '');
     setRosterRows(buildRosterRows(booking));
+    setRosterBaseRevision(booking.rosterRevision ?? 0);
+    setRosterStale(false);
   }, [booking]);
 
   // Transfer state
@@ -433,6 +442,7 @@ export function BookingDetailDrawer({
       const allPermitsTaken =
         rosterRows.length > 0 && rosterRows.every((r) => Boolean(r.forestPermitTaken));
       const updated = await updateAdminBookingRoster(token, booking.id, {
+        expectedRosterRevision: rosterBaseRevision,
         leadReferralSource: rosterReferral.trim() || null,
         forestPermitTaken: allPermitsTaken,
         travelers: rosterRows.map((r) => ({
@@ -450,7 +460,26 @@ export function BookingDetailDrawer({
       setActionMessage(`Saved roster for ${updated.publicReference}.`);
       setTimeline(null);
     } catch (err) {
+      setRosterStale(isRosterStale(err));
       setActionError(err instanceof Error ? err.message : 'Unable to save roster.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const handleReloadRoster = async () => {
+    setIsBusy(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error('Administrator session expired.');
+      const rows = await fetchAdminBookings(token, { search: booking.publicReference });
+      const fresh = rows.find((row) => row.id === booking.id);
+      if (!fresh) throw new Error('missing');
+      setActionError(null);
+      // The [booking] effect rebuilds the rows and revision from the fresh booking.
+      onBookingUpdated(fresh);
+    } catch {
+      setActionError(ROSTER_RELOAD_FAILED);
     } finally {
       setIsBusy(false);
     }
@@ -716,6 +745,16 @@ export function BookingDetailDrawer({
             >
               {actionError}
             </p>
+          )}
+          {rosterStale && (
+            <button
+              type="button"
+              onClick={() => void handleReloadRoster()}
+              disabled={isBusy}
+              className="min-h-[44px] self-start rounded-xl border border-admin-gray-300 bg-white px-4 text-sm font-semibold text-admin-gray-900 disabled:opacity-50"
+            >
+              Reload latest
+            </button>
           )}
 
           {activeTab === 'group' && booking.seatCount >= 2 && (
