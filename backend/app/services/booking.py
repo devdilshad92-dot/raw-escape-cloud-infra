@@ -454,6 +454,21 @@ DEFAULT_BOOKING_PAUSED_MESSAGE = (
 )
 
 
+async def is_online_booking_enabled(db: AsyncSession) -> bool:
+    """True when both online booking and online payments are enabled in site settings."""
+    row = (
+        await db.execute(
+            select(
+                SiteSettings.online_booking_enabled,
+                SiteSettings.online_payments_paused,
+            )
+            .order_by(SiteSettings.id.asc())
+            .limit(1)
+        )
+    ).first()
+    return row is None or bool(row[0] and not row[1])
+
+
 async def _ensure_online_booking_enabled(db: AsyncSession) -> None:
     row = (
         await db.execute(
@@ -504,24 +519,28 @@ async def _ensure_hold_allowance(
         )
 
 
-async def create_seat_reservation(
+async def _create_seat_reservation_core(
     db: AsyncSession,
     payload: BookingCreateRequest,
     *,
     idempotency_key: str | None = None,
     client_ip: str | None = None,
+    commit: bool = True,
+    allow_reserved_key_prefix: bool = False,
+    skip_rate_limit: bool = False,
 ) -> tuple[BookingReservationResponse, bool]:
     """
-    Atomically reserve seats on a batch using row-level locking (SELECT ... FOR UPDATE).
-    Returns `(response, created)` where `created=False` indicates idempotent replay.
+    Core atomic seat reservation transaction (SELECT ... FOR UPDATE on batch).
+    Callers that wrap this inside an outer transaction pass `commit=False`.
     """
     settings = get_settings()
-    rate_key = f"booking:{client_ip or 'unknown'}"
-    booking_rate_limiter.check(
-        rate_key,
-        max_attempts=settings.booking_rate_limit_max_attempts,
-        window_seconds=settings.booking_rate_limit_window_seconds,
-    )
+    if not skip_rate_limit:
+        rate_key = f"booking:{client_ip or 'unknown'}"
+        booking_rate_limiter.check(
+            rate_key,
+            max_attempts=settings.booking_rate_limit_max_attempts,
+            window_seconds=settings.booking_rate_limit_window_seconds,
+        )
 
     promo_input, referral_input, _ = _split_promo_and_referral(
         payload.promo_code, payload.referral_code
@@ -535,7 +554,11 @@ async def create_seat_reservation(
     )
     batch = batch_res.scalar_one_or_none()
     effective_key = idempotency_key or payload.idempotency_key
-    if effective_key and effective_key.startswith(("desk:", "import:")):
+    if (
+        not allow_reserved_key_prefix
+        and effective_key
+        and effective_key.startswith(("desk:", "import:", "waitlist-offer:"))
+    ):
         raise AppError(
             "This idempotency key prefix is reserved.", status_code=422, code="validation_error"
         )
@@ -735,11 +758,34 @@ async def create_seat_reservation(
     )
     if len(converted_lead_ids) == 1:
         booking.enquiry_lead_id = converted_lead_ids[0]
-    await db.commit()
+    if commit:
+        await db.commit()
+    else:
+        await db.flush()
 
     loaded = await _load_booking_with_relations(db, booking_id=booking.id)
     assert loaded is not None
     return _map_booking_response(loaded, include_lookup_token=True), True
+
+
+async def create_seat_reservation(
+    db: AsyncSession,
+    payload: BookingCreateRequest,
+    *,
+    idempotency_key: str | None = None,
+    client_ip: str | None = None,
+) -> tuple[BookingReservationResponse, bool]:
+    """
+    Atomically reserve seats on a batch using row-level locking (SELECT ... FOR UPDATE).
+    Returns `(response, created)` where `created=False` indicates idempotent replay.
+    """
+    return await _create_seat_reservation_core(
+        db,
+        payload,
+        idempotency_key=idempotency_key,
+        client_ip=client_ip,
+        commit=True,
+    )
 
 
 async def quote_booking_price(
