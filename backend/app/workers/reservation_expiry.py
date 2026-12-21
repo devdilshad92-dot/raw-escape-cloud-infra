@@ -5,6 +5,7 @@ from app.core.database import AsyncSessionLocal
 from app.integrations.whatsapp.client import NotificationGateway, get_notification_service
 from app.services.booking import release_expired_reservations
 from app.services.desk import purge_expired_desk_drafts
+from app.services.seat_holds import expire_seat_holds
 from app.services.waitlist import expire_waitlist_offers, notify_open_waitlists
 
 logger = logging.getLogger(__name__)
@@ -23,6 +24,9 @@ async def expire_stale_reservations_once(notifier: NotificationGateway | None = 
         expired_offers = await expire_waitlist_offers(session)
         if expired_offers:
             logger.info("Expired %d waitlist seat offer(s).", expired_offers)
+        expired_holds = await expire_seat_holds(session)
+        if expired_holds:
+            logger.info("Expired %d institutional seat hold(s).", expired_holds)
         notified = await notify_open_waitlists(
             session, notifier=notifier or get_notification_service()
         )
