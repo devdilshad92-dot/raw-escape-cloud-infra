@@ -636,6 +636,7 @@ export interface DayPlace extends PublicDayPlace {
 }
 
 export interface ItineraryDay {
+  routePin?: { latitude: number; longitude: number } | null;
   day: number;
   title: string;
   description: string;
