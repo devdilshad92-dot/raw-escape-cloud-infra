@@ -16,7 +16,11 @@ from app.integrations.whatsapp.client import (
 from app.main import app
 from app.models import AdminRoleSlug, AuditLog, Batch, BatchWaitlistEntry, Booking
 from app.services.booking import release_expired_reservations
-from app.services.waitlist import notify_open_waitlists, notify_waitlist_for_batch
+from app.services.waitlist import (
+    expire_waitlist_offers,
+    notify_open_waitlists,
+    notify_waitlist_for_batch,
+)
 from tests.test_promo_codes import BOOKINGS_URL, _auth_headers, _batch, _booking_payload
 
 
@@ -25,17 +29,25 @@ class FakeNotifier:
 
     def __init__(self, *, fail: bool = False) -> None:
         self.sent: list[tuple[str, int]] = []
+        self.offer_urls: dict[str, str | None] = {}
         self.fail = fail
 
     async def send_booking_confirmation(self, booking: Any) -> NotificationResult:
         raise AssertionError("not used")
 
     async def send_waitlist_seats_available(
-        self, entry: BatchWaitlistEntry, *, trip_title: str, batch_code: str, seats_left: int
+        self,
+        entry: BatchWaitlistEntry,
+        *,
+        trip_title: str,
+        batch_code: str,
+        seats_left: int,
+        offer_url: str | None = None,
     ) -> NotificationResult:
         if self.fail:
             raise RuntimeError("provider down")
         self.sent.append((entry.email, seats_left))
+        self.offer_urls[entry.email] = offer_url
         return NotificationResult(sent=True, channel="whatsapp", template_name="t")
 
 
@@ -161,25 +173,27 @@ async def test_notifies_in_join_order_within_free_seats_and_only_once(
     batch.booked_seats = 7  # three seats reopen
     await db_session.commit()
     assert await notify_waitlist_for_batch(db_session, batch.id, notifier=notifier) == 2
-    assert notifier.sent == [("a@example.com", 3), ("c@example.com", 3)]
+    assert notifier.sent == [("a@example.com", 2), ("c@example.com", 1)]
 
-    # A and C keep priority during the grace window, so B is not alerted yet.
+    # A and C hold all 3 free seats, so B is not offered yet.
     assert await notify_waitlist_for_batch(db_session, batch.id, notifier=notifier) == 0
     statuses = {
-        e.email: e.notification_status
+        e.email: (e.offer_status, e.notification_status)
         for e in (await db_session.execute(select(BatchWaitlistEntry))).scalars()
     }
     assert statuses == {
-        "a@example.com": "sent:whatsapp",
-        "b@example.com": None,
-        "c@example.com": "sent:whatsapp",
+        "a@example.com": ("OFFERED", "sent:whatsapp"),
+        "b@example.com": ("WAITING", None),
+        "c@example.com": ("OFFERED", "sent:whatsapp"),
     }
 
-    # Once the window passes, the still-free seats go to B; A and C are never re-alerted.
+    # Once A and C's offers expire, their 3 held seats reopen for B; A and C are not re-offered.
+    past = datetime.now(UTC) - timedelta(minutes=1)
     for entry in (await db_session.execute(select(BatchWaitlistEntry))).scalars():
-        if entry.notified_at is not None:
-            entry.notified_at = datetime.now(UTC) - timedelta(hours=3)
+        if entry.offer_status == "OFFERED":
+            entry.offer_expires_at = past
     await db_session.commit()
+    assert await expire_waitlist_offers(db_session) == 2
     assert await notify_waitlist_for_batch(db_session, batch.id, notifier=notifier) == 1
     assert notifier.sent[-1] == ("b@example.com", 3)
 
@@ -251,7 +265,7 @@ async def test_public_cancellation_notifies_waitlist(
     )
 
     assert cancel.status_code == 200
-    assert notifier.sent == [("rahul@example.com", 2)]
+    assert notifier.sent == [("rahul@example.com", 1)]
 
 
 @pytest.mark.asyncio
@@ -279,7 +293,7 @@ async def test_admin_cancellation_and_capacity_increase_notify_waitlist(
         f"/api/admin/batches/{batch.id}", json={"totalSeats": 4}, headers=headers
     )
     assert res.status_code == 200, res.text
-    assert notifier.sent[-1] == ("b@example.com", 4)
+    assert notifier.sent[-1] == ("b@example.com", 2)
 
 
 # ---------------------------------------------------------------- admin
@@ -304,6 +318,10 @@ async def test_admin_lists_and_deletes_entries(
     assert body[0]["tripTitle"] == "Netravathi Peak"
     assert body[0]["seatsLeft"] == 0
     assert body[0]["notificationStatus"] is None
+    assert body[0]["offerStatus"] == "WAITING"
+    assert body[0]["offeredAt"] is None
+    assert body[0]["offerExpiresAt"] is None
+    assert body[0]["offerBookingReference"] is None
 
     deleted = await client.delete(f"/api/admin/waitlist/{entry.id}", headers=ops)
     assert deleted.status_code == 204
