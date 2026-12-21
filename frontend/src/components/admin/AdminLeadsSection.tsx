@@ -245,6 +245,7 @@ export function AdminLeadsSection({
   const [mobileColumn, setMobileColumn] = useState<LeadStatus>('NEW');
   const [filtersOpen, setFiltersOpen] = useState(false);
 
+  const [channel, setChannel] = useState('');
   const [filterKey, setFilterKey] = useState<FilterKey>('HOT');
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
@@ -269,6 +270,7 @@ export function AdminLeadsSection({
 
   const activeFilters: AdminLeadFilters = {
     ...(FILTERS.find((option) => option.key === filterKey)?.filters ?? {}),
+    sourceChannel: channel || undefined,
     search: appliedSearch || undefined,
   };
   const filtersKey = JSON.stringify(activeFilters);
@@ -675,11 +677,21 @@ export function AdminLeadsSection({
 
       <DirectEnquiry trips={trips} getToken={getToken} onSaved={(phone) => {
         setFilterKey('ALL');
+        setChannel('');
         setSearch(phone);
         setAppliedSearch(phone);
         setCurrentPage(1);
         if (filterKey === 'ALL' && appliedSearch === phone) void load();
       }} />
+
+      <label className="flex flex-wrap items-center gap-3 text-sm font-semibold text-admin-gray-900">
+        Lead source
+        <select className="min-h-[44px] rounded-lg border border-admin-gray-300 bg-white px-3"
+          value={channel} onChange={event => { setChannel(event.target.value); setCurrentPage(1); }}>
+          <option value="">All sources</option>
+          {Object.entries(CHANNEL_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+      </label>
 
       {/* Filters & search (collapsed behind one button on mobile) */}
       <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
