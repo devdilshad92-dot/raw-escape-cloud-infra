@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MotionConfig } from 'framer-motion';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { vi } from 'vitest';
+import { rememberHold } from '../src/utils/checkoutHold';
 import { CheckoutPage } from '../src/pages/CheckoutPage';
 import type { BookingReservation, PaymentOrder, PaymentVerifyResult } from '../src/types/booking';
 import type { SiteSettings, TripBatchCardData, TripDetail } from '../src/types/landing';
@@ -146,6 +147,37 @@ function renderCheckout(batchId = 'batch-uuid-38') {
     </MotionConfig>,
   );
 }
+
+afterEach(() => sessionStorage.clear());
+
+it('rechecks ownership after refresh and resumes the group without allocating seats again', async () => {
+  const booking = makeReservation({ status: 'PAYMENT_PENDING', lookupToken: null });
+  rememberHold({ ...booking, lookupToken: 'private-token' });
+  const stored = JSON.stringify(sessionStorage);
+  expect(stored).not.toContain('private-token');
+  expect(stored).not.toContain(booking.leadEmail);
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const url = String(input);
+    if (url.includes('/bookings/')) {
+      const email = new Headers(init?.headers).get('X-Booking-Email');
+      if (email !== booking.leadEmail) return new Response('{}', { status: 404 });
+      return Response.json(booking);
+    }
+    if (url.includes('/batches')) return Response.json(MOCK_BATCH_CARDS);
+    if (url.includes('/trips/')) return Response.json(MOCK_TRIP_DETAIL);
+    return Response.json(MOCK_SETTINGS);
+  });
+  renderCheckout();
+  const field = await screen.findByLabelText('Booking email');
+  fireEvent.change(field, { target: { value: 'wrong@example.com' } });
+  fireEvent.click(screen.getByText('Resume reservation'));
+  expect(await screen.findByRole('alert')).toHaveTextContent(/retrieve your hold/);
+  fireEvent.change(field, { target: { value: booking.leadEmail } });
+  fireEvent.click(screen.getByText('Resume reservation'));
+  expect(await screen.findByText('Pay ₹5,198 with Razorpay')).toBeInTheDocument();
+  expect(fetchSpy.mock.calls.some(([url]) => String(url).endsWith('/bookings'))).toBe(false);
+  fetchSpy.mockRestore();
+});
 
 describe('CheckoutPage', () => {
   afterEach(() => {
