@@ -255,22 +255,44 @@ async def convert_leads_for_booking(
     raw_phone: str | None,
     *,
     customer_id: uuid.UUID | None = None,
-) -> None:
-    """Mark open leads with this phone CONVERTED. Runs inside the booking transaction."""
+    trip_slug: str | None = None,
+) -> list[uuid.UUID]:
+    """Mark open leads for this phone and trip (or untargeted) CONVERTED.
+
+    Runs inside the booking transaction and returns the converted lead ids.
+    """
     e164 = to_e164(raw_phone or "")
     if e164 is None:
-        return
+        return []
+    trip_filter = (
+        EnquiryLead.interested_trip_slug.is_(None)
+        if trip_slug is None
+        else or_(
+            EnquiryLead.interested_trip_slug == trip_slug,
+            EnquiryLead.interested_trip_slug.is_(None),
+        )
+    )
+    predicate = (
+        EnquiryLead.phone == e164,
+        EnquiryLead.status.in_(_OPEN_STATUSES),
+        trip_filter,
+    )
+    lead_ids = list((await db.scalars(select(EnquiryLead.id).where(*predicate))).all())
+    if not lead_ids:
+        return []
     values: dict[str, Any] = {
         "status": LeadStatus.CONVERTED.value,
         "updated_at": datetime.now(UTC),
     }
     if customer_id is not None:
         values["customer_id"] = customer_id
-    await db.execute(
+    result = await db.execute(
         update(EnquiryLead)
-        .where(EnquiryLead.phone == e164, EnquiryLead.status.in_(_OPEN_STATUSES))
+        .where(EnquiryLead.id.in_(lead_ids), *predicate)
         .values(**values)
+        .returning(EnquiryLead.id)
     )
+    return list(result.scalars().all())
 
 
 async def list_admin_leads(

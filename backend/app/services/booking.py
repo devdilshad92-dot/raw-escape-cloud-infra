@@ -535,6 +535,10 @@ async def create_seat_reservation(
     )
     batch = batch_res.scalar_one_or_none()
     effective_key = idempotency_key or payload.idempotency_key
+    if effective_key and effective_key.startswith("desk:"):
+        raise AppError(
+            "This idempotency key prefix is reserved.", status_code=422, code="validation_error"
+        )
     if effective_key:
         existing = await _load_booking_with_relations(db, idempotency_key=effective_key)
         if existing is not None:
@@ -723,7 +727,14 @@ async def create_seat_reservation(
 
     db.add(booking)
     await link_customer(db, booking)
-    await convert_leads_for_booking(db, booking.lead_phone, customer_id=booking.customer_id)
+    converted_lead_ids = await convert_leads_for_booking(
+        db,
+        booking.lead_phone,
+        customer_id=booking.customer_id,
+        trip_slug=batch.trip.slug,
+    )
+    if len(converted_lead_ids) == 1:
+        booking.enquiry_lead_id = converted_lead_ids[0]
     await db.commit()
 
     loaded = await _load_booking_with_relations(db, booking_id=booking.id)
