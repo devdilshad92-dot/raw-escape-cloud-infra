@@ -1,13 +1,14 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminLeadsSection } from '../src/components/admin/AdminLeadsSection';
-import { exportAdminLeads, fetchAdminLeads, updateAdminLead } from '../src/services/adminCmsApi';
+import { exportAdminLeads, fetchAdminLeads, saveDeskEnquiry, updateAdminLead } from '../src/services/adminCmsApi';
 import type { AdminLead } from '../src/types/admin';
 import { getAllowedTabs } from '../src/utils/adminRoles';
 import { saveBlob } from '../src/utils/download';
 
 vi.mock('../src/services/adminCmsApi', () => ({
   fetchAdminLeads: vi.fn(),
+  saveDeskEnquiry: vi.fn(),
   updateAdminLead: vi.fn(),
   exportAdminLeads: vi.fn(),
 }));
@@ -48,6 +49,29 @@ describe('Admin Leads tab', () => {
     expect(getAllowedTabs('super_admin')).toContain('leads');
     expect(getAllowedTabs('content_manager')).not.toContain('leads');
     expect(getAllowedTabs('finance_manager')).not.toContain('leads');
+  });
+
+  it('combines source with priority and finds a saved DM even outside those filters', async () => {
+    vi.mocked(saveDeskEnquiry).mockResolvedValue(LEAD);
+    render(<AdminLeadsSection getToken={getToken} />);
+    await screen.findByTestId('lead-row');
+    fireEvent.change(screen.getByLabelText('Lead source'), { target: { value: 'INSTAGRAM' } });
+    await waitFor(() => expect(fetchAdminLeads).toHaveBeenLastCalledWith('tok', {
+      score: 'HOT', sourceChannel: 'INSTAGRAM',
+    }));
+    fireEvent.click(screen.getByText(/Log a DM/));
+    const link = screen.getByLabelText('Enquiry link') as HTMLInputElement;
+    expect(link.value).toContain('source=instagram');
+    fireEvent.click(screen.getByRole('button', { name: 'WhatsApp' }));
+    expect(link.value).toContain('source=whatsapp');
+    fireEvent.change(screen.getByLabelText('Traveller name'), { target: { value: LEAD.fullName } });
+    fireEvent.change(screen.getByLabelText('Contact number'), { target: { value: LEAD.phone } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save enquiry' }));
+    await waitFor(() => expect(saveDeskEnquiry).toHaveBeenCalledWith('tok', expect.objectContaining({
+      sourceChannel: 'WHATSAPP', fullName: LEAD.fullName, phone: LEAD.phone,
+    })));
+    await waitFor(() => expect(fetchAdminLeads).toHaveBeenLastCalledWith('tok', { search: LEAD.phone }));
+    expect(link.value).not.toContain(LEAD.phone);
   });
 
   it('opens on hot leads and refetches with each filter and search', async () => {
