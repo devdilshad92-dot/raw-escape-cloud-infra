@@ -524,3 +524,169 @@ async def test_collection_refused_on_cancelled_booking_and_credit_guarded(
         select(func.sum(BookingShare.paid_inr)).where(BookingShare.booking_id == booking_id)
     )
     assert paid == 0
+
+
+@pytest.fixture
+def _webhook_secret(monkeypatch: pytest.MonkeyPatch):
+    from app.core.config import get_settings
+
+    monkeypatch.setenv("RAZORPAY_KEY_SECRET", "rzp_test_secret_split")
+    monkeypatch.setenv("RAZORPAY_WEBHOOK_SECRET", "rzp_webhook_secret_split")
+    get_settings.cache_clear()
+    yield "rzp_webhook_secret_split"
+    get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_delayed_online_balance_capture_is_spread_across_the_split(
+    client: AsyncClient, db_session: AsyncSession, _webhook_secret: str
+) -> None:
+    import hashlib
+    import hmac
+    import json
+
+    _, _, booking = await _seed_group_booking(
+        db_session, seat_count=2, total_amount_inr=6000, balance_due_inr=4000
+    )
+    booking_id = booking.id
+    order_id = f"order_split_{uuid.uuid4().hex[:10]}"
+    db_session.add(
+        Payment(
+            booking_id=booking_id,
+            provider="razorpay",
+            provider_order_id=order_id,
+            amount_paise=400000,
+            currency="INR",
+            status="CREATED",
+            purpose=PaymentPurpose.BALANCE.value,
+        )
+    )
+    await db_session.commit()
+    ops_headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.OPERATIONS_MANAGER)
+    split = await client.post(f"/api/admin/bookings/{booking_id}/split", headers=ops_headers)
+    assert split.status_code == 201, split.text
+
+    body = json.dumps(
+        {
+            "event": "payment.captured",
+            "payload": {
+                "payment": {
+                    "entity": {
+                        "id": "pay_split_late",
+                        "order_id": order_id,
+                        "amount": 400000,
+                        "currency": "INR",
+                    }
+                }
+            },
+        }
+    ).encode("utf-8")
+    sig = hmac.new(_webhook_secret.encode(), body, hashlib.sha256).hexdigest()
+    wh = await client.post(
+        "/api/webhooks/razorpay",
+        content=body,
+        headers={"X-Razorpay-Signature": sig, "X-Razorpay-Event-Id": "evt_split_late"},
+    )
+    assert wh.status_code == 200, wh.text
+
+    row = await db_session.get(Booking, booking_id, populate_existing=True)
+    assert row is not None and row.balance_due_inr == 0
+    shares = (
+        (
+            await db_session.execute(
+                select(BookingShare)
+                .where(BookingShare.booking_id == booking_id)
+                .execution_options(populate_existing=True)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    assert sorted(s.paid_inr for s in shares) == [2000, 2000]
+    allocated = await db_session.scalar(
+        select(func.sum(PaymentAllocation.amount_inr))
+        .join(Payment, Payment.id == PaymentAllocation.payment_id)
+        .where(Payment.provider_order_id == order_id)
+    )
+    assert allocated == 4000
+
+
+@pytest.mark.asyncio
+async def test_replay_must_match_exactly_and_works_after_cancellation(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    _, _, booking = await _seed_group_booking(
+        db_session, seat_count=2, total_amount_inr=6000, balance_due_inr=4000
+    )
+    booking_id = booking.id
+    ops_headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.OPERATIONS_MANAGER)
+    split = (
+        await client.post(f"/api/admin/bookings/{booking_id}/split", headers=ops_headers)
+    ).json()
+    share_id = split["shares"][0]["id"]
+    key = f"rp-{uuid.uuid4().hex[:12]}"
+    url = f"/api/admin/bookings/{booking_id}/split/collections"
+    body = {
+        "method": "UPI",
+        "payerLabel": "Company X",
+        "allocations": [{"shareId": share_id, "amountInr": 1000}],
+    }
+    first = await client.post(url, headers={**ops_headers, "Idempotency-Key": key}, json=body)
+    assert first.status_code == 201, first.text
+
+    changed_payer = await client.post(
+        url, headers={**ops_headers, "Idempotency-Key": key}, json={**body, "payerLabel": "Other"}
+    )
+    assert changed_payer.status_code == 409
+    as_spread = await client.post(
+        url,
+        headers={**ops_headers, "Idempotency-Key": key},
+        json={"method": "UPI", "payerLabel": "Company X", "spreadAmountInr": 1000},
+    )
+    assert as_spread.status_code == 409
+
+    cancel = await client.patch(
+        f"/api/admin/bookings/{booking_id}/status",
+        headers=ops_headers,
+        json={"status": "CANCELLED", "reason": "Group called off"},
+    )
+    assert cancel.status_code == 409
+    assert cancel.json()["error"]["code"] == "split_active"
+
+    row = await db_session.get(Booking, booking_id, populate_existing=True)
+    assert row is not None
+    row.status = BookingStatus.CANCELLED.value
+    await db_session.commit()
+    replay = await client.post(url, headers={**ops_headers, "Idempotency-Key": key}, json=body)
+    assert replay.status_code == 200, replay.text
+    count = await db_session.scalar(
+        select(func.count(Payment.id)).where(
+            Payment.booking_id == booking_id, Payment.idempotency_key == key
+        )
+    )
+    assert count == 1
+
+
+@pytest.mark.asyncio
+async def test_start_split_waits_for_an_authorized_payment(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    _, _, booking = await _seed_group_booking(
+        db_session, seat_count=2, total_amount_inr=6000, balance_due_inr=4000
+    )
+    db_session.add(
+        Payment(
+            booking_id=booking.id,
+            provider="razorpay",
+            provider_order_id=f"order_auth_{uuid.uuid4().hex[:10]}",
+            amount_paise=400000,
+            currency="INR",
+            status="AUTHORIZED",
+            purpose=PaymentPurpose.BALANCE.value,
+        )
+    )
+    await db_session.commit()
+    ops_headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.OPERATIONS_MANAGER)
+    res = await client.post(f"/api/admin/bookings/{booking.id}/split", headers=ops_headers)
+    assert res.status_code == 409
+    assert "still being confirmed" in res.json()["error"]["message"]
