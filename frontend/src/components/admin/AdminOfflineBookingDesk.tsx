@@ -149,6 +149,7 @@ export function AdminOfflineBookingDesk({
   const [leadIdProofType, setLeadIdProofType] = useState<IdProofType | ''>('');
   const [leadIdProofNumber, setLeadIdProofNumber] = useState('');
   const [seatCount, setSeatCount] = useState(1);
+  const [complimentarySeats, setComplimentarySeats] = useState(0);
   const [rosterPage, setRosterPage] = useState(0);
   const [amountPaidInr, setAmountPaidInr] = useState('');
   const [referral, setReferral] = useState('');
@@ -240,11 +241,21 @@ export function AdminOfflineBookingDesk({
     setLeadPhone(toLocalDigits(local, code));
     setLeadEmail(prefill.email);
     setSeatCount(Math.max(1, Math.min(MAX_STAFF_SEATS, prefill.seatCount)));
+    setComplimentarySeats(
+      Math.max(0, Math.min(Math.max(0, prefill.seatCount - 1), prefill.complimentarySeats ?? 0)),
+    );
     setRosterPage(0);
     setCoTravelers([]);
     setBookingSource(prefill.bookingSource);
     setReferral(prefill.referral);
     if (prefill.batchId) setBatchId(prefill.batchId);
+    if (prefill.quotationId) {
+      setPackageId('');
+      setGearQuantities({});
+      setManualDiscountInr('');
+      setManualDiscountReason('');
+      setRedeemPoints('');
+    }
     idempotencyKeyRef.current = null;
     setCreated(null);
     setError(null);
@@ -362,19 +373,22 @@ export function AdminOfflineBookingDesk({
     : 0;
   const exceedsCapacity = seatCount > seatsLeft && !(canOverbook && allowOverbook);
 
+  const isQuoted = Boolean(activePrefill?.quotationId);
+  const chargeableSeats = Math.max(1, seatCount - complimentarySeats);
   const unitPrice = activePackage?.priceInr ?? selectedBatch?.priceInr ?? 0;
-  const subtotal = unitPrice * seatCount;
+  const subtotal = unitPrice * (isQuoted ? seatCount : chargeableSeats);
   const groupDiscount =
+    !isQuoted &&
     !groupDiscountsPaused &&
     selectedTrip?.groupDiscountMinSeats &&
     selectedTrip?.groupDiscountPercent &&
-    seatCount >= selectedTrip.groupDiscountMinSeats
+    chargeableSeats >= selectedTrip.groupDiscountMinSeats
       ? Math.floor((subtotal * selectedTrip.groupDiscountPercent) / 100)
       : 0;
-  const gearList = gearSelections(selectedTrip?.gearItems, gearQuantities);
-  const addons = addonsTotal(estimateGearAddons(selectedTrip?.gearItems, gearList));
-  const discountVal = Math.max(0, Number.parseInt(manualDiscountInr || '0', 10) || 0);
-  const loyalty = lookupResult?.loyalty ?? null;
+  const gearList = isQuoted ? [] : gearSelections(selectedTrip?.gearItems, gearQuantities);
+  const addons = isQuoted ? 0 : addonsTotal(estimateGearAddons(selectedTrip?.gearItems, gearList));
+  const discountVal = isQuoted ? 0 : Math.max(0, Number.parseInt(manualDiscountInr || '0', 10) || 0);
+  const loyalty = isQuoted ? null : (lookupResult?.loyalty ?? null);
   const pointsVal = loyalty ? Number.parseInt(redeemPoints || '0', 10) || 0 : 0;
   // toFixed removes floating-point noise (100 × 0.29) before rounding down like the server.
   const pointsInr = loyalty
@@ -397,15 +411,18 @@ export function AdminOfflineBookingDesk({
             : pointsInr > pointsCapInr
               ? `Points can cover at most ${formatInr(pointsCapInr)} of this booking.`
               : null;
-  const estimatedTotal = Math.max(
-    0,
-    subtotal - groupDiscount - discountVal - (pointsError ? 0 : pointsInr) + addons,
-  );
+  const estimatedTotal = isQuoted
+    ? Math.max(0, activePrefill?.quoteTotalInr ?? 0)
+    : Math.max(
+        0,
+        subtotal - groupDiscount - discountVal - (pointsError ? 0 : pointsInr) + addons,
+      );
   const paidVal = Math.max(0, Number.parseInt(amountPaidInr || '0', 10) || 0);
 
   const setSeatsClamped = (value: number) => {
     const next = Math.max(1, Math.min(MAX_STAFF_SEATS, value));
     setSeatCount(next);
+    setComplimentarySeats((prev) => Math.min(prev, Math.max(0, next - 1)));
     setCoTravelers((prev) => prev.slice(0, next - 1));
     setRosterPage((page) => (page * ROSTER_PAGE >= next - 1 ? 0 : page));
   };
@@ -428,6 +445,7 @@ export function AdminOfflineBookingDesk({
     setLeadIdProofType('');
     setLeadIdProofNumber('');
     setSeatCount(1);
+    setComplimentarySeats(0);
     setRosterPage(0);
     setAmountPaidInr('');
     setReferral('');
@@ -671,21 +689,23 @@ export function AdminOfflineBookingDesk({
           bookingSource,
           leadReferralSource: referral.trim() || null,
           seatCount,
+          complimentarySeats,
           leadName: leadName.trim(),
           leadEmail: leadEmail.trim().toLowerCase(),
           leadPhone: fullPhone,
           pickupPoint: pickupPoint.trim() || null,
-          packageId: activePackage?.id ?? null,
-          gear: gearList,
+          packageId: isQuoted ? null : (activePackage?.id ?? null),
+          gear: isQuoted ? [] : gearList,
           travelers,
-          manualDiscountInr: discountVal,
-          manualDiscountReason: manualDiscountReason.trim() || null,
-          redeemPoints: pointsVal,
+          manualDiscountInr: isQuoted ? 0 : discountVal,
+          manualDiscountReason: isQuoted ? null : (manualDiscountReason.trim() || null),
+          redeemPoints: isQuoted ? 0 : pointsVal,
           amountPaidInr: paidVal,
           paymentMethod,
           offlinePaymentNote: offlinePaymentNote.trim() || null,
           allowOverbook: canOverbook && allowOverbook,
           enquiryLeadId: activePrefill?.leadId ?? null,
+          quotationId: activePrefill?.quotationId ?? null,
         },
         idempotencyKey,
       );
@@ -846,12 +866,29 @@ export function AdminOfflineBookingDesk({
               {activePrefill && (
                 <div
                   role="status"
+                  data-testid={isQuoted ? 'quoted-price-banner' : undefined}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-admin-gray-200 bg-admin-gold-50 px-3 py-2 text-sm text-admin-gold-800"
                 >
                   <span>
-                    Prefilled from {activePrefill.waitlistId ? 'waitlist' : 'lead'}:{' '}
-                    <span className="font-semibold">{activePrefill.leadName}</span>
-                    {activePrefill.batchId === null && ' · pick a batch'}
+                    {isQuoted ? (
+                      <>
+                        Quoted price{' '}
+                        <span className="font-semibold tabular-nums">
+                          {formatInr(activePrefill.quoteTotalInr ?? 0)}
+                        </span>{' '}
+                        for {seatCount} {seatCount === 1 ? 'traveller' : 'travellers'}
+                        {complimentarySeats > 0 ? ` (${complimentarySeats} complimentary)` : ''} (
+                        {activePrefill.quotationReference ?? activePrefill.quotationId} rev{' '}
+                        {activePrefill.quotationRevision ?? 1})
+                        {activePrefill.batchId === null && ' · pick a batch'}
+                      </>
+                    ) : (
+                      <>
+                        Prefilled from {activePrefill.waitlistId ? 'waitlist' : 'lead'}:{' '}
+                        <span className="font-semibold">{activePrefill.leadName}</span>
+                        {activePrefill.batchId === null && ' · pick a batch'}
+                      </>
+                    )}
                   </span>
                   <button
                     type="button"
@@ -1016,7 +1053,7 @@ export function AdminOfflineBookingDesk({
                 <div className={LABEL}>
                   <span id="offline-seats-label">Seats</span>
                   <div className="flex items-center rounded-xl border border-admin-gray-200 bg-white" role="group" aria-labelledby="offline-seats-label">
-                    <button type="button" onClick={() => changeSeats(-1)} disabled={seatCount <= 1} aria-label="Remove seat" className="min-h-[44px] min-w-[44px] text-xl text-admin-gray-900 disabled:opacity-40">
+                    <button type="button" onClick={() => changeSeats(-1)} disabled={isQuoted || seatCount <= 1} aria-label="Remove seat" className="min-h-[44px] min-w-[44px] text-xl text-admin-gray-900 disabled:opacity-40">
                       −
                     </button>
                     <input
@@ -1025,15 +1062,16 @@ export function AdminOfflineBookingDesk({
                       min={1}
                       max={MAX_STAFF_SEATS}
                       aria-label="Seats"
+                      disabled={isQuoted}
                       value={seatCount}
                       onChange={(e) => {
                         const parsed = Number.parseInt(e.target.value, 10);
                         if (Number.isFinite(parsed)) setSeatsClamped(parsed);
                       }}
-                      className="min-h-[44px] w-14 flex-1 bg-transparent text-center text-base font-semibold tabular-nums text-admin-gray-900 focus:outline-none"
+                      className="min-h-[44px] w-14 flex-1 bg-transparent text-center text-base font-semibold tabular-nums text-admin-gray-900 focus:outline-none disabled:opacity-60"
                     />
                     <span className="sr-only" aria-live="polite">{seatCount} seats</span>
-                    <button type="button" onClick={() => changeSeats(1)} disabled={seatCount >= MAX_STAFF_SEATS} aria-label="Add seat" className="min-h-[44px] min-w-[44px] text-xl text-admin-gray-900 disabled:opacity-40">
+                    <button type="button" onClick={() => changeSeats(1)} disabled={isQuoted || seatCount >= MAX_STAFF_SEATS} aria-label="Add seat" className="min-h-[44px] min-w-[44px] text-xl text-admin-gray-900 disabled:opacity-40">
                       +
                     </button>
                   </div>
@@ -1301,7 +1339,7 @@ export function AdminOfflineBookingDesk({
                     Lead Email
                     <input className={INPUT} type="email" inputMode="email" value={leadEmail} onChange={(e) => setLeadEmail(e.target.value)} />
                   </label>
-                  {packages.length > 0 && (
+                  {!isQuoted && packages.length > 0 && (
                     <label className={LABEL}>
                       Package Tier
                       <select className={INPUT} value={activePackage?.id ?? ''} onChange={(e) => setPackageId(e.target.value)}>
@@ -1323,14 +1361,36 @@ export function AdminOfflineBookingDesk({
                       ))}
                     </select>
                   </label>
-                  <label className={LABEL}>
-                    Manual Discount (₹)
-                    <input className={`${INPUT} tabular-nums`} inputMode="numeric" value={manualDiscountInr} onChange={(e) => setManualDiscountInr(e.target.value.replace(/[^\d]/g, ''))} />
-                  </label>
-                  <label className={LABEL}>
-                    Discount Reason
-                    <input className={INPUT} maxLength={200} value={manualDiscountReason} onChange={(e) => setManualDiscountReason(e.target.value)} />
-                  </label>
+                  {!isQuoted && (
+                    <>
+                      <label className={LABEL}>
+                        Complimentary seats
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={Math.max(0, seatCount - 1)}
+                          className={`${INPUT} tabular-nums`}
+                          value={complimentarySeats}
+                          onChange={(e) => {
+                            const parsed = Number.parseInt(e.target.value || '0', 10);
+                            const next = Number.isFinite(parsed)
+                              ? Math.max(0, Math.min(Math.max(0, seatCount - 1), parsed))
+                              : 0;
+                            setComplimentarySeats(next);
+                          }}
+                        />
+                      </label>
+                      <label className={LABEL}>
+                        Manual Discount (₹)
+                        <input className={`${INPUT} tabular-nums`} inputMode="numeric" value={manualDiscountInr} onChange={(e) => setManualDiscountInr(e.target.value.replace(/[^\d]/g, ''))} />
+                      </label>
+                      <label className={LABEL}>
+                        Discount Reason
+                        <input className={INPUT} maxLength={200} value={manualDiscountReason} onChange={(e) => setManualDiscountReason(e.target.value)} />
+                      </label>
+                    </>
+                  )}
                   <label className={LABEL}>
                     Pickup Point
                     <input className={INPUT} maxLength={150} value={pickupPoint} onChange={(e) => setPickupPoint(e.target.value)} />
@@ -1339,7 +1399,7 @@ export function AdminOfflineBookingDesk({
                     Payment Note
                     <input className={INPUT} maxLength={300} value={offlinePaymentNote} onChange={(e) => setOfflinePaymentNote(e.target.value)} />
                   </label>
-                  {selectedTrip?.gearItems && selectedTrip.gearItems.length > 0 && (
+                  {!isQuoted && selectedTrip?.gearItems && selectedTrip.gearItems.length > 0 && (
                     <div className="space-y-2 min-[400px]:col-span-2">
                       <p className="text-xs font-semibold text-admin-gray-500">Gear Add-ons</p>
                       {selectedTrip.gearItems.map((item) => (

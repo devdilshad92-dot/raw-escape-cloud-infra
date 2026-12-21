@@ -1025,7 +1025,17 @@ export function AdminDashboardPage() {
                             bookingSource: 'WHATSAPP',
                             referral: '',
                             leadId: quotation.leadId ?? undefined,
+                            quotationId: quotation.id,
+                            quotationReference: quotation.reference,
+                            quotationRevision: quotation.revision,
+                            quoteTotalInr: quotation.totalInr,
+                            complimentarySeats: quotation.complimentarySeats ?? 0,
                           })
+                      : undefined
+                  }
+                  onOpenBooking={
+                    capabilities.canViewBookings
+                      ? (bookingId) => openTab('bookings', { bookingId })
                       : undefined
                   }
                 />
