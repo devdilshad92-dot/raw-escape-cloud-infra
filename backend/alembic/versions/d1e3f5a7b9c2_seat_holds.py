@@ -108,6 +108,16 @@ def downgrade() -> None:
         WHERE b.id = held.batch_id
         """
     )
+    # Seats returned above may reopen departures that the holds had filled.
+    op.execute(
+        """
+        UPDATE batches
+        SET status = 'OPEN'
+        WHERE status = 'FULL'
+          AND total_seats > booked_seats + reserved_seats + blocked_seats
+          AND id IN (SELECT DISTINCT batch_id FROM seat_holds WHERE status = 'ACTIVE')
+        """
+    )
     op.drop_index(op.f("ix_seat_holds_status_expires_at"), table_name="seat_holds")
     op.drop_index(op.f("ix_seat_holds_batch_id"), table_name="seat_holds")
     op.drop_table("seat_holds")

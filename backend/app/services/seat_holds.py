@@ -252,10 +252,10 @@ async def extend_hold(
     ).scalar_one_or_none()
     if hold is None:
         raise NotFoundError("Seat hold was not found.")
-    if hold.status != "ACTIVE":
+    now = datetime.now(UTC)
+    if hold.status != "ACTIVE" or _as_utc(hold.expires_at) <= now:
         raise ConflictError("Only active seat holds can be extended.")
 
-    now = datetime.now(UTC)
     expires_utc = _validate_expires_at(new_expires_at, batch, now)
     previous_expires = _as_utc(hold.expires_at)
     hold.expires_at = expires_utc

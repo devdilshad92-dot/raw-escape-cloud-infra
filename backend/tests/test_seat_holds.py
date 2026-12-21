@@ -344,3 +344,141 @@ async def test_batch_edit_cannot_lower_blocked_seats_below_active_holds(
     )
     assert res.status_code == 409
     assert res.json()["error"]["message"] == "40 seat(s) are held for groups. Release a hold first."
+
+
+async def _make_hold(client: AsyncClient, headers: dict, batch: Batch, seats: int) -> str:
+    res = await client.post(
+        SEAT_HOLDS_URL,
+        json={
+            "batchId": str(batch.id),
+            "label": "Review College",
+            "seats": seats,
+            "expiresAt": _future_expiry(batch, days=2),
+        },
+        headers=headers,
+    )
+    assert res.status_code == 201, res.text
+    return res.json()["id"]
+
+
+def _desk(batch: Batch, hold_id: str, seats: int) -> dict:
+    return {
+        "batchId": str(batch.id),
+        "bookingSource": "WHATSAPP",
+        "seatCount": seats,
+        "leadName": "Dr. Anu",
+        "leadPhone": "+919845012345",
+        "amountPaidInr": 0,
+        "seatHoldId": hold_id,
+    }
+
+
+@pytest.mark.asyncio
+async def test_trek_leader_and_finance_cannot_list_or_convert_holds(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    batch = await _batch(db_session, slug="hold-rbac-trip", seats=60)
+    ops_headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.OPERATIONS_MANAGER)
+    leader_headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.TREK_LEADER)
+    finance_headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.FINANCE_MANAGER)
+    hold_id = await _make_hold(client, ops_headers, batch, 20)
+
+    listed = await client.get(SEAT_HOLDS_URL, headers=leader_headers)
+    assert listed.status_code == 403
+
+    converted = await client.post(
+        OFFLINE_BOOKING_URL, json=_desk(batch, hold_id, 5), headers=finance_headers
+    )
+    assert converted.status_code == 403
+    hold = await db_session.get(SeatHold, uuid.UUID(hold_id), populate_existing=True)
+    assert hold is not None and hold.status == "ACTIVE"
+
+
+@pytest.mark.asyncio
+async def test_time_expired_hold_cannot_be_converted_or_extended(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    batch = await _batch(db_session, slug="hold-stale-trip", seats=60)
+    ops_headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.OPERATIONS_MANAGER)
+    hold_id = await _make_hold(client, ops_headers, batch, 20)
+    hold = await db_session.get(SeatHold, uuid.UUID(hold_id))
+    assert hold is not None
+    hold.expires_at = datetime.now(UTC) - timedelta(minutes=1)  # worker has not run yet
+    await db_session.commit()
+
+    converted = await client.post(
+        OFFLINE_BOOKING_URL, json=_desk(batch, hold_id, 5), headers=ops_headers
+    )
+    assert converted.status_code == 409
+    extended = await client.post(
+        f"{SEAT_HOLDS_URL}/{hold_id}/extend",
+        json={"expiresAt": _future_expiry(batch, days=3)},
+        headers=ops_headers,
+    )
+    assert extended.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_extend_validates_new_expiry(client: AsyncClient, db_session: AsyncSession) -> None:
+    batch = await _batch(db_session, slug="hold-extend-trip", seats=60)
+    ops_headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.OPERATIONS_MANAGER)
+    hold_id = await _make_hold(client, ops_headers, batch, 10)
+    past = await client.post(
+        f"{SEAT_HOLDS_URL}/{hold_id}/extend",
+        json={"expiresAt": (datetime.now(UTC) - timedelta(hours=1)).isoformat()},
+        headers=ops_headers,
+    )
+    assert past.status_code == 422
+    after_start = datetime.combine(
+        batch.start_date + timedelta(days=1), time.min, tzinfo=BUSINESS_TZ
+    )
+    late = await client.post(
+        f"{SEAT_HOLDS_URL}/{hold_id}/extend",
+        json={"expiresAt": after_start.isoformat()},
+        headers=ops_headers,
+    )
+    assert late.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_failed_conversion_rolls_back_the_hold(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    batch = await _batch(db_session, slug="hold-rollback-trip", seats=30)
+    ops_headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.OPERATIONS_MANAGER)
+    hold_id = await _make_hold(client, ops_headers, batch, 20)
+
+    # 35 seats cannot fit even with the 20 held seats returned, so the booking fails.
+    failed = await client.post(
+        OFFLINE_BOOKING_URL, json=_desk(batch, hold_id, 35), headers=ops_headers
+    )
+    assert failed.status_code == 409
+    # The test shares one session with the app; a real request session closes and rolls back.
+    await db_session.rollback()
+    hold = await db_session.get(SeatHold, uuid.UUID(hold_id), populate_existing=True)
+    await db_session.refresh(batch)
+    assert hold is not None and hold.status == "ACTIVE"
+    assert batch.blocked_seats == 20
+    assert batch.booked_seats == 0
+
+
+@pytest.mark.asyncio
+async def test_rescheduling_before_hold_expiry_is_refused(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    batch = await _batch(db_session, slug="hold-reschedule-trip", seats=60)
+    ops_headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.OPERATIONS_MANAGER)
+    hold_id = await _make_hold(client, ops_headers, batch, 10)
+    hold = await db_session.get(SeatHold, uuid.UUID(hold_id))
+    assert hold is not None
+    hold_expiry_ist = hold.expires_at.astimezone(BUSINESS_TZ).date()
+    new_start = max(today_ist() + timedelta(days=1), hold_expiry_ist)
+    if new_start >= batch.start_date:
+        pytest.skip("Fixture batch starts too soon to move earlier.")
+    res = await client.patch(
+        f"{ADMIN_BATCHES_URL}/{batch.id}",
+        json={"startDate": new_start.isoformat()},
+        headers=ops_headers,
+    )
+    assert res.status_code == 409
+    assert "seat hold" in res.json()["error"]["message"]

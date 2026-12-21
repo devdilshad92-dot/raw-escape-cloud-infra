@@ -1,7 +1,7 @@
 import re
 import secrets
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy import case, func, or_, select, update
@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.clock import today_ist
+from app.core.clock import BUSINESS_TZ, today_ist
 from app.core.config import get_settings
 from app.core.exceptions import AppError, ConflictError, ForbiddenError, NotFoundError
 from app.core.permissions import has_capability
@@ -1107,6 +1107,23 @@ async def update_admin_batch(
     if next_end < next_start:
         raise ConflictError("endDate must be on or after startDate.")
 
+    if "start_date" in changes and next_start < batch.start_date:
+        new_start_utc = datetime.combine(next_start, time.min, tzinfo=BUSINESS_TZ).astimezone(
+            UTC
+        )
+        late_hold = await db.scalar(
+            select(func.count(SeatHold.id)).where(
+                SeatHold.batch_id == batch.id,
+                SeatHold.status == "ACTIVE",
+                SeatHold.expires_at > new_start_utc,
+            )
+        )
+        if late_hold:
+            raise ConflictError(
+                "A seat hold on this departure ends after the new start date. "
+                "Shorten or release it first."
+            )
+
     next_total = changes.get("total_seats", batch.total_seats)
     next_blocked = changes.get("blocked_seats", batch.blocked_seats)
     if "total_seats" in changes and next_total < batch.seats_filled:
@@ -1559,6 +1576,11 @@ async def assign_batch_coordinator(
 _IDEMPOTENCY_KEY_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
+def _hold_expires_utc(hold: SeatHold) -> datetime:
+    expires = hold.expires_at
+    return expires if expires.tzinfo is not None else expires.replace(tzinfo=UTC)
+
+
 async def _create_offline_booking_core(
     db: AsyncSession,
     payload: AdminOfflineBookingCreateRequest,
@@ -1631,6 +1653,11 @@ async def _create_offline_booking_core(
 
     seat_hold: SeatHold | None = None
     if payload.seat_hold_id is not None:
+        if not has_capability(
+            admin, StaffCapability.MANAGE_BATCHES, {AdminRoleSlug.OPERATIONS_MANAGER}
+        ):
+            raise ForbiddenError("Only staff who manage batches can use a seat hold.")
+        await ensure_batch_access(db, admin, batch.id, message="Batch was not found.")
         seat_hold = (
             await db.execute(
                 select(SeatHold)
@@ -1643,6 +1670,7 @@ async def _create_offline_booking_core(
             seat_hold is None
             or seat_hold.batch_id != batch.id
             or seat_hold.status != "ACTIVE"
+            or _hold_expires_utc(seat_hold) <= datetime.now(UTC)
         ):
             raise ConflictError("That seat hold is not active on this departure.")
         batch.blocked_seats = max(0, batch.blocked_seats - seat_hold.seats)
@@ -1710,11 +1738,24 @@ async def _create_offline_booking_core(
                 status_code=422,
                 code="quote_pricing_locked",
             )
+        # Read first without a lock: a cancellation holds Booking then Batch, and this
+        # path already holds Batch, so blocking on a live booking here could deadlock.
         existing_quote_booking = (
-            await db.execute(
-                select(Booking).where(Booking.quotation_id == quotation.id).with_for_update()
-            )
+            await db.execute(select(Booking).where(Booking.quotation_id == quotation.id))
         ).scalar_one_or_none()
+        if (
+            existing_quote_booking is not None
+            and existing_quote_booking.status == BookingStatus.CANCELLED.value
+        ):
+            # Cancelled is terminal, so nothing else locks it Booking-first; safe to lock.
+            existing_quote_booking = (
+                await db.execute(
+                    select(Booking)
+                    .where(Booking.id == existing_quote_booking.id)
+                    .with_for_update()
+                    .execution_options(populate_existing=True)
+                )
+            ).scalar_one()
         if existing_quote_booking is not None:
             if existing_quote_booking.status != BookingStatus.CANCELLED.value:
                 raise ConflictError(

@@ -23,7 +23,6 @@ admin_seat_holds_router = APIRouter(prefix="/admin/seat-holds", tags=["admin-sea
 _BATCH_READ_GUARD = require_roles(
     AdminRoleSlug.OPERATIONS_MANAGER,
     AdminRoleSlug.FINANCE_MANAGER,
-    AdminRoleSlug.TREK_LEADER,
     granted_by=StaffCapability.MANAGE_BATCHES,
 )
 _BATCH_WRITE_GUARD = require_roles(
