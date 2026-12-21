@@ -382,6 +382,8 @@ async def confirm_move(
 
 def _move_whole(booking: Booking, move: _Move, target: Batch) -> None:
     booking.batch_id = target.id
+    # A schedule form opened before the move must not quietly approve the new dates.
+    booking.payment_schedule_revision = (booking.payment_schedule_revision or 0) + 1
     booking.checked_in_at = None
     booking.forest_permit_taken = False
     bump_roster_revision(booking)

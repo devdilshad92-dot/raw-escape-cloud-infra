@@ -209,6 +209,8 @@ async def transfer_booking(
     _recompute_batch_status(target_batch)
 
     booking.batch_id = target_batch.id
+    # A schedule form opened before the move must not quietly approve the new dates.
+    booking.payment_schedule_revision = (booking.payment_schedule_revision or 0) + 1
     booking.checked_in_at = None
     booking.forest_permit_taken = False
     bump_roster_revision(booking)
