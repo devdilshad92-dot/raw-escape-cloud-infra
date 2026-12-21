@@ -208,6 +208,35 @@ describe('SplitPaymentsPanel', () => {
     expect(alert).toHaveTextContent('Amount exceeds the total due.');
   });
 
+  it('sends one request when the record button is clicked twice quickly', async () => {
+    mockedGetSplit.mockResolvedValueOnce(ACTIVE);
+    let finish: (value: typeof ACTIVE) => void = () => {};
+    mockedRecord.mockImplementationOnce(
+      () => new Promise((resolve) => { finish = resolve; }),
+    );
+
+    render(
+      <SplitPaymentsPanel
+        bookingId="bk-1"
+        seatCount={3}
+        balanceDueInr={6000}
+        getToken={getToken}
+      />,
+    );
+
+    await screen.findByText('Anu');
+    fireEvent.change(screen.getByLabelText('Who paid'), { target: { value: 'Company X' } });
+    fireEvent.click(screen.getByLabelText('Select Anu'));
+    const button = screen.getByRole('button', { name: 'Record ₹2,000' });
+    const form = button.closest('form');
+    expect(form).not.toBeNull();
+    fireEvent.submit(form as HTMLFormElement);
+    fireEvent.submit(form as HTMLFormElement);
+    await waitFor(() => expect(mockedRecord).toHaveBeenCalledTimes(1));
+    finish(ACTIVE);
+    await waitFor(() => expect(mockedRecord).toHaveBeenCalledTimes(1));
+  });
+
   it('confirms before ending a split', async () => {
     mockedGetSplit.mockResolvedValueOnce(ACTIVE);
     mockedEnd.mockResolvedValueOnce({ ...INACTIVE, closedRounds: 1 });

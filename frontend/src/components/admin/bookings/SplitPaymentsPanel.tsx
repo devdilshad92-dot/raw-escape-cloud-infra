@@ -52,6 +52,7 @@ export function SplitPaymentsPanel({
 
   // Kept for the exact same form attempt so retries reuse the same Idempotency-Key.
   const attemptRef = useRef<{ signature: string; key: string } | null>(null);
+  const inFlightRef = useRef(false);
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -148,7 +149,8 @@ export function SplitPaymentsPanel({
 
   const handleRecord = async (event: FormEvent) => {
     event.preventDefault();
-    if (!summary) return;
+    // A ref, not state: a fast second click must not send a second request.
+    if (!summary || inFlightRef.current) return;
     setError(null);
     setSuccess(null);
 
@@ -187,12 +189,13 @@ export function SplitPaymentsPanel({
       };
     }
 
-    const signature = JSON.stringify(payload);
+    const signature = JSON.stringify({ bookingId, round: summary.splitRound, payload });
     if (!attemptRef.current || attemptRef.current.signature !== signature) {
       attemptRef.current = { signature, key: createSplitIdempotencyKey() };
     }
     const idempotencyKey = attemptRef.current.key;
 
+    inFlightRef.current = true;
     setBusy(true);
     try {
       const token = await getToken();
@@ -208,6 +211,7 @@ export function SplitPaymentsPanel({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not record payment.');
     } finally {
+      inFlightRef.current = false;
       setBusy(false);
     }
   };
