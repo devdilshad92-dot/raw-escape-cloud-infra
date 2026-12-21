@@ -127,6 +127,7 @@ def build_document(
         start_date=batch.start_date if batch else None,
         end_date=batch.end_date if batch else None,
         seat_count=quotation.seat_count,
+        complimentary_seats=quotation.complimentary_seats or 0,
         options=[_option(o, quotation.payment_schedule or []) for o in options],
         note=quotation.note or "",
         itinerary=sorted(

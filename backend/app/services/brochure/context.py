@@ -451,7 +451,7 @@ def build_brochure_context(
         price.update(
             label="Recommended option" if len(quotation.options) > 1 else "Quoted total",
             amount=format_inr(offer.total_inr),
-            unit=f"for {travellers_label(quotation.seat_count)}",
+            unit=f"for {travellers_label(quotation.seat_count, quotation.complimentary_seats)}",
             original=None,
             is_quote=True,
             group_size=None,

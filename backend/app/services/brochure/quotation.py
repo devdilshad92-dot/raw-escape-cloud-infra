@@ -48,8 +48,11 @@ def _option(option: DocumentOption) -> dict[str, Any]:
     }
 
 
-def travellers_label(count: int) -> str:
-    return "1 traveller" if count == 1 else f"{count} travellers"
+def travellers_label(count: int, complimentary: int = 0) -> str:
+    base = "1 traveller" if count == 1 else f"{count} travellers"
+    if complimentary > 0:
+        return f"{base} ({complimentary} complimentary)"
+    return base
 
 
 def quotation_view(
@@ -64,7 +67,8 @@ def quotation_view(
         "trip_title": document.trip_title,
         "dates": _dates(document),
         "seat_count": document.seat_count,
-        "travellers": travellers_label(document.seat_count),
+        "complimentary_seats": document.complimentary_seats,
+        "travellers": travellers_label(document.seat_count, document.complimentary_seats),
         "valid_until": long_date(document.valid_until),
         "issued_on": long_date(document.issued_on),
         "options": [_option(option) for option in document.options],
