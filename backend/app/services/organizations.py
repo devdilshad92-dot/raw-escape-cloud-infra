@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ConflictError, NotFoundError
 from app.models import (
+    TRAVELLING_STATUSES,
     AdminUser,
     AuditLog,
     Batch,
@@ -44,13 +45,19 @@ def normalize_name(name: str) -> str:
 
 
 def _audit(
-    db: AsyncSession, admin: AdminUser, action: str, resource_id: str, details: dict
+    db: AsyncSession,
+    admin: AdminUser,
+    action: str,
+    resource_id: str,
+    details: dict,
+    *,
+    resource_type: str = "organization",
 ) -> None:
     db.add(
         AuditLog(
             actor_admin_id=admin.id,
             action=action,
-            resource_type="organization",
+            resource_type=resource_type,
             resource_id=resource_id,
             details=details,
         )
@@ -117,15 +124,42 @@ async def suggest_organizations(
     return [_summary(o, counts[o.id]) for o in similar]
 
 
+_DUPLICATE_MESSAGE = (
+    "An organization with this name already exists. Use it, or confirm this is a different one."
+)
+
+
+async def _lock_name(db: AsyncSession, name: str, kind: str) -> None:
+    """Serialize duplicate checks for one name and type until the transaction ends."""
+    bind = db.get_bind()
+    if bind is not None and bind.dialect.name == "postgresql":
+        key = f"organization:{kind}:{normalize_name(name)}"
+        await db.execute(select(func.pg_advisory_xact_lock(func.hashtext(key))))
+
+
+async def _guard_duplicate(
+    db: AsyncSession,
+    name: str,
+    kind: str,
+    city: str | None,
+    *,
+    confirm_new: bool,
+    self_id: uuid.UUID | None = None,
+) -> None:
+    await _lock_name(db, name, kind)
+    if confirm_new:
+        return
+    similar = [o for o in await find_similar(db, name, kind, city) if o.id != self_id]
+    if similar:
+        raise ConflictError(_DUPLICATE_MESSAGE, code="organization_duplicate")
+
+
 async def create_organization(
     db: AsyncSession, payload: OrganizationCreateRequest, *, admin: AdminUser
 ) -> OrganizationSummary:
-    if not payload.confirm_new and await find_similar(db, payload.name, payload.kind, payload.city):
-        raise ConflictError(
-            "An organization with this name already exists. Use it, or confirm this is a "
-            "different one.",
-            code="organization_duplicate",
-        )
+    await _guard_duplicate(
+        db, payload.name, payload.kind, payload.city, confirm_new=payload.confirm_new
+    )
     org = Organization(
         name=payload.name,
         normalized_name=normalize_name(payload.name),
@@ -147,7 +181,13 @@ async def update_organization(
     org = await db.get(Organization, org_id, with_for_update=True)
     if org is None:
         raise NotFoundError("Organization was not found.")
-    changes = payload.model_dump(exclude_unset=True)
+    changes = payload.model_dump(exclude_unset=True, exclude={"confirm_new"})
+    new_name = changes.get("name") or org.name
+    new_city = changes.get("city", org.city)
+    if normalize_name(new_name) != org.normalized_name or new_city != org.city:
+        await _guard_duplicate(
+            db, new_name, org.kind, new_city, confirm_new=payload.confirm_new, self_id=org.id
+        )
     if "name" in changes and changes["name"]:
         org.name = changes["name"]
         org.normalized_name = normalize_name(changes["name"])
@@ -224,12 +264,17 @@ async def get_organization(db: AsyncSession, org_id: uuid.UUID) -> OrganizationD
             )
             for b, code, start, title in rows
         ],
-        seats_booked=sum(
-            b.seat_count for b, *_ in rows if b.status != BookingStatus.CANCELLED.value
-        ),
+        seats_booked=sum(b.seat_count for b, *_ in rows if b.status in TRAVELLING_STATUSES),
         captured_paise=captured,
         refunded_paise=refunded,
     )
+
+
+def _link_details(previous: uuid.UUID | None, new: uuid.UUID | None) -> dict:
+    return {
+        "previous_organization_id": str(previous) if previous else None,
+        "organization_id": str(new) if new else None,
+    }
 
 
 async def _require_org(db: AsyncSession, org_id: uuid.UUID | None) -> None:
@@ -244,8 +289,16 @@ async def link_lead(
     if lead is None:
         raise NotFoundError("Lead was not found.")
     await _require_org(db, org_id)
+    previous = lead.organization_id
     lead.organization_id = org_id
-    _audit(db, admin, "organization.lead_linked", str(org_id), {"lead_id": str(lead_id)})
+    _audit(
+        db,
+        admin,
+        "organization.lead_linked",
+        str(lead_id),
+        _link_details(previous, org_id),
+        resource_type="enquiry_lead",
+    )
     await db.commit()
 
 
@@ -256,9 +309,25 @@ async def link_quotation(
     if quotation is None:
         raise NotFoundError("Quotation was not found.")
     await _require_org(db, org_id)
+    booked_orgs = (
+        await db.execute(
+            select(Booking.organization_id).where(
+                Booking.quotation_id == quotation.id,
+                Booking.status != BookingStatus.CANCELLED.value,
+            )
+        )
+    ).scalars()
+    if any(o is not None and o != org_id for o in booked_orgs):
+        raise ConflictError("This quotation's booking belongs to a different organization.")
+    previous = quotation.organization_id
     quotation.organization_id = org_id
     _audit(
-        db, admin, "organization.quotation_linked", str(org_id), {"quotation_id": str(quotation_id)}
+        db,
+        admin,
+        "organization.quotation_linked",
+        str(quotation_id),
+        _link_details(previous, org_id),
+        resource_type="quotation",
     )
     await db.commit()
 
@@ -270,8 +339,15 @@ async def update_booking_coordinator(
     if booking is None:
         raise NotFoundError("Booking was not found.")
     changes = payload.model_dump(exclude_unset=True)
+    previous = booking.organization_id
     if "organization_id" in changes:
         await _require_org(db, payload.organization_id)
+        if booking.quotation_id is not None and payload.organization_id is not None:
+            quote_org = await db.scalar(
+                select(Quotation.organization_id).where(Quotation.id == booking.quotation_id)
+            )
+            if quote_org is not None and quote_org != payload.organization_id:
+                raise ConflictError("This booking's quotation belongs to a different organization.")
         booking.organization_id = payload.organization_id
     for field in ("coordinator_name", "coordinator_phone", "coordinator_email"):
         if field in changes:
@@ -281,8 +357,9 @@ async def update_booking_coordinator(
         db,
         admin,
         "organization.booking_updated",
-        str(booking.organization_id),
-        {"booking_id": str(booking.id), "fields": sorted(changes)},
+        str(booking.id),
+        {**_link_details(previous, booking.organization_id), "fields": sorted(changes)},
+        resource_type="booking",
     )
     await db.commit()
     return booking.id

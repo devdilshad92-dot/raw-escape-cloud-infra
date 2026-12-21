@@ -30,6 +30,7 @@ class OrganizationUpdateRequest(CamelModel):
     name: str | None = Field(default=None, min_length=2, max_length=150)
     city: str | None = Field(default=None, max_length=80)
     notes: str | None = Field(default=None, max_length=2000)
+    confirm_new: bool = False
 
     _clean = field_validator("name", "city", mode="before")(_collapse)
 
