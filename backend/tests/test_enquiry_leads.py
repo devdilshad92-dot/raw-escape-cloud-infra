@@ -425,3 +425,26 @@ async def test_section_copy_defaults_and_admin_edits(
         headers=content,
     )
     assert blank.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_desk_enquiry_merges_repeat_dm_and_keeps_first_channel(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    await _seed(db_session)
+    url = "/api/admin/leads/dm"
+    body = {"fullName": "Sample Guest", "phone": "9845012354", "sourceChannel": "INSTAGRAM"}
+    content = await _auth_headers(db_session, role_slug=AdminRoleSlug.CONTENT_MANAGER)
+    assert (await client.post(url, headers=content, json=body)).status_code == 403
+    ops = await _auth_headers(db_session, role_slug=AdminRoleSlug.OPERATIONS_MANAGER)
+    first = await client.post(url, headers=ops, json=body)
+    assert first.status_code == 200
+    assert first.json()["sourceChannel"] == "INSTAGRAM"
+    body.update(sourceChannel="WHATSAPP", groupSize="4-6", interestedTripSlug="kedarkantha")
+    repeat = await client.post(url, headers=ops, json=body)
+    assert repeat.status_code == 200
+    assert repeat.json()["id"] == first.json()["id"]
+    assert repeat.json()["sourceChannel"] == "INSTAGRAM"
+    assert repeat.json()["groupSize"] == "4-6"
+    assert repeat.json()["interestedTripSlug"] == "kedarkantha"
+    assert (await client.post(url, headers=ops, json={**body, "phone": "bad"})).status_code == 422
