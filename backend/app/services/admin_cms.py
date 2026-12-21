@@ -2091,6 +2091,9 @@ async def update_admin_booking_status(
         # Only the seat cancellation works out what happens to that money.
         raise ConflictError("This booking used travel credit. Use Cancel seats instead.")
 
+    if target == BookingStatus.CANCELLED and await has_active_split(db, booking.id):
+        raise split_active_error()
+
     if target == BookingStatus.CANCELLED and previous in {
         BookingStatus.RESERVED.value,
         BookingStatus.PAYMENT_PENDING.value,

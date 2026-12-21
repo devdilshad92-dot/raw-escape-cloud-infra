@@ -60,7 +60,11 @@ from app.services.refund_settlement import (
     restore_after_failed_refund,
     settle_processed_refund,
 )
-from app.services.split_payments import has_active_split, split_active_error
+from app.services.split_payments import (
+    absorb_balance_drop,
+    has_active_split,
+    split_active_error,
+)
 
 _BALANCE_APPLY_STATUSES = {
     BookingStatus.CONFIRMED.value,
@@ -150,6 +154,7 @@ async def _confirm_captured_payment(
         booking.balance_due_inr -= amount_inr
         if booking.balance_due_inr == 0:
             booking.balance_paid_at = now
+        await absorb_balance_drop(db, booking, payment, amount_inr)
         return
 
     if booking.confirmed_at is not None or booking.status == BookingStatus.CONFIRMED.value:
@@ -625,6 +630,7 @@ async def _handle_payment_captured(db: AsyncSession, body: dict[str, Any]) -> st
         return "IGNORED"
 
     if payment.purpose == PaymentPurpose.BALANCE.value:
+        due_before = booking.balance_due_inr
         apply_captured_balance(
             payment=payment,
             booking=booking,
@@ -632,6 +638,7 @@ async def _handle_payment_captured(db: AsyncSession, body: dict[str, Any]) -> st
             fee_paise=int(entity.get("fee") or 0),
             tax_paise=int(entity.get("tax") or 0),
         )
+        await absorb_balance_drop(db, booking, payment, due_before - booking.balance_due_inr)
         return "PROCESSED"
 
     await _confirm_captured_payment(
@@ -971,6 +978,7 @@ async def verify_balance_payment(
             and gateway_payment.get("order_id") == payment.provider_order_id
             and gateway_payment.get("amount") == payment.amount_paise
         ):
+            due_before = booking.balance_due_inr
             apply_captured_balance(
                 payment=payment,
                 booking=booking,
@@ -978,6 +986,7 @@ async def verify_balance_payment(
                 fee_paise=int(gateway_payment.get("fee") or 0),
                 tax_paise=int(gateway_payment.get("tax") or 0),
             )
+            await absorb_balance_drop(db, booking, payment, due_before - booking.balance_due_inr)
         elif gw_status == "authorized" and payment.status == "CREATED":
             payment.status = "AUTHORIZED"
             payment.provider_payment_id = payload.razorpay_payment_id
