@@ -56,6 +56,7 @@ describe('Offline Booking desk', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json([]));
     render(
       <AdminOfflineBookingDesk
+        canRecordBalance={false}
         batches={[{ ...BATCHES[0], totalSeats: 8, reservedSeats: 2, blockedSeats: 1 }]}
         trips={TRIPS}
         bookings={[]}
