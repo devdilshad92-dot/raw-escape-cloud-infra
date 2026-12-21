@@ -1,4 +1,4 @@
-import { canBookOnline } from '../../utils/batchSeats';
+import { canBookOnline, seatsLeftLabel } from '../../utils/batchSeats';
 import { motion } from 'framer-motion';
 import { ArrowRight, Clock, Heart, MapPin, Mountain } from 'lucide-react';
 import { useRef } from 'react';
@@ -235,7 +235,7 @@ export function TripBatchCard({
                     ? 'Bookings closed'
                     : isSoldOut
                       ? 'Batch full'
-                      : `${batch.seatsLeft} seats left`}
+                      : seatsLeftLabel(batch.seatsLeft)}
                 </span>
                 <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
                   {batch.seatsFilled} / {batch.totalSeats} filled
@@ -273,7 +273,7 @@ export function TripBatchCard({
                         to={`/destinations/${batch.tripSlug}?batch=${encodeURIComponent(pill.id)}`}
                         aria-current={isThis ? 'true' : undefined}
                         aria-label={`${batch.title}, departs ${formatDay(pill.startDate)}${
-                          pill.bookingClosed ? ', bookings closed' : pill.seatsLeft <= 0 ? ', full' : `, ${pill.seatsLeft} seats left`
+                          pill.bookingClosed ? ', bookings closed' : pill.seatsLeft <= 0 ? ', full' : `, ${seatsLeftLabel(pill.seatsLeft)}`
                         }`}
                         className={`inline-flex items-center min-h-[36px] px-gutter-md rounded-full border font-mono text-mono-sm tabular-nums transition-colors ${
                           isThis
