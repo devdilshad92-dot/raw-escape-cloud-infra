@@ -77,6 +77,18 @@ const EXPORT_PROFILES: { value: BrochureExportProfile; label: string }[] = [
 
 type PreviewMode = 'live' | 'print';
 
+/** Common phone viewport (CSS px) clients use to open the shared brochure. */
+const PHONE_PREVIEW_WIDTH = 390;
+const PHONE_PREVIEW_HEIGHT = 844;
+/** Room kept around the phone frame inside the preview pane. */
+const PHONE_FRAME_INSET = 24;
+
+export type PreviewDevice = 'desktop' | 'phone';
+const PREVIEW_DEVICES: { value: PreviewDevice; label: string; hint: string }[] = [
+  { value: 'desktop', label: 'Desktop', hint: 'Full page width' },
+  { value: 'phone', label: 'Phone', hint: `Phone screen, ${PHONE_PREVIEW_WIDTH} px wide` },
+];
+
 type StudioTab = 'design' | 'client' | 'pages' | 'check';
 const STUDIO_TABS: SubTab<StudioTab>[] = [
   { key: 'design', label: 'Design' },
@@ -158,6 +170,7 @@ function BrochureStudioDialog({
   const [isCheckLoading, setIsCheckLoading] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
   const [previewMode, setPreviewMode] = useState<PreviewMode>('live');
+  const [previewDevice, setPreviewDevice] = useState<PreviewDevice>('desktop');
   const [renderedPrintPreview, setRenderedPrintPreview] = useState<RenderedPrintPreview | null>(
     null,
   );
@@ -961,7 +974,35 @@ function BrochureStudioDialog({
               </button>
             </div>
             {previewMode === 'live' && (
-              <span aria-live="polite">{isPreviewLoading ? 'Updating…' : ''}</span>
+              <div className="flex items-center gap-2">
+                <span aria-live="polite">{isPreviewLoading ? 'Updating…' : ''}</span>
+                <div
+                  role="group"
+                  aria-label="Preview device"
+                  className="inline-flex rounded-lg border border-admin-gray-200 bg-admin-gray-50 p-1 gap-1"
+                >
+                  {PREVIEW_DEVICES.map((device) => {
+                    const selected = previewDevice === device.value;
+                    return (
+                      <button
+                        key={device.value}
+                        type="button"
+                        aria-pressed={selected}
+                        title={device.hint}
+                        onClick={() => setPreviewDevice(device.value)}
+                        className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-3 font-label text-label-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-admin-green-600 ${
+                          selected
+                            ? 'bg-admin-green-700 text-white'
+                            : 'text-admin-gray-900 hover:bg-admin-gray-100'
+                        }`}
+                      >
+                        <DeviceIcon device={device.value} />
+                        {device.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             )}
           </div>
           <div className={previewMode === 'live' ? 'flex flex-1 min-h-0 flex-col' : 'hidden'}>
@@ -970,7 +1011,11 @@ function BrochureStudioDialog({
                 {previewError}
               </p>
             )}
-            <ScaledPreview html={previewHtml} hasError={Boolean(previewError)} />
+            <ScaledPreview
+              html={previewHtml}
+              hasError={Boolean(previewError)}
+              device={previewDevice}
+            />
           </div>
           <div className={previewMode === 'print' ? 'flex flex-1 min-h-0 flex-col' : 'hidden'}>
             <PrintPreview
@@ -989,41 +1034,119 @@ function BrochureStudioDialog({
   );
 }
 
-/** Sandboxed iframe (no scripts, no same-origin access) scaled to fit the preview pane. */
-function ScaledPreview({ html, hasError }: { html: string | null; hasError: boolean }) {
+function DeviceIcon({ device }: { device: PreviewDevice }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-4 w-4 shrink-0"
+    >
+      {device === 'phone' ? (
+        <>
+          <rect x="7" y="2.5" width="10" height="19" rx="2" />
+          <path d="M11 18.5h2" />
+        </>
+      ) : (
+        <>
+          <rect x="3" y="4" width="18" height="12" rx="1.5" />
+          <path d="M8 20h8M12 16v4" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+/**
+ * Sandboxed iframe (no scripts, no same-origin access) scaled to fit the preview pane,
+ * or to the width of a phone screen so staff see how small the page reads for a client.
+ */
+function ScaledPreview({
+  html,
+  hasError,
+  device,
+}: {
+  html: string | null;
+  hasError: boolean;
+  device: PreviewDevice;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0.6);
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
 
   useEffect(() => {
     const element = containerRef.current;
     if (!element || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(([entry]) => {
-      const width = entry.contentRect.width;
-      if (width > 0) setScale(Math.min(1, width / PREVIEW_DOCUMENT_WIDTH));
+      const { width, height } = entry.contentRect;
+      if (width > 0) setSize({ width, height });
     });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
 
+  const isPhone = device === 'phone';
+  const frameWidth = size
+    ? Math.max(1, Math.min(PHONE_PREVIEW_WIDTH, size.width - PHONE_FRAME_INSET * 2))
+    : PHONE_PREVIEW_WIDTH;
+  const frameHeight =
+    size && size.height > 0
+      ? Math.max(1, Math.min(PHONE_PREVIEW_HEIGHT, size.height - PHONE_FRAME_INSET * 2))
+      : PHONE_PREVIEW_HEIGHT;
+  const scale = isPhone
+    ? frameWidth / PREVIEW_DOCUMENT_WIDTH
+    : size
+      ? Math.min(1, size.width / PREVIEW_DOCUMENT_WIDTH)
+      : 0.6;
+
+  const frame = html ? (
+    <iframe
+      title={isPhone ? 'Brochure preview on a phone screen' : 'Brochure preview'}
+      sandbox=""
+      srcDoc={html}
+      style={{
+        width: PREVIEW_DOCUMENT_WIDTH,
+        height: isPhone ? frameHeight / scale : `${100 / scale}%`,
+        transform: `scale(${scale})`,
+        transformOrigin: '0 0',
+      }}
+      className="absolute top-0 left-0 border-0 bg-white"
+    />
+  ) : null;
+
   return (
-    <div ref={containerRef} className="relative flex-1 min-h-[20rem] overflow-hidden">
-      {html ? (
-        <iframe
-          title="Brochure preview"
-          sandbox=""
-          srcDoc={html}
-          style={{
-            width: PREVIEW_DOCUMENT_WIDTH,
-            height: `${100 / scale}%`,
-            transform: `scale(${scale})`,
-            transformOrigin: '0 0',
-          }}
-          className="absolute top-0 left-0 border-0 bg-white"
-        />
-      ) : hasError ? null : (
-        <p className="p-gutter-lg font-body text-body-md text-admin-gray-500">
-          Preparing preview…
-        </p>
+    <div
+      ref={containerRef}
+      data-preview-device={device}
+      className={`relative flex-1 min-h-[20rem] overflow-hidden ${
+        isPhone ? 'flex items-center justify-center' : ''
+      }`}
+    >
+      {!html ? (
+        hasError ? null : (
+          <p className="p-gutter-lg font-body text-body-md text-admin-gray-500">
+            Preparing preview…
+          </p>
+        )
+      ) : isPhone ? (
+        <figure className="m-0 flex flex-col items-center gap-2">
+          <div
+            data-testid="phone-preview-frame"
+            className="relative box-content overflow-hidden rounded-[1.75rem] border-[6px] border-admin-gray-900 bg-white shadow-xl"
+            style={{ width: frameWidth, height: frameHeight }}
+          >
+            {frame}
+          </div>
+          <figcaption className="sr-only">
+            Phone screen, {PHONE_PREVIEW_WIDTH} pixels wide. Scroll inside the frame to read
+            every page.
+          </figcaption>
+        </figure>
+      ) : (
+        frame
       )}
     </div>
   );
