@@ -164,6 +164,17 @@ class Booking(TimestampMixin, Base):
     roster_revision: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    # The person running the group for the organization. May not travel, and is not
+    # assumed to be the lead traveller or the payer.
+    coordinator_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    coordinator_phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    coordinator_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     unit_price_inr: Mapped[int] = mapped_column(Integer, nullable=False)
     # Price breakdown, fixed at reservation time: total = subtotal - group - promo discounts.
     subtotal_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=_default_subtotal)

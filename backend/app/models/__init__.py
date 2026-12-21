@@ -106,6 +106,7 @@ from app.models.messaging import (
     MessageTemplate,
     MessageTemplateKind,
 )
+from app.models.organization import ORGANIZATION_TYPES, Organization
 from app.models.payment import Payment, PaymentPurpose, Refund, WebhookEvent
 from app.models.portal import ChangeRequest, ChangeRequestKind, ChangeRequestStatus
 from app.models.productivity import (
@@ -273,6 +274,8 @@ __all__ = [
     "SEAT_HOLD_STATUSES",
     "SavedReport",
     "SeatHold",
+    "Organization",
+    "ORGANIZATION_TYPES",
     "TravelerSubstitution",
     "SiteSettings",
     "SocialGalleryItem",
