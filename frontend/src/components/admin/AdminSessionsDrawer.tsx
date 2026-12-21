@@ -10,6 +10,7 @@ import {
   type AdminSessionSummary,
 } from '../../services/adminAuthApi';
 import { formatDateTimeIst } from '../../utils/batchLifecycle';
+import { AdminChangePasswordPanel } from './AdminChangePasswordPanel';
 import { AdminTwoFactorPanel } from './AdminTwoFactorPanel';
 
 interface AdminSessionsDrawerProps {
@@ -168,7 +169,7 @@ export function AdminSessionsDrawer({
                 Sign-in &amp; security
               </h2>
               <p className="text-xs text-admin-gray-500">
-                Two-factor sign-in and active devices
+                Password, two-factor sign-in and active devices
               </p>
             </div>
           </div>
@@ -183,6 +184,12 @@ export function AdminSessionsDrawer({
         </header>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-4">
+          <AdminChangePasswordPanel
+            isOpen={isOpen}
+            getToken={getToken}
+            onOtherSessionsEnded={loadSessions}
+          />
+
           <AdminTwoFactorPanel
             isOpen={isOpen}
             getToken={getToken}
