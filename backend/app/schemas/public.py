@@ -1384,7 +1384,15 @@ class DayPlaceSchema(PublicDayPlaceSchema):
     location_id: uuid.UUID | None = None
 
 
+class PublicRoutePin(CamelModel):
+    """Explicitly published meeting or landmark coordinates, independent of library data."""
+
+    latitude: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    longitude: float = Field(ge=-180, le=180, allow_inf_nan=False)
+
+
 class _ItineraryDayBase(CamelModel):
+    route_pin: PublicRoutePin | None = None
     day: int
     title: str
     description: str
