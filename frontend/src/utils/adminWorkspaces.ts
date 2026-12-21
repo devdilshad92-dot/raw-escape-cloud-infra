@@ -59,6 +59,7 @@ export const ADMIN_WORKSPACES: AdminWorkspace[] = [
       pill('waitlist'),
       pill('leads'),
       pill('quotations'),
+      pill('organizations'),
       pill('followups'),
       pill('credits'),
       pill('promos'),

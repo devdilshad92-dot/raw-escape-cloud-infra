@@ -21,6 +21,7 @@ export type AdminTabKey =
   | 'waitlist'
   | 'leads'
   | 'quotations'
+  | 'organizations'
   | 'money'
   | 'invoices'
   | 'analytics'
@@ -95,6 +96,9 @@ export interface AdminRoleCapabilities {
   canManageLeads: boolean;
   /** Non-binding trip quotations (ops and super admin). */
   canManageQuotations: boolean;
+  /** College and company directory: ops and finance read, ops write. */
+  canViewOrganizations: boolean;
+  canManageOrganizations: boolean;
   /** Mirrors the ops-or-finance guard on /api/admin/finance/*. */
   canViewFinance: boolean;
   /** Batch expense lines and the batch ledger (`can_manage_expenses`). */
@@ -204,6 +208,8 @@ function baseRoleCapabilities(role: string): AdminRoleCapabilities {
     // Leads hold names and phone numbers: sales follow-up (operations) and super admin.
     canManageLeads: isSuper || isOps,
     canManageQuotations: isSuper || isOps,
+    canViewOrganizations: isSuper || isOps || isFinance,
+    canManageOrganizations: isSuper || isOps,
     canViewFinance: isSuper || isFinance,
     canManageExpenses: isSuper || isOps || isFinance,
     canManageOverheads: isSuper || isFinance,
@@ -282,6 +288,7 @@ export function getAllowedTabs(role: string, overrides: CapabilityOverrides = {}
   if (caps.canManageWaitlist) tabs.push('waitlist');
   if (caps.canManageLeads) tabs.push('leads');
   if (caps.canManageQuotations) tabs.push('quotations');
+  if (caps.canViewOrganizations) tabs.push('organizations');
   if (caps.canViewFollowUps) tabs.push('followups');
   if (caps.canViewTravelCredit) tabs.push('credits');
   if (caps.canManagePromoCodes) tabs.push('promos');

@@ -22,6 +22,7 @@ export const ADMIN_TAB_LABELS: Record<AdminTabKey, string> = {
   waitlist: 'Waitlist',
   leads: 'Leads & Enquiries',
   quotations: 'Quotations',
+  organizations: 'Organizations',
   money: 'Profit & Loss',
   invoices: 'Invoices & receipts',
   analytics: 'Analytics',
