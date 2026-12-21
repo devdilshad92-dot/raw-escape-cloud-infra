@@ -12,12 +12,14 @@ from app.models import (
     AdminRoleSlug,
     Batch,
     BookingShare,
+    Payment,
     Traveler,
     TravelerInvitation,
     TravelerSubstitution,
 )
 from app.services.split_payments import _hash_token
 from tests.test_offline_bookings_and_exports import _seed_trip_and_batch
+from tests.test_permit_id_photos import presigner  # noqa: F401  (fixture)
 from tests.test_promo_codes import _auth_headers
 from tests.test_traveler_invitations import _create_offline_booking
 
@@ -202,3 +204,51 @@ async def test_substitution_revokes_old_links_and_moves_the_split_share(
         "/api/public/share-payments/resolve", json={"token": "old-share-token-0123456789abcdef"}
     )
     assert resolved.status_code in {404, 410}
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("presigner")
+async def test_open_share_checkout_blocks_the_swap_and_old_id_photo_is_hidden(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    booking, ops, _batch = await _setup(client, db_session)
+    old_id = booking["travelers"][1]["id"]
+    booking_uuid = uuid.UUID(booking["id"])
+    share = BookingShare(
+        booking_id=booking_uuid,
+        traveler_id=uuid.UUID(old_id),
+        label="Old Friend",
+        seat_number=2,
+        split_round=1,
+        amount_inr=1000,
+        status="ACTIVE",
+    )
+    db_session.add(share)
+    await db_session.flush()
+    order = Payment(
+        booking_id=booking_uuid,
+        provider_order_id=f"order_{uuid.uuid4().hex[:12]}",
+        amount_paise=100000,
+        status="CREATED",
+        share_id=share.id,
+    )
+    db_session.add(order)
+    old = await db_session.get(Traveler, uuid.UUID(old_id))
+    assert old is not None
+    old.id_photo_object_key = "permits/old-person.jpg"
+    await db_session.commit()
+
+    blocked = await client.post(_url(booking, old_id), headers=ops, json=_body(0))
+    assert blocked.status_code == 409
+    assert "in progress" in blocked.json()["error"]["message"]
+
+    # An order abandoned long ago no longer blocks the swap.
+    order.created_at = datetime.now(UTC) - timedelta(hours=2)
+    await db_session.commit()
+    swapped = await client.post(_url(booking, old_id), headers=ops, json=_body(0))
+    assert swapped.status_code == 200, swapped.text
+
+    photo = await client.get(
+        f"/api/admin/bookings/{booking['id']}/travelers/{old_id}/id-photo-url", headers=ops
+    )
+    assert photo.status_code == 404
