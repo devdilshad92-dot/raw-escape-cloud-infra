@@ -75,11 +75,11 @@ export function CheckoutSummaryCard({
   const addonLines = reservation ? (reservation.gearAddons ?? []) : gearLines;
   const addonsInr = reservation ? (reservation.addonsTotalInr ?? 0) : addonsTotal(addonLines);
   // Per-seat price shown in the fare line: the package's when one is chosen.
-  const unitPriceInr = selectedPackage ? selectedPackage.priceInr : batch.priceInr;
+  const unitPriceInr = reservation?.unitPriceInr ?? selectedPackage?.priceInr ?? batch.priceInr;
   const unitOriginalInr = selectedPackage
     ? (selectedPackage.originalPriceInr ?? null)
     : (batch.originalPriceInr ?? null);
-  const unitPriceLabel = selectedPackage ? formatInr(unitPriceInr) : batch.priceFormatted;
+  const unitPriceLabel = formatInr(unitPriceInr);
   const unitOriginalLabel = selectedPackage
     ? unitOriginalInr
       ? formatInr(unitOriginalInr)
@@ -128,6 +128,7 @@ export function CheckoutSummaryCard({
     !reservation && groupMinSeats !== null && groupPercent !== null && seatCount < groupMinSeats;
   // Display-only comparison; the payable total always comes from the active price.
   const savingsInr =
+    (!reservation || reservation.packageId === selectedPackage?.id) &&
     unitOriginalInr && unitOriginalInr > unitPriceInr
       ? (unitOriginalInr - unitPriceInr) * activeSeatCount
       : 0;
