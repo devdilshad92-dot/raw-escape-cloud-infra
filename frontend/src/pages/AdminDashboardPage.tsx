@@ -217,6 +217,8 @@ export function AdminDashboardPage() {
     () => getRoleCapabilities(admin?.role ?? '', overrides),
     [admin?.role, overrides],
   );
+  // DevOps telemetry is granted per account (the hidden platform admin), never by role.
+  const canViewDevops = admin?.canViewDevops ?? false;
   const allowedTabs = useMemo(
     () => getAllowedTabs(admin?.role ?? '', overrides),
     [admin?.role, overrides],
@@ -419,7 +421,7 @@ export function AdminDashboardPage() {
       if (capabilities.canViewBookings) {
         tasks.push(fetchAdminBookings(token).then((res) => setBookings(res)));
       }
-      if (capabilities.canViewTelemetry) {
+      if (canViewDevops) {
         tasks.push(
           fetchAdminTelemetry(token)
             .then((res) => {
@@ -456,7 +458,7 @@ export function AdminDashboardPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [capabilities, getValidAccessToken]);
+  }, [capabilities, canViewDevops, getValidAccessToken]);
 
   useEffect(() => {
     if (admin) {
@@ -465,7 +467,7 @@ export function AdminDashboardPage() {
   }, [admin, loadWorkspaceData]);
 
   const handleRefreshTelemetry = async () => {
-    if (!capabilities.canViewTelemetry) return;
+    if (!canViewDevops) return;
     setIsTelemetryLoading(true);
     setTelemetryError(null);
     try {
@@ -643,7 +645,7 @@ export function AdminDashboardPage() {
                   openTab(tab, batchId ? { batch: batchId } : undefined)
                 }
               />
-              {capabilities.canViewTelemetry && (
+              {canViewDevops && (
                 <button
                   type="button"
                   onClick={() => {
@@ -738,6 +740,7 @@ export function AdminDashboardPage() {
                   telemetry={telemetry}
                   getToken={getValidAccessToken}
                   showFinance={capabilities.canViewFinance}
+                  canViewDevops={canViewDevops}
                   onOpenTelemetry={() => setIsTelemetryDrawerOpen(true)}
                   allowedTabs={allowedTabs}
                   onNavigate={openTab}
@@ -1342,7 +1345,7 @@ export function AdminDashboardPage() {
         getToken={getValidAccessToken}
       />
 
-      {capabilities.canViewTelemetry && (
+      {canViewDevops && (
         <AdminTelemetryDrawer
           isOpen={isTelemetryDrawerOpen}
           telemetry={telemetry}
