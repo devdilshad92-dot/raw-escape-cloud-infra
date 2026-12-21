@@ -10,6 +10,7 @@ import { AdminDeparturesSection } from '../components/admin/departures/AdminDepa
 import { AttentionList } from '../components/admin/AttentionList';
 import { AdminOnlineBookingSwitch } from '../components/admin/AdminOnlineBookingSwitch';
 import { AdminOfflineBookingDesk } from '../components/admin/AdminOfflineBookingDesk';
+import { BulkBookingImport } from '../components/admin/bookings/BulkBookingImport';
 import { AdminOverviewSection } from '../components/admin/AdminOverviewSection';
 import {
   AdminBottomNav,
@@ -946,6 +947,14 @@ export function AdminDashboardPage() {
                   prefill={deskPrefill}
                   onPrefillBooked={(prefill) => void handlePrefillBooked(prefill)}
                   leaderAdminId={admin.role === 'trek_leader' ? admin.id : null}
+                />
+              )}
+
+              {activeTab === 'offline' && capabilities.canUpdateBookingStatus && (
+                <BulkBookingImport
+                  batches={batches}
+                  trips={trips}
+                  getToken={getValidAccessToken}
                 />
               )}
 
