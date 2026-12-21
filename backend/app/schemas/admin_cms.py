@@ -1152,6 +1152,7 @@ class AdminBookingSummaryResponse(CamelModel):
     batch_id: uuid.UUID
     status: str
     seat_count: int
+    complimentary_seats: int = 0
     subtotal_inr: int
     group_discount_inr: int = 0
     promo_code: str | None = None
@@ -1171,6 +1172,8 @@ class AdminBookingSummaryResponse(CamelModel):
     offline_payment_note: str | None = None
     recorded_by_admin_id: uuid.UUID | None = None
     enquiry_lead_id: uuid.UUID | None = None
+    quotation_id: uuid.UUID | None = None
+    quotation_reference: str | None = None
     checked_in_at: datetime | None = None
     pass_access_token: str | None = None
     lead_name: str
@@ -1222,6 +1225,7 @@ class AdminOfflineBookingCreateRequest(CamelModel):
     booking_source: Literal["WHATSAPP", "PHONE", "WALK_IN", "INSTAGRAM"] = "WHATSAPP"
     lead_referral_source: str | None = Field(default=None, max_length=80)
     seat_count: int = Field(ge=1, le=500)
+    complimentary_seats: int = Field(default=0, ge=0, le=499)
     lead_name: str = Field(min_length=2, max_length=150)
     # Optional so a WhatsApp booking can be logged in seconds; stored as "" when omitted.
     lead_email: str = Field(default="", max_length=255)
@@ -1241,6 +1245,7 @@ class AdminOfflineBookingCreateRequest(CamelModel):
     allow_overbook: bool = False
     notes: str | None = Field(default=None, max_length=500)
     enquiry_lead_id: uuid.UUID | None = None
+    quotation_id: uuid.UUID | None = None
 
     @field_validator("lead_email")
     @classmethod
@@ -1278,6 +1283,8 @@ class AdminOfflineBookingCreateRequest(CamelModel):
     def validate_travelers(self) -> "AdminOfflineBookingCreateRequest":
         if len(self.travelers) > self.seat_count:
             raise ValueError("Traveler rows cannot exceed seatCount.")
+        if self.complimentary_seats >= self.seat_count:
+            raise ValueError("complimentarySeats must be less than seatCount.")
         return self
 
 

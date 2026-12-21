@@ -6,6 +6,7 @@ from typing import Any
 
 from sqlalchemy import case, func, or_, select, update
 from sqlalchemy import inspect as sa_inspect
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -33,6 +34,7 @@ from app.models import (
     PaymentPurpose,
     PromoCode,
     Quotation,
+    QuotationStatus,
     Review,
     SiteSettings,
     SocialGalleryItem,
@@ -1233,8 +1235,12 @@ async def repeat_admin_batches(
     return [_to_batch_response(b) for b in created]
 
 
-def _to_admin_booking_summary(booking: Booking) -> AdminBookingSummaryResponse:
+def _to_admin_booking_summary(
+    booking: Booking, *, quotation_reference: str | None = None
+) -> AdminBookingSummaryResponse:
     summary = AdminBookingSummaryResponse.model_validate(booking)
+    if quotation_reference is not None:
+        summary.quotation_reference = quotation_reference
     if booking.status in {
         BookingStatus.CONFIRMED.value,
         BookingStatus.COMPLETED.value,
@@ -1300,6 +1306,18 @@ def _gear_payment_summaries(booking: Booking) -> list[AdminGearPaymentSummary]:
             )
         )
     return out
+
+
+async def _quotation_references(
+    db: AsyncSession, bookings: list[Booking]
+) -> dict[uuid.UUID, str]:
+    qids = {b.quotation_id for b in bookings if b.quotation_id is not None}
+    if not qids:
+        return {}
+    rows = await db.execute(
+        select(Quotation.id, Quotation.reference).where(Quotation.id.in_(qids))
+    )
+    return {qid: ref for qid, ref in rows}
 
 
 async def _reload_booking_for_summary(db: AsyncSession, booking_id: uuid.UUID) -> Booking:
@@ -1370,7 +1388,14 @@ async def list_admin_bookings(
             )
         )
     result = await db.execute(stmt)
-    return [_to_admin_booking_summary(b) for b in result.scalars().all()]
+    rows = list(result.scalars().all())
+    quote_refs = await _quotation_references(db, rows)
+    return [
+        _to_admin_booking_summary(
+            b, quotation_reference=quote_refs.get(b.quotation_id) if b.quotation_id else None
+        )
+        for b in rows
+    ]
 
 
 async def list_referral_sources(db: AsyncSession, *, limit: int = 12) -> list[str]:
@@ -1571,12 +1596,20 @@ async def create_admin_offline_booking(
             if (
                 existing.batch_id != payload.batch_id
                 or existing.seat_count != payload.seat_count
+                or existing.complimentary_seats != payload.complimentary_seats
+                or existing.quotation_id != payload.quotation_id
                 or existing.lead_phone != payload.lead_phone
                 or existing.package_id != payload.package_id
                 or existing.upfront_amount_inr != payload.amount_paid_inr
             ):
                 raise ConflictError("This request was already used for a different booking.")
-            return _to_admin_booking_summary(existing)
+            q_refs = await _quotation_references(db, [existing])
+            return _to_admin_booking_summary(
+                existing,
+                quotation_reference=q_refs.get(existing.quotation_id)
+                if existing.quotation_id
+                else None,
+            )
     if batch is None:
         raise NotFoundError("Batch was not found.")
     if batch.status in {"CANCELLED", "CLOSED"}:
@@ -1603,6 +1636,59 @@ async def create_admin_offline_booking(
     if trip is None:
         raise NotFoundError("Trip for this batch was not found.")
 
+    quotation: Quotation | None = None
+    cleared_cancelled_ref: str | None = None
+    if payload.quotation_id is not None:
+        quotation = (
+            await db.execute(
+                select(Quotation)
+                .where(Quotation.id == payload.quotation_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        ).scalar_one_or_none()
+        if quotation is None:
+            raise NotFoundError("Quotation was not found.")
+        if quotation.status != QuotationStatus.ACCEPTED.value:
+            raise ConflictError("Only an accepted quotation can be booked.")
+        if quotation.trip_id != batch.trip_id:
+            raise ConflictError("This quotation is for a different trip.")
+        if quotation.batch_id is not None and quotation.batch_id != payload.batch_id:
+            raise ConflictError("This quotation is for a different departure.")
+        if payload.seat_count != quotation.seat_count:
+            raise ConflictError(f"The accepted quotation is for {quotation.seat_count} travellers.")
+        if payload.complimentary_seats != (quotation.complimentary_seats or 0):
+            raise ConflictError(
+                f"The accepted quotation has {quotation.complimentary_seats or 0} "
+                "complimentary seats."
+            )
+        if (
+            payload.package_id is not None
+            or payload.gear
+            or payload.manual_discount_inr > 0
+            or payload.redeem_points > 0
+        ):
+            raise AppError(
+                "Package, gear, manual discount, and loyalty points cannot be applied "
+                "to a quoted booking.",
+                status_code=422,
+                code="quote_pricing_locked",
+            )
+        existing_quote_booking = (
+            await db.execute(
+                select(Booking).where(Booking.quotation_id == quotation.id).with_for_update()
+            )
+        ).scalar_one_or_none()
+        if existing_quote_booking is not None:
+            if existing_quote_booking.status != BookingStatus.CANCELLED.value:
+                raise ConflictError(
+                    f"This quotation is already booked as "
+                    f"{existing_quote_booking.public_reference}."
+                )
+            cleared_cancelled_ref = existing_quote_booking.public_reference
+            existing_quote_booking.quotation_id = None
+            await db.flush()
+
     explicit_lead: EnquiryLead | None = None
     if payload.enquiry_lead_id is not None:
         if is_batch_scoped(admin):
@@ -1611,26 +1697,8 @@ async def create_admin_offline_booking(
         explicit_lead = await db.get(EnquiryLead, payload.enquiry_lead_id)
         if explicit_lead is None:
             raise NotFoundError("Enquiry lead was not found.")
-
-    try:
-        seat_pricing = resolve_seat_pricing(batch, trip, payload.package_id)
-        gear_pricing = price_gear(trip, payload.gear)
-    except (PackageSelectionError, GearSelectionError) as exc:
-        raise AppError(str(exc), status_code=422, code="validation_error") from exc
-
-    price = calculate_price(
-        trip=trip,
-        unit_price_inr=seat_pricing.unit_price_inr,
-        seat_count=payload.seat_count,
-        group_discount_paused=await is_paused(db, "group_discounts_paused"),
-    )
-    max_manual_discount = max(0, price.subtotal_inr - price.group_discount_inr)
-    if payload.manual_discount_inr > max_manual_discount:
-        raise AppError(
-            f"manualDiscountInr cannot exceed the discounted fare (₹{max_manual_discount:,}).",
-            status_code=422,
-            code="validation_error",
-        )
+    elif quotation is not None and quotation.lead_id is not None and not is_batch_scoped(admin):
+        explicit_lead = await db.get(EnquiryLead, quotation.lead_id)
 
     from app.services.customers import get_or_create_customer_by_phone, link_customer
     from app.services.loyalty import (
@@ -1639,47 +1707,107 @@ async def create_admin_offline_booking(
     )
 
     loyalty_customer_id: uuid.UUID | None = None
-    loyalty_discount_inr = 0
-    if payload.redeem_points > 0:
-        if is_batch_scoped(admin):
-            # Leaders have no customer lookup, so they must not learn a stranger's balance here.
-            raise ForbiddenError("Ask operations to use loyalty points on this booking.")
-        resolved = await get_or_create_customer_by_phone(
-            db,
-            raw_phone=payload.lead_phone,
-            full_name=payload.lead_name,
-            email=payload.lead_email,
+    if quotation is not None:
+        if quotation.accepted_option_key and quotation.options:
+            chosen = next(
+                (o for o in quotation.options if o.get("key") == quotation.accepted_option_key),
+                None,
+            )
+            if chosen is None:
+                raise ConflictError("Accepted quotation option was not found; reissue it.")
+            quote_items = chosen.get("items") or []
+            quote_discount = int(chosen.get("discountInr") or 0)
+        else:
+            quote_items = quotation.items or []
+            quote_discount = int(quotation.discount_inr or 0)
+        subtotal_inr = sum(
+            int(item["quantity"]) * int(item["unitAmountInr"]) for item in quote_items
         )
-        locked_customer, loyalty_discount_inr = await validate_and_price_desk_redemption(
-            db,
-            customer_id=resolved.id if resolved is not None else None,
-            redeem_points=payload.redeem_points,
-            max_discount_inr=max(0, max_manual_discount - payload.manual_discount_inr),
+        if subtotal_inr - quote_discount != quotation.total_inr:
+            raise ConflictError("Quotation totals do not reconcile; reissue it.")
+        chargeable = max(1, payload.seat_count - payload.complimentary_seats)
+        unit_price_inr = subtotal_inr // chargeable
+        group_discount_percent: int | None = None
+        group_discount_inr = 0
+        total_manual_discount_inr = quote_discount
+        manual_discount_reason: str | None = (
+            f"Quotation {quotation.reference} rev {quotation.revision}"
         )
-        loyalty_customer_id = locked_customer.id
+        gear_lines: list[dict[str, Any]] = []
+        addons_total_inr = 0
+        total_amount_inr = quotation.total_inr
+        package = None
+    else:
+        try:
+            seat_pricing = resolve_seat_pricing(batch, trip, payload.package_id)
+            gear_pricing = price_gear(trip, payload.gear)
+        except (PackageSelectionError, GearSelectionError) as exc:
+            raise AppError(str(exc), status_code=422, code="validation_error") from exc
 
-    total_manual_discount_inr = payload.manual_discount_inr + loyalty_discount_inr
-    if total_manual_discount_inr > max_manual_discount:
-        raise AppError(
-            f"Combined discount cannot exceed the discounted fare (₹{max_manual_discount:,}).",
-            status_code=422,
-            code="validation_error",
+        chargeable_seats = payload.seat_count - payload.complimentary_seats
+        price = calculate_price(
+            trip=trip,
+            unit_price_inr=seat_pricing.unit_price_inr,
+            seat_count=chargeable_seats,
+            group_discount_paused=await is_paused(db, "group_discounts_paused"),
         )
-    manual_discount_reason = payload.manual_discount_reason
-    if payload.redeem_points > 0 and loyalty_discount_inr > 0:
-        loyalty_note = f"Loyalty redemption ({payload.redeem_points} pts)"
-        manual_discount_reason = (
-            f"{loyalty_note}; {manual_discount_reason}"[:200]
-            if manual_discount_reason
-            else loyalty_note
-        )
+        max_manual_discount = max(0, price.subtotal_inr - price.group_discount_inr)
+        if payload.manual_discount_inr > max_manual_discount:
+            raise AppError(
+                f"manualDiscountInr cannot exceed the discounted fare (₹{max_manual_discount:,}).",
+                status_code=422,
+                code="validation_error",
+            )
 
-    total_amount_inr = (
-        price.subtotal_inr
-        - price.group_discount_inr
-        - total_manual_discount_inr
-        + gear_pricing.total_inr
-    )
+        loyalty_discount_inr = 0
+        if payload.redeem_points > 0:
+            if is_batch_scoped(admin):
+                # Leaders have no customer lookup, so they must not learn a stranger's balance here.
+                raise ForbiddenError("Ask operations to use loyalty points on this booking.")
+            resolved = await get_or_create_customer_by_phone(
+                db,
+                raw_phone=payload.lead_phone,
+                full_name=payload.lead_name,
+                email=payload.lead_email,
+            )
+            locked_customer, loyalty_discount_inr = await validate_and_price_desk_redemption(
+                db,
+                customer_id=resolved.id if resolved is not None else None,
+                redeem_points=payload.redeem_points,
+                max_discount_inr=max(0, max_manual_discount - payload.manual_discount_inr),
+            )
+            loyalty_customer_id = locked_customer.id
+
+        total_manual_discount_inr = payload.manual_discount_inr + loyalty_discount_inr
+        if total_manual_discount_inr > max_manual_discount:
+            raise AppError(
+                f"Combined discount cannot exceed the discounted fare (₹{max_manual_discount:,}).",
+                status_code=422,
+                code="validation_error",
+            )
+        manual_discount_reason = payload.manual_discount_reason
+        if payload.redeem_points > 0 and loyalty_discount_inr > 0:
+            loyalty_note = f"Loyalty redemption ({payload.redeem_points} pts)"
+            manual_discount_reason = (
+                f"{loyalty_note}; {manual_discount_reason}"[:200]
+                if manual_discount_reason
+                else loyalty_note
+            )
+
+        unit_price_inr = price.unit_price_inr
+        subtotal_inr = price.subtotal_inr
+        group_discount_percent = price.group_discount_percent
+        group_discount_inr = price.group_discount_inr
+        gear_lines = gear_pricing.lines
+        addons_total_inr = gear_pricing.total_inr
+        total_amount_inr = (
+            price.subtotal_inr
+            - price.group_discount_inr
+            - total_manual_discount_inr
+            + gear_pricing.total_inr
+        )
+        package = seat_pricing.package
+
     if payload.amount_paid_inr > total_amount_inr:
         raise AppError(
             f"amountPaidInr cannot exceed booking total (₹{total_amount_inr:,}).",
@@ -1689,24 +1817,30 @@ async def create_admin_offline_booking(
 
     balance_due_inr = total_amount_inr - payload.amount_paid_inr
     now = datetime.now(UTC)
-    package = seat_pricing.package
     package_pickup = package.get("pickup_location") if package else None
+    enquiry_lead_id = (
+        explicit_lead.id
+        if explicit_lead is not None
+        else (quotation.lead_id if quotation is not None else None)
+    )
 
     booking = Booking(
         public_reference=_generate_public_reference(),
         batch_id=batch.id,
         idempotency_key=scoped_idempotency_key,
-        enquiry_lead_id=explicit_lead.id if explicit_lead is not None else None,
+        enquiry_lead_id=enquiry_lead_id,
+        quotation_id=quotation.id if quotation is not None else None,
         status=BookingStatus.CONFIRMED.value,
         seat_count=payload.seat_count,
-        unit_price_inr=price.unit_price_inr,
-        subtotal_inr=price.subtotal_inr,
-        group_discount_percent=price.group_discount_percent,
-        group_discount_inr=price.group_discount_inr,
+        complimentary_seats=payload.complimentary_seats,
+        unit_price_inr=unit_price_inr,
+        subtotal_inr=subtotal_inr,
+        group_discount_percent=group_discount_percent,
+        group_discount_inr=group_discount_inr,
         manual_discount_inr=total_manual_discount_inr,
         manual_discount_reason=manual_discount_reason,
-        gear_addons=gear_pricing.lines,
-        addons_total_inr=gear_pricing.total_inr,
+        gear_addons=gear_lines,
+        addons_total_inr=addons_total_inr,
         total_amount_inr=total_amount_inr,
         cancellation_policy_snapshot=await policy_snapshot_for(db, batch.trip_id),
         payment_option="FULL" if balance_due_inr == 0 else "ADVANCE",
@@ -1732,7 +1866,14 @@ async def create_admin_offline_booking(
         pass_access_token=secrets.token_urlsafe(24),
     )
     db.add(booking)
-    await db.flush()
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        await db.rollback()
+        err_msg = str(getattr(exc, "orig", exc)).lower()
+        if "uq_bookings_quotation_id" in err_msg or "quotation_id" in err_msg:
+            raise ConflictError("This quotation is already booked.") from exc
+        raise
     if loyalty_customer_id is not None and payload.redeem_points > 0:
         booking.customer_id = loyalty_customer_id
         record_redeem_entry(
@@ -1756,7 +1897,7 @@ async def create_admin_offline_booking(
             customer_id=booking.customer_id,
             trip_slug=trip.slug,
         )
-        if len(converted_lead_ids) == 1:
+        if len(converted_lead_ids) == 1 and booking.enquiry_lead_id is None:
             booking.enquiry_lead_id = converted_lead_ids[0]
 
     await ensure_squad_referral_code(db, booking)
@@ -1834,24 +1975,35 @@ async def create_admin_offline_booking(
     if batch.booked_seats + batch.reserved_seats + batch.blocked_seats >= batch.total_seats:
         batch.status = "FULL"
 
+    audit_details: dict[str, Any] = {
+        "public_reference": booking.public_reference,
+        "source": payload.booking_source,
+        "seat_count": payload.seat_count,
+        "complimentary_seats": payload.complimentary_seats,
+        "total_amount_inr": total_amount_inr,
+        "amount_paid_inr": payload.amount_paid_inr,
+        "allow_overbook": payload.allow_overbook,
+    }
+    if quotation is not None:
+        audit_details["quotation_id"] = str(quotation.id)
+        audit_details["quotation_reference"] = quotation.reference
+        audit_details["quotation_revision"] = quotation.revision
+        audit_details["quotation_total_inr"] = quotation.total_inr
+        if cleared_cancelled_ref is not None:
+            audit_details["cleared_cancelled_booking_reference"] = cleared_cancelled_ref
     _record_audit(
         db,
         admin=admin,
         action="booking.offline_created",
         resource_type="booking",
         resource_id=str(booking.id),
-        details={
-            "public_reference": booking.public_reference,
-            "source": payload.booking_source,
-            "seat_count": payload.seat_count,
-            "total_amount_inr": total_amount_inr,
-            "amount_paid_inr": payload.amount_paid_inr,
-            "allow_overbook": payload.allow_overbook,
-        },
+        details=audit_details,
     )
     await db.commit()
     refreshed = await _reload_booking_for_summary(db, booking.id)
-    return _to_admin_booking_summary(refreshed)
+    return _to_admin_booking_summary(
+        refreshed, quotation_reference=quotation.reference if quotation is not None else None
+    )
 
 
 async def _confirm_unpaid_hold(db: AsyncSession, booking: Booking) -> None:
