@@ -497,3 +497,120 @@ async def test_rename_duplicate_quote_conflict_and_idempotent_replay(
     ).all()
     assert ("quotation", quote_id) in rows
     assert all(resource_id != "None" for _, resource_id in rows)
+
+
+@pytest.mark.asyncio
+async def test_coordinator_timeline_notes_and_next_action(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    _, batch = await _seed_trip_and_batch(db_session, total_seats=50, price_inr=2000)
+    batch_id = batch.id
+    ops_user, ops = await _make_admin(db_session, AdminRoleSlug.OPERATIONS_MANAGER)
+    _, finance = await _make_admin(db_session, AdminRoleSlug.FINANCE_MANAGER)
+    _, leader = await _make_admin(db_session, AdminRoleSlug.TREK_LEADER)
+    hidden_user, hidden = await _make_admin(db_session, AdminRoleSlug.SUPER_ADMIN)
+    hidden_user.is_hidden = True
+    await db_session.commit()
+    org = await _create_org(client, ops, "Christ University")
+    other = await _create_org(client, ops, "Other College")
+
+    lead = EnquiryLead(
+        full_name="Dr Thomas",
+        phone="+919845000901",
+        organization_type="COLLEGE",
+        headcount=180,
+        source_channel=LeadSourceChannel.INSTAGRAM.value,
+        lead_score=LeadScore.HOT.value,
+        status=LeadStatus.NEW.value,
+        organization_id=uuid.UUID(org["id"]),
+    )
+    stray = EnquiryLead(
+        full_name="Someone Else",
+        phone="+919845000902",
+        source_channel=LeadSourceChannel.WHATSAPP.value,
+        lead_score=LeadScore.WARM.value,
+        status=LeadStatus.NEW.value,
+        organization_id=uuid.UUID(other["id"]),
+    )
+    db_session.add_all([lead, stray])
+    await db_session.commit()
+    lead_id, stray_id = lead.id, stray.id
+
+    # Next action is saved with the follow-up date and cleared with a blank.
+    patched = await client.patch(
+        f"/api/admin/leads/{lead_id}",
+        headers=ops,
+        json={
+            "followUpOn": str(today_ist() + timedelta(days=2)),
+            "nextAction": "  Send HOD the revised quote ",
+        },
+    )
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["nextAction"] == "Send HOD the revised quote"
+
+    note = await client.post(
+        f"/api/admin/organizations/{org['id']}/notes",
+        headers=ops,
+        json={"channel": "WHATSAPP", "summary": "HOD wants a 2-day option", "leadId": str(lead_id)},
+    )
+    assert note.status_code == 201, note.text
+    assert note.json()["adminName"] == ops_user.full_name
+    foreign = await client.post(
+        f"/api/admin/organizations/{org['id']}/notes",
+        headers=ops,
+        json={"channel": "CALL", "summary": "Wrong group", "leadId": str(stray_id)},
+    )
+    assert foreign.status_code == 409
+    await db_session.rollback()
+    masked = await client.post(
+        f"/api/admin/organizations/{org['id']}/notes",
+        headers=hidden,
+        json={"channel": "CALL", "summary": "Checked the account"},
+    )
+    assert masked.status_code == 201
+    assert masked.json()["adminName"] is None
+    for headers, code in ((finance, 403), (leader, 403)):
+        assert (
+            await client.post(
+                f"/api/admin/organizations/{org['id']}/notes",
+                headers=headers,
+                json={"channel": "CALL", "summary": "Not allowed"},
+            )
+        ).status_code == code
+
+    booked = await client.post(
+        "/api/admin/bookings/offline",
+        headers=ops,
+        json={
+            "batchId": str(batch_id),
+            "bookingSource": "INSTAGRAM",
+            "seatCount": 10,
+            "leadName": "Dr Thomas",
+            "leadPhone": "+919845000901",
+            "packageId": "pkg-base",
+            "amountPaidInr": 5000,
+            "paymentMethod": "BANK_TRANSFER",
+            "organizationId": org["id"],
+        },
+    )
+    assert booked.status_code == 201, booked.text
+
+    timeline = await client.get(f"/api/admin/organizations/{org['id']}/timeline", headers=finance)
+    assert timeline.status_code == 200
+    assert timeline.headers["cache-control"] == "no-store"
+    events = timeline.json()
+    kinds = [e["kind"] for e in events]
+    assert set(kinds) == {"NOTE", "ENQUIRY", "BOOKING", "PAYMENT"}
+    assert kinds.count("NOTE") == 2
+    enquiry = next(e for e in events if e["kind"] == "ENQUIRY")
+    assert enquiry["title"] == "Enquiry via Instagram"
+    assert enquiry["detail"] == "180 people"
+    # No names or phones from the enquiry reach the timeline.
+    assert "Dr Thomas" not in str(events) and "+9198" not in str(events)
+    payment = next(e for e in events if e["kind"] == "PAYMENT")
+    assert payment["detail"] == "₹5,000"
+    stamps = [e["at"] for e in events]
+    assert stamps == sorted(stamps, reverse=True)
+    assert (
+        await client.get(f"/api/admin/organizations/{org['id']}/timeline", headers=leader)
+    ).status_code == 403
