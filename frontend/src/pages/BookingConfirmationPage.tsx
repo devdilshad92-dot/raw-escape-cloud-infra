@@ -10,6 +10,7 @@ import { Navbar } from '../components/landing/Navbar';
 import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
 import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
 import { PaymentHelpLink } from '../components/booking/PaymentHelpLink';
+import { ReservationPaymentButton } from '../components/booking/ReservationPaymentButton';
 import { PostBookingGearPanel } from '../components/booking/PostBookingGearPanel';
 import { DepartureHub } from '../components/booking/DepartureHub';
 import { BookingWaiverCard } from '../components/booking/BookingWaiverCard';
@@ -354,12 +355,26 @@ export function BookingConfirmationPage() {
 
               {booking.status === 'RESERVED' || booking.status === 'PAYMENT_FAILED' ? (
                 <>
-                  <Link
-                    to={`/book/${booking.batch.id}`}
-                    className="min-h-[48px] px-gutter-lg rounded-md bg-secondary-container text-on-secondary-container font-label text-label-lg inline-flex items-center justify-center"
-                  >
-                    Complete Payment
-                  </Link>
+                  {booking.status === 'RESERVED' ? (
+                    // Pay for this reservation itself; /book/ would start a new booking,
+                    // which fails on a full departure (e.g. seats taken from a waitlist offer).
+                    <ReservationPaymentButton
+                      booking={booking}
+                      auth={{
+                        token: queryToken ?? booking.lookupToken,
+                        email: authEmail || booking.leadEmail,
+                      }}
+                      siteTitle={siteSettings?.siteTitle}
+                      onUpdated={setBooking}
+                    />
+                  ) : (
+                    <Link
+                      to={`/book/${booking.batch.id}`}
+                      className="min-h-[48px] px-gutter-lg rounded-md bg-secondary-container text-on-secondary-container font-label text-label-lg inline-flex items-center justify-center"
+                    >
+                      Complete Payment
+                    </Link>
+                  )}
                   <PaymentHelpLink
                     whatsappUrl={siteSettings?.whatsappUrl}
                     bookingReference={booking.publicReference}
