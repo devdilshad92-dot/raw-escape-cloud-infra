@@ -7,12 +7,11 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
-from app.api.deps.auth import require_roles
+from app.api.deps.auth import require_devops
 from app.core.config import get_settings
 from app.core.database import check_db_health, get_db
 from app.models import (
     TRAVELLING_STATUSES,
-    AdminRoleSlug,
     AdminUser,
     Booking,
     BookingStatus,
@@ -30,10 +29,10 @@ _PROCESS_START_MONOTONIC = monotonic()
 health_router = APIRouter(tags=["system"])
 status_router = APIRouter(prefix="/system", tags=["system"])
 
-_TELEMETRY_GUARD = require_roles(
-    AdminRoleSlug.SUPER_ADMIN,
-    AdminRoleSlug.OPERATIONS_MANAGER,
-)
+# DevOps telemetry is limited to accounts with the can_view_devops flag (the hidden
+# owner account), not granted by role: ordinary Super Admins and Operations Managers
+# no longer see infrastructure telemetry.
+_TELEMETRY_GUARD = require_devops()
 
 
 @health_router.get("/health", response_model=HealthResponse)
