@@ -3,6 +3,7 @@ import type { BookingReservation } from '../../types/booking';
 import { CheckIcon } from '../common/Icons';
 import { QrCodeBadge } from './QrCodeBadge';
 import { describeGearLine } from '../../utils/gear';
+import { holdsSeats } from '../../utils/bookingStatus';
 
 interface BookingPassCardProps {
   booking: BookingReservation;
@@ -31,6 +32,17 @@ const STATUS_BADGE_CLASS: Record<string, string> = {
   CANCELLED: 'bg-error-container text-on-error-container ring-error/25',
   EXPIRED: 'bg-error-container text-on-error-container ring-error/25',
   PAYMENT_FAILED: 'bg-error-container text-on-error-container ring-error/25',
+  PARTIALLY_REFUNDED: 'bg-success/10 text-success ring-success/25',
+  REFUND_PENDING: 'bg-accent-container text-accent-ink ring-accent/30',
+  REFUNDED: 'bg-error-container text-on-error-container ring-error/25',
+};
+
+/** Words a traveller reads on the pass; one-word statuses read fine as they are. */
+const STATUS_LABEL: Record<string, string> = {
+  PAYMENT_PENDING: 'PAYMENT PENDING',
+  PAYMENT_FAILED: 'PAYMENT FAILED',
+  PARTIALLY_REFUNDED: 'PARTLY REFUNDED',
+  REFUND_PENDING: 'REFUND PENDING',
 };
 
 /**
@@ -52,8 +64,8 @@ function describeDiscounts(booking: BookingReservation): string | null {
 export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
   const [copied, setCopied] = useState(false);
   const discountSummary = describeDiscounts(booking);
-  // Completed treks were confirmed first, so they show the same paid details.
-  const isConfirmed = booking.status === 'CONFIRMED' || booking.status === 'COMPLETED';
+  // Completed and partly refunded bookings were confirmed first, so they show the paid details.
+  const isConfirmed = holdsSeats(booking.status);
   const isAdvance = booking.paymentOption === 'ADVANCE';
   const balanceDueInr = booking.balanceDueInr ?? 0;
   // A confirmed deposit booking has paid the upfront amount plus any recorded balance.
@@ -138,7 +150,7 @@ export function BookingPassCard({ booking, siteTitle }: BookingPassCardProps) {
             className={`inline-flex items-center gap-1.5 px-gutter-sm py-gutter-xs rounded-full ring-1 ring-inset font-mono text-mono-sm tracking-wide ${badgeClass}`}
           >
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
-            {booking.status}
+            {STATUS_LABEL[booking.status] ?? booking.status.replace(/_/g, ' ')}
           </span>
           <button
             type="button"

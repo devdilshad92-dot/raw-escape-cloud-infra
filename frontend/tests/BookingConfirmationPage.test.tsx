@@ -127,6 +127,25 @@ describe('BookingConfirmationPage', () => {
     );
   });
 
+  it('shows a partly refunded booking in plain words with its paid amount', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/api/public/settings')) {
+        return new Response(JSON.stringify(MOCK_SETTINGS), { status: 200 });
+      }
+      if (url.includes('/api/public/bookings/RE-CONFIRM99') && new Headers(init?.headers).get('X-Booking-Token') === 'signed-tok') {
+        return new Response(JSON.stringify({ ...CONFIRMED_BOOKING, status: 'PARTIALLY_REFUNDED' }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ status: 'ok' }), { status: 200 });
+    });
+
+    renderConfirmation('/booking/RE-CONFIRM99?token=signed-tok');
+
+    expect(await screen.findByTestId('pass-status')).toHaveTextContent('PARTLY REFUNDED');
+    expect(screen.queryByText('PARTIALLY_REFUNDED')).not.toBeInTheDocument();
+    expect(screen.getByText('Amount Paid')).toBeInTheDocument();
+  });
+
   it('requires email verification before fetching when no token is present (IDOR protection)', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
@@ -184,7 +203,7 @@ describe('BookingConfirmationPage', () => {
 
     renderConfirmation('/booking/RE-CONFIRM99?token=signed-tok');
 
-    expect(await screen.findByText('PAYMENT_PENDING')).toBeInTheDocument();
+    expect(await screen.findByText('PAYMENT PENDING')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Refresh Status' }));
     await waitFor(() => {
