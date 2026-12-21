@@ -126,6 +126,7 @@ from app.models.quotation import (
 from app.models.review import Review
 from app.models.settings import SiteSettings
 from app.models.social_gallery import SocialGalleryItem
+from app.models.split_payment import BookingShare, PaymentAllocation
 from app.models.staff_ops import AdminNotificationPref, StaffTimeOff
 from app.models.travel_credit import (
     BookingTransfer,
@@ -203,6 +204,7 @@ __all__ = [
     "BatchVehicle",
     "BatchWaitlistEntry",
     "Booking",
+    "BookingShare",
     "BookingSource",
     "BookingStatus",
     "BookingStatusHistory",
@@ -254,6 +256,7 @@ __all__ = [
     "MessageTemplate",
     "MessageTemplateKind",
     "Payment",
+    "PaymentAllocation",
     "PaymentPurpose",
     "PromoCode",
     "PromoDiscountType",

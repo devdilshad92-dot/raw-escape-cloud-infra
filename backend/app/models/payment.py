@@ -9,6 +9,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -43,6 +44,12 @@ class Payment(TimestampMixin, Base):
         CheckConstraint("tax_paise >= 0", name="non_negative_tax_paise"),
         CheckConstraint(
             "purpose IN ('BOOKING', 'ADDONS', 'BALANCE')", name="valid_payment_purpose"
+        ),
+        Index(
+            "ix_payments_booking_idempotency_key",
+            "booking_id",
+            "idempotency_key",
+            unique=True,
         ),
     )
 
@@ -85,6 +92,8 @@ class Payment(TimestampMixin, Base):
     )
     settlement_reference: Mapped[str | None] = mapped_column(String(120), nullable=True)
     proof_object_key: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    payer_label: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     booking: Mapped["Booking"] = relationship(back_populates="payments")
     refunds: Mapped[list["Refund"]] = relationship(back_populates="payment")
