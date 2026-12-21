@@ -151,6 +151,7 @@ async def list_staff(db: AsyncSession) -> list[AdminStaffResponse]:
             await db.execute(
                 select(AdminUser)
                 .options(selectinload(AdminUser.role))
+                .where(AdminUser.is_hidden.is_(False))
                 .order_by(AdminUser.created_at.asc())
             )
         ).scalars()
@@ -213,6 +214,9 @@ async def _other_active_super_admins(db: AsyncSession, exclude_id: uuid.UUID) ->
         .where(
             AdminRole.slug == AdminRoleSlug.SUPER_ADMIN.value,
             AdminUser.is_active.is_(True),
+            # The hidden platform admin never keeps the visible team above the minimum,
+            # so the last visible Super Admin cannot be demoted or suspended.
+            AdminUser.is_hidden.is_(False),
             AdminUser.id != exclude_id,
         )
         .with_for_update(of=AdminUser)
@@ -231,7 +235,7 @@ async def update_staff(
         await db.execute(
             select(AdminUser)
             .options(selectinload(AdminUser.role))
-            .where(AdminUser.id == staff_id)
+            .where(AdminUser.id == staff_id, AdminUser.is_hidden.is_(False))
             .with_for_update(of=AdminUser)
         )
     ).scalar_one_or_none()
@@ -323,7 +327,7 @@ async def reset_staff_two_factor(
         await db.execute(
             select(AdminUser)
             .options(selectinload(AdminUser.role))
-            .where(AdminUser.id == staff_id)
+            .where(AdminUser.id == staff_id, AdminUser.is_hidden.is_(False))
             .with_for_update(of=AdminUser)
         )
     ).scalar_one_or_none()
