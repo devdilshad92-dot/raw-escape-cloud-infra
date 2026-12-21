@@ -383,3 +383,41 @@ async def test_safety_profile_manifest_export_and_self_serve_balance(
     bal_order = bal_order_res.json()
     assert bal_order["amountPaise"] == booking["balanceDueInr"] * 100
     assert bal_order["orderId"]
+
+
+@pytest.mark.asyncio
+async def test_college_group_fills_batch_and_cancellation_restores_capacity(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    _, batch = await _seed_trip_and_batch(db_session, total_seats=220)
+    ops = await _auth_headers(db_session, role_slug=AdminRoleSlug.OPERATIONS_MANAGER)
+    url = "/api/admin/bookings/offline"
+    payload = {
+        "batchId": str(batch.id),
+        "seatCount": 220,
+        "leadName": "College Coordinator",
+        "leadPhone": "+919800000012",
+        "packageId": "pkg-base",
+        "amountPaidInr": 100000,
+        "travelers": [{"fullName": f"Participant {i}"} for i in range(220)],
+    }
+    result = await client.post(url, headers=ops, json=payload)
+    assert result.status_code == 201, result.text[:240]
+    booking = result.json()
+    assert len(booking["travelers"]) == 220
+    assert booking["totalAmountInr"] == 660000
+    assert booking["balanceDueInr"] == 560000
+    await db_session.refresh(batch)
+    assert batch.booked_seats == 220
+    additional = {**payload, "travelers": [], "seatCount": 1, "amountPaidInr": 0}
+    assert (await client.post(url, headers=ops, json=additional)).status_code == 409
+    additional.update(seatCount=300, allowOverbook=True)
+    assert (await client.post(url, headers=ops, json=additional)).status_code == 409
+    response = await client.patch(
+        f"/api/admin/bookings/{booking['id']}/status",
+        headers=ops,
+        json={"status": "CANCELLED", "reason": "Group rescheduled"},
+    )
+    assert response.status_code == 200
+    await db_session.refresh(batch)
+    assert batch.booked_seats == 0 and batch.status == "OPEN"
