@@ -40,7 +40,12 @@ import { useAdminPreferences } from '../hooks/useAdminPreferences';
 import { AdminSessionsDrawer } from '../components/admin/AdminSessionsDrawer';
 import { AdminSectionErrorBoundary } from '../components/admin/AdminSectionErrorBoundary';
 import { MAX_PINNED_TABS } from '../utils/adminPreferences';
-import { leadToPrefill, waitlistToPrefill, type DeskPrefill } from '../utils/deskPrefill';
+import {
+  leadToPrefill,
+  MAX_STAFF_SEATS,
+  waitlistToPrefill,
+  type DeskPrefill,
+} from '../utils/deskPrefill';
 import { AdminPromoCodesSection } from '../components/admin/AdminPromoCodesSection';
 import { AdminFaqsSection } from '../components/admin/AdminFaqsSection';
 import { AdminReviewsSection } from '../components/admin/AdminReviewsSection';
@@ -1017,7 +1022,7 @@ export function AdminDashboardPage() {
                             phone: quotation.customerPhone ?? '',
                             email: '',
                             batchId: quotation.batchId,
-                            seatCount: Math.max(1, Math.min(quotation.seatCount, 20)),
+                            seatCount: Math.max(1, Math.min(quotation.seatCount, MAX_STAFF_SEATS)),
                             bookingSource: 'WHATSAPP',
                             referral: '',
                             leadId: quotation.leadId ?? undefined,

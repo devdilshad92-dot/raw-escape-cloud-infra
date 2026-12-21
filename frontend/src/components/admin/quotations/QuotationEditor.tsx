@@ -7,7 +7,7 @@ import type { AdminBatch, AdminLead, AdminTrip } from '../../../types/admin';
 import { BROCHURE_TEMPLATES } from '../../../types/brochure';
 import type { QuotationDesign, QuotationResponse } from '../../../types/customers';
 import { todayIst } from '../../../utils/batchLifecycle';
-import { seatsFromGroupSize } from '../../../utils/deskPrefill';
+import { MAX_STAFF_SEATS, seatsFromGroupSize } from '../../../utils/deskPrefill';
 import {
   copyLines,
   digitsOnly,
@@ -70,7 +70,11 @@ function initialTripAndBatch(
     ? trips.find((t) => t.slug === lead.interestedTripSlug)
     : undefined;
   const trip = matchedTrip ?? trips[0];
-  const seatsNum = lead ? seatsFromGroupSize(lead.groupSize) : 1;
+  const seatsNum = lead
+    ? lead.headcount && lead.headcount > 0
+      ? Math.min(lead.headcount, MAX_STAFF_SEATS)
+      : seatsFromGroupSize(lead.groupSize)
+    : 1;
 
   const openBatch = trip
     ? batches
