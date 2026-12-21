@@ -18,6 +18,8 @@ interface AdminOrganizationsSectionProps {
   canManage: boolean;
 }
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 /** Directory of colleges and companies, with each one's bookings and collections. */
 export function AdminOrganizationsSection({ getToken, canManage }: AdminOrganizationsSectionProps) {
   const [query, setQuery] = useState('');
@@ -135,8 +137,9 @@ export function AdminOrganizationsSection({ getToken, canManage }: AdminOrganiza
                   </span>
                 </span>
                 <span className="text-xs tabular-nums text-admin-gray-700">
-                  {org.leadCount} enquiries · {org.quotationCount} quotes · {org.bookingCount}{' '}
-                  bookings
+                  {plural(org.leadCount, 'enquiry', 'enquiries')} ·{' '}
+                  {plural(org.quotationCount, 'quote', 'quotes')} ·{' '}
+                  {plural(org.bookingCount, 'booking', 'bookings')}
                 </span>
               </button>
               {selectedId === org.id && (
