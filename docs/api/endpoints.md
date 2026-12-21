@@ -2059,3 +2059,14 @@ Read routes: `operations_manager`, `finance_manager` (and super admin). Write ro
 
 `POST /api/admin/bookings/offline` also accepts `organizationId`, `coordinatorName`, `coordinatorPhone` and `coordinatorEmail`. The organization is the explicit choice, else the accepted quotation's, else the enquiry's; an explicit choice that contradicts the quotation is 409, and a trek leader sending `organizationId` gets 403. A replay of the same `Idempotency-Key` with a different organization or coordinator is 409. Booking responses include `organizationId` and the coordinator fields; quotation and lead responses include `organizationId`.
 
+### Payment schedule (instalments)
+
+Auth: `operations_manager`, `finance_manager` (and super admin). Trek leaders and content managers get 403. Responses are `no-store`. Amounts are whole rupees.
+
+| Method | Path | Success | Notes |
+| --- | --- | --- | --- |
+| GET | `/api/admin/bookings/{bookingId}/payment-schedule` | 200 `PaymentScheduleResponse` / 404 | `{ bookingId, revision, state (NONE/OK/NEEDS_REVIEW/NOT_ELIGIBLE), reviewReasons[], totalInr, coveredInr, balanceDueInr, scheduledInr, mismatchInr, milestones[], quotationSuggestion[] }`. Each milestone: `{ id, sequence, label, dueOn, amountInr, coveredInr, remainingInr, paymentStatus (UNPAID/PARTIAL/PAID), isOverdue, dueToday, afterDeparture }`. Coverage is `totalInr - balanceDueInr`, applied earliest first. While the state is not OK, `coveredInr`, `remainingInr` and `paymentStatus` are null. `quotationSuggestion` splits the accepted quotation's percentages over the booking total when there is no schedule yet |
+| PUT | `/api/admin/bookings/{bookingId}/payment-schedule` | 200 `PaymentScheduleResponse` / 404 / 409 / 422 | Body `{ milestones: [{ label, dueOn, amountInr }] (required, 0–6, due-date order), expectedRevision, reason (3–200) }`. An empty list removes the schedule. 422 `schedule_total_mismatch` when the amounts do not add up to the booking total. 409 `payment_schedule_stale` when the revision is old (a transfer to another departure also bumps it); 409 when the booking is not CONFIRMED, PARTIALLY_REFUNDED or COMPLETED. An identical resend changes nothing. Audited with reason, before/after and departure |
+
+`GET /api/admin/finance/receivables` rows also carry `nextDueOn`, `nextDuePaise` (all instalments due on that date) and `overduePaise`; they are empty when the schedule needs a review. The XLSX export adds the same three columns.
+
