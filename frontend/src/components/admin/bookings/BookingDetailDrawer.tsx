@@ -52,11 +52,12 @@ import { MessageTemplatePicker } from '../messaging/MessageTemplatePicker';
 import { PaymentLinkControl } from '../PaymentLinkControl';
 import { PaymentProofControl } from '../PaymentProofControl';
 import { BookingChangesPanel } from './BookingChangesPanel';
+import { GroupInvitationsPanel } from './GroupInvitationsPanel';
 import { StaffWaiverPanel } from './StaffWaiverPanel';
 import { BookingDocumentsPanel } from '../billing/BookingDocumentsPanel';
 import { holdsSeats, isTravelling } from '../../../utils/bookingStatus';
 
-export type BookingDrawerTab = 'details' | 'timeline' | 'notes' | 'payments' | 'changes';
+export type BookingDrawerTab = 'details' | 'timeline' | 'notes' | 'payments' | 'changes' | 'group';
 
 interface BookingDetailDrawerProps {
   booking: AdminBookingSummary;
@@ -598,6 +599,7 @@ export function BookingDetailDrawer({
     { id: 'timeline', label: 'Timeline' },
     { id: 'notes', label: 'Notes' },
     { id: 'payments', label: 'Payments' },
+    ...(booking.seatCount >= 2 ? [{ id: 'group' as const, label: 'Group' }] : []),
     ...(canTransferBookings || canViewBilling || canToggleFieldOps
       ? [{ id: 'changes' as const, label: 'Changes' }]
       : []),
@@ -710,6 +712,15 @@ export function BookingDetailDrawer({
             >
               {actionError}
             </p>
+          )}
+
+          {activeTab === 'group' && booking.seatCount >= 2 && (
+            <GroupInvitationsPanel
+              mode="admin"
+              bookingId={booking.id}
+              seatCount={booking.seatCount}
+              getToken={getToken}
+            />
           )}
 
           {activeTab === 'changes' && (
