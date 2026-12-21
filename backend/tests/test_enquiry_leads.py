@@ -448,3 +448,12 @@ async def test_desk_enquiry_merges_repeat_dm_and_keeps_first_channel(
     assert repeat.json()["groupSize"] == "4-6"
     assert repeat.json()["interestedTripSlug"] == "kedarkantha"
     assert (await client.post(url, headers=ops, json={**body, "phone": "bad"})).status_code == 422
+    for channel, count in (("INSTAGRAM", 1), ("WHATSAPP", 0)):
+        filters = {"sourceChannel": channel}
+        result = await client.post("/api/admin/leads/search", headers=ops, json=filters)
+        assert result.status_code == 200
+        assert len(result.json()) == count
+        workbook = await client.post("/api/admin/leads/export.xlsx", headers=ops, json=filters)
+        assert workbook.status_code == 200
+        sheet = openpyxl.load_workbook(io.BytesIO(workbook.content)).active
+        assert sheet is not None and sheet.max_row == count + 1
