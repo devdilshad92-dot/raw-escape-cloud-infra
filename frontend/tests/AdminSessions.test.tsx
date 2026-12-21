@@ -76,6 +76,7 @@ describe('AdminSessionsDrawer', () => {
     render(
       <AdminSessionsDrawer
         isOpen
+        canViewDevops
         onClose={vi.fn()}
         getToken={async () => 'test-token'}
       />,
@@ -123,6 +124,7 @@ describe('AdminSessionsDrawer', () => {
     render(
       <AdminSessionsDrawer
         isOpen
+        canViewDevops
         onClose={vi.fn()}
         getToken={async () => 'test-token'}
       />,
@@ -171,6 +173,7 @@ describe('AdminSessionsDrawer', () => {
     render(
       <AdminSessionsDrawer
         isOpen
+        canViewDevops
         onClose={vi.fn()}
         getToken={async () => 'test-token'}
       />,
@@ -196,12 +199,39 @@ describe('AdminSessionsDrawer', () => {
           });
     });
     confirmMock.mockReturnValue(true);
-    render(<AdminSessionsDrawer isOpen onClose={vi.fn()} getToken={async () => 'test-token'} />);
+    render(<AdminSessionsDrawer isOpen canViewDevops onClose={vi.fn()} getToken={async () => 'test-token'} />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'End session' }));
 
     expect(await screen.findByText(/had already ended/)).toBeInTheDocument();
     expect(screen.queryByText('Safari on iPhone')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('hides the active-devices section and never fetches sessions without the platform flag', async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const twoFa = sessionFetch(input);
+      if (twoFa) return twoFa;
+      return new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    render(<AdminSessionsDrawer isOpen onClose={vi.fn()} getToken={async () => 'test-token'} />);
+
+    // Password and two-factor still render; the active-devices list does not.
+    expect(await screen.findByRole('heading', { name: 'Password' })).toBeInTheDocument();
+    expect(screen.queryByText('Active devices')).not.toBeInTheDocument();
+    expect(screen.queryByText('Chrome on macOS')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Sign out other devices' }),
+    ).not.toBeInTheDocument();
+
+    // The sessions endpoint is never called.
+    const calledSessions = fetchMock.mock.calls.some(([input]) =>
+      String(input).endsWith('/api/admin/auth/sessions'),
+    );
+    expect(calledSessions).toBe(false);
   });
 });
