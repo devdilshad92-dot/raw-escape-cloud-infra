@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { AdminBrochureBrandingFieldset } from '../src/components/admin/AdminBrochureBrandingFieldset';
+import { BrochureCustomerSettingsPanel } from '../src/components/admin/brochureStudio/BrochureCustomerSettingsPanel';
+import { BrochureEditionsPanel } from '../src/components/admin/brochureStudio/BrochureEditionsPanel';
 import { BrochureChecks } from '../src/components/admin/brochure/BrochureChecks';
 import { HotelStayFields } from '../src/components/admin/brochure/HotelStayFields';
 import { PhotoQualityList } from '../src/components/admin/brochure/PhotoQualityList';
@@ -170,9 +172,18 @@ describe('Signature headings in settings', () => {
       );
       return (
         <>
-          <AdminBrochureBrandingFieldset
+          <BrochureCustomerSettingsPanel
             draft={draft}
             onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+            trips={[]}
+            getToken={async () => 'tok'}
+          />
+          <BrochureEditionsPanel
+            draft={draft}
+            onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+            trips={[]}
+            getToken={async () => 'tok'}
+            onOpenInStudio={() => {}}
           />
           <pre data-testid="draft">{JSON.stringify(draft)}</pre>
         </>
@@ -186,15 +197,15 @@ describe('Signature headings in settings', () => {
     fireEvent.click(screen.getByLabelText('Show the brochure section on trip pages'));
     expect(read().brochureSectionEnabled).toBe(false);
 
-    // Move Desert Royal up from default index 1 -> explicit list with Desert Royal first.
-    fireEvent.click(screen.getByRole('button', { name: 'Move Desert Royal up' }));
+    // Move Desert Royal earlier from default index 1 -> explicit list with Desert Royal first.
+    fireEvent.click(screen.getByRole('button', { name: 'Move Desert Royal earlier' }));
     expect(read().brochurePickerTemplates[0]).toBe('DESERT_ROYAL');
     expect(read().brochurePickerTemplates[1]).toBe('EMERALD_EXPEDITION');
     expect(read().brochurePickerTemplates).not.toContain('SIGNATURE_EDITORIAL');
 
-    // Uncheck Emerald Expedition.
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Emerald Expedition' }));
-    expect(read().brochurePickerTemplates).not.toContain('EMERALD_EXPEDITION');
+    // Hide Desert Royal (Emerald Expedition is the default Top Pick, so hiding Desert Royal succeeds).
+    fireEvent.click(screen.getByRole('switch', { name: 'Desert Royal customer visible' }));
+    expect(read().brochurePickerTemplates).not.toContain('DESERT_ROYAL');
 
     // Reset back to null.
     fireEvent.click(screen.getByRole('button', { name: 'Reset to default' }));
@@ -208,6 +219,10 @@ describe('Signature headings in settings', () => {
       description: 'See {trip}',
       downloadLabel: null,
       tripDesignLabel: null,
+      eyebrow: null,
+      alternativesLabel: null,
+      viewAllLabel: null,
+      notice: null,
     });
     fireEvent.change(screen.getByLabelText('Section heading'), { target: { value: '' } });
     expect(read().brochureSectionCopy.heading).toBeNull();

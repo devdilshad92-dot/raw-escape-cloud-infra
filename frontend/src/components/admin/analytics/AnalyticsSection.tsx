@@ -41,7 +41,7 @@ interface SimpleBarSvgChartProps {
   emptyLabel?: string;
 }
 
-function SimpleBarSvgChart({
+export function SimpleBarSvgChart({
   title,
   yAxisLabel,
   summaryText,

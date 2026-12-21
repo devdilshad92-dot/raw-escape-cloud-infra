@@ -1,6 +1,9 @@
 from fastapi import APIRouter
 
-from app.api.routes.admin_analytics import admin_analytics_router
+from app.api.routes.admin_analytics import (
+    admin_analytics_router,
+    admin_brochure_analytics_router,
+)
 from app.api.routes.admin_auth import admin_auth_router
 from app.api.routes.admin_automations import admin_automations_router
 from app.api.routes.admin_availability import admin_availability_router
@@ -55,6 +58,7 @@ from app.api.routes.waivers import admin_waivers_router, public_waivers_router
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(admin_analytics_router)
+api_router.include_router(admin_brochure_analytics_router)
 api_router.include_router(admin_auth_router)
 api_router.include_router(admin_automations_router)
 api_router.include_router(admin_availability_router)

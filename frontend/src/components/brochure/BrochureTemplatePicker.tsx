@@ -17,6 +17,34 @@ interface BrochureTemplatePickerProps {
   compact?: boolean;
 }
 
+/** Miniature CSS cover (paper, ink band and accent rule) shared by edition pickers and cards. */
+export function BrochureCoverSwatch({
+  swatch,
+  selected = false,
+  className = '',
+}: {
+  swatch: [string, string, string];
+  selected?: boolean;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`relative w-full h-16 rounded-xl border border-stone-200/80 overflow-hidden flex flex-col ${className}`.trim()}
+      style={{ background: swatch[0] }}
+    >
+      <span className="h-[55%]" style={{ background: swatch[1] }} />
+      <span className="mx-1.5 mt-1.5 h-[3px] w-8 rounded-full" style={{ background: swatch[2] }} />
+      <span className="mx-1.5 mt-1 h-[2px] w-12 rounded-full opacity-40" style={{ background: swatch[1] }} />
+      {selected && (
+        <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-[#1E4635] text-white text-[10px] leading-4 text-center">
+          ✓
+        </span>
+      )}
+    </span>
+  );
+}
+
 /**
  * Visual swatch picker. Each card is a miniature cover (paper, ink band and
  * accent rule) with the template name; the CMS "Top Pick" edition carries a champagne badge.
@@ -58,20 +86,7 @@ export function BrochureTemplatePicker({
                 onChange={() => onChange(option.key)}
                 className="sr-only"
               />
-              <span
-                aria-hidden="true"
-                className="relative w-full h-16 rounded-xl border border-stone-200/80 overflow-hidden flex flex-col"
-                style={{ background: option.swatch[0] }}
-              >
-                <span className="h-[55%]" style={{ background: option.swatch[1] }} />
-                <span className="mx-1.5 mt-1.5 h-[3px] w-8 rounded-full" style={{ background: option.swatch[2] }} />
-                <span className="mx-1.5 mt-1 h-[2px] w-12 rounded-full opacity-40" style={{ background: option.swatch[1] }} />
-                {selected && (
-                  <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-[#1E4635] text-white text-[10px] leading-4 text-center">
-                    ✓
-                  </span>
-                )}
-              </span>
+              <BrochureCoverSwatch swatch={option.swatch} selected={selected} />
               <span className="text-xs font-semibold text-[#0B1F17] mt-2.5 text-center leading-tight">
                 {option.label}
               </span>

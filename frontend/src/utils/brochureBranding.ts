@@ -1,4 +1,5 @@
 import type { AdminSettingsPayload, BrochureSectionCopyDraft } from '../types/admin';
+import type { BrochureDisplayMode, BrochurePresentation } from '../types/landing';
 import {
   BROCHURE_TEMPLATES,
   DEFAULT_FEATURED_BADGE_LABEL,
@@ -16,6 +17,21 @@ export const MAX_WATERMARK_OPACITY = 0.3;
 export const MAX_FEATURED_BADGE_LABEL = 40;
 export const MAX_BROCHURE_SECTION_TEXT = 60;
 export const MAX_BROCHURE_SECTION_DESCRIPTION = 300;
+export const MAX_BROCHURE_SECTION_NOTICE = 200;
+export const MIN_BROCHURE_ALTERNATIVES = 1;
+export const MAX_BROCHURE_ALTERNATIVES = 6;
+
+const BROCHURE_DISPLAY_MODES: readonly BrochureDisplayMode[] = [
+  'ALL',
+  'RECOMMENDED_PLUS_ALTERNATIVES',
+  'SINGLE',
+];
+
+export const DEFAULT_BROCHURE_PRESENTATION: BrochurePresentation = {
+  displayMode: 'ALL',
+  alternativesCount: 3,
+  showEditionDescriptions: false,
+};
 
 export const DEFAULT_BROCHURE_SECTION_COPY = {
   heading: 'Trip Brochure',
@@ -23,6 +39,10 @@ export const DEFAULT_BROCHURE_SECTION_COPY = {
     'A print-ready PDF of {trip} with the itinerary, inclusions, departures and a QR code back to this page. Handy for sharing with your group.',
   downloadLabel: 'Download Luxury Brochure (PDF)',
   tripDesignLabel: 'Signature edition',
+  eyebrow: '',
+  alternativesLabel: 'Prefer another style?',
+  viewAllLabel: 'View all editions',
+  notice: '',
 } as const;
 
 export function defaultBrochurePickerThemes(featured?: string | null): BrochureTheme[] {
@@ -45,26 +65,61 @@ function cleanSectionCopy(
     description: norm(copy.description),
     downloadLabel: norm(copy.downloadLabel),
     tripDesignLabel: norm(copy.tripDesignLabel),
+    eyebrow: norm(copy.eyebrow),
+    alternativesLabel: norm(copy.alternativesLabel),
+    viewAllLabel: norm(copy.viewAllLabel),
+    notice: norm(copy.notice),
   };
   if (
     (cleaned.heading?.length ?? 0) > MAX_BROCHURE_SECTION_TEXT ||
     (cleaned.downloadLabel?.length ?? 0) > MAX_BROCHURE_SECTION_TEXT ||
-    (cleaned.tripDesignLabel?.length ?? 0) > MAX_BROCHURE_SECTION_TEXT
+    (cleaned.tripDesignLabel?.length ?? 0) > MAX_BROCHURE_SECTION_TEXT ||
+    (cleaned.eyebrow?.length ?? 0) > MAX_BROCHURE_SECTION_TEXT ||
+    (cleaned.alternativesLabel?.length ?? 0) > MAX_BROCHURE_SECTION_TEXT ||
+    (cleaned.viewAllLabel?.length ?? 0) > MAX_BROCHURE_SECTION_TEXT
   ) {
     return `Trip brochure section labels must be ${MAX_BROCHURE_SECTION_TEXT} characters or fewer.`;
   }
   if ((cleaned.description?.length ?? 0) > MAX_BROCHURE_SECTION_DESCRIPTION) {
     return `Trip brochure section description must be ${MAX_BROCHURE_SECTION_DESCRIPTION} characters or fewer.`;
   }
+  if ((cleaned.notice?.length ?? 0) > MAX_BROCHURE_SECTION_NOTICE) {
+    return `Trip brochure section notice must be ${MAX_BROCHURE_SECTION_NOTICE} characters or fewer.`;
+  }
   if (
     !cleaned.heading &&
     !cleaned.description &&
     !cleaned.downloadLabel &&
-    !cleaned.tripDesignLabel
+    !cleaned.tripDesignLabel &&
+    !cleaned.eyebrow &&
+    !cleaned.alternativesLabel &&
+    !cleaned.viewAllLabel &&
+    !cleaned.notice
   ) {
     return null;
   }
   return cleaned;
+}
+
+function cleanPresentation(
+  presentation: BrochurePresentation | null | undefined,
+): BrochurePresentation | null | string {
+  if (!presentation) return null;
+  if (!BROCHURE_DISPLAY_MODES.includes(presentation.displayMode)) {
+    return 'Choose a valid brochure section display mode.';
+  }
+  if (
+    !Number.isInteger(presentation.alternativesCount) ||
+    presentation.alternativesCount < MIN_BROCHURE_ALTERNATIVES ||
+    presentation.alternativesCount > MAX_BROCHURE_ALTERNATIVES
+  ) {
+    return `Alternative editions count must be between ${MIN_BROCHURE_ALTERNATIVES} and ${MAX_BROCHURE_ALTERNATIVES}.`;
+  }
+  return {
+    displayMode: presentation.displayMode,
+    alternativesCount: presentation.alternativesCount,
+    showEditionDescriptions: Boolean(presentation.showEditionDescriptions),
+  };
 }
 
 /** Signature brochure copy fields; limits mirror `BrochureCopySchema`. */
@@ -149,6 +204,8 @@ export function brochureBrandingPayload(
   if (typeof handbook === 'string') return { ok: false, error: handbook };
   const sectionCopy = cleanSectionCopy(draft.brochureSectionCopy);
   if (typeof sectionCopy === 'string') return { ok: false, error: sectionCopy };
+  const presentation = cleanPresentation(draft.brochurePresentation);
+  if (typeof presentation === 'string') return { ok: false, error: presentation };
   const picker = draft.brochurePickerTemplates;
   if (Array.isArray(picker) && new Set(picker).size !== picker.length) {
     return { ok: false, error: 'Each brochure edition can be listed once.' };
@@ -171,6 +228,7 @@ export function brochureBrandingPayload(
       brochureSectionEnabled: draft.brochureSectionEnabled ?? true,
       brochurePickerTemplates: Array.isArray(picker) ? [...picker] : null,
       brochureSectionCopy: sectionCopy,
+      brochurePresentation: presentation,
     },
   };
 }

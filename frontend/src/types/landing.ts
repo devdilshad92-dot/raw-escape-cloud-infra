@@ -54,6 +54,7 @@ export interface SiteSettings {
   brochureSectionEnabled?: boolean;
   brochurePickerTemplates?: string[] | null;
   brochureSectionCopy?: BrochureSectionCopy | null;
+  brochurePresentation?: BrochurePresentation | null;
   /** Lead concierge popup (shown after a delay, once per browser). */
   leadPopupEnabled?: boolean;
   leadPopupDelaySeconds?: number;
@@ -73,11 +74,23 @@ export interface SiteSettings {
   promoCodesEnabled?: boolean;
 }
 
+export type BrochureDisplayMode = 'ALL' | 'RECOMMENDED_PLUS_ALTERNATIVES' | 'SINGLE';
+
+export interface BrochurePresentation {
+  displayMode: BrochureDisplayMode;
+  alternativesCount: number;
+  showEditionDescriptions: boolean;
+}
+
 export interface BrochureSectionCopy {
   heading: string;
   description: string;
   downloadLabel: string;
   tripDesignLabel: string;
+  eyebrow: string;
+  alternativesLabel: string;
+  viewAllLabel: string;
+  notice: string;
 }
 
 export interface EnquiryPageCopy {

@@ -271,3 +271,5 @@ class SiteSettings(TimestampMixin, Base):
     brochure_picker_templates: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     # Trip page "Trip Brochure" section copy overrides; null or blank fields use defaults.
     brochure_section_copy: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    # Trip page "Trip Brochure" presentation layout; null uses defaults.
+    brochure_presentation: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)

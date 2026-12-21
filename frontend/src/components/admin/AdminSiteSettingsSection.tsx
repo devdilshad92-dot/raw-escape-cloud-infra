@@ -38,8 +38,8 @@ import { normalizeDepartureHub } from '../../utils/departureHubDraft';
 import { AdminExpeditionWaveFieldset } from './AdminExpeditionWaveFieldset';
 import { AdminHeroLivePreview } from './AdminHeroLivePreview';
 import { AdminLeadSettingsFieldset } from './AdminLeadSettingsFieldset';
-import { AdminBrochureBrandingFieldset } from './AdminBrochureBrandingFieldset';
 import { brochureBrandingPayload } from '../../utils/brochureBranding';
+import { toDraftPayload } from '../../utils/adminSettingsDraft';
 import { AdminHeroMotionFieldset } from './AdminHeroMotionFieldset';
 import { normalizeHeroSlides, validateHeroAutoplay } from '../../utils/heroSlidesDraft';
 import { isSafeCtaLink } from '../../utils/urlSafety';
@@ -47,22 +47,13 @@ import { S3UploadField } from './S3UploadField';
 import { StickySaveBar, StudioPaneSwitch, StudioSubTabs, StudioTabPanel, type SubTab } from './StudioControls';
 import { paneClass, type StudioPane } from '../../utils/studioPane';
 import { LANDING_SECTION_LABELS } from '../../utils/landingPreview';
-import { DEFAULT_FEATURED_BADGE_LABEL } from '../../types/brochure';
 
 interface AdminSiteSettingsSectionProps {
   settings: AdminSettingsRecord | null;
   getToken: () => Promise<string | null>;
   onSaved: (updated: AdminSettingsRecord) => void;
+  onOpenBrochureStudio?: () => void;
 }
-
-const DEFAULT_SECTIONS: LandingSectionConfig[] = [
-  { key: 'hero', visible: true, order: 1 },
-  { key: 'upcoming_batches', visible: true, order: 2 },
-  { key: 'social_gallery', visible: true, order: 3 },
-  { key: 'reviews', visible: true, order: 4 },
-  { key: 'beginner_guide', visible: true, order: 5 },
-  { key: 'faqs', visible: true, order: 6 },
-];
 
 const SECTION_LABELS = LANDING_SECTION_LABELS;
 
@@ -72,7 +63,7 @@ type SettingsTab = 'brand' | 'growth' | 'integrations';
 const SETTINGS_TABS: SubTab<SettingsTab>[] = [
   { key: 'brand', label: 'Brand & Homepage' },
   { key: 'growth', label: 'Booking Tools & Growth' },
-  { key: 'integrations', label: 'Integrations & Brochure' },
+  { key: 'integrations', label: 'Integrations' },
 ];
 
 const EMPTY_GALLERY_HEADER: SocialGalleryHeader = {
@@ -114,124 +105,6 @@ function normalizeGalleryHeader(
   return { value, error: null };
 }
 
-function toDraftPayload(record: AdminSettingsRecord | null): AdminSettingsPayload {
-  if (!record) {
-    return {
-      siteTitle: '',
-      tagline: '',
-      logoUrl: '',
-      footerSummary: '',
-      whatsappUrl: '',
-      contactEmail: '',
-      contactPhone: '',
-      socialLinks: [],
-      announcementMessage: '',
-      announcementCtaLabel: 'View',
-      announcementCtaHref: '#upcoming-treks-heading',
-      announcementVisible: false,
-      heroHeadline: '',
-      heroSubheadline: '',
-      heroImageUrl: '',
-      heroImageAlt: '',
-      heroCtaLabel: 'Explore Treks',
-      heroCtaHref: '/destinations',
-      sectionsConfig: DEFAULT_SECTIONS,
-      socialGallery: null,
-      trustBadges: [],
-      beginnerGuide: null,
-      navigation: null,
-      batchDiscovery: null,
-      trekComparison: null,
-      postBookingAddons: null,
-      readinessCheck: null,
-      liveWeather: null,
-      costSplitter: null,
-      departureHub: null,
-      altitudeScale: null,
-      enableSquadReferrals: false,
-      referralDiscountInr: 0,
-      whatsappTemplates: null,
-      animationPreset: 'CINEMATIC',
-      heroSlides: [],
-      heroAutoplayMs: 5000,
-      storiesLayout: 'CAROUSEL',
-      galleryLayout: 'CAROUSEL',
-    };
-  }
-
-  return {
-    siteTitle: record.siteTitle,
-    tagline: record.tagline,
-    logoUrl: record.logoUrl ?? '',
-    footerSummary: record.footerSummary,
-    whatsappUrl: record.whatsappUrl ?? '',
-    contactEmail: record.contactEmail ?? '',
-    contactPhone: record.contactPhone ?? '',
-    socialLinks: record.socialLinks ?? [],
-    announcementMessage: record.announcementMessage ?? '',
-    announcementCtaLabel: record.announcementCtaLabel ?? 'View',
-    announcementCtaHref: record.announcementCtaHref ?? '#upcoming-treks-heading',
-    announcementVisible: record.announcementVisible,
-    heroHeadline: record.heroHeadline ?? '',
-    heroSubheadline: record.heroSubheadline ?? '',
-    heroImageUrl: record.heroImageUrl ?? '',
-    heroImageAlt: record.heroImageAlt ?? '',
-    heroCtaLabel: record.heroCtaLabel ?? 'Explore Treks',
-    heroCtaHref: record.heroCtaHref ?? '/destinations',
-    sectionsConfig:
-      record.sectionsConfig && record.sectionsConfig.length > 0
-        ? record.sectionsConfig
-        : DEFAULT_SECTIONS,
-    socialGallery: record.socialGallery ?? null,
-    trustBadges: record.trustBadges ?? [],
-    beginnerGuide: record.beginnerGuide ?? null,
-    navigation: record.navigation ?? null,
-    batchDiscovery: record.batchDiscovery ?? null,
-    trekComparison: record.trekComparison ?? null,
-    postBookingAddons: record.postBookingAddons ?? null,
-    readinessCheck: record.readinessCheck ?? null,
-    liveWeather: record.liveWeather ?? null,
-    costSplitter: record.costSplitter ?? null,
-    departureHub: record.departureHub ?? null,
-    altitudeScale: record.altitudeScale ?? null,
-    enableSquadReferrals: record.enableSquadReferrals ?? false,
-    referralDiscountInr: record.referralDiscountInr ?? 0,
-    whatsappTemplates: record.whatsappTemplates ?? null,
-    animationPreset: record.animationPreset ?? 'CINEMATIC',
-    heroSlides: record.heroSlides ?? [],
-    heroAutoplayMs: record.heroAutoplayMs ?? 5000,
-    storiesLayout: record.storiesLayout ?? 'CAROUSEL',
-    galleryLayout: record.galleryLayout ?? 'CAROUSEL',
-    // PUT replaces every field, so lead settings must round-trip or they reset to defaults.
-    leadPopupEnabled: record.leadPopupEnabled,
-    leadPopupDelaySeconds: record.leadPopupDelaySeconds,
-    leadPopupBadge: record.leadPopupBadge,
-    leadPopupTitle: record.leadPopupTitle,
-    leadPopupSubtitle: record.leadPopupSubtitle,
-    leadPopupCtaLabel: record.leadPopupCtaLabel,
-    enquiryPage: record.enquiryPage ?? null,
-    sectionCopy: record.sectionCopy ?? null,
-    enableGoogleSheetsSync: record.enableGoogleSheetsSync,
-    googleSheetsWebhookUrl: record.googleSheetsWebhookUrl ?? '',
-    // Brochure branding must round-trip too, or a save resets it.
-    brochureTermsAndConditions: record.brochureTermsAndConditions ?? [],
-    brochureCancellationPolicy: record.brochureCancellationPolicy ?? null,
-    brochureCopy: record.brochureCopy ?? null,
-    handbookCopy: record.handbookCopy ?? null,
-    brochurePhones: record.brochurePhones ?? [],
-    brochureEmail: record.brochureEmail ?? '',
-    brochureWebsite: record.brochureWebsite ?? '',
-    brochureWatermarkOpacity: record.brochureWatermarkOpacity ?? 0.06,
-    featuredBrochureTemplate: record.featuredBrochureTemplate ?? 'EMERALD_EXPEDITION',
-    featuredBrochureBadgeLabel: record.featuredBrochureBadgeLabel ?? DEFAULT_FEATURED_BADGE_LABEL,
-    brochureSectionEnabled: record.brochureSectionEnabled ?? true,
-    brochurePickerTemplates: record.brochurePickerTemplates ?? null,
-    brochureSectionCopy: record.brochureSectionCopy ?? null,
-    // Write-only: undefined keeps the stored secret.
-    socialWebhookSecret: undefined,
-  };
-}
-
 /**
  * Global Site Settings & Landing Page Hero / Announcement Builder form.
  */
@@ -239,6 +112,7 @@ export function AdminSiteSettingsSection({
   settings,
   getToken,
   onSaved,
+  onOpenBrochureStudio,
 }: AdminSiteSettingsSectionProps) {
   const [draft, setDraft] = useState<AdminSettingsPayload>(() => toDraftPayload(settings));
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -1041,10 +915,29 @@ export function AdminSiteSettingsSection({
               secretIsSet={settings?.socialWebhookSecretSet ?? false}
               onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
             />
-            <AdminBrochureBrandingFieldset
-              draft={draft}
-              onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
-            />
+            <div
+              data-testid="brochure-settings-moved-card"
+              className="flex flex-col gap-3 rounded-xl border border-admin-gray-200 bg-admin-gray-50 p-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0">
+                <h3 className="font-headline text-title-md text-admin-gray-900">
+                  Brochure settings have moved
+                </h3>
+                <p className="mt-1 font-body text-body-sm text-admin-gray-600">
+                  Manage customer downloads, editions, branding and brochure policies in Trips →
+                  Brochure Studio.
+                </p>
+              </div>
+              {onOpenBrochureStudio && (
+                <button
+                  type="button"
+                  onClick={onOpenBrochureStudio}
+                  className="min-h-[44px] shrink-0 rounded-xl border border-admin-gray-200 bg-white px-4 font-label text-label-sm text-admin-gray-900 hover:bg-admin-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-admin-green-700"
+                >
+                  Open Brochure Studio →
+                </button>
+              )}
+            </div>
           </StudioTabPanel>
 
           <StickySaveBar>

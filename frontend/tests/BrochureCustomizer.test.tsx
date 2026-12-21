@@ -314,6 +314,7 @@ describe('brochure branding settings', () => {
         brochureSectionEnabled: true,
         brochurePickerTemplates: null,
         brochureSectionCopy: null,
+        brochurePresentation: null,
       },
     });
     expect(

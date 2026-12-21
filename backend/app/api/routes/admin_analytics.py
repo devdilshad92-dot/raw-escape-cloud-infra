@@ -16,6 +16,7 @@ from app.schemas.analytics_automation import (
     SavedReportCreateRequest,
     SavedReportResponse,
 )
+from app.schemas.brochure_analytics import BrochureAnalyticsResponse
 from app.services.analytics import (
     build_analytics_xlsx,
     create_saved_report,
@@ -23,8 +24,12 @@ from app.services.analytics import (
     get_analytics,
     list_saved_reports,
 )
+from app.services.brochure_analytics import get_brochure_analytics
 
 admin_analytics_router = APIRouter(prefix="/admin/analytics", tags=["admin-analytics"])
+admin_brochure_analytics_router = APIRouter(
+    prefix="/admin/brochure-analytics", tags=["admin-analytics"]
+)
 
 _ANALYTICS_GUARD = require_roles(
     AdminRoleSlug.OPERATIONS_MANAGER,
@@ -105,3 +110,22 @@ async def admin_delete_saved_report(
 ) -> Response:
     await delete_saved_report(db, report_id, admin=admin)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@admin_brochure_analytics_router.get("", response_model=BrochureAnalyticsResponse)
+async def admin_get_brochure_analytics(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_ANALYTICS_GUARD)],
+    date_from: Annotated[date | None, Query()] = None,
+    date_to: Annotated[date | None, Query()] = None,
+    trip_id: Annotated[uuid.UUID | None, Query()] = None,
+    edition: Annotated[str | None, Query(max_length=30)] = None,
+) -> BrochureAnalyticsResponse:
+    """Privacy-preserving aggregate counts for public brochure PDF downloads."""
+    return await get_brochure_analytics(
+        db,
+        date_from=date_from,
+        date_to=date_to,
+        trip_id=trip_id,
+        edition=edition,
+    )

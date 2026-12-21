@@ -53,3 +53,24 @@ Each branch stacks on the one before it, so merging `feat/travel-handbook` bring
 - Section ordering works in the Signature design only.
 - The handbook has no safety notes or emergency numbers until someone adds them in the brochure settings.
 - Proposal numbers start with the first quotation sent after this change; older ones have no kept copy to count.
+
+## Brochure Studio hub (2026-12-21)
+
+Batch 1 of the hub follow-up. Trips → Brochure Studio is now the one place for brochure management:
+
+- **Create & customize**: the per-trip Studio (design, presets, HTML and PDF preview). Super admin, content and operations managers.
+- **Customer settings**, **Editions**, **Branding**: shown only to roles with `canManageSettings` (super admin, content manager); `PUT /api/admin/settings` stays guarded by the CMS guard.
+- Saving re-reads `GET /api/admin/settings` and overwrites only brochure fields, so other site settings edited meanwhile are kept.
+- Site CMS → Integrations shows a "Brochure settings have moved" card instead of the old fieldset.
+
+Settings (site_settings, migrations `d4e5f6a7b8c9`, `e5f6a7b8c9d0`):
+
+| Field | Meaning |
+|---|---|
+| `brochure_section_enabled` | Hides the trip page section and makes the public PDF route return 404. |
+| `brochure_picker_templates` | Ordered editions customers may download; `null` = default set. Editions outside it return 404 on the public route; admin routes are unaffected. |
+| `featured_brochure_template` | Top Pick; must be in an explicit list while the section is enabled. |
+| `brochure_section_copy` | eyebrow, heading, description (`{trip}`), download label, first option label, alternatives label, view-all label, notice. Blank = default. |
+| `brochure_presentation` | `display_mode` (`ALL` default, `RECOMMENDED_PLUS_ALTERNATIVES`, `SINGLE`), `alternatives_count` 1–6, `show_edition_descriptions`. Presentation only; the list decides what is downloadable. |
+
+Edition previews in the Editions tab use the admin HTML preview, so no PDF is rendered while browsing editions.

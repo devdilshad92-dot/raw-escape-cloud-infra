@@ -261,7 +261,7 @@ describe('Site & Hero CMS studio', () => {
     expect(tabs.map((t) => t.textContent)).toEqual([
       'Brand & Homepage',
       'Booking Tools & Growth',
-      'Integrations & Brochure',
+      'Integrations',
     ]);
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
 
@@ -331,23 +331,20 @@ describe('Site & Hero CMS studio', () => {
     await act(async () => {});
   });
 
-  it('publishes the featured brochure template and badge label with the rest of the settings', async () => {
+  it('shows the moved brochure settings card and still round-trips brochure fields on publish', async () => {
     await renderSettings();
-    const featured = screen.getByTestId('featured-brochure-settings');
-    expect(within(featured).getByTestId('top-pick-badge')).toHaveTextContent("Editor's Choice");
+    const moved = screen.getByTestId('brochure-settings-moved-card');
+    expect(within(moved).getByRole('heading', { name: 'Brochure settings have moved' })).toBeInTheDocument();
+    expect(screen.queryByTestId('featured-brochure-settings')).not.toBeInTheDocument();
 
-    fireEvent.click(within(featured).getByLabelText(/Nomad Journal/));
-    fireEvent.change(within(featured).getByLabelText('Top Pick badge label'), {
-      target: { value: '  Signature   Edition ' },
-    });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Publish Changes' }));
     });
     expect(vi.mocked(updateAdminSettings)).toHaveBeenCalledWith(
       'tok',
       expect.objectContaining({
-        featuredBrochureTemplate: 'NOMAD_JOURNAL',
-        featuredBrochureBadgeLabel: 'Signature Edition',
+        featuredBrochureTemplate: RECORD.featuredBrochureTemplate,
+        featuredBrochureBadgeLabel: RECORD.featuredBrochureBadgeLabel,
         contactEmail: 'hello@rawescape.in',
       }),
     );

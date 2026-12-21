@@ -553,7 +553,9 @@ def test_quote_request_rejects_bad_dates_and_layouts() -> None:
         AdminBrochureRequest.model_validate({"coverLayout": "SPLIT"})
 
 
-@pytest.mark.parametrize("template", ["alpine_minimal", "editorial_heritage", "midnight_expedition"])
+@pytest.mark.parametrize(
+    "template", ["alpine_minimal", "editorial_heritage", "midnight_expedition"]
+)
 def test_classic_layouts_use_brochure_contacts(template: str) -> None:
     _, html = _render(
         _customised_trip(),
