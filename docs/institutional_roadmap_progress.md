@@ -55,6 +55,7 @@ Legend: ✅ verified · 🟡 partial · ❌ missing · ⛔ blocked (reason)
 | 2026-12-21 (after task 36) | full backend with `TEST_POSTGRES_URL` / full Vitest / migration a8d4f0b6c2e5 round trip | 1101 passed / 164 files, 1010 passed / upgrade → check clean → downgrade → upgrade |
 | 2026-12-21 (after 186cb0a) | full backend with `TEST_POSTGRES_URL` (from `backend/`) | 1102 passed |
 | 2026-12-21 (split payments phase 1) | split, payments, cancellations, credits/moves, offline suites; SplitPaymentsPanel Vitest; migration b9e1f2a3c4d5 round trip | 50 passed; 5 passed; upgrade → check clean → downgrade → upgrade |
+| 2026-12-21 (after c660957) | full backend with `TEST_POSTGRES_URL` (220 test first, from `backend/`) | 1136 passed, 0 skipped in 5 min 44 s |
 | 2026-12-21 (seat holds) | seat holds, waitlist offers, offline, quotation and batch suites; migration d1e3f5a7b9c2 round trip; seat-hold race; full Vitest; build | 64 passed, 1 skipped; clean; passed; 168 files, 1036 passed (before eee9867, whose file re-run 6 passed); built |
 | 2026-12-21 (after task 35) | full backend with `TEST_POSTGRES_URL` / full Vitest | 1090 passed, 0 skipped / 162 files, 1004 passed (before the stale-preview fix; its file re-run 10 passed) |
 
