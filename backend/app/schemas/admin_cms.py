@@ -1220,7 +1220,7 @@ class AdminOfflineBookingCreateRequest(CamelModel):
     batch_id: uuid.UUID
     booking_source: Literal["WHATSAPP", "PHONE", "WALK_IN", "INSTAGRAM"] = "WHATSAPP"
     lead_referral_source: str | None = Field(default=None, max_length=80)
-    seat_count: int = Field(ge=1, le=20)
+    seat_count: int = Field(ge=1, le=500)
     lead_name: str = Field(min_length=2, max_length=150)
     # Optional so a WhatsApp booking can be logged in seconds; stored as "" when omitted.
     lead_email: str = Field(default="", max_length=255)
@@ -1230,7 +1230,7 @@ class AdminOfflineBookingCreateRequest(CamelModel):
     gear: list[GearSelectionSchema] = Field(default_factory=list, max_length=MAX_GEAR_ITEMS * 2)
     _unique_gear = field_validator("gear")(check_unique_gear_lines)
     # Partial rosters are fine; the customer completes the rest via the share link.
-    travelers: list[TravelerCreateSchema] = Field(default_factory=list, max_length=20)
+    travelers: list[TravelerCreateSchema] = Field(default_factory=list, max_length=500)
     manual_discount_inr: int = Field(default=0, ge=0, le=500000)
     manual_discount_reason: str | None = Field(default=None, max_length=200)
     redeem_points: int = Field(default=0, ge=0, le=1_000_000)
@@ -1336,7 +1336,7 @@ class AdminBookingRosterUpdateRequest(CamelModel):
 
     lead_referral_source: str | None = Field(default=None, max_length=80)
     forest_permit_taken: bool | None = None
-    travelers: list[AdminTravelerRosterItem] = Field(default_factory=list, max_length=20)
+    travelers: list[AdminTravelerRosterItem] = Field(default_factory=list, max_length=500)
 
     @field_validator("lead_referral_source", mode="before")
     @classmethod
