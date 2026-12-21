@@ -79,11 +79,15 @@ async def test_draft_lifecycle_and_conflicts(client: AsyncClient, db_session: As
     change = {"name": "Menon family", "config": {**CONFIG, "customPriceInr": 17000}, "version": 1}
     saved = await client.put(f"{url}/{draft['id']}", headers=headers, json=change)
     assert saved.status_code == 200 and saved.json()["version"] == 2
+    previous = saved.json()["history"][0]
+    assert previous["version"] == 1
+    assert previous["config"] == draft["config"]
     stale = await client.put(f"{url}/{draft['id']}", headers=headers, json=change)
     assert stale.status_code == 409
 
     listed = (await client.get(url, headers=headers)).json()
     assert [d["config"]["customPriceInr"] for d in listed] == [17000]
+    assert listed[0]["history"] == [previous]
     invalid = await client.post(
         url, headers=headers, json={"name": "Bad", "config": {"customPriceInr": -1}}
     )
