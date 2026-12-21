@@ -26,6 +26,7 @@ from app.api.routes.admin_quotations import admin_quotations_router
 from app.api.routes.admin_reimbursements import admin_reimbursements_router
 from app.api.routes.admin_search import admin_search_router
 from app.api.routes.admin_seat_holds import admin_seat_holds_router
+from app.api.routes.admin_substitutions import admin_substitutions_router
 from app.api.routes.admin_tasks import admin_tasks_router
 from app.api.routes.admin_team import admin_team_router
 from app.api.routes.admin_travel_credits import admin_travel_credits_router
@@ -88,6 +89,7 @@ api_router.include_router(admin_notifications_router)
 api_router.include_router(admin_reimbursements_router)
 api_router.include_router(admin_search_router)
 api_router.include_router(admin_seat_holds_router)
+api_router.include_router(admin_substitutions_router)
 api_router.include_router(admin_tasks_router)
 api_router.include_router(admin_team_router)
 api_router.include_router(admin_trek_templates_router)
