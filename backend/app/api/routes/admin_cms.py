@@ -127,6 +127,7 @@ from app.services.batch_access import ensure_batch_access, is_batch_scoped
 from app.services.booking_exports import (
     build_bookings_xlsx,
     build_manifest_pdf,
+    load_enquiry_origins,
     load_export_bookings,
 )
 from app.services.booking_import import commit_import, parse_roster_rows, preview_import
@@ -531,7 +532,8 @@ async def admin_export_bookings_xlsx(
         source=source,
         search=search,
     )
-    data = await run_in_threadpool(build_bookings_xlsx, bookings)
+    origins = await load_enquiry_origins(db, bookings)
+    data = await run_in_threadpool(build_bookings_xlsx, bookings, origins)
     return Response(
         content=data,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
