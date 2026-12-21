@@ -160,6 +160,10 @@ class Booking(TimestampMixin, Base):
     complimentary_seats: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
+    # Bumped on every traveller-list change so a stale editor gets 409 instead of overwriting.
+    roster_revision: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     unit_price_inr: Mapped[int] = mapped_column(Integer, nullable=False)
     # Price breakdown, fixed at reservation time: total = subtotal - group - promo discounts.
     subtotal_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=_default_subtotal)
