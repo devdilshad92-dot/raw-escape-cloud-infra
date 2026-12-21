@@ -31,6 +31,7 @@ import { formatDateTimeIst, formatIsoDate, todayIst } from '../../utils/batchLif
 import { saveBlob } from '../../utils/download';
 import { DEFAULT_PAGE_SIZE, paginateItems, TablePagination } from './TablePagination';
 import { MessageTemplatePicker } from './messaging/MessageTemplatePicker';
+import { LeadOrganizationLink } from './organizations/LeadOrganizationLink';
 
 const NO_TRIPS: AdminTrip[] = [];
 
@@ -482,6 +483,17 @@ export function AdminLeadsSection({
                   </span>
                 )}
               </p>
+            )}
+            {(lead.organization || lead.organizationType || lead.organizationId) && (
+              <LeadOrganizationLink
+                lead={lead}
+                getToken={getToken}
+                onLinked={(organizationId) =>
+                  setLeads((prev) =>
+                    prev.map((item) => (item.id === lead.id ? { ...item, organizationId } : item)),
+                  )
+                }
+              />
             )}
             {priority && (
               <p className="text-xs text-admin-gray-600">
