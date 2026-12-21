@@ -217,7 +217,11 @@ async def test_schedule_needs_review_after_total_or_departure_change(
     assert review["reviewReasons"][0] == (
         "The booking total is now ₹6,57,000 but the instalments add up to ₹6,60,000."
     )
-    assert all(m["coveredInr"] == 0 and not m["isOverdue"] for m in review["milestones"])
+    # No payment figures while it needs a review: a wrong "unpaid" is worse than none.
+    assert all(
+        m["coveredInr"] is None and m["paymentStatus"] is None and not m["isOverdue"]
+        for m in review["milestones"]
+    )
     report = (await client.get("/api/admin/finance/receivables", headers=ops)).json()
     receivable = next(r for r in report["rows"] if r["bookingId"] == booking["id"])
     assert receivable["nextDueOn"] is None
@@ -241,14 +245,59 @@ async def test_schedule_needs_review_after_total_or_departure_change(
         status="OPEN",
     )
     db_session.add(other)
-    await db_session.flush()
-    row = await db_session.get(Booking, booking_id)
-    assert row is not None
-    row.batch_id = other.id
     await db_session.commit()
+    other_id = other.id
+    transfer = await client.post(
+        f"/api/admin/bookings/{booking['id']}/transfer",
+        headers=ops,
+        json={"targetBatchId": str(other_id), "reason": "College changed the dates"},
+    )
+    assert transfer.status_code == 200, transfer.text
+    # A form opened before the move is refused instead of approving the new departure.
+    stale = await client.put(
+        url, headers=ops, json={"milestones": fixed, "expectedRevision": 2, "reason": "Recheck"}
+    )
+    assert stale.status_code == 409, stale.text
+    await db_session.rollback()
     moved = (await client.get(url, headers=ops)).json()
     assert moved["state"] == "NEEDS_REVIEW"
     assert any("another departure" in r for r in moved["reviewReasons"])
+    assert moved["revision"] == 3
+    approved = await client.put(
+        url, headers=ops, json={"milestones": fixed, "expectedRevision": 3, "reason": "Dates OK"}
+    )
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["state"] == "OK"
+    details = (
+        (
+            await db_session.execute(
+                select(AuditLog.details).where(
+                    AuditLog.action == "booking.payment_schedule_updated"
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    audit = max(details, key=lambda d: d["revision"])
+    assert audit["batch_id"] == str(other_id)
+    assert audit["previous_batch_id"] != str(other_id)
+
+    # Leaving the list out never deletes the schedule.
+    missing = await client.put(url, headers=ops, json={"expectedRevision": 4, "reason": "Oops"})
+    assert missing.status_code == 422
+
+    # Two instalments on the same day are reported together as the next amount due.
+    same_day = _schedule(("Deposit", -5, 198000), ("Fees", 3, 100000), ("Hostel", 3, 359000))
+    saved = await client.put(
+        url, headers=ops, json={"milestones": same_day, "expectedRevision": 4, "reason": "Split"}
+    )
+    assert saved.status_code == 200, saved.text
+    report = (await client.get("/api/admin/finance/receivables", headers=ops)).json()
+    receivable = next(r for r in report["rows"] if r["bookingId"] == booking["id"])
+    assert receivable["nextDueOn"] == _day(3)
+    assert receivable["nextDuePaise"] == (100000 + 359000) * 100
+    assert receivable["overduePaise"] == 0
 
 
 @pytest.mark.asyncio
