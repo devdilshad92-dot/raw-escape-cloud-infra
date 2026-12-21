@@ -124,6 +124,7 @@ from app.models.quotation import (
     QuotationVersion,
 )
 from app.models.review import Review
+from app.models.seat_hold import SEAT_HOLD_STATUSES, SeatHold
 from app.models.settings import SiteSettings
 from app.models.social_gallery import SocialGalleryItem
 from app.models.split_payment import BookingShare, PaymentAllocation
@@ -268,7 +269,9 @@ __all__ = [
     "Redirect",
     "Refund",
     "Review",
+    "SEAT_HOLD_STATUSES",
     "SavedReport",
+    "SeatHold",
     "SiteSettings",
     "SocialGalleryItem",
     "TimestampMixin",
