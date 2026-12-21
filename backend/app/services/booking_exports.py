@@ -536,6 +536,9 @@ def build_leads_xlsx(leads: list[EnquiryLead]) -> bytes:
         "Status",
         "Notes",
         "Synced to Sheets",
+        "Organization",
+        "Organization type",
+        "Headcount",
     ]
     ws.append(headers)
     for cell in ws[1]:
@@ -559,6 +562,9 @@ def build_leads_xlsx(leads: list[EnquiryLead]) -> bytes:
                 sanitize_excel_cell(lead.status),
                 sanitize_excel_cell(lead.agent_notes or ""),
                 "Yes" if lead.google_sheet_synced_at else "No",
+                sanitize_excel_cell(lead.organization or ""),
+                lead.organization_type or "",
+                lead.headcount or "",
             ]
         )
     for column, width in zip(
