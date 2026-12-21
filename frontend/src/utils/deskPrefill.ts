@@ -26,6 +26,12 @@ export interface DeskPrefill {
   leadId?: string;
   /** Waitlist entry to remove after the booking is created. */
   waitlistId?: string;
+  /** Accepted quotation being converted at the desk (locks price, seats, and discounts). */
+  quotationId?: string;
+  quotationReference?: string;
+  quotationRevision?: number;
+  quoteTotalInr?: number;
+  complimentarySeats?: number;
 }
 
 export const MAX_STAFF_SEATS = 500;

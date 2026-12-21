@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { vi } from 'vitest';
+import { describe, vi } from 'vitest';
 import { AdminQuotationsSection } from '../src/components/admin/quotations/AdminQuotationsSection';
 import type { AdminBatch, AdminTrip } from '../src/types/admin';
 import type { QuotationResponse } from '../src/types/customers';
@@ -41,6 +41,9 @@ const DRAFT_QUOTE: QuotationResponse = {
   batchStartDate: '2099-01-10',
   batchEndDate: '2099-01-11',
   seatCount: 2,
+  complimentarySeats: 0,
+  bookingId: null,
+  bookingReference: null,
   items: [{ label: 'Netravathi Peak Trek', quantity: 2, unitAmountInr: 2799 }],
   discountInr: 200,
   totalInr: 5398,
@@ -153,8 +156,12 @@ describe('AdminQuotationsSection & QuotationEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Yes, mark sent' }));
 
     await waitFor(() => expect(statuses).toEqual(['SENT']));
-    fireEvent.click(await screen.findByRole('button', { name: 'Open in desk' }));
-    expect(onOpenInDesk).toHaveBeenCalledWith(expect.objectContaining({ id: 'q-1', status: 'SENT' }));
+    expect(screen.queryByRole('button', { name: 'Book this quote' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open in desk' })).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark accepted' }));
+    await waitFor(() => expect(statuses).toEqual(['SENT', 'ACCEPTED']));
+    fireEvent.click(await screen.findByRole('button', { name: 'Book this quote' }));
+    expect(onOpenInDesk).toHaveBeenCalledWith(expect.objectContaining({ id: 'q-1', status: 'ACCEPTED' }));
   });
 
   const SENT_QUOTE: QuotationResponse = {
@@ -297,5 +304,34 @@ describe('AdminQuotationsSection & QuotationEditor', () => {
     expect(await screen.findByText('Please add a rest day.')).toBeInTheDocument();
     expect(screen.getByText(/Opened 2 times/)).toBeInTheDocument();
     expect(screen.getByText(/Sent before copies were kept/)).toBeInTheDocument();
+  });
+});
+
+describe('complimentary seats in the quotation editor', () => {
+  it('keeps the per-traveller line in step with complimentary seats', async () => {
+    const { QuotationEditor } = await import('../src/components/admin/quotations/QuotationEditor');
+    const quote: QuotationResponse = {
+      ...DRAFT_QUOTE,
+      seatCount: 220,
+      items: [{ label: 'Trek package', quantity: 220, unitAmountInr: 3000 }],
+      totalInr: 660000,
+    };
+    render(
+      <QuotationEditor
+        trips={TRIPS as unknown as AdminTrip[]}
+        batches={BATCHES as unknown as AdminBatch[]}
+        getToken={async () => 'token'}
+        initialQuotation={quote}
+        onClose={() => {}}
+        onSaved={() => {}}
+      />,
+    );
+    const comp = screen.getByLabelText(/Complimentary seats/i);
+    const qty = () => (screen.getAllByLabelText(/^Qty/i)[0] as HTMLInputElement).value;
+    expect(qty()).toBe('220');
+    fireEvent.change(comp, { target: { value: '10' } });
+    expect(qty()).toBe('210');
+    fireEvent.change(comp, { target: { value: '12' } });
+    expect(qty()).toBe('208');
   });
 });

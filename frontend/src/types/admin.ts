@@ -586,6 +586,7 @@ export interface AdminBookingSummary {
   batchId: string;
   status: string;
   seatCount: number;
+  complimentarySeats?: number;
   subtotalInr?: number;
   groupDiscountInr?: number;
   promoCode?: string | null;
@@ -619,6 +620,8 @@ export interface AdminBookingSummary {
   offlinePaymentNote?: string | null;
   recordedByAdminId?: string | null;
   enquiryLeadId?: string | null;
+  quotationId?: string | null;
+  quotationReference?: string | null;
   checkedInAt?: string | null;
   passAccessToken?: string | null;
   travelers?: AdminTravelerSummary[];
@@ -644,6 +647,7 @@ export interface AdminOfflineBookingCreateInput {
   bookingSource: Exclude<BookingSource, 'WEBSITE'>;
   leadReferralSource?: string | null;
   seatCount: number;
+  complimentarySeats?: number;
   leadName: string;
   leadEmail: string;
   leadPhone: string;
@@ -660,6 +664,7 @@ export interface AdminOfflineBookingCreateInput {
   allowOverbook?: boolean;
   notes?: string | null;
   enquiryLeadId?: string | null;
+  quotationId?: string | null;
 }
 
 export interface AdminRecordPaymentInput {
