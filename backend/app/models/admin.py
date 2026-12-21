@@ -161,6 +161,17 @@ class AdminUser(TimestampMixin, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    # Hidden "owner" account: kept out of the Team listing and every team-management API,
+    # and shown under a neutral label in the audit log. Created only via the server CLI.
+    is_hidden: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    # Grants the restricted DevOps telemetry view. Checked directly, never via role, so that
+    # not even an ordinary Super Admin can see it unless this flag is set on the account.
+    can_view_devops: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+
     # Contact and field safety.
     phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
     blood_group: Mapped[str | None] = mapped_column(String(8), nullable=True)
