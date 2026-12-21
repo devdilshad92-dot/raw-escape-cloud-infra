@@ -13,6 +13,7 @@ import { DepartureIncidents } from './DepartureIncidents';
 import { DepartureLogistics } from './DepartureLogistics';
 import { DepartureRoster } from './DepartureRoster';
 import { ReadinessChecklist } from './ReadinessChecklist';
+import { SeatHoldsPanel } from './SeatHoldsPanel';
 import { TransportAndRooms } from './TransportAndRooms';
 
 interface DepartureDetailProps {
@@ -322,7 +323,7 @@ export function DepartureDetail({
         id="dep-panel-roster"
         role="tabpanel"
         aria-labelledby="dep-tab-roster"
-        className={safeTab === 'roster' ? '' : 'hidden'}
+        className={safeTab === 'roster' ? 'flex flex-col gap-5' : 'hidden'}
       >
         <DepartureRoster
           departure={departure}
@@ -333,6 +334,14 @@ export function DepartureDetail({
           onMutated={handleMutated}
           onOpenBooking={onOpenBooking}
         />
+        {(capabilities.canManageBatches || capabilities.canViewBilling) && (
+          <SeatHoldsPanel
+            batchId={departure.batchId}
+            getToken={getToken}
+            canManage={capabilities.canManageBatches}
+            onChanged={() => void handleMutated()}
+          />
+        )}
       </div>
 
       <div
