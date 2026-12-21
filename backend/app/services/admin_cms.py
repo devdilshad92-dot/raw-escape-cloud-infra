@@ -1930,8 +1930,10 @@ async def update_admin_booking_status(
         await issue_certificates(db, booking)
         await earn_points_for_completed_booking(db, booking, admin_id=admin.id)
     if target == BookingStatus.CANCELLED:
+        from app.services.invitations import revoke_all_pending_invitations
         from app.services.loyalty import return_redeemed_points_for_cancelled_booking
 
+        await revoke_all_pending_invitations(db, booking.id, datetime.now(UTC))
         await return_redeemed_points_for_cancelled_booking(db, booking, admin_id=admin.id)
     _record_audit(
         db,
@@ -2239,6 +2241,20 @@ async def update_admin_booking_roster(
         booking.forest_permit_taken = payload.forest_permit_taken
 
     existing_by_id = {t.id: t for t in booking.travelers}
+    new_rows = sum(
+        1 for item in payload.travelers if item.id is None or item.id not in existing_by_id
+    )
+    if new_rows > 0:
+        from app.services.invitations import pending_invitation_count
+
+        named = sum(1 for t in existing_by_id.values() if t.cancelled_at is None)
+        pending = await pending_invitation_count(db, booking.id, datetime.now(UTC))
+        if named + new_rows + pending > booking.seat_count:
+            raise ConflictError(
+                f"This booking has {booking.seat_count} seat(s): {named} named and {pending} "
+                "waiting on invitation links. Revoke a link or add seats first."
+            )
+
     next_position = max((t.position for t in booking.travelers), default=-1) + 1
     for item in payload.travelers:
         if item.id is not None and item.id in existing_by_id:

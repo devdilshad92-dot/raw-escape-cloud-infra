@@ -544,6 +544,10 @@ async def confirm_cancellation(
         booking.forest_permit_taken = bool(staying) and all(
             t.forest_permit_taken for t in staying
         )
+        from app.services.invitations import trim_pending_invitations
+
+        await db.flush()
+        await trim_pending_invitations(db, booking, now)
 
     db.add(
         AuditLog(
@@ -576,6 +580,7 @@ async def _close_booking(
     admin: AdminUser,
     now: datetime,
 ) -> None:
+    from app.services.invitations import revoke_all_pending_invitations
     from app.services.loyalty import return_redeemed_points_for_cancelled_booking
 
     booking.cancelled_at = now
@@ -586,6 +591,7 @@ async def _close_booking(
         actor_type="admin",
         actor_id=str(admin.id),
     )
+    await revoke_all_pending_invitations(db, booking.id, now)
     await return_redeemed_points_for_cancelled_booking(db, booking, admin_id=admin.id)
 
 

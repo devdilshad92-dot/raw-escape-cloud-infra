@@ -381,7 +381,7 @@ async def _load_booking_with_relations(
     if idempotency_key is not None:
         stmt = stmt.where(Booking.idempotency_key == idempotency_key)
     if for_update:
-        stmt = stmt.with_for_update()
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
 
     result = await db.execute(stmt)
     return result.scalar_one_or_none()
@@ -1078,9 +1078,14 @@ async def update_customer_roster(
         if item.traveler_id not in existing or item.traveler_id in seen:
             raise NotFoundError("Traveller was not found on this booking.")
         seen.add(item.traveler_id)
-    if len(existing) + new_rows > booking.seat_count:
+    from app.services.invitations import pending_invitation_count
+
+    named = len(existing)
+    pending = await pending_invitation_count(db, booking.id, datetime.now(UTC))
+    if named + new_rows + pending > booking.seat_count:
         raise ConflictError(
-            f"This booking has {booking.seat_count} seat(s); remove a row or ask us to add seats."
+            f"This booking has {booking.seat_count} seat(s): {named} named and {pending} "
+            "waiting on invitation links. Revoke a link or add seats first."
         )
 
     for item in payload.travelers:
