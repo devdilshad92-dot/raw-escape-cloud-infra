@@ -292,7 +292,7 @@ class EmergencyContactUpdate(CamelModel):
 class EmergencyContactsUpdateRequest(CamelModel):
     """Emergency contacts added on the booking pass after confirmation."""
 
-    contacts: list[EmergencyContactUpdate] = Field(min_length=1, max_length=20)
+    contacts: list[EmergencyContactUpdate] = Field(min_length=1, max_length=500)
 
     @field_validator("contacts")
     @classmethod
@@ -338,7 +338,7 @@ class SafetyProfileUpdateRequest(CamelModel):
     blood_group: Literal["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"] | None = None
     medical_notes: str | None = Field(default=None, max_length=500)
     waiver_accepted: bool = False
-    travelers: list[SafetyProfileTravelerUpdate] = Field(default_factory=list, max_length=20)
+    travelers: list[SafetyProfileTravelerUpdate] = Field(default_factory=list, max_length=500)
 
     @field_validator("emergency_contact_name", "emergency_contact_relationship", mode="before")
     @classmethod
@@ -400,4 +400,4 @@ class CustomerRosterTravelerInput(CamelModel):
 class CustomerRosterUpdateRequest(CamelModel):
     model_config = ConfigDict(extra="forbid")
 
-    travelers: list[CustomerRosterTravelerInput] = Field(min_length=1, max_length=20)
+    travelers: list[CustomerRosterTravelerInput] = Field(min_length=1, max_length=500)
