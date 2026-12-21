@@ -175,6 +175,7 @@ export function AdminOfflineBookingDesk({
   const [lookupResult, setLookupResult] = useState<CustomerLookupResponse | null>(null);
   const [redeemPoints, setRedeemPoints] = useState('');
   const lookupSeqRef = useRef(0);
+  const idempotencyKeyRef = useRef<string | null>(null);
 
   // Task 21: Server-side drafts (never browser storage) & Razorpay config flag.
   const [drafts, setDrafts] = useState<DeskDraft[]>([]);
@@ -244,6 +245,7 @@ export function AdminOfflineBookingDesk({
     setBookingSource(prefill.bookingSource);
     setReferral(prefill.referral);
     if (prefill.batchId) setBatchId(prefill.batchId);
+    idempotencyKeyRef.current = null;
     setCreated(null);
     setError(null);
     // Re-apply only when a new conversion arrives.
@@ -441,6 +443,7 @@ export function AdminOfflineBookingDesk({
     setRedeemPoints('');
     setActiveDraftId(null);
     setDraftJustSaved(false);
+    idempotencyKeyRef.current = null;
   };
 
   const hasTypedText = Boolean(
@@ -528,6 +531,7 @@ export function AdminOfflineBookingDesk({
     setActiveDraftId(draft.id);
     // The draft replaces the form, so it must not complete an earlier lead conversion.
     setActivePrefill(null);
+    idempotencyKeyRef.current = null;
     setBookingSource(p.bookingSource ?? 'WHATSAPP');
     setReferral(p.leadReferralSource ?? '');
     setSeatCount(Math.max(1, Math.min(MAX_STAFF_SEATS, p.seatCount ?? 1)));
@@ -655,29 +659,37 @@ export function AdminOfflineBookingDesk({
       : [];
 
     setIsSaving(true);
+    const idempotencyKey = idempotencyKeyRef.current ?? crypto.randomUUID();
+    idempotencyKeyRef.current = idempotencyKey;
     try {
       const token = await getToken();
       if (!token) throw new Error('Administrator session expired.');
-      const booking = await createAdminOfflineBooking(token, {
-        batchId: selectedBatch.id,
-        bookingSource,
-        leadReferralSource: referral.trim() || null,
-        seatCount,
-        leadName: leadName.trim(),
-        leadEmail: leadEmail.trim().toLowerCase(),
-        leadPhone: fullPhone,
-        pickupPoint: pickupPoint.trim() || null,
-        packageId: activePackage?.id ?? null,
-        gear: gearList,
-        travelers,
-        manualDiscountInr: discountVal,
-        manualDiscountReason: manualDiscountReason.trim() || null,
-        redeemPoints: pointsVal,
-        amountPaidInr: paidVal,
-        paymentMethod,
-        offlinePaymentNote: offlinePaymentNote.trim() || null,
-        allowOverbook: canOverbook && allowOverbook,
-      });
+      const booking = await createAdminOfflineBooking(
+        token,
+        {
+          batchId: selectedBatch.id,
+          bookingSource,
+          leadReferralSource: referral.trim() || null,
+          seatCount,
+          leadName: leadName.trim(),
+          leadEmail: leadEmail.trim().toLowerCase(),
+          leadPhone: fullPhone,
+          pickupPoint: pickupPoint.trim() || null,
+          packageId: activePackage?.id ?? null,
+          gear: gearList,
+          travelers,
+          manualDiscountInr: discountVal,
+          manualDiscountReason: manualDiscountReason.trim() || null,
+          redeemPoints: pointsVal,
+          amountPaidInr: paidVal,
+          paymentMethod,
+          offlinePaymentNote: offlinePaymentNote.trim() || null,
+          allowOverbook: canOverbook && allowOverbook,
+          enquiryLeadId: activePrefill?.leadId ?? null,
+        },
+        idempotencyKey,
+      );
+      idempotencyKeyRef.current = null;
       onBookingsChange([booking, ...bookings]);
       setCreated(booking);
       if (activePrefill) {

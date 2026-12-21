@@ -448,11 +448,16 @@ export function fetchAdminBookings(
 export function createAdminOfflineBooking(
   token: string,
   payload: AdminOfflineBookingCreateInput,
+  idempotencyKey?: string,
 ): Promise<AdminBookingSummary> {
   return adminFetch<AdminBookingSummary>(
     '/api/admin/bookings/offline',
     token,
-    { method: 'POST', body: JSON.stringify(payload) },
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}),
+    },
     'Unable to create offline booking',
   );
 }

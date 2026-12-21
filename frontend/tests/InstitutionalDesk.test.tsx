@@ -129,6 +129,75 @@ describe('AdminOfflineBookingDesk large groups', () => {
     expect(screen.getByText('Travellers 22–41 of 220')).toBeInTheDocument();
     expect(screen.getByLabelText('Traveller 22 full name')).toBeInTheDocument();
   });
+
+  it('sends an Idempotency-Key header, reuses it on retry, and resets after success', async () => {
+    const keys: Array<string | null> = [];
+    let attempt = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/api/admin/bookings/offline') && init?.method === 'POST') {
+        attempt += 1;
+        const headers = new Headers(init.headers);
+        keys.push(headers.get('Idempotency-Key'));
+        if (attempt === 1) {
+          throw new TypeError('Failed to fetch');
+        }
+        return json(
+          {
+            id: `bk-${attempt}`,
+            publicReference: `RE-${attempt}`,
+            batchId: 'batch-1',
+            status: 'CONFIRMED',
+            seatCount: 1,
+            balanceDueInr: 0,
+            bookingSource: 'WHATSAPP',
+            leadName: 'Asha',
+            leadPhone: '+919845012345',
+            passAccessToken: 'tok',
+            travelers: [],
+            createdAt: new Date().toISOString(),
+          },
+          201,
+        );
+      }
+      return json([]);
+    });
+
+    render(
+      <AdminOfflineBookingDesk
+        batches={BATCHES}
+        trips={TRIPS}
+        bookings={[]}
+        getToken={async () => 'tok'}
+        onBookingsChange={vi.fn()}
+        canRecordBalance={false}
+      />,
+    );
+
+    const fillAndSubmit = (name: string, phone: string) => {
+      fireEvent.change(screen.getByLabelText('Lead Name'), { target: { value: name } });
+      fireEvent.change(screen.getByLabelText('Lead Phone'), { target: { value: phone } });
+      fireEvent.click(screen.getByRole('button', { name: 'Create Offline Booking' }));
+    };
+
+    await screen.findByLabelText('Lead Name');
+    // Attempt 1 fails with a network error.
+    fillAndSubmit('Asha', '9845012345');
+    await waitFor(() => expect(keys).toHaveLength(1));
+    expect(keys[0]).toBeTruthy();
+
+    // Retry reuses the exact same key and succeeds.
+    fireEvent.click(screen.getByRole('button', { name: 'Create Offline Booking' }));
+    await waitFor(() => expect(keys).toHaveLength(2));
+    expect(keys[1]).toBe(keys[0]);
+
+    // After success, the next booking attempt generates a new key.
+    await screen.findByTestId('offline-booking-success');
+    fillAndSubmit('Ravi', '9845012346');
+    await waitFor(() => expect(keys).toHaveLength(3));
+    expect(keys[2]).toBeTruthy();
+    expect(keys[2]).not.toBe(keys[0]);
+  });
 });
 
 describe('EnquirePage institutional mode', () => {

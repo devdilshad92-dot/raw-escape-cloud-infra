@@ -82,7 +82,6 @@ import {
   fetchAdminTrips,
   fetchAuditLogs,
   deleteAdminWaitlistEntry,
-  updateAdminLead,
 } from '../services/adminCmsApi';
 import type {
   AdminBatch,
@@ -356,16 +355,16 @@ export function AdminDashboardPage() {
     openTab('offline');
   };
 
-  // Close out the converted lead or waitlist entry once its booking exists.
+  // Close out the converted waitlist entry once its booking exists (leads are converted server-side).
   const handlePrefillBooked = async (prefill: DeskPrefill) => {
+    if (!prefill.waitlistId) return;
     try {
       const token = await getValidAccessToken();
       if (!token) return;
-      if (prefill.leadId) await updateAdminLead(token, prefill.leadId, { status: 'CONVERTED' });
-      if (prefill.waitlistId) await deleteAdminWaitlistEntry(token, prefill.waitlistId);
+      await deleteAdminWaitlistEntry(token, prefill.waitlistId);
     } catch (err) {
       setDeskNotice(
-        `Booking saved, but ${prefill.leadId ? 'the lead status' : 'the waitlist entry'} was not updated: ${
+        `Booking saved, but the waitlist entry was not updated: ${
           err instanceof Error ? err.message : 'unknown error'
         }`,
       );

@@ -618,6 +618,7 @@ export interface AdminBookingSummary {
   forestPermitTaken?: boolean;
   offlinePaymentNote?: string | null;
   recordedByAdminId?: string | null;
+  enquiryLeadId?: string | null;
   checkedInAt?: string | null;
   passAccessToken?: string | null;
   travelers?: AdminTravelerSummary[];
@@ -658,6 +659,7 @@ export interface AdminOfflineBookingCreateInput {
   offlinePaymentNote?: string | null;
   allowOverbook?: boolean;
   notes?: string | null;
+  enquiryLeadId?: string | null;
 }
 
 export interface AdminRecordPaymentInput {
