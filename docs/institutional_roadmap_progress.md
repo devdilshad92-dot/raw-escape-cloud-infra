@@ -13,6 +13,9 @@ Legend: ✅ verified · 🟡 partial · ❌ missing · ⛔ blocked (reason)
 | Repeat enquiries | Same phone within 24 h merges | Different trip or organization merged into one lead; conflicting headcount silently dropped | ✅ separate leads; conflict note + "Headcount conflict" chip (e973a20) | `test_enquiry_leads.py` 22 passed |
 | Self-service limit | Public checkout `seat_count le=20` | Kept by design; larger groups go through enquiry → quote → staff desk | — | — |
 | Participant invitations + group progress | — | Missing | ✅ hashed expiring links, staff + coordinator management, participant page `/join#t=` (e79c2da…b9f90b9) | `test_traveler_invitations.py` 11 passed; codex review: 4 findings fixed, 10-point security checklist 9 pass + 1 by design (CSV of links) |
+| Browser-testable payments | Only Razorpay checkout.js | No way to test checkout locally without the provider | ✅ local simulator: `PAYMENT_SIMULATOR_ENABLED` (refused in staging/production), in-memory gateway, signed webhooks via `/api/dev/payment-simulator/{orderId}`, accessible test dialog (d22c498…e5d8c68) | `test_payment_simulator.py` 7 passed; codex 7/10 pass, R7 + R10 fixed, R9 accepted (local-only route) |
+| Desk retries | No idempotency on `POST /api/admin/bookings/offline` | A retried 220-seat submit could book twice | ✅ `Idempotency-Key` scoped per staff member, checked after the batch lock; `desk:` prefix reserved from public checkout | `test_desk_idempotency_and_lead_link.py` 6 passed; `test_desk_idempotency_postgres.py` 5 concurrent same-key requests → 1 booking |
+| Lead conversion | Every open lead for the phone became CONVERTED | Unrelated trips/organizations lost | ✅ `bookings.enquiry_lead_id` (migration e6b2d8f4a0c3); explicit lead or same-trip/untargeted only; trek leaders cannot link by id | same file; codex R3–R6 fixed |
 | Split payments | — | Missing | planned | — |
 | Waitlist offers with expiry | Waitlist notify only | No offer/hold/acceptance | planned | — |
 | Multi-booking import (XLSX) | Roster CSV names only | Missing | planned | — |
@@ -45,6 +48,8 @@ Legend: ✅ verified · 🟡 partial · ❌ missing · ⛔ blocked (reason)
 | 2026-12-21 | `frontend: npx vitest run` (full, before task 31) | 157 files, 988 passed |
 | 2026-12-21 | migration d5a1c7e3b9f2 on throwaway DB | upgrade → `alembic check` clean → downgrade -1 → upgrade |
 | 2026-12-21 | `tsc -b`, eslint, ruff | clean |
+| 2026-12-21 (after task 33) | full backend / full Vitest | 1046 passed, 25 skipped / 160 files, 997 passed |
+| 2026-12-21 | migration e6b2d8f4a0c3 on throwaway DB | upgrade → check clean → downgrade → upgrade |
 
 ## Open items needing the owner
 
