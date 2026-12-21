@@ -624,6 +624,12 @@ export interface AdminBookingSummary {
   enquiryLeadId?: string | null;
   quotationId?: string | null;
   quotationReference?: string | null;
+  /** College or company the booking is for; null for retail bookings. */
+  organizationId?: string | null;
+  /** Organizer contact (may not travel); kept apart from the lead traveller. */
+  coordinatorName?: string | null;
+  coordinatorPhone?: string | null;
+  coordinatorEmail?: string | null;
   checkedInAt?: string | null;
   passAccessToken?: string | null;
   travelers?: AdminTravelerSummary[];
@@ -668,6 +674,10 @@ export interface AdminOfflineBookingCreateInput {
   enquiryLeadId?: string | null;
   quotationId?: string | null;
   seatHoldId?: string | null;
+  organizationId?: string | null;
+  coordinatorName?: string | null;
+  coordinatorPhone?: string | null;
+  coordinatorEmail?: string | null;
 }
 
 export interface AdminRecordPaymentInput {
@@ -1010,6 +1020,8 @@ export interface AdminLead {
   groupSize: string | null;
   organization?: string | null;
   organizationType?: 'COLLEGE' | 'COMPANY' | null;
+  /** Directory organization staff linked this lead to. */
+  organizationId?: string | null;
   headcount?: number | null;
   sourceChannel: string;
   sourcePage: string | null;
