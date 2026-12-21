@@ -153,3 +153,61 @@ async def test_message_log_checks_target_and_leader_access(
     messages = detail.json()["messages"]
     assert [(m["templateName"], m["status"]) for m in messages] == [("Follow up", "OPENED")]
     assert messages[0]["sentBy"] == leader.full_name
+
+
+@pytest.mark.asyncio
+async def test_malayalam_templates_are_kept_apart_and_filterable(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    _, ops = await _make_admin(db_session, AdminRoleSlug.OPERATIONS_MANAGER)
+    english = await client.post(
+        "/api/admin/message-templates",
+        headers=ops,
+        json={
+            "name": "Balance due",
+            "kind": "BALANCE",
+            "body": "Hi {{name}}, ₹{{balance}} is due.",
+        },
+    )
+    assert english.status_code == 201, english.text
+    assert english.json()["language"] == "en"
+    body_ml = "നമസ്കാരം {{name}}, {{trip}} യാത്രയ്ക്ക് ₹{{balance}} ബാക്കിയുണ്ട്."
+    malayalam = await client.post(
+        "/api/admin/message-templates",
+        headers=ops,
+        json={"name": "ബാക്കി തുക", "kind": "BALANCE", "body": body_ml, "language": "ml"},
+    )
+    assert malayalam.status_code == 201, malayalam.text
+    assert malayalam.json()["body"] == body_ml
+    # Placeholders are still checked in Malayalam text.
+    bad = await client.post(
+        "/api/admin/message-templates",
+        headers=ops,
+        json={"name": "x", "kind": "BALANCE", "body": "നമസ്കാരം {{phone}}", "language": "ml"},
+    )
+    assert bad.status_code == 422
+    unknown = await client.post(
+        "/api/admin/message-templates",
+        headers=ops,
+        json={"name": "x", "kind": "BALANCE", "body": "Hi", "language": "ta"},
+    )
+    assert unknown.status_code == 422
+
+    only_ml = await client.get("/api/admin/message-templates?language=ml", headers=ops)
+    assert [t["id"] for t in only_ml.json()] == [malayalam.json()["id"]]
+    every = await client.get("/api/admin/message-templates", headers=ops)
+    assert {t["language"] for t in every.json()} == {"en", "ml"}
+
+    switched = await client.patch(
+        f"/api/admin/message-templates/{english.json()['id']}",
+        headers=ops,
+        json={"language": "ml"},
+    )
+    assert switched.status_code == 200, switched.text
+    assert switched.json()["language"] == "ml"
+    cleared = await client.patch(
+        f"/api/admin/message-templates/{english.json()['id']}",
+        headers=ops,
+        json={"language": None},
+    )
+    assert cleared.status_code == 422
