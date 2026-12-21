@@ -175,6 +175,14 @@ class Booking(TimestampMixin, Base):
     coordinator_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
     coordinator_phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
     coordinator_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Bumped on every payment-schedule change, so a stale schedule form gets 409.
+    payment_schedule_revision: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    # The departure the schedule was agreed for; a move to another batch needs a review.
+    payment_schedule_batch_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), nullable=True
+    )
     unit_price_inr: Mapped[int] = mapped_column(Integer, nullable=False)
     # Price breakdown, fixed at reservation time: total = subtotal - group - promo discounts.
     subtotal_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=_default_subtotal)

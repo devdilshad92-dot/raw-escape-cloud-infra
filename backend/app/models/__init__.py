@@ -108,6 +108,7 @@ from app.models.messaging import (
 )
 from app.models.organization import ORGANIZATION_TYPES, Organization
 from app.models.payment import Payment, PaymentPurpose, Refund, WebhookEvent
+from app.models.payment_milestone import BookingPaymentMilestone
 from app.models.portal import ChangeRequest, ChangeRequestKind, ChangeRequestStatus
 from app.models.productivity import (
     AdminNotification,
@@ -277,6 +278,7 @@ __all__ = [
     "Organization",
     "ORGANIZATION_TYPES",
     "TravelerSubstitution",
+    "BookingPaymentMilestone",
     "SiteSettings",
     "SocialGalleryItem",
     "TimestampMixin",
