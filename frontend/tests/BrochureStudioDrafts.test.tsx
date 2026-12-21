@@ -29,6 +29,7 @@ const DRAFT: BrochureDraft = {
     showReviews: false,
     sectionOrder: ['investment', 'itinerary'],
   },
+  history: [{ version: 2, savedAt: '2026-12-18T10:00:00Z', config: { preparedFor: 'Previous client' } }],
   version: 3,
   updatedByName: 'Priya',
   updatedAt: '2026-12-19T10:00:00Z',
@@ -97,6 +98,18 @@ describe('brochure form and drafts', () => {
 
 describe('Brochure Studio drafts', () => {
   afterEach(() => vi.restoreAllMocks());
+
+  it('previews a version locally and restores against the current version only on save', async () => {
+    const { saves } = renderStudio(body => json({ ...DRAFT, config: body.config, version: 4 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Open draft Menon family' }));
+    fireEvent.click(screen.getByText('Version history'));
+    fireEvent.click(screen.getByRole('button', { name: /Preview version 2/ }));
+    expect(screen.getByLabelText('Client name')).toHaveValue('Previous client');
+    expect(saves).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByText('Saved "Menon family".');
+    expect(saves[0].body).toMatchObject({ version: 3, config: { preparedFor: 'Previous client' } });
+  });
 
   it('opens a draft, reorders pages, saves with its version and warns before losing work', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
