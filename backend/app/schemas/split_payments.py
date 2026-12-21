@@ -1,7 +1,7 @@
 """Schemas for per-traveller split payment shares and staff collections."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
@@ -80,6 +80,8 @@ class ShareOut(CamelModel):
     paid_inr: int
     due_inr: int
     status: str
+    link_active: bool = False
+    link_expires_at: datetime | None = None
     allocations: list[ShareAllocationOut]
 
 
@@ -95,3 +97,47 @@ class SplitSummaryResponse(CamelModel):
     booking_balance_due_inr: int
     closed_rounds: int
     shares: list[ShareOut]
+
+
+class ShareLinkOut(CamelModel):
+    """Private online payment link issued for one owing booking share."""
+
+    share_id: uuid.UUID
+    label: str
+    url: str
+    expires_at: datetime
+
+
+class ShareLinksResponse(CamelModel):
+    """Batch response with private payment links for every owing active share."""
+
+    links: list[ShareLinkOut]
+
+
+class ShareTokenRequest(CamelModel):
+    """Public request carrying the share payment link token strictly in the JSON body."""
+
+    token: str = Field(min_length=20, max_length=100)
+
+
+class ShareVerifyRequest(ShareTokenRequest):
+    """Public request to verify a Razorpay payment for a private share link."""
+
+    razorpay_order_id: str = Field(min_length=4, max_length=120)
+    razorpay_payment_id: str = Field(min_length=4, max_length=120)
+    razorpay_signature: str = Field(min_length=10, max_length=256)
+
+
+class SharePaymentPublic(CamelModel):
+    """Minimal public view of a single share; omits booking ref, lead info, and roster."""
+
+    trip_title: str
+    batch_code: str
+    start_date: date
+    end_date: date
+    label: str
+    amount_inr: int
+    paid_inr: int
+    due_inr: int
+    link_expires_at: datetime
+    has_pending_payment: bool

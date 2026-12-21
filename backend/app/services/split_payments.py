@@ -4,16 +4,26 @@ from __future__ import annotations
 
 import hashlib
 import json
+import secrets
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
-from app.core.exceptions import AppError, ConflictError, NotFoundError
+from app.core.config import get_settings
+from app.core.exceptions import AppError, ConflictError, NotFoundError, UnauthorizedError
+from app.core.rate_limit import waitlist_rate_limiter
+from app.integrations.razorpay.client import (
+    RazorpayGateway,
+    checkout_key_id,
+    verify_razorpay_payment_signature,
+)
 from app.models import (
     TRAVELLING_STATUSES,
     AdminUser,
+    Batch,
     Booking,
     BookingShare,
     BookingStatus,
@@ -23,17 +33,23 @@ from app.models import (
     Traveler,
 )
 from app.models.split_payment import SHARE_STATUS_ACTIVE, SHARE_STATUS_CLOSED
+from app.schemas.payment import PaymentOrderResponse
 from app.schemas.split_payments import (
     ShareAllocationOut,
     ShareOut,
+    SharePaymentPublic,
+    ShareVerifyRequest,
     SplitCollectionRequest,
     SplitSummaryResponse,
 )
 from app.services.batch_access import ensure_batch_access
+from app.services.pauses import ensure_online_payments_open
 
 SPLIT_ACTIVE_MESSAGE = (
     "This booking collects money per traveller. End the split first, then make this change."
 )
+_INVALID_LINK_MESSAGE = "This payment link is no longer valid. Ask the organiser for a new one."
+_MAX_BATCH_LINKS = 500
 
 
 def split_active_error() -> ConflictError:
@@ -170,7 +186,39 @@ def _spread_across_shares(
     return [(s, allocated[s.id]) for s in shares if allocated.get(s.id, 0) > 0]
 
 
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _as_utc(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def _share_pay_url(raw_token: str) -> str:
+    base = get_settings().public_site_url.rstrip("/")
+    return f"{base}/pay#t={raw_token}"
+
+
+def _check_share_rate_limit(client_ip: str | None) -> None:
+    settings = get_settings()
+    waitlist_rate_limiter.check(
+        f"split-share:{client_ip or 'unknown'}",
+        max_attempts=settings.split_share_rate_limit_max_attempts,
+        window_seconds=settings.waitlist_rate_limit_window_seconds,
+    )
+
+
+def _is_link_active(share: BookingShare, now: datetime) -> bool:
+    expires_at = _as_utc(share.pay_token_expires_at)
+    return share.pay_token_hash is not None and expires_at is not None and expires_at > now
+
+
 async def _build_summary(db: AsyncSession, booking: Booking) -> SplitSummaryResponse:
+    now = datetime.now(UTC)
     closed_rounds = await db.scalar(
         select(func.count(func.distinct(BookingShare.split_round))).where(
             BookingShare.booking_id == booking.id,
@@ -230,6 +278,8 @@ async def _build_summary(db: AsyncSession, booking: Booking) -> SplitSummaryResp
             paid_inr=s.paid_inr,
             due_inr=s.amount_inr - s.paid_inr,
             status=s.status,
+            link_active=_is_link_active(s, now),
+            link_expires_at=s.pay_token_expires_at if _is_link_active(s, now) else None,
             allocations=allocs_by_share[s.id],
         )
         for s in shares
@@ -379,6 +429,8 @@ async def end_split(
     remaining_due = sum(s.amount_inr - s.paid_inr for s in active_shares)
     for share in active_shares:
         share.status = SHARE_STATUS_CLOSED
+        share.pay_token_hash = None
+        share.pay_token_expires_at = None
 
     _record_audit(
         db,
@@ -515,3 +567,420 @@ async def record_split_collection(
     summary = await _build_summary(db, booking)
     await db.commit()
     return summary, False
+
+
+def _issue_link(
+    db: AsyncSession,
+    *,
+    booking: Booking,
+    share: BookingShare,
+    admin: AdminUser,
+    expires_at: datetime,
+) -> str:
+    from app.services.admin_cms import _record_audit
+
+    raw_token = secrets.token_urlsafe(32)
+    share.pay_token_hash = _hash_token(raw_token)
+    share.pay_token_expires_at = expires_at
+    _record_audit(
+        db,
+        admin=admin,
+        action="split.link_created",
+        resource_type="booking_share",
+        resource_id=str(share.id),
+        details={
+            "booking_id": str(booking.id),
+            "seat_number": share.seat_number,
+            "due_inr": share.amount_inr - share.paid_inr,
+            "expires_at": expires_at.isoformat(),
+        },
+    )
+    return _share_pay_url(raw_token)
+
+
+async def create_share_link(
+    db: AsyncSession,
+    booking_id: uuid.UUID,
+    share_id: uuid.UUID,
+    *,
+    admin: AdminUser,
+) -> tuple[str, datetime]:
+    """Create (or replace) a private payment link for one active owing share."""
+    booking = await _lock_booking(db, booking_id)
+    await ensure_batch_access(db, admin, booking.batch_id)
+    if booking.status not in TRAVELLING_STATUSES:
+        raise ConflictError("Payment links can only be created for confirmed bookings.")
+
+    share = (
+        await db.execute(
+            select(BookingShare)
+            .where(BookingShare.id == share_id, BookingShare.booking_id == booking.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+    if share is None:
+        raise NotFoundError("Selected share was not found on this booking.")
+    if share.status != SHARE_STATUS_ACTIVE:
+        raise ConflictError("This share is no longer active.")
+    if share.amount_inr - share.paid_inr <= 0:
+        raise ConflictError("Nothing is due on this share.")
+
+    expires_at = datetime.now(UTC) + timedelta(days=get_settings().split_share_link_days)
+    url = _issue_link(db, booking=booking, share=share, admin=admin, expires_at=expires_at)
+    await db.commit()
+    return url, expires_at
+
+
+async def create_links_for_owing(
+    db: AsyncSession,
+    booking_id: uuid.UUID,
+    *,
+    admin: AdminUser,
+) -> list[tuple[uuid.UUID, str, str, datetime]]:
+    """Create (or replace) private payment links for every active owing share (up to 500)."""
+    booking = await _lock_booking(db, booking_id)
+    await ensure_batch_access(db, admin, booking.batch_id)
+    if booking.status not in TRAVELLING_STATUSES:
+        raise ConflictError("Payment links can only be created for confirmed bookings.")
+
+    shares = await _lock_active_shares(db, booking.id)
+    owing = [s for s in shares if s.amount_inr - s.paid_inr > 0][:_MAX_BATCH_LINKS]
+    if not owing:
+        return []
+
+    expires_at = datetime.now(UTC) + timedelta(days=get_settings().split_share_link_days)
+    issued: list[tuple[uuid.UUID, str, str, datetime]] = []
+    for share in owing:
+        url = _issue_link(db, booking=booking, share=share, admin=admin, expires_at=expires_at)
+        issued.append((share.id, share.label, url, expires_at))
+    await db.commit()
+    return issued
+
+
+async def _resolve_share(
+    db: AsyncSession,
+    token: str,
+    *,
+    for_update: bool,
+) -> tuple[Booking, BookingShare] | None:
+    """Resolve a raw share token, locking Booking then Share when ``for_update`` is True."""
+    token_hash = _hash_token(token)
+    lookup = (
+        await db.execute(
+            select(BookingShare.id, BookingShare.booking_id).where(
+                BookingShare.pay_token_hash == token_hash
+            )
+        )
+    ).one_or_none()
+    if lookup is None:
+        return None
+    share_id, booking_id = lookup
+
+    booking_stmt = (
+        select(Booking).where(Booking.id == booking_id).execution_options(populate_existing=True)
+    )
+    if for_update:
+        booking_stmt = booking_stmt.with_for_update()
+    booking = (await db.execute(booking_stmt)).scalar_one_or_none()
+    if booking is None:
+        return None
+
+    share_stmt = (
+        select(BookingShare)
+        .where(BookingShare.id == share_id)
+        .execution_options(populate_existing=True)
+    )
+    if for_update:
+        share_stmt = share_stmt.with_for_update()
+    share = (await db.execute(share_stmt)).scalar_one_or_none()
+    if share is None:
+        return None
+
+    now = datetime.now(UTC)
+    expires_at = _as_utc(share.pay_token_expires_at)
+    if (
+        share.pay_token_hash != token_hash
+        or expires_at is None
+        or expires_at <= now
+        or share.status != SHARE_STATUS_ACTIVE
+        or booking.status not in TRAVELLING_STATUSES
+    ):
+        return None
+    return booking, share
+
+
+async def _build_public_share(
+    db: AsyncSession,
+    booking: Booking,
+    share: BookingShare,
+) -> SharePaymentPublic:
+    batch = (
+        await db.execute(
+            select(Batch).options(selectinload(Batch.trip)).where(Batch.id == booking.batch_id)
+        )
+    ).scalar_one()
+    pending_id = await db.scalar(
+        select(Payment.id)
+        .where(Payment.share_id == share.id, Payment.status == "AUTHORIZED")
+        .limit(1)
+    )
+    expires_at = _as_utc(share.pay_token_expires_at)
+    assert expires_at is not None
+    return SharePaymentPublic(
+        trip_title=batch.trip.title,
+        batch_code=batch.batch_code,
+        start_date=batch.start_date,
+        end_date=batch.end_date,
+        label=share.label,
+        amount_inr=share.amount_inr,
+        paid_inr=share.paid_inr,
+        due_inr=max(0, share.amount_inr - share.paid_inr),
+        link_expires_at=expires_at,
+        has_pending_payment=pending_id is not None,
+    )
+
+
+async def resolve_share_link(
+    db: AsyncSession,
+    token: str,
+    client_ip: str | None = None,
+) -> SharePaymentPublic:
+    """Publicly resolve a share payment link without exposing group or contact data."""
+    _check_share_rate_limit(client_ip)
+    resolved = await _resolve_share(db, token, for_update=False)
+    if resolved is None:
+        raise NotFoundError(_INVALID_LINK_MESSAGE)
+    booking, share = resolved
+    return await _build_public_share(db, booking, share)
+
+
+async def create_share_order(
+    db: AsyncSession,
+    token: str,
+    *,
+    gateway: RazorpayGateway,
+    client_ip: str | None = None,
+) -> PaymentOrderResponse:
+    """Create or reuse a Razorpay order for one traveller share's exact remaining due."""
+    from app.services.payment import _AUTHORIZED_CONFLICT_MSG
+
+    _check_share_rate_limit(client_ip)
+    await ensure_online_payments_open(db)
+    resolved = await _resolve_share(db, token, for_update=True)
+    if resolved is None:
+        raise NotFoundError(_INVALID_LINK_MESSAGE)
+    booking, share = resolved
+
+    due_inr = share.amount_inr - share.paid_inr
+    if due_inr <= 0:
+        raise ConflictError("Nothing is due on this link.")
+
+    authorized = await db.scalar(
+        select(Payment.id)
+        .where(Payment.share_id == share.id, Payment.status == "AUTHORIZED")
+        .limit(1)
+    )
+    if authorized is not None:
+        raise ConflictError(_AUTHORIZED_CONFLICT_MSG)
+
+    amount_paise = due_inr * 100
+    existing = await db.scalar(
+        select(Payment)
+        .where(
+            Payment.share_id == share.id,
+            Payment.status == "CREATED",
+            Payment.amount_paise == amount_paise,
+        )
+        .order_by(Payment.created_at.desc(), Payment.id.desc())
+        .limit(1)
+    )
+    if existing is not None:
+        return PaymentOrderResponse(
+            payment_id=str(existing.id),
+            booking_reference="",
+            provider=existing.provider,
+            order_id=existing.provider_order_id,
+            amount_paise=existing.amount_paise,
+            currency=existing.currency,
+            key_id=checkout_key_id(),
+        )
+
+    try:
+        order = await gateway.create_order(
+            amount_paise=amount_paise,
+            currency=booking.currency,
+            receipt=f"{booking.public_reference}-S{share.seat_number}",
+            notes={
+                "booking_reference": booking.public_reference,
+                "purpose": "split_share",
+                "share_id": str(share.id),
+            },
+        )
+    except Exception:
+        await db.rollback()
+        raise
+
+    payment = Payment(
+        booking_id=booking.id,
+        provider="razorpay",
+        provider_order_id=str(order["id"]),
+        amount_paise=amount_paise,
+        currency=booking.currency,
+        status="CREATED",
+        purpose=PaymentPurpose.BALANCE.value,
+        share_id=share.id,
+        payer_label=share.label,
+    )
+    db.add(payment)
+    await db.commit()
+    await db.refresh(payment)
+
+    return PaymentOrderResponse(
+        payment_id=str(payment.id),
+        booking_reference="",
+        provider=payment.provider,
+        order_id=payment.provider_order_id,
+        amount_paise=payment.amount_paise,
+        currency=payment.currency,
+        key_id=checkout_key_id(),
+    )
+
+
+async def apply_captured_share_payment(
+    db: AsyncSession,
+    *,
+    payment: Payment,
+    booking: Booking,
+    provider_payment_id: str | None,
+    fee_paise: int = 0,
+    tax_paise: int = 0,
+) -> None:
+    """Idempotently apply a verified captured share payment. Caller holds Booking lock."""
+    if payment.status == "CAPTURED":
+        return
+
+    share: BookingShare | None = None
+    if payment.share_id is not None:
+        share = (
+            await db.execute(
+                select(BookingShare)
+                .where(BookingShare.id == payment.share_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
+        ).scalar_one_or_none()
+
+    if share is None or share.status != SHARE_STATUS_ACTIVE:
+        from app.services.payment import apply_captured_balance
+
+        due_before = booking.balance_due_inr
+        apply_captured_balance(
+            payment=payment,
+            booking=booking,
+            provider_payment_id=provider_payment_id,
+            fee_paise=fee_paise,
+            tax_paise=tax_paise,
+        )
+        await absorb_balance_drop(db, booking, payment, due_before - booking.balance_due_inr)
+        return
+
+    now = datetime.now(UTC)
+    payment.status = "CAPTURED"
+    if provider_payment_id:
+        payment.provider_payment_id = provider_payment_id
+    payment.fee_paise = max(0, fee_paise)
+    payment.tax_paise = max(0, tax_paise)
+    payment.captured_at = payment.captured_at or now
+
+    amount_inr = payment.amount_paise // 100
+    alloc = min(
+        amount_inr,
+        max(0, share.amount_inr - share.paid_inr),
+        max(0, booking.balance_due_inr),
+    )
+    if alloc > 0:
+        db.add(
+            PaymentAllocation(
+                payment_id=payment.id,
+                share_id=share.id,
+                amount_inr=alloc,
+            )
+        )
+        share.paid_inr += alloc
+        booking.balance_due_inr -= alloc
+        if booking.balance_due_inr == 0:
+            booking.balance_paid_at = now
+
+    excess = amount_inr - alloc
+    if excess > 0:
+        payment.failure_reason = (
+            f"Paid ₹{excess:,} more than this traveller's due; refund required."
+        )
+    else:
+        payment.failure_reason = None
+
+
+async def verify_share_payment(
+    db: AsyncSession,
+    token: str,
+    payload: ShareVerifyRequest,
+    *,
+    gateway: RazorpayGateway,
+    client_ip: str | None = None,
+) -> SharePaymentPublic:
+    """Verify Razorpay signature and capture status for one share order."""
+    _check_share_rate_limit(client_ip)
+    resolved = await _resolve_share(db, token, for_update=True)
+    if resolved is None:
+        raise NotFoundError(_INVALID_LINK_MESSAGE)
+    booking, share = resolved
+
+    payment = (
+        await db.execute(
+            select(Payment)
+            .where(
+                Payment.share_id == share.id,
+                Payment.provider_order_id == payload.razorpay_order_id,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one_or_none()
+    if payment is None:
+        raise NotFoundError("Matching payment order was not found for this link.")
+
+    settings = get_settings()
+    if not verify_razorpay_payment_signature(
+        order_id=payload.razorpay_order_id,
+        payment_id=payload.razorpay_payment_id,
+        signature=payload.razorpay_signature,
+        key_secret=settings.razorpay_key_secret,
+    ):
+        raise UnauthorizedError("Invalid payment signature.")
+    payment.signature_verified = True
+
+    if payment.status != "CAPTURED":
+        gateway_payment = await gateway.fetch_payment(payload.razorpay_payment_id)
+        gw_status = str(gateway_payment.get("status", "")).lower()
+        if (
+            gw_status == "captured"
+            and gateway_payment.get("order_id") == payment.provider_order_id
+            and gateway_payment.get("amount") == payment.amount_paise
+        ):
+            await apply_captured_share_payment(
+                db,
+                payment=payment,
+                booking=booking,
+                provider_payment_id=payload.razorpay_payment_id,
+                fee_paise=int(gateway_payment.get("fee") or 0),
+                tax_paise=int(gateway_payment.get("tax") or 0),
+            )
+        elif gw_status == "authorized" and payment.status == "CREATED":
+            payment.status = "AUTHORIZED"
+            payment.provider_payment_id = payload.razorpay_payment_id
+        else:
+            raise ConflictError("Payment is not captured yet by Razorpay.")
+
+    await db.commit()
+    return await _build_public_share(db, booking, share)

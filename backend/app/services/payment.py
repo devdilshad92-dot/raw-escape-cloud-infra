@@ -62,6 +62,7 @@ from app.services.refund_settlement import (
 )
 from app.services.split_payments import (
     absorb_balance_drop,
+    apply_captured_share_payment,
     has_active_split,
     split_active_error,
 )
@@ -630,6 +631,16 @@ async def _handle_payment_captured(db: AsyncSession, body: dict[str, Any]) -> st
         return "IGNORED"
 
     if payment.purpose == PaymentPurpose.BALANCE.value:
+        if payment.share_id is not None:
+            await apply_captured_share_payment(
+                db,
+                payment=payment,
+                booking=booking,
+                provider_payment_id=payment_id,
+                fee_paise=int(entity.get("fee") or 0),
+                tax_paise=int(entity.get("tax") or 0),
+            )
+            return "PROCESSED"
         due_before = booking.balance_due_inr
         apply_captured_balance(
             payment=payment,
@@ -879,7 +890,9 @@ async def create_balance_order(
         raise ConflictError("No remaining balance is due on this booking.")
 
     amount_paise = booking.balance_due_inr * 100
-    payments_res = await db.execute(select(Payment).where(Payment.booking_id == booking.id))
+    payments_res = await db.execute(
+        select(Payment).where(Payment.booking_id == booking.id, Payment.share_id.is_(None))
+    )
     existing_payments = list(payments_res.scalars().all())
     if any(
         p.purpose == PaymentPurpose.BALANCE.value and p.status == "AUTHORIZED"
@@ -955,6 +968,8 @@ async def verify_balance_payment(
             Payment.booking_id == booking.id,
             Payment.purpose == PaymentPurpose.BALANCE.value,
             Payment.provider_order_id == payload.razorpay_order_id,
+            # A traveller's share order settles through its own link, never here.
+            Payment.share_id.is_(None),
         )
     )
     payment = payment_res.scalar_one_or_none()
