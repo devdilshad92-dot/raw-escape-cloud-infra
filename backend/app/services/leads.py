@@ -247,6 +247,7 @@ async def convert_leads_for_booking(
 async def list_admin_leads(
     db: AsyncSession,
     *,
+    source_channel: str | None = None
     score: str | None = None,
     status: str | None = None,
     search: str | None = None,
@@ -256,6 +257,8 @@ async def list_admin_leads(
     limit: int = 500,
 ) -> list[EnquiryLead]:
     stmt = select(EnquiryLead).order_by(EnquiryLead.created_at.desc()).limit(limit)
+    if source_channel:
+        stmt = stmt.where(EnquiryLead.source_channel == source_channel)
     if score:
         stmt = stmt.where(EnquiryLead.lead_score == score)
     if status:
