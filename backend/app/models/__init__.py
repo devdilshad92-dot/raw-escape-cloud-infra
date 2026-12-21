@@ -88,6 +88,7 @@ from app.models.finance import (
     ReimbursementMethod,
 )
 from app.models.form_option import FormOption, FormOptionGroup
+from app.models.invitation import TravelerInvitation
 from app.models.location import (
     Location,
     LocationLink,
@@ -269,6 +270,7 @@ __all__ = [
     "SocialGalleryItem",
     "TimestampMixin",
     "Traveler",
+    "TravelerInvitation",
     "TrekCertificate",
     "TrailCondition",
     "TrekTemplate",
