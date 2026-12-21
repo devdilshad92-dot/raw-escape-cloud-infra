@@ -293,3 +293,19 @@ describe('CMS layouts and scarcity badge', () => {
     expect(screen.queryByTestId('filling-fast-badge')).not.toBeInTheDocument();
   });
 });
+
+it('defers hidden photos and keeps manual navigation on data saver', () => {
+  const descriptor = Object.getOwnPropertyDescriptor(navigator, 'connection');
+  Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true } });
+  try {
+    renderHero();
+    fireEvent.load(screen.getByAltText('Slide Alpha photo'));
+    expect(screen.getByAltText('Slide Bravo photo')).not.toHaveAttribute('src');
+    expect(screen.queryByRole('button', { name: 'Pause slideshow' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Next slide' }));
+    expect(screen.getByAltText('Slide Bravo photo')).toHaveAttribute('src', SLIDES[1].imageUrl);
+  } finally {
+    if (descriptor) Object.defineProperty(navigator, 'connection', descriptor);
+    else Reflect.deleteProperty(navigator, 'connection');
+  }
+});
