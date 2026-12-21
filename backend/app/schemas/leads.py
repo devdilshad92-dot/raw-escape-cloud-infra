@@ -92,6 +92,7 @@ class AdminLeadResponse(CamelModel):
 class AdminLeadSearchRequest(CamelModel):
     """Lead filters sent in the body, so typed names and phones stay out of access logs."""
 
+    source_channel: LeadChannel | None = None
     score: LeadScoreValue | None = None
     status: LeadStatusValue | None = None
     search: str | None = Field(default=None, max_length=120)
