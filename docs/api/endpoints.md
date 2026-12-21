@@ -837,9 +837,14 @@ admin-set `socialWebhookSecret` (`401` otherwise, including when no secret is se
 
 Admin (operations manager or super admin):
 
+- `POST /api/admin/leads/dm` accepts `fullName`, `phone`, `sourceChannel` (INSTAGRAM,
+  WHATSAPP or META_AD) and optional `groupSize`, `preferredMonth`, `interestedTripSlug`.
+  It returns the saved or merged lead (200). The desk records the source page as
+  `admin-dm`. Repeat enquiries on the same phone within 24 hours keep the first
+  source and fill missing fields. This action does not send a reply or push to Sheets.
 - `GET /api/admin/leads?score=HOT|WARM|LOW&status=NEW|CONTACTED|CONVERTED|CLOSED&search=`
 - `PATCH /api/admin/leads/{id}` with `{ "status"?, "agentNotes"? }`
-- `POST /api/admin/leads/search` and `POST /api/admin/leads/export.xlsx` take the filters in the body (`score`, `status`, `search`, `assignee`, `followUp`); use these for typed text
+- `POST /api/admin/leads/search` and `POST /api/admin/leads/export.xlsx` take the filters in the body (`score`, `status`, `search`, `assignee`, `followUp`, `sourceChannel`); use these for typed text
 - `GET /api/admin/leads/export.xlsx` (same filters; formula-looking text is escaped)
 
 When an online reservation or an offline booking is created, `NEW` / `CONTACTED` leads with
