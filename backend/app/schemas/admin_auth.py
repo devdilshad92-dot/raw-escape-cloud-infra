@@ -39,6 +39,8 @@ class AdminProfileSchema(CamelModel):
     is_active: bool = True
     # Per-user capability overrides on top of the role (`can_view_id_photos`: true/false).
     permission_overrides: dict[str, bool] = Field(default_factory=dict)
+    # True only for the hidden owner account; drives the restricted DevOps telemetry view.
+    can_view_devops: bool = False
     last_login_at: datetime | None = None
 
 

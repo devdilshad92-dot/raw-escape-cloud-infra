@@ -17,6 +17,8 @@ interface AdminOverviewSectionProps {
   telemetry: AdminTelemetry | null;
   getToken?: () => Promise<string | null>;
   showFinance?: boolean;
+  /** Only the platform admin may open the DevOps telemetry drawer. */
+  canViewDevops?: boolean;
   onOpenTelemetry: () => void;
   /** Tabs this admin may open; quick links only show for these. */
   allowedTabs?: AdminTabKey[];
@@ -40,6 +42,7 @@ export function AdminOverviewSection({
   telemetry,
   getToken,
   showFinance = false,
+  canViewDevops = false,
   onOpenTelemetry,
   allowedTabs = [],
   onNavigate,
@@ -123,14 +126,16 @@ export function AdminOverviewSection({
             Live attention items, upcoming departures, and operations snapshot.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onOpenTelemetry}
-          className="hidden sm:inline-flex items-center justify-center gap-gutter-sm min-h-[44px] px-5 border border-admin-gray-300 bg-white text-admin-gray-800 rounded-xl font-label text-label-lg hover:border-admin-green-700 transition-colors shrink-0"
-        >
-          <Activity className="w-4 h-4" aria-hidden="true" />
-          <span>Open DevOps Telemetry</span>
-        </button>
+        {canViewDevops && (
+          <button
+            type="button"
+            onClick={onOpenTelemetry}
+            className="hidden sm:inline-flex items-center justify-center gap-gutter-sm min-h-[44px] px-5 border border-admin-gray-300 bg-white text-admin-gray-800 rounded-xl font-label text-label-lg hover:border-admin-green-700 transition-colors shrink-0"
+          >
+            <Activity className="w-4 h-4" aria-hidden="true" />
+            <span>Open DevOps Telemetry</span>
+          </button>
+        )}
       </div>
 
       {getToken && (

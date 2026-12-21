@@ -2291,8 +2291,15 @@ async def list_audit_logs(db: AsyncSession, *, limit: int = 100) -> list[AuditLo
     for item in result.scalars().all():
         entry = AuditLogResponse.model_validate(item)
         if item.actor_admin is not None:
-            entry.actor_name = item.actor_admin.full_name
-            entry.actor_role = item.actor_admin.role.slug if item.actor_admin.role else None
+            if item.actor_admin.is_hidden:
+                # Keep the real actor in the database, but never expose the hidden
+                # platform admin's identity to other admins viewing the audit log.
+                entry.actor_admin_id = None
+                entry.actor_name = "Platform admin"
+                entry.actor_role = None
+            else:
+                entry.actor_name = item.actor_admin.full_name
+                entry.actor_role = item.actor_admin.role.slug if item.actor_admin.role else None
         out.append(entry)
     return out
 

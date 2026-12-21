@@ -94,6 +94,24 @@ def require_roles(
     return _role_guard
 
 
+def require_devops() -> Callable[..., Coroutine[Any, Any, AdminUser]]:
+    """Restrict a route to accounts explicitly granted the DevOps telemetry view.
+
+    Deliberately independent of role: even a Super Admin is refused unless the
+    per-account `can_view_devops` flag is set, so infrastructure telemetry stays
+    limited to the hidden owner account.
+    """
+
+    async def _devops_guard(
+        admin: Annotated[AdminUser, Depends(get_current_admin)],
+    ) -> AdminUser:
+        if not admin.can_view_devops:
+            raise ForbiddenError("Your account does not permit DevOps telemetry.")
+        return admin
+
+    return _devops_guard
+
+
 def require_permissions(
     *required_permissions: str,
 ) -> Callable[..., Coroutine[Any, Any, AdminUser]]:

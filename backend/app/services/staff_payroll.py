@@ -146,6 +146,7 @@ async def get_staff_payroll(db: AsyncSession, *, month: str | None) -> StaffPayr
             await db.execute(
                 select(AdminUser)
                 .options(selectinload(AdminUser.role))
+                .where(AdminUser.is_hidden.is_(False))
                 .order_by(AdminUser.created_at.asc())
             )
         ).scalars()
@@ -180,7 +181,7 @@ async def record_staff_payout(
         await db.execute(
             select(AdminUser)
             .options(selectinload(AdminUser.role))
-            .where(AdminUser.id == staff_id)
+            .where(AdminUser.id == staff_id, AdminUser.is_hidden.is_(False))
             .with_for_update(of=AdminUser)
         )
     ).scalar_one_or_none()

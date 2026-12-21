@@ -58,7 +58,25 @@ document must be updated.
    the cookie automatically. Keep the access token in memory, not `localStorage`.
 6. `POST /api/admin/auth/logout` clears the refresh cookie.
 
-There is no public admin registration endpoint.
+There is no public admin registration endpoint. Accounts are created only with the
+`scripts.create_admin` CLI.
+
+### Platform admin (hidden)
+
+A **platform admin** is a hidden Super Admin for the business owner, created with
+`python -m scripts.create_admin --email you@rawescape.in --name "Owner" --platform-admin`
+(a shortcut for `--hidden --devops`). A hidden account:
+
+- never appears in the Team listing, payroll, or any team-management API (update,
+  two-factor reset and payout all return 404 for it), and cannot be created or managed
+  through the UI;
+- is the **only** account that can read `GET /api/system/telemetry` and open the DevOps
+  telemetry drawer, via the per-account `can_view_devops` flag — not a role, so even an
+  ordinary Super Admin is refused;
+- still has every action recorded in the audit log, but is shown there to other admins
+  under the neutral label **"Platform admin"** with no id or role.
+
+The flags only ever turn on, never off, so a stray CLI run cannot un-hide an account.
 
 ### Roles
 
@@ -67,9 +85,9 @@ every role check.
 
 | Role slug | Scope |
 | --- | --- |
-| `super_admin` | Everything, including audit logs, Team & Roles, trip deletion |
+| `super_admin` | Everything, including audit logs, Team & Roles, trip deletion. DevOps telemetry only with the hidden platform admin's `can_view_devops` flag |
 | `content_manager` | Site settings, categories, trips (no delete), reviews, Q&A, FAQs, gallery, public media |
-| `operations_manager` | Desk, trips (no delete), batches, bookings, customer ID photos, waitlist, leads, telemetry; batch-level finance only (batch ledger & `EXPENSE` lines; no monthly P&L) |
+| `operations_manager` | Desk, trips (no delete), batches, bookings, customer ID photos, waitlist, leads; batch-level finance only (batch ledger & `EXPENSE` lines; no monthly P&L) |
 | `finance_manager` | Bookings (read/export), batches (read), refunds, P&L, expenses, margins, monthly overheads, finance documents |
 | `trek_leader` | Ground only: batches, trips and bookings (read), check-in, forest permits, balance collected, offline desk bookings. No ID photos, refunds, finance, CMS, promos or audit logs |
 

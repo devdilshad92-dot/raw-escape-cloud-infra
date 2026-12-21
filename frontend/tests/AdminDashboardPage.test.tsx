@@ -129,7 +129,11 @@ const TELEMETRY_FIXTURE: AdminTelemetry = {
   checkedAt: '2026-12-08T12:00:00Z',
 };
 
-function makeRefreshPayload(role: string, name: string): AdminTokenPayload {
+function makeRefreshPayload(
+  role: string,
+  name: string,
+  canViewDevops = false,
+): AdminTokenPayload {
   return {
     accessToken: `token-for-${role}`,
     tokenType: 'bearer',
@@ -140,6 +144,7 @@ function makeRefreshPayload(role: string, name: string): AdminTokenPayload {
       fullName: name,
       role,
       permissions: ['*'],
+      canViewDevops,
       lastLoginAt: '2026-12-08T10:00:00Z',
     },
   };
@@ -164,7 +169,8 @@ describe('AdminDashboardPage', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
       if (url.endsWith('/api/admin/auth/refresh')) {
-        return new Response(JSON.stringify(makeRefreshPayload('super_admin', 'Super Root')), {
+        // Platform admin: a Super Admin with the DevOps telemetry flag.
+        return new Response(JSON.stringify(makeRefreshPayload('super_admin', 'Super Root', true)), {
           status: 200,
         });
       }

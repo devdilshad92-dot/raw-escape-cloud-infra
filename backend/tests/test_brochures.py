@@ -38,14 +38,18 @@ def no_remote_images(monkeypatch: pytest.MonkeyPatch) -> list[list[str | None]]:
     return calls
 
 
-async def _auth_headers(db: AsyncSession, *, role_slug: AdminRoleSlug) -> dict[str, str]:
+async def _auth_headers(
+    db: AsyncSession, *, role_slug: AdminRoleSlug, can_view_devops: bool = False
+) -> dict[str, str]:
     roles = await ensure_default_roles(db)
     role = roles[role_slug.value]
+    suffix = "-devops" if can_view_devops else ""
     user = AdminUser(
-        email=f"{role_slug.value}@rawescape.in",
+        email=f"{role_slug.value}{suffix}@rawescape.in",
         full_name=role.name,
         password_hash=hash_password("AdminPass123!"),
         role_id=role.id,
+        can_view_devops=can_view_devops,
     )
     db.add(user)
     await db.commit()

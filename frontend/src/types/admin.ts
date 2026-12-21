@@ -68,6 +68,8 @@ export interface AdminProfile {
   isActive?: boolean;
   /** Per-user capability overrides set in Team & Roles (`can_view_id_photos`: true/false). */
   permissionOverrides?: Partial<Record<StaffCapability, boolean>>;
+  /** True only for the hidden platform admin; unlocks the restricted DevOps telemetry view. */
+  canViewDevops?: boolean;
   lastLoginAt: string | null;
 }
 
