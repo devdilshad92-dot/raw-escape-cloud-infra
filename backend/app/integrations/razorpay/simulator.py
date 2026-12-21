@@ -130,3 +130,31 @@ def simulate(
         }
 
     return callback_payload, raw_webhook_body, webhook_signature
+
+
+def list_refunds() -> list[dict[str, Any]]:
+    """Return the simulated refunds created in this process, newest last."""
+    return [dict(r) for r in _refunds.values()]
+
+
+def simulate_refund(
+    refund_id: str,
+    outcome: Literal["processed", "failed"],
+) -> tuple[bytes, str]:
+    """Settle a simulated refund and return the signed (raw_webhook, signature) Razorpay sends."""
+    refund = _refunds.get(refund_id)
+    if refund is None:
+        raise NotFoundError("Simulated refund not found.")
+    refund["status"] = outcome
+    entity = {
+        "id": refund_id,
+        "payment_id": refund["payment_id"],
+        "amount": refund["amount"],
+        "status": outcome,
+        "notes": dict(refund.get("notes") or {}),
+    }
+    raw_webhook_body = json.dumps(
+        {"event": f"refund.{outcome}", "payload": {"refund": {"entity": entity}}}
+    ).encode("utf-8")
+    settings = get_settings()
+    return raw_webhook_body, _hmac_hex(settings.razorpay_webhook_secret, raw_webhook_body)

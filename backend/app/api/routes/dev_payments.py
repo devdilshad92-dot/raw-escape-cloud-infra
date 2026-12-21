@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.integrations.razorpay.simulator import simulate
+from app.integrations.razorpay.simulator import list_refunds, simulate, simulate_refund
 from app.schemas.public import CamelModel
 from app.services.payment import process_razorpay_webhook
 
@@ -26,6 +26,52 @@ class SimulatePaymentRequest(CamelModel):
 class SimulatePaymentResponse(CamelModel):
     callback: dict[str, str] | None = None
     webhook_results: list[str]
+
+
+class SimulatedRefund(CamelModel):
+    id: str
+    payment_id: str
+    amount_paise: int
+    status: str
+
+
+class SimulateRefundRequest(CamelModel):
+    outcome: Literal["processed", "failed"] = "processed"
+
+
+class SimulateRefundResponse(CamelModel):
+    webhook_result: str
+
+
+@dev_payments_router.get("/refunds", response_model=list[SimulatedRefund])
+async def simulated_refunds(response: Response) -> list[SimulatedRefund]:
+    """List the refunds the simulator has been asked for in this process."""
+    response.headers["Cache-Control"] = "no-store"
+    return [
+        SimulatedRefund(
+            id=r["id"], payment_id=r["payment_id"], amount_paise=r["amount"], status=r["status"]
+        )
+        for r in list_refunds()
+    ]
+
+
+@dev_payments_router.post("/refunds/{refund_id}", response_model=SimulateRefundResponse)
+async def settle_simulated_refund(
+    refund_id: str,
+    payload: SimulateRefundRequest,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> SimulateRefundResponse:
+    """Fire the signed refund.processed / refund.failed webhook Razorpay would send."""
+    response.headers["Cache-Control"] = "no-store"
+    raw_body, signature = simulate_refund(refund_id, payload.outcome)
+    result = await process_razorpay_webhook(
+        db,
+        raw_body=raw_body,
+        signature=signature,
+        event_id_header=f"evt_sim_{uuid.uuid4().hex}",
+    )
+    return SimulateRefundResponse(webhook_result=result.status)
 
 
 @dev_payments_router.post("/{order_id}", response_model=SimulatePaymentResponse)

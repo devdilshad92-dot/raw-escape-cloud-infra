@@ -168,3 +168,60 @@ async def test_simulated_refunds_deduplicate_per_payment() -> None:
     other = await gw.create_refund(payment_id="pay_sim_b", **args)
     assert first["id"] == again["id"] and other["id"] != first["id"]
     assert other["payment_id"] == "pay_sim_b"
+
+
+@pytest.mark.asyncio
+async def test_simulated_refund_webhook_settles_admin_refund(
+    client: AsyncClient, db_session: AsyncSession, simulator: None
+) -> None:
+    from app.core.security import create_access_token, hash_password
+    from app.models import AdminRoleSlug, AdminUser, Refund
+    from app.services.admin_auth import ensure_default_roles
+
+    batch, ref, token = await _setup_batch_and_reservation(client, db_session)
+    order = await _order(client, ref, token)
+    sim = await client.post(
+        SIM_PATH.format(order_id=order["orderId"]), json={"outcome": "captured"}
+    )
+    assert sim.status_code == 200, sim.text
+    booking_id = await db_session.scalar(select(Booking.id).where(Booking.public_reference == ref))
+
+    roles = await ensure_default_roles(db_session)
+    finance = AdminUser(
+        email="sim-finance@example.test",
+        full_name="Finance",
+        password_hash=hash_password("Pass12345!"),
+        role_id=roles[AdminRoleSlug.FINANCE_MANAGER.value].id,
+    )
+    db_session.add(finance)
+    await db_session.commit()
+    access, _ = create_access_token(
+        subject=str(finance.id),
+        role=AdminRoleSlug.FINANCE_MANAGER.value,
+        permissions=["refunds:write"],
+    )
+    refund = await client.post(
+        f"/api/admin/bookings/{booking_id}/refund",
+        headers={"Authorization": f"Bearer {access}", "Idempotency-Key": "sim-refund-1"},
+        json={"reason": "Customer requested cancellation"},
+    )
+    assert refund.status_code == 202, refund.text
+    assert refund.json()["status"] == "PENDING"
+    provider_id = refund.json()["providerRefundId"]
+
+    listed = await client.get("/api/dev/payment-simulator/refunds")
+    assert listed.headers.get("cache-control") == "no-store"
+    assert provider_id in {r["id"] for r in listed.json()}
+
+    settle = await client.post(f"/api/dev/payment-simulator/refunds/{provider_id}", json={})
+    assert settle.status_code == 200, settle.text
+    assert settle.json()["webhookResult"] == "processed"
+    row = await db_session.scalar(
+        select(Refund)
+        .where(Refund.provider_refund_id == provider_id)
+        .execution_options(populate_existing=True)
+    )
+    assert row is not None and row.status == "PROCESSED"
+
+    missing = await client.post("/api/dev/payment-simulator/refunds/rfnd_sim_missing", json={})
+    assert missing.status_code == 404
