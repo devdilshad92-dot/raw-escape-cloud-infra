@@ -200,6 +200,9 @@ class BrochureDraft(TimestampMixin, Base):
         Uuid(as_uuid=True), ForeignKey("trips.id", ondelete="CASCADE"), nullable=False
     )
     name: Mapped[str] = mapped_column(String(80), nullable=False)
+    history: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, nullable=False, default=list, server_default="[]"
+    )
     config: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     updated_by: Mapped[uuid.UUID | None] = mapped_column(
