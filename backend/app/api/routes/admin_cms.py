@@ -2,7 +2,7 @@ import uuid
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Header, Query, Response, status
+from fastapi import APIRouter, Depends, File, Form, Header, Query, Response, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -55,6 +55,12 @@ from app.schemas.admin_cms import (
     PausesUpdateRequest,
 )
 from app.schemas.availability import CoordinatorWarning
+from app.schemas.booking_import import (
+    BulkImportCommitRequest,
+    BulkImportPreview,
+    BulkImportResult,
+    RosterParseResponse,
+)
 from app.schemas.invitations import (
     GroupProgressResponse,
     InvitationCreateRequest,
@@ -116,6 +122,7 @@ from app.services.booking_exports import (
     build_manifest_pdf,
     load_export_bookings,
 )
+from app.services.booking_import import commit_import, parse_roster_rows, preview_import
 from app.services.finance import (
     create_finance_entry,
     decide_finance_entry,
@@ -140,6 +147,7 @@ from app.services.reconciliation import (
     list_webhook_history,
     mark_reconciliation_payments,
 )
+from app.services.tabular_import import MAX_IMPORT_BYTES, parse_table
 from app.services.waitlist import trigger_waitlist_notifications
 
 admin_cms_router = APIRouter(prefix="/admin", tags=["admin-cms"])
@@ -648,6 +656,63 @@ async def admin_create_offline_booking(
     return await create_admin_offline_booking(
         db, payload, admin=admin, idempotency_key=idempotency_key
     )
+
+
+@admin_cms_router.post(
+    "/bookings/import/preview",
+    response_model=BulkImportPreview,
+)
+async def admin_preview_booking_import(
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+    batch_id: Annotated[uuid.UUID, Form()],
+    file: Annotated[UploadFile, File()],
+) -> BulkImportPreview:
+    response.headers["Cache-Control"] = "no-store"
+    data = await file.read(MAX_IMPORT_BYTES + 1)
+    rows_raw = await run_in_threadpool(parse_table, data, file.filename or "")
+    return await preview_import(db, batch_id=batch_id, rows_raw=rows_raw)
+
+
+@admin_cms_router.post(
+    "/bookings/import/commit",
+    response_model=BulkImportResult,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_commit_booking_import(
+    payload: BulkImportCommitRequest,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+) -> BulkImportResult:
+    response.headers["Cache-Control"] = "no-store"
+    result = await commit_import(
+        db,
+        batch_id=payload.batch_id,
+        rows=payload.rows,
+        content_hash=payload.content_hash,
+        confirm_duplicates=payload.confirm_duplicates,
+        admin=admin,
+    )
+    if result.replayed:
+        response.status_code = status.HTTP_200_OK
+    return result
+
+
+@admin_cms_router.post(
+    "/imports/roster-parse",
+    response_model=RosterParseResponse,
+)
+async def admin_parse_roster_import(
+    response: Response,
+    _admin: Annotated[AdminUser, Depends(_DESK_GUARD)],
+    file: Annotated[UploadFile, File()],
+) -> RosterParseResponse:
+    response.headers["Cache-Control"] = "no-store"
+    data = await file.read(MAX_IMPORT_BYTES + 1)
+    rows_raw = await run_in_threadpool(parse_table, data, file.filename or "")
+    return parse_roster_rows(rows_raw)
 
 
 @admin_cms_router.patch(

@@ -535,7 +535,7 @@ async def create_seat_reservation(
     )
     batch = batch_res.scalar_one_or_none()
     effective_key = idempotency_key or payload.idempotency_key
-    if effective_key and effective_key.startswith("desk:"):
+    if effective_key and effective_key.startswith(("desk:", "import:")):
         raise AppError(
             "This idempotency key prefix is reserved.", status_code=422, code="validation_error"
         )
