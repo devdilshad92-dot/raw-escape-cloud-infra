@@ -37,6 +37,7 @@ from app.api.routes.certificates import public_certificates_router
 from app.api.routes.cms_depth import admin_cms_depth_router, public_cms_depth_router
 from app.api.routes.faqs import admin_faqs_router, public_faqs_router
 from app.api.routes.handbooks import admin_handbooks_router, public_handbooks_router
+from app.api.routes.invitations import public_invitations_router
 from app.api.routes.leads import (
     admin_leads_router,
     public_leads_router,
@@ -106,6 +107,7 @@ api_router.include_router(public_marketing_router)
 api_router.include_router(public_brochure_router)
 api_router.include_router(public_certificates_router)
 api_router.include_router(public_handbooks_router)
+api_router.include_router(public_invitations_router)
 api_router.include_router(admin_handbooks_router)
 api_router.include_router(public_cms_depth_router)
 api_router.include_router(public_documents_router)
