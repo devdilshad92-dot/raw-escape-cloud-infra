@@ -206,12 +206,12 @@ function BrochureStudioDialog({
     if (formRef.current) formRef.current.scrollTop = 0;
   };
 
-  const openDraft = (next: BrochureDraft) => {
-    const nextForm = brochureFormFromRequest(trip, next.config);
+  const openDraft = (next: BrochureDraft, preview?: BrochureDraft['config']) => {
+    const nextForm = brochureFormFromRequest(trip, preview ?? next.config);
     const nextResult = buildBrochureRequest(nextForm);
     setForm(nextForm);
     setDraft(next);
-    setSavedKey(nextResult.ok ? JSON.stringify(nextResult.request) : null);
+    setSavedKey(!preview && nextResult.ok ? JSON.stringify(nextResult.request) : null);
     setDownloadMessage(null);
   };
 
