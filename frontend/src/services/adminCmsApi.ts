@@ -972,3 +972,19 @@ export function assignAdminBatchCoordinator(
     'Unable to assign the coordinator',
   );
 }
+
+export function saveDeskEnquiry(token: string, input: {
+  fullName: string;
+  phone: string;
+  sourceChannel: 'INSTAGRAM' | 'WHATSAPP';
+  interestedTripSlug: string | null;
+  preferredMonth: number | null;
+  groupSize: string | null;
+}): Promise<AdminLead> {
+  return adminFetch<AdminLead>(
+    '/api/admin/leads/dm',
+    token,
+    { method: 'POST', body: JSON.stringify(input) },
+    'Unable to save the enquiry',
+  );
+}
