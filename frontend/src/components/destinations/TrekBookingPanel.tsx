@@ -1,3 +1,4 @@
+import { seatsLeftLabel } from '../../utils/batchSeats';
 import { Link } from 'react-router-dom';
 import type { PriceQuote } from '../../types/booking';
 import type { TripDetail } from '../../types/landing';
@@ -122,7 +123,7 @@ export function TrekBookingPanel({
                       ? ' (bookings closed)'
                       : item.seatsLeft <= 0
                         ? ' (full)'
-                        : ` · ${item.seatsLeft} seats left`}
+                        : ` · ${seatsLeftLabel(item.seatsLeft)}`}
                   </option>
                 ))}
               </select>
