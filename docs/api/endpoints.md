@@ -1473,7 +1473,7 @@ Limits are set by `BROCHURE_RATE_LIMIT_MAX_ATTEMPTS` (default 10) per
 
 - Lead statuses: `NEW`, `CONTACTED`, `QUALIFIED`, `QUOTED`, `CONVERTED`, `CLOSED`.
 - `GET /api/admin/leads` supports `assignee=me|none|<uuid>` and `followUp=overdue|today|week` (IST calendar).
-- `PATCH /api/admin/leads/{leadId}` accepts `assigneeAdminId` (active staff only; notifies assignee if someone else), `followUpOn`, and `lostReason`. Transitioning into `CLOSED` requires `lostReason`; leaving `CLOSED` clears it.
+- `PATCH /api/admin/leads/{leadId}` accepts `assigneeAdminId` (active staff only; notifies assignee if someone else), `followUpOn`, `nextAction` (up to 200 characters; blank clears it), and `lostReason`. Transitioning into `CLOSED` requires `lostReason`; leaving `CLOSED` clears it.
 - `GET /api/admin/attention` adds `followups_due` (`medium`, tab `leads`) for `operations_manager` when open leads have `followUpOn <= today_ist()`.
 
 ### Quotations
@@ -2056,6 +2056,9 @@ Read routes: `operations_manager`, `finance_manager` (and super admin). Write ro
 | PUT | `/api/admin/leads/{id}/organization` | 204 / 404 | Body `{ organizationId \| null }` |
 | PUT | `/api/admin/quotations/{id}/organization` | 204 / 404 / 409 | 409 when the quote's active booking belongs to another organization |
 | PATCH | `/api/admin/bookings/{id}/coordinator` | 200 `AdminBookingSummaryResponse` / 404 / 409 / 422 | Body `{ organizationId?, coordinatorName?, coordinatorPhone?, coordinatorEmail? }`; the coordinator is never added as a traveller; 409 when the booking's quotation belongs to another organization. The audit log records field names, never contact values |
+
+| GET | `/api/admin/organizations/{id}/timeline` | 200 `[OrganizationTimelineEvent]` / 404 | Newest first, up to 200: `{ at, kind (NOTE/ENQUIRY/QUOTATION/QUOTATION_ACCEPTED/BOOKING/PAYMENT), title, detail, channel, adminName, leadId, quotationId, bookingId }`. Enquiries show channel and headcount only, never names or phones. Payments are captured ones. The hidden platform admin is never named |
+| POST | `/api/admin/organizations/{id}/notes` | 201 `OrganizationTimelineEvent` / 404 / 409 / 422 | Write guard. Body `{ channel (WHATSAPP/INSTAGRAM/CALL/EMAIL/MEETING/OTHER), summary (2–1000), leadId?, bookingId? }`; 409 when the lead or booking belongs to another organization. The audit log records the channel only |
 
 `POST /api/admin/bookings/offline` also accepts `organizationId`, `coordinatorName`, `coordinatorPhone` and `coordinatorEmail`. The organization is the explicit choice, else the accepted quotation's, else the enquiry's; an explicit choice that contradicts the quotation is 409, and a trek leader sending `organizationId` gets 403. A replay of the same `Idempotency-Key` with a different organization or coordinator is 409. Booking responses include `organizationId` and the coordinator fields; quotation and lead responses include `organizationId`.
 
