@@ -298,7 +298,9 @@ async def test_telemetry_hides_pdf_readiness_exception_text(
     monkeypatch.setattr("weasyprint.HTML", BrokenHTML)
     renderer.clear_readiness_cache()
 
-    headers = await _auth_headers(db_session, role_slug=AdminRoleSlug.OPERATIONS_MANAGER)
+    headers = await _auth_headers(
+        db_session, role_slug=AdminRoleSlug.SUPER_ADMIN, can_view_devops=True
+    )
     res = await client.get("/api/system/telemetry", headers=headers)
     assert res.status_code == 200
     body = res.json()

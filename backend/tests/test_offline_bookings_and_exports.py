@@ -150,7 +150,10 @@ async def test_offline_booking_overbook_guard_and_cancellation_restoration(
     assert part_pay.json()["amountPaidInr"] == 8000
     assert part_pay.json()["balanceDueInr"] == 3900
 
-    telemetry = (await client.get("/api/system/telemetry", headers=ops_headers)).json()
+    devops_headers = await _auth_headers(
+        db_session, role_slug=AdminRoleSlug.SUPER_ADMIN, can_view_devops=True
+    )
+    telemetry = (await client.get("/api/system/telemetry", headers=devops_headers)).json()
     assert telemetry["collectedRevenueInr"] >= 8000
     assert telemetry["pendingBalanceDueInr"] >= 3900
 

@@ -52,7 +52,11 @@ def s3_buckets(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 async def _token_for_role(
-    db: AsyncSession, *, email: str, role_slug: AdminRoleSlug
+    db: AsyncSession,
+    *,
+    email: str,
+    role_slug: AdminRoleSlug,
+    can_view_devops: bool = False,
 ) -> tuple[AdminUser, str]:
     roles = await ensure_default_roles(db)
     role = roles[role_slug.value]
@@ -61,6 +65,7 @@ async def _token_for_role(
         full_name=role.name,
         password_hash=hash_password("AdminPass123!"),
         role_id=role.id,
+        can_view_devops=can_view_devops,
     )
     db.add(user)
     await db.commit()
@@ -213,17 +218,29 @@ async def test_restricted_devops_telemetry_rbac_and_fields(
     _, ops_token = await _token_for_role(
         db_session, email="ops@rawescape.in", role_slug=AdminRoleSlug.OPERATIONS_MANAGER
     )
+    # A plain Super Admin without the DevOps flag must also be refused.
+    _, super_token = await _token_for_role(
+        db_session, email="sup@rawescape.in", role_slug=AdminRoleSlug.SUPER_ADMIN
+    )
+    # Only an account with can_view_devops (the hidden platform admin) may read telemetry.
+    _, devops_token = await _token_for_role(
+        db_session,
+        email="owner@rawescape.in",
+        role_slug=AdminRoleSlug.SUPER_ADMIN,
+        can_view_devops=True,
+    )
 
-    assert (
-        await client.get(
-            "/api/system/telemetry",
-            headers={"Authorization": f"Bearer {content_token}"},
-        )
-    ).status_code == 403
+    for token in (content_token, ops_token, super_token):
+        assert (
+            await client.get(
+                "/api/system/telemetry",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        ).status_code == 403
 
     res = await client.get(
         "/api/system/telemetry",
-        headers={"Authorization": f"Bearer {ops_token}"},
+        headers={"Authorization": f"Bearer {devops_token}"},
     )
     assert res.status_code == 200
     body = res.json()
