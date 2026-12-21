@@ -54,6 +54,9 @@ const JoinInvitationPage = lazy(() =>
 const WaitlistOfferPage = lazy(() =>
   import('./pages/WaitlistOfferPage').then((m) => ({ default: m.WaitlistOfferPage })),
 );
+const SharePaymentPage = lazy(() =>
+  import('./pages/SharePaymentPage').then((m) => ({ default: m.SharePaymentPage })),
+);
 const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
 );
@@ -119,6 +122,7 @@ export function AppRoutes() {
           <Route path="/my-trips" element={<MyTripsPage />} />
           <Route path="/join" element={<JoinInvitationPage />} />
           <Route path="/waitlist-offer" element={<WaitlistOfferPage />} />
+          <Route path="/pay" element={<SharePaymentPage />} />
           <Route path="/admin/login" element={<AdminLoginPage />} />
           <Route
             path="/admin/dashboard"
