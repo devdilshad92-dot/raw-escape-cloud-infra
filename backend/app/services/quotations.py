@@ -140,6 +140,7 @@ def _to_response(
         id=quotation.id,
         reference=quotation.reference,
         lead_id=quotation.lead_id,
+        organization_id=quotation.organization_id,
         customer_id=quotation.customer_id,
         customer_name=quotation.customer_name,
         customer_phone=quotation.customer_phone,
@@ -328,6 +329,8 @@ async def create_quotation(
     quotation = Quotation(
         reference=await _unique_reference(db),
         lead_id=lead.id if lead else None,
+        # The lead's organization carries onto its quotation; staff can change it later.
+        organization_id=lead.organization_id if lead else None,
         customer_id=customer_id,
         customer_name=payload.customer_name,
         customer_phone=payload.customer_phone,

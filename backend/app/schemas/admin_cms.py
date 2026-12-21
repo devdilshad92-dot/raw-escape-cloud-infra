@@ -1150,6 +1150,10 @@ class AdminBookingSummaryResponse(CamelModel):
     id: uuid.UUID
     public_reference: str
     roster_revision: int = 0
+    organization_id: uuid.UUID | None = None
+    coordinator_name: str | None = None
+    coordinator_phone: str | None = None
+    coordinator_email: str | None = None
     batch_id: uuid.UUID
     status: str
     seat_count: int
@@ -1248,6 +1252,27 @@ class AdminOfflineBookingCreateRequest(CamelModel):
     enquiry_lead_id: uuid.UUID | None = None
     quotation_id: uuid.UUID | None = None
     seat_hold_id: uuid.UUID | None = None
+    organization_id: uuid.UUID | None = None
+    coordinator_name: str | None = Field(default=None, min_length=2, max_length=150)
+    coordinator_phone: str | None = Field(default=None, max_length=32)
+    coordinator_email: str | None = Field(default=None, max_length=255)
+
+    @field_validator("coordinator_name", "coordinator_phone", "coordinator_email", mode="before")
+    @classmethod
+    def blank_coordinator_is_none(cls, value: object) -> object:
+        if isinstance(value, str):
+            return " ".join(value.split()) or None
+        return value
+
+    @field_validator("coordinator_email")
+    @classmethod
+    def check_coordinator_email(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        local, sep, domain = value.lower().partition("@")
+        if not sep or not local or "." not in domain:
+            raise ValueError("Enter a valid coordinator email address.")
+        return value.lower()
 
     @field_validator("lead_email")
     @classmethod

@@ -123,6 +123,7 @@ from app.services.content_versions import (
 from app.services.departures import ACTIVE_BOOKING_STATUSES
 from app.services.leads import convert_leads_for_booking
 from app.services.locations import ensure_itinerary_locations_for_trip, ensure_location_for_trip
+from app.services.organizations import resolve_booking_organization
 from app.services.pauses import is_paused
 from app.services.public_catalog import clean_gear_items, clean_packages, clean_packing_list
 from app.services.redirects import create_slug_redirect, rename_trip_references
@@ -1901,6 +1902,12 @@ async def _create_offline_booking_core(
         if explicit_lead is not None
         else (quotation.lead_id if quotation is not None else None)
     )
+    if payload.organization_id is not None and is_batch_scoped(admin):
+        # Trek leaders cannot see organizations, so they must not link one by id.
+        raise ForbiddenError("Ask operations to link this booking to an organization.")
+    organization_id = await resolve_booking_organization(
+        db, payload.organization_id, quotation, explicit_lead
+    )
 
     booking = Booking(
         public_reference=_generate_public_reference(),
@@ -1908,6 +1915,10 @@ async def _create_offline_booking_core(
         idempotency_key=scoped_idempotency_key,
         enquiry_lead_id=enquiry_lead_id,
         quotation_id=quotation.id if quotation is not None else None,
+        organization_id=organization_id,
+        coordinator_name=payload.coordinator_name,
+        coordinator_phone=payload.coordinator_phone,
+        coordinator_email=payload.coordinator_email,
         status=BookingStatus.CONFIRMED.value,
         seat_count=payload.seat_count,
         complimentary_seats=payload.complimentary_seats,

@@ -214,6 +214,7 @@ class QuotationResponse(CamelModel):
     id: uuid.UUID
     reference: str
     lead_id: uuid.UUID | None
+    organization_id: uuid.UUID | None = None
     customer_id: uuid.UUID | None
     customer_name: str
     customer_phone: str | None

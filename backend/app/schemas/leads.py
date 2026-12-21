@@ -73,6 +73,7 @@ class LeadReceivedResponse(CamelModel):
 
 class AdminLeadResponse(CamelModel):
     organization: str | None = None
+    organization_id: uuid.UUID | None = None
     organization_type: str | None = None
     headcount: int | None = None
     id: uuid.UUID
