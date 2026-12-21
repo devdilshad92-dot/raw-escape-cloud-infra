@@ -1,3 +1,4 @@
+import { seatsLeftLabel } from '../utils/batchSeats';
 import { motion, useMotionValue } from 'framer-motion';
 import { Link as LinkIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -990,7 +991,7 @@ export function TrekDetailPage() {
                           ? selectedBatch.bookingClosed
                             ? 'Bookings closed'
                             : selectedBatch.seatsLeft > 0
-                              ? `${selectedBatch.seatsLeft} seats left`
+                              ? seatsLeftLabel(selectedBatch.seatsLeft)
                               : 'Batch full'
                           : 'No open dates',
                       ]
