@@ -10,6 +10,7 @@ const DATA: AnalyticsAttribution = {
       source: 'INSTAGRAM',
       enquiries: 12,
       people: 11,
+      brochureOpened: 9,
       quoted: 8,
       quoteOpened: 6,
       quoteAccepted: 3,
@@ -34,7 +35,7 @@ describe('EnquiryToRevenuePanel', () => {
     expect(screen.getByText(/had no enquiry recorded/)).toHaveTextContent(
       'Unknown origin: 1 booking (2 seats, ₹3,000 received) had no enquiry recorded.',
     );
-    expect(screen.getByText(/40 brochure downloads in these dates/)).toHaveTextContent(
+    expect(screen.getByText(/40 brochure downloads from the website/)).toHaveTextContent(
       'within 90 days',
     );
   });

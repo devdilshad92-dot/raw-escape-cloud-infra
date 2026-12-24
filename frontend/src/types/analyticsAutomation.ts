@@ -64,6 +64,7 @@ export interface AnalyticsAttributionRow {
   source: string;
   enquiries: number;
   people: number;
+  brochureOpened: number;
   quoted: number;
   quoteOpened: number;
   quoteAccepted: number;

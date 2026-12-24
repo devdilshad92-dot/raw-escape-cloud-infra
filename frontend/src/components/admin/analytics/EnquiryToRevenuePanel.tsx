@@ -21,6 +21,7 @@ export function EnquiryToRevenuePanel({ data }: { data: AnalyticsAttribution }) 
           {data.rows.map((row) => {
             const steps: Array<[string, string | number]> = [
               ['Enquiries', row.enquiries],
+              ['Opened brochure', row.brochureOpened],
               ['Quoted', row.quoted],
               ['Opened quote', row.quoteOpened],
               ['Accepted quote', row.quoteAccepted],
@@ -46,7 +47,7 @@ export function EnquiryToRevenuePanel({ data }: { data: AnalyticsAttribution }) 
                     </span>
                   )}
                 </div>
-                <dl className="grid grid-cols-3 gap-x-3 gap-y-2 sm:grid-cols-6">
+                <dl className="grid grid-cols-3 gap-x-3 gap-y-2 sm:grid-cols-4 lg:grid-cols-7">
                   {steps.map(([label, value]) => (
                     <div key={label} className="flex flex-col">
                       <dt className="text-xs text-admin-gray-600">{label}</dt>
@@ -74,8 +75,8 @@ export function EnquiryToRevenuePanel({ data }: { data: AnalyticsAttribution }) 
         A booking counts when it was made within {data.windowDays} days of its enquiry. Each enquiry
         counts once per step. Money received is captured payments minus completed refunds.{' '}
         {data.brochureDownloads.toLocaleString('en-IN')} brochure{' '}
-        {data.brochureDownloads === 1 ? 'download' : 'downloads'} in these dates; downloads are
-        anonymous, so they are not linked to customers.
+        {data.brochureDownloads === 1 ? 'download' : 'downloads'} from the website in these dates.
+        Those are anonymous, so only private brochure links count as opened.
       </p>
     </section>
   );
