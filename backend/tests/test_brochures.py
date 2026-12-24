@@ -219,6 +219,7 @@ def test_context_quote_overrides_prices_and_computes_group_total() -> None:
         "unit": "per person",
         "group_size": 8,
         "group_total": "₹84,000",
+        "tiers": [],
     }
     assert context["batches_are_custom"] is True
     assert [b["price"] for b in context["batches"]] == ["₹10,500"]

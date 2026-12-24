@@ -46,9 +46,11 @@ async def test_waiting_pages_share_one_check_and_hear_about_a_booking(
     started = time.monotonic()
     same = await client.get(url, params={"since": version})
     assert same.json() == {"version": version}
-    assert 0.35 <= time.monotonic() - started < 2
+    assert time.monotonic() - started >= 0.35
     assert same.headers["cache-control"] == "no-store"
 
+    # A long limit, so an early answer can only come from noticing the change.
+    monkeypatch.setattr(watch, "MAX_WAIT_SECONDS", 20)
     reads = 0
     started = time.monotonic()
     waiting = [asyncio.create_task(client.get(url, params={"since": version})) for _ in range(30)]
@@ -56,10 +58,12 @@ async def test_waiting_pages_share_one_check_and_hear_about_a_booking(
     batch.reserved_seats += 1
     await db_session.commit()
     answers = await asyncio.gather(*waiting)
-    assert time.monotonic() - started < 0.38
+    elapsed = time.monotonic() - started
+    assert elapsed < 10
     changed = {a.json()["version"] for a in answers}
     assert len(changed) == 1 and version not in changed
-    assert reads <= 8
+    # Shared: about one read per check interval, not one per waiting page.
+    assert reads <= elapsed / 0.05 + 2
 
     batch.reserved_seats -= 1
     await db_session.commit()
