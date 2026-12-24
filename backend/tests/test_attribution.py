@@ -14,6 +14,7 @@ from app.core.clock import today_ist
 from app.models import (
     AdminRoleSlug,
     BrochureDownloadDaily,
+    BrochureShareLink,
     EnquiryLead,
     Payment,
     Quotation,
@@ -107,6 +108,19 @@ async def _seed(db: AsyncSession) -> None:
             idempotency_key=uuid.uuid4().hex,
         )
     )
+    for opens in (3, 1, 0):
+        db.add(
+            BrochureShareLink(
+                trip_id=trip.id,
+                lead_id=insta.id if opens else draft_only.id,
+                trip_title="T",
+                token_hash=uuid.uuid4().hex,
+                expires_at=datetime.now(UTC),
+                filename="b.pdf",
+                pdf_size_bytes=1,
+                open_count=opens,
+            )
+        )
     db.add(
         BrochureDownloadDaily(
             day=today_ist(),
@@ -132,6 +146,7 @@ async def test_funnel_counts_each_enquiry_once_and_uses_verified_money(
         "source": "INSTAGRAM",
         "enquiries": 2,
         "people": 1,
+        "brochureOpened": 1,
         "quoted": 1,
         "quoteOpened": 1,
         "quoteAccepted": 1,
@@ -148,7 +163,7 @@ async def test_funnel_counts_each_enquiry_once_and_uses_verified_money(
     xlsx = await client.get(f"{URL}/export.xlsx", params=params, headers=finance)
     sheet = openpyxl.load_workbook(BytesIO(xlsx.content))["Enquiry to revenue"]
     values = list(sheet.iter_rows(values_only=True))
-    assert values[1][:3] == ("INSTAGRAM", 2, 1) and values[1][8] == 6500
+    assert values[1][:3] == ("INSTAGRAM", 2, 1) and values[1][9] == 6500
 
 
 @pytest.mark.asyncio

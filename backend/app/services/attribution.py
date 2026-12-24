@@ -8,8 +8,9 @@ Definitions (also shown to staff):
 - Bookings made in the chosen dates with no enquiry behind them are reported as unknown origin,
   never spread over the channels.
 - Money is captured payments minus processed refunds, to date.
-- Brochure downloads are anonymous daily totals. They are shown next to the funnel and are not
-  joined to it, because no download can be tied to a person.
+- "Opened brochure" comes only from private links that staff made for that enquiry.
+- Website brochure downloads are anonymous daily totals. They are shown next to the funnel and
+  are not joined to it, because no download can be tied to a person.
 """
 
 import uuid
@@ -23,6 +24,7 @@ from app.models import (
     Booking,
     BookingStatus,
     BrochureDownloadDaily,
+    BrochureShareLink,
     EnquiryLead,
     Payment,
     Quotation,
@@ -65,6 +67,18 @@ async def get_attribution(
             .group_by(channel)
         )
     ).all()
+
+    brochure_opened = {
+        source: int(count)
+        for source, count in (
+            await db.execute(
+                select(channel, func.count(distinct(EnquiryLead.id)))
+                .join(BrochureShareLink, BrochureShareLink.lead_id == EnquiryLead.id)
+                .where(*in_cohort, BrochureShareLink.open_count > 0)
+                .group_by(channel)
+            )
+        ).all()
+    }
 
     async def _leads_with_quote(*conditions) -> dict[str, int]:
         rows = await db.execute(
@@ -156,6 +170,7 @@ async def get_attribution(
             source=source,
             enquiries=int(count),
             people=int(people),
+            brochure_opened=brochure_opened.get(source, 0),
             quoted=quoted.get(source, 0),
             quote_opened=opened.get(source, 0),
             quote_accepted=accepted.get(source, 0),

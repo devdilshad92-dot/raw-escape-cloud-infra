@@ -80,6 +80,7 @@ class AnalyticsAttributionRow(CamelModel):
     source: str
     enquiries: int = 0
     people: int = 0
+    brochure_opened: int = 0
     quoted: int = 0
     quote_opened: int = 0
     quote_accepted: int = 0

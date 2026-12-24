@@ -836,8 +836,8 @@ def build_analytics_xlsx(report: AnalyticsResponse) -> bytes:
         att = report.attribution
         ws_att = wb.create_sheet("Enquiry to revenue")
         att_headers = [
-            "First contact", "Enquiries", "People", "Quoted", "Quote opened", "Quote accepted",
-            "Booked", "Seats",
+            "First contact", "Enquiries", "People", "Opened brochure", "Quoted", "Quote opened",
+            "Quote accepted", "Booked", "Seats",
         ]
         if report.money_visible:
             att_headers.append("Net Collections (INR)")
@@ -845,14 +845,14 @@ def build_analytics_xlsx(report: AnalyticsResponse) -> bytes:
         _style_header(ws_att, 1)
         for a in att.rows:
             att_row: list[Any] = [
-                sanitize_excel_cell(a.source), a.enquiries, a.people, a.quoted, a.quote_opened,
-                a.quote_accepted, a.booked, a.seats,
+                sanitize_excel_cell(a.source), a.enquiries, a.people, a.brochure_opened,
+                a.quoted, a.quote_opened, a.quote_accepted, a.booked, a.seats,
             ]
             if report.money_visible:
                 att_row.append((a.net_collections_paise or 0) / 100)
             ws_att.append(att_row)
         unknown_row: list[Any] = [
-            "Unknown origin (no enquiry)", "", "", "", "", "", att.unknown_bookings,
+            "Unknown origin (no enquiry)", "", "", "", "", "", "", att.unknown_bookings,
             att.unknown_seats,
         ]
         if report.money_visible:
