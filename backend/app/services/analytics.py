@@ -47,6 +47,7 @@ from app.schemas.analytics_automation import (
     SavedReportCreateRequest,
     SavedReportResponse,
 )
+from app.services.attribution import get_attribution
 from app.services.booking_exports import sanitize_excel_cell
 
 MAX_RANGE_DAYS = 366
@@ -625,6 +626,14 @@ async def get_analytics(
         leads_by_source=leads_by_source,
         occupancy=occupancy,
         top_trips=top_trips,
+        attribution=await get_attribution(
+            db,
+            start_at=start_at,
+            end_at=end_at,
+            from_date=start_date,
+            to_date=end_date,
+            money_visible=money_visible,
+        ),
     )
 
 
@@ -822,6 +831,37 @@ def build_analytics_xlsx(report: AnalyticsResponse) -> bytes:
     _style_header(ws_ld, 1)
     for ld in report.leads_by_source:
         ws_ld.append([sanitize_excel_cell(ld.source), ld.total, ld.converted, ld.conversion_pct])
+
+    if report.attribution is not None:
+        att = report.attribution
+        ws_att = wb.create_sheet("Enquiry to revenue")
+        att_headers = [
+            "First contact", "Enquiries", "People", "Quoted", "Quote opened", "Quote accepted",
+            "Booked", "Seats",
+        ]
+        if report.money_visible:
+            att_headers.append("Net Collections (INR)")
+        ws_att.append(att_headers)
+        _style_header(ws_att, 1)
+        for a in att.rows:
+            att_row: list[Any] = [
+                sanitize_excel_cell(a.source), a.enquiries, a.people, a.quoted, a.quote_opened,
+                a.quote_accepted, a.booked, a.seats,
+            ]
+            if report.money_visible:
+                att_row.append((a.net_collections_paise or 0) / 100)
+            ws_att.append(att_row)
+        unknown_row: list[Any] = [
+            "Unknown origin (no enquiry)", "", "", "", "", "", att.unknown_bookings,
+            att.unknown_seats,
+        ]
+        if report.money_visible:
+            unknown_row.append((att.unknown_net_collections_paise or 0) / 100)
+        ws_att.append(unknown_row)
+        ws_att.append([])
+        ws_att.append([
+            f"Bookings are credited to an enquiry made up to {att.window_days} days earlier."
+        ])
 
     # Sheet 5: Occupancy
     ws_occ = wb.create_sheet("Occupancy")
