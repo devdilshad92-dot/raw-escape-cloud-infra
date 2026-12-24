@@ -252,7 +252,17 @@ class FollowUpItem(CamelModel):
     phone: str | None = None
     detail: str
     on_date: date
+    # A suggested draft; staff may pick one of their own templates instead.
     message: str
+    booking_id: uuid.UUID | None = None
+    customer_id: uuid.UUID | None = None
+    lead_id: uuid.UUID | None = None
+    # False when the person did not agree to WhatsApp nudges; consent_note says what to do.
+    can_whatsapp: bool = True
+    consent_note: str | None = None
+    # Values for {{name}}, {{trip}}, {{date}} and {{reference}} in a template.
+    template_vars: dict[str, str] = Field(default_factory=dict)
+    last_messaged_at: datetime | None = None
 
 
 # --- Finance, staff and content ----------------------------------------------------------------

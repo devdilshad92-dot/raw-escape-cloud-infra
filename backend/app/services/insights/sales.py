@@ -3,6 +3,7 @@
 import uuid
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
+from typing import Any
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +16,7 @@ from app.models import (
     Booking,
     Customer,
     EnquiryLead,
+    MessageLog,
     Quotation,
     Review,
     Trip,
@@ -28,6 +30,7 @@ from app.schemas.insights import (
     WaitlistMatch,
 )
 from app.services.departures import ACTIVE_BOOKING_STATUSES
+from app.services.follow_up_consent import ABANDONED_CHECKOUT_STATUSES, booking_follow_up_block
 from app.services.insights.demand import OPEN_LEAD_STATUSES
 from app.services.insights.settings import get_insights_config
 from app.services.insights.travel_dates import ist_day
@@ -238,6 +241,34 @@ async def lead_priorities(db: AsyncSession, *, limit: int = 500) -> LeadPrioriti
     return LeadPrioritiesResponse(enabled=True, items=items)
 
 
+def _short_day(day: date) -> str:
+    return f"{day.day} {day:%b}"
+
+
+async def _active_customers(db: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, Customer]:
+    """Each customer id mapped to the surviving profile after merges."""
+    from app.services.customers import resolve_active_customer
+
+    found: dict[uuid.UUID, Customer] = {}
+    for customer in await db.scalars(select(Customer).where(Customer.id.in_(ids))):
+        found[customer.id] = await resolve_active_customer(db, customer)
+    return found
+
+
+async def _last_messaged(
+    db: AsyncSession, purpose: str, column: Any, ids: list[uuid.UUID]
+) -> dict[uuid.UUID, datetime]:
+    """When each booking or customer last had this follow-up opened."""
+    if not ids:
+        return {}
+    rows = await db.execute(
+        select(column, func.max(MessageLog.created_at))
+        .where(MessageLog.purpose == purpose, column.in_(ids))
+        .group_by(column)
+    )
+    return {key: when for key, when in rows.all()}
+
+
 async def follow_ups(db: AsyncSession) -> list[FollowUpItem]:
     """People worth a message: unpaid checkouts, quotes about to lapse, reviews, quiet customers."""
     config = await get_insights_config(db)
@@ -251,7 +282,7 @@ async def follow_ups(db: AsyncSession) -> list[FollowUpItem]:
             .join(Batch, Batch.id == Booking.batch_id)
             .join(Trip, Trip.id == Batch.trip_id)
             .where(
-                Booking.status.in_(("EXPIRED", "PAYMENT_FAILED")),
+                Booking.status.in_(ABANDONED_CHECKOUT_STATUSES),
                 Booking.created_at >= recent,
                 Batch.start_date >= today,
                 Batch.status == "OPEN",
@@ -270,24 +301,47 @@ async def follow_ups(db: AsyncSession) -> list[FollowUpItem]:
             )
         }
     seen: set[str] = set()
+    latest: list[tuple[Booking, Batch, str]] = []
     for booking, batch, title in dropped:
         phone = to_e164(booking.lead_phone) or booking.lead_phone
         if phone in paid_since or phone in seen:
             continue
+        # The newest checkout for a number decides, including its consent answer.
         seen.add(phone)
+        latest.append((booking, batch, title))
+    customers = await _active_customers(
+        db, {b.customer_id for b, _, _ in latest if b.customer_id is not None}
+    )
+    messaged = await _last_messaged(
+        db, "ABANDONED_CHECKOUT", MessageLog.booking_id, [b.id for b, _, _ in latest]
+    )
+    for booking, batch, title in latest:
+        customer = customers.get(booking.customer_id) if booking.customer_id else None
+        block = booking_follow_up_block(booking, customer)
         items.append(
             FollowUpItem(
                 key=f"ABANDONED_CHECKOUT:{booking.id}",
                 kind="ABANDONED_CHECKOUT",
                 name=booking.lead_name,
-                phone=phone,
+                phone=to_e164(booking.lead_phone) or booking.lead_phone,
                 detail=f"Started {booking.seat_count} seat(s) on {title} but did not pay",
                 on_date=ist_day(booking.created_at),
                 message=(
                     f"Hi {_first_name(booking.lead_name)}, your booking for {title} on "
-                    f"{batch.start_date.day} {batch.start_date:%b} was not completed. "
+                    f"{_short_day(batch.start_date)} was not completed. "
                     "Can we help you finish it?"
                 ),
+                booking_id=booking.id,
+                customer_id=customer.id if customer else None,
+                can_whatsapp=block is None,
+                consent_note=block,
+                template_vars={
+                    "name": booking.lead_name,
+                    "trip": title,
+                    "date": _short_day(batch.start_date),
+                    "reference": booking.public_reference,
+                },
+                last_messaged_at=messaged.get(booking.id),
             )
         )
 
@@ -303,7 +357,8 @@ async def follow_ups(db: AsyncSession) -> list[FollowUpItem]:
             .order_by(Quotation.valid_until)
         )
     ).all():
-        until = f"{quote.valid_until.day} {quote.valid_until:%b}"
+        until = _short_day(quote.valid_until)
+        # They asked for this quote, so a reminder is a reply, not a cold nudge.
         items.append(
             FollowUpItem(
                 key=f"QUOTE_EXPIRING:{quote.id}",
@@ -316,6 +371,13 @@ async def follow_ups(db: AsyncSession) -> list[FollowUpItem]:
                     f"Hi {_first_name(quote.customer_name)}, our quotation for {title} is valid "
                     f"until {until}. Would you like to go ahead?"
                 ),
+                customer_id=quote.customer_id,
+                lead_id=quote.lead_id,
+                template_vars={
+                    "name": quote.customer_name,
+                    "trip": title,
+                    "reference": quote.reference,
+                },
             )
         )
 
@@ -326,22 +388,33 @@ async def follow_ups(db: AsyncSession) -> list[FollowUpItem]:
         )
         if email
     }
-    for booking, batch, title in (
-        await db.execute(
-            select(Booking, Batch, Trip.title)
-            .join(Batch, Batch.id == Booking.batch_id)
-            .join(Trip, Trip.id == Batch.trip_id)
-            .where(
-                Booking.status.in_(ACTIVE_BOOKING_STATUSES),
-                Booking.whatsapp_opt_in.is_(True),
-                Batch.end_date < today,
-                Batch.end_date >= today - timedelta(days=config.review_request_days),
+    finished = [
+        row
+        for row in (
+            await db.execute(
+                select(Booking, Batch, Trip.title)
+                .join(Batch, Batch.id == Booking.batch_id)
+                .join(Trip, Trip.id == Batch.trip_id)
+                .where(
+                    Booking.status.in_(ACTIVE_BOOKING_STATUSES),
+                    Booking.whatsapp_opt_in.is_(True),
+                    Batch.end_date < today,
+                    Batch.end_date >= today - timedelta(days=config.review_request_days),
+                )
+                .order_by(Batch.end_date.desc(), Booking.created_at)
             )
-            .order_by(Batch.end_date.desc(), Booking.created_at)
-        )
-    ).all():
-        if booking.lead_email.lower() in reviewed:
-            continue
+        ).all()
+        if row[0].lead_email.lower() not in reviewed
+    ]
+    customers = await _active_customers(
+        db, {b.customer_id for b, _, _ in finished if b.customer_id is not None}
+    )
+    messaged = await _last_messaged(
+        db, "REVIEW_REQUEST", MessageLog.booking_id, [b.id for b, _, _ in finished]
+    )
+    for booking, batch, title in finished:
+        customer = customers.get(booking.customer_id) if booking.customer_id else None
+        block = booking_follow_up_block(booking, customer)
         items.append(
             FollowUpItem(
                 key=f"REVIEW_REQUEST:{booking.id}",
@@ -354,13 +427,24 @@ async def follow_ups(db: AsyncSession) -> list[FollowUpItem]:
                     f"Hi {_first_name(booking.lead_name)}, thank you for joining us on {title}. "
                     "Would you share a short review of your trek?"
                 ),
+                booking_id=booking.id,
+                customer_id=customer.id if customer else None,
+                can_whatsapp=block is None,
+                consent_note=block,
+                template_vars={
+                    "name": booking.lead_name,
+                    "trip": title,
+                    "date": _short_day(batch.start_date),
+                    "reference": booking.public_reference,
+                },
+                last_messaged_at=messaged.get(booking.id),
             )
         )
 
     # Marketing, so only people who agreed to it.
     last_trek = func.max(Batch.end_date)
     quiet_before = add_months(today, -config.inactive_customer_months)
-    for customer, ended in (
+    quiet = (
         await db.execute(
             select(Customer, last_trek)
             .join(Booking, Booking.customer_id == Customer.id)
@@ -375,7 +459,11 @@ async def follow_ups(db: AsyncSession) -> list[FollowUpItem]:
             .order_by(last_trek.desc())
             .limit(100)
         )
-    ).all():
+    ).all()
+    messaged = await _last_messaged(
+        db, "INACTIVE_CUSTOMER", MessageLog.customer_id, [c.id for c, _ in quiet]
+    )
+    for customer, ended in quiet:
         items.append(
             FollowUpItem(
                 key=f"INACTIVE_CUSTOMER:{customer.id}",
@@ -388,6 +476,9 @@ async def follow_ups(db: AsyncSession) -> list[FollowUpItem]:
                     f"Hi {_first_name(customer.full_name)}, we have new trek dates coming up. "
                     "Shall we send you the list?"
                 ),
+                customer_id=customer.id,
+                template_vars={"name": customer.full_name},
+                last_messaged_at=messaged.get(customer.id),
             )
         )
     return items
