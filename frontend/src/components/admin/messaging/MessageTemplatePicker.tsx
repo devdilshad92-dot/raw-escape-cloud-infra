@@ -8,6 +8,7 @@ import {
 } from '../../../services/loyaltyMessagingApi';
 import {
   TEMPLATE_LANGUAGE_LABELS,
+  type FollowUpPurpose,
   type MessageTemplate,
   type MessageTemplateKind,
   type TemplateLanguage,
@@ -35,7 +36,13 @@ interface MessageTemplatePickerProps {
   leadId?: string | null;
   getToken: () => Promise<string | null>;
   buttonLabel?: string;
+  /** Logged with the message so the server can check consent for this follow-up. */
+  purpose?: FollowUpPurpose;
+  /** A ready-made English draft offered before the saved templates. */
+  suggestion?: string;
 }
+
+const SUGGESTED_ID = 'suggested';
 
 /**
  * WhatsApp message picker: choose a template, check the text, then open WhatsApp.
@@ -51,6 +58,8 @@ export function MessageTemplatePicker({
   leadId,
   getToken,
   buttonLabel = 'Message',
+  purpose,
+  suggestion,
 }: MessageTemplatePickerProps) {
   const [open, setOpen] = useState(false);
   const [templates, setTemplates] = useState<MessageTemplate[]>([]);
@@ -75,6 +84,19 @@ export function MessageTemplatePicker({
       const rows = all
         .filter((t) => t.kind !== 'CAMPAIGN')
         .sort((a, b) => Number(b.kind === kind) - Number(a.kind === kind));
+      if (suggestion) {
+        const now = new Date().toISOString();
+        rows.unshift({
+          id: SUGGESTED_ID,
+          name: 'Suggested message',
+          kind: kind ?? 'FOLLOW_UP',
+          body: suggestion,
+          language: 'en',
+          isActive: true,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
       setTemplates(rows);
       // Stay in the chosen language while it has templates; otherwise use one that does.
       setLanguage((prev) =>
@@ -85,7 +107,7 @@ export function MessageTemplatePicker({
     } finally {
       setIsLoading(false);
     }
-  }, [getToken, kind]);
+  }, [getToken, kind, suggestion]);
 
   useEffect(() => {
     if (open) void load();
@@ -129,7 +151,8 @@ export function MessageTemplatePicker({
           customerId: customerId ?? null,
           bookingId: bookingId ?? null,
           leadId: leadId ?? null,
-          templateId: selected.id,
+          templateId: selected.id === SUGGESTED_ID ? null : selected.id,
+          purpose: purpose ?? null,
         });
       });
       setOpen(false);
@@ -218,7 +241,9 @@ export function MessageTemplatePicker({
                     >
                       {shown.map((tpl) => (
                         <option key={tpl.id} value={tpl.id}>
-                          {tpl.name} ({TEMPLATE_KIND_LABELS[tpl.kind]})
+                          {tpl.id === SUGGESTED_ID
+                            ? tpl.name
+                            : `${tpl.name} (${TEMPLATE_KIND_LABELS[tpl.kind]})`}
                         </option>
                       ))}
                     </select>
