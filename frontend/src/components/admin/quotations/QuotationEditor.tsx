@@ -7,7 +7,7 @@ import type { AdminBatch, AdminLead, AdminTrip } from '../../../types/admin';
 import { BROCHURE_TEMPLATES } from '../../../types/brochure';
 import type { QuotationDesign, QuotationResponse } from '../../../types/customers';
 import { todayIst } from '../../../utils/batchLifecycle';
-import { seatsFromGroupSize } from '../../../utils/deskPrefill';
+import { MAX_STAFF_SEATS, seatsFromGroupSize } from '../../../utils/deskPrefill';
 import {
   copyLines,
   digitsOnly,
@@ -70,7 +70,11 @@ function initialTripAndBatch(
     ? trips.find((t) => t.slug === lead.interestedTripSlug)
     : undefined;
   const trip = matchedTrip ?? trips[0];
-  const seatsNum = lead ? seatsFromGroupSize(lead.groupSize) : 1;
+  const seatsNum = lead
+    ? lead.headcount && lead.headcount > 0
+      ? Math.min(lead.headcount, MAX_STAFF_SEATS)
+      : seatsFromGroupSize(lead.groupSize)
+    : 1;
 
   const openBatch = trip
     ? batches
@@ -131,6 +135,9 @@ export function QuotationEditor({
   const [tripId, setTripId] = useState(init.tripId);
   const [batchId, setBatchId] = useState(init.batchId);
   const [seatCount, setSeatCount] = useState(init.seats);
+  const [complimentarySeats, setComplimentarySeats] = useState(
+    initialQuotation ? String(initialQuotation.complimentarySeats ?? 0) : '0',
+  );
   const [items, setItems] = useState<LineDraft[]>(init.items);
   const [discountInr, setDiscountInr] = useState(
     initialQuotation ? String(initialQuotation.discountInr) : '0',
@@ -203,6 +210,10 @@ export function QuotationEditor({
   const subtotalEstimate = subtotalOf(items);
   const discountNum = parseNonNegInt(discountInr);
   const estimatedTotal = subtotalEstimate - discountNum;
+  const seatsNumEstimate = parsePosInt(seatCount, 1);
+  const compNumEstimate = parseNonNegInt(complimentarySeats);
+  const chargeableEstimate = Math.max(1, seatsNumEstimate - compNumEstimate);
+  const perPersonEstimate = Math.floor(estimatedTotal / chargeableEstimate);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -222,6 +233,11 @@ export function QuotationEditor({
       setError('Seats must be between 1 and 500.');
       return;
     }
+    const compNum = parseNonNegInt(complimentarySeats);
+    if (compNum >= seatsNum) {
+      setError('Complimentary seats must be less than total seats.');
+      return;
+    }
     const problem = offerError(items, discountInr, options, schedule);
     if (problem) {
       setError(problem);
@@ -239,6 +255,7 @@ export function QuotationEditor({
         tripId,
         batchId: batchId || null,
         seatCount: seatsNum,
+        complimentarySeats: compNum,
         validUntil,
         note: note.trim() || null,
         design,
@@ -329,7 +346,7 @@ export function QuotationEditor({
               </label>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
               <label className="flex flex-col gap-1 sm:col-span-2">
                 <span className="text-xs font-medium text-admin-gray-700">Trip</span>
                 <select
@@ -354,6 +371,34 @@ export function QuotationEditor({
                   required
                   value={seatCount}
                   onChange={(e) => setSeatCount(digitsOnly(e.target.value))}
+                  className="min-h-[44px] rounded-lg border border-admin-gray-300 bg-white px-3 font-mono text-base tabular-nums text-admin-gray-900"
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-xs font-medium text-admin-gray-700">
+                  Complimentary seats (not charged)
+                </span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={Math.max(0, seatsNumEstimate - 1)}
+                  value={complimentarySeats}
+                  onChange={(e) => {
+                    const next = digitsOnly(e.target.value);
+                    const seats = parsePosInt(seatCount, 1);
+                    const before = seats - parseNonNegInt(complimentarySeats);
+                    const after = Math.max(1, seats - parseNonNegInt(next));
+                    // Keep the per-traveller line in step unless staff already changed its quantity.
+                    setItems((prev) =>
+                      prev.map((item, idx) =>
+                        idx === 0 && parsePosInt(item.quantity, 0) === before
+                          ? { ...item, quantity: String(after) }
+                          : item,
+                      ),
+                    );
+                    setComplimentarySeats(next);
+                  }}
                   className="min-h-[44px] rounded-lg border border-admin-gray-300 bg-white px-3 font-mono text-base tabular-nums text-admin-gray-900"
                 />
               </label>
@@ -424,7 +469,8 @@ export function QuotationEditor({
                       {formatInr(estimatedTotal)}
                     </span>
                     <span className="text-[11px] text-admin-gray-500">
-                      Subtotal {formatInr(subtotalEstimate)} − Discount {formatInr(discountNum)}
+                      Subtotal {formatInr(subtotalEstimate)} − Discount {formatInr(discountNum)} ·{' '}
+                      {formatInr(perPersonEstimate)}/person ({chargeableEstimate} chargeable)
                     </span>
                   </div>
                 </div>

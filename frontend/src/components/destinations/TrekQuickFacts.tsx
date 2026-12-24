@@ -59,28 +59,29 @@ export function TrekQuickFacts({ facts, originalPrice }: TrekQuickFactsProps) {
           return (
             <div
               key={key}
-              className="flex min-w-0 items-start gap-gutter-sm rounded-2xl border border-stone-200/70 bg-surface-container-lowest p-3 shadow-card sm:gap-gutter-md sm:p-gutter-md"
+              className="relative flex min-w-0 flex-col rounded-2xl border border-stone-200/70 bg-surface-container-lowest p-3 pl-14 shadow-card sm:pl-16"
             >
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-container/60 text-primary sm:h-10 sm:w-10">
-                <Icon className="h-[18px] w-[18px] sm:h-5 sm:w-5" aria-hidden="true" />
-              </span>
-              <div className="flex min-w-0 flex-col">
-                <dt className="font-label text-label-sm text-on-surface-variant">{label}</dt>
-                <dd
-                  data-testid={key === 'altitude' ? 'trip-max-altitude' : undefined}
-                  className="break-words font-title text-title-sm text-on-surface tabular-nums sm:text-title-md"
-                >
-                  {key === 'price' ? (
-                    <PriceTag
-                      price={value}
-                      originalPrice={originalPrice}
-                      className="flex flex-wrap items-baseline gap-x-gutter-xs"
-                    />
-                  ) : (
-                    value
-                  )}
-                </dd>
-              </div>
+              {/* The icon lives in the term: a list group may hold only its term and value. */}
+              <dt className="font-label text-label-sm text-on-surface-variant">
+                <span className="absolute left-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-primary-container/60 text-primary sm:h-10 sm:w-10">
+                  <Icon className="h-[18px] w-[18px] sm:h-5 sm:w-5" aria-hidden="true" />
+                </span>
+                {label}
+              </dt>
+              <dd
+                data-testid={key === 'altitude' ? 'trip-max-altitude' : undefined}
+                className="break-words font-title text-title-sm text-on-surface tabular-nums sm:text-title-md"
+              >
+                {key === 'price' ? (
+                  <PriceTag
+                    price={value}
+                    originalPrice={originalPrice}
+                    className="flex flex-wrap items-baseline gap-x-gutter-xs"
+                  />
+                ) : (
+                  value
+                )}
+              </dd>
             </div>
           );
         })}

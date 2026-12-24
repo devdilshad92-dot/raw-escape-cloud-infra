@@ -47,6 +47,8 @@ from app.schemas.cancellation import (
 )
 from app.services.booking import transition_booking_status
 from app.services.refund_settlement import release_booked_seats
+from app.services.roster_revision import bump_roster_revision
+from app.services.split_payments import has_active_split, split_active_error
 
 _HELD_REFUNDS = {"PENDING", "PROCESSED"}
 DISCOUNT_FIELDS = (
@@ -326,6 +328,8 @@ async def preview_cancellation(
     db: AsyncSession, booking_id: uuid.UUID, request: CancellationPreviewRequest
 ) -> CancellationQuoteResponse:
     booking = await load_booking(db, booking_id)
+    if await has_active_split(db, booking.id):
+        raise split_active_error()
     gear_status = await gear_statuses(db, booking_id)
     quote, _ = checked_quote(booking, request, gear_status)
 
@@ -468,6 +472,8 @@ async def confirm_cancellation(
 ) -> tuple[CancellationConfirmResponse, uuid.UUID]:
     """Cancel the chosen seats in one transaction. Returns (result, batch_id)."""
     booking = await load_booking(db, booking_id, for_update=True)
+    if await has_active_split(db, booking.id):
+        raise split_active_error()
     earlier = await db.scalar(
         select(BookingCancellation.id).where(
             BookingCancellation.booking_id == booking.id,
@@ -532,6 +538,7 @@ async def confirm_cancellation(
     db.add(cancellation)
     await db.flush()
     if not quote.whole_booking:
+        bump_roster_revision(booking)
         for traveler in chosen:
             traveler.cancelled_at = now
             traveler.cancellation_id = cancellation.id
@@ -544,6 +551,10 @@ async def confirm_cancellation(
         booking.forest_permit_taken = bool(staying) and all(
             t.forest_permit_taken for t in staying
         )
+        from app.services.invitations import trim_pending_invitations
+
+        await db.flush()
+        await trim_pending_invitations(db, booking, now)
 
     db.add(
         AuditLog(
@@ -576,6 +587,7 @@ async def _close_booking(
     admin: AdminUser,
     now: datetime,
 ) -> None:
+    from app.services.invitations import revoke_all_pending_invitations
     from app.services.loyalty import return_redeemed_points_for_cancelled_booking
 
     booking.cancelled_at = now
@@ -586,6 +598,7 @@ async def _close_booking(
         actor_type="admin",
         actor_id=str(admin.id),
     )
+    await revoke_all_pending_invitations(db, booking.id, now)
     await return_redeemed_points_for_cancelled_booking(db, booking, admin_id=admin.id)
 
 

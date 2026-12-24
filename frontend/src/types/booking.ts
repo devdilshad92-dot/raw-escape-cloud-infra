@@ -103,6 +103,8 @@ export interface BookingReservation {
   id: string;
   publicReference: string;
   lookupToken: string | null;
+  /** Bumped on every traveller-list change; send it back to detect stale saves. */
+  rosterRevision?: number;
   status: string;
   seatCount: number;
   /** Booking-level forest permit status (read-only for customers). */
@@ -183,6 +185,7 @@ export interface SafetyProfileTravelerInput {
 export type BloodGroupOption = 'A+' | 'A-' | 'B+' | 'B-' | 'O+' | 'O-' | 'AB+' | 'AB-';
 
 export interface SafetyProfileUpdateInput {
+  expectedRosterRevision?: number | null;
   emergencyContactName: string;
   emergencyContactPhone: string;
   emergencyContactRelationship: string;
@@ -297,4 +300,37 @@ export interface CustomerRosterTravelerInput {
   idProofType?: IdProofType | null;
   /** Masked values (containing •) keep the stored number unchanged. */
   idProofNumber?: string | null;
+}
+
+export interface InvitationMyDetails {
+  fullName: string;
+  dob: string | null;
+  gender: string | null;
+  phone: string | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  emergencyContactRelationship: string | null;
+  hasMedicalNotes: boolean;
+}
+
+export interface InvitationPublic {
+  tripTitle: string;
+  batchCode: string;
+  startDate: string;
+  endDate: string;
+  organizerFirstName: string;
+  label: string | null;
+  completed: boolean;
+  myDetails: InvitationMyDetails | null;
+}
+
+export interface InvitationCompleteInput {
+  fullName: string;
+  dob?: string | null;
+  gender?: string | null;
+  phone?: string | null;
+  emergencyContactName?: string | null;
+  emergencyContactPhone?: string | null;
+  emergencyContactRelationship?: string | null;
+  medicalNotes?: string | null;
 }

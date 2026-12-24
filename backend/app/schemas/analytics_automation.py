@@ -74,6 +74,30 @@ class AnalyticsTopTripRow(CamelModel):
     net_collections_paise: int | None = None
 
 
+class AnalyticsAttributionRow(CamelModel):
+    """One first-contact channel. Every step counts enquiries, so repeats count once."""
+
+    source: str
+    enquiries: int = 0
+    people: int = 0
+    brochure_opened: int = 0
+    quoted: int = 0
+    quote_opened: int = 0
+    quote_accepted: int = 0
+    booked: int = 0
+    seats: int = 0
+    net_collections_paise: int | None = None
+
+
+class AnalyticsAttribution(CamelModel):
+    window_days: int
+    rows: list[AnalyticsAttributionRow] = Field(default_factory=list)
+    unknown_bookings: int = 0
+    unknown_seats: int = 0
+    unknown_net_collections_paise: int | None = None
+    brochure_downloads: int = 0
+
+
 class AnalyticsResponse(CamelModel):
     from_date: date
     to_date: date
@@ -89,6 +113,7 @@ class AnalyticsResponse(CamelModel):
     leads_by_source: list[AnalyticsLeadSourceRow] = Field(default_factory=list)
     occupancy: list[AnalyticsOccupancyRow] = Field(default_factory=list)
     top_trips: list[AnalyticsTopTripRow] = Field(default_factory=list)
+    attribution: AnalyticsAttribution | None = None
 
 
 # --- Saved reports ---

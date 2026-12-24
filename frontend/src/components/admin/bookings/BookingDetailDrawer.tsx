@@ -13,6 +13,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEven
 import { createPortal } from 'react-dom';
 import { useFocusTrap } from '../../../hooks/useFocusTrap';
 import {
+  fetchAdminBookings,
   fetchOnlineBookingStatus,
   toggleAdminBookingCheckIn,
   toggleAdminForestPermit,
@@ -42,21 +43,27 @@ import type {
   OfflineRefundMethod,
 } from '../../../types/productivity';
 import { formatDateTimeIst, formatIsoDate, todayIst } from '../../../utils/batchLifecycle';
+import { isRosterStale, ROSTER_RELOAD_FAILED } from '../../../utils/rosterRevision';
 import { HandbookButton } from '../../booking/HandbookDownload';
 import { fetchAdminHandbook } from '../../../services/handbookApi';
 import { saveBlob } from '../../../utils/download';
 import { describeGearLine } from '../../../utils/gear';
 import { statusBadgeClass } from '../AdminFormPrimitives';
 import { TravelerIdPhotoLinks } from '../TravelerIdPhotoLinks';
+import { TravelerSubstitutionPanel } from './TravelerSubstitutionPanel';
+import { BookingCoordinatorPanel } from '../organizations/BookingCoordinatorPanel';
+import { PaymentSchedulePanel } from './PaymentSchedulePanel';
 import { MessageTemplatePicker } from '../messaging/MessageTemplatePicker';
 import { PaymentLinkControl } from '../PaymentLinkControl';
 import { PaymentProofControl } from '../PaymentProofControl';
 import { BookingChangesPanel } from './BookingChangesPanel';
+import { GroupInvitationsPanel } from './GroupInvitationsPanel';
+import { SplitPaymentsPanel } from './SplitPaymentsPanel';
 import { StaffWaiverPanel } from './StaffWaiverPanel';
 import { BookingDocumentsPanel } from '../billing/BookingDocumentsPanel';
 import { holdsSeats, isTravelling } from '../../../utils/bookingStatus';
 
-export type BookingDrawerTab = 'details' | 'timeline' | 'notes' | 'payments' | 'changes';
+export type BookingDrawerTab = 'details' | 'timeline' | 'notes' | 'payments' | 'changes' | 'group';
 
 interface BookingDetailDrawerProps {
   booking: AdminBookingSummary;
@@ -78,6 +85,10 @@ interface BookingDetailDrawerProps {
   canMarkNoShow: boolean;
   canDownloadReceipts: boolean;
   canViewBilling?: boolean;
+  /** Group invitation routes use the desk guard (ops, super admin, trek leaders). */
+  canManageInvitations?: boolean;
+  /** Organization and coordinator edits use the ops guard (operations, super admin). */
+  canManageOrganizations?: boolean;
   canManageBilling?: boolean;
   canDownloadLeaderReceipts?: boolean;
   /** Reuse existing parent inline actions when clicked from Details tab. */
@@ -167,6 +178,8 @@ export function BookingDetailDrawer({
   canMarkNoShow,
   canDownloadReceipts,
   canViewBilling = false,
+  canManageInvitations = true,
+  canManageOrganizations = false,
   canManageBilling = false,
   canDownloadLeaderReceipts = false,
   onRequestStatus,
@@ -188,9 +201,16 @@ export function BookingDetailDrawer({
   const [rosterRows, setRosterRows] = useState<AdminTravelerRosterItemInput[]>(() =>
     buildRosterRows(booking),
   );
+  // The revision the editable rows were built from: sent back so a stale form is refused.
+  const [rosterBaseRevision, setRosterBaseRevision] = useState<number>(
+    booking.rosterRevision ?? 0,
+  );
+  const [rosterStale, setRosterStale] = useState(false);
   useEffect(() => {
     setRosterReferral(booking.leadReferralSource ?? '');
     setRosterRows(buildRosterRows(booking));
+    setRosterBaseRevision(booking.rosterRevision ?? 0);
+    setRosterStale(false);
   }, [booking]);
 
   // Transfer state
@@ -428,6 +448,7 @@ export function BookingDetailDrawer({
       const allPermitsTaken =
         rosterRows.length > 0 && rosterRows.every((r) => Boolean(r.forestPermitTaken));
       const updated = await updateAdminBookingRoster(token, booking.id, {
+        expectedRosterRevision: rosterBaseRevision,
         leadReferralSource: rosterReferral.trim() || null,
         forestPermitTaken: allPermitsTaken,
         travelers: rosterRows.map((r) => ({
@@ -445,7 +466,30 @@ export function BookingDetailDrawer({
       setActionMessage(`Saved roster for ${updated.publicReference}.`);
       setTimeline(null);
     } catch (err) {
+      setRosterStale(isRosterStale(err));
       setActionError(err instanceof Error ? err.message : 'Unable to save roster.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  /** Fetch the latest copy of this booking; the [booking] effect rebuilds the editors. */
+  const reloadBooking = async () => {
+    const token = await getToken();
+    if (!token) throw new Error('Administrator session expired.');
+    const rows = await fetchAdminBookings(token, { search: booking.publicReference });
+    const fresh = rows.find((row) => row.id === booking.id);
+    if (!fresh) throw new Error('missing');
+    onBookingUpdated(fresh);
+  };
+
+  const handleReloadRoster = async () => {
+    setIsBusy(true);
+    try {
+      await reloadBooking();
+      setActionError(null);
+    } catch {
+      setActionError(ROSTER_RELOAD_FAILED);
     } finally {
       setIsBusy(false);
     }
@@ -598,6 +642,7 @@ export function BookingDetailDrawer({
     { id: 'timeline', label: 'Timeline' },
     { id: 'notes', label: 'Notes' },
     { id: 'payments', label: 'Payments' },
+    ...(booking.seatCount >= 2 ? [{ id: 'group' as const, label: 'Group' }] : []),
     ...(canTransferBookings || canViewBilling || canToggleFieldOps
       ? [{ id: 'changes' as const, label: 'Changes' }]
       : []),
@@ -710,6 +755,42 @@ export function BookingDetailDrawer({
             >
               {actionError}
             </p>
+          )}
+          {rosterStale && (
+            <button
+              type="button"
+              onClick={() => void handleReloadRoster()}
+              disabled={isBusy}
+              className="min-h-[44px] self-start rounded-xl border border-admin-gray-300 bg-white px-4 text-sm font-semibold text-admin-gray-900 disabled:opacity-50"
+            >
+              Reload latest
+            </button>
+          )}
+
+          {activeTab === 'group' && booking.seatCount >= 2 && (
+            <div className="space-y-4">
+              {canManageInvitations && (
+                <GroupInvitationsPanel
+                  mode="admin"
+                  bookingId={booking.id}
+                  seatCount={booking.seatCount}
+                  getToken={getToken}
+                />
+              )}
+              {canViewBilling && (
+                <SplitPaymentsPanel
+                  bookingId={booking.id}
+                  seatCount={booking.seatCount}
+                  balanceDueInr={booking.balanceDueInr ?? 0}
+                  tripTitle={currentTrip?.title ?? undefined}
+                  getToken={getToken}
+                  onChanged={async () => {
+                    setPayments(null);
+                    await onRefreshBookings?.();
+                  }}
+                />
+              )}
+            </div>
           )}
 
           {activeTab === 'changes' && (
@@ -1155,6 +1236,32 @@ export function BookingDetailDrawer({
                     {isBusy ? 'Saving…' : 'Save Roster & Permits'}
                   </button>
                 </form>
+              )}
+
+              {canUpdateStatus && (
+                <TravelerSubstitutionPanel
+                  booking={booking}
+                  getToken={getToken}
+                  onBookingUpdated={onBookingUpdated}
+                  onReloadBooking={reloadBooking}
+                />
+              )}
+
+              {canViewBilling && (
+                <PaymentSchedulePanel
+                  bookingId={booking.id}
+                  getToken={getToken}
+                  canEdit={canViewBilling}
+                  refreshKey={`${booking.totalAmountInr}:${booking.balanceDueInr}:${booking.batchId}:${booking.status}`}
+                />
+              )}
+
+              {canManageOrganizations && (
+                <BookingCoordinatorPanel
+                  booking={booking}
+                  getToken={getToken}
+                  onBookingUpdated={onBookingUpdated}
+                />
               )}
             </div>
           )}

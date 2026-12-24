@@ -35,6 +35,8 @@ interface AdminQuotationsSectionProps {
   getToken: () => Promise<string | null>;
   /** Open the WhatsApp Desk prefilled with this quotation's lead, batch and seats. */
   onOpenInDesk?: (quotation: QuotationResponse) => void;
+  /** Open the bookings tab focused on the booking created from a quotation. */
+  onOpenBooking?: (bookingId: string) => void;
   /** Optional lead passed in when "Create quote" is clicked from Leads. */
   prefillLead?: AdminLead | null;
   onConsumePrefillLead?: () => void;
@@ -73,6 +75,7 @@ export function AdminQuotationsSection({
   batches,
   getToken,
   onOpenInDesk,
+  onOpenBooking,
   prefillLead,
   onConsumePrefillLead,
 }: AdminQuotationsSectionProps) {
@@ -344,8 +347,9 @@ export function AdminQuotationsSection({
                       {q.batchStartDate ? ` (${formatIsoDate(q.batchStartDate)})` : ''}
                     </p>
                     <p className="font-mono text-xs tabular-nums text-admin-gray-500">
-                      {q.seatCount} seat{q.seatCount === 1 ? '' : 's'} · Valid until{' '}
-                      {formatIsoDate(q.validUntil)}
+                      {q.seatCount} seat{q.seatCount === 1 ? '' : 's'}
+                      {q.complimentarySeats > 0 ? ` (${q.complimentarySeats} complimentary)` : ''} ·
+                      Valid until {formatIsoDate(q.validUntil)}
                     </p>
                   </div>
                   <div className="shrink-0 sm:text-right">
@@ -551,16 +555,34 @@ export function AdminQuotationsSection({
                       Mark declined
                     </button>
                   )}
-                  {onOpenInDesk && (q.status === 'SENT' || q.status === 'ACCEPTED') && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => onOpenInDesk(q)}
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-admin-green-700 px-3 font-label text-xs font-semibold text-white hover:bg-admin-green-800 md:min-h-[36px]"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                      Open in desk
-                    </button>
+                  {q.bookingId && q.bookingReference ? (
+                    onOpenBooking ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpenBooking(q.bookingId!)}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-admin-green-700 bg-admin-green-50 px-3 font-label text-xs font-semibold text-admin-green-800 hover:bg-admin-green-100 md:min-h-[36px]"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        Booked as {q.bookingReference}
+                      </button>
+                    ) : (
+                      <span className="inline-flex min-h-[44px] items-center rounded-lg border border-admin-green-200 bg-admin-green-50 px-3 font-mono text-xs font-semibold text-admin-green-800 md:min-h-[36px]">
+                        Booked as {q.bookingReference}
+                      </span>
+                    )
+                  ) : (
+                    onOpenInDesk &&
+                    q.status === 'ACCEPTED' && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => onOpenInDesk(q)}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-admin-green-700 px-3 font-label text-xs font-semibold text-white hover:bg-admin-green-800 md:min-h-[36px]"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        Book this quote
+                      </button>
+                    )
                   )}
                 </div>
               </li>

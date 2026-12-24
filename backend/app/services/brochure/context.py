@@ -14,6 +14,7 @@ from app.schemas.brochure import (
     SIGNATURE_TEMPLATES,
     AdminBrochureRequest,
     BrochureBatchDate,
+    BrochurePriceTier,
     clean_trip_highlights,
     public_hotel_rows,
     resolve_brochure_cancellation_policy,
@@ -133,12 +134,14 @@ class BrochureImages:
 
     cover: str | None = None
     logo: str | None = None
+    client_logo: str | None = None
     gallery: list[str] = field(default_factory=list)
     # One entry per printed stay; None when that stay has no approved photo.
     stays: list[str | None] = field(default_factory=list)
 
     def all_urls(self) -> list[str]:
-        return [u for u in [self.cover, self.logo, *self.gallery, *self.stays] if u]
+        singles = [self.cover, self.logo, self.client_logo]
+        return [u for u in [*singles, *self.gallery, *self.stays] if u]
 
 
 def absolute_image_url(value: str | None, site_url: str) -> str | None:
@@ -336,6 +339,17 @@ def _pick_reviews(reviews: list[Review], trip_title: str) -> list[dict[str, Any]
     ]
 
 
+GROUP_AUDIENCES = frozenset({"college", "corporate", "private"})
+
+
+def _tier_label(tiers: list[BrochurePriceTier], index: int) -> str:
+    first = tiers[index].min_people
+    if index + 1 == len(tiers):
+        return f"{first} or more"
+    last = tiers[index + 1].min_people - 1
+    return str(first) if last == first else f"{first} to {last}"
+
+
 def build_brochure_context(
     *,
     trip: Trip,
@@ -362,10 +376,20 @@ def build_brochure_context(
     if not page_is_public:
         show["booking_qr"] = False
 
-    active_price = (
-        options.custom_price_inr if options.custom_price_inr is not None else trip.base_price_inr
-    )
+    tiers = options.price_tiers
     if options.custom_price_inr is not None:
+        active_price = options.custom_price_inr
+    elif tiers and options.group_size is not None:
+        # The group's own tier, so the total never disagrees with the printed table.
+        active_price = [t for t in tiers if t.min_people <= options.group_size][-1].price_inr
+    elif tiers:
+        active_price = min(t.price_inr for t in tiers)
+    else:
+        active_price = trip.base_price_inr
+    if tiers:
+        # Group prices are not a sale on the public price.
+        reference = None
+    elif options.custom_price_inr is not None:
         reference = _reference(options.custom_original_price_inr, active_price)
     else:
         reference = _reference(trip.original_price_inr, active_price)
@@ -375,7 +399,13 @@ def build_brochure_context(
     )
 
     if options.custom_batch_dates:
-        batch_rows = _custom_batches(options.custom_batch_dates, format_inr(active_price))
+        batch_price = format_inr(active_price)
+        if tiers and options.group_size is None:
+            batch_price = f"From {batch_price}"
+        batch_rows = _custom_batches(options.custom_batch_dates, batch_price)
+    elif tiers:
+        # Public departures carry public prices, which would contradict the group prices.
+        batch_rows = []
     elif options.custom_price_inr is not None:
         # A quoted price overrides live batch prices, so show dates without per-batch pricing.
         batch_rows = [
@@ -403,6 +433,7 @@ def build_brochure_context(
     images = BrochureImages(
         cover=cover,
         logo=absolute_image_url(settings_row.logo_url if settings_row else None, site_url),
+        client_logo=options.client_logo_url,
         gallery=[
             photo
             for photo in (
@@ -440,7 +471,24 @@ def build_brochure_context(
         "is_quote": options.custom_price_inr is not None,
         "group_size": options.group_size,
         "group_total": group_total,
+        "tiers": [
+            {
+                "label": _tier_label(tiers, index),
+                "price": format_inr(tier.price_inr),
+                "is_yours": options.group_size is not None
+                and tier is [t for t in tiers if t.min_people <= options.group_size][-1],
+            }
+            for index, tier in enumerate(tiers)
+        ],
     }
+    if tiers and options.group_size is not None:
+        price.update(label=f"For {options.group_size} travellers", is_quote=True)
+    copy = resolve_brochure_copy(
+        getattr(settings_row, "brochure_copy", None) if settings_row else None
+    ).model_dump()
+    # Groups are booked with the team, so the document never offers the public checkout.
+    if options.audience in GROUP_AUDIENCES:
+        booking_open = False
     if quotation is not None:
         # The saved quotation is the only price in the document: no catalogue price or live
         # departures beside it, and no button that books at another price.
@@ -451,7 +499,7 @@ def build_brochure_context(
         price.update(
             label="Recommended option" if len(quotation.options) > 1 else "Quoted total",
             amount=format_inr(offer.total_inr),
-            unit=f"for {travellers_label(quotation.seat_count)}",
+            unit=f"for {travellers_label(quotation.seat_count, quotation.complimentary_seats)}",
             original=None,
             is_quote=True,
             group_size=None,
@@ -465,9 +513,10 @@ def build_brochure_context(
         "is_signature": is_signature,
         "itinerary_density": options.itinerary_density,
         "section_order": resolve_section_order(options.section_order),
-        "copy": resolve_brochure_copy(
-            getattr(settings_row, "brochure_copy", None) if settings_row else None
-        ).model_dump(),
+        "copy": copy,
+        "audience_label": copy[f"{options.audience}_label"]
+        if options.audience in GROUP_AUDIENCES
+        else None,
         "photo_details": details,
         "cover_layout": options.cover_layout or trip.brochure_cover_layout,
         "terms": [

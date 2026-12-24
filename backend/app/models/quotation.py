@@ -36,6 +36,10 @@ class Quotation(TimestampMixin, Base):
     __tablename__ = "quotations"
     __table_args__ = (
         CheckConstraint("seat_count > 0", name="positive_seat_count"),
+        CheckConstraint(
+            "complimentary_seats >= 0 AND complimentary_seats < seat_count",
+            name="complimentary_seats",
+        ),
         CheckConstraint("discount_inr >= 0", name="non_negative_discount"),
         CheckConstraint("total_inr >= 0", name="non_negative_total"),
         CheckConstraint(f"status IN ({_VALID_STATUSES})", name="valid_status"),
@@ -58,6 +62,12 @@ class Quotation(TimestampMixin, Base):
     )
     customer_name: Mapped[str] = mapped_column(String(150), nullable=False)
     customer_phone: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
     trip_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("trips.id", ondelete="RESTRICT"),
@@ -71,6 +81,9 @@ class Quotation(TimestampMixin, Base):
         nullable=True,
     )
     seat_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    complimentary_seats: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     items: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
     discount_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

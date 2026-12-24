@@ -208,3 +208,45 @@ class BrochureDraft(TimestampMixin, Base):
     updated_by: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("admin_users.id", ondelete="SET NULL"), nullable=True
     )
+
+
+class BrochureShareLink(TimestampMixin, Base):
+    """A private, time-limited link to one finished brochure PDF.
+
+    The file never changes after the link is made. No IP address or device is recorded.
+    """
+
+    __tablename__ = "brochure_share_links"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    # Kept without its trip so the stored PDF is still found and deleted when the link ends.
+    trip_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("trips.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    lead_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("enquiry_leads.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    trip_title: Mapped[str] = mapped_column(String(200), nullable=False)
+    prepared_for: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # Only the hash of the link's token is kept.
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    filename: Mapped[str] = mapped_column(String(200), nullable=False)
+    # Null once the link has ended and the file was deleted.
+    pdf_object_key: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    pdf_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    open_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    download_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    first_opened_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by_admin_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("admin_users.id", ondelete="SET NULL"), nullable=True
+    )

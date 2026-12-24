@@ -21,10 +21,11 @@ lazily. Brochure endpoints then fail with `500` until the libraries are installe
 
 ## Bundled assets
 
-`app/services/brochure/assets/fonts/` contains eight SIL Open Font License 1.1 fonts. Each
+`app/services/brochure/assets/fonts/` contains nine SIL Open Font License 1.1 fonts. Each
 has its licence text beside it. Fraunces, Plus Jakarta Sans, Anton, Antonio, and
-Sacramento are the unmodified Google Fonts files (about 850 KB together); the other three
-are subsets. Sacramento stands in for the Canva script used on the original printed
+Sacramento are the unmodified Google Fonts files (about 850 KB together). Noto Sans Malayalam
+(regular and bold, about 225 KB) is unmodified too; it is used only for Malayalam letters, so names
+and notes print correctly on servers without system fonts. The other three are subsets. Sacramento stands in for the Canva script used on the original printed
 brochures, whose licence does not cover redistribution in this repository. The subsets keep their variable weight and width
 axes and cover Latin, Latin-1, Latin Extended-A, general punctuation, and the rupee sign
 (U+20B9). None of the fonts declares a Reserved Font Name, so the subsets keep their

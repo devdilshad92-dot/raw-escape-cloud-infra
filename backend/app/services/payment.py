@@ -14,6 +14,7 @@ from app.core.exceptions import AppError, ConflictError, NotFoundError, Unauthor
 from app.integrations.razorpay.client import (
     RazorpayGateway,
     RefundRejectedError,
+    checkout_key_id,
     verify_razorpay_payment_signature,
     verify_razorpay_webhook_signature,
 )
@@ -58,6 +59,12 @@ from app.services.refund_settlement import (
     refunds_everything,
     restore_after_failed_refund,
     settle_processed_refund,
+)
+from app.services.split_payments import (
+    absorb_balance_drop,
+    apply_captured_share_payment,
+    has_active_split,
+    split_active_error,
 )
 
 _BALANCE_APPLY_STATUSES = {
@@ -148,6 +155,7 @@ async def _confirm_captured_payment(
         booking.balance_due_inr -= amount_inr
         if booking.balance_due_inr == 0:
             booking.balance_paid_at = now
+        await absorb_balance_drop(db, booking, payment, amount_inr)
         return
 
     if booking.confirmed_at is not None or booking.status == BookingStatus.CONFIRMED.value:
@@ -401,7 +409,7 @@ async def create_payment_order(
             order_id=existing_order.provider_order_id,
             amount_paise=existing_order.amount_paise,
             currency=existing_order.currency,
-            key_id=settings.razorpay_key_id,
+            key_id=checkout_key_id(),
         )
 
     try:
@@ -447,7 +455,7 @@ async def create_payment_order(
         order_id=payment.provider_order_id,
         amount_paise=payment.amount_paise,
         currency=payment.currency,
-        key_id=settings.razorpay_key_id,
+        key_id=checkout_key_id(),
     )
 
 
@@ -623,6 +631,17 @@ async def _handle_payment_captured(db: AsyncSession, body: dict[str, Any]) -> st
         return "IGNORED"
 
     if payment.purpose == PaymentPurpose.BALANCE.value:
+        if payment.share_id is not None:
+            await apply_captured_share_payment(
+                db,
+                payment=payment,
+                booking=booking,
+                provider_payment_id=payment_id,
+                fee_paise=int(entity.get("fee") or 0),
+                tax_paise=int(entity.get("tax") or 0),
+            )
+            return "PROCESSED"
+        due_before = booking.balance_due_inr
         apply_captured_balance(
             payment=payment,
             booking=booking,
@@ -630,6 +649,7 @@ async def _handle_payment_captured(db: AsyncSession, body: dict[str, Any]) -> st
             fee_paise=int(entity.get("fee") or 0),
             tax_paise=int(entity.get("tax") or 0),
         )
+        await absorb_balance_drop(db, booking, payment, due_before - booking.balance_due_inr)
         return "PROCESSED"
 
     await _confirm_captured_payment(
@@ -691,6 +711,15 @@ async def _handle_payment_failed(db: AsyncSession, body: dict[str, Any]) -> str:
     booking, payment = locked
     if payment.purpose == PaymentPurpose.ADDONS.value:
         return handle_addon_webhook_failure(payment, entity)
+    if payment.purpose == PaymentPurpose.BALANCE.value:
+        # A failed balance or traveller-share payment never changes the booking, but the row must
+        # leave CREATED/AUTHORIZED, or that traveller could never start a new payment.
+        if payment.status == "CAPTURED":
+            return "IGNORED"
+        payment.status = "FAILED"
+        payment.provider_payment_id = entity.get("id") or payment.provider_payment_id
+        payment.failure_reason = entity.get("error_description") or entity.get("error_reason")
+        return "PROCESSED"
 
     # Guard against out-of-order failure arriving after a successful capture.
     if payment.status == "CAPTURED" or booking.status == BookingStatus.CONFIRMED.value:
@@ -855,7 +884,6 @@ async def create_balance_order(
 ) -> PaymentOrderResponse:
     """Create (or reuse) a Razorpay order for the remaining balance on a confirmed booking."""
     await ensure_online_payments_open(db)
-    settings = get_settings()
     booking = await _load_booking_with_relations(
         db, public_reference=booking_reference.strip().upper(), for_update=True
     )
@@ -863,13 +891,17 @@ async def create_balance_order(
         booking, email=email, lookup_token=lookup_token
     ):
         raise NotFoundError("Booking was not found.")
+    if await has_active_split(db, booking.id):
+        raise split_active_error()
     if booking.status not in TRAVELLING_STATUSES:
         raise ConflictError("Balance can only be paid on a confirmed booking.")
     if booking.balance_due_inr <= 0:
         raise ConflictError("No remaining balance is due on this booking.")
 
     amount_paise = booking.balance_due_inr * 100
-    payments_res = await db.execute(select(Payment).where(Payment.booking_id == booking.id))
+    payments_res = await db.execute(
+        select(Payment).where(Payment.booking_id == booking.id, Payment.share_id.is_(None))
+    )
     existing_payments = list(payments_res.scalars().all())
     if any(
         p.purpose == PaymentPurpose.BALANCE.value and p.status == "AUTHORIZED"
@@ -889,7 +921,7 @@ async def create_balance_order(
                 order_id=existing.provider_order_id,
                 amount_paise=existing.amount_paise,
                 currency=existing.currency,
-                key_id=settings.razorpay_key_id,
+                key_id=checkout_key_id(),
             )
 
     order = await gateway.create_order(
@@ -917,7 +949,7 @@ async def create_balance_order(
         order_id=payment.provider_order_id,
         amount_paise=payment.amount_paise,
         currency=payment.currency,
-        key_id=settings.razorpay_key_id,
+        key_id=checkout_key_id(),
     )
 
 
@@ -945,6 +977,8 @@ async def verify_balance_payment(
             Payment.booking_id == booking.id,
             Payment.purpose == PaymentPurpose.BALANCE.value,
             Payment.provider_order_id == payload.razorpay_order_id,
+            # A traveller's share order settles through its own link, never here.
+            Payment.share_id.is_(None),
         )
     )
     payment = payment_res.scalar_one_or_none()
@@ -968,6 +1002,7 @@ async def verify_balance_payment(
             and gateway_payment.get("order_id") == payment.provider_order_id
             and gateway_payment.get("amount") == payment.amount_paise
         ):
+            due_before = booking.balance_due_inr
             apply_captured_balance(
                 payment=payment,
                 booking=booking,
@@ -975,6 +1010,7 @@ async def verify_balance_payment(
                 fee_paise=int(gateway_payment.get("fee") or 0),
                 tax_paise=int(gateway_payment.get("tax") or 0),
             )
+            await absorb_balance_drop(db, booking, payment, due_before - booking.balance_due_inr)
         elif gw_status == "authorized" and payment.status == "CREATED":
             payment.status = "AUTHORIZED"
             payment.provider_payment_id = payload.razorpay_payment_id

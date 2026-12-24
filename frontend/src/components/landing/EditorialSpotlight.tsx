@@ -69,6 +69,7 @@ export function EditorialSpotlight({
         <div className="md:col-span-7 relative aspect-[4/3] md:aspect-auto md:min-h-[380px]">
           <EditorialImage
             src={batch.imageUrl}
+            sizes="(min-width: 768px) 700px, 100vw"
             alt={batch.imageAlt}
             className="w-full h-full"
           />

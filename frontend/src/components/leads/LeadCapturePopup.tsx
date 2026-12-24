@@ -3,6 +3,7 @@ import { MessageCircle, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent, type PointerEvent } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { MD_UP, useMediaQuery } from '../../hooks/useMediaQuery';
 import { submitLead } from '../../services/landingApi';
 import { LUXE_EASE } from '../../styles/motion';
 import type { SiteSettings } from '../../types/landing';
@@ -44,21 +45,27 @@ interface LeadCapturePopupProps {
   tripSlug?: string | null;
   /** Classes for pages whose own controls sit in the bottom-right corner. */
   placementClassName?: string;
+  /** Where the small phone strip sits; raise it on pages with a bar at the bottom. */
+  stripClassName?: string;
 }
 
 /**
- * CMS-driven concierge popup: a bottom sheet on phones and a floating glass card on larger
- * screens, shown once after `leadPopupDelaySeconds`. It is non-modal so it never blocks
- * booking details, closes on Escape or a downward drag, and stays away once dismissed.
+ * CMS-driven concierge popup, shown once after `leadPopupDelaySeconds`: a floating glass card on
+ * larger screens, and on phones a small strip that opens into a bottom sheet when tapped, so it
+ * never covers dates or the booking bar uninvited. It is non-modal, closes on Escape or a downward drag, and stays away once dismissed.
  */
 export function LeadCapturePopup({
   settings,
   tripSlug,
   placementClassName = '',
+  stripClassName = 'bottom-3',
 }: LeadCapturePopupProps) {
   const location = useLocation();
   const titleId = useId();
   const [isOpen, setIsOpen] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const isWide = useMediaQuery(MD_UP);
+  const nameInput = useRef<HTMLInputElement>(null);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +83,11 @@ export function LeadCapturePopup({
     const timer = window.setTimeout(() => setIsOpen(true), delayMs);
     return () => window.clearTimeout(timer);
   }, [enabled, delayMs]);
+
+  // The strip's button disappears when it opens the form, so keyboard focus moves on with it.
+  useEffect(() => {
+    if (isExpanded) nameInput.current?.focus({ preventScroll: true });
+  }, [isExpanded]);
 
   const close = () => {
     if (!isDone) suppress('dismissed');
@@ -133,10 +145,42 @@ export function LeadCapturePopup({
   };
 
   const whatsappHref = settings.whatsappUrl ?? null;
+  const isStrip = isOpen && !isWide && !isExpanded;
 
   return (
     <AnimatePresence>
-      {isOpen && (
+      {isStrip && (
+        <motion.section
+          key="lead-strip"
+          aria-label={settings.leadPopupTitle ?? undefined}
+          data-testid="lead-strip"
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 24 }}
+          transition={{ duration: 0.25, ease: LUXE_EASE }}
+          className={`fixed inset-x-3 z-30 flex items-center rounded-2xl border border-champagne/30 bg-surface shadow-glass ${stripClassName}`}
+        >
+          <button
+            type="button"
+            onClick={() => setIsExpanded(true)}
+            className="flex min-h-[56px] min-w-0 flex-1 items-center gap-3 rounded-l-2xl py-2 pl-4 text-left"
+          >
+            <MessageCircle className="h-5 w-5 shrink-0 text-secondary" aria-hidden="true" />
+            <span className="font-label text-label-lg text-on-surface">
+              {settings.leadPopupTitle}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={close}
+            aria-label="Close"
+            className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-on-surface-variant"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </motion.section>
+      )}
+      {isOpen && !isStrip && (
         <motion.section
           key="lead-popup"
           role="dialog"
@@ -206,6 +250,7 @@ export function LeadCapturePopup({
                   <label className="flex flex-col gap-1">
                     <span className="font-label text-label-sm text-on-surface-variant">Full name</span>
                     <input
+                      ref={nameInput}
                       type="text"
                       autoComplete="name"
                       maxLength={120}

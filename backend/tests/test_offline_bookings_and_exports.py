@@ -261,8 +261,16 @@ async def test_excel_formula_sanitization_and_pdf_manifest_export(
     assert wb.sheetnames == ["Bookings & Revenue", "Traveller Manifest"]
     ws1 = wb["Bookings & Revenue"]
     # Sanitized leading single quote prevents spreadsheet execution
-    assert ws1.cell(row=2, column=7).value == "'=CMD|'/C calc'!A0"
-    assert ws1.cell(row=2, column=21).value == "'@SUM(1,1)"
+    headers = [c.value for c in ws1[1]]
+    assert headers[1:6] == [
+        "Source",
+        "Enquiry Channel",
+        "First Contact (IST)",
+        "Organization",
+        "Status",
+    ]
+    assert ws1.cell(row=2, column=headers.index("Lead Name") + 1).value == "'=CMD|'/C calc'!A0"
+    assert ws1.cell(row=2, column=headers.index("Notes") + 1).value == "'@SUM(1,1)"
 
     pdf_res = await client.get(
         "/api/admin/bookings/export.pdf?source=OFFLINE", headers=ops_headers

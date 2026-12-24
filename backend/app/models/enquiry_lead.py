@@ -85,6 +85,12 @@ class EnquiryLead(TimestampMixin, Base):
     organization: Mapped[str | None] = mapped_column(String(150), nullable=True)
     organization_type: Mapped[str | None] = mapped_column(String(10), nullable=True)
     headcount: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
     source_channel: Mapped[str] = mapped_column(String(20), nullable=False)
     source_page: Mapped[str | None] = mapped_column(String(300), nullable=True)
     lead_score: Mapped[str] = mapped_column(String(4), nullable=False, index=True)
@@ -99,6 +105,8 @@ class EnquiryLead(TimestampMixin, Base):
         nullable=True,
     )
     follow_up_on: Mapped[date | None] = mapped_column(Date, index=True, nullable=True)
+    # What staff will do on the follow-up date, e.g. "Send revised quote to the HOD".
+    next_action: Mapped[str | None] = mapped_column(String(200), nullable=True)
     lost_reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
     customer_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),

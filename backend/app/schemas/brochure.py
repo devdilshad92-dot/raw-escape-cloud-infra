@@ -306,6 +306,11 @@ class BrochureCopySchema(CamelModel):
     terms_heading: str = Field(default="Terms and cancellation", max_length=80)
     closing_heading: str = Field(default="Join us on the trail", max_length=80)
     closing_text: str = Field(default="", max_length=240)
+    # Cover line for each kind of client; ordinary brochures print none.
+    college_label: str = Field(default="For colleges and student groups", max_length=60)
+    corporate_label: str = Field(default="For company teams", max_length=60)
+    private_label: str = Field(default="Private expedition", max_length=60)
+    price_tiers_heading: str = Field(default="Group prices", max_length=80)
     similar_property_note: str = Field(
         default="Named properties are indicative. A similar property may be confirmed.",
         max_length=200,
@@ -401,6 +406,18 @@ class FocalPoint(CamelModel):
     y: float = Field(ge=0, le=1)
 
 
+# Who the document is for. The printed words come from the CMS brochure copy.
+BrochureAudience = Literal["retail", "college", "corporate", "private"]
+MAX_PRICE_TIERS = 6
+
+
+class BrochurePriceTier(CamelModel):
+    """Price per person once a group reaches this size."""
+
+    min_people: int = Field(ge=1, le=500)
+    price_inr: int = Field(gt=0, le=MAX_BROCHURE_PRICE_INR)
+
+
 class BrochureBatchDate(CamelModel):
     """Quote-specific departure dates that replace the live batch list in a custom brochure."""
 
@@ -437,6 +454,10 @@ class AdminBrochureRequest(CamelModel):
     custom_original_price_inr: int | None = Field(default=None, gt=0, le=MAX_BROCHURE_PRICE_INR)
     custom_batch_dates: list[BrochureBatchDate] = Field(default_factory=list, max_length=12)
     group_size: int | None = Field(default=None, ge=1, le=500)
+    audience: BrochureAudience | None = None
+    # The college's or company's logo, printed beside its name on the cover.
+    client_logo_url: str | None = Field(default=None, max_length=500)
+    price_tiers: list[BrochurePriceTier] = Field(default_factory=list, max_length=MAX_PRICE_TIERS)
     custom_note: str | None = Field(default=None, max_length=1500)
     # Printed on personalised quotes: "Quote valid until 31 Jan 2027".
     quote_valid_until: date | None = None
@@ -487,6 +508,24 @@ class AdminBrochureRequest(CamelModel):
     def validate_cover_image_url(cls, value: str | None) -> str | None:
         # https only: the server fetches this image while rendering.
         return validate_link(value, field_label="Cover image URL") or None
+
+    @field_validator("client_logo_url")
+    @classmethod
+    def validate_client_logo_url(cls, value: str | None) -> str | None:
+        return validate_link(value, field_label="Client logo URL") or None
+
+    @model_validator(mode="after")
+    def validate_price_tiers(self) -> "AdminBrochureRequest":
+        if not self.price_tiers:
+            return self
+        if self.custom_price_inr is not None:
+            raise ValueError("Use either one quoted price or group price tiers, not both.")
+        sizes = [tier.min_people for tier in self.price_tiers]
+        if sizes != sorted(set(sizes)):
+            raise ValueError("Price tiers must start at different group sizes, smallest first.")
+        if self.group_size is not None and self.group_size < sizes[0]:
+            raise ValueError("The group is smaller than the first price tier.")
+        return self
 
     @model_validator(mode="after")
     def validate_prices(self) -> "AdminBrochureRequest":
@@ -553,3 +592,42 @@ class BrochureDraftResponse(CamelModel):
     version: int
     updated_by_name: str | None
     updated_at: datetime
+
+
+MAX_BROCHURE_LINK_DAYS = 90
+
+
+class BrochureLinkCreateRequest(CamelModel):
+    config: AdminBrochureRequest
+    valid_days: int = Field(default=14, ge=1, le=MAX_BROCHURE_LINK_DAYS)
+    # The enquiry this brochure answers, so its later steps can be reported together.
+    lead_id: uuid.UUID | None = None
+
+
+class BrochureLinkResponse(CamelModel):
+    id: uuid.UUID
+    prepared_for: str | None
+    state: Literal["ACTIVE", "EXPIRED", "REVOKED"]
+    expires_at: datetime
+    created_at: datetime
+    created_by_name: str | None
+    has_enquiry: bool
+    open_count: int
+    download_count: int
+    last_opened_at: datetime | None
+
+
+class BrochureLinkCreatedResponse(BrochureLinkResponse):
+    # Shown once: the server keeps only a hash of the token.
+    path: str
+
+
+class BrochureLinkTokenRequest(CamelModel):
+    token: str = Field(min_length=20, max_length=100)
+
+
+class PublicBrochureLinkResponse(CamelModel):
+    trip_title: str
+    prepared_for: str | None
+    expires_at: datetime
+    size_bytes: int

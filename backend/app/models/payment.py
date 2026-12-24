@@ -9,6 +9,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -43,6 +44,12 @@ class Payment(TimestampMixin, Base):
         CheckConstraint("tax_paise >= 0", name="non_negative_tax_paise"),
         CheckConstraint(
             "purpose IN ('BOOKING', 'ADDONS', 'BALANCE')", name="valid_payment_purpose"
+        ),
+        Index(
+            "ix_payments_booking_idempotency_key",
+            "booking_id",
+            "idempotency_key",
+            unique=True,
         ),
     )
 
@@ -85,6 +92,16 @@ class Payment(TimestampMixin, Base):
     )
     settlement_reference: Mapped[str | None] = mapped_column(String(120), nullable=True)
     proof_object_key: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    payer_label: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    idempotency_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # sha256 of the staff request that used idempotency_key, so a replay must match exactly.
+    idempotency_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    share_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("booking_shares.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
 
     booking: Mapped["Booking"] = relationship(back_populates="payments")
     refunds: Mapped[list["Refund"]] = relationship(back_populates="payment")

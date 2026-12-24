@@ -163,6 +163,9 @@ const GROUPS: Group[] = [
       ['quotationExpiryDays', 'Quotation expires within (days)', 1, 30],
       ['reviewRequestDays', 'Ask for reviews for (days)', 1, 90],
       ['inactiveCustomerMonths', 'Quiet customer after (months)', 1, 60],
+      ['balanceReminderDays', 'Remind about payments due within (days)', 1, 60],
+      ['rosterReminderDays', 'Ask for traveller details within (days of the trip)', 1, 90],
+      ['departureUpdateDays', 'Send departure updates within (days)', 1, 14],
     ],
   },
   {

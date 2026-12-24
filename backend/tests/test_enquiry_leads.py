@@ -457,3 +457,92 @@ async def test_desk_enquiry_merges_repeat_dm_and_keeps_first_channel(
         assert workbook.status_code == 200
         sheet = openpyxl.load_workbook(io.BytesIO(workbook.content)).active
         assert sheet is not None and sheet.max_row == count + 1
+
+
+@pytest.mark.asyncio
+async def test_repeat_enquiry_different_trip_creates_second_lead(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    await _seed(db_session)
+    db_session.add(
+        Trip(
+            slug="netravathi",
+            title="Netravathi Peak",
+            location_summary="Karnataka",
+            duration_label="2D/1N",
+            base_price_inr=3500,
+            cover_image_url="https://example.com/n.jpg",
+            cover_image_alt="Netravathi",
+        )
+    )
+    await db_session.commit()
+
+    first = await client.post(
+        URL,
+        json={"fullName": "Asha", "phone": "9845012360", "interestedTripSlug": "kedarkantha"},
+    )
+    second = await client.post(
+        URL,
+        json={"fullName": "Asha", "phone": "9845012360", "interestedTripSlug": "netravathi"},
+    )
+    assert first.status_code == 202 and second.status_code == 202
+    leads = await _leads(db_session)
+    assert len(leads) == 2
+    assert {lead.interested_trip_slug for lead in leads} == {"kedarkantha", "netravathi"}
+
+
+@pytest.mark.asyncio
+async def test_repeat_enquiry_different_organization_creates_second_lead(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    await _seed(db_session)
+    first = await client.post(
+        URL,
+        json={
+            "fullName": "Coordinator",
+            "phone": "9845012361",
+            "organization": "ABC College",
+            "organizationType": "COLLEGE",
+            "headcount": 60,
+        },
+    )
+    second = await client.post(
+        URL,
+        json={
+            "fullName": "Coordinator",
+            "phone": "9845012361",
+            "organization": "XYZ Corp",
+            "organizationType": "COMPANY",
+            "headcount": 40,
+        },
+    )
+    assert first.status_code == 202 and second.status_code == 202
+    leads = await _leads(db_session)
+    assert len(leads) == 2
+    assert {lead.organization for lead in leads} == {"ABC College", "XYZ Corp"}
+
+
+@pytest.mark.asyncio
+async def test_repeat_enquiry_conflicting_headcount_notes_without_overwriting(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    await _seed(db_session)
+    payload = {
+        "fullName": "Faculty Lead",
+        "phone": "9845012362",
+        "organization": "St. Joseph's College",
+        "organizationType": "COLLEGE",
+        "headcount": 220,
+        "sourceChannel": "ENQUIRE_LINK",
+    }
+    assert (await client.post(URL, json=payload)).status_code == 202
+    repeat = {**payload, "organization": "st. joseph's college", "headcount": 250}
+    assert (await client.post(URL, json=repeat)).status_code == 202
+    # Sending the same conflict again must not duplicate the warning line.
+    assert (await client.post(URL, json=repeat)).status_code == 202
+
+    [lead] = await _leads(db_session)
+    assert lead.headcount == 220
+    assert lead.agent_notes is not None
+    assert "asked for 250 people" in lead.agent_notes
+    assert lead.agent_notes.count("Confirm the headcount.") == 1

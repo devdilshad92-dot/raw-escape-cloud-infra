@@ -448,11 +448,16 @@ export function fetchAdminBookings(
 export function createAdminOfflineBooking(
   token: string,
   payload: AdminOfflineBookingCreateInput,
+  idempotencyKey?: string,
 ): Promise<AdminBookingSummary> {
   return adminFetch<AdminBookingSummary>(
     '/api/admin/bookings/offline',
     token,
-    { method: 'POST', body: JSON.stringify(payload) },
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}),
+    },
     'Unable to create offline booking',
   );
 }
@@ -981,6 +986,9 @@ export function saveDeskEnquiry(token: string, input: {
   interestedTripSlug: string | null;
   preferredMonth: number | null;
   groupSize: string | null;
+  organization?: string | null;
+  organizationType?: 'COLLEGE' | 'COMPANY' | null;
+  headcount?: number | null;
 }): Promise<AdminLead> {
   return adminFetch<AdminLead>(
     '/api/admin/leads/dm',

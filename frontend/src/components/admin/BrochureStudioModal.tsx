@@ -32,6 +32,8 @@ import { BrochureTemplatePicker } from '../brochure/BrochureTemplatePicker';
 import { CloseIcon } from '../common/Icons';
 import { BrochurePresetsBar } from './BrochurePresetsBar';
 import { BrochureChecks } from './brochure/BrochureChecks';
+import { BrochureLinksPanel } from './brochure/BrochureLinksPanel';
+import { GroupClientFields } from './brochure/GroupClientFields';
 import { BrochureDraftsBar } from './brochure/BrochureDraftsBar';
 import { PhotoQualityList } from './brochure/PhotoQualityList';
 import { FocalPointEditor } from './FocalPointEditor';
@@ -387,7 +389,7 @@ function BrochureStudioDialog({
             event.preventDefault();
             void handleDownload();
           }}
-          className={`${paneClass('editor', pane, 'lg')} min-h-0 overflow-y-auto lg:border-r border-admin-gray-200 px-3.5 sm:px-gutter-lg flex-col gap-gutter-md ${pane === 'editor' ? 'flex' : ''}`}
+          className={`${paneClass('editor', pane, 'lg')} min-h-0 scroll-pt-20 scroll-pb-28 overflow-y-auto lg:border-r border-admin-gray-200 px-3.5 sm:px-gutter-lg flex-col gap-gutter-md ${pane === 'editor' ? 'flex' : ''}`}
         >
           <div className="sticky top-0 z-10 -mx-3.5 shrink-0 bg-white px-3.5 py-2 sm:-mx-gutter-lg sm:px-gutter-lg">
             <StudioSubTabs
@@ -634,6 +636,16 @@ function BrochureStudioDialog({
           </StudioTabPanel>
 
           <StudioTabPanel idBase={tabsId} tabKey="client" active={tab === 'client'}>
+          <GroupClientFields
+            form={form}
+            errors={errors}
+            getToken={getToken}
+            onChange={(next) => {
+              setForm(next);
+              setDownloadMessage(null);
+            }}
+          />
+
           <fieldset className="flex flex-col gap-gutter-sm">
             <legend className="font-label text-label-lg text-admin-gray-900 mb-gutter-xs">
               Client quotation
@@ -811,6 +823,12 @@ function BrochureStudioDialog({
               </button>
             )}
           </fieldset>
+
+          <BrochureLinksPanel
+            tripId={trip.id}
+            request={result.ok ? result.request : null}
+            getToken={getToken}
+          />
 
           </StudioTabPanel>
 

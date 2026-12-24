@@ -167,6 +167,10 @@ export interface ReceivableRow {
   totalPaise: number;
   paidPaise: number;
   balancePaise: number;
+  /** From the agreed payment schedule, when it is in good order. */
+  nextDueOn?: string | null;
+  nextDuePaise?: number;
+  overduePaise?: number;
 }
 
 export interface ReceivablesResponse {

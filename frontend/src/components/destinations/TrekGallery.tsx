@@ -1,3 +1,4 @@
+import { responsiveSrcSet } from '../../utils/responsiveImage';
 import { AnimatePresence, motion, useScroll, useTransform } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Expand, X, ZoomIn, ZoomOut } from 'lucide-react';
 import {
@@ -247,6 +248,8 @@ export function TrekGallery({ photos, tripTitle }: TrekGalleryProps) {
             }`}
           >
             <img
+              sizes="160px"
+              srcSet={responsiveSrcSet(thumb.url)}
               src={thumb.url}
               alt=""
               loading="lazy"
@@ -280,6 +283,8 @@ export function TrekGallery({ photos, tripTitle }: TrekGalleryProps) {
             }`}
           >
             <img
+              sizes="(min-width: 1024px) 720px, 100vw"
+              srcSet={responsiveSrcSet(item.url)}
               src={item.url}
               alt=""
               fetchPriority={itemIndex === 0 ? 'high' : 'auto'}

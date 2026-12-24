@@ -17,6 +17,7 @@ import { ElevationProfileChart } from '../components/destinations/ElevationProfi
 import { GearRateCard } from '../components/destinations/GearRateCard';
 import { MobileDayIndicator } from '../components/destinations/MobileDayIndicator';
 import { PackageSelector } from '../components/destinations/PackageSelector';
+import { RecommendedTreks } from '../components/destinations/RecommendedTreks';
 import { ReadinessCheckWidget } from '../components/destinations/ReadinessCheckWidget';
 import { SeasonClosedNotice } from '../components/destinations/SeasonClosedNotice';
 import { TrailWeatherCard } from '../components/destinations/TrailWeatherCard';
@@ -57,6 +58,7 @@ import {
   fetchPublicServiceStatus,
   fetchPublicSettings,
   fetchPublicTripDetail,
+  waitForAvailability,
   fetchPublicTripQuestions,
   fetchRefundRules,
 } from '../services/landingApi';
@@ -82,7 +84,9 @@ import { cheapestPackage, packagePriceLabels } from '../utils/tripPackages';
 import { buildTripEnquiryMessage, buildWhatsAppPrefillUrl } from '../utils/whatsappPrefill';
 
 /** Seats and prices older than this are checked again when the visitor returns to the tab. */
-const AVAILABILITY_MAX_AGE_MS = 60_000;
+const AVAILABILITY_MAX_AGE_MS = 15_000;
+/** Fallback while live updates are not working: check seats and prices this often. */
+const AVAILABILITY_POLL_MS = 20_000;
 
 const HEADER_ACTION =
   'min-h-[44px] min-w-[44px] justify-center px-gutter-sm sm:px-gutter-md rounded-md border border-outline bg-surface text-on-surface font-label text-label-md hover:bg-surface-container transition-colors inline-flex items-center gap-gutter-xs';
@@ -121,6 +125,10 @@ export function TrekDetailPage() {
   const [isSheetOpen, setIsSheetOpen] = useState<boolean>(false);
   const isDesktop = useMediaQuery(LG_UP);
   const loadedAt = useRef<number>(0);
+  const availabilityVersion = useRef<string | null>(null);
+  const [seatsCheckedAt, setSeatsCheckedAt] = useState<number | null>(null);
+  const [seatsCheckFailed, setSeatsCheckFailed] = useState<boolean>(false);
+  const [seatsRefreshNonce, setSeatsRefreshNonce] = useState<number>(0);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -172,6 +180,9 @@ export function TrekDetailPage() {
         setServiceStatus(statusData);
 
         loadedAt.current = Date.now();
+        availabilityVersion.current = tripData.availabilityVersion ?? null;
+        setSeatsCheckedAt(loadedAt.current);
+        setSeatsCheckFailed(false);
         initialise(tripData, {
           batchId: requestedBatchId,
           packageId: requestedPackageId,
@@ -206,18 +217,28 @@ export function TrekDetailPage() {
     initialise,
   ]);
 
-  // Seats move while a visitor compares tabs: check again quietly when they come back.
+  // Seats move while a visitor decides. The server answers as soon as something changes; a slower
+  // check covers for it when that does not work.
   const loadedSlug = trip?.slug;
   useEffect(() => {
     if (!loadedSlug) return undefined;
     const controller = new AbortController();
-    const refreshAvailability = async () => {
-      if (document.visibilityState !== 'visible') return;
-      if (Date.now() - loadedAt.current < AVAILABILITY_MAX_AGE_MS) return;
+    let isChecking = false;
+    let isWatching = false;
+    const markChecked = () => {
       loadedAt.current = Date.now();
+      setSeatsCheckedAt(loadedAt.current);
+      setSeatsCheckFailed(false);
+    };
+    const refreshAvailability = async (maxAgeMs: number) => {
+      if (isChecking || document.visibilityState !== 'visible') return;
+      if (Date.now() - loadedAt.current < maxAgeMs) return;
+      isChecking = true;
       try {
         const next = await fetchPublicTripDetail(loadedSlug, controller.signal);
         if (controller.signal.aborted) return;
+        markChecked();
+        availabilityVersion.current = next.availabilityVersion ?? null;
         reconcile(next);
         // Keep the content objects, so the gallery and itinerary stay where the visitor left them.
         setTrip(
@@ -230,15 +251,48 @@ export function TrekDetailPage() {
         );
       } catch {
         // The page stays usable with what it has; checkout checks seats and price again.
+        if (!controller.signal.aborted) setSeatsCheckFailed(true);
+      } finally {
+        isChecking = false;
       }
     };
-    const onVisible = () => void refreshAvailability();
-    document.addEventListener('visibilitychange', onVisible);
+    const watchSeats = async () => {
+      if (isWatching) return;
+      isWatching = true;
+      try {
+        while (!controller.signal.aborted && document.visibilityState === 'visible') {
+          const since = availabilityVersion.current;
+          if (!since) break;
+          const { version } = await waitForAvailability(loadedSlug, since, controller.signal);
+          if (controller.signal.aborted) break;
+          if (version === since) {
+            markChecked();
+            continue;
+          }
+          await refreshAvailability(0);
+          // Still the old version: the refresh failed or came from a cache. The timer tries again.
+          if (availabilityVersion.current === since) break;
+        }
+      } catch {
+        // Offline or busy: the timer below checks seats and starts this again.
+      } finally {
+        isWatching = false;
+      }
+    };
+    const onReturn = () => {
+      void refreshAvailability(AVAILABILITY_MAX_AGE_MS).then(watchSeats);
+    };
+    void (seatsRefreshNonce > 0 ? refreshAvailability(0) : Promise.resolve()).then(watchSeats);
+    const timer = window.setInterval(onReturn, AVAILABILITY_POLL_MS);
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('online', onReturn);
     return () => {
       controller.abort();
-      document.removeEventListener('visibilitychange', onVisible);
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onReturn);
+      window.removeEventListener('online', onReturn);
     };
-  }, [loadedSlug, reconcile]);
+  }, [loadedSlug, reconcile, seatsRefreshNonce]);
 
   // Community Q&A is supplementary: it fails quietly and never blocks the page.
   useEffect(() => {
@@ -585,7 +639,7 @@ export function TrekDetailPage() {
           <div
             aria-busy="true"
             aria-label="Loading trek details"
-            className="max-w-5xl w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-xl md:py-gutter-2xl flex flex-col gap-gutter-lg"
+            className="min-h-[100svh] max-w-5xl w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-xl md:py-gutter-2xl flex flex-col gap-gutter-lg"
           >
             <div className="h-8 w-48 rounded bg-surface-container animate-pulse" />
             <div className="h-80 rounded-xl bg-surface-container-low border border-outline-variant animate-pulse" />
@@ -819,6 +873,9 @@ export function TrekDetailPage() {
                     whatsappHref={whatsappHref}
                     splitterLabel={splitterLabel}
                     onOpenSplitter={openSplitterDrawer}
+                    checkedAt={seatsCheckedAt}
+                    checkFailed={seatsCheckFailed}
+                    onCheckAgain={() => setSeatsRefreshNonce((nonce) => nonce + 1)}
                   />
                 )}
 
@@ -965,6 +1022,8 @@ export function TrekDetailPage() {
               )}
             </div>
 
+            <RecommendedTreks key={trip.slug} currentSlug={trip.slug} />
+
             {!isDesktop && (
               <TrekBookingSheet
                 isOpen={isSheetOpen}
@@ -1046,6 +1105,7 @@ export function TrekDetailPage() {
         settings={siteSettings}
         tripSlug={trip?.slug}
         placementClassName="lg:right-auto lg:left-6"
+        stripClassName="bottom-[calc(6rem+env(safe-area-inset-bottom))]"
       />
     </div>
   );

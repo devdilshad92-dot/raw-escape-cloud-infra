@@ -7,9 +7,11 @@ import { AdminCreateMenu } from '../components/admin/AdminCreateMenu';
 import { NotificationBell } from '../components/admin/NotificationBell';
 import { AdminTasksSection } from '../components/admin/AdminTasksSection';
 import { AdminDeparturesSection } from '../components/admin/departures/AdminDeparturesSection';
+import { TodaySnapshotCards } from '../components/admin/TodaySnapshotCards';
 import { AttentionList } from '../components/admin/AttentionList';
 import { AdminOnlineBookingSwitch } from '../components/admin/AdminOnlineBookingSwitch';
 import { AdminOfflineBookingDesk } from '../components/admin/AdminOfflineBookingDesk';
+import { BulkBookingImport } from '../components/admin/bookings/BulkBookingImport';
 import { AdminOverviewSection } from '../components/admin/AdminOverviewSection';
 import {
   AdminBottomNav,
@@ -40,12 +42,18 @@ import { useAdminPreferences } from '../hooks/useAdminPreferences';
 import { AdminSessionsDrawer } from '../components/admin/AdminSessionsDrawer';
 import { AdminSectionErrorBoundary } from '../components/admin/AdminSectionErrorBoundary';
 import { MAX_PINNED_TABS } from '../utils/adminPreferences';
-import { leadToPrefill, waitlistToPrefill, type DeskPrefill } from '../utils/deskPrefill';
+import {
+  leadToPrefill,
+  MAX_STAFF_SEATS,
+  waitlistToPrefill,
+  type DeskPrefill,
+} from '../utils/deskPrefill';
 import { AdminPromoCodesSection } from '../components/admin/AdminPromoCodesSection';
 import { AdminFaqsSection } from '../components/admin/AdminFaqsSection';
 import { AdminReviewsSection } from '../components/admin/AdminReviewsSection';
 import { AdminQuestionsSection } from '../components/admin/AdminQuestionsSection';
 import { AdminLeadsSection } from '../components/admin/AdminLeadsSection';
+import { AdminOrganizationsSection } from '../components/admin/organizations/AdminOrganizationsSection';
 import { AdminCustomersSection } from '../components/admin/customers/AdminCustomersSection';
 import { AdminQuotationsSection } from '../components/admin/quotations/AdminQuotationsSection';
 import { AdminWaitlistSection } from '../components/admin/AdminWaitlistSection';
@@ -77,7 +85,6 @@ import {
   fetchAdminTrips,
   fetchAuditLogs,
   deleteAdminWaitlistEntry,
-  updateAdminLead,
 } from '../services/adminCmsApi';
 import type {
   AdminBatch,
@@ -351,16 +358,16 @@ export function AdminDashboardPage() {
     openTab('offline');
   };
 
-  // Close out the converted lead or waitlist entry once its booking exists.
+  // Close out the converted waitlist entry once its booking exists (leads are converted server-side).
   const handlePrefillBooked = async (prefill: DeskPrefill) => {
+    if (!prefill.waitlistId) return;
     try {
       const token = await getValidAccessToken();
       if (!token) return;
-      if (prefill.leadId) await updateAdminLead(token, prefill.leadId, { status: 'CONVERTED' });
-      if (prefill.waitlistId) await deleteAdminWaitlistEntry(token, prefill.waitlistId);
+      await deleteAdminWaitlistEntry(token, prefill.waitlistId);
     } catch (err) {
       setDeskNotice(
-        `Booking saved, but ${prefill.leadId ? 'the lead status' : 'the waitlist entry'} was not updated: ${
+        `Booking saved, but the waitlist entry was not updated: ${
           err instanceof Error ? err.message : 'unknown error'
         }`,
       );
@@ -734,10 +741,8 @@ export function AdminDashboardPage() {
             <Suspense fallback={SECTION_FALLBACK}>
               {activeTab === 'overview' && capabilities.canViewTelemetry && (
                 <AdminOverviewSection
-                  trips={trips}
                   batches={batches}
                   bookings={bookings}
-                  telemetry={telemetry}
                   getToken={getValidAccessToken}
                   showFinance={capabilities.canViewFinance}
                   canViewDevops={canViewDevops}
@@ -915,6 +920,8 @@ export function AdminDashboardPage() {
                     canMarkNoShow={capabilities.canMarkNoShow}
                     canDownloadReceipts={capabilities.canDownloadReceipts}
                     canViewBilling={capabilities.canViewBilling}
+                    canManageInvitations={capabilities.canCreateOfflineBookings}
+                    canManageOrganizations={capabilities.canManageOrganizations}
                     canManageBilling={capabilities.canManageBilling}
                     canDownloadLeaderReceipts={capabilities.canDownloadLeaderReceipts}
                     hiddenColumns={prefs.hiddenBookingColumns}
@@ -939,9 +946,18 @@ export function AdminDashboardPage() {
                   canRecordBalance={capabilities.canRecordBalancePayments}
                   canOverbook={capabilities.canManageBatches}
                   canLookupCustomers={capabilities.canLookupCustomers}
+                  canManageOrganizations={capabilities.canManageOrganizations}
                   prefill={deskPrefill}
                   onPrefillBooked={(prefill) => void handlePrefillBooked(prefill)}
                   leaderAdminId={admin.role === 'trek_leader' ? admin.id : null}
+                />
+              )}
+
+              {activeTab === 'offline' && capabilities.canUpdateBookingStatus && (
+                <BulkBookingImport
+                  batches={batches}
+                  trips={trips}
+                  getToken={getValidAccessToken}
                 />
               )}
 
@@ -1001,6 +1017,13 @@ export function AdminDashboardPage() {
                 />
               )}
 
+              {activeTab === 'organizations' && capabilities.canViewOrganizations && (
+                <AdminOrganizationsSection
+                  getToken={getValidAccessToken}
+                  canManage={capabilities.canManageOrganizations}
+                />
+              )}
+
               {activeTab === 'quotations' && capabilities.canManageQuotations && (
                 <AdminQuotationsSection
                   trips={trips}
@@ -1017,11 +1040,21 @@ export function AdminDashboardPage() {
                             phone: quotation.customerPhone ?? '',
                             email: '',
                             batchId: quotation.batchId,
-                            seatCount: Math.max(1, Math.min(quotation.seatCount, 20)),
+                            seatCount: Math.max(1, Math.min(quotation.seatCount, MAX_STAFF_SEATS)),
                             bookingSource: 'WHATSAPP',
                             referral: '',
                             leadId: quotation.leadId ?? undefined,
+                            quotationId: quotation.id,
+                            quotationReference: quotation.reference,
+                            quotationRevision: quotation.revision,
+                            quoteTotalInr: quotation.totalInr,
+                            complimentarySeats: quotation.complimentarySeats ?? 0,
                           })
+                      : undefined
+                  }
+                  onOpenBooking={
+                    capabilities.canViewBookings
+                      ? (bookingId) => openTab('bookings', { bookingId })
                       : undefined
                   }
                 />
@@ -1029,6 +1062,9 @@ export function AdminDashboardPage() {
 
               {activeTab === 'money' && capabilities.canViewFinance && (
                 <div className="flex flex-col gap-5">
+                  {!capabilities.canViewTelemetry && (
+                    <TodaySnapshotCards getToken={getValidAccessToken} />
+                  )}
                   {admin.role === 'finance_manager' && (
                     <AttentionList
                       getToken={getValidAccessToken}

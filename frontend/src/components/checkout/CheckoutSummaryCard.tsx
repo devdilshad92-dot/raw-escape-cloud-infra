@@ -1,6 +1,7 @@
 import type { BookingReservation, GearAddon, PriceQuote } from '../../types/booking';
 import { addonsTotal, describeGearLine } from '../../utils/gear';
 import type { BatchAvailability, TripDetail, TripPackage } from '../../types/landing';
+import { formatDateRange } from '../../utils/tripDates';
 
 interface CheckoutSummaryCardProps {
   trip: TripDetail;
@@ -43,20 +44,6 @@ function reservationBreakdown(reservation: BookingReservation): Breakdown {
 
 function formatInr(amountInr: number): string {
   return `₹${amountInr.toLocaleString('en-IN')}`;
-}
-
-function formatDateRange(startDate: string, endDate: string): string {
-  const start = new Date(`${startDate}T00:00:00`);
-  const end = new Date(`${endDate}T00:00:00`);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-    return `${startDate} – ${endDate}`;
-  }
-  const formatter = new Intl.DateTimeFormat('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-  return `${formatter.format(start)} – ${formatter.format(end)}`;
 }
 
 /**

@@ -185,6 +185,11 @@ export interface AdminBrochureRequest {
   customOriginalPriceInr?: number;
   customBatchDates?: BrochureBatchDateInput[];
   groupSize?: number;
+  /** Prints the client type on the cover and leaves out the public booking button. */
+  audience?: BrochureAudience;
+  clientLogoUrl?: string;
+  /** Prices by group size, smallest first. Cannot be combined with customPriceInr. */
+  priceTiers?: BrochurePriceTier[];
   customNote?: string;
   showItinerary?: boolean;
   showInclusions?: boolean;
@@ -196,6 +201,13 @@ export interface AdminBrochureRequest {
   showBookingQr?: boolean;
   /** Signature only. Sections left out follow in their usual order. */
   sectionOrder?: BrochureSectionKey[];
+}
+
+export type BrochureAudience = 'retail' | 'college' | 'corporate' | 'private';
+
+export interface BrochurePriceTier {
+  minPeople: number;
+  priceInr: number;
 }
 
 /** Signature pages staff can reorder; cover, journey and closing page are fixed. */
@@ -338,6 +350,10 @@ export interface BrochureCopy {
   closingHeading: string;
   closingText: string;
   similarPropertyNote: string;
+  collegeLabel: string;
+  corporateLabel: string;
+  privateLabel: string;
+  priceTiersHeading: string;
 }
 
 export interface HandbookContact {
@@ -373,3 +389,28 @@ export interface BrochureCancellationPolicy {
   items: string[];
 }
 
+/** A private link to one finished brochure PDF. */
+export interface BrochureLink {
+  id: string;
+  preparedFor: string | null;
+  state: 'ACTIVE' | 'EXPIRED' | 'REVOKED';
+  expiresAt: string;
+  createdAt: string;
+  createdByName: string | null;
+  hasEnquiry: boolean;
+  openCount: number;
+  downloadCount: number;
+  lastOpenedAt: string | null;
+}
+
+/** The path carries the token and is returned only once. */
+export interface CreatedBrochureLink extends BrochureLink {
+  path: string;
+}
+
+export interface PublicBrochureLink {
+  tripTitle: string;
+  preparedFor: string | null;
+  expiresAt: string;
+  sizeBytes: number;
+}

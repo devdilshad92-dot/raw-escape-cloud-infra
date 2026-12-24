@@ -112,6 +112,10 @@ class CustomerMessageItem(CamelModel):
     campaign_name: str | None = None
     sent_by: str | None = None
     created_at: datetime
+    purpose: str | None = None
+    # Automated sends only: Meta's latest signed delivery update.
+    delivery_status: str | None = None
+    delivery_updated_at: datetime | None = None
 
 
 class CustomerDetailResponse(CamelModel):

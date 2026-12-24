@@ -14,7 +14,7 @@
 <div class="qo">
   <table class="qo-facts">
     <tr><th>Quotation</th><td>{{ quotation.reference }}{% if quotation.revision > 1 %}, revision {{ quotation.revision }}{% endif %}</td><th>Prepared for</th><td>{{ quotation.customer_name }}</td></tr>
-    <tr><th>Dates</th><td>{{ quotation.dates }}</td><th>Travellers</th><td>{{ quotation.seat_count }}</td></tr>
+    <tr><th>Dates</th><td>{{ quotation.dates }}</td><th>Travellers</th><td>{{ quotation.seat_count }}{% if quotation.complimentary_seats %} ({{ quotation.complimentary_seats }} complimentary){% endif %}</td></tr>
     <tr><th>Valid until</th><td>{{ quotation.valid_until }}</td><th>Issued on</th><td>{{ quotation.issued_on }}</td></tr>
   </table>
   {% if quotation.state_label %}<p class="qo-state">{{ quotation.state_label }}</p>{% endif %}

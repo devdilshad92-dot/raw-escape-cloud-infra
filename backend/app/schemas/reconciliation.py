@@ -49,6 +49,10 @@ class ReceivableRow(CamelModel):
     total_paise: int
     paid_paise: int
     balance_paise: int
+    # From the agreed payment schedule, when it is in good order; otherwise empty.
+    next_due_on: date | None = None
+    next_due_paise: int = 0
+    overdue_paise: int = 0
 
 
 class ReceivablesResponse(CamelModel):

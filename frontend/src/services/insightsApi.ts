@@ -9,6 +9,7 @@ import type {
   InsightsConfig,
   LeaderSuggestion,
   LeadPrioritiesResponse,
+  TodaySnapshot,
   TripQuality,
   WaitlistMatch,
 } from '../types/insights';
@@ -37,6 +38,7 @@ export const fetchProjections = get<DepartureProjection[]>(
   '/insights/projections',
   'Unable to load the profit forecasts.',
 );
+export const fetchToday = get<TodaySnapshot>('/insights/today', 'Unable to load today’s figures.');
 export const fetchDemand = get<DemandResponse>('/insights/demand', 'Unable to load demand.');
 export const fetchWaitlistMatches = get<WaitlistMatch[]>(
   '/insights/waitlist-matches',

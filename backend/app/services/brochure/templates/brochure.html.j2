@@ -19,6 +19,7 @@
       {% if site.title %}<span class="brand-name">{{ site.title }}</span>{% endif %}
     </div>
     <div class="cover-title-block">
+      {% include "client_mark.html.j2" %}
       {% if prepared_for %}<p class="prepared-for">Prepared for {{ prepared_for }}</p>{% endif %}
       <p class="eyebrow">{{ trip.location }}</p>
       <h1 class="cover-title">{{ trip.title }}</h1>
@@ -67,7 +68,7 @@
   </section>
   {% endif %}
 
-  {% if price.group_size or custom_note_paragraphs %}
+  {% if price.group_size or price.tiers or custom_note_paragraphs %}
   <section class="block quote">
     <h2 class="section-title">Your Quote</h2>
     {% if price.group_size %}
@@ -77,6 +78,7 @@
       <tr class="quote-total"><th>Group total</th><td>{{ price.group_total }}</td></tr>
     </table>
     {% endif %}
+    {% include "price_tiers.html.j2" %}
     {% for paragraph in custom_note_paragraphs %}<p class="note">{{ paragraph }}</p>{% endfor %}
   </section>
   {% endif %}

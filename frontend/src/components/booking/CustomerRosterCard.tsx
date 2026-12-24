@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
-import { saveCustomerRoster } from '../../services/bookingApi';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { fetchBookingByReference, saveCustomerRoster } from '../../services/bookingApi';
+import { isRosterStale, ROSTER_RELOAD_FAILED } from '../../utils/rosterRevision';
 import { TravelerIdPhotoUpload } from './TravelerIdPhotoUpload';
 import type { BookingReservation, IdProofType } from '../../types/booking';
 
@@ -43,7 +44,30 @@ interface CustomerRosterCardProps {
  * keeps it. Forest permit status is shown read-only.
  */
 export function CustomerRosterCard({ booking, shareToken, onUpdated }: CustomerRosterCardProps) {
-  const [rows, setRows] = useState<RosterRow[]>(() => rowsFromBooking(booking));
+  const [rows, setRowsState] = useState<RosterRow[]>(() => rowsFromBooking(booking));
+  // The revision the editable rows were built from: sent back so a stale form is refused.
+  const [baseRevision, setBaseRevision] = useState<number>(booking.rosterRevision ?? 0);
+  const [stale, setStale] = useState(false);
+  const [reloading, setReloading] = useState(false);
+  const dirtyRef = useRef(false);
+  const setRows: typeof setRowsState = (next) => {
+    dirtyRef.current = true;
+    setRowsState(next);
+  };
+  const rebuild = (next: BookingReservation) => {
+    dirtyRef.current = false;
+    setRowsState(rowsFromBooking(next));
+    setBaseRevision(next.rosterRevision ?? 0);
+  };
+  // Another card on this page saved (for example the safety profile): follow it when
+  // nothing has been typed here, so this form does not go stale for no reason.
+  useEffect(() => {
+    if (!dirtyRef.current && !stale) {
+      setRowsState(rowsFromBooking(booking));
+      setBaseRevision(booking.rosterRevision ?? 0);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [booking.rosterRevision]);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -82,14 +106,31 @@ export function CustomerRosterCard({ booking, shareToken, onUpdated }: CustomerR
           idProofNumber: r.idProofNumber.trim() || null,
         })),
         shareToken,
+        baseRevision,
       );
-      setRows(rowsFromBooking(updated));
+      rebuild(updated);
       setSaved(true);
       onUpdated(updated);
     } catch (err) {
+      setStale(isRosterStale(err));
       setError(err instanceof Error ? err.message : 'Unable to save your group details.');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleReload = async () => {
+    setReloading(true);
+    try {
+      const fresh = await fetchBookingByReference(booking.publicReference, { token: shareToken });
+      rebuild(fresh);
+      setStale(false);
+      setError(null);
+      onUpdated(fresh);
+    } catch {
+      setError(ROSTER_RELOAD_FAILED);
+    } finally {
+      setReloading(false);
     }
   };
 
@@ -233,6 +274,16 @@ export function CustomerRosterCard({ booking, shareToken, onUpdated }: CustomerR
           <p role="alert" className="text-sm font-medium text-red-700">
             {error}
           </p>
+        )}
+        {stale && (
+          <button
+            type="button"
+            onClick={() => void handleReload()}
+            disabled={reloading}
+            className="min-h-[44px] rounded-full border border-primary px-4 text-sm font-semibold text-primary disabled:opacity-50"
+          >
+            Reload latest
+          </button>
         )}
         {saved && !error && (
           <p role="status" className="text-sm font-medium text-secondary">

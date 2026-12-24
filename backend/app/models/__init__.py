@@ -51,6 +51,7 @@ from app.models.certificate import TrekCertificate
 from app.models.cms_depth import (
     BrochureDraft,
     BrochurePreset,
+    BrochureShareLink,
     ContentPage,
     ContentPageKind,
     ContentPageStatus,
@@ -88,6 +89,7 @@ from app.models.finance import (
     ReimbursementMethod,
 )
 from app.models.form_option import FormOption, FormOptionGroup
+from app.models.invitation import TravelerInvitation
 from app.models.location import (
     Location,
     LocationLink,
@@ -105,7 +107,14 @@ from app.models.messaging import (
     MessageTemplate,
     MessageTemplateKind,
 )
+from app.models.organization import (
+    CONTACT_CHANNELS,
+    ORGANIZATION_TYPES,
+    Organization,
+    OrganizationContactNote,
+)
 from app.models.payment import Payment, PaymentPurpose, Refund, WebhookEvent
+from app.models.payment_milestone import BookingPaymentMilestone
 from app.models.portal import ChangeRequest, ChangeRequestKind, ChangeRequestStatus
 from app.models.productivity import (
     AdminNotification,
@@ -123,8 +132,10 @@ from app.models.quotation import (
     QuotationVersion,
 )
 from app.models.review import Review
+from app.models.seat_hold import SEAT_HOLD_STATUSES, SeatHold
 from app.models.settings import SiteSettings
 from app.models.social_gallery import SocialGalleryItem
+from app.models.split_payment import BookingShare, PaymentAllocation
 from app.models.staff_ops import AdminNotificationPref, StaffTimeOff
 from app.models.travel_credit import (
     BookingTransfer,
@@ -134,6 +145,7 @@ from app.models.travel_credit import (
     TravelCreditEntry,
     TravelCreditEntryKind,
 )
+from app.models.traveler_substitution import TravelerSubstitution
 from app.models.trek_template import TrekTemplate
 from app.models.trip import TrailCondition, Trip, TripAvailability, trip_categories
 from app.models.trip_question import TripQuestion
@@ -202,11 +214,13 @@ __all__ = [
     "BatchVehicle",
     "BatchWaitlistEntry",
     "Booking",
+    "BookingShare",
     "BookingSource",
     "BookingStatus",
     "BookingStatusHistory",
     "BrochureDownloadDaily",
     "BrochureDraft",
+    "BrochureShareLink",
     "BrochurePreset",
     "PaymentOption",
     "Category",
@@ -253,6 +267,7 @@ __all__ = [
     "MessageTemplate",
     "MessageTemplateKind",
     "Payment",
+    "PaymentAllocation",
     "PaymentPurpose",
     "PromoCode",
     "PromoDiscountType",
@@ -264,11 +279,20 @@ __all__ = [
     "Redirect",
     "Refund",
     "Review",
+    "SEAT_HOLD_STATUSES",
     "SavedReport",
+    "SeatHold",
+    "Organization",
+    "ORGANIZATION_TYPES",
+    "TravelerSubstitution",
+    "OrganizationContactNote",
+    "CONTACT_CHANNELS",
+    "BookingPaymentMilestone",
     "SiteSettings",
     "SocialGalleryItem",
     "TimestampMixin",
     "Traveler",
+    "TravelerInvitation",
     "TrekCertificate",
     "TrailCondition",
     "TrekTemplate",

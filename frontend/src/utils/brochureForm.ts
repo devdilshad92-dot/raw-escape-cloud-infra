@@ -1,5 +1,6 @@
 import type {
   AdminBrochureRequest,
+  BrochureAudience,
   BrochureCoverLayout,
   BrochureExportProfile,
   BrochureSectionKey,
@@ -31,6 +32,35 @@ export interface BrochureBatchDraft {
   label: string;
 }
 
+export interface BrochurePriceTierDraft {
+  key: number;
+  minPeople: string;
+  priceInr: string;
+}
+
+export const MAX_PRICE_TIERS = 6;
+
+export const BROCHURE_AUDIENCES: { value: BrochureAudience; label: string }[] = [
+  { value: 'retail', label: 'Individual travellers' },
+  { value: 'college', label: 'College' },
+  { value: 'corporate', label: 'Company' },
+  { value: 'private', label: 'Private group' },
+];
+
+/** A group's brochure starts without public dates, whose seats and prices are not theirs. */
+export function withAudience(
+  form: BrochureFormState,
+  audience: BrochureAudience,
+): BrochureFormState {
+  const wasGroup = form.audience !== 'retail';
+  const isGroup = audience !== 'retail';
+  return {
+    ...form,
+    audience,
+    toggles: wasGroup === isGroup ? form.toggles : { ...form.toggles, showBatches: !isGroup },
+  };
+}
+
 export interface BrochureFormState {
   template: BrochureTemplateKey;
   coverLayout: BrochureCoverLayout;
@@ -52,6 +82,9 @@ export interface BrochureFormState {
   customPriceInr: string;
   customOriginalPriceInr: string;
   groupSize: string;
+  audience: BrochureAudience;
+  clientLogoUrl: string;
+  priceTiers: BrochurePriceTierDraft[];
   customNote: string;
   batchDates: BrochureBatchDraft[];
   toggles: Record<BrochureSectionToggle, boolean>;
@@ -120,6 +153,9 @@ export function initialBrochureForm(
     customPriceInr: '',
     customOriginalPriceInr: '',
     groupSize: '',
+    audience: 'retail',
+    clientLogoUrl: '',
+    priceTiers: [],
     customNote: '',
     batchDates: [],
     toggles: {
@@ -167,6 +203,13 @@ export function brochureFormFromRequest(
     customPriceInr: text(config.customPriceInr),
     customOriginalPriceInr: text(config.customOriginalPriceInr),
     groupSize: text(config.groupSize),
+    audience: config.audience ?? 'retail',
+    clientLogoUrl: config.clientLogoUrl ?? '',
+    priceTiers: (config.priceTiers ?? []).map((tier, index) => ({
+      key: -1 - index,
+      minPeople: String(tier.minPeople),
+      priceInr: String(tier.priceInr),
+    })),
     customNote: config.customNote ?? '',
     batchDates: (config.customBatchDates ?? []).map((row, index) => ({
       // Negative keys never meet the studio's own counter for added rows.
@@ -272,6 +315,47 @@ export function buildBrochureRequest(form: BrochureFormState): BrochureFormResul
   if (group === 'invalid' || group === 0 || (typeof group === 'number' && group > BROCHURE_LIMITS.maxGroupSize)) {
     errors.groupSize = `Enter 1–${BROCHURE_LIMITS.maxGroupSize} travellers.`;
   } else if (group !== null) request.groupSize = group;
+
+  if (form.audience !== 'retail') request.audience = form.audience;
+
+  const logo = form.clientLogoUrl.trim();
+  if (logo) {
+    if (!/^https:\/\/[^\s/]+\/?\S*$/i.test(logo)) {
+      errors.clientLogoUrl = 'Use an https:// image URL.';
+    } else if (logo.length > BROCHURE_LIMITS.maxCoverUrl) errors.clientLogoUrl = 'URL is too long.';
+    else request.clientLogoUrl = logo;
+  }
+
+  const tierRows = form.priceTiers.filter((tier) => tier.minPeople.trim() || tier.priceInr.trim());
+  if (tierRows.length > 0) {
+    const tiers = tierRows.map((tier) => ({
+      minPeople: parseWholeNumber(tier.minPeople),
+      priceInr: parseWholeNumber(tier.priceInr),
+    }));
+    const valid = tiers.every(
+      (tier) =>
+        typeof tier.minPeople === 'number' &&
+        tier.minPeople >= 1 &&
+        tier.minPeople <= BROCHURE_LIMITS.maxGroupSize &&
+        typeof tier.priceInr === 'number' &&
+        tier.priceInr >= 1 &&
+        tier.priceInr <= BROCHURE_LIMITS.maxPriceInr,
+    );
+    const sizes = tiers.map((tier) => Number(tier.minPeople));
+    if (!valid) errors.priceTiers = 'Each group price needs a group size and a whole rupee amount.';
+    else if (sizes.some((size, index) => index > 0 && size <= sizes[index - 1])) {
+      errors.priceTiers = 'List group sizes from smallest to largest.';
+    } else if (price !== null) {
+      errors.priceTiers = 'Use either one quoted price or group prices, not both.';
+    } else if (typeof group === 'number' && group < sizes[0]) {
+      errors.priceTiers = 'The group is smaller than the first group price.';
+    } else {
+      request.priceTiers = tiers.map((tier) => ({
+        minPeople: Number(tier.minPeople),
+        priceInr: Number(tier.priceInr),
+      }));
+    }
+  }
 
   const note = form.customNote.trim();
   if (note) {

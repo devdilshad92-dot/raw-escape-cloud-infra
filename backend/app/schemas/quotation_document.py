@@ -89,6 +89,7 @@ class QuotationDocument(CamelModel):
     start_date: date | None = None
     end_date: date | None = None
     seat_count: int
+    complimentary_seats: int = 0
     options: list[DocumentOption]
     note: str = ""
     itinerary: list[DocumentDay] = Field(default_factory=list)

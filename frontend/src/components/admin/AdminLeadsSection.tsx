@@ -31,6 +31,7 @@ import { formatDateTimeIst, formatIsoDate, todayIst } from '../../utils/batchLif
 import { saveBlob } from '../../utils/download';
 import { DEFAULT_PAGE_SIZE, paginateItems, TablePagination } from './TablePagination';
 import { MessageTemplatePicker } from './messaging/MessageTemplatePicker';
+import { LeadOrganizationLink } from './organizations/LeadOrganizationLink';
 
 const NO_TRIPS: AdminTrip[] = [];
 
@@ -425,9 +426,18 @@ export function AdminLeadsSection({
     const details = [
       lead.interestedTripSlug,
       monthName(lead.preferredMonth),
-      lead.groupSize ? `Group ${lead.groupSize}` : null,
+      lead.headcount ? null : lead.groupSize ? `Group ${lead.groupSize}` : null,
       CHANNEL_LABELS[lead.sourceChannel] ?? lead.sourceChannel,
     ].filter(Boolean);
+    const conflictLine = lead.agentNotes
+      ?.split('\n')
+      .find((line) => line.includes('Confirm the headcount.'));
+    const orgBadge =
+      lead.organizationType === 'COLLEGE'
+        ? 'College'
+        : lead.organizationType === 'COMPANY'
+          ? 'Company'
+          : null;
     const notesChanged = (notes[lead.id] ?? '') !== (lead.agentNotes ?? '');
     const disabled = busyId === lead.id;
     const priority = priorities.get(lead.id);
@@ -449,6 +459,14 @@ export function AdminLeadsSection({
               >
                 {lead.leadScore}
               </span>
+              {conflictLine && (
+                <span
+                  title={conflictLine}
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-accent-ink"
+                >
+                  Headcount conflict
+                </span>
+              )}
               {renderFollowUpBadge(lead)}
               {priority && (
                 <span className="rounded-full bg-admin-green-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-admin-green-800">
@@ -456,6 +474,27 @@ export function AdminLeadsSection({
                 </span>
               )}
             </div>
+            {lead.organization && (
+              <p className="flex flex-wrap items-center gap-1.5 text-xs text-admin-gray-800">
+                <span className="font-semibold">{lead.organization}</span>
+                {orgBadge && (
+                  <span className="rounded-full border border-champagne/60 bg-admin-gray-50 px-2 py-0.5 text-[11px] font-medium text-admin-gray-700">
+                    {orgBadge}
+                  </span>
+                )}
+              </p>
+            )}
+            {(lead.organization || lead.organizationType || lead.organizationId) && (
+              <LeadOrganizationLink
+                lead={lead}
+                getToken={getToken}
+                onLinked={(organizationId) =>
+                  setLeads((prev) =>
+                    prev.map((item) => (item.id === lead.id ? { ...item, organizationId } : item)),
+                  )
+                }
+              />
+            )}
             {priority && (
               <p className="text-xs text-admin-gray-600">
                 {priority.parts
@@ -467,7 +506,16 @@ export function AdminLeadsSection({
             <p className="font-mono text-xs tabular-nums text-admin-gray-500">
               {lead.phone} · {formatDateTimeIst(lead.createdAt)}
             </p>
-            <p className="font-body text-xs text-admin-gray-600">{details.join(' · ')}</p>
+            <p className="font-body text-xs text-admin-gray-600">
+              {lead.headcount ? (
+                <>
+                  <span className="tabular-nums font-medium">{lead.headcount} people</span>
+                  {details.length > 0 ? ` · ${details.join(' · ')}` : null}
+                </>
+              ) : (
+                details.join(' · ')
+              )}
+            </p>
             {lead.status === 'CLOSED' && lead.lostReason && (
               <p className="text-xs text-admin-gray-600">
                 <span className="font-semibold">Closed reason:</span> {lead.lostReason}
@@ -579,6 +627,23 @@ export function AdminLeadsSection({
                 if (e.target.validity.badInput || (next && next < '2000')) return;
                 if (next === (lead.followUpOn ?? '')) return;
                 void saveLead(lead, { followUpOn: next || null });
+              }}
+              className="min-h-[44px] rounded-lg border border-admin-gray-200 bg-white px-2.5 text-base text-admin-gray-900 md:min-h-[38px] md:text-sm"
+            />
+          </label>
+          <label className="flex flex-col gap-1 sm:col-span-2">
+            <span className="text-[11px] font-medium text-admin-gray-500">Next action</span>
+            <input
+              aria-label={`Next action for ${lead.fullName}`}
+              key={`${lead.nextAction ?? ''}-${dateResetKey}`}
+              defaultValue={lead.nextAction ?? ''}
+              maxLength={200}
+              disabled={disabled}
+              placeholder="For example: send the HOD a 2-day option"
+              onBlur={(e) => {
+                const next = e.target.value.trim();
+                if (next === (lead.nextAction ?? '')) return;
+                void saveLead(lead, { nextAction: next || null });
               }}
               className="min-h-[44px] rounded-lg border border-admin-gray-200 bg-white px-2.5 text-base text-admin-gray-900 md:min-h-[38px] md:text-sm"
             />

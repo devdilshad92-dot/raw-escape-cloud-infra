@@ -15,6 +15,7 @@ export function formatDateRange(startDate: string, endDate: string): string {
     month: 'short',
     year: 'numeric',
   });
+  if (startDate === endDate) return formatter.format(start);
   return `${formatter.format(start)} – ${formatter.format(end)}`;
 }
 

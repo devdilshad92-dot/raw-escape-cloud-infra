@@ -73,6 +73,7 @@ class LeadReceivedResponse(CamelModel):
 
 class AdminLeadResponse(CamelModel):
     organization: str | None = None
+    organization_id: uuid.UUID | None = None
     organization_type: str | None = None
     headcount: int | None = None
     id: uuid.UUID
@@ -89,6 +90,7 @@ class AdminLeadResponse(CamelModel):
     assignee_admin_id: uuid.UUID | None = None
     assignee_name: str | None = None
     follow_up_on: date | None = None
+    next_action: str | None = None
     lost_reason: str | None = None
     customer_id: uuid.UUID | None = None
     google_sheet_synced_at: datetime | None
@@ -113,6 +115,10 @@ class AdminLeadUpdateRequest(CamelModel):
     agent_notes: str | None = Field(default=None, max_length=2000)
     assignee_admin_id: uuid.UUID | None = None
     follow_up_on: date | None = None
+    # Send null or "" to clear.
+    next_action: str | None = Field(default=None, max_length=200)
     lost_reason: str | None = Field(default=None, max_length=200)
 
-    _notes = field_validator("agent_notes", "lost_reason", mode="before")(_blank_to_none)
+    _notes = field_validator("agent_notes", "lost_reason", "next_action", mode="before")(
+        _blank_to_none
+    )

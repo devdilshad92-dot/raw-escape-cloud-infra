@@ -193,6 +193,8 @@ before messages can be sent.
 | POST | `/api/public/payments/order` | `token` or `email` query | 201 | `PaymentOrderResponse` | Body `{ "bookingReference" }`. Creates a Razorpay order for the amount computed on the server |
 | POST | `/api/public/payments/verify` | `token` or `email` query | 200 | `PaymentVerifyResponse` | Body `{ "bookingReference", "razorpayOrderId", "razorpayPaymentId", "razorpaySignature" }`. Verifies the checkout signature |
 | POST | `/api/webhooks/razorpay` | `X-Razorpay-Signature` header | 200 | `WebhookProcessResponse` | Raw-body HMAC verification; idempotent by event ID |
+| GET | `/api/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=&hub.challenge=` | `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | 200 / 403 / 404 | plain text | Meta's subscription check: echoes `hub.challenge` when the token matches. 404 until both `WHATSAPP_APP_SECRET` and the verify token are set |
+| POST | `/api/webhooks/whatsapp` | `X-Hub-Signature-256` header | 200 / 400 / 401 / 404 / 413 | `{ status, applied, duplicates, ignored, optedOut }` | 404 until `WHATSAPP_APP_SECRET` is set. HMAC-SHA256 of the raw body with the app secret; bodies over 1 MB are refused. Status updates (`sent`, `delivered`, `read`, `failed`) for messages we sent move `message_log.delivery_status` forward only; each status is recorded once in `webhook_events` (provider `whatsapp`). A text reply of STOP, UNSUBSCRIBE, STOP ALL or OPT OUT withdraws the customer's marketing consent (`OPT_OUT`). Message text is never stored |
 | GET | `/api/admin/payments/webhooks` | Bearer: `finance_manager` | 200 / 422 | `WebhookHistoryResponse` | Query `status`, `type`, `days` (1–365), `page`, `pageSize` (max 100). Returns `lastReceivedAt` and `items` (`provider`, `eventType`, `status`, `receivedAt`, `eventIdSuffix` = last 8 chars). No payloads or customer data. Note: only accepted unique deliveries (`PROCESSED` or `IGNORED`) are stored; bad signatures, malformed bodies and duplicates are not recorded |
 | POST | `/api/admin/bookings/{bookingId}/refund` | Bearer: `finance_manager` | 202 | `RefundResponse` | Required `Idempotency-Key` header (8–64 letters, numbers, `-`, `_`). Body `{ "amountPaise"?, "reason", "paymentId"?, "keepSeats"?, "cancellationId"? }`; omitting `amountPaise` requests a full refund. Omit `paymentId` for the booking payment, or pass a captured `BALANCE` or `ADDONS` payment ID |
 
@@ -378,10 +380,10 @@ resuming restores them. The same flags are returned by `GET /api/admin/online-bo
 | --- | --- | --- | --- | --- | --- |
 | GET / PUT | `/api/admin/loyalty/settings` | `super_admin` only | 200 / 403 / 422 | `LoyaltyConfig` | Off by default. `maxRedeemPercent` must be at least 1 when the programme is on and `inrPerPoint` is above 0 |
 | POST | `/api/admin/loyalty/customers/{customerId}/adjust` | `super_admin` only | 200 / 404 / 409 | `LoyaltyAdjustResponse` | Body `{ "points": int (not 0), "note": string }`; 409 if the balance would go below zero |
-| GET | `/api/admin/message-templates?kind=&activeOnly=` | `operations_manager`, `trek_leader` | 200 | `MessageTemplateResponse[]` | |
-| POST | `/api/admin/message-templates` | `operations_manager` | 201 / 422 | `MessageTemplateResponse` | `CAMPAIGN` templates must use `{{link}}` and may also use `{{name}}`. Other kinds use `{{name}}`, `{{trip}}`, `{{date}}`, `{{reference}}`, `{{balance}}` |
+| GET | `/api/admin/message-templates?kind=&activeOnly=&language=` | `operations_manager`, `trek_leader` | 200 | `MessageTemplateResponse[]` | `language` is `en` or `ml` and filters the list |
+| POST | `/api/admin/message-templates` | `operations_manager` | 201 / 422 | `MessageTemplateResponse` | `CAMPAIGN` templates must use `{{link}}` and may also use `{{name}}`. Other kinds use `{{name}}`, `{{trip}}`, `{{date}}`, `{{reference}}`, `{{balance}}`. `language` is `en` (default) or `ml`; PATCH may change it but never to null |
 | PATCH / DELETE | `/api/admin/message-templates/{templateId}` | `operations_manager` | 200 / 204 / 404 / 409 | `MessageTemplateResponse` | 409 when changing the kind of, or deleting, a template that an unfinished campaign uses |
-| POST | `/api/admin/messages/log` | `operations_manager`, `trek_leader` (bookings on own departures only) | 201 / 403 / 404 / 409 / 422 | `MessageLogResponse` | Records that staff opened WhatsApp. The text is never stored. Needs `bookingId`, `leadId` or `customerId`. Campaign messages also need an `ACTIVE` campaign and current marketing consent, else 409 |
+| POST | `/api/admin/messages/log` | `operations_manager`, `trek_leader` (bookings on own departures only) | 201 / 403 / 404 / 409 / 422 | `MessageLogResponse` | Records that staff opened WhatsApp. The text is never stored. Needs `bookingId`, `leadId` or `customerId`. Campaign messages also need an `ACTIVE` campaign and current marketing consent, else 409. Optional `purpose` (`ABANDONED_CHECKOUT`, `REVIEW_REQUEST`, `BALANCE_REMINDER`, `ROSTER_REMINDER`, `DEPARTURE_UPDATE` with `bookingId`; `INACTIVE_CUSTOMER` with `customerId` only; `QUOTE_EXPIRING`) is stored on the row and checked: 409 `no_whatsapp_consent` when the booking had no WhatsApp opt-in or the customer opted out (for the three booking reminders only a WhatsApp STOP reply counts, not the campaign opt-out link), 409 `no_marketing_consent` for a quiet customer without consent, 409 `follow_up_not_due` when the booking is no longer unpaid, did not travel, has nothing left to pay, has every traveller complete, or has already departed; trek leaders get 403 |
 | POST | `/api/admin/campaigns/preview` | `operations_manager` | 200 | `CampaignPreviewResponse` | Counts customers in a segment |
 | GET / POST | `/api/admin/campaigns` | `operations_manager` | 200 / 201 / 422 | `CampaignResponse` | `templateId` is required and must be an active `CAMPAIGN` template |
 | PATCH | `/api/admin/campaigns/{campaignId}` | `operations_manager` | 200 / 404 / 422 | `CampaignResponse` | Name, segment, template or status (`DRAFT`, `ACTIVE`, `DONE`) |
@@ -764,17 +766,33 @@ Friends can send `referralCode` (or enter `SQUAD-...` in `promoCode`) on
 
 | Method | Path | Auth | Success | Response | Notes |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/api/admin/bookings/offline` | Bearer: `operations_manager`, `trek_leader` | 201 / 403 / 409 / 422 | `AdminBookingSummaryResponse` | Uses `SELECT ... FOR UPDATE` on batch; rejects overbook unless `allowOverbook: true` (requires `can_manage_batches` / ops; raises `totalSeats` and audits `batch.capacity_raised`) |
+| POST | `/api/admin/bookings/offline` | Bearer: `operations_manager`, `trek_leader` | 201 / 403 / 409 / 422 | `AdminBookingSummaryResponse` | Uses `SELECT ... FOR UPDATE` on batch; rejects overbook unless `allowOverbook: true` (requires `can_manage_batches` / ops; raises `totalSeats` and audits `batch.capacity_raised`); accepts optional `seatHoldId` to convert an active seat hold |
 | POST | `/api/admin/bookings/{bookingId}/record-payment` | Bearer: `operations_manager`, `finance_manager` | 200 / 404 / 409 | `AdminBookingSummaryResponse` | Partial or full offline balance collection (`CASH`, `UPI_DIRECT`, `BANK_TRANSFER`, `UPI`); 404 for out-of-scope `trek_leader` |
 | PATCH | `/api/admin/bookings/{bookingId}/check-in` | Bearer: `operations_manager`, `trek_leader` (own batches, else 404) | 200 / 404 / 409 | `AdminBookingSummaryResponse` | Body `{ "checkedIn": true \| false, "travelerId"?: uuid }`. With `travelerId` only that traveller changes and the booking is checked in once every seat has a checked-in traveller; without it booking and all travellers update together |
 | PATCH | `/api/admin/bookings/{bookingId}/forest-permit` | Bearer: `operations_manager`, `trek_leader` (own batches, else 404) | 200 / 404 | `AdminBookingSummaryResponse` | Body `{ "forestPermitTaken": true \| false, "travelerId"?: uuid }`. With `travelerId` only that traveller changes and the booking flag becomes true when every traveller has a permit; without it the booking and all travellers change together. Audited as `booking.forest_permit_updated` |
 | POST | `/api/admin/bookings/search`, `/bookings/export.xlsx`, `/bookings/export.pdf` | Same as the GET versions | 200 | Same as the GET versions | Body: `tripId`, `batchId`, `status`, `source`, `search`. Use these when there is typed text, so names and phones never reach access logs |
-| GET | `/api/admin/bookings/export.xlsx` | Bearer: `operations_manager`, `finance_manager` | 200 | `.xlsx` workbook | Filters: `batchId`, `status` (supports `DROPPED`), `source` (`ALL`\|`WEBSITE`\|`OFFLINE`), `search`; max 1,000 rows; formula-sanitized |
+| GET | `/api/admin/bookings/export.xlsx` | Bearer: `operations_manager`, `finance_manager` | 200 | `.xlsx` workbook | Filters: `batchId`, `status` (supports `DROPPED`), `source` (`ALL`\|`WEBSITE`\|`OFFLINE`), `search`; max 1,000 rows; formula-sanitized. Columns include Source (how the booking was made) and Enquiry Channel, First Contact (IST) and Organization (from the linked enquiry and organization; empty when none) |
 | GET | `/api/admin/bookings/export.pdf` | Bearer: `operations_manager`, `finance_manager`, `trek_leader` (requires `batchId` for own batch; else 422 / 404) | 200 / 404 / 422 | `application/pdf` | Print-ready A4 Trip Leader Field Manifest with emergency contacts, gear, and balance alerts |
 
 - Offline bookings (`bookingSource != "WEBSITE"`) are excluded from automatic reservation hold expiry and receive a random `passAccessToken` so `?token=...` pass links work without exposing unauthenticated PII.
 - `GET /api/system/telemetry` also returns `collectedRevenueInr` (sum of `CAPTURED` payments), `pendingBalanceDueInr` (sum of `balanceDueInr` on `CONFIRMED`/`COMPLETED` bookings), and `pdfRendererStatus` (`ok`, `fonts_missing`, `libraries_missing` or `render_failed`, from a one-line test render cached for 10 minutes per process; exception text is never returned). Access is limited to accounts with the `can_view_devops` flag (the hidden platform admin); Operations Managers and ordinary Super Admins are refused with 403, and their Overview tab falls back to locally computed figures. Public `/api/system/status` is unchanged.
 - `/api/public/settings` and `PUT /api/admin/settings` expose `whatsappTemplates` (`bookingConfirmed`, `balanceReminder`, `pickupDetails`, `certificateReady`).
+
+### Split payments (per-traveller balance collections)
+
+While a split is active, whole-balance collection endpoints (`balance-payment`, `record-payment`, public balance order) and seat cancellation/move previews and confirmations return `409` with code `split_active`. Responses set `Cache-Control: no-store` and never include traveller phone or email.
+
+| Method | Path | Auth | Success | Response | Notes |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/admin/bookings/{bookingId}/split` | Bearer: `operations_manager`, `finance_manager` | 200 / 404 | `SplitSummaryResponse` | Returns active round shares, per-share allocations, totals, and `closedRounds` |
+| POST | `/api/admin/bookings/{bookingId}/split` | Bearer: `operations_manager`, `finance_manager` | 201 / 404 / 409 | `SplitSummaryResponse` | Divides current `balanceDueInr` across `seatCount` (first `r` seats get `+1`); requires confirmed booking, `balanceDueInr > 0`, `seatCount >= 2`, and no active split |
+| POST | `/api/admin/bookings/{bookingId}/split/collections` | Bearer: `operations_manager`, `finance_manager` | 201 (200 replay) / 404 / 409 / 422 | `SplitSummaryResponse` | Requires `Idempotency-Key` header (8–64 chars). Body takes `method`, `payerLabel`, optional `reference`/`note`, and either `allocations` or `spreadAmountInr`. Creates one captured `BALANCE` `Payment` with allocation rows |
+| POST | `/api/admin/bookings/{bookingId}/split/end` | Bearer: `operations_manager`, `finance_manager` | 200 / 404 / 409 | `SplitSummaryResponse` | Marks all `ACTIVE` shares `CLOSED` (clearing any `pay_token_hash`) while keeping payment and allocation history |
+| POST | `/api/admin/bookings/{bookingId}/split/shares/{shareId}/link` | Bearer: `operations_manager`, `finance_manager` | 200 / 404 / 409 | `ShareLinkOut` | Issues (or replaces) a private online payment link (`/pay#t=...`) for one active owing share; audits `split.link_created` |
+| POST | `/api/admin/bookings/{bookingId}/split/links` | Bearer: `operations_manager`, `finance_manager` | 200 / 404 / 409 | `ShareLinksResponse` | Issues (or replaces) private online payment links for every active owing share (up to 500) in one transaction |
+| POST | `/api/public/share-payments/resolve` | Public (rate limited; token in JSON body) | 200 / 404 | `SharePaymentPublic` | Returns only that share's trip, dates, label, amount, paid, due, expiry, and pending flag (no booking ref, lead contact, or roster) |
+| POST | `/api/public/share-payments/order` | Public (rate limited; token in JSON body) | 200 / 404 / 409 | `PaymentOrderResponse` | Creates or reuses a Razorpay order for the share's exact remaining due (`409` if due is 0 or an `AUTHORIZED` payment exists) |
+| POST | `/api/public/share-payments/verify` | Public (token in JSON body) | 200 / 401 / 404 / 409 | `SharePaymentPublic` | Verifies Razorpay signature + gateway capture status, then idempotently allocates the payment and returns the refreshed share view |
 
 ### Hero carousel, motion preset and carousel layouts
 
@@ -1457,7 +1475,7 @@ Limits are set by `BROCHURE_RATE_LIMIT_MAX_ATTEMPTS` (default 10) per
 
 - Lead statuses: `NEW`, `CONTACTED`, `QUALIFIED`, `QUOTED`, `CONVERTED`, `CLOSED`.
 - `GET /api/admin/leads` supports `assignee=me|none|<uuid>` and `followUp=overdue|today|week` (IST calendar).
-- `PATCH /api/admin/leads/{leadId}` accepts `assigneeAdminId` (active staff only; notifies assignee if someone else), `followUpOn`, and `lostReason`. Transitioning into `CLOSED` requires `lostReason`; leaving `CLOSED` clears it.
+- `PATCH /api/admin/leads/{leadId}` accepts `assigneeAdminId` (active staff only; notifies assignee if someone else), `followUpOn`, `nextAction` (up to 200 characters; blank clears it), and `lostReason`. Transitioning into `CLOSED` requires `lostReason`; leaving `CLOSED` clears it.
 - `GET /api/admin/attention` adds `followups_due` (`medium`, tab `leads`) for `operations_manager` when open leads have `followUpOn <= today_ist()`.
 
 ### Quotations
@@ -1621,6 +1639,16 @@ Unfinished studio work, saved per trip and shared between staff. At most 30 per 
 | POST | `/api/admin/trips/{tripId}/brochure-drafts` | `content_manager`, `operations_manager` | 201 / 404 / 409 / 422 | `BrochureDraftResponse` | `name` and `config` (an `AdminBrochureRequest`) |
 | PUT | `/api/admin/trips/{tripId}/brochure-drafts/{draftId}` | `content_manager`, `operations_manager` | 200 / 404 / 409 / 422 | `BrochureDraftResponse` | Send the `version` you loaded; `409` when someone else saved first |
 | DELETE | `/api/admin/trips/{tripId}/brochure-drafts/{draftId}` | `content_manager`, `operations_manager` | 204 / 404 | — | |
+| GET | `/api/admin/trips/{tripId}/brochure-links` | `content_manager`, `operations_manager` | 200 / 404 | `BrochureLinkResponse[]` | Newest 50 with state, visits and downloads. Never returns the link itself |
+| POST | `/api/admin/trips/{tripId}/brochure-links` | `content_manager`, `operations_manager` | 201 / 403 / 404 / 409 / 422 / 503 | `BrochureLinkCreatedResponse` | `config`, `validDays` (1–90, default 14), optional `leadId` (not for `content_manager`). Freezes the PDF in private storage. `path` is returned once |
+| DELETE | `/api/admin/trips/{tripId}/brochure-links/{linkId}` | `content_manager`, `operations_manager` | 204 / 404 | — | The link stops at once |
+| POST | `/api/brochure-links/open` | Public, rate limited | 200 / 404 / 429 | `PublicBrochureLinkResponse` | `{token}` in the body. Reloads within 30 minutes count as one visit |
+| POST | `/api/brochure-links/pdf` | Public, rate limited | 200 / 404 / 429 / 503 | `application/pdf` | Unknown, expired and stopped links give the same 404 |
+
+The PDFs of expired and stopped links are deleted by the reservation worker; the counts stay.
+`AdminBrochureRequest` also takes `audience` (`retail`, `college`, `corporate`, `private`),
+`clientLogoUrl`, and `priceTiers` (up to 6 of `minPeople`, `priceInr`, smallest group first; not
+together with `customPriceInr`). With `groupSize`, the matching tier sets the printed total.
 
 After migration `af321bdec672`, draft responses include `history` with at
 most five previous configurations, newest first. Each has `version`, `savedAt`
@@ -1661,8 +1689,8 @@ All date buckets and range boundaries use India Standard Time (`Asia/Kolkata`). 
 
 | Method | Path | Role | Success | Response | Notes |
 | --- | --- | --- | --- | --- | --- |
-| GET | `/api/admin/analytics?from=&to=&compare=previous\|none` | `operations_manager`, `finance_manager` | 200 / 422 | `AnalyticsResponse` | Max 366 days; groups by `day` (≤62 days) or `month` (>62 days). Money fields are returned only when `moneyVisible` is `true` (`super_admin`, `finance_manager`, or `can_manage_expenses` override) |
-| GET | `/api/admin/analytics/export.xlsx?from=&to=&compare=previous\|none` | `operations_manager`, `finance_manager` | 200 / 422 | `.xlsx` workbook | Formula-sanitized multi-sheet export (`Summary`, `Series`, `Sources`, `Leads`, `Occupancy`, `Top Trips`). Omits money columns when `moneyVisible` is `false` |
+| GET | `/api/admin/analytics?from=&to=&compare=previous\|none` | `operations_manager`, `finance_manager` | 200 / 422 | `AnalyticsResponse` | Max 366 days; groups by `day` (≤62 days) or `month` (>62 days). Money fields are returned only when `moneyVisible` is `true` (`super_admin`, `finance_manager`, or `can_manage_expenses` override). `attribution` follows enquiries created in the range, by first-contact channel: opened brochure (private links only), quoted, opened, accepted, booked and net captured money. Each enquiry counts once per step. A booking is credited to its own enquiry, or its quotation's, when made within `windowDays` (90). Bookings with no enquiry are reported as `unknown…`. `brochureDownloads` is an anonymous total and is never joined to customers |
+| GET | `/api/admin/analytics/export.xlsx?from=&to=&compare=previous\|none` | `operations_manager`, `finance_manager` | 200 / 422 | `.xlsx` workbook | Formula-sanitized multi-sheet export (`Summary`, `Series`, `Sources`, `Leads`, `Enquiry to revenue`, `Occupancy`, `Top Trips`). Omits money columns when `moneyVisible` is `false` |
 | GET | `/api/admin/analytics/saved-reports` | `operations_manager`, `finance_manager` | 200 | `SavedReportResponse[]` | Private to the calling admin |
 | POST | `/api/admin/analytics/saved-reports` | `operations_manager`, `finance_manager` | 201 / 409 / 422 | `SavedReportResponse` | Validated `config` JSON; max 20 per admin (`409` on overflow) |
 | DELETE | `/api/admin/analytics/saved-reports/{reportId}` | `operations_manager`, `finance_manager` | 204 / 404 | — | Owner only |
@@ -1935,6 +1963,12 @@ There is no template apply endpoint.
   an earlier cancellation charge stay paid on the first booking.
 - Confirming sends the previewed figures back. If they changed meanwhile, the answer is 409.
 
+## Live seats on the trek page
+
+- `GET /api/public/trips/{slug}` returns `availabilityVersion`.
+- `GET /api/public/trips/{slug}/availability?since={version}` answers `{ "version" }` as soon as public seats, prices, dates or the trek itself change, or after about 10 seconds with the same version. When the version differs, load the trek again.
+- Each server process runs one small query a second for all waiting pages, and none when nobody waits. Above 500 waiting pages per process the answer is 503 `live_updates_busy`; the page then checks every 20 seconds. A proxy in front of the API must allow requests of at least 15 seconds.
+
 ## Refund rules for customers
 
 - `GET /api/public/trips/{slug}/refund-rules`: the policy in force, or `null`.
@@ -1948,8 +1982,13 @@ There is no template apply endpoint.
 | GET, PUT | `/api/admin/insights-settings` | super admin |
 | GET | `/api/admin/insights/projections` | ops, finance (expense permission) |
 | GET, PUT | `/api/admin/batches/{batchId}/cost-estimates` | ops, finance (expense permission) |
+| GET | `/api/admin/insights/today` | ops, finance (`money` is null for ops) |
 | GET | `/api/admin/insights/demand` | ops, finance |
 | GET | `/api/admin/insights/waitlist-matches`, `/lead-priorities`, `/follow-ups` | ops |
+
+`today` counts by the Indian calendar day. Money is captured payments and processed refunds in paise. Seats cover departures in the next 30 days, without cancelled departures or blocked seats. `groups` covers enquiries from an organization or for 21 or more people, and sent quotes that have not expired.
+
+Each follow-up also carries `bookingId`, `customerId` (the surviving profile), `leadId`, `canWhatsapp`, `consentNote`, `templateVars` (`name`, `trip`, `date`, `reference`) and `lastMessagedAt` (the newest message logged with that purpose). Abandoned checkouts without consent stay in the list with `canWhatsapp: false` so staff can call. Kinds also include `BALANCE_REMINDER` (an overdue or next instalment within `balanceReminderDays`, or the balance when the departure is that close; `templateVars.balance`), `ROSTER_REMINDER` (travellers without name and ID within `rosterReminderDays` of departure) and `DEPARTURE_UPDATE` (within `departureUpdateDays`). The three new `InsightsConfig` fields default to 7, 14 and 2 days; at most 300 bookings per list.
 | GET | `/api/admin/finance/review`, `/api/admin/finance/cash-flow` | finance |
 | GET | `/api/admin/batches/{batchId}/leader-suggestions` | ops |
 | GET | `/api/admin/data-quality` | ops, content |
@@ -1993,3 +2032,67 @@ Cancelling a whole booking gives back all uncollected gear at full price, whatev
 ### Invoice signature and stamp
 
 Super admin only: `POST /admin/billing/images/{SIGNATURE|STAMP}` (multipart `file`, up to 2 MB) and `GET /admin/billing/images/{id}`. Images are stored in the database, never in public media. Save the id in `PUT /admin/billing/settings` as `signatureImageId` or `stampImageId`, with optional `signatoryName` and `signatoryTitle`. Only documents issued after that carry them, and drafts never do.
+
+### Seat holds (group reservations)
+
+All routes live under `/api/admin/seat-holds` with an admin bearer token and camelCase JSON. Each response returns a `SeatHold` object (`id`, `batchId`, `batchCode`, `tripTitle`, `startDate`, `label`, `seats`, `status`: `ACTIVE` \| `RELEASED` \| `EXPIRED` \| `CONVERTED`, `expiresAt`, `minutesLeft`, `leadId`, `quotationId`, `note`, `createdByAdminId`, `closedAt`, `convertedBookingId`, `createdAt`, `updatedAt`).
+
+| Method | Path | Success | Body / Query | Response |
+| --- | --- | --- | --- | --- |
+| GET | `/api/admin/seat-holds` | 200 | Query: optional `batchId`, `status` | `SeatHold[]` |
+| POST | `/api/admin/seat-holds` | 201 | `{ batchId, label, seats, expiresAt, leadId?, quotationId?, note? }` | `SeatHold` |
+| POST | `/api/admin/seat-holds/{id}/extend` | 200 | `{ expiresAt }` (ISO timestamp) | `SeatHold` |
+| POST | `/api/admin/seat-holds/{id}/release` | 200 | `{ reason }` (3–200 chars) | `SeatHold` |
+
+Listing is for `super_admin`, `operations_manager` and `finance_manager` (trek leaders get 403). Create, extend and release need batch management (`operations_manager` or the `MANAGE_BATCHES` override). Holds add to the batch's `blockedSeats`, so public seat counts drop at once. A hold must end in the future, at most 30 days ahead and no later than 00:00 IST on the start date. A hold past its `expiresAt` cannot be extended or converted, even before the expiry worker marks it `EXPIRED`. Moving a departure's start earlier than an active hold's end is refused with 409.
+
+Offline booking (`POST /api/admin/bookings/offline`) accepts an optional `seatHoldId` to convert an active hold into the booking. This needs batch management and access to the batch. The held seats return to the pool inside the same locked transaction, the hold becomes `CONVERTED`, and an idempotent replay leaves it untouched.
+
+### Roster revision (stale save protection)
+
+`AdminBookingSummary` and the public booking response carry `rosterRevision`. It goes up on every change to a booking's travellers: roster saves, safety profile, emergency contacts, invitation completions, forest-permit toggles, waiver birth dates, seat cancellations, moves and swaps. Editors send back the value they loaded as `expectedRosterRevision` on:
+
+- `PATCH /api/admin/bookings/{bookingId}/roster`
+- `PUT /api/public/bookings/{reference}/roster`
+- `PUT /api/public/bookings/{reference}/safety-profile`
+
+A different value returns **409** with code `roster_stale`; reload the booking and try again. These three routes keep working without the field for older clients. The swap route below requires it.
+
+### Traveller substitution
+
+| Method | Path | Auth | Success | Notes |
+| --- | --- | --- | --- | --- |
+| POST | `/api/admin/bookings/{bookingId}/travelers/{travelerId}/substitute` | Bearer: `operations_manager` (and super admin), batch access | 200 `AdminBookingSummaryResponse` / 403 / 404 / 409 / 422 | Body `{ fullName, phone?, dob?, gender?, reason (3–200), expectedRosterRevision }`. The old traveller is retired (no refund) and keeps their waiver, ID photo and links; the new person starts with nothing signed. Old invitation and pay links are revoked; an active split share moves to the new person. 409 when stale, within `SUBSTITUTION_CUTOFF_HOURS` (default 24) of 00:00 IST on the start date, after check-in or no-show, when a certificate exists, or while a share payment is authorizing or a share checkout opened in the last 30 minutes. `no-store` |
+| GET | `/api/admin/bookings/{bookingId}/substitutions` | same | 200 `[{ id, oldTravelerId, newTravelerId, oldName, newName, reason, adminName, createdAt }]` | Newest first; names only, no ID numbers or phones; the hidden platform admin is never named |
+
+### Organizations (colleges and companies)
+
+Read routes: `operations_manager`, `finance_manager` (and super admin). Write routes: `operations_manager` (and super admin). Trek leaders and content managers get 403. All responses are `no-store`.
+
+| Method | Path | Success | Notes |
+| --- | --- | --- | --- |
+| GET | `/api/admin/organizations?q=&kind=` | 200 `[OrganizationSummary]` | `{ id, name, kind (COLLEGE/COMPANY), city, leadCount, quotationCount, bookingCount, createdAt }`; up to 100, by name |
+| GET | `/api/admin/organizations/suggest?name=&kind=&city=` | 200 `[OrganizationSummary]` | Likely duplicates: same normalised name and type; a different city is not a duplicate |
+| POST | `/api/admin/organizations` | 201 `OrganizationSummary` / 409 `organization_duplicate` | Body `{ name, kind, city?, notes?, confirmNew? }`. Send `confirmNew: true` after staff confirm it is a different client |
+| GET | `/api/admin/organizations/{id}` | 200 `OrganizationDetail` / 404 | Adds `notes`, `bookings[]`, `seatsBooked` (CONFIRMED and PARTIALLY_REFUNDED only), `capturedPaise`, `refundedPaise` (PROCESSED refunds, reported apart) |
+| PATCH | `/api/admin/organizations/{id}` | 200 `OrganizationDetail` / 409 `organization_duplicate` | Body `{ name?, city?, notes?, confirmNew? }`; a rename into an existing name needs `confirmNew` |
+| PUT | `/api/admin/leads/{id}/organization` | 204 / 404 | Body `{ organizationId \| null }` |
+| PUT | `/api/admin/quotations/{id}/organization` | 204 / 404 / 409 | 409 when the quote's active booking belongs to another organization |
+| PATCH | `/api/admin/bookings/{id}/coordinator` | 200 `AdminBookingSummaryResponse` / 404 / 409 / 422 | Body `{ organizationId?, coordinatorName?, coordinatorPhone?, coordinatorEmail? }`; the coordinator is never added as a traveller; 409 when the booking's quotation belongs to another organization. The audit log records field names, never contact values |
+
+| GET | `/api/admin/organizations/{id}/timeline` | 200 `[OrganizationTimelineEvent]` / 404 | Newest first, up to 200: `{ at, kind (NOTE/ENQUIRY/QUOTATION/QUOTATION_ACCEPTED/BOOKING/PAYMENT), title, detail, channel, adminName, leadId, quotationId, bookingId }`. Enquiries show channel and headcount only, never names or phones. Payments are captured ones. The hidden platform admin is never named |
+| POST | `/api/admin/organizations/{id}/notes` | 201 `OrganizationTimelineEvent` / 404 / 409 / 422 | Write guard. Body `{ channel (WHATSAPP/INSTAGRAM/CALL/EMAIL/MEETING/OTHER), summary (2–1000), leadId?, bookingId? }`; 409 when the lead or booking belongs to another organization. The audit log records the channel only |
+
+`POST /api/admin/bookings/offline` also accepts `organizationId`, `coordinatorName`, `coordinatorPhone` and `coordinatorEmail`. The organization is the explicit choice, else the accepted quotation's, else the enquiry's; an explicit choice that contradicts the quotation is 409, and a trek leader sending `organizationId` gets 403. A replay of the same `Idempotency-Key` with a different organization or coordinator is 409. Booking responses include `organizationId` and the coordinator fields; quotation and lead responses include `organizationId`.
+
+### Payment schedule (instalments)
+
+Auth: `operations_manager`, `finance_manager` (and super admin). Trek leaders and content managers get 403. Responses are `no-store`. Amounts are whole rupees.
+
+| Method | Path | Success | Notes |
+| --- | --- | --- | --- |
+| GET | `/api/admin/bookings/{bookingId}/payment-schedule` | 200 `PaymentScheduleResponse` / 404 | `{ bookingId, revision, state (NONE/OK/NEEDS_REVIEW/NOT_ELIGIBLE), reviewReasons[], totalInr, coveredInr, balanceDueInr, scheduledInr, mismatchInr, milestones[], quotationSuggestion[] }`. Each milestone: `{ id, sequence, label, dueOn, amountInr, coveredInr, remainingInr, paymentStatus (UNPAID/PARTIAL/PAID), isOverdue, dueToday, afterDeparture }`. Coverage is `totalInr - balanceDueInr`, applied earliest first. While the state is not OK, `coveredInr`, `remainingInr` and `paymentStatus` are null. `quotationSuggestion` splits the accepted quotation's percentages over the booking total when there is no schedule yet |
+| PUT | `/api/admin/bookings/{bookingId}/payment-schedule` | 200 `PaymentScheduleResponse` / 404 / 409 / 422 | Body `{ milestones: [{ label, dueOn, amountInr }] (required, 0–6, due-date order), expectedRevision, reason (3–200) }`. An empty list removes the schedule. 422 `schedule_total_mismatch` when the amounts do not add up to the booking total. 409 `payment_schedule_stale` when the revision is old (a transfer to another departure also bumps it); 409 when the booking is not CONFIRMED, PARTIALLY_REFUNDED or COMPLETED. An identical resend changes nothing. Audited with reason, before/after and departure |
+
+`GET /api/admin/finance/receivables` rows also carry `nextDueOn`, `nextDuePaise` (all instalments due on that date) and `overduePaise`; they are empty when the schedule needs a review. The XLSX export adds the same three columns.
+

@@ -36,6 +36,9 @@ const UnsubscribePage = lazy(() =>
 const DocumentPage = lazy(() =>
   import('./pages/DocumentPage').then((m) => ({ default: m.DocumentPage })),
 );
+const BrochureLinkPage = lazy(() =>
+  import('./pages/BrochureLinkPage').then((module) => ({ default: module.BrochureLinkPage })),
+);
 const QuotationPage = lazy(() =>
   import('./pages/QuotationPage').then((module) => ({ default: module.QuotationPage })),
 );
@@ -47,6 +50,15 @@ const JournalIndexPage = lazy(() =>
 );
 const MyTripsPage = lazy(() =>
   import('./pages/MyTripsPage').then((m) => ({ default: m.MyTripsPage })),
+);
+const JoinInvitationPage = lazy(() =>
+  import('./pages/JoinInvitationPage').then((m) => ({ default: m.JoinInvitationPage })),
+);
+const WaitlistOfferPage = lazy(() =>
+  import('./pages/WaitlistOfferPage').then((m) => ({ default: m.WaitlistOfferPage })),
+);
+const SharePaymentPage = lazy(() =>
+  import('./pages/SharePaymentPage').then((m) => ({ default: m.SharePaymentPage })),
 );
 const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
@@ -106,11 +118,15 @@ export function AppRoutes() {
           <Route path="/verify-certificate/:code" element={<VerifyCertificatePage />} />
           <Route path="/unsubscribe" element={<UnsubscribePage />} />
           <Route path="/document" element={<DocumentPage />} />
+          <Route path="/brochure" element={<BrochureLinkPage />} />
           <Route path="/quotation" element={<QuotationPage />} />
           <Route path="/p/:slug" element={<PublicContentPage kind="LANDING" />} />
           <Route path="/journal" element={<JournalIndexPage />} />
           <Route path="/journal/:slug" element={<PublicContentPage kind="ARTICLE" />} />
           <Route path="/my-trips" element={<MyTripsPage />} />
+          <Route path="/join" element={<JoinInvitationPage />} />
+          <Route path="/waitlist-offer" element={<WaitlistOfferPage />} />
+          <Route path="/pay" element={<SharePaymentPage />} />
           <Route path="/admin/login" element={<AdminLoginPage />} />
           <Route
             path="/admin/dashboard"

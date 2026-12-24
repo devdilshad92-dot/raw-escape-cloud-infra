@@ -122,7 +122,17 @@ async def _record_lead(
         .order_by(EnquiryLead.created_at.desc())
         .limit(1)
     )
-    if existing is not None:
+    trip_compatible = existing is not None and (
+        existing.interested_trip_slug is None
+        or trip_slug is None
+        or existing.interested_trip_slug == trip_slug
+    )
+    org_compatible = existing is not None and (
+        existing.organization is None
+        or payload.organization is None
+        or existing.organization.casefold() == payload.organization.casefold()
+    )
+    if existing is not None and trip_compatible and org_compatible:
         # Keep the first answers; only fill gaps, and never downgrade the score.
         existing.full_name = existing.full_name or payload.full_name
         existing.interested_trip_slug = existing.interested_trip_slug or trip_slug
@@ -132,6 +142,15 @@ async def _record_lead(
         if existing.headcount is None and count is not None:
             existing.headcount = count
             existing.group_size = payload.group_size
+        elif existing.headcount is not None and count is not None and count != existing.headcount:
+            note_line = (
+                f"Repeat enquiry ({source_channel}) asked for {count} people; "
+                f"first enquiry said {existing.headcount}. Confirm the headcount."
+            )
+            if not existing.agent_notes:
+                existing.agent_notes = note_line
+            elif note_line not in existing.agent_notes:
+                existing.agent_notes = f"{existing.agent_notes}\n{note_line}"
         existing.group_size = existing.group_size or payload.group_size
         rescored = score_lead(
             trip_known=existing.interested_trip_slug is not None,
@@ -236,22 +255,44 @@ async def convert_leads_for_booking(
     raw_phone: str | None,
     *,
     customer_id: uuid.UUID | None = None,
-) -> None:
-    """Mark open leads with this phone CONVERTED. Runs inside the booking transaction."""
+    trip_slug: str | None = None,
+) -> list[uuid.UUID]:
+    """Mark open leads for this phone and trip (or untargeted) CONVERTED.
+
+    Runs inside the booking transaction and returns the converted lead ids.
+    """
     e164 = to_e164(raw_phone or "")
     if e164 is None:
-        return
+        return []
+    trip_filter = (
+        EnquiryLead.interested_trip_slug.is_(None)
+        if trip_slug is None
+        else or_(
+            EnquiryLead.interested_trip_slug == trip_slug,
+            EnquiryLead.interested_trip_slug.is_(None),
+        )
+    )
+    predicate = (
+        EnquiryLead.phone == e164,
+        EnquiryLead.status.in_(_OPEN_STATUSES),
+        trip_filter,
+    )
+    lead_ids = list((await db.scalars(select(EnquiryLead.id).where(*predicate))).all())
+    if not lead_ids:
+        return []
     values: dict[str, Any] = {
         "status": LeadStatus.CONVERTED.value,
         "updated_at": datetime.now(UTC),
     }
     if customer_id is not None:
         values["customer_id"] = customer_id
-    await db.execute(
+    result = await db.execute(
         update(EnquiryLead)
-        .where(EnquiryLead.phone == e164, EnquiryLead.status.in_(_OPEN_STATUSES))
+        .where(EnquiryLead.id.in_(lead_ids), *predicate)
         .values(**values)
+        .returning(EnquiryLead.id)
     )
+    return list(result.scalars().all())
 
 
 async def list_admin_leads(

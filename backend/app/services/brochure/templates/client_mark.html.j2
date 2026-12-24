@@ -1,0 +1,6 @@
+{% if images.client_logo or audience_label %}
+<div class="client-mark">
+  {% if images.client_logo %}<img class="client-logo" src="{{ images.client_logo }}" alt="{{ prepared_for or "Client logo" }}">{% endif %}
+  {% if audience_label %}<p class="client-audience">{{ audience_label }}</p>{% endif %}
+</div>
+{% endif %}

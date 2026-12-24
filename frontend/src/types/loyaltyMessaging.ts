@@ -36,6 +36,8 @@ export interface MessageTemplate {
   name: string;
   kind: MessageTemplateKind;
   body: string;
+  /** English or Malayalam. */
+  language?: TemplateLanguage;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -45,8 +47,16 @@ export interface MessageTemplateInput {
   name: string;
   kind: MessageTemplateKind;
   body: string;
+  language?: TemplateLanguage;
   isActive?: boolean;
 }
+
+export type TemplateLanguage = 'en' | 'ml';
+
+export const TEMPLATE_LANGUAGE_LABELS: Record<TemplateLanguage, string> = {
+  en: 'English',
+  ml: 'മലയാളം (Malayalam)',
+};
 
 export interface MessageLogInput {
   customerId?: string | null;
@@ -54,7 +64,18 @@ export interface MessageLogInput {
   leadId?: string | null;
   templateId?: string | null;
   campaignId?: string | null;
+  /** Set for a follow-up; the server checks consent for it before logging. */
+  purpose?: FollowUpPurpose | null;
 }
+
+export type FollowUpPurpose =
+  | 'ABANDONED_CHECKOUT'
+  | 'REVIEW_REQUEST'
+  | 'INACTIVE_CUSTOMER'
+  | 'QUOTE_EXPIRING'
+  | 'BALANCE_REMINDER'
+  | 'ROSTER_REMINDER'
+  | 'DEPARTURE_UPDATE';
 
 export interface MessageLogResponse {
   id: string;

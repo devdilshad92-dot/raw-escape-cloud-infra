@@ -26,12 +26,20 @@ export interface DeskPrefill {
   leadId?: string;
   /** Waitlist entry to remove after the booking is created. */
   waitlistId?: string;
+  /** Accepted quotation being converted at the desk (locks price, seats, and discounts). */
+  quotationId?: string;
+  quotationReference?: string;
+  quotationRevision?: number;
+  quoteTotalInr?: number;
+  complimentarySeats?: number;
 }
+
+export const MAX_STAFF_SEATS = 500;
 
 /** Lower bound of a lead's group-size bucket ("1", "2-3", "4-6", "7+"). */
 export function seatsFromGroupSize(groupSize: string | null): number {
   const n = Number.parseInt(groupSize ?? '', 10);
-  return Number.isFinite(n) && n > 0 ? Math.min(n, 20) : 1;
+  return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_STAFF_SEATS) : 1;
 }
 
 const LEAD_CHANNEL_SOURCE: Record<string, Exclude<BookingSource, 'WEBSITE'>> = {
@@ -63,7 +71,10 @@ export function leadToPrefill(
     phone: lead.phone,
     email: '',
     batchId: firstOpenBatch(batches, trip?.id),
-    seatCount: seatsFromGroupSize(lead.groupSize),
+    seatCount:
+      lead.headcount && lead.headcount > 0
+        ? Math.min(lead.headcount, MAX_STAFF_SEATS)
+        : seatsFromGroupSize(lead.groupSize),
     bookingSource: LEAD_CHANNEL_SOURCE[lead.sourceChannel] ?? 'WHATSAPP',
     referral: '',
     leadId: lead.id,
@@ -77,7 +88,7 @@ export function waitlistToPrefill(entry: AdminWaitlistEntry, nonce = Date.now())
     phone: entry.phone,
     email: entry.email,
     batchId: entry.batchId,
-    seatCount: Math.max(1, Math.min(entry.seatsRequested, 20)),
+    seatCount: Math.max(1, Math.min(entry.seatsRequested, MAX_STAFF_SEATS)),
     bookingSource: 'WHATSAPP',
     referral: '',
     waitlistId: entry.id,

@@ -135,6 +135,10 @@ export const BROCHURE_COPY_FIELDS: { key: keyof BrochureCopy; label: string; max
   { key: 'termsHeading', label: 'Terms heading', max: 80 },
   { key: 'closingHeading', label: 'Closing heading', max: 80 },
   { key: 'closingText', label: 'Closing line (optional)', max: 240 },
+  { key: 'collegeLabel', label: 'Cover line for colleges', max: 60 },
+  { key: 'corporateLabel', label: 'Cover line for companies', max: 60 },
+  { key: 'privateLabel', label: 'Cover line for private groups', max: 60 },
+  { key: 'priceTiersHeading', label: 'Group prices heading', max: 80 },
   { key: 'similarPropertyNote', label: 'Note under indicative stays', max: 200 },
 ];
 

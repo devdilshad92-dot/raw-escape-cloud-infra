@@ -1,7 +1,7 @@
 """Admin routes for message templates, message log, campaigns, and public opt-out."""
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -56,8 +56,9 @@ async def admin_list_message_templates(
     _admin: Annotated[AdminUser, Depends(_DESK_GUARD)],
     kind: Annotated[str | None, Query(max_length=20)] = None,
     active_only: Annotated[bool, Query(alias="activeOnly")] = False,
+    language: Annotated[Literal["en", "ml"] | None, Query()] = None,
 ) -> list[MessageTemplateResponse]:
-    return await list_message_templates(db, kind=kind, active_only=active_only)
+    return await list_message_templates(db, kind=kind, active_only=active_only, language=language)
 
 
 @admin_messaging_router.post(

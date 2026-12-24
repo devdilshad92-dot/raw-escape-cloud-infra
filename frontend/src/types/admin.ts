@@ -583,9 +583,12 @@ export interface AdminTravelerSummary {
 export interface AdminBookingSummary {
   id: string;
   publicReference: string;
+  /** Bumped on every traveller-list change; send it back to detect stale saves. */
+  rosterRevision?: number;
   batchId: string;
   status: string;
   seatCount: number;
+  complimentarySeats?: number;
   subtotalInr?: number;
   groupDiscountInr?: number;
   promoCode?: string | null;
@@ -618,6 +621,15 @@ export interface AdminBookingSummary {
   forestPermitTaken?: boolean;
   offlinePaymentNote?: string | null;
   recordedByAdminId?: string | null;
+  enquiryLeadId?: string | null;
+  quotationId?: string | null;
+  quotationReference?: string | null;
+  /** College or company the booking is for; null for retail bookings. */
+  organizationId?: string | null;
+  /** Organizer contact (may not travel); kept apart from the lead traveller. */
+  coordinatorName?: string | null;
+  coordinatorPhone?: string | null;
+  coordinatorEmail?: string | null;
   checkedInAt?: string | null;
   passAccessToken?: string | null;
   travelers?: AdminTravelerSummary[];
@@ -643,6 +655,7 @@ export interface AdminOfflineBookingCreateInput {
   bookingSource: Exclude<BookingSource, 'WEBSITE'>;
   leadReferralSource?: string | null;
   seatCount: number;
+  complimentarySeats?: number;
   leadName: string;
   leadEmail: string;
   leadPhone: string;
@@ -658,6 +671,13 @@ export interface AdminOfflineBookingCreateInput {
   offlinePaymentNote?: string | null;
   allowOverbook?: boolean;
   notes?: string | null;
+  enquiryLeadId?: string | null;
+  quotationId?: string | null;
+  seatHoldId?: string | null;
+  organizationId?: string | null;
+  coordinatorName?: string | null;
+  coordinatorPhone?: string | null;
+  coordinatorEmail?: string | null;
 }
 
 export interface AdminRecordPaymentInput {
@@ -695,6 +715,7 @@ export interface AdminBookingRosterUpdateInput {
   leadReferralSource?: string | null;
   forestPermitTaken?: boolean | null;
   travelers: AdminTravelerRosterItemInput[];
+  expectedRosterRevision?: number | null;
 }
 
 export type FinanceEntryKind = 'EXPENSE' | 'MARGIN' | 'OVERHEAD';
@@ -926,6 +947,8 @@ export interface AdminPromoCodeCreateInput {
 
 export type AdminPromoCodeUpdateInput = Partial<Omit<AdminPromoCodeCreateInput, 'code'>>;
 
+export type WaitlistOfferStatus = 'WAITING' | 'OFFERED' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED';
+
 /** Sold-out batch waitlist entry (`GET /api/admin/waitlist`). */
 export interface AdminWaitlistEntry {
   id: string;
@@ -943,7 +966,16 @@ export interface AdminWaitlistEntry {
   notifiedAt: string | null;
   /** `pending`, `sent:<channel>`, `skipped:<reason>`, or `failed`. */
   notificationStatus: string | null;
+  offerStatus?: WaitlistOfferStatus;
+  offeredAt?: string | null;
+  offerExpiresAt?: string | null;
+  offerBookingReference?: string | null;
   createdAt: string;
+}
+
+export interface AdminWaitlistOfferLinkResponse {
+  entry: AdminWaitlistEntry;
+  offerUrl: string;
 }
 
 export type TripQuestionStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -986,6 +1018,11 @@ export interface AdminLead {
   interestedTripSlug: string | null;
   preferredMonth: number | null;
   groupSize: string | null;
+  organization?: string | null;
+  organizationType?: 'COLLEGE' | 'COMPANY' | null;
+  /** Directory organization staff linked this lead to. */
+  organizationId?: string | null;
+  headcount?: number | null;
   sourceChannel: string;
   sourcePage: string | null;
   leadScore: LeadScore;
@@ -994,6 +1031,8 @@ export interface AdminLead {
   assigneeAdminId?: string | null;
   assigneeName?: string | null;
   followUpOn?: string | null;
+  /** What staff will do on the follow-up date. */
+  nextAction?: string | null;
   lostReason?: string | null;
   customerId?: string | null;
   googleSheetSyncedAt: string | null;
@@ -1006,6 +1045,8 @@ export interface AdminLeadUpdateInput {
   agentNotes?: string | null;
   assigneeAdminId?: string | null;
   followUpOn?: string | null;
+  /** What staff will do on the follow-up date. */
+  nextAction?: string | null;
   lostReason?: string | null;
 }
 
@@ -1124,4 +1165,49 @@ export interface AdminStaffUpdateInput extends AdminStaffProfileInput {
   password?: string;
   /** Replaces the whole map; omit a capability to use the role default. */
   permissionOverrides?: Partial<Record<StaffCapability, boolean>>;
+}
+
+export type InvitationStatus = 'PENDING' | 'COMPLETED' | 'REVOKED' | 'EXPIRED';
+export type InvitationCreatedVia = 'STAFF' | 'COORDINATOR';
+
+export interface AdminInvitation {
+  id: string;
+  label: string | null;
+  status: InvitationStatus;
+  createdVia: InvitationCreatedVia;
+  expiresAt: string;
+  completedAt: string | null;
+  lastOpenedAt: string | null;
+  opened: boolean;
+  travelerName: string | null;
+}
+
+export interface InvitationCreated {
+  id: string;
+  label: string | null;
+  expiresAt: string;
+  urlToken: string;
+}
+
+export interface InvitationCreateResponse {
+  items: InvitationCreated[];
+  openSlotsAfter: number;
+}
+
+export interface GroupProgress {
+  seats: number;
+  named: number;
+  invited: number;
+  invitationPending: number;
+  invitationCompleted: number;
+  invitationExpired: number;
+  invitationRevoked: number;
+  waiversSigned: number;
+  emergencyContacts: number;
+  idPhotos: number;
+  checkedIn: number;
+  missingDetails: number;
+  totalAmountInr: number;
+  paidAmountInr: number;
+  balanceDueInr: number;
 }

@@ -1149,9 +1149,15 @@ class AdminBookingSearchRequest(CamelModel):
 class AdminBookingSummaryResponse(CamelModel):
     id: uuid.UUID
     public_reference: str
+    roster_revision: int = 0
+    organization_id: uuid.UUID | None = None
+    coordinator_name: str | None = None
+    coordinator_phone: str | None = None
+    coordinator_email: str | None = None
     batch_id: uuid.UUID
     status: str
     seat_count: int
+    complimentary_seats: int = 0
     subtotal_inr: int
     group_discount_inr: int = 0
     promo_code: str | None = None
@@ -1170,6 +1176,9 @@ class AdminBookingSummaryResponse(CamelModel):
     forest_permit_taken: bool = False
     offline_payment_note: str | None = None
     recorded_by_admin_id: uuid.UUID | None = None
+    enquiry_lead_id: uuid.UUID | None = None
+    quotation_id: uuid.UUID | None = None
+    quotation_reference: str | None = None
     checked_in_at: datetime | None = None
     pass_access_token: str | None = None
     lead_name: str
@@ -1221,6 +1230,7 @@ class AdminOfflineBookingCreateRequest(CamelModel):
     booking_source: Literal["WHATSAPP", "PHONE", "WALK_IN", "INSTAGRAM"] = "WHATSAPP"
     lead_referral_source: str | None = Field(default=None, max_length=80)
     seat_count: int = Field(ge=1, le=500)
+    complimentary_seats: int = Field(default=0, ge=0, le=499)
     lead_name: str = Field(min_length=2, max_length=150)
     # Optional so a WhatsApp booking can be logged in seconds; stored as "" when omitted.
     lead_email: str = Field(default="", max_length=255)
@@ -1239,6 +1249,30 @@ class AdminOfflineBookingCreateRequest(CamelModel):
     offline_payment_note: str | None = Field(default=None, max_length=300)
     allow_overbook: bool = False
     notes: str | None = Field(default=None, max_length=500)
+    enquiry_lead_id: uuid.UUID | None = None
+    quotation_id: uuid.UUID | None = None
+    seat_hold_id: uuid.UUID | None = None
+    organization_id: uuid.UUID | None = None
+    coordinator_name: str | None = Field(default=None, min_length=2, max_length=150)
+    coordinator_phone: str | None = Field(default=None, max_length=32)
+    coordinator_email: str | None = Field(default=None, max_length=255)
+
+    @field_validator("coordinator_name", "coordinator_phone", "coordinator_email", mode="before")
+    @classmethod
+    def blank_coordinator_is_none(cls, value: object) -> object:
+        if isinstance(value, str):
+            return " ".join(value.split()) or None
+        return value
+
+    @field_validator("coordinator_email")
+    @classmethod
+    def check_coordinator_email(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        local, sep, domain = value.lower().partition("@")
+        if not sep or not local or "." not in domain:
+            raise ValueError("Enter a valid coordinator email address.")
+        return value.lower()
 
     @field_validator("lead_email")
     @classmethod
@@ -1276,6 +1310,8 @@ class AdminOfflineBookingCreateRequest(CamelModel):
     def validate_travelers(self) -> "AdminOfflineBookingCreateRequest":
         if len(self.travelers) > self.seat_count:
             raise ValueError("Traveler rows cannot exceed seatCount.")
+        if self.complimentary_seats >= self.seat_count:
+            raise ValueError("complimentarySeats must be less than seatCount.")
         return self
 
 
@@ -1337,6 +1373,7 @@ class AdminBookingRosterUpdateRequest(CamelModel):
     lead_referral_source: str | None = Field(default=None, max_length=80)
     forest_permit_taken: bool | None = None
     travelers: list[AdminTravelerRosterItem] = Field(default_factory=list, max_length=500)
+    expected_roster_revision: int | None = Field(default=None, ge=0)
 
     @field_validator("lead_referral_source", mode="before")
     @classmethod

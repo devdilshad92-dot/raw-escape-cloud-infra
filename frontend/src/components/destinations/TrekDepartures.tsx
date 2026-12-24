@@ -24,7 +24,14 @@ interface TrekDeparturesProps {
   /** Cost splitter button; null when the CMS turns it off. */
   splitterLabel: string | null;
   onOpenSplitter: () => void;
+  /** When the seat counts were last read from the server. */
+  checkedAt: number | null;
+  /** The latest check did not work, so the counts may be old. */
+  checkFailed: boolean;
+  onCheckAgain: () => void;
 }
+
+const CHECK_TIME = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit' });
 
 function seatText(batch: BatchAvailability): string {
   if (batch.bookingClosed) return 'Bookings closed';
@@ -43,6 +50,9 @@ export function TrekDepartures({
   whatsappHref,
   splitterLabel,
   onOpenSplitter,
+  checkedAt,
+  checkFailed,
+  onCheckAgain,
 }: TrekDeparturesProps) {
   const [month, setMonth] = useState<string | null>(null);
   const months = departureMonths(batches.map((batch) => batch.startDate));
@@ -68,6 +78,29 @@ export function TrekDepartures({
           {batches.length} {batches.length === 1 ? 'batch' : 'batches'}
         </span>
       </div>
+
+      {batches.length > 0 && checkedAt !== null && (
+        <div className="-mt-gutter-sm flex flex-wrap items-center gap-x-gutter-sm font-body text-body-sm">
+          {checkFailed ? (
+            <>
+              <p role="status" className="text-warning tabular-nums">
+                Could not check seats since {CHECK_TIME.format(checkedAt)}
+              </p>
+              <button
+                type="button"
+                onClick={onCheckAgain}
+                className="min-h-[44px] font-label text-label-lg text-primary underline underline-offset-4"
+              >
+                Check again
+              </button>
+            </>
+          ) : (
+            <p className="text-on-surface-variant tabular-nums">
+              Seats checked at {CHECK_TIME.format(checkedAt)}
+            </p>
+          )}
+        </div>
+      )}
 
       {notice && (
         <p

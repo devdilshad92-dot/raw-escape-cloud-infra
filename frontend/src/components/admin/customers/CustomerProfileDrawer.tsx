@@ -12,6 +12,7 @@ import type {
   CustomerDetailResponse,
   CustomerMergeCandidate,
   CustomerMergeResponse,
+  CustomerMessageItem,
 } from '../../../types/customers';
 import { formatDateTimeIst, formatIsoDate } from '../../../utils/batchLifecycle';
 import { statusBadgeClass } from '../AdminFormPrimitives';
@@ -49,10 +50,35 @@ const LOYALTY_KIND_LABELS: Record<string, string> = {
 /** "Opened" means staff opened WhatsApp with the text; WhatsApp does not tell us if it was sent. */
 const MESSAGE_STATUS_LABELS: Record<string, string> = {
   OPENED: 'WhatsApp opened',
+  PENDING: 'Sending…',
   SENT: 'Sent',
   SKIPPED: 'Not sent',
   FAILED: 'Failed',
 };
+
+// Only Meta's signed status updates set these; a send alone never claims delivery.
+const DELIVERY_LABELS: Record<string, string> = {
+  DELIVERED: 'Delivered',
+  READ: 'Read',
+  FAILED: 'Not delivered',
+};
+
+const PURPOSE_LABELS: Record<string, string> = {
+  ABANDONED_CHECKOUT: 'Checkout follow-up',
+  REVIEW_REQUEST: 'Review request',
+  INACTIVE_CUSTOMER: 'Trip reminder',
+  QUOTE_EXPIRING: 'Quotation reminder',
+  BALANCE_REMINDER: 'Payment reminder',
+  ROSTER_REMINDER: 'Traveller details reminder',
+  DEPARTURE_UPDATE: 'Departure update',
+};
+
+function messageStatusLabel(message: CustomerMessageItem): string {
+  if (message.deliveryStatus && DELIVERY_LABELS[message.deliveryStatus]) {
+    return DELIVERY_LABELS[message.deliveryStatus];
+  }
+  return MESSAGE_STATUS_LABELS[message.status] ?? message.status;
+}
 
 function formatInr(amount: number): string {
   return `₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
@@ -596,6 +622,7 @@ export function CustomerProfileDrawer({
                           <p className="break-words font-semibold text-admin-gray-800">
                             {message.campaignName ??
                               message.templateName ??
+                              (message.purpose ? PURPOSE_LABELS[message.purpose] : undefined) ??
                               (message.channel === 'WHATSAPP_API' ? 'Automatic message' : 'WhatsApp message')}
                           </p>
                           <p className="text-[11px] text-admin-gray-500">
@@ -604,7 +631,7 @@ export function CustomerProfileDrawer({
                           </p>
                         </div>
                         <span className="shrink-0 text-admin-gray-600">
-                          {MESSAGE_STATUS_LABELS[message.status] ?? message.status}
+                          {messageStatusLabel(message)}
                         </span>
                       </li>
                     ))}

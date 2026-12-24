@@ -298,6 +298,7 @@ export function ReceivablesSection({
                     <th className={ADMIN_TABLE_TH}>Total</th>
                     <th className={ADMIN_TABLE_TH}>Paid</th>
                     <th className={ADMIN_TABLE_TH}>Balance</th>
+                    <th className={ADMIN_TABLE_TH}>Next instalment</th>
                     <th className={`${ADMIN_TABLE_TH} text-right`}>Actions</th>
                   </tr>
                 </thead>
@@ -339,6 +340,22 @@ export function ReceivablesSection({
                         </td>
                         <td className={`${RT_TD} tabular-nums font-bold text-danger-ink`} data-label="Balance">
                           {formatPaise(row.balancePaise)}
+                        </td>
+                        <td className={`${RT_TD} tabular-nums`} data-label="Next instalment">
+                          {row.nextDueOn ? (
+                            <span className="flex flex-col">
+                              <span>
+                                {formatPaise(row.nextDuePaise ?? 0)} by {formatIsoDate(row.nextDueOn)}
+                              </span>
+                              {(row.overduePaise ?? 0) > 0 && (
+                                <span className="text-xs font-semibold text-danger-ink">
+                                  {formatPaise(row.overduePaise ?? 0)} overdue
+                                </span>
+                              )}
+                            </span>
+                          ) : (
+                            <span className="text-admin-gray-500">No schedule</span>
+                          )}
                         </td>
                         <td className={RT_TD_ACTIONS}>
                           <div className="flex w-full flex-wrap justify-end gap-1.5">

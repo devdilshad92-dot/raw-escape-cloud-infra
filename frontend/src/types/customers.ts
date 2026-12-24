@@ -73,6 +73,10 @@ export interface CustomerMessageItem {
   campaignName: string | null;
   sentBy: string | null;
   createdAt: string;
+  purpose?: string | null;
+  /** Automated sends only: SENT, DELIVERED, READ or FAILED from Meta. */
+  deliveryStatus?: string | null;
+  deliveryUpdatedAt?: string | null;
 }
 
 export interface CustomerDetailResponse {
@@ -209,6 +213,7 @@ export interface QuotationCreateInput {
   tripId: string;
   batchId?: string | null;
   seatCount: number;
+  complimentarySeats?: number;
   items: QuotationItem[];
   discountInr?: number;
   validUntil: string;
@@ -224,6 +229,7 @@ export interface QuotationUpdateInput {
   tripId?: string | null;
   batchId?: string | null;
   seatCount?: number | null;
+  complimentarySeats?: number | null;
   items?: QuotationItem[] | null;
   discountInr?: number | null;
   validUntil?: string | null;
@@ -247,6 +253,9 @@ export interface QuotationResponse {
   batchStartDate: string | null;
   batchEndDate: string | null;
   seatCount: number;
+  complimentarySeats: number;
+  bookingId: string | null;
+  bookingReference: string | null;
   items: QuotationItem[];
   discountInr: number;
   totalInr: number;

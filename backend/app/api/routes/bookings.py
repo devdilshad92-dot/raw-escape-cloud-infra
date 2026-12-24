@@ -2,14 +2,17 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Request, Response, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps.booking_access import BookingEmail, BookingToken
 from app.api.deps.rate_limit import limit_payment_calls
 from app.core.database import get_db
+from app.core.exceptions import NotFoundError
 from app.integrations.razorpay.client import RazorpayGateway, get_razorpay_gateway
 from app.integrations.s3.client import S3Presigner, get_s3_presigner
 from app.integrations.whatsapp.client import NotificationGateway, get_notification_service
+from app.models import Booking
 from app.schemas.booking import (
     BalanceVerifyRequest,
     BookingCancelRequest,
@@ -20,6 +23,12 @@ from app.schemas.booking import (
     PriceQuoteRequest,
     PriceQuoteResponse,
     SafetyProfileUpdateRequest,
+)
+from app.schemas.invitations import (
+    GroupProgressResponse,
+    InvitationCreateRequest,
+    InvitationCreateResponse,
+    InvitationListItem,
 )
 from app.schemas.media import (
     IdPhotoConfirmRequest,
@@ -35,6 +44,7 @@ from app.schemas.payment import (
 )
 from app.services.addons import create_addon_order, verify_addon_payment
 from app.services.booking import (
+    _is_authorized_for_booking,
     cancel_booking_reservation,
     create_seat_reservation,
     get_booking_by_reference,
@@ -44,6 +54,12 @@ from app.services.booking import (
     update_safety_profile,
 )
 from app.services.id_photos import confirm_id_photo_upload, issue_id_photo_upload_url
+from app.services.invitations import (
+    create_invitations_response,
+    group_progress,
+    list_invitations,
+    revoke_invitation,
+)
 from app.services.payment import create_balance_order, verify_balance_payment
 from app.services.waitlist import trigger_waitlist_notifications
 
@@ -135,6 +151,90 @@ async def save_customer_roster(
         share_token=token,
         client_ip=request.client.host if request.client else None,
     )
+
+
+async def _load_coordinator_booking(
+    db: AsyncSession,
+    public_reference: str,
+    token: str | None,
+) -> Booking:
+    booking = (
+        await db.execute(
+            select(Booking).where(Booking.public_reference == public_reference.strip().upper())
+        )
+    ).scalar_one_or_none()
+    if (
+        booking is None
+        or not token
+        or not _is_authorized_for_booking(booking, email=None, lookup_token=token)
+    ):
+        raise NotFoundError("Booking was not found.")
+    return booking
+
+
+@bookings_router.post(
+    "/{public_reference}/invitations",
+    response_model=InvitationCreateResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def coordinator_create_invitations(
+    public_reference: str,
+    payload: InvitationCreateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    response: Response,
+    token: BookingToken = None,
+) -> InvitationCreateResponse:
+    response.headers["Cache-Control"] = "no-store"
+    booking = await _load_coordinator_booking(db, public_reference, token)
+    return await create_invitations_response(
+        db,
+        booking,
+        count=payload.count,
+        expires_in_days=payload.expires_in_days,
+        labels=payload.labels,
+        created_via="COORDINATOR",
+        admin_id=None,
+    )
+
+
+@bookings_router.get(
+    "/{public_reference}/invitations",
+    response_model=list[InvitationListItem],
+)
+async def coordinator_list_invitations(
+    public_reference: str,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    token: BookingToken = None,
+) -> list[InvitationListItem]:
+    booking = await _load_coordinator_booking(db, public_reference, token)
+    return await list_invitations(db, booking.id)
+
+
+@bookings_router.post(
+    "/{public_reference}/invitations/{invitation_id}/revoke",
+    response_model=InvitationListItem,
+)
+async def coordinator_revoke_invitation(
+    public_reference: str,
+    invitation_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    token: BookingToken = None,
+) -> InvitationListItem:
+    booking = await _load_coordinator_booking(db, public_reference, token)
+    return await revoke_invitation(db, booking.id, invitation_id)
+
+
+@bookings_router.get(
+    "/{public_reference}/group-progress",
+    response_model=GroupProgressResponse,
+)
+async def coordinator_get_group_progress(
+    public_reference: str,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    token: BookingToken = None,
+) -> GroupProgressResponse:
+    booking = await _load_coordinator_booking(db, public_reference, token)
+    return await group_progress(db, booking)
 
 
 @bookings_router.post(

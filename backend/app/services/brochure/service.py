@@ -99,6 +99,7 @@ def _has_customization(options: AdminBrochureRequest) -> bool:
             options.custom_price_inr,
             options.custom_batch_dates,
             options.group_size,
+            options.price_tiers,
             options.custom_note,
             options.quote_valid_until,
         )

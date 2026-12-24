@@ -64,6 +64,9 @@ _FONT_FACES: tuple[tuple[str, str, str, str], ...] = (
     ("Anton", "Anton-Regular.ttf", "400", "100%"),
     ("Antonio", "Antonio-Variable.ttf", "100 700", "100%"),
     ("Sacramento", "Sacramento-Regular.ttf", "400", "100%"),
+    # Not named in any stylesheet: picked up for letters the design fonts do not have.
+    ("Noto Sans Malayalam", "NotoSansMalayalam-Regular.ttf", "400", "100%"),
+    ("Noto Sans Malayalam", "NotoSansMalayalam-Bold.ttf", "700", "100%"),
 )
 
 
@@ -132,6 +135,7 @@ def render_brochure_html(
         resolved = BrochureImages(
             cover=_embedded(images.cover, fetched),
             logo=_embedded(images.logo, fetched),
+            client_logo=_embedded(images.client_logo, fetched),
             gallery=[d for d in (_embedded(u, fetched) for u in images.gallery) if d],
             stays=[_embedded(u, fetched) for u in images.stays],
         )
@@ -152,6 +156,8 @@ def render_brochure_html(
         template_css = _read_css(f"{template_key}.css")
     if context.get("quotation"):
         template_css += _read_css("quotation.css")
+    if images.client_logo or context["audience_label"] or context["price"]["tiers"]:
+        template_css += _read_css("group.css")
     show_qr = bool(context["show"]["booking_qr"] and context["booking_url"])
     return (
         _jinja_env()

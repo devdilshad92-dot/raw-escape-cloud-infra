@@ -12,6 +12,22 @@ ALLOWED_PLACEHOLDERS = ("name", "trip", "date", "reference", "balance")
 CAMPAIGN_PLACEHOLDERS = ("name", "link")
 _PLACEHOLDER_RE = re.compile(r"\{\{\s*([a-zA-Z0-9_]+)\s*\}\}")
 
+FollowUpPurposeLiteral = Literal[
+    "ABANDONED_CHECKOUT",
+    "REVIEW_REQUEST",
+    "INACTIVE_CUSTOMER",
+    "QUOTE_EXPIRING",
+    "BALANCE_REMINDER",
+    "ROSTER_REMINDER",
+    "DEPARTURE_UPDATE",
+]
+_BOOKING_PURPOSES = (
+    "ABANDONED_CHECKOUT",
+    "REVIEW_REQUEST",
+    "BALANCE_REMINDER",
+    "ROSTER_REMINDER",
+    "DEPARTURE_UPDATE",
+)
 MessageTemplateKindLiteral = Literal["BOOKING", "BALANCE", "DEPARTURE", "FOLLOW_UP", "CAMPAIGN"]
 MessageChannelLiteral = Literal["WHATSAPP_MANUAL", "WHATSAPP_API"]
 MessageStatusLiteral = Literal["OPENED", "SENT", "FAILED", "SKIPPED"]
@@ -38,6 +54,7 @@ class MessageTemplateCreateRequest(CamelModel):
     name: str = Field(min_length=1, max_length=120)
     kind: MessageTemplateKindLiteral
     body: str = Field(min_length=1, max_length=1000)
+    language: Literal["en", "ml"] = "en"
     is_active: bool = True
 
     @field_validator("name", "body", mode="before")
@@ -55,6 +72,7 @@ class MessageTemplateUpdateRequest(CamelModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     kind: MessageTemplateKindLiteral | None = None
     body: str | None = Field(default=None, min_length=1, max_length=1000)
+    language: Literal["en", "ml"] | None = None
     is_active: bool | None = None
 
     @field_validator("name", "body", mode="before")
@@ -64,7 +82,7 @@ class MessageTemplateUpdateRequest(CamelModel):
 
     @model_validator(mode="after")
     def reject_null_required(self) -> "MessageTemplateUpdateRequest":
-        for field in ("name", "kind", "body", "is_active"):
+        for field in ("name", "kind", "body", "language", "is_active"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError(f"{field} cannot be null.")
         return self
@@ -75,6 +93,7 @@ class MessageTemplateResponse(CamelModel):
     name: str
     kind: str
     body: str
+    language: str = "en"
     is_active: bool
     created_at: datetime
     updated_at: datetime
@@ -86,9 +105,21 @@ class MessageLogCreateRequest(CamelModel):
     lead_id: uuid.UUID | None = None
     template_id: uuid.UUID | None = None
     campaign_id: uuid.UUID | None = None
+    # Set when the message is a follow-up; the server then checks consent for it.
+    purpose: FollowUpPurposeLiteral | None = None
 
     @model_validator(mode="after")
     def check_recipient(self) -> "MessageLogCreateRequest":
+        if self.purpose is not None:
+            if self.campaign_id is not None:
+                raise ValueError("A campaign message is not a follow-up.")
+            if self.purpose in _BOOKING_PURPOSES and self.booking_id is None:
+                raise ValueError("This follow-up is linked to its booking.")
+            if self.purpose == "INACTIVE_CUSTOMER" and (
+                self.customer_id is None or self.booking_id is not None or self.lead_id is not None
+            ):
+                # Consent is checked on the customer, so nothing else may stand in for them.
+                raise ValueError("This follow-up is linked to the customer only.")
         if self.campaign_id is not None:
             if self.customer_id is None:
                 raise ValueError("customerId is required for a campaign message.")
@@ -109,6 +140,7 @@ class MessageLogResponse(CamelModel):
     campaign_id: uuid.UUID | None = None
     channel: str
     status: str
+    purpose: str | None = None
     created_by: uuid.UUID | None = None
     created_at: datetime
 

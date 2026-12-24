@@ -15,6 +15,8 @@ from app.models import (
     AdminUser,
     AuditLog,
     Batch,
+    Booking,
+    BookingStatus,
     Customer,
     EnquiryLead,
     LeadStatus,
@@ -59,6 +61,11 @@ _QUOTABLE_LEAD_STATUSES = (
 
 def _generate_reference() -> str:
     return f"QT-{''.join(secrets.choice(_BASE32_ALPHABET) for _ in range(8))}"
+
+
+def chargeable_seats(q: Quotation) -> int:
+    """Seats billed on a quotation (total seats minus complimentary seats)."""
+    return max(0, q.seat_count - (q.complimentary_seats or 0))
 
 
 def _compute_total(items: list[dict[str, object]], discount_inr: int) -> int:
@@ -126,12 +133,14 @@ def _to_response(
     batch: Batch | None,
     versions: list[QuotationVersionResponse],
     activity: QuotationActivity,
+    booking: tuple[uuid.UUID, str] | None = None,
 ) -> QuotationResponse:
     items = [QuotationItemSchema.model_validate(item) for item in (quotation.items or [])]
     return QuotationResponse(
         id=quotation.id,
         reference=quotation.reference,
         lead_id=quotation.lead_id,
+        organization_id=quotation.organization_id,
         customer_id=quotation.customer_id,
         customer_name=quotation.customer_name,
         customer_phone=quotation.customer_phone,
@@ -142,6 +151,9 @@ def _to_response(
         batch_start_date=batch.start_date if batch else None,
         batch_end_date=batch.end_date if batch else None,
         seat_count=quotation.seat_count,
+        complimentary_seats=quotation.complimentary_seats or 0,
+        booking_id=booking[0] if booking else None,
+        booking_reference=booking[1] if booking else None,
         items=items,
         discount_inr=quotation.discount_inr,
         total_inr=quotation.total_inr,
@@ -165,6 +177,21 @@ def _to_response(
         created_at=quotation.created_at,
         updated_at=quotation.updated_at,
     )
+
+
+async def _bookings_for(
+    db: AsyncSession, quotation_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, tuple[uuid.UUID, str]]:
+    """Active (non-cancelled) booking created from each quotation."""
+    if not quotation_ids:
+        return {}
+    rows = await db.execute(
+        select(Booking.quotation_id, Booking.id, Booking.public_reference).where(
+            Booking.quotation_id.in_(quotation_ids),
+            Booking.status != BookingStatus.CANCELLED.value,
+        )
+    )
+    return {qid: (bid, ref) for qid, bid, ref in rows if qid is not None}
 
 
 async def _versions_for(
@@ -290,7 +317,8 @@ async def create_quotation(
 
     lead = None
     if payload.lead_id is not None:
-        lead = await db.get(EnquiryLead, payload.lead_id)
+        # Fresh read: the lead's organization link may have just changed.
+        lead = await db.get(EnquiryLead, payload.lead_id, populate_existing=True)
         if lead is None:
             raise NotFoundError("Lead was not found.")
 
@@ -302,12 +330,15 @@ async def create_quotation(
     quotation = Quotation(
         reference=await _unique_reference(db),
         lead_id=lead.id if lead else None,
+        # The lead's organization carries onto its quotation; staff can change it later.
+        organization_id=lead.organization_id if lead else None,
         customer_id=customer_id,
         customer_name=payload.customer_name,
         customer_phone=payload.customer_phone,
         trip_id=trip.id,
         batch_id=batch.id if batch else None,
         seat_count=payload.seat_count,
+        complimentary_seats=payload.complimentary_seats,
         items=serialized_items,
         discount_inr=payload.discount_inr,
         total_inr=total_inr,
@@ -359,6 +390,7 @@ async def list_quotations(
     ids = [q.id for q, _, _ in rows]
     versions = await _versions_for(db, ids)
     activity = await _activity_for(db, ids)
+    bookings = await _bookings_for(db, ids)
     return [
         _to_response(
             q,
@@ -366,6 +398,7 @@ async def list_quotations(
             batch=batch,
             versions=versions.get(q.id, []),
             activity=activity.get(q.id, QuotationActivity()),
+            booking=bookings.get(q.id),
         )
         for q, trip, batch in rows
     ]
@@ -387,12 +420,14 @@ async def get_quotation(
     q, trip, batch = row
     versions = await _versions_for(db, [q.id])
     activity = await _activity_for(db, [q.id])
+    bookings = await _bookings_for(db, [q.id])
     return _to_response(
         q,
         trip=trip,
         batch=batch,
         versions=versions.get(q.id, []),
         activity=activity.get(q.id, QuotationActivity()),
+        booking=bookings.get(q.id),
     )
 
 
@@ -436,6 +471,14 @@ async def update_quotation(
         quotation.batch_id = batch.id if batch else None
     if "seat_count" in changes and changes["seat_count"] is not None:
         quotation.seat_count = changes["seat_count"]
+    if "complimentary_seats" in changes and changes["complimentary_seats"] is not None:
+        quotation.complimentary_seats = changes["complimentary_seats"]
+    if (quotation.complimentary_seats or 0) >= quotation.seat_count:
+        raise AppError(
+            "Complimentary seats must be less than total seats.",
+            status_code=422,
+            code="invalid_complimentary_seats",
+        )
     if "valid_until" in changes and changes["valid_until"] is not None:
         quotation.valid_until = changes["valid_until"]
     if "note" in changes:

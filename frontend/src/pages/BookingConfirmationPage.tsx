@@ -10,6 +10,7 @@ import { Navbar } from '../components/landing/Navbar';
 import { ServiceStatusDrawer } from '../components/landing/ServiceStatusDrawer';
 import { WhatsAppFloat } from '../components/landing/WhatsAppFloat';
 import { PaymentHelpLink } from '../components/booking/PaymentHelpLink';
+import { ReservationPaymentButton } from '../components/booking/ReservationPaymentButton';
 import { PostBookingGearPanel } from '../components/booking/PostBookingGearPanel';
 import { DepartureHub } from '../components/booking/DepartureHub';
 import { BookingWaiverCard } from '../components/booking/BookingWaiverCard';
@@ -17,6 +18,7 @@ import { EmergencyContactsForm } from '../components/booking/EmergencyContactsFo
 import { SquadReferralCard } from '../components/booking/SquadReferralCard';
 import { TravelerSafetyWaiverCard } from '../components/booking/TravelerSafetyWaiverCard';
 import { CustomerRosterCard } from '../components/booking/CustomerRosterCard';
+import { GroupInvitationsPanel } from '../components/admin/bookings/GroupInvitationsPanel';
 import {
   createBalanceOrder,
   fetchBookingByReference,
@@ -353,17 +355,36 @@ export function BookingConfirmationPage() {
 
               {booking.status === 'RESERVED' || booking.status === 'PAYMENT_FAILED' ? (
                 <>
-                  <Link
-                    to={`/book/${booking.batch.id}`}
-                    className="min-h-[48px] px-gutter-lg rounded-md bg-secondary-container text-on-secondary-container font-label text-label-lg inline-flex items-center justify-center"
-                  >
-                    Complete Payment
-                  </Link>
+                  {booking.status === 'RESERVED' ? (
+                    // Pay for this reservation itself; /book/ would start a new booking,
+                    // which fails on a full departure (e.g. seats taken from a waitlist offer).
+                    <ReservationPaymentButton
+                      booking={booking}
+                      auth={{
+                        token: queryToken ?? booking.lookupToken,
+                        email: authEmail || booking.leadEmail,
+                      }}
+                      siteTitle={siteSettings?.siteTitle}
+                      onUpdated={setBooking}
+                    />
+                  ) : (
+                    <Link
+                      to={`/book/${booking.batch.id}`}
+                      className="min-h-[48px] px-gutter-lg rounded-md bg-secondary-container text-on-secondary-container font-label text-label-lg inline-flex items-center justify-center"
+                    >
+                      Complete Payment
+                    </Link>
+                  )}
                   <PaymentHelpLink
                     whatsappUrl={siteSettings?.whatsappUrl}
                     bookingReference={booking.publicReference}
                   />
                 </>
+              ) : booking.status === 'PAYMENT_PENDING' ? (
+                <p role="status" className="text-sm text-on-surface-variant">
+                  We have your payment and are waiting for the bank to confirm it. Do not pay
+                  again. Use Refresh Status to check.
+                </p>
               ) : (
                 <Link
                   to="/destinations"
@@ -497,6 +518,19 @@ export function BookingConfirmationPage() {
                   booking={booking}
                   shareToken={(queryToken ?? booking.lookupToken) as string}
                   onUpdated={setBooking}
+                />
+              )}
+
+            {(booking.status === 'CONFIRMED' || booking.status === 'RESERVED') &&
+              booking.batch.startDate > todayIso &&
+              booking.seatCount >= 2 &&
+              (queryToken ?? booking.lookupToken) && (
+                <GroupInvitationsPanel
+                  key={`group-invites-${booking.publicReference}`}
+                  mode="coordinator"
+                  publicReference={booking.publicReference}
+                  shareToken={(queryToken ?? booking.lookupToken) as string}
+                  seatCount={booking.seatCount}
                 />
               )}
 

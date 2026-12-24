@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 const STORAGE_KEY = 'raw-escape:recently-viewed-trips';
 const MAX_ITEMS = 6;
 
-function readRecent(): string[] {
+export function readRecent(): string[] {
   if (typeof window === 'undefined') return [];
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);

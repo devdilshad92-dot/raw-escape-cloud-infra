@@ -59,6 +59,7 @@ from app.services.pricing import (
     resolve_seat_pricing,
 )
 from app.services.public_catalog import clean_packing_list, format_inr
+from app.services.roster_revision import bump_roster_revision, check_roster_revision
 from app.services.trip_availability import ensure_trip_open_for_booking
 
 logger = logging.getLogger(__name__)
@@ -277,6 +278,7 @@ def _map_booking_response(
     return BookingReservationResponse(
         id=str(booking.id),
         public_reference=booking.public_reference,
+        roster_revision=booking.roster_revision or 0,
         lookup_token=(
             create_booking_lookup_token(booking.public_reference) if include_lookup_token else None
         ),
@@ -381,7 +383,7 @@ async def _load_booking_with_relations(
     if idempotency_key is not None:
         stmt = stmt.where(Booking.idempotency_key == idempotency_key)
     if for_update:
-        stmt = stmt.with_for_update()
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
 
     result = await db.execute(stmt)
     return result.scalar_one_or_none()
@@ -454,6 +456,21 @@ DEFAULT_BOOKING_PAUSED_MESSAGE = (
 )
 
 
+async def is_online_booking_enabled(db: AsyncSession) -> bool:
+    """True when both online booking and online payments are enabled in site settings."""
+    row = (
+        await db.execute(
+            select(
+                SiteSettings.online_booking_enabled,
+                SiteSettings.online_payments_paused,
+            )
+            .order_by(SiteSettings.id.asc())
+            .limit(1)
+        )
+    ).first()
+    return row is None or bool(row[0] and not row[1])
+
+
 async def _ensure_online_booking_enabled(db: AsyncSession) -> None:
     row = (
         await db.execute(
@@ -504,24 +521,28 @@ async def _ensure_hold_allowance(
         )
 
 
-async def create_seat_reservation(
+async def _create_seat_reservation_core(
     db: AsyncSession,
     payload: BookingCreateRequest,
     *,
     idempotency_key: str | None = None,
     client_ip: str | None = None,
+    commit: bool = True,
+    allow_reserved_key_prefix: bool = False,
+    skip_rate_limit: bool = False,
 ) -> tuple[BookingReservationResponse, bool]:
     """
-    Atomically reserve seats on a batch using row-level locking (SELECT ... FOR UPDATE).
-    Returns `(response, created)` where `created=False` indicates idempotent replay.
+    Core atomic seat reservation transaction (SELECT ... FOR UPDATE on batch).
+    Callers that wrap this inside an outer transaction pass `commit=False`.
     """
     settings = get_settings()
-    rate_key = f"booking:{client_ip or 'unknown'}"
-    booking_rate_limiter.check(
-        rate_key,
-        max_attempts=settings.booking_rate_limit_max_attempts,
-        window_seconds=settings.booking_rate_limit_window_seconds,
-    )
+    if not skip_rate_limit:
+        rate_key = f"booking:{client_ip or 'unknown'}"
+        booking_rate_limiter.check(
+            rate_key,
+            max_attempts=settings.booking_rate_limit_max_attempts,
+            window_seconds=settings.booking_rate_limit_window_seconds,
+        )
 
     promo_input, referral_input, _ = _split_promo_and_referral(
         payload.promo_code, payload.referral_code
@@ -535,6 +556,14 @@ async def create_seat_reservation(
     )
     batch = batch_res.scalar_one_or_none()
     effective_key = idempotency_key or payload.idempotency_key
+    if (
+        not allow_reserved_key_prefix
+        and effective_key
+        and effective_key.startswith(("desk:", "import:", "waitlist-offer:"))
+    ):
+        raise AppError(
+            "This idempotency key prefix is reserved.", status_code=422, code="validation_error"
+        )
     if effective_key:
         existing = await _load_booking_with_relations(db, idempotency_key=effective_key)
         if existing is not None:
@@ -723,12 +752,42 @@ async def create_seat_reservation(
 
     db.add(booking)
     await link_customer(db, booking)
-    await convert_leads_for_booking(db, booking.lead_phone, customer_id=booking.customer_id)
-    await db.commit()
+    converted_lead_ids = await convert_leads_for_booking(
+        db,
+        booking.lead_phone,
+        customer_id=booking.customer_id,
+        trip_slug=batch.trip.slug,
+    )
+    if len(converted_lead_ids) == 1:
+        booking.enquiry_lead_id = converted_lead_ids[0]
+    if commit:
+        await db.commit()
+    else:
+        await db.flush()
 
     loaded = await _load_booking_with_relations(db, booking_id=booking.id)
     assert loaded is not None
     return _map_booking_response(loaded, include_lookup_token=True), True
+
+
+async def create_seat_reservation(
+    db: AsyncSession,
+    payload: BookingCreateRequest,
+    *,
+    idempotency_key: str | None = None,
+    client_ip: str | None = None,
+) -> tuple[BookingReservationResponse, bool]:
+    """
+    Atomically reserve seats on a batch using row-level locking (SELECT ... FOR UPDATE).
+    Returns `(response, created)` where `created=False` indicates idempotent replay.
+    """
+    return await _create_seat_reservation_core(
+        db,
+        payload,
+        idempotency_key=idempotency_key,
+        client_ip=client_ip,
+        commit=True,
+    )
 
 
 async def quote_booking_price(
@@ -955,6 +1014,9 @@ async def update_safety_profile(
     else:
         booking.waiver_accepted_at = None
 
+    # Also covers an empty traveller list: the lead's contact and notes are still written.
+    check_roster_revision(booking, payload.expected_roster_revision)
+    bump_roster_revision(booking)
     travelers_by_id = {t.id: t for t in booking.travelers}
     for item in payload.travelers:
         traveler = travelers_by_id.get(item.traveler_id)
@@ -1010,6 +1072,8 @@ async def update_emergency_contacts(
     if booking.batch.start_date <= today_ist():
         raise ConflictError("This trek has already started. Message us to update contacts.")
 
+    # The safety profile rewrites the lead's contact, so it must not save over this.
+    bump_roster_revision(booking)
     travelers = {traveler.id: traveler for traveler in booking.travelers}
     for contact in payload.contacts:
         traveler = travelers.get(contact.traveler_id)
@@ -1067,6 +1131,8 @@ async def update_customer_roster(
         raise ConflictError("The traveller roster can only be edited on an active booking.")
     if booking.batch.start_date <= today_ist():
         raise ConflictError("This trek has already started. Message us to update travellers.")
+    check_roster_revision(booking, payload.expected_roster_revision)
+    bump_roster_revision(booking)
 
     existing = {t.id: t for t in booking.travelers}
     seen: set[uuid.UUID] = set()
@@ -1078,9 +1144,14 @@ async def update_customer_roster(
         if item.traveler_id not in existing or item.traveler_id in seen:
             raise NotFoundError("Traveller was not found on this booking.")
         seen.add(item.traveler_id)
-    if len(existing) + new_rows > booking.seat_count:
+    from app.services.invitations import pending_invitation_count
+
+    named = len(existing)
+    pending = await pending_invitation_count(db, booking.id, datetime.now(UTC))
+    if named + new_rows + pending > booking.seat_count:
         raise ConflictError(
-            f"This booking has {booking.seat_count} seat(s); remove a row or ask us to add seats."
+            f"This booking has {booking.seat_count} seat(s): {named} named and {pending} "
+            "waiting on invitation links. Revoke a link or add seats first."
         )
 
     for item in payload.travelers:

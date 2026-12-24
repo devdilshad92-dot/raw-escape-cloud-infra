@@ -14,6 +14,19 @@ from app.core.logging import configure_logging
 from app.services.media_storage import LOCAL_MEDIA_URL_PREFIX
 
 
+def include_dev_routes(application: FastAPI) -> None:
+    """Mount local-only dev routes when explicitly enabled outside staging/production."""
+    settings = get_settings()
+    if not settings.payment_simulator_enabled or settings.app_env in {"staging", "production"}:
+        return
+    if getattr(application.state, "dev_routes_mounted", False):
+        return
+    from app.api.routes.dev_payments import dev_payments_router
+
+    application.include_router(dev_payments_router)
+    application.state.dev_routes_mounted = True
+
+
 def create_app() -> FastAPI:
     """Construct and configure the Raw Escape FastAPI application."""
     settings = get_settings()
@@ -45,6 +58,7 @@ def create_app() -> FastAPI:
     application.include_router(health_router)
     application.include_router(seo_router)
     application.include_router(api_router)
+    include_dev_routes(application)
 
     if settings.uses_local_media:
         # Local development only: staging/production store uploads in S3.

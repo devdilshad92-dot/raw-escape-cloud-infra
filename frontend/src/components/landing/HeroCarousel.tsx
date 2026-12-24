@@ -10,6 +10,7 @@ import {
   type PointerEvent,
 } from 'react';
 import { useMotionPreset } from '../../hooks/useMotionPreset';
+import { responsiveSrcSet } from '../../utils/responsiveImage';
 import type { HeroSlide } from '../../types/landing';
 
 interface HeroCarouselProps {
@@ -163,6 +164,8 @@ export function HeroCarousel({ slides, autoplayMs }: HeroCarouselProps) {
               <motion.img
                 // Re-keying restarts the subtle Ken Burns settle on initial mount & slide switch.
                 key={isActive ? `${slide.id}-on` : `${slide.id}-off`}
+                sizes="(min-width: 768px) 1152px, 100vw"
+                srcSet={isActive || index === outgoing || preloadNext ? responsiveSrcSet(slide.imageUrl) : undefined}
                 src={isActive || index === outgoing || preloadNext ? slide.imageUrl : undefined}
                 onLoad={isActive ? () => setReady(slide.imageUrl) : undefined}
                 decoding="async"

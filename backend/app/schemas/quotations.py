@@ -102,6 +102,7 @@ class QuotationCreateRequest(CamelModel):
     trip_id: uuid.UUID
     batch_id: uuid.UUID | None = None
     seat_count: int = Field(ge=1, le=500)
+    complimentary_seats: int = Field(default=0, ge=0, le=499)
     items: list[QuotationItemSchema] = Field(default_factory=list, max_length=50)
     discount_inr: int = Field(default=0, ge=0, le=10_000_000)
     valid_until: date
@@ -118,6 +119,8 @@ class QuotationCreateRequest(CamelModel):
 
     @model_validator(mode="after")
     def _check_offer(self) -> Self:
+        if self.complimentary_seats >= self.seat_count:
+            raise ValueError("Complimentary seats must be less than total seats.")
         if not self.items and not self.options:
             raise ValueError("Add at least one line item.")
         _check_options(self.options)
@@ -133,6 +136,7 @@ class QuotationUpdateRequest(CamelModel):
     trip_id: uuid.UUID | None = None
     batch_id: uuid.UUID | None = None
     seat_count: int | None = Field(default=None, ge=1, le=500)
+    complimentary_seats: int | None = Field(default=None, ge=0, le=499)
     items: list[QuotationItemSchema] | None = Field(default=None, min_length=1, max_length=50)
     discount_inr: int | None = Field(default=None, ge=0, le=10_000_000)
     valid_until: date | None = None
@@ -149,6 +153,12 @@ class QuotationUpdateRequest(CamelModel):
 
     @model_validator(mode="after")
     def _check_offer(self) -> Self:
+        if (
+            self.seat_count is not None
+            and self.complimentary_seats is not None
+            and self.complimentary_seats >= self.seat_count
+        ):
+            raise ValueError("Complimentary seats must be less than total seats.")
         _check_options(self.options)
         _check_schedule(self.payment_schedule)
         return self
@@ -204,6 +214,7 @@ class QuotationResponse(CamelModel):
     id: uuid.UUID
     reference: str
     lead_id: uuid.UUID | None
+    organization_id: uuid.UUID | None = None
     customer_id: uuid.UUID | None
     customer_name: str
     customer_phone: str | None
@@ -214,6 +225,9 @@ class QuotationResponse(CamelModel):
     batch_start_date: date | None
     batch_end_date: date | None
     seat_count: int
+    complimentary_seats: int = 0
+    booking_id: uuid.UUID | None = None
+    booking_reference: str | None = None
     items: list[QuotationItemSchema]
     discount_inr: int
     total_inr: int

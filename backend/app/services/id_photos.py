@@ -158,7 +158,12 @@ async def issue_id_photo_view_url(
     traveler = await db.scalar(
         select(Traveler)
         .options(selectinload(Traveler.booking))
-        .where(Traveler.id == traveler_id, Traveler.booking_id == booking_id)
+        .where(
+            Traveler.id == traveler_id,
+            Traveler.booking_id == booking_id,
+            # A swapped-out person's ID is kept for records but no longer shown.
+            Traveler.replaced_by_id.is_(None),
+        )
     )
     if traveler is None or not traveler.id_photo_object_key:
         raise NotFoundError("No ID photo was found for this traveller.")

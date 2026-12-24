@@ -20,6 +20,7 @@ from app.models import (
     BookingSource,
     BookingStatus,
     EnquiryLead,
+    Organization,
     Traveler,
 )
 
@@ -128,6 +129,55 @@ async def load_export_bookings(
     return list(result.scalars().all())
 
 
+EnquiryOrigin = tuple[str, str, str]  # channel, first contact (IST), organization
+
+
+async def load_enquiry_origins(
+    db: AsyncSession, bookings: list[Booking]
+) -> dict[uuid.UUID, EnquiryOrigin]:
+    """Where each booking's group first came from, so exports keep the original channel.
+
+    The booking's own source is how it was made (website, WhatsApp desk, phone); the
+    enquiry's channel is how the customer first reached us (Instagram, an ad, a link).
+    """
+    lead_ids = {b.enquiry_lead_id for b in bookings if b.enquiry_lead_id}
+    org_ids = {b.organization_id for b in bookings if b.organization_id}
+    leads = (
+        {
+            lead.id: lead
+            for lead in (
+                await db.execute(select(EnquiryLead).where(EnquiryLead.id.in_(lead_ids)))
+            ).scalars()
+        }
+        if lead_ids
+        else {}
+    )
+    orgs = (
+        dict(
+            (
+                await db.execute(
+                    select(Organization.id, Organization.name).where(Organization.id.in_(org_ids))
+                )
+            ).all()
+        )
+        if org_ids
+        else {}
+    )
+    out: dict[uuid.UUID, EnquiryOrigin] = {}
+    for b in bookings:
+        lead = leads.get(b.enquiry_lead_id) if b.enquiry_lead_id else None
+        org_name = orgs.get(b.organization_id, "") if b.organization_id else ""
+        if lead is None and not org_name:
+            continue
+        first = (
+            lead.created_at.astimezone(BUSINESS_TZ).strftime("%Y-%m-%d %H:%M")
+            if lead is not None and lead.created_at
+            else ""
+        )
+        out[b.id] = (lead.source_channel if lead is not None else "", first, org_name)
+    return out
+
+
 WAIVER_SIGNED = "Signed"
 # The old tick box: one person accepted for everyone, and nobody signed.
 WAIVER_TICKED = "Accepted online, not signed"
@@ -156,7 +206,9 @@ def _waiver_badge(label: str) -> str:
     return f"<span class='{css}'>Waiver: {label}</span>"
 
 
-def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
+def build_bookings_xlsx(
+    bookings: list[Booking], origins: dict[uuid.UUID, EnquiryOrigin] | None = None
+) -> bytes:
     """Build a 2-sheet Excel workbook (`Bookings & Revenue` + `Traveller Manifest`)."""
     wb = openpyxl.Workbook()
     header_fill = PatternFill(start_color="1B3B2B", end_color="1B3B2B", fill_type="solid")
@@ -169,6 +221,9 @@ def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
     headers1 = [
         "Reference",
         "Source",
+        "Enquiry Channel",
+        "First Contact (IST)",
+        "Organization",
         "Status",
         "Trip",
         "Batch",
@@ -211,6 +266,9 @@ def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
             [
                 sanitize_excel_cell(b.public_reference),
                 sanitize_excel_cell(b.booking_source),
+                sanitize_excel_cell((origins or {}).get(b.id, ("", "", ""))[0]),
+                sanitize_excel_cell((origins or {}).get(b.id, ("", "", ""))[1]),
+                sanitize_excel_cell((origins or {}).get(b.id, ("", "", ""))[2]),
                 sanitize_excel_cell(b.status),
                 sanitize_excel_cell(trip_title),
                 sanitize_excel_cell(batch_code),
@@ -233,53 +291,36 @@ def build_bookings_xlsx(bookings: list[Booking]) -> bytes:
             ]
         )
 
+    # Money columns, found by header so adding a column never shifts them silently.
+    money_cols = [
+        headers1.index(name) + 1
+        for name in (
+            "Manual Discount (INR)",
+            "Total (INR)",
+            "Collected (INR)",
+            "Balance Due (INR)",
+        )
+    ]
+    label_col = headers1.index("Total (INR)") + 1
+    value_col = headers1.index("Collected (INR)") + 1
     for row in ws1.iter_rows(min_row=2, max_row=ws1.max_row):
-        for col_idx in (13, 14, 15, 16):
+        for col_idx in money_cols:
             row[col_idx - 1].number_format = "#,##0"
 
     ws1.append([])
     summary_start = ws1.max_row + 1
-    ws1.append(
-        [
-            "Summary",
-            "",
-            "",
-            "",
-            "",
-            "",
-            "",
-            "",
-            "",
-            "",
-            "",
-            "",
-            "",
-            "Collected Revenue",
-            total_collected,
-        ]
-    )
-    ws1.append(
-        [
-            "",
-            "",
-            "",
-            "",
-            "",
-            "",
-            "",
-            "",
-            "",
-            "",
-            "",
-            "",
-            "",
-            "Pending Balance",
-            total_pending_balance,
-        ]
-    )
+    for first, label, value in (
+        ("Summary", "Collected Revenue", total_collected),
+        ("", "Pending Balance", total_pending_balance),
+    ):
+        line: list[object] = [""] * value_col
+        line[0] = first
+        line[label_col - 1] = label
+        line[value_col - 1] = value
+        ws1.append(line)
     for r in range(summary_start, ws1.max_row + 1):
-        ws1.cell(row=r, column=14).font = Font(bold=True)
-        c = ws1.cell(row=r, column=15)
+        ws1.cell(row=r, column=label_col).font = Font(bold=True)
+        c = ws1.cell(row=r, column=value_col)
         c.font = Font(bold=True)
         c.number_format = "#,##0"
 

@@ -47,6 +47,13 @@ from app.schemas.messaging import (
     validate_template_body,
 )
 from app.services.batch_access import ensure_batch_access, is_batch_scoped
+from app.services.follow_up_consent import (
+    ABANDONED_CHECKOUT_STATUSES,
+    BOOKING_REMINDER_PURPOSES,
+    booking_follow_up_block,
+    booking_reminder_block,
+    customer_follow_up_block,
+)
 
 _TRIP_STATUSES = (
     BookingStatus.CONFIRMED.value,
@@ -68,11 +75,17 @@ def _build_opt_out_url(customer_id: uuid.UUID) -> str:
 
 
 async def list_message_templates(
-    db: AsyncSession, *, kind: str | None = None, active_only: bool = False
+    db: AsyncSession,
+    *,
+    kind: str | None = None,
+    active_only: bool = False,
+    language: str | None = None,
 ) -> list[MessageTemplateResponse]:
     stmt = select(MessageTemplate).order_by(MessageTemplate.kind.asc(), MessageTemplate.name.asc())
     if kind:
         stmt = stmt.where(MessageTemplate.kind == kind)
+    if language:
+        stmt = stmt.where(MessageTemplate.language == language)
     if active_only:
         stmt = stmt.where(MessageTemplate.is_active.is_(True))
     rows = (await db.execute(stmt)).scalars().all()
@@ -86,6 +99,7 @@ async def create_message_template(
         name=payload.name,
         kind=payload.kind,
         body=payload.body,
+        language=payload.language,
         is_active=payload.is_active,
     )
     db.add(row)
@@ -96,7 +110,7 @@ async def create_message_template(
             action="message_template.created",
             resource_type="message_template",
             resource_id=str(row.id),
-            details={"name": row.name, "kind": row.kind},
+            details={"name": row.name, "kind": row.kind, "language": row.language},
         )
     )
     await db.commit()
@@ -177,11 +191,67 @@ async def delete_message_template(
 # ---------------------------------------------------------------------------
 
 
+async def _check_booking_follow_up(db: AsyncSession, payload: MessageLogCreateRequest) -> None:
+    """Refuse a booking follow-up that is no longer due or that the traveller did not agree to."""
+    from app.services.customers import resolve_active_customer
+
+    # Share locks: an opt-out or a payment arriving now is either seen here or waits.
+    booking = await db.get(
+        Booking, payload.booking_id, with_for_update={"read": True}, populate_existing=True
+    )
+    if booking is None:
+        raise NotFoundError("Booking was not found.")
+    if payload.purpose == "ABANDONED_CHECKOUT":
+        if booking.status not in ABANDONED_CHECKOUT_STATUSES:
+            raise ConflictError(
+                "This booking is no longer waiting for payment.", code="follow_up_not_due"
+            )
+    elif booking.status not in _TRIP_STATUSES:
+        raise ConflictError("This booking is not active.", code="follow_up_not_due")
+    elif payload.purpose in BOOKING_REMINDER_PURPOSES:
+        await _check_reminder_due(db, booking, payload.purpose)
+    customer = None
+    if booking.customer_id is not None:
+        customer = await db.get(
+            Customer, booking.customer_id, with_for_update={"read": True}, populate_existing=True
+        )
+        if customer is not None and customer.merged_into_id is not None:
+            survivor = await resolve_active_customer(db, customer)
+            customer = await db.get(
+                Customer, survivor.id, with_for_update={"read": True}, populate_existing=True
+            )
+    if payload.purpose in BOOKING_REMINDER_PURPOSES:
+        block = booking_reminder_block(booking, customer)
+    else:
+        block = booking_follow_up_block(booking, customer)
+    if block is not None:
+        raise ConflictError(block, code="no_whatsapp_consent")
+
+
+async def _check_reminder_due(db: AsyncSession, booking: Booking, purpose: str) -> None:
+    """A reminder is refused once there is nothing left to remind about."""
+    from app.services.departures import booking_details_missing
+
+    batch = await db.get(Batch, booking.batch_id)
+    if batch is None or batch.start_date < today_ist():
+        raise ConflictError("This departure has already started.", code="follow_up_not_due")
+    if purpose == "BALANCE_REMINDER" and booking.balance_due_inr <= 0:
+        raise ConflictError("This booking has nothing left to pay.", code="follow_up_not_due")
+    if purpose == "ROSTER_REMINDER":
+        await db.refresh(booking, ["travelers"])
+        if booking_details_missing(booking) == 0:
+            raise ConflictError(
+                "Every traveller's details are complete.", code="follow_up_not_due"
+            )
+
+
 async def _check_message_target(
     db: AsyncSession, payload: MessageLogCreateRequest, *, admin: AdminUser
 ) -> uuid.UUID | None:
     """Check access and links before logging; returns the customer the message belongs to."""
     customer_id = payload.customer_id
+    if payload.purpose is not None and is_batch_scoped(admin):
+        raise ForbiddenError("Follow-ups are sent by operations.")
     if is_batch_scoped(admin) and payload.booking_id is None:
         raise ForbiddenError("Leaders can message only travellers on their own departures.")
     if payload.booking_id is not None:
@@ -204,6 +274,12 @@ async def _check_message_target(
             not customer.marketing_consent or customer.merged_into_id is not None
         ):
             raise ConflictError("This customer has opted out since the list was loaded.")
+        if payload.purpose == "INACTIVE_CUSTOMER":
+            block = customer_follow_up_block(customer)
+            if block is not None:
+                raise ConflictError(block, code="no_marketing_consent")
+    if payload.purpose in ("ABANDONED_CHECKOUT", "REVIEW_REQUEST", *BOOKING_REMINDER_PURPOSES):
+        await _check_booking_follow_up(db, payload)
     if payload.template_id is not None and (
         await db.get(MessageTemplate, payload.template_id) is None
     ):
@@ -222,7 +298,13 @@ async def list_customer_messages(
 ) -> list[CustomerMessageItem]:
     rows = (
         await db.execute(
-            select(MessageLog, MessageTemplate.name, Campaign.name, AdminUser.full_name)
+            select(
+                MessageLog,
+                MessageTemplate.name,
+                Campaign.name,
+                AdminUser.full_name,
+                AdminUser.is_hidden,
+            )
             .outerjoin(MessageTemplate, MessageTemplate.id == MessageLog.template_id)
             .outerjoin(Campaign, Campaign.id == MessageLog.campaign_id)
             .outerjoin(AdminUser, AdminUser.id == MessageLog.created_by)
@@ -238,10 +320,14 @@ async def list_customer_messages(
             status=row.status,
             template_name=template_name,
             campaign_name=campaign_name,
-            sent_by=sent_by,
+            # The hidden platform admin is never named.
+            sent_by=None if hidden else sent_by,
             created_at=row.created_at,
+            purpose=row.purpose,
+            delivery_status=row.delivery_status,
+            delivery_updated_at=row.delivery_updated_at,
         )
-        for row, template_name, campaign_name, sent_by in rows
+        for row, template_name, campaign_name, sent_by, hidden in rows
     ]
 
 
@@ -257,37 +343,13 @@ async def log_manual_message_open(
         campaign_id=payload.campaign_id,
         channel=MessageChannel.WHATSAPP_MANUAL.value,
         status=MessageStatus.OPENED.value,
+        purpose=payload.purpose,
         created_by=admin.id,
     )
     db.add(row)
     await db.commit()
     await db.refresh(row)
     return MessageLogResponse.model_validate(row)
-
-
-def queue_api_message_log(
-    db: AsyncSession,
-    *,
-    status: str,
-    customer_id: uuid.UUID | None = None,
-    booking_id: uuid.UUID | None = None,
-    lead_id: uuid.UUID | None = None,
-    template_id: uuid.UUID | None = None,
-    campaign_id: uuid.UUID | None = None,
-    created_by: uuid.UUID | None = None,
-) -> MessageLog:
-    row = MessageLog(
-        customer_id=customer_id,
-        booking_id=booking_id,
-        lead_id=lead_id,
-        template_id=template_id,
-        campaign_id=campaign_id,
-        channel=MessageChannel.WHATSAPP_API.value,
-        status=status,
-        created_by=created_by,
-    )
-    db.add(row)
-    return row
 
 
 # ---------------------------------------------------------------------------

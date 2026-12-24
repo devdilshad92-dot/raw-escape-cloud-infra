@@ -2,6 +2,8 @@ import type {
   AdminBrochureRequest,
   BrochureCheckResponse,
   BrochureDraft,
+  BrochureLink,
+  CreatedBrochureLink,
   BrochureTemplateKey,
 } from '../types/brochure';
 import type { BrochureDownloadSource } from '../types/brochureAnalytics';
@@ -186,4 +188,36 @@ export async function deleteBrochureDraft(
     { method: 'DELETE' },
     'Unable to delete the draft.',
   );
+}
+
+const linksPath = (tripId: string, linkId?: string): string =>
+  `/api/admin/trips/${encodeURIComponent(tripId)}/brochure-links${
+    linkId ? `/${encodeURIComponent(linkId)}` : ''
+  }`;
+
+export async function fetchBrochureLinks(token: string, tripId: string): Promise<BrochureLink[]> {
+  const response = await adminRequest(linksPath(tripId), token, {}, 'Unable to load links.');
+  return (await response.json()) as BrochureLink[];
+}
+
+export async function createBrochureLink(
+  token: string,
+  tripId: string,
+  payload: { config: AdminBrochureRequest; validDays: number; leadId?: string },
+): Promise<CreatedBrochureLink> {
+  const response = await adminRequest(
+    linksPath(tripId),
+    token,
+    { method: 'POST', body: JSON.stringify(payload) },
+    'Unable to make the link.',
+  );
+  return (await response.json()) as CreatedBrochureLink;
+}
+
+export async function revokeBrochureLink(
+  token: string,
+  tripId: string,
+  linkId: string,
+): Promise<void> {
+  await adminRequest(linksPath(tripId, linkId), token, { method: 'DELETE' }, 'Unable to stop the link.');
 }

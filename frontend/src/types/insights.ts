@@ -22,6 +22,9 @@ export interface InsightsConfig {
   quotationExpiryDays: number;
   inactiveCustomerMonths: number;
   reviewRequestDays: number;
+  balanceReminderDays: number;
+  rosterReminderDays: number;
+  departureUpdateDays: number;
   refundOldDays: number;
   duplicateBillDays: number;
   duplicateExpenseDays: number;
@@ -157,12 +160,28 @@ export interface LeadPrioritiesResponse {
 
 export interface FollowUpItem {
   key: string;
-  kind: 'ABANDONED_CHECKOUT' | 'INACTIVE_CUSTOMER' | 'REVIEW_REQUEST' | 'QUOTE_EXPIRING';
+  kind:
+    | 'ABANDONED_CHECKOUT'
+    | 'INACTIVE_CUSTOMER'
+    | 'REVIEW_REQUEST'
+    | 'QUOTE_EXPIRING'
+    | 'BALANCE_REMINDER'
+    | 'ROSTER_REMINDER'
+    | 'DEPARTURE_UPDATE';
   name: string;
   phone: string | null;
   detail: string;
   onDate: string;
+  /** A suggested draft; staff may pick one of their own templates instead. */
   message: string;
+  bookingId?: string | null;
+  customerId?: string | null;
+  leadId?: string | null;
+  /** False when the person did not agree to WhatsApp nudges; consentNote says what to do. */
+  canWhatsapp?: boolean;
+  consentNote?: string | null;
+  templateVars?: Record<string, string>;
+  lastMessagedAt?: string | null;
 }
 
 export interface ReviewItem {
@@ -215,4 +234,29 @@ export interface TripQuality {
   isPublished: boolean;
   percent: number;
   gaps: Array<{ field: string; level: 'REQUIRED' | 'RECOMMENDED' | 'OPTIONAL'; message: string }>;
+}
+
+export interface TodaySnapshot {
+  date: string;
+  confirmedBookings: number;
+  confirmedSeats: number;
+  occupancyDays: number;
+  departures: number;
+  bookedSeats: number;
+  capacity: number;
+  balanceDueInr: number;
+  bookingsOwing: number;
+  groups: {
+    openEnquiries: number;
+    people: number;
+    quotesWaiting: number;
+    quotesValueInr: number;
+  };
+  /** Null for roles that do not see money. */
+  money: {
+    collectedTodayPaise: number;
+    refundedTodayPaise: number;
+    collectedMonthPaise: number;
+    refundedMonthPaise: number;
+  } | null;
 }

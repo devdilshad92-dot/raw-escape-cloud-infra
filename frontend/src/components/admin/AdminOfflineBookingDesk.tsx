@@ -20,9 +20,10 @@ import {
 } from '../../services/deskApi';
 import { ApiError } from '../../services/apiError';
 import { lookupCustomerByPhone } from '../../services/departuresApi';
+import { listSeatHolds, type SeatHold } from '../../services/seatHoldsApi';
 import type { CustomerLookupResponse } from '../../types/departures';
 import type { DeskDraft, DeskDraftPayload } from '../../types/desk';
-import { formatIsoDate } from '../../utils/batchLifecycle';
+import { formatDateTimeIst, formatIsoDate } from '../../utils/batchLifecycle';
 import type {
   AdminBatch,
   AdminBookingSummary,
@@ -40,7 +41,9 @@ import {
   type GearQuantities,
 } from '../../utils/gear';
 import { formatInr } from '../../utils/tripPackages';
-import { splitDialCode, type DeskPrefill } from '../../utils/deskPrefill';
+import { MAX_STAFF_SEATS, splitDialCode, type DeskPrefill } from '../../utils/deskPrefill';
+import { OrganizationPicker } from './organizations/OrganizationPicker';
+import type { OrganizationSummary } from '../../services/organizationsApi';
 
 interface AdminOfflineBookingDeskProps {
   batches: AdminBatch[];
@@ -59,6 +62,8 @@ interface AdminOfflineBookingDeskProps {
   onPrefillBooked?: (prefill: DeskPrefill, booking: AdminBookingSummary) => void;
   /** Set only for a trek leader: their id, to limit payment actions to their own departures. */
   leaderAdminId?: string | null;
+  /** College/company and coordinator fields (operations and super admin). */
+  canManageOrganizations?: boolean;
 }
 
 const RECENT_LIMIT = 12;
@@ -79,7 +84,7 @@ const PAYMENT_METHODS: Array<{ value: OfflinePaymentMethod; label: string }> = [
 /** Generic channel chips shown alongside referrers loaded from past bookings. */
 const CHANNEL_REFERRAL_CHIPS = ['Instagram', 'Direct'];
 const ID_PROOF_TYPES: IdProofType[] = ['Aadhaar', 'PAN', 'Driving License'];
-const MAX_SEATS = 20;
+const ROSTER_PAGE = 20;
 /** Set when a draft's batch is gone, so another batch is never chosen silently. */
 const PICK_BATCH = 'pick-a-batch';
 /** Dial codes for domestic + common NRI/international trekkers; +91 is the default. */
@@ -134,6 +139,7 @@ export function AdminOfflineBookingDesk({
   prefill = null,
   onPrefillBooked,
   leaderAdminId = null,
+  canManageOrganizations = false,
 }: AdminOfflineBookingDeskProps) {
   const openBatches = useMemo(
     () => batches.filter((b) => b.status !== 'CANCELLED' && b.status !== 'CLOSED'),
@@ -149,6 +155,8 @@ export function AdminOfflineBookingDesk({
   const [leadIdProofType, setLeadIdProofType] = useState<IdProofType | ''>('');
   const [leadIdProofNumber, setLeadIdProofNumber] = useState('');
   const [seatCount, setSeatCount] = useState(1);
+  const [complimentarySeats, setComplimentarySeats] = useState(0);
+  const [rosterPage, setRosterPage] = useState(0);
   const [amountPaidInr, setAmountPaidInr] = useState('');
   const [referral, setReferral] = useState('');
   const [knownReferrers, setKnownReferrers] = useState<string[]>([]);
@@ -165,6 +173,12 @@ export function AdminOfflineBookingDesk({
   const [paymentMethod, setPaymentMethod] = useState<OfflinePaymentMethod>('UPI_DIRECT');
   const [offlinePaymentNote, setOfflinePaymentNote] = useState('');
   const [allowOverbook, setAllowOverbook] = useState(false);
+  const [seatHolds, setSeatHolds] = useState<SeatHold[]>([]);
+  const [seatHoldId, setSeatHoldId] = useState('');
+  const [organization, setOrganization] = useState<OrganizationSummary | null>(null);
+  const [coordinatorName, setCoordinatorName] = useState('');
+  const [coordinatorPhone, setCoordinatorPhone] = useState('');
+  const [coordinatorEmail, setCoordinatorEmail] = useState('');
 
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -174,6 +188,7 @@ export function AdminOfflineBookingDesk({
   const [lookupResult, setLookupResult] = useState<CustomerLookupResponse | null>(null);
   const [redeemPoints, setRedeemPoints] = useState('');
   const lookupSeqRef = useRef(0);
+  const idempotencyKeyRef = useRef<string | null>(null);
 
   // Task 21: Server-side drafts (never browser storage) & Razorpay config flag.
   const [drafts, setDrafts] = useState<DeskDraft[]>([]);
@@ -237,11 +252,23 @@ export function AdminOfflineBookingDesk({
     setCountryCode(code);
     setLeadPhone(toLocalDigits(local, code));
     setLeadEmail(prefill.email);
-    setSeatCount(Math.max(1, Math.min(MAX_SEATS, prefill.seatCount)));
+    setSeatCount(Math.max(1, Math.min(MAX_STAFF_SEATS, prefill.seatCount)));
+    setComplimentarySeats(
+      Math.max(0, Math.min(Math.max(0, prefill.seatCount - 1), prefill.complimentarySeats ?? 0)),
+    );
+    setRosterPage(0);
     setCoTravelers([]);
     setBookingSource(prefill.bookingSource);
     setReferral(prefill.referral);
     if (prefill.batchId) setBatchId(prefill.batchId);
+    if (prefill.quotationId) {
+      setPackageId('');
+      setGearQuantities({});
+      setManualDiscountInr('');
+      setManualDiscountReason('');
+      setRedeemPoints('');
+    }
+    idempotencyKeyRef.current = null;
     setCreated(null);
     setError(null);
     // Re-apply only when a new conversion arrives.
@@ -288,6 +315,32 @@ export function AdminOfflineBookingDesk({
     batchId === PICK_BATCH
       ? null
       : (openBatches.find((b) => b.id === batchId) ?? openBatches[0] ?? null);
+
+  useEffect(() => {
+    setSeatHoldId('');
+    setSeatHolds([]);
+    const targetBatchId = selectedBatch?.id;
+    // Converting a hold needs batch management, the same right as overbooking.
+    if (!targetBatchId || !canOverbook) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const token = await getToken();
+        if (!token || controller.signal.aborted) return;
+        const rows = await listSeatHolds(
+          token,
+          { batchId: targetBatchId, status: 'ACTIVE' },
+          controller.signal,
+        );
+        if (!controller.signal.aborted && Array.isArray(rows)) {
+          setSeatHolds(rows);
+        }
+      } catch {
+        // Seat holds are optional here; roles without access still book normally.
+      }
+    })();
+    return () => controller.abort();
+  }, [selectedBatch?.id, getToken, canOverbook]);
 
   useEffect(() => {
     if (!canLookupCustomers) {
@@ -353,24 +406,29 @@ export function AdminOfflineBookingDesk({
         selectedBatch.totalSeats -
           selectedBatch.bookedSeats -
           (selectedBatch.reservedSeats ?? 0) -
-          (selectedBatch.blockedSeats ?? 0),
+          (selectedBatch.blockedSeats ?? 0) +
+          // A chosen hold returns its seats to this booking, as the server does.
+          (seatHolds.find((hold) => hold.id === seatHoldId)?.seats ?? 0),
       )
     : 0;
   const exceedsCapacity = seatCount > seatsLeft && !(canOverbook && allowOverbook);
 
+  const isQuoted = Boolean(activePrefill?.quotationId);
+  const chargeableSeats = Math.max(1, seatCount - complimentarySeats);
   const unitPrice = activePackage?.priceInr ?? selectedBatch?.priceInr ?? 0;
-  const subtotal = unitPrice * seatCount;
+  const subtotal = unitPrice * (isQuoted ? seatCount : chargeableSeats);
   const groupDiscount =
+    !isQuoted &&
     !groupDiscountsPaused &&
     selectedTrip?.groupDiscountMinSeats &&
     selectedTrip?.groupDiscountPercent &&
-    seatCount >= selectedTrip.groupDiscountMinSeats
+    chargeableSeats >= selectedTrip.groupDiscountMinSeats
       ? Math.floor((subtotal * selectedTrip.groupDiscountPercent) / 100)
       : 0;
-  const gearList = gearSelections(selectedTrip?.gearItems, gearQuantities);
-  const addons = addonsTotal(estimateGearAddons(selectedTrip?.gearItems, gearList));
-  const discountVal = Math.max(0, Number.parseInt(manualDiscountInr || '0', 10) || 0);
-  const loyalty = lookupResult?.loyalty ?? null;
+  const gearList = isQuoted ? [] : gearSelections(selectedTrip?.gearItems, gearQuantities);
+  const addons = isQuoted ? 0 : addonsTotal(estimateGearAddons(selectedTrip?.gearItems, gearList));
+  const discountVal = isQuoted ? 0 : Math.max(0, Number.parseInt(manualDiscountInr || '0', 10) || 0);
+  const loyalty = isQuoted ? null : (lookupResult?.loyalty ?? null);
   const pointsVal = loyalty ? Number.parseInt(redeemPoints || '0', 10) || 0 : 0;
   // toFixed removes floating-point noise (100 × 0.29) before rounding down like the server.
   const pointsInr = loyalty
@@ -393,16 +451,24 @@ export function AdminOfflineBookingDesk({
             : pointsInr > pointsCapInr
               ? `Points can cover at most ${formatInr(pointsCapInr)} of this booking.`
               : null;
-  const estimatedTotal = Math.max(
-    0,
-    subtotal - groupDiscount - discountVal - (pointsError ? 0 : pointsInr) + addons,
-  );
+  const estimatedTotal = isQuoted
+    ? Math.max(0, activePrefill?.quoteTotalInr ?? 0)
+    : Math.max(
+        0,
+        subtotal - groupDiscount - discountVal - (pointsError ? 0 : pointsInr) + addons,
+      );
   const paidVal = Math.max(0, Number.parseInt(amountPaidInr || '0', 10) || 0);
 
-  const changeSeats = (delta: number) => {
-    const next = Math.max(1, Math.min(MAX_SEATS, seatCount + delta));
+  const setSeatsClamped = (value: number) => {
+    const next = Math.max(1, Math.min(MAX_STAFF_SEATS, value));
     setSeatCount(next);
+    setComplimentarySeats((prev) => Math.min(prev, Math.max(0, next - 1)));
     setCoTravelers((prev) => prev.slice(0, next - 1));
+    setRosterPage((page) => (page * ROSTER_PAGE >= next - 1 ? 0 : page));
+  };
+
+  const changeSeats = (delta: number) => {
+    setSeatsClamped(seatCount + delta);
   };
 
   const updateCoTraveler = (idx: number, patch: Partial<CoTravelerDraft>) =>
@@ -419,6 +485,8 @@ export function AdminOfflineBookingDesk({
     setLeadIdProofType('');
     setLeadIdProofNumber('');
     setSeatCount(1);
+    setComplimentarySeats(0);
+    setRosterPage(0);
     setAmountPaidInr('');
     setReferral('');
     setCoTravelers([]);
@@ -429,10 +497,16 @@ export function AdminOfflineBookingDesk({
     setManualDiscountReason('');
     setOfflinePaymentNote('');
     setAllowOverbook(false);
+    setSeatHoldId('');
+    setOrganization(null);
+    setCoordinatorName('');
+    setCoordinatorPhone('');
+    setCoordinatorEmail('');
     setLookupResult(null);
     setRedeemPoints('');
     setActiveDraftId(null);
     setDraftJustSaved(false);
+    idempotencyKeyRef.current = null;
   };
 
   const hasTypedText = Boolean(
@@ -520,9 +594,11 @@ export function AdminOfflineBookingDesk({
     setActiveDraftId(draft.id);
     // The draft replaces the form, so it must not complete an earlier lead conversion.
     setActivePrefill(null);
+    idempotencyKeyRef.current = null;
     setBookingSource(p.bookingSource ?? 'WHATSAPP');
     setReferral(p.leadReferralSource ?? '');
-    setSeatCount(Math.max(1, Math.min(MAX_SEATS, p.seatCount ?? 1)));
+    setSeatCount(Math.max(1, Math.min(MAX_STAFF_SEATS, p.seatCount ?? 1)));
+    setRosterPage(0);
     setLeadName(p.leadName ?? '');
     setLeadEmail(p.leadEmail ?? '');
     const code = p.countryCode && COUNTRY_CODES.includes(p.countryCode) ? p.countryCode : '+91';
@@ -646,29 +722,52 @@ export function AdminOfflineBookingDesk({
       : [];
 
     setIsSaving(true);
+    const idempotencyKey = idempotencyKeyRef.current ?? crypto.randomUUID();
+    idempotencyKeyRef.current = idempotencyKey;
     try {
       const token = await getToken();
       if (!token) throw new Error('Administrator session expired.');
-      const booking = await createAdminOfflineBooking(token, {
-        batchId: selectedBatch.id,
-        bookingSource,
-        leadReferralSource: referral.trim() || null,
-        seatCount,
-        leadName: leadName.trim(),
-        leadEmail: leadEmail.trim().toLowerCase(),
-        leadPhone: fullPhone,
-        pickupPoint: pickupPoint.trim() || null,
-        packageId: activePackage?.id ?? null,
-        gear: gearList,
-        travelers,
-        manualDiscountInr: discountVal,
-        manualDiscountReason: manualDiscountReason.trim() || null,
-        redeemPoints: pointsVal,
-        amountPaidInr: paidVal,
-        paymentMethod,
-        offlinePaymentNote: offlinePaymentNote.trim() || null,
-        allowOverbook: canOverbook && allowOverbook,
-      });
+      const booking = await createAdminOfflineBooking(
+        token,
+        {
+          batchId: selectedBatch.id,
+          bookingSource,
+          leadReferralSource: referral.trim() || null,
+          seatCount,
+          complimentarySeats,
+          leadName: leadName.trim(),
+          leadEmail: leadEmail.trim().toLowerCase(),
+          leadPhone: fullPhone,
+          pickupPoint: pickupPoint.trim() || null,
+          packageId: isQuoted ? null : (activePackage?.id ?? null),
+          gear: isQuoted ? [] : gearList,
+          travelers,
+          manualDiscountInr: isQuoted ? 0 : discountVal,
+          manualDiscountReason: isQuoted ? null : (manualDiscountReason.trim() || null),
+          redeemPoints: isQuoted ? 0 : pointsVal,
+          amountPaidInr: paidVal,
+          paymentMethod,
+          offlinePaymentNote: offlinePaymentNote.trim() || null,
+          allowOverbook: canOverbook && allowOverbook,
+          enquiryLeadId: activePrefill?.leadId ?? null,
+          quotationId: activePrefill?.quotationId ?? null,
+          ...(seatHoldId ? { seatHoldId } : {}),
+          ...(canManageOrganizations
+            ? {
+                // A quoted booking takes the quotation's organization on the server.
+                organizationId: isQuoted ? null : (organization?.id ?? null),
+                coordinatorName: coordinatorName.trim() || null,
+                coordinatorPhone: coordinatorPhone.trim() || null,
+                coordinatorEmail: coordinatorEmail.trim() || null,
+              }
+            : {}),
+        },
+        idempotencyKey,
+      );
+      idempotencyKeyRef.current = null;
+      if (seatHoldId) {
+        setSeatHolds((prev) => prev.filter((h) => h.id !== seatHoldId));
+      }
       onBookingsChange([booking, ...bookings]);
       setCreated(booking);
       if (activePrefill) {
@@ -825,12 +924,29 @@ export function AdminOfflineBookingDesk({
               {activePrefill && (
                 <div
                   role="status"
+                  data-testid={isQuoted ? 'quoted-price-banner' : undefined}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-admin-gray-200 bg-admin-gold-50 px-3 py-2 text-sm text-admin-gold-800"
                 >
                   <span>
-                    Prefilled from {activePrefill.waitlistId ? 'waitlist' : 'lead'}:{' '}
-                    <span className="font-semibold">{activePrefill.leadName}</span>
-                    {activePrefill.batchId === null && ' · pick a batch'}
+                    {isQuoted ? (
+                      <>
+                        Quoted price{' '}
+                        <span className="font-semibold tabular-nums">
+                          {formatInr(activePrefill.quoteTotalInr ?? 0)}
+                        </span>{' '}
+                        for {seatCount} {seatCount === 1 ? 'traveller' : 'travellers'}
+                        {complimentarySeats > 0 ? ` (${complimentarySeats} complimentary)` : ''} (
+                        {activePrefill.quotationReference ?? activePrefill.quotationId} rev{' '}
+                        {activePrefill.quotationRevision ?? 1})
+                        {activePrefill.batchId === null && ' · pick a batch'}
+                      </>
+                    ) : (
+                      <>
+                        Prefilled from {activePrefill.waitlistId ? 'waitlist' : 'lead'}:{' '}
+                        <span className="font-semibold">{activePrefill.leadName}</span>
+                        {activePrefill.batchId === null && ' · pick a batch'}
+                      </>
+                    )}
                   </span>
                   <button
                     type="button"
@@ -911,6 +1027,84 @@ export function AdminOfflineBookingDesk({
                   })}
                 </select>
               </label>
+
+              {seatHolds.length > 0 && (
+                <label className={LABEL}>
+                  Use a seat hold
+                  <select
+                    aria-label="Use a seat hold"
+                    value={seatHoldId}
+                    onChange={(e) => setSeatHoldId(e.target.value)}
+                    className={INPUT}
+                  >
+                    <option value="">No seat hold</option>
+                    {seatHolds.map((hold) => (
+                      <option key={hold.id} value={hold.id}>
+                        {hold.label} · {hold.seats} seats · until {formatDateTimeIst(hold.expiresAt)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+
+              {canManageOrganizations && (
+                <details className="rounded-xl border border-admin-gray-200 p-3">
+                  <summary className="min-h-[44px] cursor-pointer py-2 text-sm font-semibold text-admin-gray-900">
+                    College or company group
+                  </summary>
+                  <div className="mt-2 space-y-3">
+                    {isQuoted ? (
+                      <p className="text-xs text-admin-gray-600">
+                        This booking takes the organization linked to its quotation.
+                      </p>
+                    ) : (
+                      <OrganizationPicker
+                        getToken={getToken}
+                        value={organization}
+                        onChange={setOrganization}
+                      />
+                    )}
+                    <p className="text-xs text-admin-gray-600">
+                      The coordinator is the organizer you deal with. They are not added as a
+                      traveller.
+                    </p>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <label className={LABEL}>
+                        Coordinator name
+                        <input
+                          className={INPUT}
+                          maxLength={150}
+                          value={coordinatorName}
+                          onChange={(e) => setCoordinatorName(e.target.value)}
+                          autoComplete="off"
+                        />
+                      </label>
+                      <label className={LABEL}>
+                        Coordinator phone
+                        <input
+                          type="tel"
+                          className={INPUT}
+                          maxLength={32}
+                          value={coordinatorPhone}
+                          onChange={(e) => setCoordinatorPhone(e.target.value)}
+                          autoComplete="off"
+                        />
+                      </label>
+                      <label className={LABEL}>
+                        Coordinator email
+                        <input
+                          type="email"
+                          className={INPUT}
+                          maxLength={255}
+                          value={coordinatorEmail}
+                          onChange={(e) => setCoordinatorEmail(e.target.value)}
+                          autoComplete="off"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </details>
+              )}
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className={LABEL}>
@@ -995,13 +1189,25 @@ export function AdminOfflineBookingDesk({
                 <div className={LABEL}>
                   <span id="offline-seats-label">Seats</span>
                   <div className="flex items-center rounded-xl border border-admin-gray-200 bg-white" role="group" aria-labelledby="offline-seats-label">
-                    <button type="button" onClick={() => changeSeats(-1)} disabled={seatCount <= 1} aria-label="Remove seat" className="min-h-[44px] min-w-[44px] text-xl text-admin-gray-900 disabled:opacity-40">
+                    <button type="button" onClick={() => changeSeats(-1)} disabled={isQuoted || seatCount <= 1} aria-label="Remove seat" className="min-h-[44px] min-w-[44px] text-xl text-admin-gray-900 disabled:opacity-40">
                       −
                     </button>
-                    <output aria-live="polite" className="flex-1 text-center text-base font-semibold tabular-nums text-admin-gray-900">
-                      {seatCount}
-                    </output>
-                    <button type="button" onClick={() => changeSeats(1)} disabled={seatCount >= MAX_SEATS} aria-label="Add seat" className="min-h-[44px] min-w-[44px] text-xl text-admin-gray-900 disabled:opacity-40">
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={MAX_STAFF_SEATS}
+                      aria-label="Seats"
+                      disabled={isQuoted}
+                      value={seatCount}
+                      onChange={(e) => {
+                        const parsed = Number.parseInt(e.target.value, 10);
+                        if (Number.isFinite(parsed)) setSeatsClamped(parsed);
+                      }}
+                      className="min-h-[44px] w-14 flex-1 bg-transparent text-center text-base font-semibold tabular-nums text-admin-gray-900 focus:outline-none disabled:opacity-60"
+                    />
+                    <span className="sr-only" aria-live="polite">{seatCount} seats</span>
+                    <button type="button" onClick={() => changeSeats(1)} disabled={isQuoted || seatCount >= MAX_STAFF_SEATS} aria-label="Add seat" className="min-h-[44px] min-w-[44px] text-xl text-admin-gray-900 disabled:opacity-40">
                       +
                     </button>
                   </div>
@@ -1018,6 +1224,11 @@ export function AdminOfflineBookingDesk({
                   />
                 </label>
               </div>
+              {seatCount > 20 && (
+                <p className="text-xs text-admin-gray-600">
+                  Large group: save now and collect names later from the roster link or a CSV import.
+                </p>
+              )}
               <div className="rounded-xl border border-admin-gray-200 bg-admin-green-50 px-3 py-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-admin-green-600" data-testid="offline-booking-estimate">
@@ -1108,9 +1319,11 @@ export function AdminOfflineBookingDesk({
                   </p>
                   <RosterImport
                     key={JSON.stringify([selectedBatch?.id, activePrefill?.nonce, created?.id])}
-                    max={Math.max(0, Math.min(MAX_SEATS, seatsLeft) - 1)}
+                    max={canOverbook && allowOverbook ? MAX_STAFF_SEATS - 1 : Math.max(0, Math.min(MAX_STAFF_SEATS, seatsLeft) - 1)}
+                    getToken={getToken}
                     onApply={names => {
                       setSeatCount(names.length + 1);
+                      setRosterPage(0);
                       setCoTravelers(names.map(fullName => ({ ...EMPTY_CO_TRAVELER, fullName })));
                     }}
                   />
@@ -1156,48 +1369,88 @@ export function AdminOfflineBookingDesk({
                       onChange={(e) => setLeadIdProofNumber(e.target.value)}
                     />
                   </div>
-                  {Array.from({ length: seatCount - 1 }, (_, idx) => coTravelers[idx] ?? EMPTY_CO_TRAVELER).map((t, idx) => (
-                    <div key={idx} className="space-y-2 rounded-xl bg-admin-gray-50 p-3">
-                      <p className="text-xs font-semibold text-admin-green-800">Traveller {idx + 2}</p>
-                      <input
-                        className={INPUT}
-                        aria-label={`Traveller ${idx + 2} full name`}
-                        placeholder="Full name"
-                        value={t.fullName}
-                        onChange={(e) => updateCoTraveler(idx, { fullName: e.target.value })}
-                      />
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        <input
-                          type="date"
-                          className={INPUT}
-                          aria-label={`Traveller ${idx + 2} date of birth`}
-                          value={t.dob}
-                          onChange={(e) => updateCoTraveler(idx, { dob: e.target.value })}
-                        />
-                        <select
-                          className={INPUT}
-                          aria-label={`Traveller ${idx + 2} ID type`}
-                          value={t.idProofType}
-                          onChange={(e) => updateCoTraveler(idx, { idProofType: e.target.value as IdProofType | '' })}
-                        >
-                          <option value="">ID type</option>
-                          {ID_PROOF_TYPES.map((type) => (
-                            <option key={type} value={type}>
-                              {type}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <input
-                        className={INPUT}
-                        aria-label={`Traveller ${idx + 2} ID number`}
-                        placeholder="ID number"
-                        autoComplete="off"
-                        value={t.idProofNumber}
-                        onChange={(e) => updateCoTraveler(idx, { idProofNumber: e.target.value })}
-                      />
-                    </div>
-                  ))}
+                  {(() => {
+                    const totalCo = Math.max(0, seatCount - 1);
+                    const totalPages = Math.max(1, Math.ceil(totalCo / ROSTER_PAGE));
+                    const safePage = Math.min(rosterPage, totalPages - 1);
+                    const start = safePage * ROSTER_PAGE;
+                    const end = Math.min(totalCo, start + ROSTER_PAGE);
+                    const pageRows = Array.from({ length: Math.max(0, end - start) }, (_, offset) => {
+                      const idx = start + offset;
+                      return { idx, t: coTravelers[idx] ?? EMPTY_CO_TRAVELER };
+                    });
+                    return (
+                      <>
+                        {totalCo > ROSTER_PAGE && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-admin-gray-200 bg-admin-gray-50 px-3 py-2 text-xs text-admin-gray-700">
+                            <span className="tabular-nums font-medium">
+                              Travellers {start + 2}–{end + 1} of {seatCount}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={safePage <= 0}
+                                onClick={() => setRosterPage(Math.max(0, safePage - 1))}
+                                className="min-h-[44px] rounded-lg border border-admin-gray-300 bg-white px-3 font-semibold text-admin-gray-900 disabled:opacity-40"
+                              >
+                                Previous
+                              </button>
+                              <button
+                                type="button"
+                                disabled={safePage >= totalPages - 1}
+                                onClick={() => setRosterPage(Math.min(totalPages - 1, safePage + 1))}
+                                className="min-h-[44px] rounded-lg border border-admin-gray-300 bg-white px-3 font-semibold text-admin-gray-900 disabled:opacity-40"
+                              >
+                                Next
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                        {pageRows.map(({ idx, t }) => (
+                          <div key={idx} className="space-y-2 rounded-xl bg-admin-gray-50 p-3">
+                            <p className="text-xs font-semibold text-admin-green-800">Traveller {idx + 2}</p>
+                            <input
+                              className={INPUT}
+                              aria-label={`Traveller ${idx + 2} full name`}
+                              placeholder="Full name"
+                              value={t.fullName}
+                              onChange={(e) => updateCoTraveler(idx, { fullName: e.target.value })}
+                            />
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                              <input
+                                type="date"
+                                className={INPUT}
+                                aria-label={`Traveller ${idx + 2} date of birth`}
+                                value={t.dob}
+                                onChange={(e) => updateCoTraveler(idx, { dob: e.target.value })}
+                              />
+                              <select
+                                className={INPUT}
+                                aria-label={`Traveller ${idx + 2} ID type`}
+                                value={t.idProofType}
+                                onChange={(e) => updateCoTraveler(idx, { idProofType: e.target.value as IdProofType | '' })}
+                              >
+                                <option value="">ID type</option>
+                                {ID_PROOF_TYPES.map((type) => (
+                                  <option key={type} value={type}>
+                                    {type}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <input
+                              className={INPUT}
+                              aria-label={`Traveller ${idx + 2} ID number`}
+                              placeholder="ID number"
+                              autoComplete="off"
+                              value={t.idProofNumber}
+                              onChange={(e) => updateCoTraveler(idx, { idProofNumber: e.target.value })}
+                            />
+                          </div>
+                        ))}
+                      </>
+                    );
+                  })()}
                   {seatCount === 1 && <p className="text-xs text-admin-gray-500">Add seats to list co-travellers.</p>}
                 </div>
               </details>
@@ -1223,7 +1476,7 @@ export function AdminOfflineBookingDesk({
                     Lead Email
                     <input className={INPUT} type="email" inputMode="email" value={leadEmail} onChange={(e) => setLeadEmail(e.target.value)} />
                   </label>
-                  {packages.length > 0 && (
+                  {!isQuoted && packages.length > 0 && (
                     <label className={LABEL}>
                       Package Tier
                       <select className={INPUT} value={activePackage?.id ?? ''} onChange={(e) => setPackageId(e.target.value)}>
@@ -1245,14 +1498,36 @@ export function AdminOfflineBookingDesk({
                       ))}
                     </select>
                   </label>
-                  <label className={LABEL}>
-                    Manual Discount (₹)
-                    <input className={`${INPUT} tabular-nums`} inputMode="numeric" value={manualDiscountInr} onChange={(e) => setManualDiscountInr(e.target.value.replace(/[^\d]/g, ''))} />
-                  </label>
-                  <label className={LABEL}>
-                    Discount Reason
-                    <input className={INPUT} maxLength={200} value={manualDiscountReason} onChange={(e) => setManualDiscountReason(e.target.value)} />
-                  </label>
+                  {!isQuoted && (
+                    <>
+                      <label className={LABEL}>
+                        Complimentary seats
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={Math.max(0, seatCount - 1)}
+                          className={`${INPUT} tabular-nums`}
+                          value={complimentarySeats}
+                          onChange={(e) => {
+                            const parsed = Number.parseInt(e.target.value || '0', 10);
+                            const next = Number.isFinite(parsed)
+                              ? Math.max(0, Math.min(Math.max(0, seatCount - 1), parsed))
+                              : 0;
+                            setComplimentarySeats(next);
+                          }}
+                        />
+                      </label>
+                      <label className={LABEL}>
+                        Manual Discount (₹)
+                        <input className={`${INPUT} tabular-nums`} inputMode="numeric" value={manualDiscountInr} onChange={(e) => setManualDiscountInr(e.target.value.replace(/[^\d]/g, ''))} />
+                      </label>
+                      <label className={LABEL}>
+                        Discount Reason
+                        <input className={INPUT} maxLength={200} value={manualDiscountReason} onChange={(e) => setManualDiscountReason(e.target.value)} />
+                      </label>
+                    </>
+                  )}
                   <label className={LABEL}>
                     Pickup Point
                     <input className={INPUT} maxLength={150} value={pickupPoint} onChange={(e) => setPickupPoint(e.target.value)} />
@@ -1261,7 +1536,7 @@ export function AdminOfflineBookingDesk({
                     Payment Note
                     <input className={INPUT} maxLength={300} value={offlinePaymentNote} onChange={(e) => setOfflinePaymentNote(e.target.value)} />
                   </label>
-                  {selectedTrip?.gearItems && selectedTrip.gearItems.length > 0 && (
+                  {!isQuoted && selectedTrip?.gearItems && selectedTrip.gearItems.length > 0 && (
                     <div className="space-y-2 min-[400px]:col-span-2">
                       <p className="text-xs font-semibold text-admin-gray-500">Gear Add-ons</p>
                       {selectedTrip.gearItems.map((item) => (

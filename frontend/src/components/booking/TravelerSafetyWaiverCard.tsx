@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ShieldCheck } from 'lucide-react';
-import { saveSafetyProfile } from '../../services/bookingApi';
+import { fetchBookingByReference, saveSafetyProfile } from '../../services/bookingApi';
+import { isRosterStale, ROSTER_RELOAD_FAILED } from '../../utils/rosterRevision';
 import type { BloodGroupOption, BookingReservation, IdProofType } from '../../types/booking';
 
 const ID_PROOF_TYPES: readonly IdProofType[] = ['Aadhaar', 'PAN', 'Driving License'];
@@ -22,6 +23,18 @@ interface TravelerSafetyWaiverCardProps {
   onUpdated: (next: BookingReservation) => void;
   /** Travellers sign a real waiver on this page, so the old tick box is not shown. */
   signedWaivers?: boolean;
+}
+
+function rosterRowsFrom(booking: BookingReservation) {
+  return booking.travelers.map((t) => ({
+    travelerId: t.id,
+    fullName: t.fullName,
+    phone: t.phone ?? '',
+    age: t.age !== null && t.age !== undefined ? String(t.age) : '',
+    dob: t.dob ?? '',
+    idProofType: (t.idProofType as IdProofType | undefined) ?? '',
+    idProofNumber: t.idProofNumber ?? '',
+  }));
 }
 
 /**
@@ -50,17 +63,25 @@ export function TravelerSafetyWaiverCard({
   );
   const [medicalNotes, setMedicalNotes] = useState(booking.medicalNotes ?? '');
   const [waiverAccepted, setWaiverAccepted] = useState(Boolean(booking.waiverAcceptedAt));
-  const [rosterTravelers, setRosterTravelers] = useState(
-    booking.travelers.map((t) => ({
-      travelerId: t.id,
-      fullName: t.fullName,
-      phone: t.phone ?? '',
-      age: t.age !== null && t.age !== undefined ? String(t.age) : '',
-      dob: t.dob ?? '',
-      idProofType: (t.idProofType as IdProofType | undefined) ?? '',
-      idProofNumber: t.idProofNumber ?? '',
-    })),
-  );
+  const [rosterTravelers, setRosterTravelers] = useState(() => rosterRowsFrom(booking));
+  // The revision these rows were built from: sent back so a stale form is refused.
+  const [baseRevision, setBaseRevision] = useState<number>(booking.rosterRevision ?? 0);
+  const [builtRows, setBuiltRows] = useState(() => rosterRowsFrom(booking));
+  const [stale, setStale] = useState(false);
+  const [reloading, setReloading] = useState(false);
+  const untouched =
+    Object.keys(contactEdits).length === 0 &&
+    JSON.stringify(rosterTravelers) === JSON.stringify(builtRows);
+  // Another card on this page saved: follow it when nothing has been typed here.
+  useEffect(() => {
+    if (untouched && !stale) {
+      const rows = rosterRowsFrom(booking);
+      setRosterTravelers(rows);
+      setBuiltRows(rows);
+      setBaseRevision(booking.rosterRevision ?? 0);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [booking.rosterRevision]);
 
   const [isSaving, setIsSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -106,6 +127,7 @@ export function TravelerSafetyWaiverCard({
           bloodGroup,
           medicalNotes: medicalNotes.trim() || null,
           waiverAccepted,
+          expectedRosterRevision: baseRevision,
           travelers: rosterTravelers.map((co) => {
             const parsedAge = co.age.trim() ? Number(co.age.trim()) : null;
             return {
@@ -122,6 +144,10 @@ export function TravelerSafetyWaiverCard({
         auth,
       );
       setContactEdits({});
+      const rows = rosterRowsFrom(updated);
+      setRosterTravelers(rows);
+      setBuiltRows(rows);
+      setBaseRevision(updated.rosterRevision ?? 0);
       onUpdated(updated);
       setFeedback(
         signedWaivers
@@ -129,9 +155,29 @@ export function TravelerSafetyWaiverCard({
           : 'Safety details & waiver saved to your trek manifest.',
       );
     } catch (err) {
+      setStale(isRosterStale(err));
       setError(err instanceof Error ? err.message : 'Unable to save safety details.');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleReload = async () => {
+    setReloading(true);
+    try {
+      const fresh = await fetchBookingByReference(booking.publicReference, auth);
+      const rows = rosterRowsFrom(fresh);
+      setContactEdits({});
+      setRosterTravelers(rows);
+      setBuiltRows(rows);
+      setBaseRevision(fresh.rosterRevision ?? 0);
+      setStale(false);
+      setError(null);
+      onUpdated(fresh);
+    } catch {
+      setError(ROSTER_RELOAD_FAILED);
+    } finally {
+      setReloading(false);
     }
   };
 
@@ -389,6 +435,16 @@ export function TravelerSafetyWaiverCard({
           <p role="alert" className="font-body text-sm font-medium text-rose-700">
             {error}
           </p>
+        )}
+        {stale && (
+          <button
+            type="button"
+            onClick={() => void handleReload()}
+            disabled={reloading}
+            className="min-h-[44px] rounded-full border border-primary px-4 text-sm font-semibold text-primary disabled:opacity-50"
+          >
+            Reload latest
+          </button>
         )}
 
         <button

@@ -50,6 +50,8 @@ from app.services.cancellations import (
 )
 from app.services.notifications import load_muted_kinds, notify
 from app.services.pricing import PackageSelectionError, resolve_seat_pricing
+from app.services.roster_revision import bump_roster_revision
+from app.services.split_payments import has_active_split, split_active_error
 
 
 @dataclass(frozen=True)
@@ -188,6 +190,8 @@ async def preview_move(
     db: AsyncSession, booking_id: uuid.UUID, request: BookingMoveRequest
 ) -> BookingMoveQuoteResponse:
     booking = await load_booking(db, booking_id)
+    if await has_active_split(db, booking.id):
+        raise split_active_error()
     target, trip = await _target_batch(db, request.target_batch_id)
     move = _plan(booking, request, source=booking.batch, target=target, trip=trip)
     return BookingMoveQuoteResponse(
@@ -263,6 +267,8 @@ async def confirm_move(
 ) -> tuple[BookingMoveResponse, uuid.UUID]:
     """Move the chosen seats in one transaction. Returns (result, departure they left)."""
     booking = await load_booking(db, booking_id, for_update=True)
+    if await has_active_split(db, booking.id):
+        raise split_active_error()
     earlier = await db.scalar(
         select(BookingTransfer).where(
             BookingTransfer.booking_id == booking.id,
@@ -376,8 +382,11 @@ async def confirm_move(
 
 def _move_whole(booking: Booking, move: _Move, target: Batch) -> None:
     booking.batch_id = target.id
+    # A schedule form opened before the move must not quietly approve the new dates.
+    booking.payment_schedule_revision = (booking.payment_schedule_revision or 0) + 1
     booking.checked_in_at = None
     booking.forest_permit_taken = False
+    bump_roster_revision(booking)
     for traveler in booking.travelers:
         _reset_traveler(traveler)
     if not move.same_trip:
@@ -466,6 +475,7 @@ async def _split_off(
     )
     await ensure_squad_referral_code(db, new)
     if moving_ids:
+        bump_roster_revision(booking)
         await db.execute(
             update(Traveler)
             .where(Traveler.id.in_(moving_ids))

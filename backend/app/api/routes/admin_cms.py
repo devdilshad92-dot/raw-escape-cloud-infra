@@ -2,16 +2,18 @@ import uuid
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, File, Form, Header, Query, Response, UploadFile, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app.api.deps.auth import require_roles
+from app.api.deps.idempotency import require_idempotency_key
 from app.core.database import get_db
-from app.core.exceptions import AppError
+from app.core.exceptions import AppError, NotFoundError
 from app.integrations.s3.client import S3Presigner, get_s3_presigner
 from app.integrations.whatsapp.client import NotificationGateway, get_notification_service
-from app.models import AdminRoleSlug, AdminUser, StaffCapability
+from app.models import AdminRoleSlug, AdminUser, Booking, StaffCapability
 from app.schemas.admin_cms import (
     AdminBalancePaymentRequest,
     AdminBatchCoordinatorRequest,
@@ -54,6 +56,18 @@ from app.schemas.admin_cms import (
     PausesUpdateRequest,
 )
 from app.schemas.availability import CoordinatorWarning
+from app.schemas.booking_import import (
+    BulkImportCommitRequest,
+    BulkImportPreview,
+    BulkImportResult,
+    RosterParseResponse,
+)
+from app.schemas.invitations import (
+    GroupProgressResponse,
+    InvitationCreateRequest,
+    InvitationCreateResponse,
+    InvitationListItem,
+)
 from app.schemas.media import IdPhotoViewUrlResponse
 from app.schemas.reconciliation import (
     FinanceEntryDecisionRequest,
@@ -62,6 +76,12 @@ from app.schemas.reconciliation import (
     ReconciliationMarkRequest,
     ReconciliationMarkResponse,
     WebhookHistoryResponse,
+)
+from app.schemas.split_payments import (
+    ShareLinkOut,
+    ShareLinksResponse,
+    SplitCollectionRequest,
+    SplitSummaryResponse,
 )
 from app.services.admin_cms import (
     assign_batch_coordinator,
@@ -107,8 +127,10 @@ from app.services.batch_access import ensure_batch_access, is_batch_scoped
 from app.services.booking_exports import (
     build_bookings_xlsx,
     build_manifest_pdf,
+    load_enquiry_origins,
     load_export_bookings,
 )
+from app.services.booking_import import commit_import, parse_roster_rows, preview_import
 from app.services.finance import (
     create_finance_entry,
     decide_finance_entry,
@@ -120,6 +142,12 @@ from app.services.finance import (
     update_finance_entry,
 )
 from app.services.id_photos import issue_id_photo_view_url
+from app.services.invitations import (
+    create_invitations_response,
+    group_progress,
+    list_invitations,
+    revoke_invitation,
+)
 from app.services.reconciliation import (
     build_receivables_xlsx,
     get_receivables,
@@ -127,6 +155,15 @@ from app.services.reconciliation import (
     list_webhook_history,
     mark_reconciliation_payments,
 )
+from app.services.split_payments import (
+    create_links_for_owing,
+    create_share_link,
+    end_split,
+    get_split_summary,
+    record_split_collection,
+    start_split,
+)
+from app.services.tabular_import import MAX_IMPORT_BYTES, parse_table
 from app.services.waitlist import trigger_waitlist_notifications
 
 admin_cms_router = APIRouter(prefix="/admin", tags=["admin-cms"])
@@ -495,7 +532,8 @@ async def admin_export_bookings_xlsx(
         source=source,
         search=search,
     )
-    data = await run_in_threadpool(build_bookings_xlsx, bookings)
+    origins = await load_enquiry_origins(db, bookings)
+    data = await run_in_threadpool(build_bookings_xlsx, bookings, origins)
     return Response(
         content=data,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -628,8 +666,70 @@ async def admin_create_offline_booking(
     payload: AdminOfflineBookingCreateRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
     admin: Annotated[AdminUser, Depends(_DESK_GUARD)],
+    idempotency_key: Annotated[
+        str | None, Header(alias="Idempotency-Key", max_length=100)
+    ] = None,
 ) -> AdminBookingSummaryResponse:
-    return await create_admin_offline_booking(db, payload, admin=admin)
+    return await create_admin_offline_booking(
+        db, payload, admin=admin, idempotency_key=idempotency_key
+    )
+
+
+@admin_cms_router.post(
+    "/bookings/import/preview",
+    response_model=BulkImportPreview,
+)
+async def admin_preview_booking_import(
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+    batch_id: Annotated[uuid.UUID, Form()],
+    file: Annotated[UploadFile, File()],
+) -> BulkImportPreview:
+    response.headers["Cache-Control"] = "no-store"
+    data = await file.read(MAX_IMPORT_BYTES + 1)
+    rows_raw = await run_in_threadpool(parse_table, data, file.filename or "")
+    return await preview_import(db, batch_id=batch_id, rows_raw=rows_raw)
+
+
+@admin_cms_router.post(
+    "/bookings/import/commit",
+    response_model=BulkImportResult,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_commit_booking_import(
+    payload: BulkImportCommitRequest,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
+) -> BulkImportResult:
+    response.headers["Cache-Control"] = "no-store"
+    result = await commit_import(
+        db,
+        batch_id=payload.batch_id,
+        rows=payload.rows,
+        content_hash=payload.content_hash,
+        confirm_duplicates=payload.confirm_duplicates,
+        admin=admin,
+    )
+    if result.replayed:
+        response.status_code = status.HTTP_200_OK
+    return result
+
+
+@admin_cms_router.post(
+    "/imports/roster-parse",
+    response_model=RosterParseResponse,
+)
+async def admin_parse_roster_import(
+    response: Response,
+    _admin: Annotated[AdminUser, Depends(_DESK_GUARD)],
+    file: Annotated[UploadFile, File()],
+) -> RosterParseResponse:
+    response.headers["Cache-Control"] = "no-store"
+    data = await file.read(MAX_IMPORT_BYTES + 1)
+    rows_raw = await run_in_threadpool(parse_table, data, file.filename or "")
+    return parse_roster_rows(rows_raw)
 
 
 @admin_cms_router.patch(
@@ -675,6 +775,121 @@ async def admin_record_offline_payment(
     return await record_admin_payment(db, booking_id, payload, admin=admin)
 
 
+@admin_cms_router.get(
+    "/bookings/{booking_id}/split",
+    response_model=SplitSummaryResponse,
+)
+async def admin_get_booking_split(
+    booking_id: uuid.UUID,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+) -> SplitSummaryResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return await get_split_summary(db, booking_id, admin=admin)
+
+
+@admin_cms_router.post(
+    "/bookings/{booking_id}/split",
+    response_model=SplitSummaryResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_start_booking_split(
+    booking_id: uuid.UUID,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+) -> SplitSummaryResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return await start_split(db, booking_id, admin=admin)
+
+
+@admin_cms_router.post(
+    "/bookings/{booking_id}/split/collections",
+    response_model=SplitSummaryResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_record_split_collection(
+    booking_id: uuid.UUID,
+    payload: SplitCollectionRequest,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+    idempotency_key: Annotated[str, Depends(require_idempotency_key)],
+) -> SplitSummaryResponse:
+    summary, replayed = await record_split_collection(
+        db,
+        booking_id,
+        payload,
+        admin=admin,
+        idempotency_key=idempotency_key,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    if replayed:
+        response.status_code = status.HTTP_200_OK
+    return summary
+
+
+@admin_cms_router.post(
+    "/bookings/{booking_id}/split/end",
+    response_model=SplitSummaryResponse,
+)
+async def admin_end_booking_split(
+    booking_id: uuid.UUID,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+) -> SplitSummaryResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return await end_split(db, booking_id, admin=admin)
+
+
+@admin_cms_router.post(
+    "/bookings/{booking_id}/split/shares/{share_id}/link",
+    response_model=ShareLinkOut,
+)
+async def admin_create_share_payment_link(
+    booking_id: uuid.UUID,
+    share_id: uuid.UUID,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+) -> ShareLinkOut:
+    from sqlalchemy import select
+
+    from app.models import BookingShare
+
+    response.headers["Cache-Control"] = "no-store"
+    url, expires_at = await create_share_link(db, booking_id, share_id, admin=admin)
+    label = await db.scalar(select(BookingShare.label).where(BookingShare.id == share_id))
+    return ShareLinkOut(
+        share_id=share_id,
+        label=label or "",
+        url=url,
+        expires_at=expires_at,
+    )
+
+
+@admin_cms_router.post(
+    "/bookings/{booking_id}/split/links",
+    response_model=ShareLinksResponse,
+)
+async def admin_create_share_payment_links(
+    booking_id: uuid.UUID,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_OPS_OR_FINANCE_GUARD)],
+) -> ShareLinksResponse:
+    response.headers["Cache-Control"] = "no-store"
+    rows = await create_links_for_owing(db, booking_id, admin=admin)
+    return ShareLinksResponse(
+        links=[
+            ShareLinkOut(share_id=sid, label=label, url=url, expires_at=expires_at)
+            for sid, label, url, expires_at in rows
+        ]
+    )
+
+
 @admin_cms_router.patch(
     "/bookings/{booking_id}/check-in",
     response_model=AdminBookingSummaryResponse,
@@ -712,6 +927,85 @@ async def admin_update_booking_roster(
     admin: Annotated[AdminUser, Depends(_OPS_GUARD)],
 ) -> AdminBookingSummaryResponse:
     return await update_admin_booking_roster(db, booking_id, payload, admin=admin)
+
+
+async def _load_admin_booking_for_invites(
+    db: AsyncSession,
+    booking_id: uuid.UUID,
+    admin: AdminUser,
+) -> Booking:
+    booking = (
+        await db.execute(select(Booking).where(Booking.id == booking_id))
+    ).scalar_one_or_none()
+    if booking is None:
+        raise NotFoundError("Booking was not found.")
+    await ensure_batch_access(db, admin, booking.batch_id)
+    return booking
+
+
+@admin_cms_router.post(
+    "/bookings/{booking_id}/invitations",
+    response_model=InvitationCreateResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_create_invitations(
+    booking_id: uuid.UUID,
+    payload: InvitationCreateRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_DESK_GUARD)],
+    response: Response,
+) -> InvitationCreateResponse:
+    response.headers["Cache-Control"] = "no-store"
+    booking = await _load_admin_booking_for_invites(db, booking_id, admin)
+    return await create_invitations_response(
+        db,
+        booking,
+        count=payload.count,
+        expires_in_days=payload.expires_in_days,
+        labels=payload.labels,
+        created_via="STAFF",
+        admin_id=admin.id,
+    )
+
+
+@admin_cms_router.get(
+    "/bookings/{booking_id}/invitations",
+    response_model=list[InvitationListItem],
+)
+async def admin_list_invitations(
+    booking_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_DESK_GUARD)],
+) -> list[InvitationListItem]:
+    booking = await _load_admin_booking_for_invites(db, booking_id, admin)
+    return await list_invitations(db, booking.id)
+
+
+@admin_cms_router.post(
+    "/bookings/{booking_id}/invitations/{invitation_id}/revoke",
+    response_model=InvitationListItem,
+)
+async def admin_revoke_invitation(
+    booking_id: uuid.UUID,
+    invitation_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_DESK_GUARD)],
+) -> InvitationListItem:
+    booking = await _load_admin_booking_for_invites(db, booking_id, admin)
+    return await revoke_invitation(db, booking.id, invitation_id)
+
+
+@admin_cms_router.get(
+    "/bookings/{booking_id}/group-progress",
+    response_model=GroupProgressResponse,
+)
+async def admin_get_group_progress(
+    booking_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_DESK_GUARD)],
+) -> GroupProgressResponse:
+    booking = await _load_admin_booking_for_invites(db, booking_id, admin)
+    return await group_progress(db, booking)
 
 
 @admin_cms_router.get("/finance/pnl", response_model=AdminFinancePnlResponse)

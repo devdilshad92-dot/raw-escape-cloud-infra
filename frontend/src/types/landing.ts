@@ -126,6 +126,9 @@ export interface LeadSubmitInput {
   interestedTripSlug?: string | null;
   preferredMonth?: number | null;
   groupSize?: LeadGroupSize | null;
+  organization?: string | null;
+  organizationType?: 'COLLEGE' | 'COMPANY' | null;
+  headcount?: number | null;
   sourceChannel: LeadSourceChannel;
   campaignSource?: 'instagram' | 'whatsapp' | 'meta_ad' | null;
   sourcePage?: string | null;
@@ -705,6 +708,8 @@ export interface GearItem {
 export type GearMode = 'RENT' | 'BUY';
 
 export interface TripDetail extends TripSummary {
+  /** Changes whenever this trek's public seats or prices change. */
+  availabilityVersion?: string | null;
   description: string | null;
   maxAltitudeM?: number | null;
   /** Travel notes per mode; modes without a note are null. */

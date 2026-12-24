@@ -50,6 +50,10 @@ class InsightsConfig(CamelModel):
     quotation_expiry_days: int = Field(default=3, ge=1, le=30)
     inactive_customer_months: int = Field(default=6, ge=1, le=60)
     review_request_days: int = Field(default=14, ge=1, le=90)
+    # Reminders about a booking: instalments or balance due, missing names, departure details.
+    balance_reminder_days: int = Field(default=7, ge=1, le=60)
+    roster_reminder_days: int = Field(default=14, ge=1, le=90)
+    departure_update_days: int = Field(default=2, ge=1, le=14)
 
     refund_old_days: int = Field(default=7, ge=1, le=90)
     duplicate_bill_days: int = Field(default=7, ge=0, le=60)
@@ -247,12 +251,30 @@ class LeadPrioritiesResponse(CamelModel):
 
 class FollowUpItem(CamelModel):
     key: str
-    kind: Literal["ABANDONED_CHECKOUT", "INACTIVE_CUSTOMER", "REVIEW_REQUEST", "QUOTE_EXPIRING"]
+    kind: Literal[
+        "ABANDONED_CHECKOUT",
+        "INACTIVE_CUSTOMER",
+        "REVIEW_REQUEST",
+        "QUOTE_EXPIRING",
+        "BALANCE_REMINDER",
+        "ROSTER_REMINDER",
+        "DEPARTURE_UPDATE",
+    ]
     name: str
     phone: str | None = None
     detail: str
     on_date: date
+    # A suggested draft; staff may pick one of their own templates instead.
     message: str
+    booking_id: uuid.UUID | None = None
+    customer_id: uuid.UUID | None = None
+    lead_id: uuid.UUID | None = None
+    # False when the person did not agree to WhatsApp nudges; consent_note says what to do.
+    can_whatsapp: bool = True
+    consent_note: str | None = None
+    # Values for {{name}}, {{trip}}, {{date}} and {{reference}} in a template.
+    template_vars: dict[str, str] = Field(default_factory=dict)
+    last_messaged_at: datetime | None = None
 
 
 # --- Finance, staff and content ----------------------------------------------------------------
@@ -333,3 +355,35 @@ class TripQuality(CamelModel):
     is_published: bool
     percent: int
     gaps: list[ContentGap]
+
+
+class TodayMoney(CamelModel):
+    """Captured payments and processed refunds. Only for roles that see money."""
+
+    collected_today_paise: int
+    refunded_today_paise: int
+    collected_month_paise: int
+    refunded_month_paise: int
+
+
+class TodayGroupPipeline(CamelModel):
+    """Colleges, companies and groups too large for public checkout."""
+
+    open_enquiries: int
+    people: int
+    quotes_waiting: int
+    quotes_value_inr: int
+
+
+class TodaySnapshot(CamelModel):
+    date: date
+    confirmed_bookings: int
+    confirmed_seats: int
+    occupancy_days: int
+    departures: int
+    booked_seats: int
+    capacity: int
+    balance_due_inr: int
+    bookings_owing: int
+    groups: TodayGroupPipeline
+    money: TodayMoney | None = None

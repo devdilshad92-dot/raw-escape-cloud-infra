@@ -131,4 +131,26 @@ describe('AdminLeadsSection pipeline & board', () => {
     expect(patches).toEqual([{ followUpOn: '2026-12-24' }]);
     expect(screen.getByLabelText('Notes for Rohan Menon')).toHaveValue('Half-written note');
   });
+
+  it('saves the next action on blur, trimmed, and only when it changed', async () => {
+    const patches: Record<string, unknown>[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (init?.method === 'PATCH') {
+        const body = JSON.parse(String(init.body));
+        patches.push(body);
+        return json({ ...LEAD_NEW, ...body });
+      }
+      return json(url.includes('/api/admin/leads') ? [LEAD_NEW] : []);
+    });
+    render(<AdminLeadsSection getToken={async () => 'tok'} />);
+    await screen.findByText('Rohan Menon');
+    const field = screen.getByLabelText('Next action for Rohan Menon');
+    fireEvent.blur(field);
+    expect(patches).toHaveLength(0);
+    fireEvent.change(field, { target: { value: '  Send the HOD a 2-day option ' } });
+    fireEvent.blur(field);
+    expect(await screen.findByText('Updated Rohan Menon.')).toBeInTheDocument();
+    expect(patches).toEqual([{ nextAction: 'Send the HOD a 2-day option' }]);
+  });
 });

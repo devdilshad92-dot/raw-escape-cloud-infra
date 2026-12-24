@@ -1,0 +1,26 @@
+/* Client branding and group prices, shared by every design family. */
+.client-mark { margin: 0 0 4mm; }
+.client-logo {
+  display: inline-block;
+  max-width: 46mm;
+  max-height: 18mm;
+  padding: 2mm 3mm;
+  background: #FFFFFF;
+  object-fit: contain;
+}
+.client-audience { margin: 2mm 0 0; font-size: 11pt; font-weight: 600; }
+.price-tiers { margin: 5mm 0; break-inside: avoid; }
+.price-tiers-title { margin: 0 0 2mm; font-size: 12pt; font-weight: 600; }
+.price-tiers table { width: 100%; border-collapse: collapse; }
+.price-tiers th, .price-tiers td {
+  padding: 2mm 0;
+  border-top: 0.2mm solid currentColor;
+  text-align: left;
+  font-size: 10pt;
+}
+.price-tiers th { font-weight: 500; }
+.price-tiers th:last-child, .price-tiers td:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.price-tiers .is-yours td { font-weight: 700; }

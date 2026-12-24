@@ -254,6 +254,24 @@ describe('AdminDashboardPage', () => {
       if (url.endsWith('/api/admin/attention') || url.includes('/api/admin/departures')) {
         return new Response(JSON.stringify([]), { status: 200 });
       }
+      if (url.endsWith('/api/admin/insights/today')) {
+        return new Response(
+          JSON.stringify({
+            date: '2026-12-08',
+            confirmedBookings: 0,
+            confirmedSeats: 0,
+            occupancyDays: 30,
+            departures: 0,
+            bookedSeats: 0,
+            capacity: 0,
+            balanceDueInr: 0,
+            bookingsOwing: 0,
+            groups: { openEnquiries: 0, people: 0, quotesWaiting: 0, quotesValueInr: 0 },
+            money: null,
+          }),
+          { status: 200 },
+        );
+      }
       if (url.endsWith('/api/system/telemetry')) {
         return new Response(JSON.stringify(TELEMETRY_FIXTURE), { status: 200 });
       }

@@ -1699,7 +1699,13 @@ class PickupPointSchema(CamelModel):
         return self
 
 
+class AvailabilityVersionSchema(CamelModel):
+    version: str
+
+
 class TripDetailSchema(TripSummarySchema):
+    # Send this to `/availability` to be told when seats or prices change.
+    availability_version: str | None = None
     description: str | None = None
     # Automatic discount for bookings with at least this many seats, if configured.
     group_discount_min_seats: int | None = None

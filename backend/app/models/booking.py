@@ -10,6 +10,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -134,6 +135,11 @@ class Booking(TimestampMixin, Base):
             " AND upfront_amount_inr + balance_due_inr <= total_amount_inr",
             name="payment_split_within_total",
         ),
+        CheckConstraint(
+            "complimentary_seats >= 0 AND complimentary_seats < seat_count",
+            name="complimentary_seats",
+        ),
+        Index("uq_bookings_quotation_id", "quotation_id", unique=True),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -151,6 +157,32 @@ class Booking(TimestampMixin, Base):
         String(30), index=True, nullable=False, default=BookingStatus.RESERVED.value
     )
     seat_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    complimentary_seats: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    # Bumped on every traveller-list change so a stale editor gets 409 instead of overwriting.
+    roster_revision: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    # The person running the group for the organization. May not travel, and is not
+    # assumed to be the lead traveller or the payer.
+    coordinator_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    coordinator_phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    coordinator_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Bumped on every payment-schedule change, so a stale schedule form gets 409.
+    payment_schedule_revision: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    # The departure the schedule was agreed for; a move to another batch needs a review.
+    payment_schedule_batch_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), nullable=True
+    )
     unit_price_inr: Mapped[int] = mapped_column(Integer, nullable=False)
     # Price breakdown, fixed at reservation time: total = subtotal - group - promo discounts.
     subtotal_inr: Mapped[int] = mapped_column(Integer, nullable=False, default=_default_subtotal)
@@ -233,6 +265,17 @@ class Booking(TimestampMixin, Base):
         Uuid(as_uuid=True),
         ForeignKey("customers.id", ondelete="SET NULL"),
         index=True,
+        nullable=True,
+    )
+    enquiry_lead_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("enquiry_leads.id", ondelete="SET NULL"),
+        index=True,
+        nullable=True,
+    )
+    quotation_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("quotations.id", ondelete="SET NULL"),
         nullable=True,
     )
     pickup_point: Mapped[str | None] = mapped_column(String(150), nullable=True)
@@ -368,6 +411,12 @@ class Traveler(TimestampMixin, Base):
         Uuid(as_uuid=True),
         ForeignKey("booking_cancellations.id", ondelete="SET NULL"),
         index=True,
+        nullable=True,
+    )
+    # Set with cancelled_at when another person took this seat (no cancellation, no refund).
+    replaced_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("travelers.id", ondelete="SET NULL"),
         nullable=True,
     )
 
