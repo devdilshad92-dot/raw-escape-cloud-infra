@@ -639,7 +639,7 @@ export function TrekDetailPage() {
           <div
             aria-busy="true"
             aria-label="Loading trek details"
-            className="max-w-5xl w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-xl md:py-gutter-2xl flex flex-col gap-gutter-lg"
+            className="min-h-[100svh] max-w-5xl w-full mx-auto px-page-margin md:px-gutter-xl py-gutter-xl md:py-gutter-2xl flex flex-col gap-gutter-lg"
           >
             <div className="h-8 w-48 rounded bg-surface-container animate-pulse" />
             <div className="h-80 rounded-xl bg-surface-container-low border border-outline-variant animate-pulse" />

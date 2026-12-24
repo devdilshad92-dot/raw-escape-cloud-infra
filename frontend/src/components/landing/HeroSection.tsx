@@ -80,7 +80,7 @@ export function HeroSection({
       {isLoading && slides.length === 0 ? (
         <div
           aria-label="Loading featured banner"
-          className="-mx-page-margin md:mx-0 md:rounded-2xl bg-surface-container animate-pulse min-h-[80dvh] sm:min-h-[420px] sm:aspect-[16/10] md:aspect-[21/9] md:min-h-[460px]"
+          className="-mx-page-margin md:mx-0 md:rounded-2xl bg-surface-container animate-pulse min-h-[72svh] sm:min-h-[420px] sm:aspect-[16/10] md:aspect-[21/9] md:min-h-[480px]"
         />
       ) : (
         <HeroCarousel slides={slides} autoplayMs={autoplayMs} />

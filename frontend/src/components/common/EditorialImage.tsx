@@ -1,3 +1,4 @@
+import { responsiveSrcSet } from '../../utils/responsiveImage';
 import { ImageOff } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -70,8 +71,8 @@ export function EditorialImage({
         <img
           ref={imgRef}
           src={src}
-          srcSet={srcSet}
-          sizes={sizes}
+          sizes={sizes ?? '(min-width: 1024px) 400px, (min-width: 640px) 50vw, 65vw'}
+          srcSet={srcSet ?? responsiveSrcSet(src)}
           alt={alt}
           draggable={draggable}
           loading={eager ? 'eager' : 'lazy'}

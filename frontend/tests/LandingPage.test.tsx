@@ -261,7 +261,9 @@ describe('LandingPage', () => {
     );
 
     const { rerender } = render(wrap({ isLoading: true }));
-    expect(screen.getByLabelText('Loading upcoming batches')).toBeInTheDocument();
+    // Only the hero holds its place, so nothing jumps when the content arrives.
+    expect(screen.getByLabelText('Loading featured banner')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Loading upcoming batches')).not.toBeInTheDocument();
 
     const onRetry = vi.fn();
     rerender(wrap({ error: 'Network timeout', onRetry }));

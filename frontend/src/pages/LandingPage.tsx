@@ -149,10 +149,13 @@ export function LandingPage({
       .filter((item): item is TripBatchCardData => Boolean(item));
   }, [recentSlugs, tripBySlug]);
 
+  const isFirstLoad = isLoading && !data;
   const orderedSections = useMemo(() => {
+    // Only the hero holds its place at first; guessing the rest would make the page jump.
+    if (isFirstLoad) return DEFAULT_SECTIONS.slice(0, 1);
     const source = data?.sections?.length ? data.sections : DEFAULT_SECTIONS;
     return [...source].filter((section) => section.visible).sort((a, b) => a.order - b.order);
-  }, [data?.sections]);
+  }, [data?.sections, isFirstLoad]);
 
   const bookingPaused = data?.siteSettings.onlineBookingEnabled === false ||
     data?.siteSettings.onlinePaymentsEnabled === false;
@@ -256,7 +259,7 @@ export function LandingPage({
         onOpenSavedDrawer={() => setIsSavedDrawerOpen(true)}
       />
 
-      <main className="flex-1 w-full max-w-6xl mx-auto flex flex-col gap-12 sm:gap-16 md:gap-24 px-4 sm:px-5 md:px-gutter-xl py-gutter-md sm:py-gutter-lg md:py-gutter-xl pb-16 md:pb-24 [&>section+section]:border-t [&>section+section]:border-stone-300/60 [&>section+section]:pt-12 sm:[&>section+section]:pt-16 md:[&>section+section]:pt-24">
+      <main className={`${isFirstLoad ? 'min-h-[120svh] ' : ''}flex-1 w-full max-w-6xl mx-auto flex flex-col gap-12 sm:gap-16 md:gap-24 px-4 sm:px-5 md:px-gutter-xl py-gutter-md sm:py-gutter-lg md:py-gutter-xl pb-16 md:pb-24 [&>section+section]:border-t [&>section+section]:border-stone-300/60 [&>section+section]:pt-12 sm:[&>section+section]:pt-16 md:[&>section+section]:pt-24`}>
         {/* Trust badges sit directly under the hero, or lead the page when the hero is hidden. */}
         {!orderedSections.some((section) => section.key === 'hero') && trustStrip}
         {orderedSections.map((section) =>
