@@ -4,24 +4,11 @@ import { CheckIcon } from '../common/Icons';
 import { QrCodeBadge } from './QrCodeBadge';
 import { describeGearLine } from '../../utils/gear';
 import { holdsSeats } from '../../utils/bookingStatus';
+import { formatDateRange } from '../../utils/tripDates';
 
 interface BookingPassCardProps {
   booking: BookingReservation;
   siteTitle?: string | null;
-}
-
-function formatDateRange(startDate: string, endDate: string): string {
-  const start = new Date(`${startDate}T00:00:00`);
-  const end = new Date(`${endDate}T00:00:00`);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-    return `${startDate} – ${endDate}`;
-  }
-  const formatter = new Intl.DateTimeFormat('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-  return `${formatter.format(start)} – ${formatter.format(end)}`;
 }
 
 const STATUS_BADGE_CLASS: Record<string, string> = {
