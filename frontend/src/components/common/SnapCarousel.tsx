@@ -167,7 +167,7 @@ export function SnapCarousel({
                   onClick={() => scrollToIndex(index)}
                   aria-label={`Go to ${label.toLowerCase()} item ${index + 1}`}
                   aria-current={index === active ? 'true' : undefined}
-                  className="inline-flex h-8 items-center"
+                  className="inline-flex h-8 min-w-6 items-center justify-center"
                 >
                   <span
                     className={`block h-1.5 rounded-full transition-[width,background-color] duration-surface-enter ${

@@ -363,19 +363,17 @@ export function TrekItinerary({
                                 className="grid grid-cols-1 gap-x-gutter-lg gap-y-gutter-sm sm:grid-cols-2"
                               >
                                 {details.map(({ icon: Icon, label, value }) => (
-                                  <div key={label} className="flex min-w-0 items-start gap-gutter-sm">
-                                    <Icon
-                                      aria-hidden="true"
-                                      className="mt-0.5 h-5 w-5 shrink-0 text-primary"
-                                    />
-                                    <div className="min-w-0">
-                                      <dt className="font-label text-label-sm text-on-surface-variant">
-                                        {label}
-                                      </dt>
-                                      <dd className="break-words font-body text-body-md text-on-surface tabular-nums">
-                                        {value}
-                                      </dd>
-                                    </div>
+                                  <div key={label} className="relative min-w-0 pl-7">
+                                    <dt className="font-label text-label-sm text-on-surface-variant">
+                                      <Icon
+                                        aria-hidden="true"
+                                        className="absolute left-0 top-0.5 h-5 w-5 text-primary"
+                                      />
+                                      {label}
+                                    </dt>
+                                    <dd className="break-words font-body text-body-md text-on-surface tabular-nums">
+                                      {value}
+                                    </dd>
                                   </div>
                                 ))}
                               </dl>

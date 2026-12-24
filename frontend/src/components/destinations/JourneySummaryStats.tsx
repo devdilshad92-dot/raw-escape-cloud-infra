@@ -106,7 +106,7 @@ export function JourneySummaryStats({ itinerary }: JourneySummaryStatsProps) {
             {formatFeet(Math.round(animPeak))}
           </span>
           {(stats.peakLandmark || stats.peakDayNumber !== null) && (
-            <span className="rounded-full bg-champagne/15 px-2 py-0.5 font-label text-[11px] text-champagne-ink">
+            <span className="rounded-full border border-champagne/40 bg-surface-container-lowest px-2 py-0.5 font-label text-[11px] text-champagne-ink">
               {stats.peakLandmark
                 ? `High point · ${stats.peakLandmark}`
                 : `Peak · Day ${stats.peakDayNumber}`}
