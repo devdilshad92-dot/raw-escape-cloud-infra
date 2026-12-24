@@ -13,8 +13,21 @@ CAMPAIGN_PLACEHOLDERS = ("name", "link")
 _PLACEHOLDER_RE = re.compile(r"\{\{\s*([a-zA-Z0-9_]+)\s*\}\}")
 
 FollowUpPurposeLiteral = Literal[
-    "ABANDONED_CHECKOUT", "REVIEW_REQUEST", "INACTIVE_CUSTOMER", "QUOTE_EXPIRING"
+    "ABANDONED_CHECKOUT",
+    "REVIEW_REQUEST",
+    "INACTIVE_CUSTOMER",
+    "QUOTE_EXPIRING",
+    "BALANCE_REMINDER",
+    "ROSTER_REMINDER",
+    "DEPARTURE_UPDATE",
 ]
+_BOOKING_PURPOSES = (
+    "ABANDONED_CHECKOUT",
+    "REVIEW_REQUEST",
+    "BALANCE_REMINDER",
+    "ROSTER_REMINDER",
+    "DEPARTURE_UPDATE",
+)
 MessageTemplateKindLiteral = Literal["BOOKING", "BALANCE", "DEPARTURE", "FOLLOW_UP", "CAMPAIGN"]
 MessageChannelLiteral = Literal["WHATSAPP_MANUAL", "WHATSAPP_API"]
 MessageStatusLiteral = Literal["OPENED", "SENT", "FAILED", "SKIPPED"]
@@ -100,7 +113,7 @@ class MessageLogCreateRequest(CamelModel):
         if self.purpose is not None:
             if self.campaign_id is not None:
                 raise ValueError("A campaign message is not a follow-up.")
-            if self.purpose in ("ABANDONED_CHECKOUT", "REVIEW_REQUEST") and self.booking_id is None:
+            if self.purpose in _BOOKING_PURPOSES and self.booking_id is None:
                 raise ValueError("This follow-up is linked to its booking.")
             if self.purpose == "INACTIVE_CUSTOMER" and (
                 self.customer_id is None or self.booking_id is not None or self.lead_id is not None

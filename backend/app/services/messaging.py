@@ -49,7 +49,9 @@ from app.schemas.messaging import (
 from app.services.batch_access import ensure_batch_access, is_batch_scoped
 from app.services.follow_up_consent import (
     ABANDONED_CHECKOUT_STATUSES,
+    BOOKING_REMINDER_PURPOSES,
     booking_follow_up_block,
+    booking_reminder_block,
     customer_follow_up_block,
 )
 
@@ -205,7 +207,9 @@ async def _check_booking_follow_up(db: AsyncSession, payload: MessageLogCreateRe
                 "This booking is no longer waiting for payment.", code="follow_up_not_due"
             )
     elif booking.status not in _TRIP_STATUSES:
-        raise ConflictError("This booking did not travel.", code="follow_up_not_due")
+        raise ConflictError("This booking is not active.", code="follow_up_not_due")
+    elif payload.purpose in BOOKING_REMINDER_PURPOSES:
+        await _check_reminder_due(db, booking, payload.purpose)
     customer = None
     if booking.customer_id is not None:
         customer = await db.get(
@@ -216,9 +220,29 @@ async def _check_booking_follow_up(db: AsyncSession, payload: MessageLogCreateRe
             customer = await db.get(
                 Customer, survivor.id, with_for_update={"read": True}, populate_existing=True
             )
-    block = booking_follow_up_block(booking, customer)
+    if payload.purpose in BOOKING_REMINDER_PURPOSES:
+        block = booking_reminder_block(booking, customer)
+    else:
+        block = booking_follow_up_block(booking, customer)
     if block is not None:
         raise ConflictError(block, code="no_whatsapp_consent")
+
+
+async def _check_reminder_due(db: AsyncSession, booking: Booking, purpose: str) -> None:
+    """A reminder is refused once there is nothing left to remind about."""
+    from app.services.departures import booking_details_missing
+
+    batch = await db.get(Batch, booking.batch_id)
+    if batch is None or batch.start_date < today_ist():
+        raise ConflictError("This departure has already started.", code="follow_up_not_due")
+    if purpose == "BALANCE_REMINDER" and booking.balance_due_inr <= 0:
+        raise ConflictError("This booking has nothing left to pay.", code="follow_up_not_due")
+    if purpose == "ROSTER_REMINDER":
+        await db.refresh(booking, ["travelers"])
+        if booking_details_missing(booking) == 0:
+            raise ConflictError(
+                "Every traveller's details are complete.", code="follow_up_not_due"
+            )
 
 
 async def _check_message_target(
@@ -254,7 +278,7 @@ async def _check_message_target(
             block = customer_follow_up_block(customer)
             if block is not None:
                 raise ConflictError(block, code="no_marketing_consent")
-    if payload.purpose in ("ABANDONED_CHECKOUT", "REVIEW_REQUEST"):
+    if payload.purpose in ("ABANDONED_CHECKOUT", "REVIEW_REQUEST", *BOOKING_REMINDER_PURPOSES):
         await _check_booking_follow_up(db, payload)
     if payload.template_id is not None and (
         await db.get(MessageTemplate, payload.template_id) is None
