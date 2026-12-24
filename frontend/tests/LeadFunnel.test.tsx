@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LEAD_POPUP_STORAGE_KEY, LeadCapturePopup } from '../src/components/leads/LeadCapturePopup';
@@ -169,13 +169,24 @@ describe('/enquire qualification funnel', () => {
 describe('LeadCapturePopup', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    setWide(true);
     window.localStorage.clear();
     vi.mocked(submitLead).mockResolvedValue(undefined);
   });
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     vi.clearAllMocks();
   });
+
+  function setWide(matches: boolean) {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+  }
 
   function renderPopup(settings: SiteSettings = SETTINGS) {
     return render(
@@ -222,6 +233,23 @@ describe('LeadCapturePopup', () => {
     renderPopup();
     act(() => vi.advanceTimersByTime(60000));
     expect(screen.queryByTestId('lead-popup')).not.toBeInTheDocument();
+  });
+
+  it('starts as a small strip on phones and opens the form only when tapped', () => {
+    setWide(false);
+    const { unmount } = renderPopup();
+    act(() => vi.advanceTimersByTime(6000));
+    expect(screen.queryByTestId('lead-popup')).not.toBeInTheDocument();
+    const strip = screen.getByTestId('lead-strip');
+    fireEvent.click(within(strip).getByRole('button', { name: SETTINGS.leadPopupTitle! }));
+    expect(screen.getByTestId('lead-popup')).toBeInTheDocument();
+    expect(screen.getByLabelText('Full name')).toHaveFocus();
+    unmount();
+
+    renderPopup();
+    act(() => vi.advanceTimersByTime(6000));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(window.localStorage.getItem(LEAD_POPUP_STORAGE_KEY)).toBe('dismissed');
   });
 
   it('never shows when the CMS switches it off', () => {

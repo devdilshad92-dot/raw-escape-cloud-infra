@@ -1068,6 +1068,7 @@ export function TrekDetailPage() {
         settings={siteSettings}
         tripSlug={trip?.slug}
         placementClassName="lg:right-auto lg:left-6"
+        stripClassName="bottom-[calc(6rem+env(safe-area-inset-bottom))]"
       />
     </div>
   );
