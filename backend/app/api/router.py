@@ -62,6 +62,7 @@ from app.api.routes.system import status_router
 from app.api.routes.waitlist import admin_waitlist_router, public_waitlist_router
 from app.api.routes.waitlist_offers import public_waitlist_offers_router
 from app.api.routes.waivers import admin_waivers_router, public_waivers_router
+from app.api.routes.whatsapp_webhooks import whatsapp_webhook_router
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(admin_analytics_router)
@@ -131,3 +132,4 @@ api_router.include_router(public_waitlist_offers_router)
 api_router.include_router(status_router)
 api_router.include_router(webhooks_router)
 api_router.include_router(social_leads_webhook_router)
+api_router.include_router(whatsapp_webhook_router)
