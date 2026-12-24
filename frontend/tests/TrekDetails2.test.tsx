@@ -387,6 +387,36 @@ describe('departures', () => {
     fireEvent.click(departureCard('Batch b2')!);
     expect(screen.queryByText(/no longer available/)).not.toBeInTheDocument();
   });
+
+  it('keeps checking seats while the page stays open and says when it cannot', async () => {
+    let poll: (() => void) | undefined;
+    const realSetInterval = window.setInterval.bind(window);
+    vi.spyOn(window, 'setInterval').mockImplementation(((fn: () => void, ms?: number) => {
+      if (ms !== 20_000) return realSetInterval(fn, ms);
+      poll = fn;
+      return 0;
+    }) as typeof window.setInterval);
+    const state = renderTrek();
+    await trekTitle();
+    expect(screen.getByText(/^Seats checked at/)).toBeInTheDocument();
+
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 20_000);
+    state.trip = { ...TRIP, batches: [batch('b1', '2027-01-10', 3), TRIP.batches[1]] };
+    await act(async () => poll!());
+    expect(departureCard('Batch b1')).toHaveTextContent('17 / 20 filled');
+
+    const working = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    vi.mocked(globalThis.fetch).mockRejectedValue(new TypeError('offline'));
+    clock.mockReturnValue(now + 40_000);
+    await act(async () => poll!());
+    expect(screen.getByText(/^Could not check seats since/)).toBeInTheDocument();
+    expect(departureCard('Batch b1')).toHaveTextContent('17 / 20 filled');
+
+    vi.mocked(globalThis.fetch).mockImplementation(working);
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    expect(await screen.findByText(/^Seats checked at/)).toBeInTheDocument();
+  });
 });
 
 describe('sharing', () => {
