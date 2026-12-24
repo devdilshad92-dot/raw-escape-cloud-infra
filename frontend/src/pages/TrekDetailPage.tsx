@@ -17,6 +17,7 @@ import { ElevationProfileChart } from '../components/destinations/ElevationProfi
 import { GearRateCard } from '../components/destinations/GearRateCard';
 import { MobileDayIndicator } from '../components/destinations/MobileDayIndicator';
 import { PackageSelector } from '../components/destinations/PackageSelector';
+import { RecommendedTreks } from '../components/destinations/RecommendedTreks';
 import { ReadinessCheckWidget } from '../components/destinations/ReadinessCheckWidget';
 import { SeasonClosedNotice } from '../components/destinations/SeasonClosedNotice';
 import { TrailWeatherCard } from '../components/destinations/TrailWeatherCard';
@@ -1020,6 +1021,8 @@ export function TrekDetailPage() {
                 </aside>
               )}
             </div>
+
+            <RecommendedTreks key={trip.slug} currentSlug={trip.slug} />
 
             {!isDesktop && (
               <TrekBookingSheet

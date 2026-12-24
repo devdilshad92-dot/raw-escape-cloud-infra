@@ -28,3 +28,30 @@ export function rankSimilar(trips: TripSummary[], saved: TripSummary[]): TripSum
     return { trip, score };
   }).sort((a, b) => b.score - a.score).map(({ trip }) => trip);
 }
+
+/**
+ * Treks to suggest beside `current`: open ones only, closest to it and to what this visitor saved
+ * or viewed. Without a history the match is on the current trek alone; ties go to the soonest date.
+ */
+export function recommendTreks(
+  trips: TripSummary[],
+  current: string,
+  historySlugs: string[],
+  limit = 3,
+): { trips: TripSummary[]; isPersonal: boolean } {
+  const seen = new Set(historySlugs.filter((slug) => slug !== current));
+  const open = trips
+    .filter(
+      (trip) =>
+        trip.slug !== current &&
+        trip.upcomingBatchesCount > 0 &&
+        (!trip.availabilityStatus || trip.availabilityStatus === 'ACTIVE'),
+    )
+    .sort((a, b) => (a.nextBatchDate ?? '9999').localeCompare(b.nextBatchDate ?? '9999'));
+  const basis = trips.filter((trip) => trip.slug === current || seen.has(trip.slug));
+  // Something new first; treks already seen only fill the gaps.
+  const ranked = rankSimilar(open, basis);
+  const fresh = ranked.filter((trip) => !seen.has(trip.slug));
+  const picks = [...fresh, ...ranked.filter((trip) => seen.has(trip.slug))].slice(0, limit);
+  return { trips: picks, isPersonal: basis.some((trip) => seen.has(trip.slug)) };
+}
