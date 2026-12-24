@@ -740,10 +740,8 @@ export function AdminDashboardPage() {
             <Suspense fallback={SECTION_FALLBACK}>
               {activeTab === 'overview' && capabilities.canViewTelemetry && (
                 <AdminOverviewSection
-                  trips={trips}
                   batches={batches}
                   bookings={bookings}
-                  telemetry={telemetry}
                   getToken={getValidAccessToken}
                   showFinance={capabilities.canViewFinance}
                   canViewDevops={canViewDevops}

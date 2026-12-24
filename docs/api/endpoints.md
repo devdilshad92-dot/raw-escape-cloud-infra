@@ -1976,8 +1976,11 @@ There is no template apply endpoint.
 | GET, PUT | `/api/admin/insights-settings` | super admin |
 | GET | `/api/admin/insights/projections` | ops, finance (expense permission) |
 | GET, PUT | `/api/admin/batches/{batchId}/cost-estimates` | ops, finance (expense permission) |
+| GET | `/api/admin/insights/today` | ops, finance (`money` is null for ops) |
 | GET | `/api/admin/insights/demand` | ops, finance |
 | GET | `/api/admin/insights/waitlist-matches`, `/lead-priorities`, `/follow-ups` | ops |
+
+`today` counts by the Indian calendar day. Money is captured payments and processed refunds in paise. Seats cover departures in the next 30 days, without cancelled departures or blocked seats. `groups` covers enquiries from an organization or for 21 or more people, and sent quotes that have not expired.
 
 Each follow-up also carries `bookingId`, `customerId` (the surviving profile), `leadId`, `canWhatsapp`, `consentNote`, `templateVars` (`name`, `trip`, `date`, `reference`) and `lastMessagedAt` (the newest message logged with that purpose). Abandoned checkouts without consent stay in the list with `canWhatsapp: false` so staff can call. Kinds also include `BALANCE_REMINDER` (an overdue or next instalment within `balanceReminderDays`, or the balance when the departure is that close; `templateVars.balance`), `ROSTER_REMINDER` (travellers without name and ID within `rosterReminderDays` of departure) and `DEPARTURE_UPDATE` (within `departureUpdateDays`). The three new `InsightsConfig` fields default to 7, 14 and 2 days; at most 300 bookings per list.
 | GET | `/api/admin/finance/review`, `/api/admin/finance/cash-flow` | finance |

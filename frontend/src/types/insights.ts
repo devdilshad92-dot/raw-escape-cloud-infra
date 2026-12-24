@@ -235,3 +235,28 @@ export interface TripQuality {
   percent: number;
   gaps: Array<{ field: string; level: 'REQUIRED' | 'RECOMMENDED' | 'OPTIONAL'; message: string }>;
 }
+
+export interface TodaySnapshot {
+  date: string;
+  confirmedBookings: number;
+  confirmedSeats: number;
+  occupancyDays: number;
+  departures: number;
+  bookedSeats: number;
+  capacity: number;
+  balanceDueInr: number;
+  bookingsOwing: number;
+  groups: {
+    openEnquiries: number;
+    people: number;
+    quotesWaiting: number;
+    quotesValueInr: number;
+  };
+  /** Null for roles that do not see money. */
+  money: {
+    collectedTodayPaise: number;
+    refundedTodayPaise: number;
+    collectedMonthPaise: number;
+    refundedMonthPaise: number;
+  } | null;
+}

@@ -1,20 +1,19 @@
-import { Activity, AlertTriangle, ArrowRight, Armchair, BadgeCheck, CheckCircle2, IndianRupee } from 'lucide-react';
+import { Activity, AlertTriangle, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { fetchDepartures } from '../../services/departuresApi';
-import type { AdminBatch, AdminBookingSummary, AdminTelemetry, AdminTrip } from '../../types/admin';
+import type { AdminBatch, AdminBookingSummary } from '../../types/admin';
 import type { DepartureSummaryResponse } from '../../types/departures';
 import type { AdminTabKey } from '../../utils/adminRoles';
 import { todayIst } from '../../utils/batchLifecycle';
 import { formatInr } from '../../utils/tripPackages';
 import { AdminFinancePnlPanel } from './AdminFinancePnlPanel';
 import { AttentionList } from './AttentionList';
-import { holdsSeats, isTravelling } from '../../utils/bookingStatus';
+import { TodaySnapshotCards } from './TodaySnapshotCards';
+import { isTravelling } from '../../utils/bookingStatus';
 
 interface AdminOverviewSectionProps {
-  trips: AdminTrip[];
   batches: AdminBatch[];
   bookings: AdminBookingSummary[];
-  telemetry: AdminTelemetry | null;
   getToken?: () => Promise<string | null>;
   showFinance?: boolean;
   /** Only the platform admin may open the DevOps telemetry drawer. */
@@ -26,20 +25,12 @@ interface AdminOverviewSectionProps {
   siteTitle?: string | null;
 }
 
-const KPI_CARD =
-  'p-5 rounded-2xl bg-admin-gray-100/70 border border-admin-gray-200 flex flex-col justify-between gap-5 min-h-[148px]';
-const KPI_LABEL = 'font-label text-label-sm text-admin-gray-700';
-const KPI_VALUE =
-  'font-admin-sans text-[2.5rem] leading-none font-bold tracking-tight text-admin-gray-900 tabular-nums';
-
 /**
- * Live operations overview derived solely from fetched backend records and telemetry.
+ * The first admin screen: today's figures, what needs attention, and the next departures.
  */
 export function AdminOverviewSection({
-  trips,
   batches,
   bookings,
-  telemetry,
   getToken,
   showFinance = false,
   canViewDevops = false,
@@ -84,22 +75,6 @@ export function AdminOverviewSection({
     return () => controller.abort();
   }, [loadDepartures]);
 
-  const totalCapacity = batches.reduce((acc, batch) => acc + batch.totalSeats, 0);
-  const totalOccupied = batches.reduce(
-    (acc, batch) => acc + batch.bookedSeats + batch.reservedSeats,
-    0,
-  );
-  const occupancyPct =
-    totalCapacity > 0 ? Math.round((totalOccupied / totalCapacity) * 1000) / 10 : 0;
-
-  const confirmedCount = bookings.filter((b) => isTravelling(b.status)).length;
-  const activeHoldCount = bookings.filter(
-    (b) => b.status === 'RESERVED' || b.status === 'PAYMENT_PENDING',
-  ).length;
-  const confirmedRevenue = bookings
-    .filter((b) => holdsSeats(b.status))
-    .reduce((acc, b) => acc + (b.amountPaidInr ?? 0), 0);
-  const pendingBalance = telemetry?.pendingBalanceDueInr ?? 0;
   const today = todayIst();
   const activeBatchCount = batches.filter((b) => b.endDate >= today && b.status !== 'CANCELLED').length;
   const permitsPending = bookings.filter((b) => isTravelling(b.status) && !b.forestPermitTaken).length;
@@ -137,6 +112,8 @@ export function AdminOverviewSection({
           </button>
         )}
       </div>
+
+      {getToken && <TodaySnapshotCards getToken={getToken} />}
 
       {getToken && (
         <AttentionList
@@ -241,69 +218,6 @@ export function AdminOverviewSection({
           )}
         </section>
       )}
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
-        <article className={KPI_CARD}>
-          <div className="flex items-center justify-between">
-            <span className={KPI_LABEL}>Confirmed Bookings</span>
-            <BadgeCheck className="w-5 h-5 text-admin-gray-900" aria-hidden="true" />
-          </div>
-          <div className="flex flex-col gap-gutter-xs">
-            <span className={KPI_VALUE}>
-              {telemetry?.confirmedBookingsCount ?? confirmedCount}
-            </span>
-            <span className="font-mono text-mono-sm text-admin-green-700 tabular-nums">
-              {activeHoldCount} active holds in checkout
-            </span>
-          </div>
-        </article>
-
-        <article className={KPI_CARD}>
-          <div className="flex items-center justify-between">
-            <span className={KPI_LABEL}>Seat Occupancy</span>
-            <Armchair className="w-5 h-5 text-admin-green-700" aria-hidden="true" />
-          </div>
-          <div className="flex flex-col gap-gutter-sm">
-            <span className={KPI_VALUE}>{occupancyPct}%</span>
-            <div
-              className="w-full h-2 rounded-full bg-admin-gray-200 overflow-hidden"
-              role="progressbar"
-              aria-valuenow={Math.min(100, Math.round(occupancyPct))}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label="Seat occupancy percentage"
-            >
-              <div
-                className="h-full bg-admin-green-500 rounded-full transition-all"
-                style={{ width: `${Math.min(100, occupancyPct)}%` }}
-              />
-            </div>
-            <span className="font-mono text-mono-sm text-admin-gray-500 tabular-nums">
-              {totalOccupied} / {totalCapacity} seats allocated
-            </span>
-          </div>
-        </article>
-
-        <article className={KPI_CARD}>
-          <div className="flex items-center justify-between">
-            <span className={KPI_LABEL}>Collected Revenue</span>
-            <IndianRupee className="w-5 h-5 text-success" aria-hidden="true" />
-          </div>
-          <div className="flex flex-col gap-gutter-xs">
-            <span className={KPI_VALUE}>
-              {formatInr(telemetry?.collectedRevenueInr ?? confirmedRevenue)}
-            </span>
-            <span
-              className={`font-mono text-mono-sm tabular-nums ${
-                pendingBalance > 0 ? 'text-warning' : 'text-admin-gray-500'
-              }`}
-            >
-              Pending Balance: {formatInr(pendingBalance)} •{' '}
-              {trips.filter((t) => t.isPublished).length} live trips
-            </span>
-          </div>
-        </article>
-      </div>
 
       {showFinance && getToken && <AdminFinancePnlPanel getToken={getToken} mode="summary" />}
 

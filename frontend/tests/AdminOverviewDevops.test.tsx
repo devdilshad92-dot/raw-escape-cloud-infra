@@ -6,10 +6,8 @@ import { AdminOverviewSection } from '../src/components/admin/AdminOverviewSecti
 function renderOverview(canViewDevops: boolean) {
   return render(
     <AdminOverviewSection
-      trips={[]}
       batches={[]}
       bookings={[]}
-      telemetry={null}
       canViewDevops={canViewDevops}
       onOpenTelemetry={vi.fn()}
     />,
