@@ -74,7 +74,7 @@ Legend: ✅ verified · 🟡 partial · ❌ missing · ⛔ blocked (reason)
 | 2026-12-21 (after payment milestones) | full backend with `TEST_POSTGRES_URL` (220 test first) | 1 passed; 1154 passed in 6 min 17 s |
 | 2026-12-21 (coordinator timeline) | organization and lead suites; migration c6d8e0f2a4b5 round trip; full Vitest; build | 7 passed and 33 passed; upgrade → check clean → downgrade → upgrade; 172 files, 1052 passed; built |
 
-| 2026-12-24 (after live seats) | full backend in 3 parts with `TEST_POSTGRES_URL` | 1194 passed, 2 failed: an outdated expectation and a time limit too tight under load, both in tests; fixed and passed on rerun (no application code changed) |
+| 2026-12-24 (after live seats) | full backend in 3 parts with `TEST_POSTGRES_URL` | 1193 passed, 2 failed: an outdated expectation and a time limit too tight under load, both in tests; fixed and passed on rerun (no application code changed) |
 | 2026-12-24 (group sizes) | `test_group_size_limits.py` | 17 passed |
 | 2026-12-24 (after the speed work) | full Vitest in 2 parts; `tsc -b`; eslint; ruff | 181 files, 1084 passed; clean; 0 errors, 3 warnings; clean |
 
