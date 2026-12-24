@@ -20,6 +20,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin
 
+# Why a follow-up message was opened; consent is checked for each one before it is logged.
+FOLLOW_UP_PURPOSES = ("ABANDONED_CHECKOUT", "REVIEW_REQUEST", "INACTIVE_CUSTOMER", "QUOTE_EXPIRING")
+
 
 class MessageTemplateKind(StrEnum):
     BOOKING = "BOOKING"
@@ -115,6 +118,11 @@ class MessageLog(Base):
             "status IN ('OPENED', 'SENT', 'FAILED', 'SKIPPED')",
             name="valid_status",
         ),
+        CheckConstraint(
+            "purpose IS NULL OR purpose IN "
+            "('ABANDONED_CHECKOUT', 'REVIEW_REQUEST', 'INACTIVE_CUSTOMER', 'QUOTE_EXPIRING')",
+            name="valid_purpose",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -150,6 +158,7 @@ class MessageLog(Base):
     )
     channel: Mapped[str] = mapped_column(String(20), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False)
+    purpose: Mapped[str | None] = mapped_column(String(24), nullable=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("admin_users.id", ondelete="SET NULL"),
