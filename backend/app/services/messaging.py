@@ -274,7 +274,13 @@ async def list_customer_messages(
 ) -> list[CustomerMessageItem]:
     rows = (
         await db.execute(
-            select(MessageLog, MessageTemplate.name, Campaign.name, AdminUser.full_name)
+            select(
+                MessageLog,
+                MessageTemplate.name,
+                Campaign.name,
+                AdminUser.full_name,
+                AdminUser.is_hidden,
+            )
             .outerjoin(MessageTemplate, MessageTemplate.id == MessageLog.template_id)
             .outerjoin(Campaign, Campaign.id == MessageLog.campaign_id)
             .outerjoin(AdminUser, AdminUser.id == MessageLog.created_by)
@@ -290,13 +296,14 @@ async def list_customer_messages(
             status=row.status,
             template_name=template_name,
             campaign_name=campaign_name,
-            sent_by=sent_by,
+            # The hidden platform admin is never named.
+            sent_by=None if hidden else sent_by,
             created_at=row.created_at,
             purpose=row.purpose,
             delivery_status=row.delivery_status,
             delivery_updated_at=row.delivery_updated_at,
         )
-        for row, template_name, campaign_name, sent_by in rows
+        for row, template_name, campaign_name, sent_by, hidden in rows
     ]
 
 

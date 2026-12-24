@@ -154,6 +154,12 @@ async def test_message_log_checks_target_and_leader_access(
     assert [(m["templateName"], m["status"]) for m in messages] == [("Follow up", "OPENED")]
     assert messages[0]["sentBy"] == leader.full_name
 
+    # The hidden platform admin is never named in a customer's history.
+    leader.is_hidden = True
+    await db_session.commit()
+    detail = await client.get(f"/api/admin/customers/{customer_id}", headers=ops_headers)
+    assert detail.json()["messages"][0]["sentBy"] is None
+
 
 @pytest.mark.asyncio
 async def test_malayalam_templates_are_kept_apart_and_filterable(
