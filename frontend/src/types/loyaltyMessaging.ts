@@ -36,6 +36,8 @@ export interface MessageTemplate {
   name: string;
   kind: MessageTemplateKind;
   body: string;
+  /** English or Malayalam. */
+  language?: TemplateLanguage;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -45,8 +47,16 @@ export interface MessageTemplateInput {
   name: string;
   kind: MessageTemplateKind;
   body: string;
+  language?: TemplateLanguage;
   isActive?: boolean;
 }
+
+export type TemplateLanguage = 'en' | 'ml';
+
+export const TEMPLATE_LANGUAGE_LABELS: Record<TemplateLanguage, string> = {
+  en: 'English',
+  ml: 'മലയാളം (Malayalam)',
+};
 
 export interface MessageLogInput {
   customerId?: string | null;

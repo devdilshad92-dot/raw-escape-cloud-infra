@@ -6,7 +6,12 @@ import {
   fetchMessageTemplates,
   updateMessageTemplate,
 } from '../../../services/loyaltyMessagingApi';
-import type { MessageTemplate, MessageTemplateKind } from '../../../types/loyaltyMessaging';
+import {
+  TEMPLATE_LANGUAGE_LABELS,
+  type MessageTemplate,
+  type MessageTemplateKind,
+  type TemplateLanguage,
+} from '../../../types/loyaltyMessaging';
 import {
   placeholdersForKind,
   renderTemplateText,
@@ -47,6 +52,7 @@ export function MessageTemplatesPanel({ getToken }: MessageTemplatesPanelProps) 
   const [kind, setKind] = useState<MessageTemplateKind>('BOOKING');
   const [body, setBody] = useState('');
   const [isActive, setIsActive] = useState(true);
+  const [language, setLanguage] = useState<TemplateLanguage>('en');
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -91,6 +97,7 @@ export function MessageTemplatesPanel({ getToken }: MessageTemplatesPanelProps) 
     setKind('BOOKING');
     setBody('');
     setIsActive(true);
+    setLanguage('en');
     setSaveError(null);
     setIsFormOpen(true);
   };
@@ -101,6 +108,7 @@ export function MessageTemplatesPanel({ getToken }: MessageTemplatesPanelProps) 
     setKind(tpl.kind);
     setBody(tpl.body);
     setIsActive(tpl.isActive);
+    setLanguage(tpl.language ?? 'en');
     setSaveError(null);
     setIsFormOpen(true);
   };
@@ -139,6 +147,7 @@ export function MessageTemplatesPanel({ getToken }: MessageTemplatesPanelProps) 
           name: name.trim(),
           kind,
           body: body.trim(),
+          language,
           isActive,
         });
       } else {
@@ -146,6 +155,7 @@ export function MessageTemplatesPanel({ getToken }: MessageTemplatesPanelProps) 
           name: name.trim(),
           kind,
           body: body.trim(),
+          language,
           isActive,
         });
       }
@@ -229,6 +239,20 @@ export function MessageTemplatesPanel({ getToken }: MessageTemplatesPanelProps) 
                 ))}
               </select>
             </label>
+            <label className={LABEL}>
+              Language
+              <select
+                value={language}
+                onChange={(e) => setLanguage(e.target.value as TemplateLanguage)}
+                className={INPUT}
+              >
+                {(Object.keys(TEMPLATE_LANGUAGE_LABELS) as TemplateLanguage[]).map((l) => (
+                  <option key={l} value={l}>
+                    {TEMPLATE_LANGUAGE_LABELS[l]}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
           <div className="flex flex-col gap-2">
@@ -253,6 +277,7 @@ export function MessageTemplatesPanel({ getToken }: MessageTemplatesPanelProps) 
             Message body ({body.length}/1000)
             <textarea
               ref={bodyRef}
+              lang={language}
               maxLength={1000}
               rows={4}
               value={body}
@@ -276,7 +301,7 @@ export function MessageTemplatesPanel({ getToken }: MessageTemplatesPanelProps) 
             <p className="text-xs font-semibold uppercase tracking-wide text-admin-gray-500">
               Preview
             </p>
-            <p className="mt-1 whitespace-pre-wrap text-sm text-admin-gray-800">
+            <p lang={language} className="mt-1 whitespace-pre-wrap text-sm text-admin-gray-800">
               {previewText || 'Type a message above to preview it.'}
             </p>
           </div>
@@ -351,9 +376,12 @@ export function MessageTemplatesPanel({ getToken }: MessageTemplatesPanelProps) 
                   <h3 className="font-semibold text-admin-gray-900">{tpl.name}</h3>
                   <span className="shrink-0 rounded-full bg-admin-gray-100 px-2.5 py-0.5 text-xs font-semibold text-admin-gray-700">
                     {TEMPLATE_KIND_LABELS[tpl.kind]}
+                    {tpl.language === 'ml' ? ' · മലയാളം' : ''}
                   </span>
                 </div>
-                <p className="mt-2 whitespace-pre-wrap text-sm text-admin-gray-600">{tpl.body}</p>
+                <p lang={tpl.language ?? 'en'} className="mt-2 whitespace-pre-wrap text-sm text-admin-gray-600">
+                  {tpl.body}
+                </p>
               </div>
               <div className="flex items-center justify-between gap-2 border-t border-admin-gray-100 pt-2">
                 <span className="text-xs font-medium text-admin-gray-500">
