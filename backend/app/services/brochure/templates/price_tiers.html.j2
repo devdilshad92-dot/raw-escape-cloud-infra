@@ -1,0 +1,13 @@
+{% if price.tiers and (show.pricing or is_custom_quote) %}
+<div class="price-tiers">
+  <h3 class="price-tiers-title">{{ copy.price_tiers_heading }}</h3>
+  <table>
+    <thead><tr><th>Travellers</th><th>Price per person</th></tr></thead>
+    <tbody>
+      {% for tier in price.tiers %}
+      <tr{% if tier.is_yours %} class="is-yours"{% endif %}><td>{{ tier.label }}{% if tier.is_yours %} (your group){% endif %}</td><td>{{ tier.price }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}

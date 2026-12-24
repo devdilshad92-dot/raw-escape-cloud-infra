@@ -8,6 +8,7 @@
   {#- The text block draws its own shading, so it is always as tall as the words on it. -#}
   <div class="cover-text">
     {% if plan.cover == "cinematic" %}<span class="shade"></span>{% endif %}
+    {% include "client_mark.html.j2" %}
     {% if prepared_for %}<p class="cover-prepared">{% if is_custom_quote %}Personalised quotation, {% endif %}prepared for {{ prepared_for }}</p>{% endif %}
     <p class="cover-place">{{ trip.location }}</p>
     <h1 class="cover-title" style="font-size: {{ plan.title_size }}pt">{{ trip.title }}</h1>

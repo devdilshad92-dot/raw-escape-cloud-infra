@@ -58,6 +58,7 @@
   </header>
 
   <div class="cover-hero">
+    {% include "client_mark.html.j2" %}
     {% if prepared_for %}<p class="cover-prepared">{% if is_custom_quote %}Personalised quotation · {% endif %}Prepared for {{ prepared_for }}</p>{% endif %}
     <div class="cover-wordmark size-{{ title_size }}">
       <span class="cover-script">Explore</span>
@@ -286,6 +287,7 @@
         {% endif %}
         {% if quote_valid_until %}<tr><th>Valid until</th><td>{{ quote_valid_until }}</td></tr>{% endif %}
       </table>
+      {% include "price_tiers.html.j2" %}
       {% for paragraph in custom_note_paragraphs %}<p class="price-note">{{ paragraph }}</p>{% endfor %}
     </div>
     {% endif %}

@@ -22,6 +22,8 @@ _QUOTE_FIELDS = {
     "custom_original_price_inr",
     "custom_batch_dates",
     "group_size",
+    "client_logo_url",
+    "price_tiers",
     "custom_note",
     "quote_valid_until",
 }
