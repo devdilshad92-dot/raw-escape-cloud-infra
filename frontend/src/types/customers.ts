@@ -73,6 +73,10 @@ export interface CustomerMessageItem {
   campaignName: string | null;
   sentBy: string | null;
   createdAt: string;
+  purpose?: string | null;
+  /** Automated sends only: SENT, DELIVERED, READ or FAILED from Meta. */
+  deliveryStatus?: string | null;
+  deliveryUpdatedAt?: string | null;
 }
 
 export interface CustomerDetailResponse {
