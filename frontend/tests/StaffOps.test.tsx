@@ -14,9 +14,13 @@ const jsonResponse = (body: unknown, status = 200) =>
 describe('Staff availability, reimbursements and notification preferences', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   it('renders availability tab with own time off and manager 14-day view', async () => {
+    // The 14-day view starts today, so fix today to the date the fixture was written for.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-19T06:00:00Z'));
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
       if (url.includes('/api/admin/availability/mine')) {
@@ -76,6 +80,7 @@ describe('Staff availability, reimbursements and notification preferences', () =
     expect(await screen.findByText('Team availability (14 days)')).toBeInTheDocument();
     expect(await screen.findAllByText('OFF')).not.toHaveLength(0);
     expect(fetchMock).toHaveBeenCalled();
+    vi.useRealTimers();
   });
 
   it('renders reimbursements panel and allows finance to mark selected as paid', async () => {
