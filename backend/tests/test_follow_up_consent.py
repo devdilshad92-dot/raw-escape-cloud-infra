@@ -129,3 +129,139 @@ async def test_follow_up_log_checks_links_and_roles(
     # Follow-ups belong to operations, not trek leaders.
     abandoned = {"bookingId": str(booking_id), "purpose": "ABANDONED_CHECKOUT"}
     assert (await client.post(LOG, json=abandoned, headers=leader)).status_code == 403
+
+
+def _kinds(rows: list[dict], booking_id: object) -> dict[str, dict]:
+    return {r["kind"]: r for r in rows if r["bookingId"] == str(booking_id)}
+
+
+@pytest.mark.asyncio
+async def test_booking_reminders_need_checkout_consent_and_something_due(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    from datetime import timedelta
+
+    from app.core.clock import today_ist
+    from app.models import Batch, BookingPaymentMilestone, Traveler
+
+    trip, soon = await _seed_trip_and_batch(db_session)
+    soon.start_date = today_ist() + timedelta(days=2)
+    soon.end_date = soon.start_date + timedelta(days=1)
+    # The campaign opt-out link does not stop reminders about their own booking.
+    customer = Customer(
+        phone="+919800000041",
+        full_name="Meera Das",
+        marketing_consent=False,
+        marketing_consent_source="OPT_OUT",
+    )
+    db_session.add(customer)
+    await db_session.flush()
+    booking = await _seed_booking(
+        db_session, soon, total_inr=6000, balance_due_inr=2000, lead_name="Meera Das"
+    )
+    booking.whatsapp_opt_in = True
+    booking.customer_id = customer.id
+    await db_session.commit()
+    booking_id = booking.id
+    _, ops = await _make_admin(db_session, AdminRoleSlug.OPERATIONS_MANAGER)
+
+    found = _kinds((await client.get(FOLLOW_UPS, headers=ops)).json(), booking_id)
+    assert set(found) == {"BALANCE_REMINDER", "ROSTER_REMINDER", "DEPARTURE_UPDATE"}
+    assert all(r["canWhatsapp"] for r in found.values())
+    assert found["BALANCE_REMINDER"]["templateVars"]["balance"] == "₹2,000"
+    assert "Balance of ₹2,000" in found["BALANCE_REMINDER"]["detail"]
+    assert found["ROSTER_REMINDER"]["detail"].startswith("2 of 2 traveller(s)")
+
+    def log(purpose: str) -> dict:
+        return {"bookingId": str(booking_id), "purpose": purpose}
+
+    ok = await client.post(LOG, json=log("BALANCE_REMINDER"), headers=ops)
+    assert ok.status_code == 201, ok.text
+    found = _kinds((await client.get(FOLLOW_UPS, headers=ops)).json(), booking_id)
+    assert found["BALANCE_REMINDER"]["lastMessagedAt"] is not None
+
+    # A STOP reply on WhatsApp does stop them.
+    customer.marketing_consent_source = "WHATSAPP_STOP"
+    await db_session.commit()
+    found = _kinds((await client.get(FOLLOW_UPS, headers=ops)).json(), booking_id)
+    assert not any(r["canWhatsapp"] for r in found.values())
+    assert "Replied STOP" in found["DEPARTURE_UPDATE"]["consentNote"]
+    refused = await client.post(LOG, json=log("DEPARTURE_UPDATE"), headers=ops)
+    assert refused.status_code == 409
+    assert refused.json()["error"]["code"] == "no_whatsapp_consent"
+    customer.marketing_consent_source = "OPT_OUT"
+
+    # Nothing left to remind about: paid up and every traveller complete.
+    booking.balance_due_inr = 0
+    for position in range(2):
+        db_session.add(
+            Traveler(
+                booking_id=booking_id,
+                position=position,
+                full_name=f"Traveller {position}",
+                id_proof_type="AADHAAR",
+                id_proof_number=f"1234{position}",
+            )
+        )
+    await db_session.commit()
+    for purpose in ("BALANCE_REMINDER", "ROSTER_REMINDER"):
+        late = await client.post(LOG, json=log(purpose), headers=ops)
+        assert late.status_code == 409 and late.json()["error"]["code"] == "follow_up_not_due"
+    found = _kinds((await client.get(FOLLOW_UPS, headers=ops)).json(), booking_id)
+    assert set(found) == {"DEPARTURE_UPDATE"}
+
+    # An instalment due in 3 days is chased even when the trek is weeks away.
+    later = Batch(
+        trip_id=trip.id,
+        batch_code="LATER1",
+        start_date=today_ist() + timedelta(days=40),
+        end_date=today_ist() + timedelta(days=41),
+        price_inr=3000,
+        total_seats=10,
+    )
+    db_session.add(later)
+    await db_session.flush()
+    group = await _seed_booking(db_session, later, total_inr=6000, balance_due_inr=3000)
+    group.whatsapp_opt_in = True
+    group.payment_schedule_revision = 1
+    group.payment_schedule_batch_id = later.id
+    for sequence, (label, days) in enumerate((("Advance", -10), ("Second", 3))):
+        db_session.add(
+            BookingPaymentMilestone(
+                booking_id=group.id,
+                sequence=sequence + 1,
+                label=label,
+                due_on=today_ist() + timedelta(days=days),
+                amount_inr=3000,
+            )
+        )
+    await db_session.commit()
+    found = _kinds((await client.get(FOLLOW_UPS, headers=ops)).json(), group.id)
+    assert set(found) == {"BALANCE_REMINDER"}
+    assert found["BALANCE_REMINDER"]["detail"].startswith("Instalment of ₹3,000 due ")
+
+
+@pytest.mark.asyncio
+async def test_merge_keeps_an_opt_out(client: AsyncClient, db_session: AsyncSession) -> None:
+    from app.services.follow_up_consent import has_opted_out
+
+    survivor = Customer(phone="+919800000051", full_name="Arun K", marketing_consent=True)
+    duplicate = Customer(
+        phone="+919800000052",
+        full_name="Arun Kumar",
+        marketing_consent=False,
+        marketing_consent_source="WHATSAPP_STOP",
+    )
+    db_session.add_all([survivor, duplicate])
+    await db_session.commit()
+    survivor_id, duplicate_id = survivor.id, duplicate.id
+    _, ops = await _make_admin(db_session, AdminRoleSlug.OPERATIONS_MANAGER)
+    res = await client.post(
+        f"/api/admin/customers/{survivor_id}/merge",
+        json={"duplicateId": str(duplicate_id), "reason": "Same person, two numbers"},
+        headers=ops,
+    )
+    assert res.status_code == 200, res.text
+    kept = await db_session.get(Customer, survivor_id, populate_existing=True)
+    assert kept.marketing_consent is False
+    assert kept.marketing_consent_source == "WHATSAPP_STOP" and has_opted_out(kept)
