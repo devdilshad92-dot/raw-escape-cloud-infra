@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.clock import today_ist
+from app.core.config import get_settings
 from app.core.phone import to_e164
 from app.models import (
     Batch,
@@ -479,6 +480,8 @@ async def follow_ups(db: AsyncSession) -> list[FollowUpItem]:
     messaged = await _last_messaged(
         db, "ABANDONED_CHECKOUT", MessageLog.booking_id, [b.id for b, _, _ in latest]
     )
+    # Reopens checkout for the same departure and seat count; the old hold has expired.
+    site = get_settings().public_site_url.rstrip("/")
     for booking, batch, title in latest:
         customer = customers.get(booking.customer_id) if booking.customer_id else None
         block = booking_follow_up_block(booking, customer)
@@ -492,8 +495,9 @@ async def follow_ups(db: AsyncSession) -> list[FollowUpItem]:
                 on_date=ist_day(booking.created_at),
                 message=(
                     f"Hi {_first_name(booking.lead_name)}, your booking for {title} on "
-                    f"{_short_day(batch.start_date)} was not completed. "
-                    "Can we help you finish it?"
+                    f"{_short_day(batch.start_date)} was not completed. Can we help you "
+                    f"finish it? You can pick it up here: "
+                    f"{site}/book/{batch.id}?seats={booking.seat_count}"
                 ),
                 booking_id=booking.id,
                 customer_id=customer.id if customer else None,

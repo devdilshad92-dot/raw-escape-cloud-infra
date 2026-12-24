@@ -40,6 +40,7 @@ async def test_abandoned_checkout_recovery_respects_consent(
     assert row["templateVars"]["reference"] == reference
     assert row["templateVars"]["name"] == "Nila Roy"
     assert row["lastMessagedAt"] is None
+    assert row["message"].endswith(f"/book/{batch.id}?seats=2")
     payload = {"bookingId": str(booking_id), "purpose": "ABANDONED_CHECKOUT"}
     refused = await client.post(LOG, json=payload, headers=ops)
     assert refused.status_code == 409
