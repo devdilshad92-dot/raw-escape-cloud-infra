@@ -51,6 +51,7 @@ from app.models.certificate import TrekCertificate
 from app.models.cms_depth import (
     BrochureDraft,
     BrochurePreset,
+    BrochureShareLink,
     ContentPage,
     ContentPageKind,
     ContentPageStatus,
@@ -219,6 +220,7 @@ __all__ = [
     "BookingStatusHistory",
     "BrochureDownloadDaily",
     "BrochureDraft",
+    "BrochureShareLink",
     "BrochurePreset",
     "PaymentOption",
     "Category",
