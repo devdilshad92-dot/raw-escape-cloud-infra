@@ -22,6 +22,9 @@ export interface InsightsConfig {
   quotationExpiryDays: number;
   inactiveCustomerMonths: number;
   reviewRequestDays: number;
+  balanceReminderDays: number;
+  rosterReminderDays: number;
+  departureUpdateDays: number;
   refundOldDays: number;
   duplicateBillDays: number;
   duplicateExpenseDays: number;
@@ -157,7 +160,14 @@ export interface LeadPrioritiesResponse {
 
 export interface FollowUpItem {
   key: string;
-  kind: 'ABANDONED_CHECKOUT' | 'INACTIVE_CUSTOMER' | 'REVIEW_REQUEST' | 'QUOTE_EXPIRING';
+  kind:
+    | 'ABANDONED_CHECKOUT'
+    | 'INACTIVE_CUSTOMER'
+    | 'REVIEW_REQUEST'
+    | 'QUOTE_EXPIRING'
+    | 'BALANCE_REMINDER'
+    | 'ROSTER_REMINDER'
+    | 'DEPARTURE_UPDATE';
   name: string;
   phone: string | null;
   detail: string;

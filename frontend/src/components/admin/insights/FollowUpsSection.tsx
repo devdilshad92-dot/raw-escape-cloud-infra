@@ -1,16 +1,27 @@
 import { useAdminResource } from '../../../hooks/useAdminResource';
 import { fetchFollowUps, fetchWaitlistMatches } from '../../../services/insightsApi';
 import type { FollowUpItem } from '../../../types/insights';
+import type { MessageTemplateKind } from '../../../types/loyaltyMessaging';
 import { formatDateTimeIst, formatIsoDate } from '../../../utils/batchLifecycle';
 import { MessageTemplatePicker } from '../messaging/MessageTemplatePicker';
 import { Alert, Badge, Empty, InsightSection, MessageDraft } from './InsightParts';
 
 const KINDS: Array<{ kind: FollowUpItem['kind']; title: string }> = [
+  { kind: 'BALANCE_REMINDER', title: 'Payments due' },
+  { kind: 'ROSTER_REMINDER', title: 'Traveller details missing' },
+  { kind: 'DEPARTURE_UPDATE', title: 'Leaving soon' },
   { kind: 'ABANDONED_CHECKOUT', title: 'Started booking, did not pay' },
   { kind: 'QUOTE_EXPIRING', title: 'Quotations about to expire' },
   { kind: 'REVIEW_REQUEST', title: 'Ask for a review' },
   { kind: 'INACTIVE_CUSTOMER', title: 'Have not travelled for a while' },
 ];
+
+// Which saved templates fit each follow-up.
+const TEMPLATE_KIND: Partial<Record<FollowUpItem['kind'], MessageTemplateKind>> = {
+  BALANCE_REMINDER: 'BALANCE',
+  ROSTER_REMINDER: 'BOOKING',
+  DEPARTURE_UPDATE: 'DEPARTURE',
+};
 
 const CALL =
   'inline-flex min-h-[44px] items-center justify-center rounded-xl border border-admin-gray-200 bg-white px-3 text-sm font-semibold text-admin-gray-800 hover:bg-admin-gray-50';
@@ -39,7 +50,7 @@ function FollowUpAction({
       phone={item.phone}
       recipientLabel={item.name}
       vars={item.templateVars ?? {}}
-      kind="FOLLOW_UP"
+      kind={TEMPLATE_KIND[item.kind] ?? 'FOLLOW_UP'}
       bookingId={item.bookingId ?? null}
       customerId={item.bookingId || item.leadId ? null : (item.customerId ?? null)}
       leadId={item.bookingId ? null : (item.leadId ?? null)}

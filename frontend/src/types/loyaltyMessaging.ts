@@ -72,7 +72,10 @@ export type FollowUpPurpose =
   | 'ABANDONED_CHECKOUT'
   | 'REVIEW_REQUEST'
   | 'INACTIVE_CUSTOMER'
-  | 'QUOTE_EXPIRING';
+  | 'QUOTE_EXPIRING'
+  | 'BALANCE_REMINDER'
+  | 'ROSTER_REMINDER'
+  | 'DEPARTURE_UPDATE';
 
 export interface MessageLogResponse {
   id: string;

@@ -68,6 +68,9 @@ const PURPOSE_LABELS: Record<string, string> = {
   REVIEW_REQUEST: 'Review request',
   INACTIVE_CUSTOMER: 'Trip reminder',
   QUOTE_EXPIRING: 'Quotation reminder',
+  BALANCE_REMINDER: 'Payment reminder',
+  ROSTER_REMINDER: 'Traveller details reminder',
+  DEPARTURE_UPDATE: 'Departure update',
 };
 
 function messageStatusLabel(message: CustomerMessageItem): string {
