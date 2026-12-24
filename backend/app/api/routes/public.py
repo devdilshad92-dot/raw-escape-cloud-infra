@@ -1,11 +1,12 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request, status
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, Depends, Query, Request, Response, status
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.database import get_db
+from app.core.database import get_db, get_session_factory
 from app.schemas.cancellation import RefundRulesSchema
 from app.schemas.public import (
+    AvailabilityVersionSchema,
     CategoryDetailSchema,
     LandingPageResponse,
     ReviewSchema,
@@ -17,6 +18,7 @@ from app.schemas.public import (
     TripWeatherSchema,
 )
 from app.schemas.review_submission import ReviewSubmitRequest, ReviewSubmitResponse
+from app.services.availability_watch import availability_watch, trip_version
 from app.services.cancellation_policies import public_refund_rules
 from app.services.public_catalog import (
     get_landing_page_data,
@@ -84,7 +86,24 @@ async def read_trip_detail(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> TripDetailSchema:
     """Return full trip itinerary, inclusions/exclusions, pickup points, and open batches."""
-    return await get_public_trip_by_slug(db, slug)
+    # Read first: a change while the trek loads then costs one extra refresh, never a missed one.
+    version = await trip_version(db, slug)
+    trip = await get_public_trip_by_slug(db, slug)
+    trip.availability_version = version
+    return trip
+
+
+@public_router.get("/trips/{slug}/availability", response_model=AvailabilityVersionSchema)
+async def wait_for_availability(
+    slug: str,
+    response: Response,
+    since: Annotated[str, Query(min_length=1, max_length=32)],
+    sessions: Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)],
+) -> AvailabilityVersionSchema:
+    """Answer when this trek's seats or prices differ from `since`, or after about 10 seconds."""
+    response.headers["Cache-Control"] = "no-store"
+    version = await availability_watch.wait_for_change(sessions, slug, since)
+    return AvailabilityVersionSchema(version=version)
 
 
 @public_router.get("/trips/{slug}/weather", response_model=TripWeatherSchema)

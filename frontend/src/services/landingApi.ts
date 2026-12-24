@@ -142,6 +142,19 @@ export function fetchPublicTripDetail(slug: string, signal?: AbortSignal): Promi
   );
 }
 
+/** Wait on the server until seats or prices differ from `since`, or for about 10 seconds. */
+export function waitForAvailability(
+  slug: string,
+  since: string,
+  signal?: AbortSignal,
+): Promise<{ version: string }> {
+  return fetchJson<{ version: string }>(
+    `/api/public/trips/${encodeURIComponent(slug)}/availability?since=${encodeURIComponent(since)}`,
+    'Unable to check seats',
+    signal,
+  );
+}
+
 /**
  * Fetch the cached base-camp forecast; `available` is false whenever it cannot be shown.
  */

@@ -57,6 +57,7 @@ import {
   fetchPublicServiceStatus,
   fetchPublicSettings,
   fetchPublicTripDetail,
+  waitForAvailability,
   fetchPublicTripQuestions,
   fetchRefundRules,
 } from '../services/landingApi';
@@ -83,7 +84,7 @@ import { buildTripEnquiryMessage, buildWhatsAppPrefillUrl } from '../utils/whats
 
 /** Seats and prices older than this are checked again when the visitor returns to the tab. */
 const AVAILABILITY_MAX_AGE_MS = 15_000;
-/** While the page is on screen, seats and prices are checked this often. */
+/** Fallback while live updates are not working: check seats and prices this often. */
 const AVAILABILITY_POLL_MS = 20_000;
 
 const HEADER_ACTION =
@@ -123,6 +124,7 @@ export function TrekDetailPage() {
   const [isSheetOpen, setIsSheetOpen] = useState<boolean>(false);
   const isDesktop = useMediaQuery(LG_UP);
   const loadedAt = useRef<number>(0);
+  const availabilityVersion = useRef<string | null>(null);
   const [seatsCheckedAt, setSeatsCheckedAt] = useState<number | null>(null);
   const [seatsCheckFailed, setSeatsCheckFailed] = useState<boolean>(false);
   const [seatsRefreshNonce, setSeatsRefreshNonce] = useState<number>(0);
@@ -177,6 +179,7 @@ export function TrekDetailPage() {
         setServiceStatus(statusData);
 
         loadedAt.current = Date.now();
+        availabilityVersion.current = tripData.availabilityVersion ?? null;
         setSeatsCheckedAt(loadedAt.current);
         setSeatsCheckFailed(false);
         initialise(tripData, {
@@ -213,12 +216,19 @@ export function TrekDetailPage() {
     initialise,
   ]);
 
-  // Seats move while a visitor decides: check quietly while the page is on screen.
+  // Seats move while a visitor decides. The server answers as soon as something changes; a slower
+  // check covers for it when that does not work.
   const loadedSlug = trip?.slug;
   useEffect(() => {
     if (!loadedSlug) return undefined;
     const controller = new AbortController();
     let isChecking = false;
+    let isWatching = false;
+    const markChecked = () => {
+      loadedAt.current = Date.now();
+      setSeatsCheckedAt(loadedAt.current);
+      setSeatsCheckFailed(false);
+    };
     const refreshAvailability = async (maxAgeMs: number) => {
       if (isChecking || document.visibilityState !== 'visible') return;
       if (Date.now() - loadedAt.current < maxAgeMs) return;
@@ -226,9 +236,8 @@ export function TrekDetailPage() {
       try {
         const next = await fetchPublicTripDetail(loadedSlug, controller.signal);
         if (controller.signal.aborted) return;
-        loadedAt.current = Date.now();
-        setSeatsCheckedAt(loadedAt.current);
-        setSeatsCheckFailed(false);
+        markChecked();
+        availabilityVersion.current = next.availabilityVersion ?? null;
         reconcile(next);
         // Keep the content objects, so the gallery and itinerary stay where the visitor left them.
         setTrip(
@@ -246,8 +255,33 @@ export function TrekDetailPage() {
         isChecking = false;
       }
     };
-    if (seatsRefreshNonce > 0) void refreshAvailability(0);
-    const onReturn = () => void refreshAvailability(AVAILABILITY_MAX_AGE_MS);
+    const watchSeats = async () => {
+      if (isWatching) return;
+      isWatching = true;
+      try {
+        while (!controller.signal.aborted && document.visibilityState === 'visible') {
+          const since = availabilityVersion.current;
+          if (!since) break;
+          const { version } = await waitForAvailability(loadedSlug, since, controller.signal);
+          if (controller.signal.aborted) break;
+          if (version === since) {
+            markChecked();
+            continue;
+          }
+          await refreshAvailability(0);
+          // Still the old version: the refresh failed or came from a cache. The timer tries again.
+          if (availabilityVersion.current === since) break;
+        }
+      } catch {
+        // Offline or busy: the timer below checks seats and starts this again.
+      } finally {
+        isWatching = false;
+      }
+    };
+    const onReturn = () => {
+      void refreshAvailability(AVAILABILITY_MAX_AGE_MS).then(watchSeats);
+    };
+    void (seatsRefreshNonce > 0 ? refreshAvailability(0) : Promise.resolve()).then(watchSeats);
     const timer = window.setInterval(onReturn, AVAILABILITY_POLL_MS);
     document.addEventListener('visibilitychange', onReturn);
     window.addEventListener('online', onReturn);

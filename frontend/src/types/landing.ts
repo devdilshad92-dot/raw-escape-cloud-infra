@@ -708,6 +708,8 @@ export interface GearItem {
 export type GearMode = 'RENT' | 'BUY';
 
 export interface TripDetail extends TripSummary {
+  /** Changes whenever this trek's public seats or prices change. */
+  availabilityVersion?: string | null;
   description: string | null;
   maxAltitudeM?: number | null;
   /** Travel notes per mode; modes without a note are null. */

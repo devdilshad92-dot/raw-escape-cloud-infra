@@ -1963,6 +1963,12 @@ There is no template apply endpoint.
   an earlier cancellation charge stay paid on the first booking.
 - Confirming sends the previewed figures back. If they changed meanwhile, the answer is 409.
 
+## Live seats on the trek page
+
+- `GET /api/public/trips/{slug}` returns `availabilityVersion`.
+- `GET /api/public/trips/{slug}/availability?since={version}` answers `{ "version" }` as soon as public seats, prices, dates or the trek itself change, or after about 10 seconds with the same version. When the version differs, load the trek again.
+- Each server process runs one small query a second for all waiting pages, and none when nobody waits. Above 500 waiting pages per process the answer is 503 `live_updates_busy`; the page then checks every 20 seconds. A proxy in front of the API must allow requests of at least 15 seconds.
+
 ## Refund rules for customers
 
 - `GET /api/public/trips/{slug}/refund-rules`: the policy in force, or `null`.

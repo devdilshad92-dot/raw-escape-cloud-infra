@@ -388,6 +388,41 @@ describe('departures', () => {
     expect(screen.queryByText(/no longer available/)).not.toBeInTheDocument();
   });
 
+  it('updates seats as soon as the server says they changed', async () => {
+    const state = renderTrek({ trip: { ...TRIP, availabilityVersion: 'v1' } as typeof TRIP });
+    const base = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    const waits: Array<{ since: string; answer: (version: string) => void }> = [];
+    vi.mocked(globalThis.fetch).mockImplementation((input, init) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (!url.pathname.endsWith('/availability')) return base(input, init);
+      return new Promise((resolve) => {
+        waits.push({
+          since: url.searchParams.get('since')!,
+          answer: (version) => resolve(new Response(JSON.stringify({ version }), { status: 200 })),
+        });
+      });
+    });
+    await trekTitle();
+    await waitFor(() => expect(waits).toHaveLength(1));
+    expect(waits[0].since).toBe('v1');
+
+    // Nothing changed: it simply waits again, without loading the trek.
+    await act(async () => waits[0].answer('v1'));
+    await waitFor(() => expect(waits).toHaveLength(2));
+    expect(state.tripRequests).toBe(1);
+
+    state.trip = {
+      ...TRIP,
+      availabilityVersion: 'v2',
+      batches: [batch('b1', '2027-01-10', 3), TRIP.batches[1]],
+    } as typeof TRIP;
+    await act(async () => waits[1].answer('v2'));
+    await waitFor(() => expect(departureCard('Batch b1')).toHaveTextContent('17 / 20 filled'));
+    await waitFor(() => expect(waits).toHaveLength(3));
+    expect(waits[2].since).toBe('v2');
+    expect(state.tripRequests).toBe(2);
+  });
+
   it('keeps checking seats while the page stays open and says when it cannot', async () => {
     let poll: (() => void) | undefined;
     const realSetInterval = window.setInterval.bind(window);
