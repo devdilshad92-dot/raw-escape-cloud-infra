@@ -7,6 +7,7 @@ from typing import Any
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.clock import today_ist
 from app.core.phone import to_e164
@@ -30,7 +31,11 @@ from app.schemas.insights import (
     WaitlistMatch,
 )
 from app.services.departures import ACTIVE_BOOKING_STATUSES
-from app.services.follow_up_consent import ABANDONED_CHECKOUT_STATUSES, booking_follow_up_block
+from app.services.follow_up_consent import (
+    ABANDONED_CHECKOUT_STATUSES,
+    booking_follow_up_block,
+    booking_reminder_block,
+)
 from app.services.insights.demand import OPEN_LEAD_STATUSES
 from app.services.insights.settings import get_insights_config
 from app.services.insights.travel_dates import ist_day
@@ -269,6 +274,165 @@ async def _last_messaged(
     return {key: when for key, when in rows.all()}
 
 
+# Enough for a 220-seat departure booked one seat at a time, without an unbounded page.
+_REMINDER_LIMIT = 300
+
+
+async def _booking_reminders(
+    db: AsyncSession, config: InsightsConfig, today: date
+) -> list[FollowUpItem]:
+    """Balance due, missing traveller details and departure updates for active bookings."""
+    from app.services.departures import booking_details_missing
+    from app.services.payment_schedule import schedule_dues
+    from app.services.public_catalog import format_inr
+
+    horizon = today + timedelta(
+        days=max(
+            config.balance_reminder_days,
+            config.roster_reminder_days,
+            config.departure_update_days,
+        )
+    )
+    rows = (
+        await db.execute(
+            select(Booking, Batch, Trip.title)
+            .join(Batch, Batch.id == Booking.batch_id)
+            .join(Trip, Trip.id == Batch.trip_id)
+            .where(
+                Booking.status.in_(ACTIVE_BOOKING_STATUSES),
+                Batch.start_date >= today,
+                Batch.start_date <= horizon,
+            )
+            .options(selectinload(Booking.travelers))
+            .order_by(Batch.start_date, Booking.created_at)
+            .limit(_REMINDER_LIMIT)
+        )
+    ).all()
+    # Instalment schedules can fall due long before departure.
+    scheduled = (
+        await db.execute(
+            select(Booking, Batch, Trip.title)
+            .join(Batch, Batch.id == Booking.batch_id)
+            .join(Trip, Trip.id == Batch.trip_id)
+            .where(
+                Booking.status.in_(ACTIVE_BOOKING_STATUSES),
+                Booking.balance_due_inr > 0,
+                Booking.payment_schedule_revision > 0,
+                Batch.start_date > horizon,
+            )
+            .options(selectinload(Booking.travelers))
+            .limit(_REMINDER_LIMIT)
+        )
+    ).all()
+    all_rows = rows + scheduled
+    if not all_rows:
+        return []
+    dues = await schedule_dues(db, [(b, batch.start_date) for b, batch, _ in all_rows])
+    customers = await _active_customers(
+        db, {b.customer_id for b, _, _ in all_rows if b.customer_id is not None}
+    )
+    ids = [b.id for b, _, _ in all_rows]
+    last = {
+        purpose: await _last_messaged(db, purpose, MessageLog.booking_id, ids)
+        for purpose in ("BALANCE_REMINDER", "ROSTER_REMINDER", "DEPARTURE_UPDATE")
+    }
+    out: list[FollowUpItem] = []
+    for booking, batch, title in all_rows:
+        customer = customers.get(booking.customer_id) if booking.customer_id else None
+        block = booking_reminder_block(booking, customer)
+        first = _first_name(booking.lead_name)
+        start = _short_day(batch.start_date)
+        days_left = (batch.start_date - today).days
+        base: dict[str, Any] = {
+            "name": booking.lead_name,
+            "phone": to_e164(booking.lead_phone) or booking.lead_phone,
+            "booking_id": booking.id,
+            "customer_id": customer.id if customer else None,
+            "can_whatsapp": block is None,
+            "consent_note": block,
+        }
+        vars_ = {
+            "name": booking.lead_name,
+            "trip": title,
+            "date": start,
+            "reference": booking.public_reference,
+        }
+
+        due = dues.get(booking.id)
+        if booking.balance_due_inr > 0 and (
+            (due is not None and due[0] <= today + timedelta(days=config.balance_reminder_days))
+            or (due is None and days_left <= config.balance_reminder_days)
+        ):
+            if due is not None:
+                # Overdue instalments first; otherwise the next one (it may be due today).
+                overdue = due[2] > 0
+                amount_inr = (due[2] if overdue else due[1]) // 100
+                when = "overdue" if overdue else f"due {_short_day(due[0])}"
+                detail = f"Instalment of {format_inr(amount_inr)} {when} for {title} on {start}"
+                on_date = due[0]
+            else:
+                amount_inr = booking.balance_due_inr
+                detail = f"Balance of {format_inr(amount_inr)} before {title} on {start}"
+                on_date = batch.start_date
+            out.append(
+                FollowUpItem(
+                    key=f"BALANCE_REMINDER:{booking.id}",
+                    kind="BALANCE_REMINDER",
+                    detail=detail,
+                    on_date=on_date,
+                    message=(
+                        f"Hi {first}, a payment of {format_inr(amount_inr)} is due for your "
+                        f"{title} trip on {start} (booking {booking.public_reference}). "
+                        "Shall we send you the payment link?"
+                    ),
+                    template_vars={**vars_, "balance": format_inr(amount_inr)},
+                    last_messaged_at=last["BALANCE_REMINDER"].get(booking.id),
+                    **base,
+                )
+            )
+
+        missing = booking_details_missing(booking)
+        if missing and days_left <= config.roster_reminder_days:
+            out.append(
+                FollowUpItem(
+                    key=f"ROSTER_REMINDER:{booking.id}",
+                    kind="ROSTER_REMINDER",
+                    detail=(
+                        f"{missing} of {booking.seat_count} traveller(s) still need name and ID "
+                        f"for {title} on {start}"
+                    ),
+                    on_date=batch.start_date,
+                    message=(
+                        f"Hi {first}, we still need the name and ID details for {missing} "
+                        f"traveller(s) on your {title} trip on {start}. "
+                        "Could you send them or fill in the booking link?"
+                    ),
+                    template_vars=vars_,
+                    last_messaged_at=last["ROSTER_REMINDER"].get(booking.id),
+                    **base,
+                )
+            )
+
+        if days_left <= config.departure_update_days:
+            when = "today" if days_left == 0 else f"in {days_left} day(s)"
+            out.append(
+                FollowUpItem(
+                    key=f"DEPARTURE_UPDATE:{booking.id}",
+                    kind="DEPARTURE_UPDATE",
+                    detail=f"{title} leaves {when}, on {start}",
+                    on_date=batch.start_date,
+                    message=(
+                        f"Hi {first}, your {title} trip starts on {start}. "
+                        "We will share the pickup time and point shortly."
+                    ),
+                    template_vars=vars_,
+                    last_messaged_at=last["DEPARTURE_UPDATE"].get(booking.id),
+                    **base,
+                )
+            )
+    return out
+
+
 async def follow_ups(db: AsyncSession) -> list[FollowUpItem]:
     """People worth a message: unpaid checkouts, quotes about to lapse, reviews, quiet customers."""
     config = await get_insights_config(db)
@@ -440,6 +604,8 @@ async def follow_ups(db: AsyncSession) -> list[FollowUpItem]:
                 last_messaged_at=messaged.get(booking.id),
             )
         )
+
+    items.extend(await _booking_reminders(db, config, today))
 
     # Marketing, so only people who agreed to it.
     last_trek = func.max(Batch.end_date)

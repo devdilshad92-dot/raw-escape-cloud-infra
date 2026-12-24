@@ -50,6 +50,10 @@ class InsightsConfig(CamelModel):
     quotation_expiry_days: int = Field(default=3, ge=1, le=30)
     inactive_customer_months: int = Field(default=6, ge=1, le=60)
     review_request_days: int = Field(default=14, ge=1, le=90)
+    # Reminders about a booking: instalments or balance due, missing names, departure details.
+    balance_reminder_days: int = Field(default=7, ge=1, le=60)
+    roster_reminder_days: int = Field(default=14, ge=1, le=90)
+    departure_update_days: int = Field(default=2, ge=1, le=14)
 
     refund_old_days: int = Field(default=7, ge=1, le=90)
     duplicate_bill_days: int = Field(default=7, ge=0, le=60)
@@ -247,7 +251,15 @@ class LeadPrioritiesResponse(CamelModel):
 
 class FollowUpItem(CamelModel):
     key: str
-    kind: Literal["ABANDONED_CHECKOUT", "INACTIVE_CUSTOMER", "REVIEW_REQUEST", "QUOTE_EXPIRING"]
+    kind: Literal[
+        "ABANDONED_CHECKOUT",
+        "INACTIVE_CUSTOMER",
+        "REVIEW_REQUEST",
+        "QUOTE_EXPIRING",
+        "BALANCE_REMINDER",
+        "ROSTER_REMINDER",
+        "DEPARTURE_UPDATE",
+    ]
     name: str
     phone: str | None = None
     detail: str
