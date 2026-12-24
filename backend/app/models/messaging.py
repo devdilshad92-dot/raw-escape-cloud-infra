@@ -39,6 +39,7 @@ class MessageChannel(StrEnum):
 
 class MessageStatus(StrEnum):
     OPENED = "OPENED"
+    PENDING = "PENDING"
     SENT = "SENT"
     FAILED = "FAILED"
     SKIPPED = "SKIPPED"
@@ -115,8 +116,12 @@ class MessageLog(Base):
             name="valid_channel",
         ),
         CheckConstraint(
-            "status IN ('OPENED', 'SENT', 'FAILED', 'SKIPPED')",
+            "status IN ('OPENED', 'PENDING', 'SENT', 'FAILED', 'SKIPPED')",
             name="valid_status",
+        ),
+        CheckConstraint(
+            "delivery_status IS NULL OR delivery_status IN ('SENT', 'DELIVERED', 'READ', 'FAILED')",
+            name="valid_delivery_status",
         ),
         CheckConstraint(
             "purpose IS NULL OR purpose IN "
@@ -159,6 +164,16 @@ class MessageLog(Base):
     channel: Mapped[str] = mapped_column(String(20), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False)
     purpose: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    # Automated sends only. The key stops a retry from sending the same message twice.
+    idempotency_key: Mapped[str | None] = mapped_column(String(120), unique=True, nullable=True)
+    provider_message_id: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
+    # Moves forward only (SENT, DELIVERED, READ) from Meta's signed status updates.
+    delivery_status: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    delivery_updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Why a send was skipped or failed (a reason code, never message text).
+    failure_code: Mapped[str | None] = mapped_column(String(60), nullable=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("admin_users.id", ondelete="SET NULL"),
