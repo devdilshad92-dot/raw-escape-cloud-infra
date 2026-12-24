@@ -32,6 +32,7 @@ import { BrochureTemplatePicker } from '../brochure/BrochureTemplatePicker';
 import { CloseIcon } from '../common/Icons';
 import { BrochurePresetsBar } from './BrochurePresetsBar';
 import { BrochureChecks } from './brochure/BrochureChecks';
+import { GroupClientFields } from './brochure/GroupClientFields';
 import { BrochureDraftsBar } from './brochure/BrochureDraftsBar';
 import { PhotoQualityList } from './brochure/PhotoQualityList';
 import { FocalPointEditor } from './FocalPointEditor';
@@ -634,6 +635,16 @@ function BrochureStudioDialog({
           </StudioTabPanel>
 
           <StudioTabPanel idBase={tabsId} tabKey="client" active={tab === 'client'}>
+          <GroupClientFields
+            form={form}
+            errors={errors}
+            getToken={getToken}
+            onChange={(next) => {
+              setForm(next);
+              setDownloadMessage(null);
+            }}
+          />
+
           <fieldset className="flex flex-col gap-gutter-sm">
             <legend className="font-label text-label-lg text-admin-gray-900 mb-gutter-xs">
               Client quotation

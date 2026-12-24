@@ -23,6 +23,7 @@ function styleOnlyConfig(form: BrochureFormState): AdminBrochureRequest {
   return {
     template: form.template,
     coverLayout: form.coverLayout,
+    audience: form.audience,
     showWatermark: form.showWatermark,
     watermarkOpacity: form.watermarkOpacity ?? undefined,
     accentColorHex: form.accentColorHex.trim() || undefined,
@@ -68,6 +69,7 @@ function applyPreset(current: BrochureFormState, config: AdminBrochureRequest): 
     ...current,
     template: config.template ?? current.template,
     coverLayout: config.coverLayout ?? current.coverLayout,
+    audience: config.audience ?? current.audience,
     showWatermark: config.showWatermark ?? current.showWatermark,
     // Left out of a preset means "use the default", not "keep whatever was set before".
     watermarkOpacity: config.watermarkOpacity ?? null,
