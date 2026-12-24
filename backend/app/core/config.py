@@ -221,6 +221,13 @@ class Settings(BaseSettings):
 
     whatsapp_phone_number_id: str = Field(default="", description="Meta WhatsApp Phone Number ID.")
     whatsapp_access_token: str = Field(default="", description="Meta WhatsApp Cloud API token.")
+    # Meta webhook (delivery updates and STOP replies). Both empty = the endpoint stays off.
+    whatsapp_app_secret: str = Field(
+        default="", description="Meta app secret; verifies X-Hub-Signature-256 on webhooks."
+    )
+    whatsapp_webhook_verify_token: str = Field(
+        default="", description="Token Meta echoes when subscribing the webhook."
+    )
 
     @model_validator(mode="after")
     def validate_non_local_secrets(self) -> "Settings":
