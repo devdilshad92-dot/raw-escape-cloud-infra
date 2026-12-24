@@ -7,6 +7,7 @@ import { AdminCreateMenu } from '../components/admin/AdminCreateMenu';
 import { NotificationBell } from '../components/admin/NotificationBell';
 import { AdminTasksSection } from '../components/admin/AdminTasksSection';
 import { AdminDeparturesSection } from '../components/admin/departures/AdminDeparturesSection';
+import { TodaySnapshotCards } from '../components/admin/TodaySnapshotCards';
 import { AttentionList } from '../components/admin/AttentionList';
 import { AdminOnlineBookingSwitch } from '../components/admin/AdminOnlineBookingSwitch';
 import { AdminOfflineBookingDesk } from '../components/admin/AdminOfflineBookingDesk';
@@ -1061,6 +1062,9 @@ export function AdminDashboardPage() {
 
               {activeTab === 'money' && capabilities.canViewFinance && (
                 <div className="flex flex-col gap-5">
+                  {!capabilities.canViewTelemetry && (
+                    <TodaySnapshotCards getToken={getValidAccessToken} />
+                  )}
                   {admin.role === 'finance_manager' && (
                     <AttentionList
                       getToken={getValidAccessToken}
