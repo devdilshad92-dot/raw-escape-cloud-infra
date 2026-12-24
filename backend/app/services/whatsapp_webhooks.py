@@ -154,11 +154,12 @@ async def _apply_message(
         survivor = await resolve_active_customer(db, customer)
         customer = await db.get(Customer, survivor.id, with_for_update=True, populate_existing=True)
     if customer is not None and (
-        customer.marketing_consent or customer.marketing_consent_source != "OPT_OUT"
+        customer.marketing_consent or customer.marketing_consent_source != "WHATSAPP_STOP"
     ):
+        # STOP also stops booking reminders on WhatsApp, unlike the campaign opt-out link.
         customer.marketing_consent = False
         customer.marketing_consent_at = datetime.now(UTC)
-        customer.marketing_consent_source = "OPT_OUT"
+        customer.marketing_consent_source = "WHATSAPP_STOP"
         result.opted_out += 1
     await db.commit()
 
