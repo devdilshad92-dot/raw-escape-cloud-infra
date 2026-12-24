@@ -42,6 +42,7 @@ from app.schemas.customers import (
     CustomerSearchResponse,
     CustomerUpdateRequest,
 )
+from app.services.follow_up_consent import OPT_OUT_SOURCES
 
 _NON_DIGITS_RE = re.compile(r"\D+")
 _BALANCE_DUE_STATUSES = (
@@ -628,8 +629,20 @@ async def merge_customers(
         surv_notes = (survivor.notes or "").strip()
         survivor.notes = f"{surv_notes}\n\n{dup_notes}" if surv_notes else dup_notes
 
+    # An opt-out on either profile survives the merge; a STOP reply is the stronger one.
+    opted_out = [
+        c.marketing_consent_source
+        for c in (survivor, duplicate)
+        if not c.marketing_consent and c.marketing_consent_source in OPT_OUT_SOURCES
+    ]
+    if opted_out:
+        source = "WHATSAPP_STOP" if "WHATSAPP_STOP" in opted_out else "OPT_OUT"
+        if survivor.marketing_consent or survivor.marketing_consent_source != source:
+            survivor.marketing_consent = False
+            survivor.marketing_consent_at = datetime.now(UTC)
+            survivor.marketing_consent_source = source
     # Consent stays true ONLY if both profiles had marketing consent.
-    if survivor.marketing_consent and not duplicate.marketing_consent:
+    elif survivor.marketing_consent and not duplicate.marketing_consent:
         survivor.marketing_consent = False
         survivor.marketing_consent_at = datetime.now(UTC)
         survivor.marketing_consent_source = "MERGE"
