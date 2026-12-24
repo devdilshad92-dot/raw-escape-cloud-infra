@@ -389,7 +389,7 @@ function BrochureStudioDialog({
             event.preventDefault();
             void handleDownload();
           }}
-          className={`${paneClass('editor', pane, 'lg')} min-h-0 overflow-y-auto lg:border-r border-admin-gray-200 px-3.5 sm:px-gutter-lg flex-col gap-gutter-md ${pane === 'editor' ? 'flex' : ''}`}
+          className={`${paneClass('editor', pane, 'lg')} min-h-0 scroll-pt-20 scroll-pb-28 overflow-y-auto lg:border-r border-admin-gray-200 px-3.5 sm:px-gutter-lg flex-col gap-gutter-md ${pane === 'editor' ? 'flex' : ''}`}
         >
           <div className="sticky top-0 z-10 -mx-3.5 shrink-0 bg-white px-3.5 py-2 sm:-mx-gutter-lg sm:px-gutter-lg">
             <StudioSubTabs
