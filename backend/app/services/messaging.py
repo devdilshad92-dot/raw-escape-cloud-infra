@@ -292,6 +292,9 @@ async def list_customer_messages(
             campaign_name=campaign_name,
             sent_by=sent_by,
             created_at=row.created_at,
+            purpose=row.purpose,
+            delivery_status=row.delivery_status,
+            delivery_updated_at=row.delivery_updated_at,
         )
         for row, template_name, campaign_name, sent_by in rows
     ]
