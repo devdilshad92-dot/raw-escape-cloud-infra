@@ -745,4 +745,6 @@ body[data-fit="tight"] .legal-para { margin-bottom: 2mm; }
 .reporting-time {
   margin: 0 0 6pt;
   font-size: 9pt;
+  /* The heading above and the table below stay on the same page. */
+  break-after: avoid;
 }
