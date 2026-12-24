@@ -91,7 +91,7 @@ describe('MessageTemplatesPanel languages', () => {
   it('saves a Malayalam template and labels it in the list', async () => {
     const bodies: unknown[] = [];
     let rows: unknown[] = [ENGLISH];
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
       if (init?.method === 'POST') {
         const payload = JSON.parse(String(init.body));
         bodies.push(payload);
