@@ -21,7 +21,16 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.models.base import Base, TimestampMixin
 
 # Why a follow-up message was opened; consent is checked for each one before it is logged.
-FOLLOW_UP_PURPOSES = ("ABANDONED_CHECKOUT", "REVIEW_REQUEST", "INACTIVE_CUSTOMER", "QUOTE_EXPIRING")
+FOLLOW_UP_PURPOSES = (
+    "ABANDONED_CHECKOUT",
+    "REVIEW_REQUEST",
+    "INACTIVE_CUSTOMER",
+    "QUOTE_EXPIRING",
+    # Reminders about a booking the traveller already has.
+    "BALANCE_REMINDER",
+    "ROSTER_REMINDER",
+    "DEPARTURE_UPDATE",
+)
 
 
 class MessageTemplateKind(StrEnum):
@@ -125,7 +134,8 @@ class MessageLog(Base):
         ),
         CheckConstraint(
             "purpose IS NULL OR purpose IN "
-            "('ABANDONED_CHECKOUT', 'REVIEW_REQUEST', 'INACTIVE_CUSTOMER', 'QUOTE_EXPIRING')",
+            "('ABANDONED_CHECKOUT', 'REVIEW_REQUEST', 'INACTIVE_CUSTOMER', 'QUOTE_EXPIRING', "
+            "'BALANCE_REMINDER', 'ROSTER_REMINDER', 'DEPARTURE_UPDATE')",
             name="valid_purpose",
         ),
     )
