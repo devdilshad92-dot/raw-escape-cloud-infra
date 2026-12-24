@@ -31,8 +31,16 @@ from app.core.exceptions import AppError, ConflictError, NotFoundError
 from app.core.phone import to_e164
 from app.core.rate_limit import waitlist_rate_limiter
 from app.core.security import create_booking_lookup_token
-from app.integrations.whatsapp.client import NotificationGateway
-from app.models import AdminUser, AuditLog, Batch, BatchWaitlistEntry, Booking, Customer
+from app.integrations.whatsapp.client import NotificationGateway, NotificationResult
+from app.models import (
+    AdminUser,
+    AuditLog,
+    Batch,
+    BatchWaitlistEntry,
+    Booking,
+    Customer,
+    MessageStatus,
+)
 from app.models.batch import BOOKING_CLOSED_MESSAGE, is_batch_booking_closed
 from app.models.trip import is_trip_published_now
 from app.schemas.booking import BookingCreateRequest
@@ -46,7 +54,7 @@ from app.schemas.waitlist import (
     WaitlistOfferPublicResponse,
 )
 from app.services.booking import _create_seat_reservation_core, is_online_booking_enabled
-from app.services.messaging import queue_api_message_log
+from app.services.outbound_messages import SEND_ERROR, send_once
 from app.services.public_catalog import clean_packages
 from app.services.trip_availability import ensure_trip_open_for_booking
 
@@ -315,26 +323,36 @@ async def make_offers_for_batch(
     await db.commit()
 
     for entry, raw_token in offered:
-        try:
-            result = await notifier.send_waitlist_seats_available(
+        customer_id = await db.scalar(
+            select(Customer.id).where(Customer.phone == (to_e164(entry.phone) or ""))
+        )
+        offer_url = _offer_url(raw_token)
+
+        async def _send(
+            entry: BatchWaitlistEntry = entry, offer_url: str = offer_url
+        ) -> NotificationResult:
+            return await notifier.send_waitlist_seats_available(
                 entry,
                 trip_title=trip_title,
                 batch_code=batch_code,
                 seats_left=entry.seats_requested,
-                offer_url=_offer_url(raw_token),
+                offer_url=offer_url,
             )
-            entry.notification_status = (
-                f"sent:{result.channel}" if result.sent else f"skipped:{result.skipped_reason}"
-            )
-            outcome = "SENT" if result.sent else "SKIPPED"
-        except Exception:
-            logger.exception("Waitlist offer notification failed for entry %s", entry.id)
-            entry.notification_status = "failed"
-            outcome = "FAILED"
-        customer_id = await db.scalar(
-            select(Customer.id).where(Customer.phone == (to_e164(entry.phone) or ""))
+
+        # One message per offer: a retry of the same offer never sends it again.
+        row, _ = await send_once(
+            db,
+            key=f"waitlist_offer:{entry.id}:{entry.offered_at.isoformat()}",
+            send=_send,
+            customer_id=customer_id,
         )
-        queue_api_message_log(db, status=outcome, customer_id=customer_id)
+        if row.status == MessageStatus.SENT.value:
+            entry.notification_status = "sent:whatsapp"
+        elif row.failure_code == SEND_ERROR:
+            logger.warning("Waitlist offer notification failed for entry %s", entry.id)
+            entry.notification_status = "failed"
+        else:
+            entry.notification_status = f"skipped:{row.failure_code}"
     await db.commit()
     return offered
 

@@ -318,31 +318,6 @@ async def log_manual_message_open(
     return MessageLogResponse.model_validate(row)
 
 
-def queue_api_message_log(
-    db: AsyncSession,
-    *,
-    status: str,
-    customer_id: uuid.UUID | None = None,
-    booking_id: uuid.UUID | None = None,
-    lead_id: uuid.UUID | None = None,
-    template_id: uuid.UUID | None = None,
-    campaign_id: uuid.UUID | None = None,
-    created_by: uuid.UUID | None = None,
-) -> MessageLog:
-    row = MessageLog(
-        customer_id=customer_id,
-        booking_id=booking_id,
-        lead_id=lead_id,
-        template_id=template_id,
-        campaign_id=campaign_id,
-        channel=MessageChannel.WHATSAPP_API.value,
-        status=status,
-        created_by=created_by,
-    )
-    db.add(row)
-    return row
-
-
 # ---------------------------------------------------------------------------
 # Campaigns & single-source-of-truth recipient query
 # ---------------------------------------------------------------------------
