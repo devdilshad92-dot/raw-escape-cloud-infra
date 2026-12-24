@@ -60,6 +60,27 @@ export interface AnalyticsTopTripRow {
   netCollectionsPaise: number | null;
 }
 
+export interface AnalyticsAttributionRow {
+  source: string;
+  enquiries: number;
+  people: number;
+  quoted: number;
+  quoteOpened: number;
+  quoteAccepted: number;
+  booked: number;
+  seats: number;
+  netCollectionsPaise: number | null;
+}
+
+export interface AnalyticsAttribution {
+  windowDays: number;
+  rows: AnalyticsAttributionRow[];
+  unknownBookings: number;
+  unknownSeats: number;
+  unknownNetCollectionsPaise: number | null;
+  brochureDownloads: number;
+}
+
 export interface AnalyticsResponse {
   fromDate: string;
   toDate: string;
@@ -75,6 +96,7 @@ export interface AnalyticsResponse {
   leadsBySource: AnalyticsLeadSourceRow[];
   occupancy: AnalyticsOccupancyRow[];
   topTrips: AnalyticsTopTripRow[];
+  attribution?: AnalyticsAttribution | null;
 }
 
 export type SavedReportSection =

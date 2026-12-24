@@ -28,6 +28,7 @@ import {
   ADMIN_TABLE_TR,
   ADMIN_TABLE_WRAP,
 } from '../AdminFormPrimitives';
+import { EnquiryToRevenuePanel } from './EnquiryToRevenuePanel';
 
 // Tighter cells on phones so four short columns fit without sideways scrolling.
 const CELL_TD = `${ADMIN_TABLE_TD} max-sm:!px-2`;
@@ -713,6 +714,8 @@ export function AnalyticsSection({ getToken }: AnalyticsSectionProps) {
               )}
             </section>
           </div>
+
+          {data.attribution && <EnquiryToRevenuePanel data={data.attribution} />}
 
           {/* Occupancy & Top trips */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
