@@ -6,6 +6,7 @@ from app.core.database import AsyncSessionLocal
 from app.integrations.whatsapp.client import NotificationGateway, get_notification_service
 from app.services.booking import release_expired_reservations
 from app.services.booking_confirmations import send_booking_confirmations
+from app.services.brochure_links import delete_ended_link_files
 from app.services.desk import purge_expired_desk_drafts
 from app.services.seat_holds import expire_seat_holds
 from app.services.waitlist import expire_waitlist_offers, notify_open_waitlists
@@ -38,6 +39,8 @@ async def expire_stale_reservations_once(notifier: NotificationGateway | None = 
         if purged_drafts:
             await session.commit()
             logger.info("Purged %d expired desk draft(s).", purged_drafts)
+        if removed := await delete_ended_link_files(session):
+            logger.info("Deleted %d ended brochure link file(s).", removed)
         # Last, so a slow provider never delays releasing seats.
         settings = get_settings()
         if settings.whatsapp_phone_number_id and settings.whatsapp_access_token:

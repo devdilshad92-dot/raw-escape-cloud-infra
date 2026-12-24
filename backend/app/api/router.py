@@ -36,7 +36,11 @@ from app.api.routes.admin_trek_templates import admin_trek_templates_router
 from app.api.routes.admin_vendors import admin_vendors_router
 from app.api.routes.admin_weather import admin_weather_router
 from app.api.routes.bookings import bookings_router, pricing_router
-from app.api.routes.brochures import admin_brochure_router, public_brochure_router
+from app.api.routes.brochures import (
+    admin_brochure_router,
+    public_brochure_links_router,
+    public_brochure_router,
+)
 from app.api.routes.certificates import public_certificates_router
 from app.api.routes.cms_depth import admin_cms_depth_router, public_cms_depth_router
 from app.api.routes.faqs import admin_faqs_router, public_faqs_router
@@ -116,6 +120,7 @@ api_router.include_router(public_router)
 api_router.include_router(public_leads_router)
 api_router.include_router(public_marketing_router)
 api_router.include_router(public_brochure_router)
+api_router.include_router(public_brochure_links_router)
 api_router.include_router(public_certificates_router)
 api_router.include_router(public_handbooks_router)
 api_router.include_router(public_invitations_router)

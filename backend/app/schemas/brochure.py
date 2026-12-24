@@ -592,3 +592,42 @@ class BrochureDraftResponse(CamelModel):
     version: int
     updated_by_name: str | None
     updated_at: datetime
+
+
+MAX_BROCHURE_LINK_DAYS = 90
+
+
+class BrochureLinkCreateRequest(CamelModel):
+    config: AdminBrochureRequest
+    valid_days: int = Field(default=14, ge=1, le=MAX_BROCHURE_LINK_DAYS)
+    # The enquiry this brochure answers, so its later steps can be reported together.
+    lead_id: uuid.UUID | None = None
+
+
+class BrochureLinkResponse(CamelModel):
+    id: uuid.UUID
+    prepared_for: str | None
+    state: Literal["ACTIVE", "EXPIRED", "REVOKED"]
+    expires_at: datetime
+    created_at: datetime
+    created_by_name: str | None
+    has_enquiry: bool
+    open_count: int
+    download_count: int
+    last_opened_at: datetime | None
+
+
+class BrochureLinkCreatedResponse(BrochureLinkResponse):
+    # Shown once: the server keeps only a hash of the token.
+    path: str
+
+
+class BrochureLinkTokenRequest(CamelModel):
+    token: str = Field(min_length=20, max_length=100)
+
+
+class PublicBrochureLinkResponse(CamelModel):
+    trip_title: str
+    prepared_for: str | None
+    expires_at: datetime
+    size_bytes: int

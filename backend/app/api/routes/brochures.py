@@ -16,7 +16,12 @@ from app.schemas.brochure import (
     BrochureDraftResponse,
     BrochureDraftSaveRequest,
     BrochureDraftUpdateRequest,
+    BrochureLinkCreatedResponse,
+    BrochureLinkCreateRequest,
+    BrochureLinkResponse,
+    BrochureLinkTokenRequest,
     BrochureTemplate,
+    PublicBrochureLinkResponse,
 )
 from app.schemas.brochure_analytics import BrochureDownloadSource
 from app.services.brochure.service import (
@@ -31,7 +36,15 @@ from app.services.brochure_analytics import (
     record_public_brochure_download,
 )
 from app.services.brochure_drafts import create_draft, delete_draft, list_drafts, update_draft
+from app.services.brochure_links import (
+    create_link,
+    link_pdf,
+    list_links,
+    open_link,
+    revoke_link,
+)
 
+public_brochure_links_router = APIRouter(prefix="/brochure-links", tags=["brochures"])
 public_brochure_router = APIRouter(prefix="/public", tags=["brochures"])
 admin_brochure_router = APIRouter(prefix="/admin", tags=["brochures"])
 
@@ -201,3 +214,70 @@ async def admin_delete_brochure_draft(
     admin: Annotated[AdminUser, Depends(_BROCHURE_GUARD)],
 ) -> None:
     await delete_draft(db, trip_id, draft_id, admin=admin)
+
+
+@admin_brochure_router.get(
+    "/trips/{trip_id}/brochure-links", response_model=list[BrochureLinkResponse]
+)
+async def admin_list_brochure_links(
+    trip_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    _admin: Annotated[AdminUser, Depends(_BROCHURE_GUARD)],
+) -> list[BrochureLinkResponse]:
+    return await list_links(db, trip_id)
+
+
+@admin_brochure_router.post(
+    "/trips/{trip_id}/brochure-links",
+    response_model=BrochureLinkCreatedResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_create_brochure_link(
+    trip_id: uuid.UUID,
+    payload: BrochureLinkCreateRequest,
+    response: Response,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_BROCHURE_GUARD)],
+) -> BrochureLinkCreatedResponse:
+    """Freeze this brochure as a PDF and return its private link. The link is shown only once."""
+    check_brochure_rate_limit(f"admin:{admin.id}")
+    response.headers["Cache-Control"] = "no-store"
+    return await create_link(db, trip_id, payload, admin=admin)
+
+
+@admin_brochure_router.delete(
+    "/trips/{trip_id}/brochure-links/{link_id}", status_code=status.HTTP_204_NO_CONTENT
+)
+async def admin_revoke_brochure_link(
+    trip_id: uuid.UUID,
+    link_id: uuid.UUID,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    admin: Annotated[AdminUser, Depends(_BROCHURE_GUARD)],
+) -> None:
+    await revoke_link(db, trip_id, link_id, admin=admin)
+
+
+@public_brochure_links_router.post("/open", response_model=PublicBrochureLinkResponse)
+async def public_open_brochure_link(
+    request: Request,
+    response: Response,
+    payload: BrochureLinkTokenRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> PublicBrochureLinkResponse:
+    """The token travels only in the body, never in a URL."""
+    response.headers["Cache-Control"] = "no-store"
+    return await open_link(
+        db, payload.token, client_ip=request.client.host if request.client else None
+    )
+
+
+@public_brochure_links_router.post("/pdf", response_class=Response, responses=_PDF_RESPONSES)
+async def public_brochure_link_pdf(
+    request: Request,
+    payload: BrochureLinkTokenRequest,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> Response:
+    pdf, filename = await link_pdf(
+        db, payload.token, client_ip=request.client.host if request.client else None
+    )
+    return _pdf_response(pdf, filename, cache_control="private, no-store")
