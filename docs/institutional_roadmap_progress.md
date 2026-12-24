@@ -74,6 +74,16 @@ Legend: ✅ verified · 🟡 partial · ❌ missing · ⛔ blocked (reason)
 | 2026-12-21 (after payment milestones) | full backend with `TEST_POSTGRES_URL` (220 test first) | 1 passed; 1154 passed in 6 min 17 s |
 | 2026-12-21 (coordinator timeline) | organization and lead suites; migration c6d8e0f2a4b5 round trip; full Vitest; build | 7 passed and 33 passed; upgrade → check clean → downgrade → upgrade; 172 files, 1052 passed; built |
 
+| 2026-12-24 (after live seats) | full backend in 3 parts with `TEST_POSTGRES_URL` | 1194 passed, 2 failed: an outdated expectation and a time limit too tight under load, both in tests; fixed and passed on rerun (no application code changed) |
+| 2026-12-24 (group sizes) | `test_group_size_limits.py` | 17 passed |
+| 2026-12-24 (after the speed work) | full Vitest in 2 parts; `tsc -b`; eslint; ruff | 181 files, 1084 passed; clean; 0 errors, 3 warnings; clean |
+
+## Still open in the app (2026-12-24)
+
+- Independent review of everything after feec554. Codex is out of credits until 27 Dec 2026; Claude re-read only the brochure link and booking confirmation services.
+- Screen reader test, trek leader tab sweep, route map check (the trek tested has no map points), CMS draft and version restore in the browser.
+- Smaller phone versions of uploaded photos.
+
 ## Open items needing the owner
 
 - Dev servers on :3000/:8000 were stopped during an agy run (its `pkill`); not restarted.
@@ -172,6 +182,22 @@ Script: scratchpad `j10-payment-schedule.mjs`.
 - ✅ Receivables on Pixel 9 show "₹1,64,000 by 31 Dec 2026" for that booking and "No schedule" for others (`j10-05`).
 - ✅ The trek leader and content manager get 403 for the schedule.
 - Console: only the expected 409.
+
+### J18 — public pages: accessibility, phone speed, group sizes, restore (2026-12-24)
+
+- ✅ axe-core WCAG 2.2 A/AA scan of home, destinations, trek, enquire and admin login at 1440 px and 412 px: no violations after fixing list markup, one contrast and one touch size. An automated scan does not replace a screen reader test, which was not done.
+- ✅ Slideshow next and pause; compare two treks on both sizes; elevation point opens that day's itinerary; first 25 Tab stops on the trek page show focus; no sideways scroll at 320 px (400% zoom).
+- Production build, Pixel 9, 1.6 Mbit/s with 150 ms delay and a 4× slower processor. Content is this test database's Unsplash photos:
+
+| Page | Main image before → after | Layout jump before → after |
+|---|---|---|
+| Home | 7.3 s → 5.4 s | 0.95 → 0.03 |
+| Destinations | 4.9 s → 4.1 s | 0.00 → 0.05 |
+| Trek | 3.6 s → 3.7 s | 0.27 → 0.01 |
+
+- 🟡 Every main image is still slower than the 2.5 s target on that connection. Photos uploaded through the CMS are stored in one size, so they do not get the smaller phone version yet.
+- ✅ Desk groups of 1, 19, 20, 21, 199, 200, 201, 220, 250, 499 and 500 save every name, the exact total and refuse one more; 0 and 501 are refused. Public checkout accepts 1, 19 and 20 and refuses 21 (`test_group_size_limits.py`).
+- ✅ `restore_drill.sh` passed in 19 s. A dump of the e2e database (614 bookings, 600 payments) restored in 4.2 s with identical rows in all 88 tables. This is local only.
 
 ### J17 — how fast seat changes reach open trek pages (2026-12-24)
 
