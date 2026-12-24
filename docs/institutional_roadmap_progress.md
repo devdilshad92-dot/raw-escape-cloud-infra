@@ -173,6 +173,46 @@ Script: scratchpad `j10-payment-schedule.mjs`.
 - ✅ The trek leader and content manager get 403 for the schedule.
 - Console: only the expected 409.
 
+### J17 — how fast seat changes reach open trek pages (2026-12-24)
+
+Script: scratchpad `j17-live-delay.mjs`. Two browsers on the same departure, desktop / Pixel 9. Times are from sending the change to seeing the new count.
+
+| Change | Desktop / Pixel 9 |
+|---|---|
+| Hold of 3 seats at checkout | 1.3 s / 1.8 s |
+| Simulated payment confirms the hold | The count stays right, booking CONFIRMED |
+| Cancellation | 1.9 s / 1.4 s |
+| Expiry, from the end of the real worker run | 1.3 s / 0.2 s |
+| Live updates blocked, 20-second check only | 15.0 s / 16.5 s |
+
+- ✅ With the trek API blocked, the page says "Could not check seats since …" with **Check again**, which recovers (J15).
+- Console: only the requests the script blocked.
+
+### J16 — every admin tab, by role (2026-12-24)
+
+Script: scratchpad `j16-admin-sweep.mjs`. Each tab at 1440 px and 412 px, checked for API errors, crashes, page alerts, sideways scroll, and buttons or fields without a name.
+
+- ✅ Super admin 40 tabs, operations manager 27, finance manager 17, content manager 12. Tabs outside a role are not opened by a direct link either. No problems found.
+- Not covered: trek leader, and what happens after pressing the controls on each tab.
+
+### J15 — today's figures by role (2026-12-24)
+
+Script: scratchpad `j15-live-seats-today.mjs`, `j15b-today-roles.mjs`.
+
+- ✅ A 220-seat desk booking with ₹50,000 paid adds exactly 1 booking, 220 travellers and ₹50,000 to today's figures.
+- ✅ The finance manager sees received money on the Money tab. The operations manager on Pixel 9 sees the balance to collect and no received money.
+- Found and fixed: the enquiry popup covered the dates and the booking bar on phones. It now opens as a small strip there. One-day trips showed the same date twice.
+
+### J14 — group brochure, private link and revenue report (2026-12-24)
+
+Script: scratchpad `j14-group-brochure.mjs`.
+
+- ✅ An Instagram college enquiry for 220 people → college brochure with group prices; the preview marks "200 or more (your group)" and totals ₹6,16,000 → private link made in 2.9 s and copied.
+- ✅ Pixel 9 opens the link and downloads the PDF (332 KB). No sideways scroll, and the token is in no request URL.
+- ✅ After a 220-seat desk booking, the link counts 1 open and 1 download. A stopped link explains itself on the phone.
+- ✅ Finance sees ₹3,08,000 received for Instagram; the operations manager sees no money.
+- Known limit: staff who open a customer's private link are counted as an open.
+
 ### J13 — booking reminders and signed Meta updates (2026-12-24)
 
 Script: scratchpad `j13-reminders.mjs`. wa.me is stubbed; the webhook calls are signed with a test secret on the isolated stack.
