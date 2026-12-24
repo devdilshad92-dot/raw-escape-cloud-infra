@@ -162,7 +162,16 @@ export interface FollowUpItem {
   phone: string | null;
   detail: string;
   onDate: string;
+  /** A suggested draft; staff may pick one of their own templates instead. */
   message: string;
+  bookingId?: string | null;
+  customerId?: string | null;
+  leadId?: string | null;
+  /** False when the person did not agree to WhatsApp nudges; consentNote says what to do. */
+  canWhatsapp?: boolean;
+  consentNote?: string | null;
+  templateVars?: Record<string, string>;
+  lastMessagedAt?: string | null;
 }
 
 export interface ReviewItem {
