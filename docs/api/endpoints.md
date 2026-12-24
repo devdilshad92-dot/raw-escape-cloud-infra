@@ -1639,6 +1639,16 @@ Unfinished studio work, saved per trip and shared between staff. At most 30 per 
 | POST | `/api/admin/trips/{tripId}/brochure-drafts` | `content_manager`, `operations_manager` | 201 / 404 / 409 / 422 | `BrochureDraftResponse` | `name` and `config` (an `AdminBrochureRequest`) |
 | PUT | `/api/admin/trips/{tripId}/brochure-drafts/{draftId}` | `content_manager`, `operations_manager` | 200 / 404 / 409 / 422 | `BrochureDraftResponse` | Send the `version` you loaded; `409` when someone else saved first |
 | DELETE | `/api/admin/trips/{tripId}/brochure-drafts/{draftId}` | `content_manager`, `operations_manager` | 204 / 404 | — | |
+| GET | `/api/admin/trips/{tripId}/brochure-links` | `content_manager`, `operations_manager` | 200 / 404 | `BrochureLinkResponse[]` | Newest 50 with state, visits and downloads. Never returns the link itself |
+| POST | `/api/admin/trips/{tripId}/brochure-links` | `content_manager`, `operations_manager` | 201 / 403 / 404 / 409 / 422 / 503 | `BrochureLinkCreatedResponse` | `config`, `validDays` (1–90, default 14), optional `leadId` (not for `content_manager`). Freezes the PDF in private storage. `path` is returned once |
+| DELETE | `/api/admin/trips/{tripId}/brochure-links/{linkId}` | `content_manager`, `operations_manager` | 204 / 404 | — | The link stops at once |
+| POST | `/api/brochure-links/open` | Public, rate limited | 200 / 404 / 429 | `PublicBrochureLinkResponse` | `{token}` in the body. Reloads within 30 minutes count as one visit |
+| POST | `/api/brochure-links/pdf` | Public, rate limited | 200 / 404 / 429 / 503 | `application/pdf` | Unknown, expired and stopped links give the same 404 |
+
+The PDFs of expired and stopped links are deleted by the reservation worker; the counts stay.
+`AdminBrochureRequest` also takes `audience` (`retail`, `college`, `corporate`, `private`),
+`clientLogoUrl`, and `priceTiers` (up to 6 of `minPeople`, `priceInr`, smallest group first; not
+together with `customPriceInr`). With `groupSize`, the matching tier sets the printed total.
 
 After migration `af321bdec672`, draft responses include `history` with at
 most five previous configurations, newest first. Each has `version`, `savedAt`
@@ -1679,7 +1689,7 @@ All date buckets and range boundaries use India Standard Time (`Asia/Kolkata`). 
 
 | Method | Path | Role | Success | Response | Notes |
 | --- | --- | --- | --- | --- | --- |
-| GET | `/api/admin/analytics?from=&to=&compare=previous\|none` | `operations_manager`, `finance_manager` | 200 / 422 | `AnalyticsResponse` | Max 366 days; groups by `day` (≤62 days) or `month` (>62 days). Money fields are returned only when `moneyVisible` is `true` (`super_admin`, `finance_manager`, or `can_manage_expenses` override). `attribution` follows enquiries created in the range, by first-contact channel: quoted, opened, accepted, booked and net captured money. Each enquiry counts once per step. A booking is credited to its own enquiry, or its quotation's, when made within `windowDays` (90). Bookings with no enquiry are reported as `unknown…`. `brochureDownloads` is an anonymous total and is never joined to customers |
+| GET | `/api/admin/analytics?from=&to=&compare=previous\|none` | `operations_manager`, `finance_manager` | 200 / 422 | `AnalyticsResponse` | Max 366 days; groups by `day` (≤62 days) or `month` (>62 days). Money fields are returned only when `moneyVisible` is `true` (`super_admin`, `finance_manager`, or `can_manage_expenses` override). `attribution` follows enquiries created in the range, by first-contact channel: opened brochure (private links only), quoted, opened, accepted, booked and net captured money. Each enquiry counts once per step. A booking is credited to its own enquiry, or its quotation's, when made within `windowDays` (90). Bookings with no enquiry are reported as `unknown…`. `brochureDownloads` is an anonymous total and is never joined to customers |
 | GET | `/api/admin/analytics/export.xlsx?from=&to=&compare=previous\|none` | `operations_manager`, `finance_manager` | 200 / 422 | `.xlsx` workbook | Formula-sanitized multi-sheet export (`Summary`, `Series`, `Sources`, `Leads`, `Enquiry to revenue`, `Occupancy`, `Top Trips`). Omits money columns when `moneyVisible` is `false` |
 | GET | `/api/admin/analytics/saved-reports` | `operations_manager`, `finance_manager` | 200 | `SavedReportResponse[]` | Private to the calling admin |
 | POST | `/api/admin/analytics/saved-reports` | `operations_manager`, `finance_manager` | 201 / 409 / 422 | `SavedReportResponse` | Validated `config` JSON; max 20 per admin (`409` on overflow) |

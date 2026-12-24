@@ -15,7 +15,7 @@ Notes for whoever builds the deployment. These are requirements of the applicati
 ## Processes
 
 - **Rate limits are kept in memory, per process.** With 4 workers each limit is 4 times looser. Run one worker, or move the limits to a shared store first.
-- **Run `python -m app.workers.reservation_expiry` every minute.** It releases unpaid holds and tells the waitlist about free seats, including seats freed by refunds. Once WhatsApp is configured it also sends the booking confirmation, once per booking, for online payments captured in the last 6 hours. Overlapping runs do not send twice.
+- **Run `python -m app.workers.reservation_expiry` every minute.** It releases unpaid holds and tells the waitlist about free seats, including seats freed by refunds. It also deletes the stored PDFs of private brochure links that expired or were stopped. Once WhatsApp is configured it also sends the booking confirmation, once per booking, for online payments captured in the last 6 hours. Overlapping runs do not send twice.
 - **Run `python -m app.workers.automations` every 5 to 10 minutes** if staff use automation rules. Without it active rules do nothing; the Automations screen shows when rules were last checked. Overlapping runs are safe.
 - **Run `python -m app.workers.id_photo_retention` once a day.** It deletes travellers' ID photos 30 days after their trek ends (`ID_PHOTO_RETENTION_DAYS`). Without it the photos are kept forever. Overlapping runs are safe, and a photo that fails is tried again the next day.
 - Run `alembic upgrade head` once per release, before the new version starts.
