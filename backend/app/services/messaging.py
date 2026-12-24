@@ -47,6 +47,11 @@ from app.schemas.messaging import (
     validate_template_body,
 )
 from app.services.batch_access import ensure_batch_access, is_batch_scoped
+from app.services.follow_up_consent import (
+    ABANDONED_CHECKOUT_STATUSES,
+    booking_follow_up_block,
+    customer_follow_up_block,
+)
 
 _TRIP_STATUSES = (
     BookingStatus.CONFIRMED.value,
@@ -184,11 +189,45 @@ async def delete_message_template(
 # ---------------------------------------------------------------------------
 
 
+async def _check_booking_follow_up(db: AsyncSession, payload: MessageLogCreateRequest) -> None:
+    """Refuse a booking follow-up that is no longer due or that the traveller did not agree to."""
+    from app.services.customers import resolve_active_customer
+
+    # Share locks: an opt-out or a payment arriving now is either seen here or waits.
+    booking = await db.get(
+        Booking, payload.booking_id, with_for_update={"read": True}, populate_existing=True
+    )
+    if booking is None:
+        raise NotFoundError("Booking was not found.")
+    if payload.purpose == "ABANDONED_CHECKOUT":
+        if booking.status not in ABANDONED_CHECKOUT_STATUSES:
+            raise ConflictError(
+                "This booking is no longer waiting for payment.", code="follow_up_not_due"
+            )
+    elif booking.status not in _TRIP_STATUSES:
+        raise ConflictError("This booking did not travel.", code="follow_up_not_due")
+    customer = None
+    if booking.customer_id is not None:
+        customer = await db.get(
+            Customer, booking.customer_id, with_for_update={"read": True}, populate_existing=True
+        )
+        if customer is not None and customer.merged_into_id is not None:
+            survivor = await resolve_active_customer(db, customer)
+            customer = await db.get(
+                Customer, survivor.id, with_for_update={"read": True}, populate_existing=True
+            )
+    block = booking_follow_up_block(booking, customer)
+    if block is not None:
+        raise ConflictError(block, code="no_whatsapp_consent")
+
+
 async def _check_message_target(
     db: AsyncSession, payload: MessageLogCreateRequest, *, admin: AdminUser
 ) -> uuid.UUID | None:
     """Check access and links before logging; returns the customer the message belongs to."""
     customer_id = payload.customer_id
+    if payload.purpose is not None and is_batch_scoped(admin):
+        raise ForbiddenError("Follow-ups are sent by operations.")
     if is_batch_scoped(admin) and payload.booking_id is None:
         raise ForbiddenError("Leaders can message only travellers on their own departures.")
     if payload.booking_id is not None:
@@ -211,6 +250,12 @@ async def _check_message_target(
             not customer.marketing_consent or customer.merged_into_id is not None
         ):
             raise ConflictError("This customer has opted out since the list was loaded.")
+        if payload.purpose == "INACTIVE_CUSTOMER":
+            block = customer_follow_up_block(customer)
+            if block is not None:
+                raise ConflictError(block, code="no_marketing_consent")
+    if payload.purpose in ("ABANDONED_CHECKOUT", "REVIEW_REQUEST"):
+        await _check_booking_follow_up(db, payload)
     if payload.template_id is not None and (
         await db.get(MessageTemplate, payload.template_id) is None
     ):
@@ -264,6 +309,7 @@ async def log_manual_message_open(
         campaign_id=payload.campaign_id,
         channel=MessageChannel.WHATSAPP_MANUAL.value,
         status=MessageStatus.OPENED.value,
+        purpose=payload.purpose,
         created_by=admin.id,
     )
     db.add(row)

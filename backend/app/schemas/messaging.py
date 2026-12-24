@@ -12,6 +12,9 @@ ALLOWED_PLACEHOLDERS = ("name", "trip", "date", "reference", "balance")
 CAMPAIGN_PLACEHOLDERS = ("name", "link")
 _PLACEHOLDER_RE = re.compile(r"\{\{\s*([a-zA-Z0-9_]+)\s*\}\}")
 
+FollowUpPurposeLiteral = Literal[
+    "ABANDONED_CHECKOUT", "REVIEW_REQUEST", "INACTIVE_CUSTOMER", "QUOTE_EXPIRING"
+]
 MessageTemplateKindLiteral = Literal["BOOKING", "BALANCE", "DEPARTURE", "FOLLOW_UP", "CAMPAIGN"]
 MessageChannelLiteral = Literal["WHATSAPP_MANUAL", "WHATSAPP_API"]
 MessageStatusLiteral = Literal["OPENED", "SENT", "FAILED", "SKIPPED"]
@@ -89,9 +92,21 @@ class MessageLogCreateRequest(CamelModel):
     lead_id: uuid.UUID | None = None
     template_id: uuid.UUID | None = None
     campaign_id: uuid.UUID | None = None
+    # Set when the message is a follow-up; the server then checks consent for it.
+    purpose: FollowUpPurposeLiteral | None = None
 
     @model_validator(mode="after")
     def check_recipient(self) -> "MessageLogCreateRequest":
+        if self.purpose is not None:
+            if self.campaign_id is not None:
+                raise ValueError("A campaign message is not a follow-up.")
+            if self.purpose in ("ABANDONED_CHECKOUT", "REVIEW_REQUEST") and self.booking_id is None:
+                raise ValueError("This follow-up is linked to its booking.")
+            if self.purpose == "INACTIVE_CUSTOMER" and (
+                self.customer_id is None or self.booking_id is not None or self.lead_id is not None
+            ):
+                # Consent is checked on the customer, so nothing else may stand in for them.
+                raise ValueError("This follow-up is linked to the customer only.")
         if self.campaign_id is not None:
             if self.customer_id is None:
                 raise ValueError("customerId is required for a campaign message.")
@@ -112,6 +127,7 @@ class MessageLogResponse(CamelModel):
     campaign_id: uuid.UUID | None = None
     channel: str
     status: str
+    purpose: str | None = None
     created_by: uuid.UUID | None = None
     created_at: datetime
 
