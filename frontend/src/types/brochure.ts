@@ -389,3 +389,28 @@ export interface BrochureCancellationPolicy {
   items: string[];
 }
 
+/** A private link to one finished brochure PDF. */
+export interface BrochureLink {
+  id: string;
+  preparedFor: string | null;
+  state: 'ACTIVE' | 'EXPIRED' | 'REVOKED';
+  expiresAt: string;
+  createdAt: string;
+  createdByName: string | null;
+  hasEnquiry: boolean;
+  openCount: number;
+  downloadCount: number;
+  lastOpenedAt: string | null;
+}
+
+/** The path carries the token and is returned only once. */
+export interface CreatedBrochureLink extends BrochureLink {
+  path: string;
+}
+
+export interface PublicBrochureLink {
+  tripTitle: string;
+  preparedFor: string | null;
+  expiresAt: string;
+  sizeBytes: number;
+}

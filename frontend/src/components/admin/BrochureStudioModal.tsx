@@ -32,6 +32,7 @@ import { BrochureTemplatePicker } from '../brochure/BrochureTemplatePicker';
 import { CloseIcon } from '../common/Icons';
 import { BrochurePresetsBar } from './BrochurePresetsBar';
 import { BrochureChecks } from './brochure/BrochureChecks';
+import { BrochureLinksPanel } from './brochure/BrochureLinksPanel';
 import { GroupClientFields } from './brochure/GroupClientFields';
 import { BrochureDraftsBar } from './brochure/BrochureDraftsBar';
 import { PhotoQualityList } from './brochure/PhotoQualityList';
@@ -822,6 +823,12 @@ function BrochureStudioDialog({
               </button>
             )}
           </fieldset>
+
+          <BrochureLinksPanel
+            tripId={trip.id}
+            request={result.ok ? result.request : null}
+            getToken={getToken}
+          />
 
           </StudioTabPanel>
 

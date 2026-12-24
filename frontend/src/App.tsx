@@ -36,6 +36,9 @@ const UnsubscribePage = lazy(() =>
 const DocumentPage = lazy(() =>
   import('./pages/DocumentPage').then((m) => ({ default: m.DocumentPage })),
 );
+const BrochureLinkPage = lazy(() =>
+  import('./pages/BrochureLinkPage').then((module) => ({ default: module.BrochureLinkPage })),
+);
 const QuotationPage = lazy(() =>
   import('./pages/QuotationPage').then((module) => ({ default: module.QuotationPage })),
 );
@@ -115,6 +118,7 @@ export function AppRoutes() {
           <Route path="/verify-certificate/:code" element={<VerifyCertificatePage />} />
           <Route path="/unsubscribe" element={<UnsubscribePage />} />
           <Route path="/document" element={<DocumentPage />} />
+          <Route path="/brochure" element={<BrochureLinkPage />} />
           <Route path="/quotation" element={<QuotationPage />} />
           <Route path="/p/:slug" element={<PublicContentPage kind="LANDING" />} />
           <Route path="/journal" element={<JournalIndexPage />} />
