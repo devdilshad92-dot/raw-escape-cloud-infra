@@ -21,6 +21,7 @@ from app.schemas.insights import (
     InsightsConfig,
     LeaderSuggestion,
     LeadPrioritiesResponse,
+    TodaySnapshot,
     TripQuality,
     WaitlistMatch,
 )
@@ -31,6 +32,7 @@ from app.services.insights.money import get_cost_plan, list_projections, save_co
 from app.services.insights.sales import follow_ups, lead_priorities, waitlist_matches
 from app.services.insights.settings import get_insights_config, update_insights_config
 from app.services.insights.staffing import suggest_leaders
+from app.services.insights.today import today_snapshot
 
 admin_insights_router = APIRouter(prefix="/admin", tags=["admin-insights"])
 
@@ -94,6 +96,17 @@ async def write_cost_plan(
     admin: Annotated[AdminUser, Depends(_MONEY)],
 ) -> BatchCostPlanResponse:
     return await save_cost_plan(db, batch_id, payload, admin=admin)
+
+
+@admin_insights_router.get("/insights/today", response_model=TodaySnapshot)
+async def read_today(
+    db: Db,
+    admin: Annotated[
+        AdminUser,
+        Depends(require_roles(AdminRoleSlug.OPERATIONS_MANAGER, AdminRoleSlug.FINANCE_MANAGER)),
+    ],
+) -> TodaySnapshot:
+    return await today_snapshot(db, admin=admin)
 
 
 @admin_insights_router.get(

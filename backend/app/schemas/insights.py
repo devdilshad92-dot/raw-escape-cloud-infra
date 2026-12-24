@@ -355,3 +355,35 @@ class TripQuality(CamelModel):
     is_published: bool
     percent: int
     gaps: list[ContentGap]
+
+
+class TodayMoney(CamelModel):
+    """Captured payments and processed refunds. Only for roles that see money."""
+
+    collected_today_paise: int
+    refunded_today_paise: int
+    collected_month_paise: int
+    refunded_month_paise: int
+
+
+class TodayGroupPipeline(CamelModel):
+    """Colleges, companies and groups too large for public checkout."""
+
+    open_enquiries: int
+    people: int
+    quotes_waiting: int
+    quotes_value_inr: int
+
+
+class TodaySnapshot(CamelModel):
+    date: date
+    confirmed_bookings: int
+    confirmed_seats: int
+    occupancy_days: int
+    departures: int
+    booked_seats: int
+    capacity: int
+    balance_due_inr: int
+    bookings_owing: int
+    groups: TodayGroupPipeline
+    money: TodayMoney | None = None
