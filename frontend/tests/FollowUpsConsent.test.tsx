@@ -134,3 +134,57 @@ describe('FollowUpsSection consent', () => {
     expect(win.location.href).toBe('');
   });
 });
+
+describe('FollowUpsSection booking reminders', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('lists payments due first and fills the balance into a balance template', async () => {
+    const logs: unknown[] = [];
+    const due = {
+      ...BASE,
+      key: 'BALANCE_REMINDER:b-9',
+      kind: 'BALANCE_REMINDER',
+      name: 'Meera Das',
+      phone: '+919800000041',
+      detail: 'Instalment of ₹3,000 due 27 Dec for Netravathi Peak on 5 Feb',
+      message: 'Hi Meera, a payment of ₹3,000 is due.',
+      bookingId: 'b-9',
+      canWhatsapp: true,
+      consentNote: null,
+      templateVars: { name: 'Meera Das', trip: 'Netravathi Peak', date: '5 Feb', reference: 'RE-9', balance: '₹3,000' },
+    };
+    const balanceTemplate = {
+      ...MALAYALAM,
+      id: 'tpl-bal',
+      name: 'Balance due',
+      kind: 'BALANCE',
+      language: 'en',
+      body: 'Hi {{name}}, {{balance}} is due for {{reference}}.',
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('/insights/follow-ups')) return json([AGREED, due]);
+      if (url.includes('/message-templates')) return json([balanceTemplate]);
+      if (url.endsWith('/messages/log')) {
+        logs.push(JSON.parse(String(init?.body)));
+        return json({ id: 'log-1' }, 201);
+      }
+      return json([]);
+    });
+    fakeWindow();
+    render(<FollowUpsSection getToken={async () => 'tok'} />);
+
+    const headings = (await screen.findAllByRole('heading', { level: 3 })).map((h) => h.textContent);
+    expect(headings).toEqual(['Payments due (1)', 'Started booking, did not pay (1)']);
+
+    fireEvent.click(within(await card('Meera Das')).getByRole('button', { name: 'Message' }));
+    const select = (await screen.findByLabelText('Template')) as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: 'tpl-bal' } });
+    expect(screen.getByText('Hi Meera Das, ₹3,000 is due for RE-9.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open WhatsApp' }));
+    await waitFor(() => expect(logs).toHaveLength(1));
+    expect(logs[0]).toMatchObject({ bookingId: 'b-9', templateId: 'tpl-bal', purpose: 'BALANCE_REMINDER' });
+  });
+});
